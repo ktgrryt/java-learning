@@ -66,15 +66,15 @@
       "objectiveIds": [
         "ch55-o1"
       ],
-      "explanation": "## なぜ設定をコードの外へ出すのか\n\n同じアプリでも、開発環境と本番環境ではDBの接続先、待ち時間、利用できる機能が違います。これらをソースコードへ直接書くと、環境ごとに別のJARやコンテナイメージを作ることになり、「テストしたもの」と「本番で動くもの」が別物になります。\n\nそこで、プログラム本体と環境ごとの値を分けます。\n\n| プログラムに含める | 外から与える |\n|---|---|\n| 業務ルール、設定項目の型と許容範囲 | DB接続先、タイムアウト、機能フラグ |\n| 安全な既定値 | パスワード、トークン、秘密鍵 |\n\n環境変数、設定ファイル、設定配信サービスなどから値を受け取れば、同じ成果物を開発・検証・本番へ順番に運べます。\n\n### 起動時にまとめて検査する\n\n設定を実際に使う瞬間まで検査しないと、最初の利用者が来てから「DBパスワードがない」「待ち時間が負数」と判明します。起動時に必須値、型、範囲を確認し、不正ならトラフィックを受ける前に停止します。これを**fail fast（早く失敗する）**と呼びます。\n\n```java\nString raw = System.getenv(\"TIMEOUT_MS\");\nif (raw == null) throw new IllegalStateException(\"TIMEOUT_MS is required\");\nint timeout = Integer.parseInt(raw);\nif (timeout < 1 || timeout > 30_000) {\n    throw new IllegalStateException(\"TIMEOUT_MS is out of range\");\n}\n```\n\n既定値は開発を楽にしますが、本番で必ず設定すべき値に安全でない既定値を置くと、設定忘れを隠します。たとえば接続先の既定値は置けても、本番のパスワードに既定値を置いてはいけません。\n\n### secretは通常設定と分ける\n\nパスワードや秘密鍵のように、知られると権限を奪われる値を**secret（機密情報）**と呼びます。ソース、Git、コンテナイメージ、通常ログへ入れず、秘密管理サービスから必要な実行主体だけが受け取ります。\n\nsecretは永久に同じ値を使わず、新しい値へ交換する**rotation（ローテーション）**を行います。交換中に新旧の値が一時的に共存できるようにすると、アプリを止めずに切り替えられます。\n\nこのレッスンの問題では、必須設定と範囲をすべて満たした場合だけ起動を許可します。目的は入力判定ではなく、不完全なインスタンスを本番へ参加させないことです。",
+      "explanation": "## なぜ設定をコードの外へ出すのか\n\n同じアプリでも、開発環境と本番環境ではDBの接続先、待ち時間、利用できる機能が違います。これらをソースコードへ直接書くと、環境ごとに別のJARやコンテナイメージを作ることになり、「テストしたもの」と「本番で動くもの」が別物になります。\n\nそこで、プログラム本体と環境ごとの値を分けます。\n\n| プログラムに含める | 外から与える |\n|---|---|\n| 業務ルール、設定項目の型と許容範囲 | DB接続先、タイムアウト、機能フラグ |\n| 安全な既定値 | パスワード、トークン、秘密鍵 |\n\n環境変数、設定ファイル、設定配信サービスなどから値を受け取れば、同じ成果物を開発・検証・本番へ順番に運べます。\n\n### 起動時にまとめて検査する\n\n設定を実際に使う瞬間まで検査しないと、最初の利用者が来てから「DBパスワードがない」「待ち時間が負数」と判明します。起動時に必須値、型、範囲を確認し、不正ならトラフィックを受ける前に停止します。これを**fail fast（早く失敗する）**と呼びます。\n\n```java\nString raw = System.getenv(\"TIMEOUT_MS\");\nif (raw == null) {\n    throw new IllegalStateException(\"TIMEOUT_MS is required\");\n}\nint timeout = Integer.parseInt(raw);\nif (timeout < 1 || timeout > 30_000) {\n    throw new IllegalStateException(\"TIMEOUT_MS is out of range\");\n}\n```\n\n既定値は開発を楽にしますが、本番で必ず設定すべき値に安全でない既定値を置くと、設定忘れを隠します。たとえば接続先の既定値は置けても、本番のパスワードに既定値を置いてはいけません。\n\n### secretは通常設定と分ける\n\nパスワードや秘密鍵のように、知られると権限を奪われる値を**secret（機密情報）**と呼びます。ソース、Git、コンテナイメージ、通常ログへ入れず、秘密管理サービスから必要な実行主体だけが受け取ります。\n\n:::more パスワードを、ときどき取り替える\nsecretは永久に同じ値を使わず、新しい値へ交換する**rotation（ローテーション）**を行います。交換中に新旧の値が一時的に共存できるようにすると、アプリを止めずに切り替えられます。\n\n:::\n\nこのレッスンの問題では、必須設定と範囲をすべて満たした場合だけ起動を許可します。目的は入力判定ではなく、不完全なインスタンスを本番へ参加させないことです。",
       "samples": [
         {
           "caption": "必須の環境変数が無ければ起動を止める",
           "code": "public class Main {\n    public static void main(String[] a) {\n        String mode = System.getenv(\"APP_MODE\");\n        if (mode == null || mode.isBlank()) {\n            // 本番では例外を投げて起動を失敗させる（ここでは表示して終える）\n            System.out.println(\"APP_MODE が未設定なので起動を止めます\");\n            return;\n        }\n        System.out.println(\"起動します: \" + mode);\n    }\n}"
         }
       ],
-      "task": "1行に、`timeout`、`poolSize`、`secretPresent`（`0` か `1`）が、この順で入力されます（`timeout` と `poolSize` は範囲の外の値も来ます）。`timeout`が1〜30000、`poolSize`が1〜100、`secretPresent`が1のときだけ `START`、それ以外は `CONFIG_ERROR` と表示してください。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int timeout = sc.nextInt(), pool = sc.nextInt(), secret = sc.nextInt();\n        /* TODO */\n    }\n}\n",
+      "task": "アプリを起動してよい設定かを、起動の前に調べます。次の3つを **全部** 満たせば `START`、1つでも外れれば `CONFIG_ERROR` と出力してください。\n\n- `timeout` が1以上、30000以下\n- `poolSize` が1以上、100以下\n- `secretPresent` が1（パスワードが渡されている）\n\n入力は `timeout poolSize secretPresent` です。`2000 20 1` なら `START`、`2000 20 0` なら `CONFIG_ERROR` です。",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int timeout = sc.nextInt();\n        int poolSize = sc.nextInt();\n        int secretPresent = sc.nextInt();\n        // 3つとも満たせば START、そうでなければ CONFIG_ERROR\n    }\n}\n",
       "visibleCases": [
         {
           "label": "正常設定",
@@ -115,9 +115,9 @@
         }
       ],
       "hints": [
-        "3条件を&&で結びます。"
+        "範囲は `timeout >= 1 && timeout <= 30000` と書きます。3つの条件を `&&` でつなぎます。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int timeout = sc.nextInt(), pool = sc.nextInt(), secret = sc.nextInt();\n        boolean ok = timeout >= 1 && timeout <= 30000 && pool >= 1 && pool <= 100 && secret == 1;\n        System.out.println(ok ? \"START\" : \"CONFIG_ERROR\");\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int timeout = sc.nextInt();\n        int poolSize = sc.nextInt();\n        int secretPresent = sc.nextInt();\n        boolean ok = timeout >= 1 && timeout <= 30000\n                && poolSize >= 1 && poolSize <= 100\n                && secretPresent == 1;\n        System.out.println(ok ? \"START\" : \"CONFIG_ERROR\");\n    }\n}\n",
       "quiz": [
         {
           "question": "環境ごとにアプリケーションを再ビルドしない理由は？",
@@ -149,10 +149,10 @@
       "objectiveIds": [
         "ch55-o2"
       ],
-      "explanation": "## コンテナの上限はJVM全体にかかる\n\n**コンテナ**は、アプリと実行に必要なファイルをまとめ、CPUやメモリの上限を付けて動かす仕組みです。コンテナイメージは、その実行環境を作るための読み取り用テンプレートです。\n\nJavaでは`-Xmx256m`と指定すると、ヒープを最大256MiBまで使えます。しかしJVMが使うメモリはヒープだけではありません。\n\n| 領域 | 主に入るもの |\n|---|---|\n| ヒープ | `new`したオブジェクト |\n| Metaspace | 読み込んだクラスの情報 |\n| スレッドスタック | メソッド呼び出しとローカル変数 |\n| コードキャッシュ | JITが作った機械語 |\n| ダイレクト・ネイティブ領域 | NIOバッファやJVM内部処理 |\n\nコンテナのメモリ上限はこれらの合計にかかります。上限256MiBのコンテナへ`-Xmx256m`を指定すると、ヒープ以外の場所が使う余地がなくなり、OSから強制終了されることがあります。この場合はJavaの`OutOfMemoryError`を出す余裕もなく、突然終了したように見えます。\n\n| | MiB |\n|---|---:|\n| コンテナ上限 | 512 |\n| ヒープ以外の見込み | −120 |\n| 安全余白 | −60 |\n| ヒープ候補 | 332 |\n\n最初は見積りで決め、負荷テストとNative Memory Tracking、GCログなどで実測して調整します。`-XX:MaxRAMPercentage`を使うと、コンテナ上限に対する割合でヒープ上限を決められます。\n\n### CPU上限もJVMの動きに影響する\n\nCPUを1個分へ制限すると、アプリのスレッドだけでなく、GCやJITが同時に使えるCPUも減ります。`Runtime.getRuntime().availableProcessors()`を基準にしたスレッドプールも小さくなるため、メモリ設定だけを変えて終わりではありません。\n\n### 安全なコンテナイメージ\n\n- root権限ではなく、専用の一般ユーザーで動かす\n- 実行中に書く必要がない場所は読み取り専用にする\n- ベースイメージ、OSパッケージ、JDKを継続的に更新する\n- ビルド用ツールを最終イメージへ入れない\n- 終了シグナルがJavaプロセスへ届く起動方法にする\n\n小さいイメージは転送や脆弱性確認の対象を減らせますが、必要な診断道具まで消すと障害調査が難しくなります。大きさだけでなく、安全性と調査方法をセットで決めます。\n\nこのレッスンの問題は、コンテナ上限からヒープ以外の予算と余白を引き、ヒープ候補を求めます。計算結果は出発点であり、最終値は実測で決めます。",
+      "explanation": "## コンテナの上限はJVM全体にかかる\n\n**コンテナ**は、アプリと実行に必要なファイルをまとめ、CPUやメモリの上限を付けて動かす仕組みです。コンテナイメージは、その実行環境を作るための読み取り用テンプレートです。\n\nJavaでは`-Xmx256m`と指定すると、ヒープを最大256MiBまで使えます。しかしJVMが使うメモリはヒープだけではありません。\n\n| 領域 | 主に入るもの |\n|---|---|\n| ヒープ | `new`したオブジェクト |\n| Metaspace | 読み込んだクラスの情報 |\n| スレッドスタック | メソッド呼び出しとローカル変数 |\n| コードキャッシュ | JITが作った機械語 |\n| ダイレクト・ネイティブ領域 | NIOバッファやJVM内部処理 |\n\nコンテナのメモリ上限はこれらの合計にかかります。上限256MiBのコンテナへ`-Xmx256m`を指定すると、ヒープ以外の場所が使う余地がなくなり、OSから強制終了されることがあります。この場合はJavaの`OutOfMemoryError`を出す余裕もなく、突然終了したように見えます。\n\n| | MiB |\n|---|---:|\n| コンテナ上限 | 512 |\n| ヒープ以外の見込み | −120 |\n| 安全余白 | −60 |\n| ヒープ候補 | 332 |\n\n最初は見積りで決め、負荷テストとNative Memory Tracking、GCログなどで実測して調整します。`-XX:MaxRAMPercentage`を使うと、コンテナ上限に対する割合でヒープ上限を決められます。\n\n:::more CPUの上限も、動きを変える\n\nCPUを1個分へ制限すると、アプリのスレッドだけでなく、GCやJITが同時に使えるCPUも減ります。`Runtime.getRuntime().availableProcessors()`を基準にしたスレッドプールも小さくなるため、メモリ設定だけを変えて終わりではありません。\n\n:::\n\n### 安全なコンテナイメージ\n\n- root権限ではなく、専用の一般ユーザーで動かす\n- 実行中に書く必要がない場所は読み取り専用にする\n- ベースイメージ、OSパッケージ、JDKを継続的に更新する\n- ビルド用ツールを最終イメージへ入れない\n- 終了シグナルがJavaプロセスへ届く起動方法にする\n\n### 一般ユーザーで動かす書き方\n\nコンテナイメージの作り方は、`Dockerfile` というファイルに、上から順に書きます。\n\n```dockerfile\nFROM eclipse-temurin:21-jre\nRUN useradd --system --uid 20001 cafe\nWORKDIR /app\nCOPY app.jar /app/app.jar\nUSER 20001\nENTRYPOINT [\"java\", \"-jar\", \"/app/app.jar\"]\n```\n\n- `FROM` … 元にするイメージ\n- `RUN` … イメージを作るときに動かす命令。ここでは、`cafe` というユーザーを番号20001で作る\n- `COPY` … ファイルを入れる\n- `USER` … ここから先と、動かすときのユーザーを切り替える\n- `ENTRYPOINT` … コンテナを起動したときに動かす命令\n\n`USER` を書かないと、何でもできる管理者（root）のまま動いてしまいます。\n\n:::more イメージは小さいほどよい？\n小さいイメージは転送や脆弱性確認の対象を減らせますが、必要な診断道具まで消すと障害調査が難しくなります。大きさだけでなく、安全性と調査方法をセットで決めます。\n\n:::\n\nこのレッスンの問題は、コンテナ上限からヒープ以外の予算と余白を引き、ヒープ候補を求めます。計算結果は出発点であり、最終値は実測で決めます。",
       "samples": [],
-      "task": "1行に、コンテナのメモリ上限（MiB）、ヒープ以外に見込む予算（MiB）、安全余白（MiB）が、この順で入力されます。ヒープ上限の候補 `limit - nonHeap - margin` を表示します。0以下になったら `INVALID` と表示してください。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt(), nonHeap = sc.nextInt(), margin = sc.nextInt();\n        int heap = limit - nonHeap - margin;\n        /* TODO */\n    }\n}\n",
+      "task": "コンテナのメモリの上限から、ヒープに使える大きさを計算します。\n\n1. ヒープの候補 `heap` は、`上限 - ヒープ以外の分 - 余裕の分` です（計算は、ひな形にあります）\n2. `heap` が1以上なら、その値を出力する。0以下なら `INVALID` と出力する\n\n入力は、上限、ヒープ以外の分、余裕の分です（どれもMiB）。`1024 300 100` なら、出力は `624` です。",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int nonHeap = sc.nextInt();\n        int margin = sc.nextInt();\n        int heap = limit - nonHeap - margin;\n        // heap が1以上なら値を、0以下なら INVALID を出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "メモリ予算",
@@ -170,7 +170,7 @@
       "hints": [
         "ヒープが正の数なら値を、そうでなければ `INVALID` を表示します。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt(), nonHeap = sc.nextInt(), margin = sc.nextInt();\n        int heap = limit - nonHeap - margin;\n        System.out.println(heap > 0 ? heap : \"INVALID\");\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int nonHeap = sc.nextInt();\n        int margin = sc.nextInt();\n        int heap = limit - nonHeap - margin;\n        if (heap > 0) {\n            System.out.println(heap);\n        } else {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
       "quiz": [
         {
           "question": "コンテナのメモリ上限に含まれるものは？",
@@ -247,10 +247,10 @@
       "objectiveIds": [
         "ch55-o4"
       ],
-      "explanation": "## 障害に気づき、原因までたどれるようにする\n\n利用者から「注文が遅い」と連絡が来ても、サーバーの内部を直接見ることはできません。本番で何が起きたかを外から判断できるよう、平常時から情報を残すことを**可観測性**と呼びます。\n\nログ・メトリクス・トレースの役割と、メトリクス→トレース→ログの順に絞る使い方は第38章で見ました。ここでは、それを**いつ対応するか**の判断へつなげます。\n\n### SLI・SLO・エラーバジェット\n\n監視項目を増やすだけでは、いつ対応すべきか決まりません。\n\n- **SLI** — 実際に測る値。例: 成功率、p95応答時間\n- **SLO** — その値について目標とする水準。例: 30日間の成功率99.9%\n- **error budget** — SLOを守る範囲で許容できる失敗量\n\n30日を43,200分とすると、99.9%のSLOで許容できる失敗時間は約43.2分です。これを使い切る速さを**burn rate**と呼びます。短時間で急速に使っていれば緊急対応し、十分余裕があれば機能開発とのバランスを取れます。\n\nCPU使用率が高いだけでは、利用者が困っているとは限りません。反対にCPUが低くても、外部APIが失敗して注文できない場合があります。アラートは内部の原因候補だけでなく、成功率や応答時間など利用者への影響に近い指標を中心にします。\n\n### 記録しすぎにも注意する\n\nログへパスワード、トークン、個人情報を残しません。メトリクスのラベルへ利用者IDや生のURLを入れると、値の種類ごとに時系列が増え、監視基盤の費用と性能を圧迫します。トレースも全件を永久保存せず、サンプリング率と保存期間を決めます。\n\nアラートには、確認するダッシュボード、最初に行う調査、担当、切り戻し手順を結び付けます。通知を受けても何をすべきか分からない状態では、監視は完成していません。\n\nこのレッスンの問題では成功率を計算します。実務では平均だけでなく、期間、件数、p95/p99、どの利用者操作に影響したかも合わせて判断します。",
+      "explanation": "## 障害に気づき、原因までたどれるようにする\n\n利用者から「注文が遅い」と連絡が来ても、サーバーの内部を直接見ることはできません。本番で何が起きたかを外から判断できるよう、平常時から情報を残すことを**可観測性**と呼びます。\n\nログ・メトリクス・トレースの役割と、メトリクス→トレース→ログの順に絞る使い方は第38章で見ました。ここでは、それを**いつ対応するか**の判断へつなげます。\n\n### SLI・SLO・エラーバジェット\n\n監視項目を増やすだけでは、いつ対応すべきか決まりません。\n\n- **SLI** — 実際に測る値。例: 成功率、p95応答時間\n- **SLO** — その値について目標とする水準。例: 30日間の成功率99.9%\n- **error budget** — SLOを守る範囲で許容できる失敗量\n\n30日を43,200分とすると、99.9%のSLOで許容できる失敗時間は約43.2分です。これを使い切る速さを**burn rate**と呼びます。短時間で急速に使っていれば緊急対応し、十分余裕があれば機能開発とのバランスを取れます。\n\nCPU使用率が高いだけでは、利用者が困っているとは限りません。反対にCPUが低くても、外部APIが失敗して注文できない場合があります。アラートは内部の原因候補だけでなく、成功率や応答時間など利用者への影響に近い指標を中心にします。\n\n:::more 記録しすぎにも注意する\n\nログへパスワード、トークン、個人情報を残しません。メトリクスのラベルへ利用者IDや生のURLを入れると、値の種類ごとに時系列が増え、監視基盤の費用と性能を圧迫します。トレースも全件を永久保存せず、サンプリング率と保存期間を決めます。\n\n:::\n\n:::more 通知には、することを書いておく\nアラートには、確認するダッシュボード、最初に行う調査、担当、切り戻し手順を結び付けます。通知を受けても何をすべきか分からない状態では、監視は完成していません。\n\n:::\n\nこのレッスンの問題では成功率を計算します。実務では平均だけでなく、期間、件数、p95/p99、どの利用者操作に影響したかも合わせて判断します。",
       "samples": [],
-      "task": "1行に、総数と失敗数が、この順で入力されます（総数は `0` も来ます）。成功率を小数2桁のパーセントで表示してください。総数が0なら `NO_DATA` です。小数の書式には `Locale.ROOT` を渡してください（既定のLocaleでは小数点がカンマになる国があります）。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        long total = sc.nextLong(), failed = sc.nextLong();\n        /* TODO */\n    }\n}\n",
+      "task": "要求の成功率を計算します。\n\n1. 総数が0なら `NO_DATA` と出力する\n2. そうでなければ、成功した割合を `99.70%` のように、小数2桁で出力する。成功した数は `総数 - 失敗の数` です\n\n入力は、総数と失敗の数です。`1000 3` なら、出力は `99.70%` です。\n\n出力は `System.out.printf(Locale.ROOT, \"%.2f%%%n\", 値)` と書きます。`%%` は `%` の文字、`%n` は改行です。`Locale.ROOT` を渡すと、どの国の設定のパソコンでも、小数点が `.` になります。",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        long total = sc.nextLong();\n        long failed = sc.nextLong();\n        // 総数が0なら NO_DATA、そうでなければ成功率を出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "SLI",
@@ -266,9 +266,9 @@
         }
       ],
       "hints": [
-        "総数が0かどうかを先に判定し、そのあと `(total-failed)*100.0/total` を求めます。"
+        "先に `total == 0` を調べます。割合は `(total - failed) * 100.0 / total` です。`100.0` にすると、小数の割り算になります。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        long total = sc.nextLong(), failed = sc.nextLong();\n        if (total == 0) System.out.println(\"NO_DATA\");\n        else System.out.printf(Locale.ROOT, \"%.2f%%%n\",(total - failed) * 100.0 / total);\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        long total = sc.nextLong();\n        long failed = sc.nextLong();\n        if (total == 0) {\n            System.out.println(\"NO_DATA\");\n        } else {\n            double rate = (total - failed) * 100.0 / total;\n            System.out.printf(Locale.ROOT, \"%.2f%%%n\", rate);\n        }\n    }\n}\n",
       "quiz": [
         {
           "question": "メトリクスのラベルに利用者IDを使いにくい理由は？",
@@ -308,8 +308,8 @@
           "expected": "BURN"
         }
       ],
-      "task": "【基本】設定項目をn件 `key value` の形で読み、起動前に検証します。各項目を読んだ順に1行ずつ、次のように表示してください。\n\n- `timeout` … 1〜30000なら `timeout OK`、外れていれば `timeout OUT_OF_RANGE`\n- `poolSize` … 1〜100なら `poolSize OK`、外れていれば `poolSize OUT_OF_RANGE`\n- `secret` … 値が1なら `secret OK`、そうでなければ `secret MISSING_SECRET`\n- 上のどれでもないキー … `key UNKNOWN_KEY`\n\n最後に、`timeout` `poolSize` `secret` の3つがすべて現れていて、かつ1件も問題が無ければ `START`、そうでなければ `CONFIG_ERROR` と表示します。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<String> seen = new HashSet<>();\n        boolean bad = false;\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            int value = sc.nextInt();\n            /* TODO 4つの判定 */\n        }\n        /* TODO START か CONFIG_ERROR */\n    }\n}\n",
+      "task": "【基本】起動の前に、設定を1つずつ調べます。\n\n1. `check` … 名前と値から、次の表の結果を返す\n\n| 名前 | 条件を満たす | 満たさない |\n|---|---|---|\n| `timeout` | 1〜30000なら `OK` | `OUT_OF_RANGE` |\n| `poolSize` | 1〜100なら `OK` | `OUT_OF_RANGE` |\n| `secret` | 1なら `OK` | `MISSING_SECRET` |\n| それ以外の名前 | | `UNKNOWN_KEY` |\n\n2. `main` … 最後に、`bad` が `false` で、`seen`（読んだ名前）に `timeout`・`poolSize`・`secret` が全部あれば `START`、そうでなければ `CONFIG_ERROR` と出力する\n\n入力は、件数 `n` と、`n` 組の「名前 値」です。`3 timeout 2000 poolSize 200 secret 1` なら、出力はこうです。\n\n```\ntimeout OK\npoolSize OUT_OF_RANGE\nsecret OK\nCONFIG_ERROR\n```",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    static String check(String key, int value) {\n        // TODO ① 名前ごとに調べる\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<String> seen = new HashSet<>();\n        boolean bad = false;\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            int value = sc.nextInt();\n            seen.add(key);\n\n            String result = check(key, value);\n            System.out.println(key + \" \" + result);\n            if (!result.equals(\"OK\")) {\n                bad = true;\n            }\n        }\n\n        // ② START か CONFIG_ERROR を出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "正しい設定",
@@ -350,11 +350,11 @@
         }
       ],
       "hints": [
-        "現れたキーを `Set` へ入れておけば、最後に3つそろっているかを `containsAll` で確かめられます。",
-        "問題があったかどうかは `boolean` 1つで覚えます。表示は項目ごと、判定は最後にまとめてです。",
-        "知らないキーも止めます。綴りを間違えた設定が黙って無視されると、既定値のまま本番へ出てしまいます。"
+        "①は `switch (key)` で分けます。`case \"timeout\" -> value >= 1 && value <= 30000 ? \"OK\" : \"OUT_OF_RANGE\";` のように書きます。",
+        "②で、3つがそろっているかは `seen.containsAll(List.of(\"timeout\", \"poolSize\", \"secret\"))` で調べられます。",
+        "知らない名前も止めるのは、つづりの間違いに気づくためです。黙って無視すると、設定したつもりのまま本番に出てしまいます。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<String> seen = new HashSet<>();\n        boolean bad = false;\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            int value = sc.nextInt();\n            seen.add(key);\n            String result;\n            switch (key) {\n                case \"timeout\" -> result = value >= 1 && value <= 30000 ? \"OK\" : \"OUT_OF_RANGE\";\n                case \"poolSize\" -> result = value >= 1 && value <= 100 ? \"OK\" : \"OUT_OF_RANGE\";\n                case \"secret\" -> result = value == 1 ? \"OK\" : \"MISSING_SECRET\";\n                default -> result = \"UNKNOWN_KEY\";\n            }\n            if (!result.equals(\"OK\")) bad = true;\n            System.out.println(key + \" \" + result);\n        }\n        System.out.println(!bad && seen.containsAll(List.of(\"timeout\", \"poolSize\", \"secret\")) ? \"START\" : \"CONFIG_ERROR\");\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    static String check(String key, int value) {\n        return switch (key) {\n            case \"timeout\" -> value >= 1 && value <= 30000 ? \"OK\" : \"OUT_OF_RANGE\";\n            case \"poolSize\" -> value >= 1 && value <= 100 ? \"OK\" : \"OUT_OF_RANGE\";\n            case \"secret\" -> value == 1 ? \"OK\" : \"MISSING_SECRET\";\n            default -> \"UNKNOWN_KEY\";\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<String> seen = new HashSet<>();\n        boolean bad = false;\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            int value = sc.nextInt();\n            seen.add(key);\n\n            String result = check(key, value);\n            System.out.println(key + \" \" + result);\n            if (!result.equals(\"OK\")) {\n                bad = true;\n            }\n        }\n\n        boolean complete = seen.containsAll(List.of(\"timeout\", \"poolSize\", \"secret\"));\n        System.out.println(!bad && complete ? \"START\" : \"CONFIG_ERROR\");\n    }\n}\n",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -362,8 +362,8 @@
             "ch55-o3"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】コンテナのメモリの予算と、起動から終了までのhealth応答をまとめて確かめます。`limit nonHeap margin` をMiBで読み、続けて状態の数nと、n件の状態を読みます（状態は `starting` / `ready` / `draining` / `failed`）。\n\n1行目に、heap上限の候補を `HEAP 値` の形で表示してください。値は `limit - nonHeap - margin` です。0以下になったら `HEAP INVALID` と表示します。\n\n続けて各状態を読んだ順に `行番号 状態 status` と表示します（行番号は1から）。statusは `ready` が `200`、`failed` が `500`、`starting` と `draining` は `503` です。最後に、`ready` の状態が1件以上あれば `RECEIVED_TRAFFIC 件数`、1件も無ければ `NO_TRAFFIC` と表示します。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt(), nonHeap = sc.nextInt(), margin = sc.nextInt(), heap = limit - nonHeap - margin;\n        /* TODO HEAP の表示 */ int n = sc.nextInt(), ready = 0;\n        for (int k = 1; k <= n; k++) {\n            String state = sc.next();\n            /* TODO status の表示と ready の数え上げ */\n        }\n        /* TODO RECEIVED_TRAFFIC か NO_TRAFFIC */\n    }\n}\n",
+          "task": "【組み合わせ】ヒープの大きさを計算し、アプリの状態ごとに、readinessの返事の番号を決めます。\n\n1. `heap` が1以上なら `HEAP 624` の形、0以下なら `HEAP INVALID` と出力する\n2. `statusOf` … 状態から番号を返す。`ready` は200、`failed` は500、それ以外（`starting`・`draining`）は503\n3. 最後に、`ready` の数が1以上なら `RECEIVED_TRAFFIC 1` の形、0なら `NO_TRAFFIC` と出力する\n\n入力は、メモリの上限、ヒープ以外の分、余裕の分、状態の数 `n`、`n` 個の状態です。`1024 300 100 2 starting ready` なら、出力はこうです。\n\n```\nHEAP 624\n1 starting 503\n2 ready 200\nRECEIVED_TRAFFIC 1\n```",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    static int statusOf(String state) {\n        // TODO ② 状態ごとの番号を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int nonHeap = sc.nextInt();\n        int margin = sc.nextInt();\n        int heap = limit - nonHeap - margin;\n\n        // ① ヒープの大きさを出力する\n\n        int n = sc.nextInt();\n        int ready = 0;\n        for (int k = 1; k <= n; k++) {\n            String state = sc.next();\n            System.out.println(k + \" \" + state + \" \" + statusOf(state));\n            if (state.equals(\"ready\")) {\n                ready++;\n            }\n        }\n\n        // ③ 最後の1行を出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "起動から排出まで",
@@ -399,19 +399,19 @@
             }
           ],
           "hints": [
-            "`heap>0` かどうかで表示を切り替えます。コンテナの上限ぎりぎりに `-Xmx` を置かないための計算です。",
-            "ステータスは `switch` 式で書けます。`starting` と `draining` は同じ503です。",
-            "livenessは「再起動すべきか」、readinessは「トラフィックを受けられるか」です。`draining` が503でもプロセスは生きています。そのため状態とステータスを別に持っています。"
+            "①は、`heap > 0` かどうかで出力を分けます。",
+            "②は `switch` 式で、`case \"ready\" -> 200;` のように書きます。`starting` と `draining` は `default` にまとめられます。",
+            "`draining`（止まる準備中）は、壊れたのではなく「新しい仕事は受けない」という合図なので、503です。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt(), nonHeap = sc.nextInt(), margin = sc.nextInt(), heap = limit - nonHeap - margin;\n        System.out.println(heap > 0 ? \"HEAP \" + heap : \"HEAP INVALID\");\n        int n = sc.nextInt(), ready = 0;\n        for (int k = 1; k <= n; k++) {\n            String state = sc.next();\n            int status = switch (state) {\n                case \"ready\" -> 200;\n                case \"failed\" -> 500;\n                default -> 503;\n            };\n            if (state.equals(\"ready\")) ready++;\n            System.out.println(k + \" \" + state + \" \" + status);\n        }\n        System.out.println(ready > 0 ? \"RECEIVED_TRAFFIC \" + ready : \"NO_TRAFFIC\");\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    static int statusOf(String state) {\n        return switch (state) {\n            case \"ready\" -> 200;\n            case \"failed\" -> 500;\n            default -> 503;\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int nonHeap = sc.nextInt();\n        int margin = sc.nextInt();\n        int heap = limit - nonHeap - margin;\n\n        if (heap > 0) {\n            System.out.println(\"HEAP \" + heap);\n        } else {\n            System.out.println(\"HEAP INVALID\");\n        }\n\n        int n = sc.nextInt();\n        int ready = 0;\n        for (int k = 1; k <= n; k++) {\n            String state = sc.next();\n            System.out.println(k + \" \" + state + \" \" + statusOf(state));\n            if (state.equals(\"ready\")) {\n                ready++;\n            }\n        }\n\n        if (ready > 0) {\n            System.out.println(\"RECEIVED_TRAFFIC \" + ready);\n        } else {\n            System.out.println(\"NO_TRAFFIC\");\n        }\n    }\n}\n"
         },
         {
           "objectiveIds": [
             "ch55-o4"
           ],
           "kind": "applied",
-          "task": "【実践】SLOのerror budgetを集計します。許容する失敗率をパーミル（1000分のいくつ）で budgetPerMille として読み、続けて期間数nと、n件の `window total failed` を読みます。\n\n各期間を読んだ順に1行ずつ表示してください。`total` が0なら `window NO_DATA` です。そうでなければ成功率を小数2桁のパーセントにして、失敗率が予算を超えていれば `window 成功率% BURN`、超えていなければ `window 成功率% OK` と表示します。超えているかどうかは、小数にせず `failed * 1000 > total * budgetPerMille` で判定してください。\n\n続けて全期間を合計した成功率を `TOTAL 成功率%` の形で表示します（合計の `total` が0なら `TOTAL NO_DATA`）。最後に、`BURN` が1件以上あれば `ALERT`、無ければ `HEALTHY` と表示します。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long budgetPerMille = sc.nextLong();\n        int n = sc.nextInt();\n        long sumTotal = 0, sumFailed = 0;\n        boolean alert = false;\n        for (int i = 0; i < n; i++) {\n            String window = sc.next();\n            long total = sc.nextLong(), failed = sc.nextLong();\n            /* TODO NO_DATA / BURN / OK */\n        }\n        /* TODO TOTAL の表示 */ /* TODO ALERT か HEALTHY */\n    }\n}\n",
+          "task": "【実践】期間ごとに、失敗が許した量を超えていないかを調べます。成功率を文字にする `rate` と、合計の出力は、ひな形にあります。\n\n期間を1つずつ見て、次のどれかを出力してください。\n\n| 条件 | 出力 |\n|---|---|\n| `total` が0 | `w3 NO_DATA` |\n| `failed * 1000 > total * budgetPerMille`（超えた） | `w2 98.00% BURN`。`alert` を `true` にする |\n| それ以外 | `w1 99.70% OK` |\n\n`budgetPerMille` は、1000件のうち何件まで失敗してよいかです。小数にすると誤差が出るので、整数のかけ算で比べます。\n\n入力は、`budgetPerMille`、期間の数 `n`、`n` 組の「名前 総数 失敗の数」です。`5 3 w1 1000 3 w2 1000 20 w3 0 0` なら、出力はこうです。\n\n```\nw1 99.70% OK\nw2 98.00% BURN\nw3 NO_DATA\nTOTAL 98.85%\nALERT\n```",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 成功率を、99.70% の形の文字列にする。 */\n    static String rate(long total, long failed) {\n        return String.format(Locale.ROOT, \"%.2f%%\", (total - failed) * 100.0 / total);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long budgetPerMille = sc.nextLong();\n        int n = sc.nextInt();\n        long sumTotal = 0;\n        long sumFailed = 0;\n        boolean alert = false;\n\n        for (int i = 0; i < n; i++) {\n            String window = sc.next();\n            long total = sc.nextLong();\n            long failed = sc.nextLong();\n            sumTotal += total;\n            sumFailed += failed;\n\n            // TODO 表の上から順に調べて、1行出力する\n        }\n\n        if (sumTotal == 0) {\n            System.out.println(\"TOTAL NO_DATA\");\n        } else {\n            System.out.println(\"TOTAL \" + rate(sumTotal, sumFailed));\n        }\n        System.out.println(alert ? \"ALERT\" : \"HEALTHY\");\n    }\n}\n",
           "visibleCases": [
             {
               "label": "1つの期間だけ焼き切る",
@@ -457,18 +457,11 @@
             }
           ],
           "hints": [
-            "成功率は `(total-failed)*100.0/total` です。表示は `String.format(Locale.ROOT,\"%.2f%%\",rate)` のように桁を固定します。",
-            "超過の判定を小数で行うと、境界がわずかな誤差で入れ替わります。`failed*1000` と `total*budgetPerMille` の整数比較なら、ちょうど予算いっぱいの場合を確実に通せます。",
-            "合計は各期間の `total` と `failed` を足してから1回だけ割ります。期間ごとの割合を平均すると、件数の重みが消えて実際の利用者影響から離れます。"
+            "先に `total == 0` を調べます。0で割ると、正しい割合になりません。",
+            "成功率の文字は `rate(total, failed)` で作れます。",
+            "`BURN` のときは、`alert = true;` も書きます。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    static String rate(long total, long failed) {\n        return String.format(Locale.ROOT, \"%.2f%%\",(total - failed) * 100.0 / total);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long budgetPerMille = sc.nextLong();\n        int n = sc.nextInt();\n        long sumTotal = 0, sumFailed = 0;\n        boolean alert = false;\n        for (int i = 0; i < n; i++) {\n            String window = sc.next();\n            long total = sc.nextLong(), failed = sc.nextLong();\n            sumTotal += total;\n            sumFailed += failed;\n            if (total == 0) {\n                System.out.println(window + \" NO_DATA\");\n                continue;\n            }\n            boolean burn = failed * 1000 > total * budgetPerMille;\n            if (burn) alert = true;\n            System.out.println(window + \" \" + rate(total, failed) + \" \" + (burn ? \"BURN\" : \"OK\"));\n        }\n        System.out.println(sumTotal == 0 ? \"TOTAL NO_DATA\" : \"TOTAL \" + rate(sumTotal, sumFailed));\n        System.out.println(alert ? \"ALERT\" : \"HEALTHY\");\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "Locale\\s*\\.\\s*ROOT",
-              "minimum": 1,
-              "message": "小数の書式には `Locale.ROOT` を渡してください。既定のLocaleでは小数点がカンマになる国があり、出力が環境で変わります。"
-            }
-          ]
+          "solution": "import java.util.*;\n\npublic class Main {\n    /** 成功率を、99.70% の形の文字列にする。 */\n    static String rate(long total, long failed) {\n        return String.format(Locale.ROOT, \"%.2f%%\", (total - failed) * 100.0 / total);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long budgetPerMille = sc.nextLong();\n        int n = sc.nextInt();\n        long sumTotal = 0;\n        long sumFailed = 0;\n        boolean alert = false;\n\n        for (int i = 0; i < n; i++) {\n            String window = sc.next();\n            long total = sc.nextLong();\n            long failed = sc.nextLong();\n            sumTotal += total;\n            sumFailed += failed;\n\n            if (total == 0) {\n                System.out.println(window + \" NO_DATA\");\n            } else if (failed * 1000 > total * budgetPerMille) {\n                System.out.println(window + \" \" + rate(total, failed) + \" BURN\");\n                alert = true;\n            } else {\n                System.out.println(window + \" \" + rate(total, failed) + \" OK\");\n            }\n        }\n\n        if (sumTotal == 0) {\n            System.out.println(\"TOTAL NO_DATA\");\n        } else {\n            System.out.println(\"TOTAL \" + rate(sumTotal, sumFailed));\n        }\n        System.out.println(alert ? \"ALERT\" : \"HEALTHY\");\n    }\n}\n"
         },
         {
           "objectiveIds": [
@@ -476,7 +469,7 @@
           ],
           "kind": "applied",
           "type": "runtime-lab",
-          "task": "【実コンテナ演習】`labs/delivery`の`exercise/Dockerfile`を、non-rootで動く最終イメージへ直してください。提出すると編集したDockerfileを実際にビルドし、read-only filesystem、256MiBメモリ、1 CPUの制限でコンテナを起動します。動的なlocalhostポートからreadinessを確認した後、コンテナと演習用イメージを削除します。",
+          "task": "【実コンテナ演習】`labs/delivery` の `exercise/Dockerfile` を直します。今のままだと、アプリが管理者（root）の権限で動いてしまいます。\n\n1. 最後のイメージの中に、番号の付いた一般ユーザーを作る\n2. アプリを動かす前に、そのユーザーに切り替える（番号で指定する）\n\n書き方は、55-2の例を見てください。\n\n提出すると、直したファイルからイメージを作り、書き込み禁止、メモリ256MiB、CPU 1個の制限で起動します。readinessのURLが返事をすれば合格です。終わったら、コンテナとイメージは削除します。",
           "runtimeLab": {
             "name": "container readiness lab",
             "source": "labs/delivery",
