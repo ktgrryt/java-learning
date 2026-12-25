@@ -40,8 +40,8 @@
         }
       ],
       "kind": "practice",
-      "task": "最初にエラーが出た時刻と配備の一覧から、**その時刻以前で最も新しい配備**を求めてください。\n\n入力の1行目は基準となる時刻、2行目は配備の件数`n`、続く`n`行が`時刻 配備名`です。時刻はISO 8601形式で、小数秒の付いたものや、UTCからの時差（`+09:00` など）で書いたものも混ざります。入力順は時刻順とは限りません。\n\n基準時刻**以前**（同時刻を含む）の配備のうち最も新しいものを選び、`previous=<配備名> elapsedSeconds=<経過秒>`と1行で出力してください。経過秒はその配備から基準時刻までの秒数です。条件を満たす配備が1つも無ければ`previous=NONE`だけを出力します。",
-      "starterCode": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant target = Instant.parse(sc.next());\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String time = sc.next();\n            String name = sc.next();\n            // TODO: target以前で最も新しい配備を選ぶ\n        }\n        // TODO: 選べたら previous=<名前> elapsedSeconds=<秒>、無ければ previous=NONE\n        System.out.println(\"previous=NONE\");\n    }\n}\n",
+      "task": "障害が起きた時刻の、直前に出した版を見つけます。読み込みと出力は、ひな形にあります。\n\n`latest` は、いま見つけている中で、いちばん新しい配備です（はじめは `null`）。配備を1件ずつ見て、次の両方に当てはまれば、`latest` を `deploy` に書き換えてください。\n\n1. `deploy.at()` が `target`（障害の時刻）より後ではない。同じ時刻は含めます\n2. `latest` がまだ `null` か、`deploy.at()` が `latest.at()` より後\n\n時刻は `Instant` 型です。`a.isAfter(b)` は、`a` が `b` より後なら `true` になります。\n\n入力は、障害の時刻、配備の数、「時刻 版」です。時刻の順に並んでいるとは限りません。`+09:00` のような時差が付いた時刻もありますが、`Instant` にすると同じように比べられます。\n\n```\n2026-08-12T09:14:07Z\n3\n2026-08-11T11:05:00Z inventory-1.9.0\n2026-08-12T09:12:58Z orders-2.4.0\n2026-08-12T09:30:00Z orders-2.4.1\n```\n\nこの入力なら、出力はこうです。`elapsedSeconds` は、配備から障害までの秒数です。1つも無ければ `previous=NONE` です。\n\n```\nprevious=orders-2.4.0 elapsedSeconds=69\n```",
+      "starterCode": "import java.time.*;\nimport java.util.*;\n\nrecord Deploy(Instant at, String name) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant target = Instant.parse(sc.next());\n        int n = sc.nextInt();\n        Deploy latest = null;\n        for (int i = 0; i < n; i++) {\n            Deploy deploy = new Deploy(Instant.parse(sc.next()), sc.next());\n            // TODO 2つの条件に当てはまれば、latest を書き換える\n        }\n\n        if (latest == null) {\n            System.out.println(\"previous=NONE\");\n        } else {\n            long seconds = Duration.between(latest.at(), target).toSeconds();\n            System.out.println(\"previous=\" + latest.name() + \" elapsedSeconds=\" + seconds);\n        }\n    }\n}\n",
       "visibleCases": [
         {
           "label": "直前の配備を選ぶ",
@@ -82,17 +82,12 @@
         }
       ],
       "hints": [
-        "`Instant.parse` で時刻の型へ変換してから比べます。文字列のまま比べません。",
-        "「以前」は `!at.isAfter(target)` です。そのうえで、いま持っている候補より新しいときだけ入れ替えます。",
-        "経過秒は `Duration.between(選んだ時刻, target).toSeconds()` です。"
+        "「後ではない」は `!deploy.at().isAfter(target)` です。同じ時刻も含まれます。",
+        "2つ目は `(latest == null || deploy.at().isAfter(latest.at()))` です。`latest` が `null` のときに `latest.at()` を呼ばないように、先に `null` を調べます。",
+        "2つの条件は `&&` でつなぎます。`||` のほうは、丸かっこで囲みます。"
       ],
-      "solution": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant target = Instant.parse(sc.next());\n        int n = sc.nextInt();\n        Instant bestAt = null;\n        String bestName = null;\n        for (int i = 0; i < n; i++) {\n            Instant at = Instant.parse(sc.next());\n            String name = sc.next();\n            if (!at.isAfter(target) && (bestAt == null || at.isAfter(bestAt))) {\n                bestAt = at;\n                bestName = name;\n            }\n        }\n        if (bestAt == null) {\n            System.out.println(\"previous=NONE\");\n        } else {\n            System.out.println(\"previous=\" + bestName\n                    + \" elapsedSeconds=\" + Duration.between(bestAt, target).toSeconds());\n        }\n    }\n}\n",
+      "solution": "import java.time.*;\nimport java.util.*;\n\nrecord Deploy(Instant at, String name) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant target = Instant.parse(sc.next());\n        int n = sc.nextInt();\n        Deploy latest = null;\n        for (int i = 0; i < n; i++) {\n            Deploy deploy = new Deploy(Instant.parse(sc.next()), sc.next());\n            if (!deploy.at().isAfter(target)\n                    && (latest == null || deploy.at().isAfter(latest.at()))) {\n                latest = deploy;\n            }\n        }\n\n        if (latest == null) {\n            System.out.println(\"previous=NONE\");\n        } else {\n            long seconds = Duration.between(latest.at(), target).toSeconds();\n            System.out.println(\"previous=\" + latest.name() + \" elapsedSeconds=\" + seconds);\n        }\n    }\n}\n",
       "sourceChecks": [
-        {
-          "pattern": "Duration\\s*\\.\\s*between",
-          "minimum": 1,
-          "message": "経過秒は自分で引き算せず、`Duration.between` で求めてください。"
-        },
         {
           "pattern": "isAfter|isBefore|compareTo",
           "minimum": 1,
@@ -102,8 +97,8 @@
       "extraTasks": [
         {
           "kind": "drill",
-          "task": "複数の障害について、それぞれの直前の配備を求めてください。\n\n入力の1行目は障害の件数`m`、続く`m`行が基準時刻です。次の行が配備の件数`n`、続く`n`行が`時刻 配備名`です。時刻はISO 8601形式で、小数秒の付いたものや、UTCからの時差（`+09:00` など）で書いたものも混ざります。\n\n基準時刻ごとに1行ずつ、`previous=<配備名> elapsedSeconds=<経過秒>`（該当なしは`previous=NONE`）を入力順に出力してください。",
-          "starterCode": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        String[] targets = new String[m];\n        for (int i = 0; i < m; i++) {\n            targets[i] = sc.next();\n        }\n        int n = sc.nextInt();\n        // TODO: 配備を読み、基準時刻ごとに直前の配備を出す\n    }\n}\n",
+          "task": "障害が何件かあるときに、それぞれの直前の配備を見つけます。読み込みと出力は、ひな形にあります。\n\n`latestBefore` を完成させてください。`deploys` のうち、`at()` が `target` より後ではないもの（同じ時刻は含める）の中で、いちばん新しいものを返します。無ければ `null` を返します。\n\n`for` でも `stream` でも書けます。\n\n入力は、障害の数と時刻、配備の数と「時刻 版」です。\n\n```\n2\n2026-08-12T09:14:07Z\n2026-08-11T12:00:00Z\n2\n2026-08-11T11:05:00Z inventory-1.9.0\n2026-08-12T09:12:58Z orders-2.4.0\n```\n\nこの入力なら、出力はこうです。\n\n```\nprevious=orders-2.4.0 elapsedSeconds=69\nprevious=inventory-1.9.0 elapsedSeconds=3300\n```",
+          "starterCode": "import java.time.*;\nimport java.util.*;\n\nrecord Deploy(Instant at, String name) { }\n\npublic class Main {\n    static Deploy latestBefore(Instant target, List<Deploy> deploys) {\n        // TODO target 以前で、いちばん新しい配備を返す\n        return null;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        List<Instant> targets = new ArrayList<>();\n        for (int i = 0; i < m; i++) {\n            targets.add(Instant.parse(sc.next()));\n        }\n        int n = sc.nextInt();\n        List<Deploy> deploys = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            deploys.add(new Deploy(Instant.parse(sc.next()), sc.next()));\n        }\n\n        for (Instant target : targets) {\n            Deploy latest = latestBefore(target, deploys);\n            if (latest == null) {\n                System.out.println(\"previous=NONE\");\n            } else {\n                long seconds = Duration.between(latest.at(), target).toSeconds();\n                System.out.println(\"previous=\" + latest.name() + \" elapsedSeconds=\" + seconds);\n            }\n        }\n    }\n}\n",
           "visibleCases": [
             {
               "label": "2件の障害を順に調べる",
@@ -129,10 +124,10 @@
             }
           ],
           "hints": [
-            "配備は一度だけ読んで配列やListへ入れ、基準時刻ごとに走査すると読みやすくなります。",
-            "1件ぶんの処理をメソッドへ切り出すと、繰り返しが1行になります。"
+            "`Deploy latest = null;` から始めて、条件に合うたびに書き換え、最後に `return latest;` で返します。",
+            "`stream` なら、`filter` で絞って `.max(Comparator.comparing(Deploy::at)).orElse(null)` と書けます。"
           ],
-          "solution": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        Instant[] targets = new Instant[m];\n        for (int i = 0; i < m; i++) {\n            targets[i] = Instant.parse(sc.next());\n        }\n        int n = sc.nextInt();\n        Instant[] times = new Instant[n];\n        String[] names = new String[n];\n        for (int i = 0; i < n; i++) {\n            times[i] = Instant.parse(sc.next());\n            names[i] = sc.next();\n        }\n        for (Instant target : targets) {\n            int best = -1;\n            for (int i = 0; i < n; i++) {\n                if (!times[i].isAfter(target) && (best < 0 || times[i].isAfter(times[best]))) {\n                    best = i;\n                }\n            }\n            if (best < 0) {\n                System.out.println(\"previous=NONE\");\n            } else {\n                System.out.println(\"previous=\" + names[best]\n                        + \" elapsedSeconds=\" + Duration.between(times[best], target).toSeconds());\n            }\n        }\n    }\n}\n",
+          "solution": "import java.time.*;\nimport java.util.*;\n\nrecord Deploy(Instant at, String name) { }\n\npublic class Main {\n    static Deploy latestBefore(Instant target, List<Deploy> deploys) {\n        Deploy latest = null;\n        for (Deploy deploy : deploys) {\n            if (!deploy.at().isAfter(target)\n                    && (latest == null || deploy.at().isAfter(latest.at()))) {\n                latest = deploy;\n            }\n        }\n        return latest;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        List<Instant> targets = new ArrayList<>();\n        for (int i = 0; i < m; i++) {\n            targets.add(Instant.parse(sc.next()));\n        }\n        int n = sc.nextInt();\n        List<Deploy> deploys = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            deploys.add(new Deploy(Instant.parse(sc.next()), sc.next()));\n        }\n\n        for (Instant target : targets) {\n            Deploy latest = latestBefore(target, deploys);\n            if (latest == null) {\n                System.out.println(\"previous=NONE\");\n            } else {\n                long seconds = Duration.between(latest.at(), target).toSeconds();\n                System.out.println(\"previous=\" + latest.name() + \" elapsedSeconds=\" + seconds);\n            }\n        }\n    }\n}\n",
           "rubric": [
             "diagnose"
           ]
@@ -180,8 +175,8 @@
         }
       ],
       "kind": "practice",
-      "task": "1件ずつ引く実装と、まとめて引く実装の問い合わせ回数を比べてください。\n\n入力の1行目は注文の件数`n`、続いて`n`個の店舗IDが空白または改行区切りで並びます。\n\n1件ずつ引く回数`perRow`（注文の取得1回＋注文1件ごとに1回）、まとめて引く回数`bulk`（注文の取得1回＋店舗をまとめて1回。ただし注文が0件なら店舗は引かない）、その差`saved`を`perRow=<数> bulk=<数> saved=<数>`と1行で出力してください。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            long storeId = sc.nextLong();\n            // TODO: 重複を除いて店舗を数える\n        }\n        // TODO: perRow・bulk・saved を求めて出力する\n        System.out.println(\"perRow=0 bulk=0 saved=0\");\n    }\n}\n",
+      "task": "注文の一覧を出すときに、データベースへ何回問い合わせるかを比べます。\n\n次の3つを計算して、1行で出力してください。\n\n| 名前 | 意味 | 計算 |\n|---|---|---|\n| `perRow` | 店を1件ずつ調べるとき | 注文の1回 + 注文の数 `n` |\n| `bulk` | 店をまとめて調べるとき | 注文の1回 + 店の1回。注文が0件なら、店は調べないので1回だけ |\n| `saved` | 減った回数 | `perRow - bulk` |\n\n入力は、注文の数と、注文ごとの店の番号です。ひな形は、番号を `stores` に入れています。`Set` なので、同じ店は1つになります。\n\n```\n5\n31 31 32 33 31\n```\n\nこの入力なら、出力はこうです。\n\n```\nperRow=6 bulk=2 saved=4\n```",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<Long> stores = new LinkedHashSet<>();\n        for (int i = 0; i < n; i++) {\n            stores.add(sc.nextLong());\n        }\n        // TODO perRow・bulk・saved を計算して出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "12件の注文で13回になる",
@@ -212,15 +207,15 @@
         }
       ],
       "hints": [
-        "`perRow` は注文の取得1回＋1件ごとの1回なので `1 + n` です。",
-        "`bulk` は注文が0件のときだけ1回、それ以外は2回です。まとめ取りの回数は店舗の種類数に依存しません。"
+        "`perRow` は `1 + n` です。注文が増えると、問い合わせも同じだけ増えます。",
+        "`bulk` は `stores.isEmpty() ? 1 : 2` です。注文が何件でも、2回で済みます。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<Long> distinct = new LinkedHashSet<>();\n        for (int i = 0; i < n; i++) {\n            distinct.add(sc.nextLong());\n        }\n        int perRow = 1 + n;\n        int bulk = distinct.isEmpty() ? 1 : 2;\n        System.out.println(\"perRow=\" + perRow + \" bulk=\" + bulk + \" saved=\" + (perRow - bulk));\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<Long> stores = new LinkedHashSet<>();\n        for (int i = 0; i < n; i++) {\n            stores.add(sc.nextLong());\n        }\n        int perRow = 1 + n;\n        int bulk = stores.isEmpty() ? 1 : 2;\n        System.out.println(\"perRow=\" + perRow + \" bulk=\" + bulk + \" saved=\" + (perRow - bulk));\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "まとめ取りにも上限があります。`IN`句へ一度に渡せる件数に上限`limit`があるとき、何回に分けて引くことになるかを求めてください。\n\n入力の1行目は上限`limit`（1以上）、2行目は注文の件数`n`、続いて`n`個の店舗IDが並びます。\n\n店舗の種類数`distinct`、分割して引く回数`chunks`（種類数を`limit`ごとに切り上げ。種類が0なら0）、まとめ取り全体の回数`bulk`（注文の取得1回＋`chunks`）、1件ずつ引く回数`perRow`を`distinct=<数> chunks=<数> bulk=<数> perRow=<数>`と1行で出力してください。\n\n切り上げは小数を経由せず整数のまま求めてください。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int n = sc.nextInt();\n        Set<Long> distinct = new LinkedHashSet<>();\n        for (int i = 0; i < n; i++) {\n            distinct.add(sc.nextLong());\n        }\n        // TODO: chunks を整数のまま切り上げて求め、bulk と perRow を出す\n        System.out.println(\"distinct=0 chunks=0 bulk=0 perRow=0\");\n    }\n}\n",
+          "task": "店をまとめて調べるときも、一度に渡せる番号の数に上限があります。上限を超えたら、何回かに分けます。\n\n次の3つを計算して出力してください。`size`（店の種類の数）は、ひな形にあります。\n\n| 名前 | 意味 | 計算 |\n|---|---|---|\n| `chunks` | 何回に分けるか | `size` を `limit` で割って、切り上げる。`size` が0なら0 |\n| `bulk` | 問い合わせの合計 | 注文の1回 + `chunks` |\n| `perRow` | 1件ずつ調べるとき | 注文の1回 + `n` |\n\n切り上げは `Math.ceil` を使わず、整数のまま計算します。\n\n入力は、上限 `limit`、注文の数 `n`、店の番号です。\n\n```\n3\n6\n31 31 32 33 34 35\n```\n\n店は5種類なので、`5 ÷ 3` を切り上げて2回です。\n\n```\ndistinct=5 chunks=2 bulk=3 perRow=7\n```",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int n = sc.nextInt();\n        Set<Long> distinct = new LinkedHashSet<>();\n        for (int i = 0; i < n; i++) {\n            distinct.add(sc.nextLong());\n        }\n        int size = distinct.size();\n        // TODO chunks・bulk・perRow を計算して出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "5種類を上限3で分ける",
@@ -251,8 +246,8 @@
             }
           ],
           "hints": [
-            "整数の切り上げは `(distinct + limit - 1) / limit` で求められます。",
-            "`Math.ceil` は小数を経由するため、大きな値で誤差が出ます。整数のまま計算してください。"
+            "整数の切り上げは `(size + limit - 1) / limit` です。5を3で割るなら、`(5 + 2) / 3 = 2` になります。",
+            "`size` が0なら `(0 + 2) / 3 = 0` なので、同じ式で0になります。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int n = sc.nextInt();\n        Set<Long> distinct = new LinkedHashSet<>();\n        for (int i = 0; i < n; i++) {\n            distinct.add(sc.nextLong());\n        }\n        int size = distinct.size();\n        int chunks = size == 0 ? 0 : (size + limit - 1) / limit;\n        System.out.println(\"distinct=\" + size + \" chunks=\" + chunks\n                + \" bulk=\" + (1 + chunks) + \" perRow=\" + (1 + n));\n    }\n}\n",
           "sourceChecks": [
@@ -280,8 +275,8 @@
         }
       ],
       "kind": "practice",
-      "task": "最悪の場合（毎回一時障害）に、下流を何回呼び、どれだけ待つことになるかを求めてください。\n\n入力は1行で`最大試行回数 基準待ちミリ秒`です。待ち時間は基準値から始めて毎回2倍にし、待つのは試行の合間だけです。\n\n`calls=<呼ぶ回数> waits=<待ち時間をコンマ区切り> totalWaitMillis=<合計>`と1行で出力してください。待たない場合は`waits=NONE`とします。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxAttempts = sc.nextInt();\n        long base = sc.nextLong();\n        // TODO: 待つのは maxAttempts - 1 回。待ち時間は base から毎回2倍\n        System.out.println(\"calls=\" + maxAttempts + \" waits=NONE totalWaitMillis=0\");\n    }\n}\n",
+      "task": "何度か試すときに、どれだけ待つことになるかを計算します。1回失敗するたびに、待つ時間を2倍にします。出力は、ひな形にあります。\n\n次の3つを、`maxAttempts - 1` 回くり返してください。待つのは試す合間だけなので、試す回数より1回少なくなります。\n\n1. いまの待ち時間 `wait` を、文字列にして `waits` に入れる\n2. `total` に `wait` を足す\n3. `wait` を2倍にする\n\n入力は「試す回数 最初に待つミリ秒」です。`3 200` なら、出力はこうです。\n\n```\ncalls=3 waits=200,400 totalWaitMillis=600\n```\n\n1回しか試さなければ、待たないので `waits=NONE` です。",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxAttempts = sc.nextInt();\n        long wait = sc.nextLong();\n        List<String> waits = new ArrayList<>();\n        long total = 0;\n\n        // TODO 待ち時間を、順に waits に入れる\n\n        System.out.println(\"calls=\" + maxAttempts\n                + \" waits=\" + (waits.isEmpty() ? \"NONE\" : String.join(\",\", waits))\n                + \" totalWaitMillis=\" + total);\n    }\n}\n",
       "visibleCases": [
         {
           "label": "3回・200msから",
@@ -312,15 +307,15 @@
         }
       ],
       "hints": [
-        "待つ回数は `maxAttempts - 1` です。試行の合間だけなので、最後の失敗のあとには待ちません。",
-        "コンマ区切りは `StringJoiner` か、`String.join` へ渡すListを作ると楽です。"
+        "`for (int i = 1; i < maxAttempts; i++)` なら、`maxAttempts - 1` 回くり返します。",
+        "数を文字列にするのは `String.valueOf(wait)`、2倍にするのは `wait *= 2;` です。2倍にするのは、足したあとです。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxAttempts = sc.nextInt();\n        long base = sc.nextLong();\n        StringJoiner joiner = new StringJoiner(\",\");\n        long wait = base;\n        long total = 0;\n        for (int i = 1; i < maxAttempts; i++) {\n            joiner.add(String.valueOf(wait));\n            total += wait;\n            wait *= 2;\n        }\n        String waits = maxAttempts <= 1 ? \"NONE\" : joiner.toString();\n        System.out.println(\"calls=\" + maxAttempts + \" waits=\" + waits\n                + \" totalWaitMillis=\" + total);\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxAttempts = sc.nextInt();\n        long wait = sc.nextLong();\n        List<String> waits = new ArrayList<>();\n        long total = 0;\n\n        for (int i = 1; i < maxAttempts; i++) {\n            waits.add(String.valueOf(wait));\n            total += wait;\n            wait *= 2;\n        }\n\n        System.out.println(\"calls=\" + maxAttempts\n                + \" waits=\" + (waits.isEmpty() ? \"NONE\" : String.join(\",\", waits))\n                + \" totalWaitMillis=\" + total);\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "下流が返す結果の並びから、実際に何回呼ぶことになり、最終的にどうなるかを求めてください。\n\n入力の1行目は最大試行回数`maxAttempts`、2行目は結果の個数`n`、続いて`n`個の記号が並びます。記号の意味は`T`が一時障害、`P`が恒久障害、`OK`が成功です。\n\n1回目から順に結果を消費します。`OK`が出たらそこで成功、`P`が出たらそこで打ち切り、`T`なら次を試します。ただし呼んだ回数が`maxAttempts`に達したら打ち切ります。\n\n`calls=<呼んだ回数> result=<結果>`と1行で出力してください。結果は成功なら`ok`、恒久障害なら`order_not_found`、上限で打ち切ったなら`inventory_timeout`です。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxAttempts = sc.nextInt();\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String outcome = sc.next();\n            // TODO: OK・P・T で処理を分け、上限に達したら打ち切る\n        }\n        System.out.println(\"calls=0 result=ok\");\n    }\n}\n",
+          "task": "相手のサービスを何回呼び、どう終わるかを調べます。`attempt` を完成させてください。\n\n`outcomes`（呼ぶたびに返ってくる結果）を順に見ます。\n\n1. `calls` がもう `maxAttempts` に達していれば、そこでくり返しをやめる\n2. `calls` を1増やす\n3. 結果で分ける\n   - `OK`（成功）なら、`new Result(calls, \"ok\")` を返す\n   - `P`（何度やっても直らない失敗）なら、`new Result(calls, \"order_not_found\")` を返す\n   - `T`（一時的な失敗）なら、何もせず次へ進む\n\nくり返しが終わったら、ひな形にある `inventory_timeout` を返します。\n\n入力は、試す回数の上限、結果の数、結果です。\n\n```\n3\n3\nT OK T\n```\n\n2回目で成功するので、3つ目の `T` は使いません。\n\n```\ncalls=2 result=ok\n```",
+          "starterCode": "import java.util.*;\n\nrecord Result(int calls, String code) { }\n\npublic class Main {\n    static Result attempt(int maxAttempts, List<String> outcomes) {\n        int calls = 0;\n        for (String outcome : outcomes) {\n            // TODO ①②③の順に書く\n\n        }\n        return new Result(calls, \"inventory_timeout\");\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxAttempts = sc.nextInt();\n        int n = sc.nextInt();\n        List<String> outcomes = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            outcomes.add(sc.next());\n        }\n        Result result = attempt(maxAttempts, outcomes);\n        System.out.println(\"calls=\" + result.calls() + \" result=\" + result.code());\n    }\n}\n",
           "visibleCases": [
             {
               "label": "2回目で成功",
@@ -356,10 +351,10 @@
             }
           ],
           "hints": [
-            "呼んだ回数を数えながら進め、`OK`と`P`はその場で終わりです。",
-            "`T`のときは、呼んだ回数が上限に達しているかどうかで続けるか打ち切るかが変わります。"
+            "くり返しをやめるのは `break;` です。上限に達したかは、呼ぶ前に調べます。",
+            "成功と、直らない失敗は、その場で `return` します。`P` をもう一度試しても、同じ結果になるだけです。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxAttempts = sc.nextInt();\n        int n = sc.nextInt();\n        int calls = 0;\n        String result = \"inventory_timeout\";\n        for (int i = 0; i < n; i++) {\n            String outcome = sc.next();\n            if (calls >= maxAttempts) {\n                break;\n            }\n            calls++;\n            if (outcome.equals(\"OK\")) {\n                result = \"ok\";\n                break;\n            }\n            if (outcome.equals(\"P\")) {\n                result = \"order_not_found\";\n                break;\n            }\n        }\n        System.out.println(\"calls=\" + calls + \" result=\" + result);\n    }\n}\n",
+          "solution": "import java.util.*;\n\nrecord Result(int calls, String code) { }\n\npublic class Main {\n    static Result attempt(int maxAttempts, List<String> outcomes) {\n        int calls = 0;\n        for (String outcome : outcomes) {\n            if (calls >= maxAttempts) {\n                break;\n            }\n            calls++;\n            if (outcome.equals(\"OK\")) {\n                return new Result(calls, \"ok\");\n            }\n            if (outcome.equals(\"P\")) {\n                return new Result(calls, \"order_not_found\");\n            }\n        }\n        return new Result(calls, \"inventory_timeout\");\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxAttempts = sc.nextInt();\n        int n = sc.nextInt();\n        List<String> outcomes = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            outcomes.add(sc.next());\n        }\n        Result result = attempt(maxAttempts, outcomes);\n        System.out.println(\"calls=\" + result.calls() + \" result=\" + result.code());\n    }\n}\n",
           "rubric": [
             "diagnose"
           ]
@@ -415,8 +410,8 @@
         }
       ],
       "kind": "practice",
-      "task": "依存先の確認結果から、readinessの答えを組み立ててください。\n\n入力の1行目は依存先の件数`n`、続く`n`行が`名前 状態`です。状態は`up`（使える）、`down`（使えない）、`error`（確認そのものが失敗した）のいずれかです。`error`は`down`として扱います。\n\n依存先ごとに`<名前>=<up|down>`を入力順で1行ずつ出力し、最後に`ready=true`または`ready=false`を出力してください。1つでも`down`があれば`ready=false`です。依存先が0件のときは`ready=true`だけを出力します。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            String state = sc.next();\n            // TODO: error は down として扱い、名前ごとに出力する\n        }\n        // TODO: 1つでも down があれば ready=false\n        System.out.println(\"ready=true\");\n    }\n}\n",
+      "task": "アプリが「いま仕事を受けられるか」を答えます。頼っている相手（データベースなど）を1つずつ見て、次のようにしてください。\n\n1. `result` に、`state` が `up` なら `up`、それ以外なら `down` を入れる。`error`（調べること自体に失敗した）も、使えないので `down` です\n2. `result` が `down` なら、`ready` を `false` にする\n3. `inventory=down` の形で出力する\n\n最後の `ready` の行は、ひな形にあります。\n\n入力は、相手の数と「名前 状態」です。\n\n```\n2\norders-db up\naudit-store error\n```\n\nこの入力なら、出力はこうです。\n\n```\norders-db=up\naudit-store=down\nready=false\n```",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        boolean ready = true;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            String state = sc.next();\n\n            // ① up か down に直す\n\n            // ② 使えない相手があれば、ready を false にする\n\n            // ③ 1行出力する\n        }\n        System.out.println(\"ready=\" + ready);\n    }\n}\n",
       "visibleCases": [
         {
           "label": "すべて正常",
@@ -447,15 +442,15 @@
         }
       ],
       "hints": [
-        "`error` を `down` へ写してから判定すると、分岐が1つで済みます。",
-        "`ready` は「1つでもdownがあればfalse」なので、最初に`true`を置いて、downを見つけたら`false`にします。"
+        "①は `state.equals(\"up\") ? \"up\" : \"down\"` と書けます。`error` を別に調べなくて済みます。",
+        "`ready` は `true` から始まっています。1つでも `down` があれば `false` にし、`true` には戻しません。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        boolean ready = true;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            String state = sc.next().equals(\"up\") ? \"up\" : \"down\";\n            if (state.equals(\"down\")) {\n                ready = false;\n            }\n            System.out.println(name + \"=\" + state);\n        }\n        System.out.println(\"ready=\" + ready);\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        boolean ready = true;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            String state = sc.next();\n\n            String result = state.equals(\"up\") ? \"up\" : \"down\";\n            if (result.equals(\"down\")) {\n                ready = false;\n            }\n            System.out.println(name + \"=\" + result);\n        }\n        System.out.println(\"ready=\" + ready);\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
           "type": "artifact",
-          "task": "注文一覧APIへ、キャンセル理由`cancelReason`を返す項目を足します。**利用側を壊さずに**契約を更新してください。\n\nいまの契約は`api/openapi-v1.json`と同じ内容です。次を満たす版へ書き換えてください。\n\n- `info.version`を`2.0.0`にする\n- `OrderSummary`へ`cancelReason`（`type`は`string`）を足す\n- `cancelReason`は`required`へ**入れない**（キャンセルされていない注文では入らないので、必須にすると自分の契約を破ります）\n- 既存の`orderId`・`storeName`・`amount`は`properties`からも`required`からも消さない\n- `storeName`の型は`string`のまま変えない",
+          "task": "注文一覧のAPIに、取り消しの理由 `cancelReason` を足します。今使っている人のプログラムを壊さないように、`api/openapi-v2.json` を書きかえてください。\n\n1. `info` の `version` を `2.0.0` にする\n2. `OrderSummary` の `properties` に、`cancelReason` を足す。`type` は `string`\n3. `required` には、`cancelReason` を**入れない**。取り消していない注文には、理由が無いからです\n4. 今ある `orderId`・`storeName`・`amount` は、`properties` でも `required` でも、消したり変えたりしない\n\nJSONなので、`amount` の行の後ろに `,` を足すのを忘れないでください。",
           "starterContent": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"Orders API\",\n    \"version\": \"1.0.0\"\n  },\n  \"paths\": {\n    \"/orders\": {\n      \"get\": {\n        \"summary\": \"顧客の注文一覧を新しい注文から順に返す\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"注文一覧\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"array\",\n                  \"items\": { \"$ref\": \"#/components/schemas/OrderSummary\" }\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"OrderSummary\": {\n        \"type\": \"object\",\n        \"required\": [\"orderId\", \"storeName\", \"amount\"],\n        \"properties\": {\n          \"orderId\": { \"type\": \"integer\", \"format\": \"int64\" },\n          \"storeName\": { \"type\": \"string\" },\n          \"amount\": { \"type\": \"integer\" }\n        }\n      }\n    }\n  }\n}\n",
           "artifact": {
             "path": "api/openapi-v2.json",
@@ -546,11 +541,11 @@
         "ch63-o4",
         "ch63-o5"
       ],
-      "explanation": "## 一続きでやってみる\n\nここまでの4つは、それぞれ独立した小さな計算でした。実務ではこれらが同時に起きます。\n配備のあと一覧が遅くなり、キャンセルが失敗し、readinessが嘘をつき、そのうえで\nDB移行と引き継ぎの文書まで残す必要があります。\n\n章末演習では、実際に動くプロジェクトを渡します。テストは13件あり、最初は12件が落ちます。\n落ちているテストが、そのまま「まだ満たしていない受け入れ条件」の一覧です。\n\n```text\nFAIL 契約どおり新しい注文から並べる — expected=[...] actual=[...]\nFAIL 店舗名をまとめて引き、問い合わせを2回にする — expected=2 actual=5\nPASS 注文が0件なら店舗を引かない\n...\ntests=13 passed=1 failed=12\n```\n\nすでに通っている条件を壊さないことも、条件のうちです。\n\n順番は決まっていません。ただ、次の並びが素直です。\n\n```text\n1. incident/orders.log と deployments.txt を読み、何がいつ起きたかを確定させる\n2. 契約違反（並び順）と N+1 を直す\n3. 再試行と冪等キーを入れる\n4. readinessを依存先の確認へ変える\n5. expand段階のDB移行を書く\n6. RUNBOOK と ADR を書く\n```\n\n最後の2つを飛ばさないでください。**直したことを引き継げなければ、同じ障害がもう一度起きます。**\nRUNBOOKは「次に同じことが起きた人が、これだけを読んで動ける」ように書きます。\nADRは「なぜそう決めたか」を残すもので、**選ばなかった案とその理由**を書くことが要点です。\n\nどちらも、ログから読み取った具体的な値（最初にエラーが出た時刻、問い合わせ回数、配備の版）を\n入れてください。抽象的な言い換えだけでは、読んだ人が確認に進めません。\n\n### 文書はどう採点されるか\n\n文章の巧みさは採点できません。採点できるのは、**必要な事実が、それを必要とする節に、\n確認できる形で書かれているか**です。具体的には次を見ます。\n\n- 事実が正しい節にあるか（時刻とエラー名は「検知」、問い合わせ回数と配備の版は「確認」、戻す先の版は「切り戻し」）。まとめて1箇所へ並べると、読んだ人が手順を組み立て直すことになります\n- 見出しだけ残して中身が空になっていないか\n- 節を埋めるために他の節を写していないか\n- 切り戻しの目安が、数と単位のある形になっているか（「様子を見て」では次の人が判断できません）\n- ADRの却下した案が、案の名前だけで終わっていないか",
+      "explanation": "## 一続きでやってみる\n\nここまでの4つは、それぞれ独立した小さな計算でした。実務ではこれらが同時に起きます。\n配備のあと一覧が遅くなり、キャンセルが失敗し、readinessが嘘をつき、そのうえで\nDB移行と引き継ぎの文書まで残す必要があります。\n\n章末演習では、実際に動くプロジェクトを渡します。テストは13件あり、最初は12件が落ちます。\n落ちているテストが、そのまま「まだ満たしていない受け入れ条件」の一覧です。\n\n```text\nFAIL 契約どおり新しい注文から並べる — expected=[...] actual=[...]\nFAIL 店舗名をまとめて引き、問い合わせを2回にする — expected=2 actual=5\nPASS 注文が0件なら店舗を引かない\n...\ntests=13 passed=1 failed=12\n```\n\nすでに通っている条件を壊さないことも、条件のうちです。\n\n順番は決まっていません。ただ、次の並びが素直です。\n\n```text\n1. incident/orders.log と deployments.txt を読み、何がいつ起きたかを確定させる\n2. 契約違反（並び順）と N+1 を直す\n3. 再試行と冪等キーを入れる\n4. readinessを依存先の確認へ変える\n5. expand段階のDB移行を書く\n6. RUNBOOK と ADR を書く\n```\n\n最後の2つを飛ばさないでください。**直したことを引き継げなければ、同じ障害がもう一度起きます。**\nRUNBOOKは「次に同じことが起きた人が、これだけを読んで動ける」ように書きます。\nADRは「なぜそう決めたか」を残すもので、**選ばなかった案とその理由**を書くことが要点です。\n\nどちらも、ログから読み取った具体的な値（最初にエラーが出た時刻、問い合わせ回数、配備の版）を\n入れてください。抽象的な言い換えだけでは、読んだ人が確認に進めません。\n\n:::more 文書は、どこを採点される？\n文章の巧みさは採点できません。採点できるのは、**必要な事実が、それを必要とする節に、\n確認できる形で書かれているか**です。具体的には次を見ます。\n\n- 事実が正しい節にあるか（時刻とエラー名は「検知」、問い合わせ回数と配備の版は「確認」、戻す先の版は「切り戻し」）。まとめて1箇所へ並べると、読んだ人が手順を組み立て直すことになります\n- 見出しだけ残して中身が空になっていないか\n- 節を埋めるために他の節を写していないか\n- 切り戻しの目安が、数と単位のある形になっているか（「様子を見て」では次の人が判断できません）\n- ADRの却下した案が、案の名前だけで終わっていないか\n:::",
       "samples": [],
       "kind": "applied",
       "type": "project",
-      "task": "`labs/operations-capstone`の注文サービスを立て直してください。\n\n最初に`requirements.md`と、参照専用の`app/src/test/java/cafe/ops/OperationsCapstoneTest.java`を読みます。次に、画面で「編集」と表示される6ファイルだけを変更してください。一覧の問い合わせ方、再試行、readiness、DB移行、RUNBOOK、ADRを同じ受け入れ条件へそろえます。テスト・incidentログ・API契約・V1〜V3の移行は変更できません。\n\n速さは秒で測りません。問い合わせ回数（`CountingOrderQueryPort`）と、待つつもりだったミリ秒（`RecordingSleeper`）で測るので、どの機械でも同じ結果になります。\n\n最初のテスト失敗は、実装と受け入れ条件の差を示す材料です。失敗を上から一つずつ直し、すでに通っている条件を壊さず`tests=13 passed=13 failed=0`を目指してください。",
+      "task": "`labs/operations-capstone` の注文サービスには、いくつも問題があります。1つずつ直して、元気なサービスに戻してください。\n\n1. `requirements.md` と `OperationsCapstoneTest.java` を読む（読むだけのファイルです）\n2. 「編集」と表示される6つのファイルを直す\n\n| 直すもの | すること |\n|---|---|\n| 注文の一覧 | 店の名前をまとめて調べ、新しい順に並べる |\n| 在庫を戻す処理 | 回数を決めて、待つ時間を2倍にしながら試す |\n| readiness | 頼っている相手を、実際に調べて答える |\n| データベースの変更 | 足すだけの変更にする |\n| `RUNBOOK.md` | 次に同じことが起きたときの手順を書く |\n| `ADR.md` | 決めたことと、選ばなかった案を書く |\n\n3. 検証を実行し、上の失敗から1つずつ直す\n\nはじめは、13個のうち12個が失敗します。`tests=13 passed=13 failed=0` になれば完成です。1つ直すたびに検証すると、進んでいるのが分かります。\n\n速さは、秒ではなく、問い合わせた回数と、待つ予定だったミリ秒で調べます。だから、どのパソコンでも同じ結果になります。",
       "project": {
         "name": "operations-capstone",
         "source": "labs/operations-capstone",
@@ -600,8 +595,8 @@
             "ch63-o4"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】移行が expand（足すだけ）の段階として安全かを判定してください。\n\n入力の1行目は文の数`n`、続く`n`行が1文ずつのSQLです（1行に1文、行の中に空白を含みます）。\n\n各行について、`ok`か`unsafe:<理由>`を1行ずつ出力し、最後に`stage=expand`（すべてokのとき）または`stage=unsafe`を出力してください。\n\n理由は次の2つです。大文字小文字は区別しません。\n\n- `DROP`を含む文は`unsafe:drop`（古い版のアプリが読めなくなる）\n- `NOT NULL`を含む文は`unsafe:notnull`（既存行にNULLが入るため即時には付けられない）\n\n両方を含む場合は`unsafe:drop`とします。\n\n> ここでは判定を単純にするため、**`NOT NULL` を含む文はすべて `unsafe:notnull`** としています。実際には `ADD COLUMN ... NOT NULL DEFAULT 値` のように**既定値を付ければ expand として安全**です（第54章で扱います）。この問題では上の規則をそのまま当ててください。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine().trim());\n        for (int i = 0; i < n; i++) {\n            String statement = sc.nextLine();\n            // TODO: DROP・NOT NULL を含むかで分ける\n        }\n        // TODO: すべてokなら stage=expand、そうでなければ stage=unsafe\n        System.out.println(\"stage=expand\");\n    }\n}\n",
+          "task": "【組み合わせ】データベースの変更が、古い版のアプリを動かしたままでも安全かを調べます。`check` を完成させてください。\n\n受け取った `sql` に、次の言葉が入っているかを、上から順に調べて返します。大文字と小文字は区別しません。\n\n| 入っている言葉 | 返す値 | 理由 |\n|---|---|---|\n| `DROP` | `unsafe:drop` | 古い版が使っている列が消える |\n| `NOT NULL` | `unsafe:notnull` | 今ある行に値が無いと、失敗する |\n| どちらも無い | `ok` | |\n\n入力は、件数と、1行に1つのSQLです。\n\n```\n2\nALTER TABLE orders ADD COLUMN memo VARCHAR(10)\nALTER TABLE orders DROP COLUMN old_status\n```\n\nこの入力なら、出力はこうです。全部 `ok` なら、最後は `stage=expand` になります。\n\n```\nok\nunsafe:drop\nstage=unsafe\n```\n\n> 本当は、`NOT NULL DEFAULT 値` のように、はじめの値を付ければ安全です（第54章）。この問題では、`NOT NULL` があれば、どれも `unsafe:notnull` とします。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    static String check(String sql) {\n        // TODO 表の順に調べて返す\n        return \"ok\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine().trim());\n        boolean safe = true;\n        for (int i = 0; i < n; i++) {\n            String result = check(sc.nextLine());\n            System.out.println(result);\n            if (!result.equals(\"ok\")) {\n                safe = false;\n            }\n        }\n        System.out.println(\"stage=\" + (safe ? \"expand\" : \"unsafe\"));\n    }\n}\n",
           "visibleCases": [
             {
               "label": "足すだけなら安全",
@@ -637,10 +632,10 @@
             }
           ],
           "hints": [
-            "行ごと大文字へそろえてから`contains`で見ると、大文字小文字を気にせず判定できます。",
-            "`DROP`の判定を先に書けば、両方含む場合が自然に`unsafe:drop`になります。"
+            "先に `String upper = sql.toUpperCase();` と大文字にそろえると、大文字と小文字の違いを気にせずに調べられます。",
+            "入っているかは `upper.contains(\"DROP\")` で調べます。先に `DROP` を調べるので、両方あれば `unsafe:drop` になります。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine().trim());\n        boolean safe = true;\n        for (int i = 0; i < n; i++) {\n            String upper = sc.nextLine().toUpperCase();\n            if (upper.contains(\"DROP\")) {\n                System.out.println(\"unsafe:drop\");\n                safe = false;\n            } else if (upper.contains(\"NOT NULL\")) {\n                System.out.println(\"unsafe:notnull\");\n                safe = false;\n            } else {\n                System.out.println(\"ok\");\n            }\n        }\n        System.out.println(\"stage=\" + (safe ? \"expand\" : \"unsafe\"));\n    }\n}\n",
+          "solution": "import java.util.*;\n\npublic class Main {\n    static String check(String sql) {\n        String upper = sql.toUpperCase();\n        if (upper.contains(\"DROP\")) {\n            return \"unsafe:drop\";\n        }\n        if (upper.contains(\"NOT NULL\")) {\n            return \"unsafe:notnull\";\n        }\n        return \"ok\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine().trim());\n        boolean safe = true;\n        for (int i = 0; i < n; i++) {\n            String result = check(sc.nextLine());\n            System.out.println(result);\n            if (!result.equals(\"ok\")) {\n                safe = false;\n            }\n        }\n        System.out.println(\"stage=\" + (safe ? \"expand\" : \"unsafe\"));\n    }\n}\n",
           "rubric": [
             "decide"
           ]
@@ -650,8 +645,8 @@
             "ch63-o4"
           ],
           "kind": "applied",
-          "task": "【実践】注文APIが**受け取る**項目（要求の契約）を変えるとき、送る側を壊すかを判定してください。このAPIは、知らない項目が届くと `400` で拒否すると契約で決めています（第47章のJackson演習と同じ扱いです）。\n\n入力は4行です。1行目が変更前に受け取る項目名、2行目が変更前の必須項目名、3行目が変更後に受け取る項目名、4行目が変更後の必須項目名です（どれも空白区切り）。必須項目は、同じ版の受け取る項目に必ず含まれます。どの行も空になることがあります。\n\n壊す変更は次の2つです。\n\n- `removed` … 変更前は受け取っていたのに、変更後は受け取らない項目。送り続けている側が、知らない項目として拒否されます\n- `newRequired` … 変更後に必須で、変更前は必須ではなかった項目。新しく足した項目も、もとからある任意の項目を必須にしたものも含みます。送っていなかった側が拒否されます\n\n`removed=<名前をコンマ区切り>`（変更前に受け取る項目の入力順）と `newRequired=<名前をコンマ区切り>`（変更後の必須項目の入力順）を出力し、該当が無ければ `NONE` とします。最後に、どちらかに該当があれば `breaking=true`、無ければ `breaking=false` を出力します。必須をやめて任意にするのは、受け取る側が緩くなるだけなので壊す変更に数えません。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        // TODO: 4行を読み、受け取らなくなった項目と、新たに必須になった項目を求める\n        //       空行のときは項目0個として扱う\n        System.out.println(\"removed=NONE\");\n        System.out.println(\"newRequired=NONE\");\n        System.out.println(\"breaking=false\");\n    }\n}\n",
+          "task": "【実践】APIの**受け取る**項目を変えたときに、送る側のプログラムを壊さないかを調べます。このAPIは、知らない項目が届くと断る、という約束です。\n\n読み込みと出力は、ひな形にあります。次の2つのリストを作ってください。\n\n1. `removed` … `before`（前に受け取っていた項目）のうち、`after`（これから受け取る項目）に無いもの。送り続けている人が、断られるようになります\n2. `newRequired` … `afterRequired`（これから必須の項目）のうち、`beforeRequired`（前から必須の項目）に無いもの。送っていなかった人が、断られるようになります\n\n2では、`before` ではなく `beforeRequired` と比べます。前からあった項目でも、「あってもなくてもよい」から「必須」に変わると、壊れるからです。\n\n入力は4行です。順に `before`、`beforeRequired`、`after`、`afterRequired` で、空の行もあります。\n\n```\norderId storeName\norderId\norderId cancelReason\norderId cancelReason\n```\n\nこの入力なら、出力はこうです。\n\n```\nremoved=storeName\nnewRequired=cancelReason\nbreaking=true\n```",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> before = readLine(sc);\n        List<String> beforeRequired = readLine(sc);\n        List<String> after = readLine(sc);\n        List<String> afterRequired = readLine(sc);\n\n        List<String> removed = new ArrayList<>();\n        // ① 受け取らなくなった項目を入れる\n\n        List<String> newRequired = new ArrayList<>();\n        // ② 新しく必須になった項目を入れる\n\n        boolean breaking = !removed.isEmpty() || !newRequired.isEmpty();\n        System.out.println(\"removed=\" + join(removed));\n        System.out.println(\"newRequired=\" + join(newRequired));\n        System.out.println(\"breaking=\" + breaking);\n    }\n\n    /** 1行を、空白で区切ったリストにする。行が無いときや空の行なら、空のリスト。 */\n    static List<String> readLine(Scanner sc) {\n        String line = sc.hasNextLine() ? sc.nextLine().trim() : \"\";\n        return line.isEmpty() ? List.of() : List.of(line.split(\"\\\\s+\"));\n    }\n\n    static String join(List<String> names) {\n        return names.isEmpty() ? \"NONE\" : String.join(\",\", names);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "任意の項目を足すだけなら壊れない",
@@ -702,11 +697,11 @@
             }
           ],
           "hints": [
-            "`removed` は「変更前に受け取っていて、変更後は受け取らない」項目です。集合の差で求められます。",
-            "`newRequired` は「変更後の必須にあって、変更前の必須に無い」ものです。変更前の**項目**ではなく**必須**と比べます。もとからある任意の項目を必須にすると、その項目を送っていなかった側が拒否されるからです。",
-            "**行そのものが無いこともあります。** 末尾の行が空なら、入力はそこで終わります。`sc.nextLine()` をそのまま4回呼ぶと落ちるので、`sc.hasNextLine()` で確かめてから読み、無ければ空文字として扱います。"
+            "①は、`before` を1つずつ見て、`if (!after.contains(name)) { removed.add(name); }` とします。",
+            "②は、`afterRequired` を1つずつ見て、`beforeRequired` に無いものを集めます。",
+            "必須だったものを「あってもなくてもよい」に変えるのは、受け取る側がゆるくなるだけなので、壊れません。どちらのリストにも入りません。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> before = readLine(sc);\n        List<String> beforeRequired = readLine(sc);\n        List<String> after = readLine(sc);\n        List<String> afterRequired = readLine(sc);\n\n        List<String> removed = new ArrayList<>();\n        for (String name : before) {\n            if (!after.contains(name)) {\n                removed.add(name);\n            }\n        }\n        List<String> newRequired = new ArrayList<>();\n        for (String name : afterRequired) {\n            if (!beforeRequired.contains(name)) {\n                newRequired.add(name);\n            }\n        }\n        System.out.println(\"removed=\" + join(removed));\n        System.out.println(\"newRequired=\" + join(newRequired));\n        System.out.println(\"breaking=\" + !(removed.isEmpty() && newRequired.isEmpty()));\n    }\n\n    static List<String> readLine(Scanner sc) {\n        String line = sc.hasNextLine() ? sc.nextLine().trim() : \"\";\n        if (line.isEmpty()) {\n            return new ArrayList<>();\n        }\n        return new ArrayList<>(Arrays.asList(line.split(\"\\\\s+\")));\n    }\n\n    static String join(List<String> names) {\n        return names.isEmpty() ? \"NONE\" : String.join(\",\", names);\n    }\n}\n",
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> before = readLine(sc);\n        List<String> beforeRequired = readLine(sc);\n        List<String> after = readLine(sc);\n        List<String> afterRequired = readLine(sc);\n\n        List<String> removed = new ArrayList<>();\n        for (String name : before) {\n            if (!after.contains(name)) {\n                removed.add(name);\n            }\n        }\n\n        List<String> newRequired = new ArrayList<>();\n        for (String name : afterRequired) {\n            if (!beforeRequired.contains(name)) {\n                newRequired.add(name);\n            }\n        }\n\n        boolean breaking = !removed.isEmpty() || !newRequired.isEmpty();\n        System.out.println(\"removed=\" + join(removed));\n        System.out.println(\"newRequired=\" + join(newRequired));\n        System.out.println(\"breaking=\" + breaking);\n    }\n\n    /** 1行を、空白で区切ったリストにする。行が無いときや空の行なら、空のリスト。 */\n    static List<String> readLine(Scanner sc) {\n        String line = sc.hasNextLine() ? sc.nextLine().trim() : \"\";\n        return line.isEmpty() ? List.of() : List.of(line.split(\"\\\\s+\"));\n    }\n\n    static String join(List<String> names) {\n        return names.isEmpty() ? \"NONE\" : String.join(\",\", names);\n    }\n}\n",
           "rubric": [
             "decide"
           ]
