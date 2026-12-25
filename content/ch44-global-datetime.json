@@ -28,15 +28,15 @@
       "objectiveIds": [
         "ch44-o1"
       ],
-      "explanation": "## LocalDateTimeだけでは瞬間が決まらない\n\n`LocalDateTime` は壁時計の表示で、タイムゾーンを持ちません。同じ2026-01-01 09:00でも東京とロンドンでは別の瞬間です。ログ、監査、更新時刻のような世界で一意の時点には `Instant`、利用者の地域で表示・日付計算するなら `ZonedDateTime`、通信形式で固定オフセットを持つなら `OffsetDateTime` を使います。\n\n```svg 同じ瞬間（`Instant`）でも、壁時計（`LocalDateTime`）の表示は地域ごとに違う\n<svg viewBox=\"0 0 720 262\">\n  <path class=\"fig-line-soft\" d=\"M 170 40 L 170 28 L 600 28 L 600 40\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"385\" y=\"18\" text-anchor=\"middle\">LocalDateTime（ゾーンを持たない壁時計の表示）</text>\n\n  <rect class=\"fig-box\" x=\"170\" y=\"48\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"270\" y=\"66\" text-anchor=\"middle\">東京（+09:00）</text>\n  <text class=\"fig-t fig-mono\" x=\"270\" y=\"88\" text-anchor=\"middle\">2026-01-01 09:00</text>\n  <rect class=\"fig-box\" x=\"400\" y=\"48\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"500\" y=\"66\" text-anchor=\"middle\">ロンドン（+00:00）</text>\n  <text class=\"fig-t fig-mono\" x=\"500\" y=\"88\" text-anchor=\"middle\">2026-01-01 00:00</text>\n\n  <line class=\"fig-line\" x1=\"270\" y1=\"104\" x2=\"368\" y2=\"142\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"500\" y1=\"104\" x2=\"394\" y2=\"142\" marker-end=\"arrow\"/>\n\n  <line class=\"fig-line\" x1=\"60\" y1=\"152\" x2=\"678\" y2=\"152\" marker-end=\"arrow\"/>\n  <circle class=\"fig-fill-accent\" cx=\"380\" cy=\"152\" r=\"6\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"672\" y=\"172\" text-anchor=\"end\">時間（UTC の一直線）</text>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"380\" y=\"180\" text-anchor=\"middle\">Instant 2026-01-01T00:00:00Z</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"380\" y=\"202\" text-anchor=\"middle\">世界で1つに決まる瞬間 — ログ・監査・更新時刻はこれ</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"238\" text-anchor=\"middle\">ZonedDateTime ＝ 壁時計 ＋ ZoneId。内部は Instant / UTC で持ち、画面の境界で利用者のゾーンへ変換する</text>\n</svg>\n```\n\nDBやAPIの内部時刻はInstant/UTCで保ち、画面境界で利用者のZoneIdへ変換するのが基本です。",
+      "explanation": "## 「1月1日の9時」だけでは、いつのことか決まらない\n\n東京の `2026-01-01 09:00` と、ロンドンの `2026-01-01 09:00` は、9時間離れた別の瞬間です。第19章で使った `LocalDateTime` は、**壁の時計の表示** だけを持つ型なので、どちらのことかが分かりません。\n\nそこで、「世界で1つに決まる瞬間」を表す型と使い分けます。\n\n| 型 | 表すもの | 使うところ |\n|---|---|---|\n| `Instant` | 世界で1つに決まる瞬間 | ログ、更新時刻、保存する時刻 |\n| `ZonedDateTime` | ある地域の時計で見た時刻 | 画面の表示、日付の計算 |\n| `OffsetDateTime` | 「UTCより9時間先」のような差が付いた時刻 | 通信でやり取りする時刻 |\n| `LocalDateTime` | 壁の時計の表示だけ | 地域が決まっている予定 |\n\n```svg 同じ瞬間（`Instant`）でも、壁時計（`LocalDateTime`）の表示は地域ごとに違う\n<svg viewBox=\"0 0 720 262\">\n  <path class=\"fig-line-soft\" d=\"M 170 40 L 170 28 L 600 28 L 600 40\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"385\" y=\"18\" text-anchor=\"middle\">LocalDateTime（ゾーンを持たない壁時計の表示）</text>\n\n  <rect class=\"fig-box\" x=\"170\" y=\"48\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"270\" y=\"66\" text-anchor=\"middle\">東京（+09:00）</text>\n  <text class=\"fig-t fig-mono\" x=\"270\" y=\"88\" text-anchor=\"middle\">2026-01-01 09:00</text>\n  <rect class=\"fig-box\" x=\"400\" y=\"48\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"500\" y=\"66\" text-anchor=\"middle\">ロンドン（+00:00）</text>\n  <text class=\"fig-t fig-mono\" x=\"500\" y=\"88\" text-anchor=\"middle\">2026-01-01 00:00</text>\n\n  <line class=\"fig-line\" x1=\"270\" y1=\"104\" x2=\"368\" y2=\"142\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"500\" y1=\"104\" x2=\"394\" y2=\"142\" marker-end=\"arrow\"/>\n\n  <line class=\"fig-line\" x1=\"60\" y1=\"152\" x2=\"678\" y2=\"152\" marker-end=\"arrow\"/>\n  <circle class=\"fig-fill-accent\" cx=\"380\" cy=\"152\" r=\"6\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"672\" y=\"172\" text-anchor=\"end\">時間（UTC の一直線）</text>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"380\" y=\"180\" text-anchor=\"middle\">Instant 2026-01-01T00:00:00Z</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"380\" y=\"202\" text-anchor=\"middle\">世界で1つに決まる瞬間 — ログ・監査・更新時刻はこれ</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"238\" text-anchor=\"middle\">ZonedDateTime ＝ 壁時計 ＋ ZoneId。内部は Instant / UTC で持ち、画面の境界で利用者のゾーンへ変換する</text>\n</svg>\n```\n\n**UTC** は、世界共通の基準の時刻です。`Instant` を文字列にすると、`2026-01-01T00:00:00Z` のようにUTCで表示されます。最後の `Z` が「UTCである」という印です。\n\n### 瞬間を、地域の時計で見る\n\n`Instant` に `atZone` で地域を渡すと、その地域の時計の表示になります。\n\n```java\nInstant instant = Instant.parse(\"2026-01-01T00:00:00Z\");\nZonedDateTime tokyo = instant.atZone(ZoneId.of(\"Asia/Tokyo\"));\n\nSystem.out.println(tokyo.format(DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm\")));   // 2026-01-01 09:00\nSystem.out.println(tokyo.toInstant());                                               // 2026-01-01T00:00:00Z\n```\n\n逆に、地域や差の付いた時刻からは `toInstant()` で瞬間に戻せます。\n\n基本の形は、**保存とやり取りは `Instant`、画面に出す直前に利用者の地域へ変換する** です。",
       "samples": [
         {
           "caption": "同じInstantを2地域で表示",
           "code": "import java.time.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Instant i = Instant.parse(\"2026-01-01T00:00:00Z\");\n        System.out.println(i.atZone(ZoneId.of(\"Asia/Tokyo\")));\n        System.out.println(i.atZone(ZoneId.of(\"Europe/London\")));\n    }\n}\n"
         }
       ],
-      "task": "1行に、ISO形式のInstantとzone IDが、この順で入力されます。その地域の `yyyy-MM-dd HH:mm offset` を表示してください。",
-      "starterCode": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant instant = Instant.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        /* TODO */\n    }\n}\n",
+      "task": "瞬間 `instant` を、`zone` の地域の時計で表示してください。\n\n形は `yyyy-MM-dd HH:mm XXX` です。`XXX` は、`+09:00` のような **UTCとの差** を表す記号です。\n\n入力は、瞬間（`2026-01-01T00:00:00Z` の形）、地域名の順です。`2026-01-01T00:00:00Z Asia/Tokyo` なら `2026-01-01 09:00 +09:00` です。地域が `UTC` のとき、差は `Z` と表示されます。",
+      "starterCode": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant instant = Instant.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        // TODO 地域の時計に変えて、決めた形で出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "東京",
@@ -72,15 +72,15 @@
         }
       ],
       "hints": [
-        "`instant.atZone(zone)`。",
-        "patternは `yyyy-MM-dd HH:mm XXX`。"
+        "`instant.atZone(zone)` で、その地域の時刻になります。",
+        "`DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm XXX\")` を作り、`.format(…)` に渡します。"
       ],
-      "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant instant = Instant.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        System.out.println(instant.atZone(zone).format(DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm XXX\")));\n    }\n}\n",
+      "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant instant = Instant.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        DateTimeFormatter f = DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm XXX\");\n        System.out.println(instant.atZone(zone).format(f));\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "`yyyy-MM-ddTHH:mm±HH:mm` のOffsetDateTimeを読み、Instantへ変換してISO形式で表示してください。異なるoffsetでも同じ瞬間になり得ます。",
-          "starterCode": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String text = new Scanner(System.in).next();\n        /* TODO */\n    }\n}\n",
+          "task": "UTCとの差が付いた時刻を、`Instant`（世界で1つに決まる瞬間）に変えて出力してください。\n\n入力は、`2026-01-01T09:00+09:00` の形の時刻が1つです。日本の9時はUTCの0時なので、`2026-01-01T00:00:00Z` と出力します。",
+          "starterCode": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String text = new Scanner(System.in).next();\n        // TODO OffsetDateTime として読み、Instant に変えて出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "JST",
@@ -106,7 +106,7 @@
             }
           ],
           "hints": [
-            "`OffsetDateTime.parse(text).toInstant()`。"
+            "`OffsetDateTime.parse(text)` で読み、`.toInstant()` で瞬間に変えます。そのまま `println` に渡せます。"
           ],
           "solution": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String text = new Scanner(System.in).next();\n        System.out.println(OffsetDateTime.parse(text).toInstant());\n    }\n}\n",
           "sourceChecks": [
@@ -143,15 +143,15 @@
       "objectiveIds": [
         "ch44-o2"
       ],
-      "explanation": "## 地域の規則は固定offsetではない\n\n`ZoneId` は `Asia/Tokyo` や `America/New_York` の地域規則を持ちます。夏時間開始時には存在しないローカル時刻（gap）、終了時には2回現れる時刻（overlap）が生じます。`+09:00` のようなZoneOffsetは固定差だけで、将来の地域規則を表しません。\n\n「24時間後」と「翌日の同じ時刻」はDSTをまたぐと異なることがあります。経過時間ならDuration/Instant、暦上の日付操作ならPeriod/ZonedDateTimeを選びます。\n\n### 夏時間の境目には「無い時刻」と「2回ある時刻」がある\n\n固定の時差では表せない例を、実際に動かして見ます。\n\n```java\nZoneId ny = ZoneId.of(\"America/New_York\");\n\n// 2025-03-09 の 02:30 は、この地域には存在しない\nSystem.out.println(LocalDateTime.of(2025, 3, 9, 2, 30).atZone(ny));\n\n// 2025-11-02 の 01:30 は、この地域に2回ある\nSystem.out.println(LocalDateTime.of(2025, 11, 2, 1, 30).atZone(ny));\n```\n\n```\n2025-03-09T03:30-04:00[America/New_York]\n2025-11-02T01:30-04:00[America/New_York]\n```\n\n1つ目は **02:30 と書いたのに 03:30 になっています**。時計が飛ぶので 02:30 は存在せず、\n`atZone` が後ろへずらしました。2つ目は 01:30 が2回あるうちの **先に来るほう**\n（`-04:00`）が選ばれています。例外は出ません。**黙って解釈が決まる** のが怖いところです。\n\n一方、`Instant` は1つの瞬間なので迷いがありません。\n\n```java\nInstant i = Instant.parse(\"2025-03-09T06:30:00Z\");\nSystem.out.println(i.atZone(ny));   // 2025-03-09T01:30-05:00[America/New_York]\n```\n\n### その地域の「1日の始まり」は atStartOfDay で求める\n\n「期限は◯月◯日まで」のような**日付の境界**も、地域によって瞬間が違います。`LocalDate` からその地域の0時を求めるには `atStartOfDay(zone)` を使います。\n\n```java\nLocalDate limit = LocalDate.of(2025, 3, 9);\n\nSystem.out.println(limit.atStartOfDay(ny));               // 2025-03-09T00:00-05:00[America/New_York]\nSystem.out.println(limit.plusDays(1).atStartOfDay(ny));   // 2025-03-10T00:00-04:00[America/New_York]\n```\n\n夏時間の切り替わりを挟んでも、`atStartOfDay` はその日に実際に存在する最初の時刻を返します（上の2行はoffsetが `-05:00` から `-04:00` へ変わっています）。\n\nそのため「◯日の**23:59:59まで**有効」は、`atTime(23, 59, 59)` と書くより**翌日0時より前**（`plusDays(1).atStartOfDay(zone)` より前）と書くほうが安全です。秒より細かい時刻を取りこぼしません。\n\n> ⚠️ 間違えやすい点 … 「日本は夏時間が無いから関係ない」とは言えません。\n> 利用者や取引先の地域が入れば同じ問題が起きます。保存は `Instant`、\n> 地域の規則が要る計算だけ `ZonedDateTime`、時差を持たない予定は `LocalDateTime` と、\n> 役割で使い分けます。",
+      "explanation": "## 地域の規則は固定offsetではない\n\n`+09:00` のような差（**ZoneOffset**）は、ただの固定の数字です。一方 `America/New_York` のような地域（**ZoneId**）は、「いつからいつまで時計を1時間進めるか」という **規則** まで持っています。\n\nこの、夏のあいだ時計を進める制度が **夏時間**（DST）です。地域によって有無も時期も違い、同じ地域でも季節によってUTCとの差が変わります。\n\nそのため、「24時間後」と「翌日の同じ時刻」が、同じにならない日があります。\n\n| 知りたいこと | 使うもの |\n|---|---|\n| 実際に経った時間 | `Instant` と `Duration` |\n| 「翌日の同じ時刻」のような暦の計算 | `ZonedDateTime` の `plusDays` |\n\n### 夏時間の境目には「無い時刻」と「2回ある時刻」がある\n\n固定の時差では表せない例を、実際に動かして見ます。\n\n```java\nZoneId ny = ZoneId.of(\"America/New_York\");\n\n// 2025-03-09 の 02:30 は、この地域には存在しない\nSystem.out.println(LocalDateTime.of(2025, 3, 9, 2, 30).atZone(ny));\n\n// 2025-11-02 の 01:30 は、この地域に2回ある\nSystem.out.println(LocalDateTime.of(2025, 11, 2, 1, 30).atZone(ny));\n```\n\n```\n2025-03-09T03:30-04:00[America/New_York]\n2025-11-02T01:30-04:00[America/New_York]\n```\n\n1つ目は **02:30 と書いたのに 03:30 になっています**。時計が飛ぶので 02:30 は存在せず、\n`atZone` が後ろへずらしました。2つ目は 01:30 が2回あるうちの **先に来るほう**\n（`-04:00`）が選ばれています。例外は出ません。**黙って解釈が決まる** のが怖いところです。\n\n一方、`Instant` は1つの瞬間なので迷いがありません。\n\n```java\nInstant i = Instant.parse(\"2025-03-09T06:30:00Z\");\nSystem.out.println(i.atZone(ny));   // 2025-03-09T01:30-05:00[America/New_York]\n```\n\n### その地域の「1日の始まり」は atStartOfDay で求める\n\n「期限は◯月◯日まで」のような**日付の境界**も、地域によって瞬間が違います。`LocalDate` からその地域の0時を求めるには `atStartOfDay(zone)` を使います。\n\n```java\nLocalDate limit = LocalDate.of(2025, 3, 9);\n\nSystem.out.println(limit.atStartOfDay(ny));               // 2025-03-09T00:00-05:00[America/New_York]\nSystem.out.println(limit.plusDays(1).atStartOfDay(ny));   // 2025-03-10T00:00-04:00[America/New_York]\n```\n\n夏時間の切り替わりを挟んでも、`atStartOfDay` はその日に実際に存在する最初の時刻を返します（上の2行はoffsetが `-05:00` から `-04:00` へ変わっています）。\n\nそのため「◯日の**23:59:59まで**有効」は、`atTime(23, 59, 59)` と書くより**翌日0時より前**（`plusDays(1).atStartOfDay(zone)` より前）と書くほうが安全です。秒より細かい時刻を取りこぼしません。\n\n> ⚠️ 間違えやすい点 … 「日本は夏時間が無いから関係ない」とは言えません。\n> 利用者や取引先の地域が入れば同じ問題が起きます。保存は `Instant`、\n> 地域の規則が要る計算だけ `ZonedDateTime`、時差を持たない予定は `LocalDateTime` と、\n> 役割で使い分けます。",
       "samples": [
         {
           "caption": "DSTをまたぐ1日",
           "code": "import java.time.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        var z = ZonedDateTime.of(2026, 3, 7, 12, 0, 0, 0, ZoneId.of(\"America/New_York\"));\n        System.out.println(Duration.between(z.toInstant(), z.plusDays(1).toInstant()).toHours());\n    }\n}\n"
         }
       ],
-      "task": "1行に、zone、開始Instant、終了Instant（Instantはどちらも ISO形式）が、この順で入力されます。その地域での開始/終了時刻と実経過時間（時間）を表示してください。",
-      "starterCode": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        ZoneId zone = ZoneId.of(sc.next());\n        Instant from = Instant.parse(sc.next()), to = Instant.parse(sc.next());\n        /* TODO */\n    }\n}\n",
+      "task": "2つの瞬間を地域の時計で表示し、**実際に経った時間** を求めてください。\n\n入力は、地域名、開始の瞬間、終了の瞬間の順です。`Asia/Tokyo 2026-01-01T00:00:00Z 2026-01-01T01:00:00Z` なら、出力はこうです。\n\n```\nfrom=2026-01-01 09:00\nto=2026-01-01 10:00\nhours=1\n```\n\n`hours` は、時計の表示の差ではなく、2つの `Instant` の差から求めます。夏時間の切り替わりをはさむと、この2つは違う値になります。",
+      "starterCode": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        ZoneId zone = ZoneId.of(sc.next());\n        Instant from = Instant.parse(sc.next());\n        Instant to = Instant.parse(sc.next());\n        // TODO from と to を地域の時計で出力し、最後に経った時間を出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "東京1時間",
@@ -185,12 +185,12 @@
         "InstantをatZoneし `yyyy-MM-dd HH:mm` でformat。",
         "経過時間は `Duration.between(from,to).toHours()`。"
       ],
-      "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        ZoneId zone = ZoneId.of(sc.next());\n        Instant from = Instant.parse(sc.next()), to = Instant.parse(sc.next());\n        DateTimeFormatter f = DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm\");\n        System.out.println(\"from=\" + from.atZone(zone).format(f));\n        System.out.println(\"to=\" + to.atZone(zone).format(f));\n        System.out.println(\"hours=\" + Duration.between(from, to).toHours());\n    }\n}\n",
+      "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        ZoneId zone = ZoneId.of(sc.next());\n        Instant from = Instant.parse(sc.next());\n        Instant to = Instant.parse(sc.next());\n        DateTimeFormatter f = DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm\");\n        System.out.println(\"from=\" + from.atZone(zone).format(f));\n        System.out.println(\"to=\" + to.atZone(zone).format(f));\n        System.out.println(\"hours=\" + Duration.between(from, to).toHours());\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "1行に、ローカル日時（`2026-01-01T09:00` の形）とzoneが、この順で入力されます。ZonedDateTimeへ変換してoffsetとInstantを表示してください。DST gapではJavaの標準調整後の時刻も表示します。",
-          "starterCode": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDateTime local = LocalDateTime.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        /* TODO */\n    }\n}\n",
+          "task": "地域の時計の表示 `local` に地域を付けて `ZonedDateTime` にし、次の3つを1行に出力してください。\n\n- `local=` … 変換したあとの時計の表示（`toLocalDateTime()`）\n- `offset=` … UTCとの差（`getOffset()`）\n- `instant=` … 瞬間（`toInstant()`）\n\n入力は、時計の表示、地域名の順です。`2026-01-01T09:00 Asia/Tokyo` なら、出力はこうです。\n\n```\nlocal=2026-01-01T09:00 offset=+09:00 instant=2026-01-01T00:00:00Z\n```\n\n夏時間で **存在しない時刻** も入力されます。Javaが自動でずらすので、その結果をそのまま出力してください。",
+          "starterCode": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDateTime local = LocalDateTime.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        // TODO local に zone を付け、3つの値を1行に出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "東京",
@@ -263,15 +263,15 @@
       "objectiveIds": [
         "ch44-o3"
       ],
-      "explanation": "## now()を直接呼ぶ依存を外へ出す\n\n`Instant.now()` や `LocalDate.now()` を業務ロジック内で直接呼ぶと、テストのたびに結果が変わります。Clockをコンストラクタで受け取り、`Instant.now(clock)` とすれば、本番は `Clock.systemUTC()`、テストは `Clock.fixed(...)` に差し替えられます。\n\n時刻依存もDBや外部APIと同じ依存です。期限判定では「ちょうど期限」の境界と、UTC日付か利用者地域の日付かを仕様として決めます。\n\n### 動かして確かめる\n\n`Clock` を渡す形にすると、時刻を **固定できます**。\n\n```java\nClock fixed = Clock.fixed(Instant.parse(\"2025-01-01T00:00:00Z\"), ZoneOffset.UTC);\n\nSystem.out.println(Instant.now(fixed));     // 2025-01-01T00:00:00Z\nSystem.out.println(LocalDate.now(fixed));   // 2025-01-01\n```\n\n何度呼んでも同じ値が返るので、「月末だけ挙動が変わる」「日付が変わる瞬間」のような\n境界を、その日を待たずにテストできます。\n\n時間を進めたいときは `Clock.offset` です。\n\n```java\nClock tomorrow = Clock.offset(fixed, Duration.ofDays(1));\nSystem.out.println(Instant.now(tomorrow));  // 2025-01-02T00:00:00Z\n```\n\n本番では `Clock.systemUTC()`（または `Clock.system(zone)`）を渡します。\n\n```java\nclass Billing {\n    private final Clock clock;\n    Billing(Clock clock) { this.clock = clock; }        // 本番は systemUTC、テストは fixed\n    boolean isMonthEnd() {\n        LocalDate today = LocalDate.now(clock);\n        return today.getDayOfMonth() == today.lengthOfMonth();\n    }\n}\n```\n\n> ⚠️ 間違えやすい点 … クラスの中で `Instant.now()` や `LocalDate.now()` を\n> **引数なしで呼んだ時点で**、そのクラスは「いま」に依存します。テストのために\n> システム時刻を変えるのは他のテストまで壊すので、`Clock` を受け取る形にしておきます。",
+      "explanation": "## now()を直接呼ぶ依存を外へ出す\n\n「期限を過ぎたか」を調べるメソッドの中で `Instant.now()` を呼ぶと、**動かすたびに結果が変わり**、テストできません。\n\nそこで、時計そのものを表す **`Clock`** を外から受け取ります。`Instant.now(clock)` と書けば、「渡された時計で見た現在時刻」になります。本番では本物の時計 `Clock.systemUTC()` を、テストでは止めた時計 `Clock.fixed(...)` を渡します。\n\n期限を調べるときは、「ちょうど期限」の境界と、UTC日付か利用者地域の日付かを仕様として決めます。\n\n### 動かして確かめる\n\n`Clock` を渡す形にすると、時刻を **固定できます**。\n\n```java\nClock fixed = Clock.fixed(Instant.parse(\"2025-01-01T00:00:00Z\"), ZoneOffset.UTC);\n\nSystem.out.println(Instant.now(fixed));     // 2025-01-01T00:00:00Z\nSystem.out.println(LocalDate.now(fixed));   // 2025-01-01\n```\n\n何度呼んでも同じ値が返るので、「月末だけ挙動が変わる」「日付が変わる瞬間」のような\n境界を、その日を待たずにテストできます。\n\n時間を進めたいときは `Clock.offset` です。\n\n```java\nClock tomorrow = Clock.offset(fixed, Duration.ofDays(1));\nSystem.out.println(Instant.now(tomorrow));  // 2025-01-02T00:00:00Z\n```\n\n本番では `Clock.systemUTC()`（または `Clock.system(zone)`）を渡します。\n\n```java\nclass Billing {\n    private final Clock clock;\n    Billing(Clock clock) { this.clock = clock; }        // 本番は systemUTC、テストは fixed\n    boolean isMonthEnd() {\n        LocalDate today = LocalDate.now(clock);\n        return today.getDayOfMonth() == today.lengthOfMonth();\n    }\n}\n```\n\n> ⚠️ 間違えやすい点 … クラスの中で `Instant.now()` や `LocalDate.now()` を\n> **引数なしで呼んだ時点で**、そのクラスは「いま」に依存します。テストのために\n> システム時刻を変えるのは他のテストまで壊すので、`Clock` を受け取る形にしておきます。",
       "samples": [
         {
           "caption": "固定時計で期限判定",
           "code": "import java.time.*;\n\nclass Service {\n    Clock clock;\n\n    Service(Clock c) {\n        clock = c;\n    }\n\n    boolean expired(Instant limit) {\n        return !Instant.now(clock).isBefore(limit);\n    }\n}\n\npublic class Main {\n    public static void main(String[] a) {\n        Clock c = Clock.fixed(Instant.parse(\"2026-01-01T00:00:00Z\"), ZoneOffset.UTC);\n        System.out.println(new Service(c).expired(Instant.parse(\"2026-01-01T00:00:00Z\")));\n    }\n}\n"
         }
       ],
-      "task": "1行に、固定now と期限 `limit`（どちらもISO形式のInstant）が、この順で入力されます。Clock.fixedを注入した `ExpiryService` で、nowがlimit以上なら `expired`、未満なら `active` と表示してください。",
-      "starterCode": "import java.time.*;\nimport java.util.*;\n\nclass ExpiryService {\n    private final Clock clock;\n\n    ExpiryService(Clock clock) {\n        this.clock = clock;\n    }\n\n    String status(Instant limit) {\n        // TODO: clock の現在時刻が limit 以上なら expired、未満なら active を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next()), limit = Instant.parse(sc.next());\n        Clock clock = Clock.fixed(now, ZoneOffset.UTC);\n        System.out.println(new ExpiryService(clock).status(limit));\n    }\n}\n",
+      "task": "期限切れを調べる `status` を書いてください。現在時刻は `Instant.now(clock)` で取ります。引数なしの `Instant.now()` は使いません。\n\n- 現在時刻が期限 `limit` **以上** なら `expired`\n- `limit` より前なら `active`\n\n入力は、現在時刻、期限の順です（どちらも `2026-01-01T00:00:00Z` の形）。`main` が、現在時刻で止めた時計を渡します。2つがちょうど同じ時刻のときは `expired` です。",
+      "starterCode": "import java.time.*;\nimport java.util.*;\n\nclass ExpiryService {\n    private final Clock clock;\n\n    ExpiryService(Clock clock) {\n        this.clock = clock;\n    }\n\n    String status(Instant limit) {\n        // TODO clock の現在時刻が limit 以上なら expired、未満なら active を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next());\n        Instant limit = Instant.parse(sc.next());\n        Clock clock = Clock.fixed(now, ZoneOffset.UTC);\n        System.out.println(new ExpiryService(clock).status(limit));\n    }\n}\n",
       "visibleCases": [
         {
           "label": "期限前",
@@ -302,15 +302,15 @@
         }
       ],
       "hints": [
-        "`Instant now=Instant.now(clock)`。",
-        "`!now.isBefore(limit)` ならexpired。"
+        "`Instant now = Instant.now(clock);` で、渡された時計の現在時刻を取ります。",
+        "`now.isBefore(limit)` なら `active`、それ以外（ちょうど同じ時刻も含む）は `expired` です。"
       ],
-      "solution": "import java.time.*;\nimport java.util.*;\n\nclass ExpiryService {\n    private final Clock clock;\n\n    ExpiryService(Clock clock) {\n        this.clock = clock;\n    }\n\n    String status(Instant limit) {\n        return !Instant.now(clock).isBefore(limit) ? \"expired\" : \"active\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next()), limit = Instant.parse(sc.next());\n        Clock clock = Clock.fixed(now, ZoneOffset.UTC);\n        System.out.println(new ExpiryService(clock).status(limit));\n    }\n}\n",
+      "solution": "import java.time.*;\nimport java.util.*;\n\nclass ExpiryService {\n    private final Clock clock;\n\n    ExpiryService(Clock clock) {\n        this.clock = clock;\n    }\n\n    String status(Instant limit) {\n        Instant now = Instant.now(clock);\n        return now.isBefore(limit) ? \"active\" : \"expired\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next());\n        Instant limit = Instant.parse(sc.next());\n        Clock clock = Clock.fixed(now, ZoneOffset.UTC);\n        System.out.println(new ExpiryService(clock).status(limit));\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "1行に、固定Clockに使うInstant（ISO形式）とzoneが、この順で入力されます。これを受けるGreetingServiceを作り、その地域の時刻が5〜11時ならmorning、12〜17時ならafternoon、それ以外nightを返してください。",
-          "starterCode": "import java.time.*;\nimport java.util.*;\n\nclass GreetingService {\n    private final Clock clock;\n    private final ZoneId zone;\n\n    GreetingService(Clock c, ZoneId z) {\n        clock = c;\n        zone = z;\n    }\n\n    String greeting() {\n        // TODO: zone での時刻に応じて morning / afternoon / night を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        System.out.println(new GreetingService(Clock.fixed(now, ZoneOffset.UTC), zone).greeting());\n    }\n}\n",
+          "task": "地域の時刻に合わせた挨拶を返す `greeting` を書いてください。\n\n| その地域の時刻 | 返す文字列 |\n|---|---|\n| 5時台〜11時台 | `morning` |\n| 12時台〜17時台 | `afternoon` |\n| それ以外 | `night` |\n\n現在時刻は `Instant.now(clock)` で取り、`zone` の地域の時計に変えてから、時（`getHour()`）を見ます。\n\n入力は、現在の瞬間、地域名の順です。`2026-01-01T00:00:00Z Asia/Tokyo` なら、東京は9時なので `morning` です。",
+          "starterCode": "import java.time.*;\nimport java.util.*;\n\nclass GreetingService {\n    private final Clock clock;\n    private final ZoneId zone;\n\n    GreetingService(Clock c, ZoneId z) {\n        clock = c;\n        zone = z;\n    }\n\n    String greeting() {\n        // TODO zone での時刻に応じて morning / afternoon / night を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        System.out.println(new GreetingService(Clock.fixed(now, ZoneOffset.UTC), zone).greeting());\n    }\n}\n",
           "visibleCases": [
             {
               "label": "東京朝",
@@ -346,16 +346,11 @@
             }
           ],
           "hints": [
-            "`ZonedDateTime.now(clock.withZone(zone)).getHour()` またはInstant.now(clock).atZone(zone)。",
-            "5<=h<12、12<=h<18で分けます。"
+            "`int hour = Instant.now(clock).atZone(zone).getHour();` で、その地域の「時」が取れます。",
+            "`hour >= 5 && hour < 12` なら `morning`、`hour >= 12 && hour < 18` なら `afternoon`、どちらでもなければ `night` です。"
           ],
-          "solution": "import java.time.*;\nimport java.util.*;\n\nclass GreetingService {\n    private final Clock clock;\n    private final ZoneId zone;\n\n    GreetingService(Clock c, ZoneId z) {\n        clock = c;\n        zone = z;\n    }\n\n    String greeting() {\n        int h = Instant.now(clock).atZone(zone).getHour();\n        return h >= 5 && h < 12 ? \"morning\" : h < 18 && h >= 12 ? \"afternoon\" : \"night\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        System.out.println(new GreetingService(Clock.fixed(now, ZoneOffset.UTC), zone).greeting());\n    }\n}\n",
+          "solution": "import java.time.*;\nimport java.util.*;\n\nclass GreetingService {\n    private final Clock clock;\n    private final ZoneId zone;\n\n    GreetingService(Clock c, ZoneId z) {\n        clock = c;\n        zone = z;\n    }\n\n    String greeting() {\n        int hour = Instant.now(clock).atZone(zone).getHour();\n        if (hour >= 5 && hour < 12) {\n            return \"morning\";\n        }\n        if (hour >= 12 && hour < 18) {\n            return \"afternoon\";\n        }\n        return \"night\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        System.out.println(new GreetingService(Clock.fixed(now, ZoneOffset.UTC), zone).greeting());\n    }\n}\n",
           "sourceChecks": [
-            {
-              "pattern": "\\bClock\\b",
-              "minimum": 1,
-              "message": "現在時刻は `Clock` として受け取ってください。`Instant.now()` を直接呼ぶと、テストで時刻を固定できません。"
-            },
             {
               "pattern": "now\\s*\\(\\s*(?:this\\s*\\.\\s*)?clock\\b|\\bclock\\s*\\.\\s*instant\\s*\\(",
               "minimum": 1,
@@ -395,8 +390,8 @@
           "code": "import java.time.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Instant stored = Instant.parse(\"2026-08-09T20:00:00Z\");   // 保存はUTC\n        System.out.println(stored.atZone(ZoneId.of(\"Asia/Tokyo\")).toLocalDateTime());\n        System.out.println(stored.atZone(ZoneId.of(\"America/New_York\")).toLocalDateTime());\n    }\n}"
         }
       ],
-      "task": "【基本】1行に、OffsetDateTimeが2つ入力されます（オフセットは `Z` や `+09:00` の形）。同じ瞬間ならsame、前後ならbefore/afterと表示してください。",
-      "starterCode": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        OffsetDateTime a = OffsetDateTime.parse(sc.next()), b = OffsetDateTime.parse(sc.next());\n        /* TODO */\n    }\n}\n",
+      "task": "【基本】2つの時刻が **同じ瞬間か** を調べ、同じなら `same`、1つ目が先なら `before`、あとなら `after` と出力してください。\n\n`09:00+09:00` と `00:00Z` は、書き方は違っても同じ瞬間です。`Instant` に変えてから比べます。\n\n入力は、UTCとの差が付いた時刻が2つです。`2026-01-01T09:00+09:00 2026-01-01T00:00Z` なら `same` です。",
+      "starterCode": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        OffsetDateTime a = OffsetDateTime.parse(sc.next());\n        OffsetDateTime b = OffsetDateTime.parse(sc.next());\n\n        // TODO Instant に変えて比べ、same / before / after を出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "同じ瞬間",
@@ -422,9 +417,9 @@
         }
       ],
       "hints": [
-        "両方をtoInstantしてcompareTo。"
+        "`a.toInstant().compareTo(b.toInstant())` は、同じ瞬間なら `0`、`a` が先なら負、あとなら正の数になります。`if` で3つに分けます。"
       ],
-      "solution": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant a = OffsetDateTime.parse(sc.next()).toInstant(), b = OffsetDateTime.parse(sc.next()).toInstant();\n        int c = a.compareTo(b);\n        System.out.println(c == 0 ? \"same\" : c < 0 ? \"before\" : \"after\");\n    }\n}\n",
+      "solution": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        OffsetDateTime a = OffsetDateTime.parse(sc.next());\n        OffsetDateTime b = OffsetDateTime.parse(sc.next());\n\n        int c = a.toInstant().compareTo(b.toInstant());\n        if (c == 0) {\n            System.out.println(\"same\");\n        } else if (c < 0) {\n            System.out.println(\"before\");\n        } else {\n            System.out.println(\"after\");\n        }\n    }\n}\n",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -432,8 +427,8 @@
             "ch44-o4"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】1行に、開始Instant（ISO形式）、分数（整数。マイナスも来ます）、表示zoneが、この順で入力されます。終了Instantと地域時刻を表示してください。",
-          "starterCode": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant start = Instant.parse(sc.next());\n        long minutes = sc.nextLong();\n        ZoneId zone = ZoneId.of(sc.next());\n        /* TODO */\n    }\n}\n",
+          "task": "【組み合わせ】開始の瞬間から `minutes` 分後を求め、瞬間と、地域の時計の表示の両方で出力してください。\n\n入力は、開始の瞬間、分数（整数。マイナスも来ます）、地域名の順です。`2026-01-01T00:00:00Z 90 Asia/Tokyo` なら、出力はこうです。\n\n```\ninstant=2026-01-01T01:30:00Z\nlocal=2026-01-01 10:30\n```",
+          "starterCode": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant start = Instant.parse(sc.next());\n        long minutes = sc.nextLong();\n        ZoneId zone = ZoneId.of(sc.next());\n        // TODO minutes 分後の瞬間を求め、2通りの形で出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "90分後",
@@ -487,8 +482,8 @@
             "ch44-o4"
           ],
           "kind": "applied",
-          "task": "【実践】1行に、固定now（ISO形式のInstant）、zone、期限のローカル日付（`yyyy-MM-dd` の形）が、この順で入力されます。その地域で期限日の23:59:59まで有効（＝**翌日0時より前なら有効**）としactive/expiredを判定してください。",
-          "starterCode": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        LocalDate date = LocalDate.parse(sc.next());\n        /* TODO */\n    }\n}\n",
+          "task": "【実践】「その地域で、期限の日が終わるまで有効」を調べます。有効なら `active`、過ぎていれば `expired` と出力してください。\n\n「23時59分59秒まで」ではなく、**翌日の0時より前** と考えると、秒より細かい時刻も取りこぼしません。\n\n1. 期限の翌日の0時を、`date.plusDays(1).atStartOfDay(zone)` で求めて `Instant` に変える\n2. `now` がそれより前なら `active`、違えば `expired` を出力する\n\n入力は、現在の瞬間、地域名、期限の日付（`2026-01-01` の形）の順です。`2026-01-01T14:59:59Z Asia/Tokyo 2026-01-01` なら、東京はまだ23時59分59秒なので `active` です。",
+          "starterCode": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        LocalDate date = LocalDate.parse(sc.next());\n        // ① 期限の翌日の0時を Instant で求める\n\n        // ② now と比べて出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "東京期限内",

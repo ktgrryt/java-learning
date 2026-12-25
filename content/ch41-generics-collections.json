@@ -31,8 +31,8 @@
           "code": "record Pair<L, R>(L left, R right) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Pair<String, Integer> p = new Pair<>(\"age\", 20);\n        System.out.println(p.left() + \"=\" + p.right());\n    }\n}\n"
         }
       ],
-      "task": "汎用的な `Box<T>` を作り、入力文字列と整数をそれぞれBoxへ入れて `text=... number=...` と表示してください。Boxは値を返す `get()` を持ちます。",
-      "starterCode": "import java.util.*;\n\n// ここに Box<T> を作る（値を1つ持ち、get() で返す）\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        /* TODO */\n    }\n}\n",
+      "task": "どんな型の値でも1つ入れられる箱 `Box<T>` を作り、文字列用と整数用の2つを使ってみます。\n\n1. `class Box<T>` を書く。値を1つ持ち、コンストラクタで受け取り、`T get()` で返す\n2. `text`（`Box<String>`）と `number`（`Box<Integer>`）を作り、入力された値を入れる\n\n入力は、単語と整数が1つずつです。`java 21` なら、`text=java number=21` と出力します（出力の行はひな形にあります）。",
+      "starterCode": "import java.util.*;\n\n// ① class Box<T> を書く（値を1つ持ち、get() で返す）\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        // ② Box<String> text と Box<Integer> number を作り、入力した値を入れる\n\n        /* ①と②が書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(\"text=\" + text.get() + \" number=\" + number.get());\n        ここまで */\n    }\n}\n",
       "visibleCases": [
         {
           "label": "基本",
@@ -58,15 +58,15 @@
         }
       ],
       "hints": [
-        "Boxに `private final T value`、コンストラクタ、`T get()` を書きます。",
-        "`Box<String>` と `Box<Integer>` を作ります。"
+        "`Box<T>` の中では、`T` をふつうの型名のように使います。フィールドは `private final T value;`、コンストラクタは `Box(T value) { this.value = value; }`、メソッドは `T get() { return value; }` です。",
+        "`Box<String> text = new Box<>(sc.next());` のように、使う側で型を決めます。整数の箱は `Box<Integer>` です。"
       ],
       "solution": "import java.util.*;\n\nclass Box<T> {\n    private final T value;\n\n    Box(T value) {\n        this.value = value;\n    }\n\n    T get() {\n        return value;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Box<String> text = new Box<>(sc.next());\n        Box<Integer> number = new Box<>(sc.nextInt());\n        System.out.println(\"text=\" + text.get() + \" number=\" + number.get());\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "`static <T> T second(List<T> list)` を作り、2番目の単語と2番目の整数を表示してください。入力は必ず各2件以上です。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    static<T> T second(List<T> list) {\n        // TODO\n        return null;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> words = List.of(sc.next(), sc.next());\n        List<Integer> nums = List.of(sc.nextInt(), sc.nextInt());\n        System.out.println(second(words));\n        System.out.println(second(nums));\n    }\n}\n",
+          "task": "リストの **2番目** を返すメソッド `second` の中身を書いてください。`<T>` が付いているので、単語のリストにも整数のリストにも同じメソッドが使えます。\n\n入力は、単語2つ、整数2つの順です。`a b 10 20` なら、`b` と `20` を1行ずつ出力します。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    static <T> T second(List<T> list) {\n        // TODO list の2番目（番号は 1）を返す\n        return null;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> words = List.of(sc.next(), sc.next());\n        List<Integer> nums = List.of(sc.nextInt(), sc.nextInt());\n        System.out.println(second(words));\n        System.out.println(second(nums));\n    }\n}\n",
           "visibleCases": [
             {
               "label": "2型",
@@ -92,17 +92,10 @@
             }
           ],
           "hints": [
-            "宣言は `static <T> T second(...)`。",
-            "`return list.get(1);`。"
+            "`T` は「呼び出したときに決まる型」です。戻り値の型も `T` なので、リストから取り出した値をそのまま返せます。",
+            "`return list.get(1);` です。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    static<T> T second(List<T> list) {\n        return list.get(1);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> words = List.of(sc.next(), sc.next());\n        List<Integer> nums = List.of(sc.nextInt(), sc.nextInt());\n        System.out.println(second(words));\n        System.out.println(second(nums));\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "<\\s*T\\s*>\\s*T\\s+second\\s*\\(",
-              "minimum": 1,
-              "message": "`static <T> T second(List<T> list)` の形で作ってください。型ごとに同じメソッドを書かずに済みます。"
-            }
-          ]
+          "solution": "import java.util.*;\n\npublic class Main {\n    static <T> T second(List<T> list) {\n        return list.get(1);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> words = List.of(sc.next(), sc.next());\n        List<Integer> nums = List.of(sc.nextInt(), sc.nextInt());\n        System.out.println(second(words));\n        System.out.println(second(nums));\n    }\n}\n"
         }
       ],
       "quiz": [
@@ -139,7 +132,7 @@
           "code": "import java.util.*;\n\npublic class Main {\n    static double sum(List<? extends Number> xs) {\n        double r = 0;\n        for (Number x : xs) r += x.doubleValue();\n        return r;\n    }\n\n    public static void main(String[] args) {\n        List<Integer> ints = List.of(1, 2, 3);\n        List<Double> prices = List.of(1.5, 2.5);\n\n        // 引数が List<Number> だと、List<Integer> も List<Double> も渡せない\n        System.out.println(sum(ints));\n        System.out.println(sum(prices));\n    }\n}"
         }
       ],
-      "task": "1行に、整数3個と小数2個が、この順で入力されます（どちらもマイナスも来ます）。`sum(List<? extends Number>)` を完成させ、整数3個の合計と小数2個の合計をそれぞれ表示してください。",
+      "task": "`List<Integer>` も `List<Double>` も受け取れるメソッド `sum(List<? extends Number> xs)` の中身を書いてください。全部を `double` として合計して返します。\n\n取り出した値は `Number` として扱えます。`doubleValue()` を呼ぶと `double` になります。\n\n入力は、整数3個、小数2個の順です（どちらもマイナスも来ます）。`1 2 3 1.5 2.5` なら、`6.0` と `4.0` を1行ずつ出力します。",
       "starterCode": "import java.util.*;\n\npublic class Main {\n    static double sum(List<? extends Number> xs) {\n        // TODO: xs をすべて double として合計して返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        var a = List.of(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        var b = List.of(sc.nextDouble(), sc.nextDouble());\n        System.out.printf(Locale.ROOT, \"%.1f%n%.1f%n\", sum(a), sum(b));\n    }\n}\n",
       "visibleCases": [
         {
@@ -166,15 +159,15 @@
         }
       ],
       "hints": [
-        "`double total=0;`。",
-        "`for (Number n : xs) total += n.doubleValue();`。"
+        "`double total = 0;` を用意し、拡張for で足していきます。要素を受ける変数の型は `Number` です。",
+        "`for (Number n : xs)` の中で `total += n.doubleValue();`、最後に `return total;` です。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    static double sum(List<? extends Number> xs) {\n        double total = 0;\n        for (Number n : xs) total += n.doubleValue();\n        return total;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        var a = List.of(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        var b = List.of(sc.nextDouble(), sc.nextDouble());\n        System.out.printf(Locale.ROOT, \"%.1f%n%.1f%n\", sum(a), sum(b));\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    static double sum(List<? extends Number> xs) {\n        double total = 0;\n        for (Number n : xs) {\n            total += n.doubleValue();\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        var a = List.of(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        var b = List.of(sc.nextDouble(), sc.nextDouble());\n        System.out.printf(Locale.ROOT, \"%.1f%n%.1f%n\", sum(a), sum(b));\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "`addDefaults(List<? super Integer>)` で1,2,3を追加し、`List<Integer>` と `List<Number>` の両方へ追加した結果を表示してください。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    static void addDefaults(List<? super Integer> out) {\n        /* TODO */\n    }\n\n    public static void main(String[] args) {\n        List<Integer> a = new ArrayList<>();\n        List<Number> b = new ArrayList<>();\n        addDefaults(a);\n        addDefaults(b);\n        System.out.println(a);\n        System.out.println(b);\n    }\n}\n",
+          "task": "今度は **書き込む側** です。`addDefaults(List<? super Integer> out)` の中で、`1` `2` `3` を追加してください。\n\n`main` は、`List<Integer>` と `List<Number>` の両方を渡しています。`? super Integer` なので、どちらにも整数を追加できます。入力はありません。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    static void addDefaults(List<? super Integer> out) {\n        // TODO 1, 2, 3 を out に追加する\n    }\n\n    public static void main(String[] args) {\n        List<Integer> a = new ArrayList<>();\n        List<Number> b = new ArrayList<>();\n        addDefaults(a);\n        addDefaults(b);\n        System.out.println(a);\n        System.out.println(b);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "2種類",
@@ -184,7 +177,7 @@
           ],
           "hiddenCases": [],
           "hints": [
-            "out.addへ1,2,3を渡します。"
+            "`out.add(1);` のように、1つずつ追加します。書き込むだけなので、キャストは要りません。"
           ],
           "sourceChecks": [
             {
@@ -223,8 +216,8 @@
           "code": "public class Main {\n    static<T> boolean sameType(Object value, Class<T> type) {\n        return type.isInstance(value);\n    }\n\n    public static void main(String[] args) {\n        System.out.println(sameType(\"java\", String.class));\n    }\n}\n"
         }
       ],
-      "task": "1行に、値の種類 `kind`（`string` か `integer`）と値 `raw` が、この順で入力されます（`integer` のときの値はマイナスも来ます）。`Class<?>` と `isInstance` を使って `type=型名 match=true` と表示してください。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next();\n        String raw = sc.next();\n        Object value;\n        Class<?> type;\n        /* TODO */\n    }\n}\n",
+      "task": "型の情報を `Class<?>` の変数で持ち、`isInstance` で「値がその型か」を実行時に確かめます。\n\n1. `kind` に応じて、`value` と `type` に値を入れる\n2. `type=型名 match=判定結果` を出力する。型名は `type.getSimpleName()`、判定は `type.isInstance(value)`\n\n| `kind` | `value` | `type` |\n|---|---|---|\n| `string` | `raw` のまま | `String.class` |\n| `integer` | `raw` を整数に変えた値 | `Integer.class` |\n\n入力は、`kind` と値 `raw` の順です。`integer 42` なら、`type=Integer match=true` と出力します。",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next();\n        String raw = sc.next();\n        Object value;\n        Class<?> type;\n        // ① kind に応じて value と type に値を入れる\n\n        // ② type=型名 match=… を出力する（match は type.isInstance(value)）\n    }\n}\n",
       "visibleCases": [
         {
           "label": "String",
@@ -255,15 +248,15 @@
         }
       ],
       "hints": [
-        "stringならvalue=raw、type=String.class。integerならparseIntしてInteger.class。",
-        "`type.isInstance(value)`。"
+        "`if (kind.equals(\"integer\")) { … } else { … }` で分けます。どちらの道でも、`value` と `type` の両方に値を入れます。",
+        "整数の側は `value = Integer.parseInt(raw);` と `type = Integer.class;`、文字列の側は `value = raw;` と `type = String.class;` です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next();\n        String raw = sc.next();\n        Object value;\n        Class<?> type;\n        if (kind.equals(\"integer\")) {\n            value = Integer.parseInt(raw);\n            type = Integer.class;\n        } else {\n            value = raw;\n            type = String.class;\n        }\n        System.out.println(\"type=\" + type.getSimpleName() + \" match=\" + type.isInstance(value));\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "2つのリストの実行時クラスが同じかを表示し、続けて各リストの先頭要素の型名を表示してください。型引数は実行時クラスからは区別できないことを確かめます。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> a = List.of(\"x\");\n        List<Integer> b = List.of(1);\n        /* TODO */\n    }\n}\n",
+          "task": "**型引数は、実行時のクラスには残りません。** それを自分の目で確かめます。`a`（`List<String>`）と `b`（`List<Integer>`）について、次の3行を出力してください。\n\n| 出力 | 求め方 |\n|---|---|\n| `listClassSame=true` | `a.getClass()` と `b.getClass()` を `==` で比べる |\n| `aElement=String` | `a` の先頭の要素の `getClass().getSimpleName()` |\n| `bElement=Integer` | `b` の先頭の要素の `getClass().getSimpleName()` |\n\nリストのクラスは同じですが、中の要素は自分の型を持っています。入力はありません。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> a = List.of(\"x\");\n        List<Integer> b = List.of(1);\n        // TODO リストのクラスを比べた結果と、先頭の要素の型名を出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "型消去",
@@ -306,11 +299,6 @@
       ],
       "sourceChecks": [
         {
-          "pattern": "Class\\s*<\\s*\\?\\s*>",
-          "minimum": 1,
-          "message": "型そのものは `Class<?>` の変数へ受け取ってください。型名を文字列で組み立てると、実行時の型を扱う練習になりません。"
-        },
-        {
           "pattern": "\\.isInstance\\s*\\(",
           "minimum": 1,
           "message": "一致の判定は `isInstance` で行ってください。`match=true` と直接書くと、値がその型かを実行時に確かめたことになりません。"
@@ -330,8 +318,8 @@
           "code": "import java.util.*;\n\npublic class Main {\n    static<T> void copy(List<? extends T> src, List<? super T> dst) {\n        dst.addAll(src);\n    }\n\n    public static void main(String[] args) {\n        List<Number> out = new ArrayList<>();\n        copy(List.of(1, 2), out);\n        System.out.println(out);\n    }\n}\n"
         }
       ],
-      "task": "【基本】1行に、件数 `n`（`0` 以上）、続けて `n` 件ぶんの「単語と整数」が入力されます。`Pair<K,V>` recordを作り、`key=value` を入力順に表示してください。",
-      "starterCode": "import java.util.*;\n/* TODO: Pair recordを宣言する */ public class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        /* TODO */\n    }\n}\n",
+      "task": "【基本】2つの値を組にする `Pair<K, V>` を **record** で作ってください。`K` と `V` の2つの型パラメータを持ちます。\n\n1. `record Pair<K, V>(K key, V value) { }` を書く\n2. ループの中で、入力した単語と整数から `Pair` を作り、`xs` に入れる\n\n入力は、件数 `n`（`0` もあります）、続けて `n` 件の「単語と整数」です。`2 a 1 b 2` なら、`a=1` と `b=2` を1行ずつ出力します（出力の行はひな形にあります）。",
+      "starterCode": "import java.util.*;\n// ① record Pair<K, V> を書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        /* ①が書けたら、この行と、下の「ここまで」の行を消す\n        List<Pair<String, Integer>> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            // ② 単語と整数を読み、Pair にして xs に入れる\n        }\n        for (var p : xs) {\n            System.out.println(p.key() + \"=\" + p.value());\n        }\n        ここまで */\n    }\n}\n",
       "visibleCases": [
         {
           "label": "2件",
@@ -357,18 +345,18 @@
         }
       ],
       "hints": [
-        "`record Pair<K,V>(K key,V value){}`。",
-        "読み込みと表示をそれぞれループします。"
+        "型パラメータは、record の名前のすぐ後ろに書きます。`record Pair<K, V>(K key, V value) { }` です。",
+        "②は `xs.add(new Pair<>(sc.next(), sc.nextInt()));` です。`xs` の型から、`K` は `String`、`V` は `Integer` に決まります。"
       ],
-      "solution": "import java.util.*;\n\nrecord Pair<K, V>(K key, V value) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Pair<String, Integer>> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) xs.add(new Pair<>(sc.next(), sc.nextInt()));\n        for (var p : xs) System.out.println(p.key() + \"=\" + p.value());\n    }\n}\n",
+      "solution": "import java.util.*;\n\nrecord Pair<K, V>(K key, V value) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Pair<String, Integer>> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            xs.add(new Pair<>(sc.next(), sc.nextInt()));\n        }\n        for (var p : xs) {\n            System.out.println(p.key() + \"=\" + p.value());\n        }\n    }\n}\n",
       "extraTasks": [
         {
           "objectiveIds": [
             "ch41-o2"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】1行に、個数 `n`（`0` 以上）、続けて `n` 個の整数（マイナスも来ます）が入力されます。`copy(List<? extends T>, List<? super T>)` を完成させ、IntegerリストをNumberリストへ追加してください。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    static<T> void copy(List<? extends T> src, List<? super T> dst) {\n        /* TODO */\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> src = new ArrayList<>();\n        for (int i = 0; i < n; i++) src.add(sc.nextInt());\n        List<Number> dst = new ArrayList<>(List.of(0.5));\n        copy(src, dst);\n        System.out.println(dst);\n    }\n}\n",
+          "task": "【組み合わせ】`src` の中身を全部 `dst` に追加する `copy` の中身を書いてください。\n\n`src` は読むだけなので `? extends T`、`dst` は書き込むだけなので `? super T` です。`main` は、`Integer` のリストを `Number` のリストへ追加しています。\n\n入力は、個数 `n`（`0` もあります）、続けて `n` 個の整数です（マイナスも来ます）。`dst` には最初から `0.5` が入っているので、`3 1 2 3` なら `[0.5, 1, 2, 3]` と出力されます。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    static <T> void copy(List<? extends T> src, List<? super T> dst) {\n        // TODO src の要素を1つずつ dst に追加する\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> src = new ArrayList<>();\n        for (int i = 0; i < n; i++) src.add(sc.nextInt());\n        List<Number> dst = new ArrayList<>(List.of(0.5));\n        copy(src, dst);\n        System.out.println(dst);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "copy",
@@ -396,27 +384,15 @@
           "hints": [
             "拡張forでsrcからTを読み、dst.addします。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    static<T> void copy(List<? extends T> src, List<? super T> dst) {\n        for (T v : src) dst.add(v);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> src = new ArrayList<>();\n        for (int i = 0; i < n; i++) src.add(sc.nextInt());\n        List<Number> dst = new ArrayList<>(List.of(0.5));\n        copy(src, dst);\n        System.out.println(dst);\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "\\?\\s*extends\\s+T",
-              "minimum": 1,
-              "message": "取り出すだけの側は `List<? extends T>` です。"
-            },
-            {
-              "pattern": "\\?\\s*super\\s+T",
-              "minimum": 1,
-              "message": "入れる側は `List<? super T>` です（Producer-Extends, Consumer-Super）。"
-            }
-          ]
+          "solution": "import java.util.*;\n\npublic class Main {\n    static <T> void copy(List<? extends T> src, List<? super T> dst) {\n        for (T v : src) {\n            dst.add(v);\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> src = new ArrayList<>();\n        for (int i = 0; i < n; i++) src.add(sc.nextInt());\n        List<Number> dst = new ArrayList<>(List.of(0.5));\n        copy(src, dst);\n        System.out.println(dst);\n    }\n}\n"
         },
         {
           "objectiveIds": [
             "ch41-o3"
           ],
           "kind": "applied",
-          "task": "【実践】語をn個読み、**数字だけの語**と**それ以外**に分けて数えます。\n`words=2 numbers=3` の形で表示してください。\n\nひな形には `count(List<String>)` があります。ここへ `count(List<Integer>)` を**足すことはできません**。\n型消去のあと2つは同じ形になり、多重定義として区別できないからです。\n**名前を分けて**（`countWords` / `countNumbers` など）解いてください。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 型引数の違いだけでは多重定義できない。ここを直す。 */\n    static int count(List<String> values) {\n        return values.size();\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        List<Integer> numbers = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            String token = sc.next();\n            // TODO 数字だけの語は numbers へ、そうでなければ words へ入れる\n            words.add(token);\n        }\n        // TODO 消去後も区別できる形にした count を呼び、words=... numbers=... を表示する\n        System.out.println(\"words=\" + count(words));\n    }\n}\n",
+          "task": "【実践】型引数だけが違うメソッドは、同じ名前で2つ作れません。`count(List<String>)` と `count(List<Integer>)` は、型消去のあと同じ形になるからです。\n\n入力された語を「数字だけの語」と「それ以外」に分けて、それぞれの件数を出力してください。\n\n1. 数字だけの語なら整数に変えて `numbers` へ、そうでなければ `words` へ入れる\n2. 件数を返すメソッドを、**別の名前で2つ**（`countWords` と `countNumbers` など）用意して呼ぶ\n\n数字だけかどうかは、`token.matches(\"-?\\\\d+\")` で調べられます（先頭の `-` はあってもよい、という意味です）。\n\n入力は、1行目に個数 `n`、2行目に `n` 個の語です。`5` / `apple 10 pen -3 book` なら、`words=3 numbers=2` と出力します。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 型引数の違いだけでは多重定義できない。ここを直す。 */\n    static int count(List<String> values) {\n        return values.size();\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        List<Integer> numbers = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            String token = sc.next();\n            // TODO 数字だけの語は numbers へ、そうでなければ words へ入れる\n            words.add(token);\n        }\n        // TODO 名前を分けた2つのメソッドを呼び、words=… numbers=… の形で出力する\n        System.out.println(\"words=\" + count(words));\n    }\n}\n",
           "visibleCases": [
             {
               "label": "混在",

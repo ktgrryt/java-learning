@@ -20,15 +20,15 @@
       "objectiveIds": [
         "ch42-o1"
       ],
-      "explanation": "## 10進数を正確に扱う\n\n`double` は2進数の近似値なので、`0.1 + 0.2` が厳密な `0.3` にならないことがあります。金額や規則で桁が決まる計算には `BigDecimal` を使います。\n\n```java\nBigDecimal price = new BigDecimal(\"12.30\");\nBigDecimal total = price.multiply(BigDecimal.valueOf(3));\n```\n\n```svg `double` は2進数の近似値。10進の桁が決まっている計算は `BigDecimal` で持つ\n<svg viewBox=\"0 0 720 246\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"24\">10進の 0.1 を2進数で表すと</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"40\" width=\"340\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"184\" y=\"60\" text-anchor=\"middle\">0.000110011001100110011...</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"184\" y=\"80\" text-anchor=\"middle\">循環して終わらない → 有限桁に収まらない</text>\n  <line class=\"fig-line-ng\" x1=\"358\" y1=\"68\" x2=\"400\" y2=\"68\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box-ng\" x=\"406\" y=\"40\" width=\"300\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"556\" y=\"60\" text-anchor=\"middle\">0.1000000000000000055511...</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"556\" y=\"80\" text-anchor=\"middle\">double が実際に持っている値</text>\n\n  <text class=\"fig-t fig-mono fig-small\" x=\"14\" y=\"140\">0.1 + 0.2</text>\n  <line class=\"fig-line-ng\" x1=\"104\" y1=\"140\" x2=\"140\" y2=\"140\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box-ng\" x=\"146\" y=\"124\" width=\"260\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"276\" y=\"140\" text-anchor=\"middle\">0.30000000000000004</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"420\" y=\"140\">== 0.3 は false になる</text>\n\n  <rect class=\"fig-box-ok\" x=\"14\" y=\"176\" width=\"340\" height=\"52\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"184\" y=\"196\" text-anchor=\"middle\">new BigDecimal(\"12.30\")</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"184\" y=\"214\" text-anchor=\"middle\">10進の桁と scale をそのまま保つ</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"374\" y=\"192\">new BigDecimal(0.1) は誤差ごと取り込む</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"374\" y=\"212\">equals は scale も見る（1.0 ≠ 1.00）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"374\" y=\"232\">値そのものを比べるなら compareTo</text>\n</svg>\n```\n\n小数は文字列または `BigDecimal.valueOf(double)` から作ります。`new BigDecimal(0.1)` はdoubleの誤差まで取り込むので避けます。BigDecimalは不変で、`add` や `multiply` の戻り値を受け取る必要があります。割り切れない除算には桁数と `RoundingMode` を指定します。\n\n`equals` は値だけでなくscaleも比較するため、`1.0` と `1.00` はequalsでは異なります。数値として比べるときは `compareTo` を使います。",
+      "explanation": "## `double` で金額を計算すると、合わなくなる\n\n```java\nSystem.out.println(0.1 + 0.2);   // 0.30000000000000004\n```\n\n`double` は中身を2進数の近似値で持つので、`0.1` をぴったり表せません。1回の誤差は小さくても、金額の計算では1円のずれになります。\n\n**`BigDecimal`** は、10進数のまま正確に計算する型です。\n\n```java\nBigDecimal price = new BigDecimal(\"12.30\");               // 文字列から作る\nBigDecimal total = price.multiply(BigDecimal.valueOf(3)); // 掛け算\nSystem.out.println(total);                                // 36.90\n```\n\n```svg `double` は2進数の近似値。10進の桁が決まっている計算は `BigDecimal` で持つ\n<svg viewBox=\"0 0 720 246\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"24\">10進の 0.1 を2進数で表すと</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"40\" width=\"340\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"184\" y=\"60\" text-anchor=\"middle\">0.000110011001100110011...</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"184\" y=\"80\" text-anchor=\"middle\">循環して終わらない → 有限桁に収まらない</text>\n  <line class=\"fig-line-ng\" x1=\"358\" y1=\"68\" x2=\"400\" y2=\"68\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box-ng\" x=\"406\" y=\"40\" width=\"300\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"556\" y=\"60\" text-anchor=\"middle\">0.1000000000000000055511...</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"556\" y=\"80\" text-anchor=\"middle\">double が実際に持っている値</text>\n\n  <text class=\"fig-t fig-mono fig-small\" x=\"14\" y=\"140\">0.1 + 0.2</text>\n  <line class=\"fig-line-ng\" x1=\"104\" y1=\"140\" x2=\"140\" y2=\"140\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box-ng\" x=\"146\" y=\"124\" width=\"260\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"276\" y=\"140\" text-anchor=\"middle\">0.30000000000000004</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"420\" y=\"140\">== 0.3 は false になる</text>\n\n  <rect class=\"fig-box-ok\" x=\"14\" y=\"176\" width=\"340\" height=\"52\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"184\" y=\"196\" text-anchor=\"middle\">new BigDecimal(\"12.30\")</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"184\" y=\"214\" text-anchor=\"middle\">10進の桁と scale をそのまま保つ</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"374\" y=\"192\">new BigDecimal(0.1) は誤差ごと取り込む</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"374\" y=\"212\">equals は scale も見る（1.0 ≠ 1.00）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"374\" y=\"232\">値そのものを比べるなら compareTo</text>\n</svg>\n```\n\n### 使い方の決まりは4つ\n\n| やりたいこと | 書き方 |\n|---|---|\n| 小数から作る | `new BigDecimal(\"0.1\")` のように **文字列** で渡す |\n| 計算する | `add` `subtract` `multiply` `divide`（`+` や `*` は使えない） |\n| 桁をそろえて丸める | `setScale(2, RoundingMode.HALF_UP)` … 小数第2位まで、四捨五入 |\n| 大きさを比べる | `a.compareTo(b)` … 同じなら `0`、`a` が大きければ正、小さければ負 |\n\n`BigDecimal` は **不変** です。`total.add(x);` と書いただけでは何も変わらないので、`total = total.add(x);` のように結果を受け取ります。\n\n> ⚠️ 間違えやすい点 … 等しいかどうかを `equals` で調べると、`1.0` と `1.00` は **違う値** になります。小数点以下の桁数（scale）まで比べるからです。値として比べるときは `compareTo` を使います。\n\n:::more `new BigDecimal(0.1)` と、割り切れない割り算\n`new BigDecimal(0.1)` のように `double` を渡すと、`double` の誤差までそのまま取り込みます。`double` の変数しかないときは `BigDecimal.valueOf(d)` を使います。\n\n`1 ÷ 3` のように割り切れない `divide` は、桁数を決めないと `ArithmeticException` になります。`a.divide(b, 2, RoundingMode.HALF_UP)` のように、桁数と丸め方を渡します。\n:::",
       "samples": [
         {
           "caption": "税を計算して丸める",
           "code": "import java.math.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        BigDecimal price = new BigDecimal(\"100.00\");\n        BigDecimal tax = price.multiply(new BigDecimal(\"0.10\"));\n        System.out.println(price.add(tax).setScale(2, RoundingMode.HALF_UP));\n    }\n}\n"
         }
       ],
-      "task": "単価price（小数文字列）と個数countを読み、`BigDecimal` で金額を計算して小数第2位へHALF_UPで丸め、`total=0.00` の形で表示してください。",
-      "starterCode": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String price = sc.next();\n        int count = sc.nextInt();\n        /* TODO */\n    }\n}\n",
+      "task": "単価と個数から金額を計算し、**小数第2位まで四捨五入** して出力してください。\n\n入力は、単価 `price`（小数の文字列）、個数 `count` の順です。`12.345 3` なら `37.035` を丸めて `total=37.04`、`100 2` なら `total=200.00` です。",
+      "starterCode": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String price = sc.next();\n        int count = sc.nextInt();\n        // TODO BigDecimal で 単価 × 個数 を計算し、丸めて total=… の形で出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "通常",
@@ -69,15 +69,15 @@
         }
       ],
       "hints": [
-        "`new BigDecimal(price)` と `BigDecimal.valueOf(count)`。",
-        "multiply後に `setScale(2, RoundingMode.HALF_UP)`。"
+        "`new BigDecimal(price)` で単価を作り、`.multiply(BigDecimal.valueOf(count))` で掛けます。",
+        "続けて `.setScale(2, RoundingMode.HALF_UP)` をつなぐと、小数第2位まで四捨五入されます。`BigDecimal total` に入れて出力します。"
       ],
-      "solution": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String price = sc.next();\n        int count = sc.nextInt();\n        BigDecimal total = new BigDecimal(price).multiply(BigDecimal.valueOf(count)).setScale(2, RoundingMode.HALF_UP);\n        System.out.println(\"total=\" + total);\n    }\n}\n",
+      "solution": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String price = sc.next();\n        int count = sc.nextInt();\n        BigDecimal total = new BigDecimal(price)\n                .multiply(BigDecimal.valueOf(count))\n                .setScale(2, RoundingMode.HALF_UP);\n        System.out.println(\"total=\" + total);\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "1行に、小数の文字列が2つ入力されます（マイナスも来ます）。この2つをBigDecimalで比較し、数値として同じなら `same`、左が大きければ `left`、右なら `right` と表示してください。scaleの違いは無視します。",
-          "starterCode": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        BigDecimal a = new BigDecimal(sc.next()), b = new BigDecimal(sc.next());\n        /* TODO */\n    }\n}\n",
+          "task": "2つの小数を `BigDecimal` として比べ、同じなら `same`、左が大きければ `left`、右が大きければ `right` と出力してください。\n\n`1.0` と `1.00` は、**同じ値** として扱います。\n\n入力は、小数の文字列が2つです（マイナスも来ます）。`1.0 1.00` なら `same` です。",
+          "starterCode": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        BigDecimal a = new BigDecimal(sc.next());\n        BigDecimal b = new BigDecimal(sc.next());\n        // TODO compareTo で比べて、same / left / right を出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "scale違い",
@@ -113,9 +113,9 @@
             }
           ],
           "hints": [
-            "`int c=a.compareTo(b)`。"
+            "`int c = a.compareTo(b);` は、同じなら `0`、`a` が大きければ正の数、小さければ負の数になります。`if` で3つに分けて出力します。"
           ],
-          "solution": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        BigDecimal a = new BigDecimal(sc.next()), b = new BigDecimal(sc.next());\n        int c = a.compareTo(b);\n        System.out.println(c == 0 ? \"same\" : c > 0 ? \"left\" : \"right\");\n    }\n}\n",
+          "solution": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        BigDecimal a = new BigDecimal(sc.next());\n        BigDecimal b = new BigDecimal(sc.next());\n        int c = a.compareTo(b);\n        if (c == 0) {\n            System.out.println(\"same\");\n        } else if (c > 0) {\n            System.out.println(\"left\");\n        } else {\n            System.out.println(\"right\");\n        }\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "\\.compareTo\\s*\\(",
@@ -151,15 +151,15 @@
       "objectiveIds": [
         "ch42-o2"
       ],
-      "explanation": "## 型の範囲を超えても例外にならない\n\n通常の整数演算は範囲を超えると桁あふれし、符号が変わっても自動では例外になりません。入力の上限から型を選び、必要なら `Math.addExact`、`subtractExact`、`multiplyExact` であふれを例外として検出します。\n\n`BigInteger` はメモリの許す範囲で巨大整数を扱います。演算子ではなく `add`、`multiply`、`pow` などのメソッドを使い、BigDecimalと同様に不変です。カウンタやIDに無条件で使うのではなく、本当に任意精度が必要な領域で選びます。\n\n### 動かして確かめる\n\n```java\nSystem.out.println(Integer.MAX_VALUE + 1);\n```\n\n```\n-2147483648\n```\n\n`int` の最大値に1を足すと、例外ではなく **最小値へ回り込みます**。金額や件数の計算で\nこれが起きると、誰も気づかないまま値が壊れます。\n\n気づけるようにするには `Math.addExact` を使います。\n\n```java\nMath.addExact(Integer.MAX_VALUE, 1);\n```\n\n```\nArithmeticException: integer overflow\n```\n\n桁数そのものが足りないときは `BigInteger` です。上限がありません。\n\n```java\nBigInteger.valueOf(Integer.MAX_VALUE).add(BigInteger.ONE);   // 2147483648\nBigInteger.TWO.pow(100);   // 1267650600228229401496703205376\n```\n\n> ⚠️ 間違えやすい点 … `long` にすれば安心、ではありません。`long` にも上限があり、\n> 回り込み方も同じです。「たぶん収まる」ではなく、**入力の上限から必要な型を決める**か、\n> `addExact` / `multiplyExact` で気づけるようにしておきます。",
+      "explanation": "## 型の範囲を超えても例外にならない\n\n`int` や `long` の計算が範囲を超えることを **桁あふれ**（オーバーフロー）といいます。困るのは、エラーにならず、**違う値のまま処理が続く** ことです。\n\n```java\nSystem.out.println(Integer.MAX_VALUE + 1);\n```\n\n```\n-2147483648\n```\n\n`int` の最大値に1を足すと、例外ではなく **最小値へ回り込みます**。金額や件数の計算で\nこれが起きると、誰も気づかないまま値が壊れます。\n\n気づけるようにするには `Math.addExact` を使います。\n\n```java\nMath.addExact(Integer.MAX_VALUE, 1);\n```\n\n```\nArithmeticException: integer overflow\n```\n\n`subtractExact`（引き算）と `multiplyExact`（掛け算）もあります。\n\n`long` にも収まらない数を扱うときは **`BigInteger`** です。桁数の上限がありません。`BigDecimal` と同じで、計算は `+` ではなく `add` や `multiply` で書き、結果を受け取ります。\n\n```java\nBigInteger.valueOf(Integer.MAX_VALUE).add(BigInteger.ONE);   // 2147483648\nBigInteger.TWO.pow(100);   // 1267650600228229401496703205376\n```\n\n> ⚠️ 間違えやすい点 … `long` にすれば安心、ではありません。`long` にも上限があり、\n> 回り込み方も同じです。「たぶん収まる」ではなく、**入力の上限から必要な型を決める**か、\n> `addExact` / `multiplyExact` で気づけるようにしておきます。",
       "samples": [
         {
           "caption": "あふれを検出",
           "code": "public class Main {\n    public static void main(String[] args) {\n        try {\n            System.out.println(Math.multiplyExact(1_000_000_000, 3));\n        } catch (ArithmeticException e) {\n            System.out.println(\"overflow\");\n        }\n    }\n}\n"
         }
       ],
-      "task": "`long` の値が2つ、1行に入力されます（`Long.MIN_VALUE` や `Long.MAX_VALUE` も来ます）。`Math.addExact` で加算してください。あふれたら `overflow`、成功なら結果を表示します。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long a = sc.nextLong(), b = sc.nextLong();\n        /* TODO */\n    }\n}\n",
+      "task": "2つの `long` を足して出力してください。**あふれたら `overflow`** と出力します。\n\n`Math.addExact` は、あふれたときに `ArithmeticException` を投げます。\n\n入力は、`long` の値が2つです（`long` の最大値や最小値も来ます）。`10 -3` なら `7`、`9223372036854775807 1` なら `overflow` です。",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long a = sc.nextLong(), b = sc.nextLong();\n        // TODO あふれを検出しながら足し、結果か overflow を出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "通常",
@@ -202,8 +202,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "整数n（0以上）を読み、BigIntegerでn!を求めて表示してください。100などlongを超える値も入力されます。",
-          "starterCode": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int n = new Scanner(System.in).nextInt();\n        BigInteger result = BigInteger.ONE;\n        /* TODO */ System.out.println(result);\n    }\n}\n",
+          "task": "`n!`（1から `n` までを全部掛けた数）を、`BigInteger` で求めてください。`long` に収まらない大きさになります。\n\n整数 `n`（`0` 以上）が入力されます。`5` なら `1×2×3×4×5` で `120`、`0` なら `1` です。",
+          "starterCode": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int n = new Scanner(System.in).nextInt();\n        BigInteger result = BigInteger.ONE;\n        // TODO 2 から n までを、順に result に掛ける\n        System.out.println(result);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "5!",
@@ -234,13 +234,13 @@
             }
           ],
           "hints": [
-            "1からnまで回し、`result=result.multiply(BigInteger.valueOf(i))`。"
+            "`for` で `i` を `2` から `n` まで回し、`result = result.multiply(BigInteger.valueOf(i));` と掛けていきます。`int` は `BigInteger.valueOf` で変えてから渡します。"
           ],
-          "solution": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int n = new Scanner(System.in).nextInt();\n        BigInteger result = BigInteger.ONE;\n        for (int i = 2; i <= n; i++) result = result.multiply(BigInteger.valueOf(i));\n        System.out.println(result);\n    }\n}\n",
+          "solution": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int n = new Scanner(System.in).nextInt();\n        BigInteger result = BigInteger.ONE;\n        for (int i = 2; i <= n; i++) {\n            result = result.multiply(BigInteger.valueOf(i));\n        }\n        System.out.println(result);\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "BigInteger\\s*\\.\\s*(ONE|valueOf)",
-              "minimum": 1,
+              "minimum": 2,
               "message": "`BigInteger.ONE` から始め、値は `BigInteger.valueOf` で作ってください。"
             },
             {
@@ -279,8 +279,8 @@
         "ch42-o1"
       ],
       "explanation": "## 金額は正確に、整数はあふれに気をつけて\n\nこの章で扱った2つを組み合わせます。**金額は `BigDecimal` で10進数のまま計算し、\n丸め方と桁数を自分で決める**こと。**整数は `long` でも上限があるので、\n`Math.addExact` / `Math.multiplyExact` であふれに気づけるようにする**ことです。\n\n新しい文法は出てきません。迷ったら `42-1` と `42-2` の解説へ戻ってください。\n\n| 確かめること | どこで学んだか |\n|---|---|\n| `setScale(2, RoundingMode.HALF_UP)` で桁と丸めを決める | `42-1` |\n| `divide` は割り切れない可能性を考える（ここでは100で割るので割り切れます） | `42-1` |\n| `Math.addExact` / `Math.multiplyExact` は、あふれたら例外で知らせる | `42-2` |\n| `BigInteger` は桁数の上限がない | `42-2` |\n\n> ⚠️ `double` は使いません。`0.1 + 0.2` が `0.30000000000000004` になる型で\n> 金額を扱うと、合計が1円ずれます。理由は `42-1` の解説にあります。",
-      "task": "【基本】単価 `price`（小数の文字列）、個数 `count`、割引率 `rate`（%の整数）を読み、\n割引後の金額を**小数第2位・`HALF_UP`** で丸めて `total=...` の形で表示してください。\n\n計算は「単価 × 個数 × (100 - 割引率) ÷ 100」です。100で割るので割り切れます。",
-      "starterCode": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        BigDecimal price = new BigDecimal(sc.next());\n        int count = sc.nextInt();\n        int rate = sc.nextInt();\n        // TODO 割引後の金額を小数第2位でHALF_UPに丸めて total=... の形で表示する\n        System.out.println(\"total=\" + price);\n    }\n}\n",
+      "task": "【基本】割引後の金額を求め、**小数第2位まで四捨五入** して出力してください。計算は「単価 × 個数 × (100 − 割引率) ÷ 100」です。100で割るので、必ず割り切れます。\n\n入力は、単価 `price`（小数の文字列）、個数 `count`、割引率 `rate`（%の整数）の順です。`100.00 3 10` なら `total=270.00` と出力します。",
+      "starterCode": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        BigDecimal price = new BigDecimal(sc.next());\n        int count = sc.nextInt();\n        int rate = sc.nextInt();\n        // TODO 割引後の金額を計算し、丸めて total=… の形で出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "1割引",
@@ -331,7 +331,7 @@
             "ch42-o2"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】`long` の値が2つ、1行に入力されます（`Long.MIN_VALUE` や `Long.MAX_VALUE` も来ます）。その積を表示します。\n`long` に収まるなら `long=積`、**あふれるなら `BigInteger` で計算して** `big=積` と表示してください。\n\n「たぶん収まる」で書かず、あふれを**検出してから**切り替えます。",
+          "task": "【組み合わせ】2つの `long` の積を出力します。`long` に収まるなら `long=積`、**あふれるなら `BigInteger` で計算し直して** `big=積` と出力してください。\n\n入力は、`long` の値が2つです（最大値や最小値も来ます）。`3 4` なら `long=12`、`9223372036854775807 2` なら `big=18446744073709551614` です。",
           "starterCode": "import java.math.BigInteger;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long a = sc.nextLong();\n        long b = sc.nextLong();\n        // TODO あふれない範囲なら long=積、あふれるなら big=積 を表示する\n        System.out.println(\"long=\" + (a * b));\n    }\n}\n",
           "visibleCases": [
             {
@@ -391,8 +391,8 @@
             "ch42-o2"
           ],
           "kind": "applied",
-          "task": "【実践】明細の合計を出します。件数 `n` を読み、続けてn行を `price count` の形で読みます\n（`price` は小数の文字列、`count` は `long`）。次の2行を表示してください。\n\n1. `count=個数の合計`。ただし合計が `long` からあふれたら `count=overflow`\n2. `total=金額の合計`（**小数第2位・`HALF_UP`**）\n\n金額は `BigDecimal` なのであふれません。**あふれるのは個数の側だけ**です。\n個数があふれても、金額は最後まで計算して表示します。",
-          "starterCode": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long count = 0;\n        BigDecimal total = BigDecimal.ZERO;\n        for (int i = 0; i < n; i++) {\n            BigDecimal price = new BigDecimal(sc.next());\n            long each = sc.nextLong();\n            // TODO 金額を足す。個数はあふれを検出しながら足す\n            count = count + each;\n        }\n        System.out.println(\"count=\" + count);\n        System.out.println(\"total=\" + total);\n    }\n}\n",
+          "task": "【実践】明細の、個数と金額の合計を求めます。個数の合計は `long` からあふれることがあります。\n\n1. 金額（`price` × 個数）を `total` に足す\n2. 個数を `count` に足す。あふれたら `overflow` を `true` にし、そのあとは足さない\n\nあふれるのは個数だけです。そのときも、金額は最後まで計算します。\n\n入力は、件数 `n`、続けて `n` 行の「単価（小数）と個数（`long`）」です。`2` / `10.00 3` / `5.555 2` なら、出力はこうです（丸めと出力はひな形にあります）。\n\n```\ncount=5\ntotal=41.11\n```\n\nあふれたときは、1行目が `count=overflow` になります。",
+          "starterCode": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long count = 0;\n        boolean overflow = false;\n        BigDecimal total = BigDecimal.ZERO;\n        for (int i = 0; i < n; i++) {\n            BigDecimal price = new BigDecimal(sc.next());\n            long each = sc.nextLong();\n            // ① 金額を total に足す\n\n            // ② あふれていなければ、個数を count に足す。あふれたら overflow を true にする\n        }\n        System.out.println(\"count=\" + (overflow ? \"overflow\" : String.valueOf(count)));\n        System.out.println(\"total=\" + total.setScale(2, RoundingMode.HALF_UP));\n    }\n}\n",
           "visibleCases": [
             {
               "label": "2件",
@@ -433,11 +433,6 @@
               "pattern": "addExact\\s*\\(",
               "minimum": 1,
               "message": "個数のあふれは `Math.addExact` で検出します。"
-            },
-            {
-              "pattern": "setScale\\s*\\(",
-              "minimum": 1,
-              "message": "金額の桁数と丸め方は `setScale` で決めます。"
             }
           ]
         }

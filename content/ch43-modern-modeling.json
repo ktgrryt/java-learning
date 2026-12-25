@@ -35,8 +35,8 @@
           "code": "sealed interface Payment permits Cash, Card { }\n\nrecord Cash(int amount) implements Payment { }\n\nrecord Card(int amount) implements Payment { }\n\npublic class Main {\n    public static void main(String[] a) {\n        Payment p = new Cash(100);\n        System.out.println(p);\n    }\n}\n"
         }
       ],
-      "task": "1行に、種類 `kind` とテキスト `text`（空白を含まない1語）が、この順で入力されます。`kind` には `ok` のほか、`error` や `ng` のような **`ok` 以外の語** も来ます。\n\nsealed interface `Result` と、`Ok(String value)`、`Error(String message)` の2つのrecordを作り、`kind` が `ok` なら `Ok`、それ以外は `Error` にして表示してください。",
-      "starterCode": "import java.util.*;\n/* TODO types */ public class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next(), text = sc.next();\n        Object r = null;\n        /* TODO */ System.out.println(r);\n    }\n}\n",
+      "task": "処理の結果を、「成功」と「失敗」の **2つしかない型** で表します。\n\n1. `sealed interface Result` を書き、`permits` で `Ok` と `Error` だけを許す\n2. `record Ok(String value)` と `record Error(String message)` を書き、`Result` を実装する\n3. `main` の `null` を、`kind` が `ok` なら `Ok`、それ以外なら `Error` を作る式に置き換える\n\n入力は、種類 `kind`、文字列 `text` の順です。`kind` には `ok` のほか、`error` や `ng` なども来ます。`ok saved` なら `Ok[value=saved]`、`error denied` なら `Error[message=denied]` と出力されます。",
+      "starterCode": "import java.util.*;\n// ① sealed interface Result を書く\n\n// ② record Ok と record Error を書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next(), text = sc.next();\n        Object r = null;   // ③ null を、Ok か Error を作る式に置き換える\n        System.out.println(r);\n    }\n}\n",
       "visibleCases": [
         {
           "label": "成功",
@@ -62,15 +62,15 @@
         }
       ],
       "hints": [
-        "`sealed interface Result permits Ok, Error {}`。",
-        "recordは暗黙にfinalです。"
+        "①は `sealed interface Result permits Ok, Error { }` です。`permits` に書いた型だけが、`Result` を実装できます。",
+        "②は `record Ok(String value) implements Result { }` の形です。③は `kind.equals(\"ok\") ? new Ok(text) : new Error(text)` です。変数の型も `Result` に変えられます。"
       ],
       "solution": "import java.util.*;\n\nsealed interface Result permits Ok, Error { }\n\nrecord Ok(String value) implements Result { }\n\nrecord Error(String message) implements Result { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next(), text = sc.next();\n        Result r = kind.equals(\"ok\") ? new Ok(text) : new Error(text);\n        System.out.println(r);\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "sealed class `Shape` とfinal class `Circle`、non-sealed class `Rectangle` を宣言し、入力に応じてクラスの単純名を表示してください。",
-          "starterCode": "import java.util.*;\n/* TODO hierarchy */ public class Main {\n    public static void main(String[] args) {\n        String kind = new Scanner(System.in).next();\n        Object s = null;\n        /* TODO */ System.out.println(s.getClass().getSimpleName());\n    }\n}\n",
+          "task": "`sealed` は、クラスの継承にも使えます。サブクラスは、その先の継承をどうするかを必ず書きます。\n\n| クラス | 指定 | 意味 |\n|---|---|---|\n| `Shape` | `sealed abstract`（`permits` は `Circle` と `Rectangle`） | この2つだけが継承できる |\n| `Circle` | `final` | これ以上は継承させない |\n| `Rectangle` | `non-sealed` | ここから先は自由に継承できる |\n\n3つのクラスを書き（中身は空で構いません）、`main` の `\"\"` を、`kind` が `circle` なら `Circle`、それ以外なら `Rectangle` を作る式に置き換えてください。\n\n入力は、種類 `kind` の1語です。`circle` なら `Circle` と出力されます。",
+          "starterCode": "import java.util.*;\n// ① Shape・Circle・Rectangle を書く\n\npublic class Main {\n    public static void main(String[] args) {\n        String kind = new Scanner(System.in).next();\n        Object s = \"\";   // ② \"\" を、Circle か Rectangle を作る式に置き換える\n        System.out.println(s.getClass().getSimpleName());\n    }\n}\n",
           "visibleCases": [
             {
               "label": "円",
@@ -153,7 +153,7 @@
           "code": "public class Main {\n    static String describe(Object x) {\n        return switch (x) {\n            case null -> \"null\";\n            case Integer n when n > 0 -> \"positive\";\n            case Integer n -> \"integer\";\n            case String s -> \"text\";\n            default -> \"other\";\n        };\n    }\n\n    public static void main(String[] a) {\n        for (Object x : new Object[] {3, -1, \"abc\", 2.5, null}) {\n            System.out.println(x + \" -> \" + describe(x));\n        }\n    }\n}"
         }
       ],
-      "task": "1行に、初期値 `start`（整数。マイナスも来ます）、続けて `add n`（`n` は整数）または `reset` が入力されます。\n\nsealedな `Command`（`Add(int value)` / `Reset()`）をswitchで処理し、`add n` なら `start` に加算した値、`reset` なら0を表示してください。defaultは使いません。",
+      "task": "`Command` は、`Add`（足す）と `Reset`（0に戻す）の2種類だけです。`switch` で分けて、結果を返す `apply` を書いてください。\n\n| 命令 | 返す値 |\n|---|---|\n| `Add(int value)` | `start` に `value` を足した値 |\n| `Reset()` | `0` |\n\n`sealed` なので、2つの `case` で全部です。**`default` は書きません**。\n\n入力は、初期値 `start`、続けて `add n` か `reset` です（数はマイナスも来ます）。`10 add -3` なら `7`、`10 reset` なら `0` です。",
       "starterCode": "import java.util.*;\n\nsealed interface Command permits Add, Reset { }\n\nrecord Add(int value) implements Command { }\n\nrecord Reset() implements Command { }\n\npublic class Main {\n    static int apply(int start, Command c) {\n        // TODO: Add なら start に加算した値、Reset なら 0 を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int start = sc.nextInt();\n        String op = sc.next();\n        Command c = op.equals(\"add\") ? new Add(sc.nextInt()) : new Reset();\n        System.out.println(apply(start, c));\n    }\n}\n",
       "visibleCases": [
         {
@@ -185,8 +185,8 @@
         }
       ],
       "hints": [
-        "`return switch(c)`。",
-        "`case Add(int value) -> start + value; case Reset() -> 0;`。"
+        "`return switch (c) { … };` の形で、`case` ごとに返す値を `->` の右に書きます。",
+        "`case Add(int value) -> start + value;` と `case Reset() -> 0;` です。"
       ],
       "solution": "import java.util.*;\n\nsealed interface Command permits Add, Reset { }\n\nrecord Add(int value) implements Command { }\n\nrecord Reset() implements Command { }\n\npublic class Main {\n    static int apply(int start, Command c) {\n        return switch (c) {\n            case Add(int value) -> start + value;\n            case Reset() -> 0;\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int start = sc.nextInt();\n        String op = sc.next();\n        Command c = op.equals(\"add\") ? new Add(sc.nextInt()) : new Reset();\n        System.out.println(apply(start, c));\n    }\n}\n",
       "sourceChecks": [
@@ -205,7 +205,7 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "1行に、`null` / `int 値` / `text 値` のいずれかが入力されます（`int` の値はマイナスも来ます）。これをObjectとして受け、switchパターンで `null`、`positive:n`、`integer:n`、`text:s` のいずれかを表示してください。",
+          "task": "どんな型が来るか分からない `Object` を、`switch` で見分けます。`describe` を書いてください。\n\n| `x` の中身 | 返す文字列 |\n|---|---|\n| `null` | `null` |\n| `0` より大きい整数 | `positive:` と値 |\n| それ以外の整数 | `integer:` と値 |\n| 文字列 | `text:` と値 |\n\n`Object` には、ほかの型も入りえます。最後に `default` も要ります（戻り値は何でも構いません）。\n\n入力は、`null`、`int 値`、`text 値` のどれかです。`int 3` なら `positive:3`、`null` なら `null` です。",
           "starterCode": "import java.util.*;\n\npublic class Main {\n    static String describe(Object x) {\n        // TODO: x の形に応じた文字列を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next();\n        Object x = switch (kind) {\n            case \"null\" -> null;\n            case \"int\" -> sc.nextInt();\n            default -> sc.next();\n        };\n        System.out.println(describe(x));\n    }\n}\n",
           "visibleCases": [
             {
@@ -232,8 +232,8 @@
             }
           ],
           "hints": [
-            "`case Integer n when n > 0` を通常のInteger caseより前に置きます。",
-            "case nullも書きます。"
+            "`case Integer n when n > 0` のように、`when` で条件を足せます。**条件の付いたほうを先に** 書きます。",
+            "`null` は `case null -> \"null\";` と書きます。文字列は `case String text -> \"text:\" + text;`、最後は `default -> \"other\";` です。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    static String describe(Object x) {\n        return switch (x) {\n            case null -> \"null\";\n            case Integer n when n > 0 -> \"positive:\" + n;\n            case Integer n -> \"integer:\" + n;\n            case String text -> \"text:\" + text;\n            default -> \"other\";\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next();\n        Object x = switch (kind) {\n            case \"null\" -> null;\n            case \"int\" -> sc.nextInt();\n            default -> sc.next();\n        };\n        System.out.println(describe(x));\n    }\n}\n",
           "sourceChecks": [
@@ -282,8 +282,8 @@
           "code": "record Point(int x, int y) { }\n\nrecord Line(Point from, Point to) { }\n\npublic class Main {\n    public static void main(String[] a) {\n        Object x = new Line(new Point(1, 2), new Point(3, 4));\n        if (x instanceof Line(Point(int x1, int y1), Point(int x2, int y2))) System.out.println(x1 + y1 + x2 + y2);\n    }\n}\n"
         }
       ],
-      "task": "1行に、顧客名（空白を含まない1語）と金額（整数。マイナスも来ます）が、この順で入力されます。record `Customer(String name)` と `Order(Customer customer,int amount)` を作り、record patternで分解して `name:amount` と表示してください。",
-      "starterCode": "import java.util.*;\n\nrecord Customer(String name) { }\n\nrecord Order(Customer customer, int amount) { }\n\npublic class Main {\n    static String label(Object value) {\n        // TODO: Order を分解して name:amount の文字列を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(label(new Order(new Customer(sc.next()), sc.nextInt())));\n    }\n}\n",
+      "task": "入れ子になった record を **1つのパターンで分解** して、名前と金額を取り出します。`label` を書いてください。\n\n`Order` の中には `Customer` が入っていて、その中に `name` があります。`value` が `Order` なら `name:amount` の形の文字列を、違えば `unknown` を返します。\n\n入力は、名前、金額（整数。マイナスも来ます）の順です。`alice 1200` なら `alice:1200` です。",
+      "starterCode": "import java.util.*;\n\nrecord Customer(String name) { }\n\nrecord Order(Customer customer, int amount) { }\n\npublic class Main {\n    static String label(Object value) {\n        // TODO Order なら分解して name:amount を、違えば unknown を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(label(new Order(new Customer(sc.next()), sc.nextInt())));\n    }\n}\n",
       "visibleCases": [
         {
           "label": "注文",
@@ -309,13 +309,13 @@
         }
       ],
       "hints": [
-        "`if (value instanceof Order(Customer(String name), int amount))`。"
+        "`value instanceof Order(Customer(String name), int amount)` と書くと、型の確認と、`name` と `amount` の取り出しが同時にできます。`if` の中で `name + \":\" + amount` を返します。"
       ],
-      "solution": "import java.util.*;\n\nrecord Customer(String name) { }\n\nrecord Order(Customer customer, int amount) { }\n\npublic class Main {\n    static String label(Object value) {\n        if (value instanceof Order(Customer(String name), int amount)) return name + \":\" + amount;\n        return \"unknown\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(label(new Order(new Customer(sc.next()), sc.nextInt())));\n    }\n}\n",
+      "solution": "import java.util.*;\n\nrecord Customer(String name) { }\n\nrecord Order(Customer customer, int amount) { }\n\npublic class Main {\n    static String label(Object value) {\n        if (value instanceof Order(Customer(String name), int amount)) {\n            return name + \":\" + amount;\n        }\n        return \"unknown\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(label(new Order(new Customer(sc.next()), sc.nextInt())));\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "sealedな式 `Num(int value)` / `Add(Expr left,Expr right)` をrecord patternとswitchで再帰評価してください。1行に整数が3つ、`a` `b` `c` の順で入力されます（マイナスも来ます）。この3つから `(a+b)+c` を作ります。",
+          "task": "`1 + 2 + 3` のような式を、record の入れ子で表してあります。`eval` を書いて、式の値を求めてください。\n\n| 式 | 値 |\n|---|---|\n| `Num(int value)` | その数 |\n| `Add(Expr left, Expr right)` | 左の式の値 + 右の式の値 |\n\n`left` と `right` も式なので、`eval` の中から **もう一度 `eval` を呼びます**。\n\n整数が3つ、`a` `b` `c` の順で入力されます（マイナスも来ます）。`main` が `(a + b) + c` の式を作ります。`1 2 3` なら `6` です。",
           "starterCode": "import java.util.*;\n\nsealed interface Expr permits Num, Add { }\n\nrecord Num(int value) implements Expr { }\n\nrecord Add(Expr left, Expr right) implements Expr { }\n\npublic class Main {\n    static int eval(Expr e) {\n        // TODO: Num なら値、Add なら左右を評価して足した値を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Expr e = new Add(new Add(new Num(sc.nextInt()), new Num(sc.nextInt())), new Num(sc.nextInt()));\n        System.out.println(eval(e));\n    }\n}\n",
           "visibleCases": [
             {
@@ -342,8 +342,8 @@
             }
           ],
           "hints": [
-            "`case Num(int value) -> value`。",
-            "`case Add(Expr left, Expr right) -> eval(left)+eval(right)`。"
+            "`Num` なら、取り出した値をそのまま返します。`case Num(int value) -> value;` です。",
+            "`Add` なら、左右をそれぞれ `eval` してから足します。`case Add(Expr left, Expr right) -> eval(left) + eval(right);` です。"
           ],
           "solution": "import java.util.*;\n\nsealed interface Expr permits Num, Add { }\n\nrecord Num(int value) implements Expr { }\n\nrecord Add(Expr left, Expr right) implements Expr { }\n\npublic class Main {\n    static int eval(Expr e) {\n        return switch (e) {\n            case Num(int value) -> value;\n            case Add(Expr left, Expr right) -> eval(left) + eval(right);\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Expr e = new Add(new Add(new Num(sc.nextInt()), new Num(sc.nextInt())), new Num(sc.nextInt()));\n        System.out.println(eval(e));\n    }\n}\n",
           "sourceChecks": [
@@ -399,8 +399,8 @@
           "code": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.METHOD)\n@interface Label {\n    String value();\n}\n\nclass Job {\n    @Label(\"daily\")\n    void run() { }\n}\n\npublic class Main {\n    public static void main(String[] a) throws Exception {\n        Method m = Job.class.getDeclaredMethod(\"run\");\n        System.out.println(m.getAnnotation(Label.class).value());\n    }\n}\n"
         }
       ],
-      "task": "RUNTIME/METHODの `@Command(String value)` を作り、Handlerの2メソッドに付けます。リフレクションで注釈付きメソッドを名前順に `value->methodName` と表示してください。",
-      "starterCode": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n/* TODO annotation */ class Handler {\n    /* TODO methods */\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        /* TODO */\n    }\n}\n",
+      "task": "目印になるアノテーション `@Command` を作り、それが付いたメソッドを実行時に探します。\n\n1. `@interface Command` を書く。文字列 `value()` を1つ持ち、**メソッドにだけ付けられて**（`ElementType.METHOD`）、**実行時まで残る**（`RetentionPolicy.RUNTIME`）ようにする\n2. `methods`（メソッドの一覧）を回し、`@Command` が付いていれば `値->メソッド名` を出力する\n\n`Handler` には、付いているメソッドが2つと、付いていないメソッドが1つあります。入力はありません。出力はこうです。\n\n```\ncreate->add\nlist->show\n```",
+      "starterCode": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n\n// ① @interface Command を書く（メソッドに付けられて、実行時まで残る）\n\n/* ①が書けたら、この行と、下の「ここまで」の行を消す\n\nclass Handler {\n    @Command(\"create\")\n    void add() { }\n\n    @Command(\"list\")\n    void show() { }\n\n    void helper() { }\n}\nここまで */\n\npublic class Main {\n    public static void main(String[] args) {\n        /* ①が書けたら、この行と、下の「ここまで」の行を消す\n        Method[] methods = Handler.class.getDeclaredMethods();\n        Arrays.sort(methods, Comparator.comparing(Method::getName));   // 順番が決まっていないので並べる\n\n        // ② methods を回し、@Command が付いていれば 値->メソッド名 を出力する\n        ここまで */\n    }\n}\n",
       "visibleCases": [
         {
           "label": "メタデータ",
@@ -410,9 +410,9 @@
       ],
       "hiddenCases": [],
       "hints": [
-        "`@Retention(RetentionPolicy.RUNTIME) @Target(ElementType.METHOD)`。",
-        "Handlerに `@Command(\"create\") void add(){}` と `@Command(\"list\") void show(){}`。",
-        "getDeclaredMethodsをmethod名でsortし、注釈があれば表示します。"
+        "①は `@interface Command { String value(); }` です。すぐ上の行に `@Retention(RetentionPolicy.RUNTIME)` と `@Target(ElementType.METHOD)` を付けます。",
+        "②は `Command command = m.getAnnotation(Command.class);` で取り出します。付いていなければ `null` です。",
+        "`command != null` のときだけ、`command.value() + \"->\" + m.getName()` を出力します。"
       ],
       "sourceChecks": [
         {
@@ -421,22 +421,17 @@
           "message": "2行を直接書かず、`@interface Command` を自分で宣言してください。"
         },
         {
-          "pattern": "getDeclaredMethods\\s*\\(",
-          "minimum": 1,
-          "message": "メソッドの一覧は `getDeclaredMethods()` から取ってください。"
-        },
-        {
           "pattern": "getAnnotation\\s*\\(",
           "minimum": 1,
           "message": "`value` はリフレクションで `getAnnotation(Command.class)` から読み取ってください。"
         }
       ],
-      "solution": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.METHOD)\n@interface Command {\n    String value();\n}\n\nclass Handler {\n    @Command(\"create\")\n    void add() { }\n\n    @Command(\"list\")\n    void show() { }\n\n    void helper() { }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Arrays.stream(Handler.class.getDeclaredMethods()).sorted(Comparator.comparing(Method::getName)).filter(m -> m.isAnnotationPresent(Command.class)).forEach(m -> System.out.println(m.getAnnotation(Command.class).value() + \"->\" + m.getName()));\n    }\n}\n",
+      "solution": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.METHOD)\n@interface Command {\n    String value();\n}\n\nclass Handler {\n    @Command(\"create\")\n    void add() { }\n\n    @Command(\"list\")\n    void show() { }\n\n    void helper() { }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Method[] methods = Handler.class.getDeclaredMethods();\n        Arrays.sort(methods, Comparator.comparing(Method::getName));   // 順番が決まっていないので並べる\n\n        for (Method m : methods) {\n            Command command = m.getAnnotation(Command.class);\n            if (command != null) {\n                System.out.println(command.value() + \"->\" + m.getName());\n            }\n        }\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "`@Range(min,max)` をrecord componentへ付け、入力ageが範囲内かをリフレクションで検証して `valid/invalid` を表示してください。",
-          "starterCode": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.RECORD_COMPONENT)\n@interface Range {\n    int min();\n    int max();\n}\n\nrecord User(@Range(min = 0, max = 150) int age) { }\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        User u = new User(new Scanner(System.in).nextInt());\n        /* TODO */\n    }\n}\n",
+          "task": "アノテーションに書いた範囲を使って、入力を検査します。`User` の `age` には `@Range(min = 0, max = 150)` が付いています。\n\n1. `User` の最初の構成要素から、`@Range` を取り出す\n2. `u.age()` が `min()` 以上 `max()` 以下なら `valid`、違えば `invalid` を出力する\n\nrecord の構成要素（かっこの中に並ぶ項目）は、`User.class.getRecordComponents()` で配列として取れます。\n\n入力は、年齢の整数が1つです。`150` なら `valid` です。",
+          "starterCode": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.RECORD_COMPONENT)\n@interface Range {\n    int min();\n    int max();\n}\n\nrecord User(@Range(min = 0, max = 150) int age) { }\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        User u = new User(new Scanner(System.in).nextInt());\n        // ① @Range を取り出す\n\n        // ② u.age() が範囲内かを調べて出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "境界内",
@@ -462,21 +457,11 @@
             }
           ],
           "hints": [
-            "`User.class.getRecordComponents()[0].getAnnotation(Range.class)`。",
-            "u.age()をmin/maxと比較します。"
+            "`Range r = User.class.getRecordComponents()[0].getAnnotation(Range.class);` で取り出します。`[0]` が1つ目の構成要素 `age` です。",
+            "`r.min()` と `r.max()` で、書いてある範囲を読めます。直接 `0` や `150` とは書きません。"
           ],
-          "solution": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.RECORD_COMPONENT)\n@interface Range {\n    int min();\n    int max();\n}\n\nrecord User(@Range(min = 0, max = 150) int age) { }\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        User u = new User(new Scanner(System.in).nextInt());\n        Range r = User.class.getRecordComponents()[0].getAnnotation(Range.class);\n        System.out.println(u.age() >= r.min() && u.age() <= r.max() ? \"valid\" : \"invalid\");\n    }\n}\n",
+          "solution": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.RECORD_COMPONENT)\n@interface Range {\n    int min();\n    int max();\n}\n\nrecord User(@Range(min = 0, max = 150) int age) { }\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        User u = new User(new Scanner(System.in).nextInt());\n        Range r = User.class.getRecordComponents()[0].getAnnotation(Range.class);\n        boolean ok = u.age() >= r.min() && u.age() <= r.max();\n        System.out.println(ok ? \"valid\" : \"invalid\");\n    }\n}\n",
           "sourceChecks": [
-            {
-              "pattern": "RetentionPolicy\\s*\\.\\s*RUNTIME",
-              "minimum": 1,
-              "message": "実行時にリフレクションで読むので `RetentionPolicy.RUNTIME` が必要です。既定の `CLASS` では1つも取れません。"
-            },
-            {
-              "pattern": "RECORD_COMPONENT",
-              "minimum": 1,
-              "message": "recordの構成要素へ付けるので `@Target(ElementType.RECORD_COMPONENT)` を指定してください。"
-            },
             {
               "pattern": "getAnnotation\\s*\\(",
               "minimum": 1,
@@ -513,8 +498,8 @@
           "code": "sealed interface State permits Ready, Failed { }\n\nrecord Ready(int count) implements State { }\n\nrecord Failed(String reason) implements State { }\n\npublic class Main {\n    static String show(State s) {\n        return switch (s) {\n            case Ready(int n) -> \"ready:\" + n;\n            case Failed(String r) -> \"failed:\" + r;\n        };\n    }\n\n    public static void main(String[] a) {\n        System.out.println(show(new Ready(2)));\n    }\n}\n"
         }
       ],
-      "task": "【基本】1行に、単位（`C` か `F`）と温度の値（マイナスも来ます）が、この順で入力されます。sealedな温度単位 `Celsius(double)` / `Fahrenheit(double)` をswitchで摂氏へ変換し、小数1桁で表示してください。sealedなので `default` は書かず、2つの `case` で網羅します。",
-      "starterCode": "import java.util.*;\n\nsealed interface Temperature permits Celsius, Fahrenheit { }\n\nrecord Celsius(double value) implements Temperature { }\n\nrecord Fahrenheit(double value) implements Temperature { }\n\npublic class Main {\n    static double celsius(Temperature t) {\n        // TODO: Celsius はそのまま、Fahrenheit は摂氏へ直して返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String unit = sc.next();\n        double v = sc.nextDouble();\n        Temperature t = unit.equals(\"C\") ? new Celsius(v) : new Fahrenheit(v);\n        System.out.printf(Locale.ROOT, \"%.1f%n\", celsius(t));\n    }\n}\n",
+      "task": "【基本】温度の単位を `Celsius`（摂氏）と `Fahrenheit`（華氏）の2つに閉じてあります。`switch` で、どちらも **摂氏** にして返す `celsius` を書いてください。\n\n- 摂氏はそのまま返します\n- 華氏は `(値 - 32) * 5 / 9` で摂氏に直します\n- `sealed` なので、`default` は書きません\n\n入力は、単位（`C` か `F`）、温度（小数。マイナスも来ます）の順です。`C 20` なら `20.0`、`F 32` なら `0.0` です（小数1桁の出力はひな形にあります）。",
+      "starterCode": "import java.util.*;\n\nsealed interface Temperature permits Celsius, Fahrenheit { }\n\nrecord Celsius(double value) implements Temperature { }\n\nrecord Fahrenheit(double value) implements Temperature { }\n\npublic class Main {\n    static double celsius(Temperature t) {\n        // TODO Celsius はそのまま、Fahrenheit は摂氏に直して返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String unit = sc.next();\n        double v = sc.nextDouble();\n        Temperature t = unit.equals(\"C\") ? new Celsius(v) : new Fahrenheit(v);\n        System.out.printf(Locale.ROOT, \"%.1f%n\", celsius(t));\n    }\n}\n",
       "visibleCases": [
         {
           "label": "摂氏",
@@ -555,7 +540,7 @@
             "ch43-o3"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】1行に、種類と値が、この順で入力されます。種類には `email` のほか、`sms` や `other` のような **`email` 以外の語** も来ます。\n\n`email` なら `Email`、それ以外は `Sms` として扱います。sealedな通知 `Email(address)` / `Sms(number)` をrecord patternで分解し、それぞれ `email:...` / `sms:...` と表示してください。",
+          "task": "【組み合わせ】通知の種類は `Email` と `Sms` の2つです。`switch` で分解し、宛先の文字列を返す `route` を書いてください。\n\n| 通知 | 返す文字列 |\n|---|---|\n| `Email(String address)` | `email:` と住所 |\n| `Sms(String number)` | `sms:` と番号 |\n\n入力は、種類、宛先の順です。種類が `email` なら `Email`、**それ以外の語は全部 `Sms`** として、`main` が作ります。`email a@example.com` なら `email:a@example.com` です。",
           "starterCode": "import java.util.*;\n\nsealed interface Notice permits Email, Sms { }\n\nrecord Email(String address) implements Notice { }\n\nrecord Sms(String number) implements Notice { }\n\npublic class Main {\n    static String route(Notice n) {\n        // TODO: Email なら email:住所、Sms なら sms:番号 を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Notice n = sc.next().equals(\"email\") ? new Email(sc.next()) : new Sms(sc.next());\n        System.out.println(route(n));\n    }\n}\n",
           "visibleCases": [
             {
@@ -603,8 +588,8 @@
             "ch43-o4"
           ],
           "kind": "applied",
-          "task": "【実践】`@Code` を付けたenum定数のコードをリフレクションで読み、入力名に対して `名前=code` と表示してください。",
-          "starterCode": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.FIELD)\n@interface Code {\n    int value();\n}\n\nenum Status {\n    @Code(200) OK, @Code(404) NOT_FOUND, @Code(500) ERROR\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Status status = Status.valueOf(new Scanner(System.in).next());\n        /* TODO */\n    }\n}\n",
+          "task": "【実践】`enum` の定数に付けた `@Code` の値を、リフレクションで読みます。\n\n`enum` の定数は、クラスの **フィールド** として取り出せます。`Status.class.getField(\"OK\")` が、定数 `OK` のフィールドです。\n\n1. `status` のフィールドから `@Code` を取り出す\n2. `名前=コード` の形で出力する\n\n入力は、定数の名前（`OK`、`NOT_FOUND`、`ERROR` のどれか）です。`OK` なら `OK=200` です。",
+          "starterCode": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.FIELD)\n@interface Code {\n    int value();\n}\n\nenum Status {\n    @Code(200) OK, @Code(404) NOT_FOUND, @Code(500) ERROR\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Status status = Status.valueOf(new Scanner(System.in).next());\n        // ① status のフィールドから @Code を取り出す\n\n        // ② 名前=コード の形で出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "OK",
@@ -625,16 +610,11 @@
             }
           ],
           "hints": [
-            "`Status.class.getField(status.name())` でenum定数のField。",
-            "getAnnotation(Code.class).value()。"
+            "定数の名前は `status.name()` で取れるので、`Status.class.getField(status.name())` がそのフィールドです。",
+            "続けて `.getAnnotation(Code.class)` で `Code code` を取り出し、`code.value()` を出力します。"
           ],
           "solution": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.FIELD)\n@interface Code {\n    int value();\n}\n\nenum Status {\n    @Code(200) OK, @Code(404) NOT_FOUND, @Code(500) ERROR\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Status status = Status.valueOf(new Scanner(System.in).next());\n        Code code = Status.class.getField(status.name()).getAnnotation(Code.class);\n        System.out.println(status + \"=\" + code.value());\n    }\n}\n",
           "sourceChecks": [
-            {
-              "pattern": "RetentionPolicy\\s*\\.\\s*RUNTIME",
-              "minimum": 1,
-              "message": "実行時に読むので `RetentionPolicy.RUNTIME` が必要です。"
-            },
             {
               "pattern": "getAnnotation\\s*\\(",
               "minimum": 1,
