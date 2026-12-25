@@ -32,15 +32,15 @@
         "ch25-o1",
         "ch25-o2"
       ],
-      "explanation": "## はじめて学ぶ人へ\n\nDIは、クラスが必要な部品を自分で作らず、外側から渡してもらう考え方です。料理人が冷蔵庫を製造せず、設備担当が用意した冷蔵庫を使うのと同じです。\n\n```java\n// 自分で固定する: 交換しにくい\nclass OrderService {\n    private final PaymentClient client = new RealPaymentClient();\n}\n\n// CDIに渡してもらう: テスト用部品にも交換しやすい\n@Inject\nOrderResource(OrderService service) { this.service = service; }\n```\n\nコンストラクタ注入なら、生成時に必要な部品がそろい、依存関係も引数から読み取れます。まずは「このクラスが仕事をするために必要な相手」をコンストラクタへ並べ、組み立てをCDIコンテナへ任せる、と捉えましょう。\n\n## 組み立てをコンテナへ任せる\n\n第21章では依存を外から渡しました。CDIはその組み立てを自動化します。\n\n```java\n@RequestScoped\nclass OrderService {\n private final OrderRepository repository;\n\n @Inject\n OrderService(OrderRepository repository) {\n   this.repository = repository;\n }\n}\n```\n\nServiceは実装をnewせず、必要な契約だけ宣言します。コンストラクタ注入は依存が必須だと分かり、フィールドをfinalにでき、単体テストでも直接newできます。\n\nただし `@RequestScoped` のように利用側へ代理（プロキシ）を渡すスコープでは、CDIの仕様上、privateでない引数なしのコンストラクタも要ります。無いと、製品によっては起動時に配備エラーになります（Weldのように緩める設定を持つ製品もあります）。`protected OrderService() { this(null); }` のように、コンテナ用の空のコンストラクタを1つ添えておくと移植できます。教材のMiniDiはこの制約を再現しません。フィールド注入は短いものの未初期化状態を作れ、コンテナなしのテストが面倒なので、基本はコンストラクタ注入です。\n\n```svg 必要な相手を自分で作ると固定される。コンストラクタで受け取れば差し替えられる\n<svg viewBox=\"0 0 720 252\">\n  <text class=\"fig-t fig-title\" x=\"180\" y=\"22\" text-anchor=\"middle\">自分で new する</text>\n  <text class=\"fig-t fig-title\" x=\"543\" y=\"22\" text-anchor=\"middle\">コンストラクタで受け取る</text>\n\n  <rect class=\"fig-box\" x=\"40\" y=\"44\" width=\"280\" height=\"60\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"180\" y=\"64\" text-anchor=\"middle\">OrderService</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"180\" y=\"86\" text-anchor=\"middle\">new RealPaymentClient()</text>\n  <line class=\"fig-line\" x1=\"180\" y1=\"104\" x2=\"180\" y2=\"126\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"80\" y=\"130\" width=\"200\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"180\" y=\"150\" text-anchor=\"middle\">RealPaymentClient</text>\n  <line class=\"fig-line-ng fig-dashed\" x1=\"180\" y1=\"170\" x2=\"180\" y2=\"188\"/>\n  <line class=\"fig-line-ng\" x1=\"174\" y1=\"176\" x2=\"186\" y2=\"188\"/>\n  <line class=\"fig-line-ng\" x1=\"186\" y1=\"176\" x2=\"174\" y2=\"188\"/>\n  <rect class=\"fig-box-dim\" x=\"80\" y=\"192\" width=\"200\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"180\" y=\"209\" text-anchor=\"middle\">テスト用の部品に替えられない</text>\n\n  <rect class=\"fig-box-accent\" x=\"406\" y=\"44\" width=\"280\" height=\"60\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"546\" y=\"64\" text-anchor=\"middle\">OrderService</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"546\" y=\"86\" text-anchor=\"middle\">@Inject OrderService(client)</text>\n  <line class=\"fig-line-ok\" x1=\"460\" y1=\"130\" x2=\"490\" y2=\"108\" marker-end=\"arrow-ok\"/>\n  <line class=\"fig-line-ok\" x1=\"626\" y1=\"130\" x2=\"600\" y2=\"108\" marker-end=\"arrow-ok\"/>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"546\" y=\"124\" text-anchor=\"middle\">コンテナが渡す</text>\n  <rect class=\"fig-box-ok\" x=\"390\" y=\"134\" width=\"140\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"460\" y=\"154\" text-anchor=\"middle\">本番の実装</text>\n  <rect class=\"fig-box-ok\" x=\"556\" y=\"134\" width=\"140\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"626\" y=\"154\" text-anchor=\"middle\">テスト用の実装</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"380\" y=\"204\">依存が必須だと分かり、フィールドを final にでき、</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"380\" y=\"224\">コンテナ無しでも直接 new してテストできる</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"246\">フィールド注入は短いが、未初期化の状態を作れてしまう。基本はコンストラクタ注入</text>\n</svg>\n```\n\nCDIが管理するオブジェクトをBeanと呼びます。循環依存A→B→Aは設計責務が絡んだ兆候です。この教材のMiniDiは@InjectとApplicationScopedだけを再現し、実務ではJakarta EEコンテナが解決します。\n\n### ⚠️ ここが本物と違う\n\n`MiniDi` は**学習用に書いた最小限のDIコンテナ**です。注釈の形は本物と同じですが、\nコンテナのふるまいは大きく削っています。\n\n- 対応するのは `@Inject`（コンストラクタとフィールド）と `@ApplicationScoped` だけ\n- 実装の割り当ては `bind(...)` で明示する（本物は型と `@Qualifier` から自動で解決する）\n- `@RequestScoped` `@SessionScoped`、producerメソッド、interceptor、decorator、イベントは無い\n- Beanを探さない（クラスパスの走査も `beans.xml` も無い）ので、起動時の検証も起きない\n\n**書き方（`@Inject` を付けたコンストラクタ、`@ApplicationScoped` の宣言）は本物と同じ**なので、\nここで身につけた形はそのまま実務で通用します。\n\n> 💡 本物でだけ確かめられること … スコープごとの寿命、プロキシ経由の呼び出し、`@Qualifier` の\n> 自動解決、起動時に未解決の依存を落とすこと。実物のコンテナが `@Inject` を解決するところは、\n> 第28章の章末演習（`labs/jakarta-web/security-exercise`）で見られます。",
+      "explanation": "## はじめて学ぶ人へ\n\nDIは、クラスが必要な部品を自分で作らず、外側から渡してもらう考え方です。料理人が冷蔵庫を製造せず、設備担当が用意した冷蔵庫を使うのと同じです。\n\n```java\n// 自分で固定する: 交換しにくい\nclass OrderService {\n    private final PaymentClient client = new RealPaymentClient();\n}\n\n// CDIに渡してもらう: テスト用部品にも交換しやすい\n@Inject\nOrderResource(OrderService service) { this.service = service; }\n```\n\nコンストラクタ注入なら、生成時に必要な部品がそろい、依存関係も引数から読み取れます。まずは「このクラスが仕事をするために必要な相手」をコンストラクタへ並べ、組み立てをCDIコンテナへ任せる、と捉えましょう。\n\n## 組み立てをコンテナへ任せる\n\n第21章では依存を外から渡しました。CDIはその組み立てを自動化します。\n\n```java\n@RequestScoped\nclass OrderService {\n private final OrderRepository repository;\n\n @Inject\n OrderService(OrderRepository repository) {\n   this.repository = repository;\n }\n}\n```\n\nServiceは実装をnewせず、必要な契約だけ宣言します。コンストラクタ注入は依存が必須だと分かり、フィールドをfinalにでき、単体テストでも直接newできます。\n\n:::more 本物で要る、引数なしのコンストラクタ\n`@RequestScoped` のように利用側へ代理（プロキシ）を渡すスコープでは、CDIの仕様上、privateでない引数なしのコンストラクタも要ります。無いと、製品によっては起動時に配備エラーになります（Weldのように緩める設定を持つ製品もあります）。`protected OrderService() { this(null); }` のように、コンテナ用の空のコンストラクタを1つ添えておくと移植できます。教材のMiniDiは、この制約を再現しません。\n:::\n\nフィールドに直接 `@Inject` を付ける書き方もありますが、`new` しただけだと中身が空のままになり、テストが面倒です。基本はコンストラクタに付けます。\n\n```svg 必要な相手を自分で作ると固定される。コンストラクタで受け取れば差し替えられる\n<svg viewBox=\"0 0 720 252\">\n  <text class=\"fig-t fig-title\" x=\"180\" y=\"22\" text-anchor=\"middle\">自分で new する</text>\n  <text class=\"fig-t fig-title\" x=\"543\" y=\"22\" text-anchor=\"middle\">コンストラクタで受け取る</text>\n\n  <rect class=\"fig-box\" x=\"40\" y=\"44\" width=\"280\" height=\"60\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"180\" y=\"64\" text-anchor=\"middle\">OrderService</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"180\" y=\"86\" text-anchor=\"middle\">new RealPaymentClient()</text>\n  <line class=\"fig-line\" x1=\"180\" y1=\"104\" x2=\"180\" y2=\"126\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"80\" y=\"130\" width=\"200\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"180\" y=\"150\" text-anchor=\"middle\">RealPaymentClient</text>\n  <line class=\"fig-line-ng fig-dashed\" x1=\"180\" y1=\"170\" x2=\"180\" y2=\"188\"/>\n  <line class=\"fig-line-ng\" x1=\"174\" y1=\"176\" x2=\"186\" y2=\"188\"/>\n  <line class=\"fig-line-ng\" x1=\"186\" y1=\"176\" x2=\"174\" y2=\"188\"/>\n  <rect class=\"fig-box-dim\" x=\"80\" y=\"192\" width=\"200\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"180\" y=\"209\" text-anchor=\"middle\">テスト用の部品に替えられない</text>\n\n  <rect class=\"fig-box-accent\" x=\"406\" y=\"44\" width=\"280\" height=\"60\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"546\" y=\"64\" text-anchor=\"middle\">OrderService</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"546\" y=\"86\" text-anchor=\"middle\">@Inject OrderService(client)</text>\n  <line class=\"fig-line-ok\" x1=\"460\" y1=\"130\" x2=\"490\" y2=\"108\" marker-end=\"arrow-ok\"/>\n  <line class=\"fig-line-ok\" x1=\"626\" y1=\"130\" x2=\"600\" y2=\"108\" marker-end=\"arrow-ok\"/>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"546\" y=\"124\" text-anchor=\"middle\">コンテナが渡す</text>\n  <rect class=\"fig-box-ok\" x=\"390\" y=\"134\" width=\"140\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"460\" y=\"154\" text-anchor=\"middle\">本番の実装</text>\n  <rect class=\"fig-box-ok\" x=\"556\" y=\"134\" width=\"140\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"626\" y=\"154\" text-anchor=\"middle\">テスト用の実装</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"380\" y=\"204\">依存が必須だと分かり、フィールドを final にでき、</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"380\" y=\"224\">コンテナ無しでも直接 new してテストできる</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"246\">フィールド注入は短いが、未初期化の状態を作れてしまう。基本はコンストラクタ注入</text>\n</svg>\n```\n\nCDIが作って管理するオブジェクトを、**Bean** と呼びます。\n\n### 教材での動かし方\n\n教材では、CDIの代わりに `MiniDi` を使います。使うメソッドは3つだけです。\n\n| 書き方 | すること |\n|---|---|\n| `MiniDi.container()` | コンテナ（組み立て係）を作る |\n| `.bind(A.class, B.class)` | 「`A` が必要と言われたら、`B` を作って渡す」と決める |\n| `.get(C.class)` | `C` を作ってもらう。`@Inject` の付いたコンストラクタの引数も、自動でそろう |\n\n```java\nMiniDi di = MiniDi.container()\n        .bind(OrderRepository.class, MemoryOrderRepository.class);\n\nOrderService service = di.get(OrderService.class);   // Repositoryは自動で渡される\n```\n\n### ⚠️ ここが本物と違う\n\n`MiniDi` は**学習用に書いた最小限のDIコンテナ**です。注釈の形は本物と同じですが、\nコンテナのふるまいは大きく削っています。\n\n- 対応するのは `@Inject`（コンストラクタとフィールド）と `@ApplicationScoped` だけ\n- 実装の割り当ては `bind(...)` で明示する（本物は型と `@Qualifier` から自動で解決する）\n- `@RequestScoped` `@SessionScoped`、producerメソッド、interceptor、decorator、イベントは無い\n- Beanを探さない（クラスパスの走査も `beans.xml` も無い）ので、起動時の検証も起きない\n\n**書き方（`@Inject` を付けたコンストラクタ、`@ApplicationScoped` の宣言）は本物と同じ**なので、\nここで身につけた形はそのまま実務で通用します。\n\n> 💡 本物でだけ確かめられること … スコープごとの寿命、プロキシ経由の呼び出し、`@Qualifier` の\n> 自動解決、起動時に未解決の依存を落とすこと。実物のコンテナが `@Inject` を解決するところは、\n> 第28章の章末演習（`labs/jakarta-web/security-exercise`）で見られます。",
       "samples": [
         {
           "caption": "実装を外から選んで注入",
           "code": "import jakarta.inject.Inject;\n\ninterface Greeting {\n    String text();\n}\n\nclass Japanese implements Greeting {\n    public String text() {\n        return \"こんにちは\";\n    }\n}\n\nclass Greeter {\n    private final Greeting greeting;\n\n    @Inject\n    Greeter(Greeting greeting) {\n        this.greeting = greeting;\n    }\n\n    String run() {\n        return greeting.text();\n    }\n}\n\npublic class DiSample {\n    public static void main(String[] a) {\n        MiniDi di = MiniDi.container().bind(Greeting.class, Japanese.class);\n        System.out.println(di.get(Greeter.class).run());\n    }\n}\n"
         }
       ],
-      "task": "`PriceService` に `PriceRepository` をコンストラクタ注入し、MiniDiで `InMemoryPriceRepository` を束縛してください。入力商品があれば `price=値`、無ければ `not found`。Service内で実装をnewしてはいけません。",
-      "starterCode": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface PriceRepository {\n    Integer find(String name);\n}\n\nclass InMemoryPriceRepository implements PriceRepository {\n    private final Map<String, Integer> data = Map.of(\"book\", 1200, \"pen\", 150);\n\n    public Integer find(String n) {\n        return data.get(n);\n    }\n}\n\nclass PriceService {\n    private final PriceRepository repository;\n\n    // TODO: このコンストラクタに@Inject\n    PriceService(PriceRepository repository) {\n        this.repository = repository;\n    }\n\n    String show(String name) {\n        Integer p = repository.find(name);\n        return p == null ? \"not found\" : \"price=\" + p;\n    }\n}\n\npublic class DiPrice {\n    public static void main(String[] a) {\n        String name = new Scanner(System.in).nextLine();\n        MiniDi di = MiniDi.container();\n        // TODO bind\n        System.out.println(di.get(PriceService.class).show(name));\n    }\n}\n",
+      "task": "商品の値段を調べる `PriceService` に、`PriceRepository` を **外から渡して** もらいます。\n\n1. `PriceService` のコンストラクタに `@Inject` を付ける\n2. `main` で、`PriceRepository` には `InMemoryPriceRepository` を渡す、とMiniDiに決める\n\n`PriceService` の中では、`new InMemoryPriceRepository()` と書きません。\n\n入力は、商品名の1行です。`book` なら `price=1200`、無い商品なら `not found` と出力されます。",
+      "starterCode": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface PriceRepository {\n    Integer find(String name);\n}\n\nclass InMemoryPriceRepository implements PriceRepository {\n    private final Map<String, Integer> data = Map.of(\"book\", 1200, \"pen\", 150);\n\n    public Integer find(String n) {\n        return data.get(n);\n    }\n}\n\nclass PriceService {\n    private final PriceRepository repository;\n\n    // ① ここに @Inject を付ける\n    PriceService(PriceRepository repository) {\n        this.repository = repository;\n    }\n\n    String show(String name) {\n        Integer p = repository.find(name);\n        return p == null ? \"not found\" : \"price=\" + p;\n    }\n}\n\npublic class DiPrice {\n    public static void main(String[] a) {\n        String name = new Scanner(System.in).nextLine();\n        // ② container() のうしろに bind を足す\n        MiniDi di = MiniDi.container();\n        System.out.println(di.get(PriceService.class).show(name));\n    }\n}\n",
       "visibleCases": [
         {
           "label": "商品あり",
@@ -61,15 +61,15 @@
         }
       ],
       "hints": [
-        "`@Inject PriceService(PriceRepository repository){this.repository=repository;}`。",
-        "`MiniDi.container().bind(PriceRepository.class, InMemoryPriceRepository.class)`。"
+        "①はコンストラクタのすぐ上の行に `@Inject` と書きます。",
+        "②は `MiniDi.container().bind(PriceRepository.class, InMemoryPriceRepository.class)` です。左が「必要と言われる型」、右が「実際に作るクラス」です。"
       ],
       "solution": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface PriceRepository {\n    Integer find(String name);\n}\n\nclass InMemoryPriceRepository implements PriceRepository {\n    private final Map<String, Integer> data = Map.of(\"book\", 1200, \"pen\", 150);\n\n    public Integer find(String n) {\n        return data.get(n);\n    }\n}\n\nclass PriceService {\n    private final PriceRepository repository;\n\n    @Inject\n    PriceService(PriceRepository repository) {\n        this.repository = repository;\n    }\n\n    String show(String name) {\n        Integer p = repository.find(name);\n        return p == null ? \"not found\" : \"price=\" + p;\n    }\n}\n\npublic class DiPrice {\n    public static void main(String[] a) {\n        String name = new Scanner(System.in).nextLine();\n        MiniDi di = MiniDi.container().bind(PriceRepository.class, InMemoryPriceRepository.class);\n        System.out.println(di.get(PriceService.class).show(name));\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "本番実装を変えずにテスト用 `StubPriceRepository` を注入し、どの入力にも999を返してください。MiniDiのbind先だけを変えます。",
-          "starterCode": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface PriceRepository {\n    Integer find(String n);\n}\n\nclass RealPriceRepository implements PriceRepository {\n    public Integer find(String n) {\n        throw new IllegalStateException(\"DBへ接続してはいけません\");\n    }\n}\n\nclass StubPriceRepository implements PriceRepository {\n    public Integer find(String n) {\n        // TODO: 999を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\nclass PriceService {\n    private final PriceRepository r;\n\n    @Inject\n    PriceService(PriceRepository r) {\n        this.r = r;\n    }\n\n    int price(String n) {\n        return r.find(n);\n    }\n}\n\npublic class DiTest {\n    public static void main(String[] a) {\n        String n = new Scanner(System.in).nextLine();\n        // TODO: Stubをbindして結果を表示\n    }\n}\n",
+          "task": "DBにつながずに `PriceService` を試せるように、偽物のRepositoryに差し替えます。`PriceService` は変えません。\n\n1. `StubPriceRepository.find` … どの商品でも `999` を返す\n2. `main` … `PriceRepository` には `StubPriceRepository` を渡すと決め、`PriceService` を作ってもらって、`price(n)` の結果を出力する\n\n入力は、商品名の1行です。何を入れても、出力は `999` です。",
+          "starterCode": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface PriceRepository {\n    Integer find(String n);\n}\n\nclass RealPriceRepository implements PriceRepository {\n    public Integer find(String n) {\n        throw new IllegalStateException(\"DBへ接続してはいけません\");\n    }\n}\n\nclass StubPriceRepository implements PriceRepository {\n    public Integer find(String n) {\n        // TODO: 999を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\nclass PriceService {\n    private final PriceRepository r;\n\n    @Inject\n    PriceService(PriceRepository r) {\n        this.r = r;\n    }\n\n    int price(String n) {\n        return r.find(n);\n    }\n}\n\npublic class DiTest {\n    public static void main(String[] a) {\n        String n = new Scanner(System.in).nextLine();\n        // ② Stub を渡すと決めて、結果を出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "差し替え",
@@ -91,19 +91,9 @@
           "solution": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface PriceRepository {\n    Integer find(String n);\n}\n\nclass RealPriceRepository implements PriceRepository {\n    public Integer find(String n) {\n        throw new IllegalStateException(\"DBへ接続してはいけません\");\n    }\n}\n\nclass StubPriceRepository implements PriceRepository {\n    public Integer find(String n) {\n        return 999;\n    }\n}\n\nclass PriceService {\n    private final PriceRepository r;\n\n    @Inject\n    PriceService(PriceRepository r) {\n        this.r = r;\n    }\n\n    int price(String n) {\n        return r.find(n);\n    }\n}\n\npublic class DiTest {\n    public static void main(String[] a) {\n        String n = new Scanner(System.in).nextLine();\n        MiniDi di = MiniDi.container().bind(PriceRepository.class, StubPriceRepository.class);\n        System.out.println(di.get(PriceService.class).price(n));\n    }\n}\n",
           "sourceChecks": [
             {
-              "pattern": "\\bclass\\s+StubPriceRepository\\s+implements\\s+PriceRepository\\b",
-              "minimum": 1,
-              "message": "テスト用の実装も `PriceRepository` を実装してください。同じ型なので、使う側は書き換えずに済みます。"
-            },
-            {
               "pattern": "\\bbind\\s*\\(\\s*PriceRepository\\s*\\.\\s*class",
               "minimum": 1,
               "message": "本番実装は触らず、MiniDiの `bind` 先だけをテスト用へ差し替えてください。"
-            },
-            {
-              "pattern": "@Inject",
-              "minimum": 1,
-              "message": "依存は `@Inject` で受け取ってください（自分で `new` すると差し替えられません）。"
             }
           ],
           "rubric": [
@@ -144,8 +134,8 @@
           "code": "import jakarta.enterprise.context.ApplicationScoped;\n\n@ApplicationScoped\nclass AppCounter {\n    int n;\n\n    int next() {\n        return ++n;\n    }\n}\n\nclass PlainCounter {             // スコープの注釈が無い\n    int n;\n\n    int next() {\n        return ++n;\n    }\n}\n\npublic class ScopeSample {\n    public static void main(String[] a) {\n        MiniDi d = MiniDi.container();\n        System.out.println(\"ApplicationScoped: \" + (d.get(AppCounter.class) == d.get(AppCounter.class)));\n        System.out.println(\"注釈なし: \" + (d.get(PlainCounter.class) == d.get(PlainCounter.class)));\n    }\n}"
         }
       ],
-      "task": "`Sequence` をApplicationScopedにし、異なる2つの `OrderService` に同じSequenceを注入してください。注文番号が `ORD-1`, `ORD-2` と連続するようにします。",
-      "starterCode": "import jakarta.inject.Inject;\nimport jakarta.enterprise.context.ApplicationScoped;\n// TODO scope\nclass Sequence {\n    private int value;\n\n    int next() {\n        return ++value;\n    }\n}\n\nclass OrderService {\n    private final Sequence sequence;\n\n    @Inject\n    OrderService(Sequence s) {\n        this.sequence = s;\n    }\n\n    String create() {\n        return \"ORD-\" + sequence.next();\n    }\n}\n\npublic class DiScope {\n    public static void main(String[] a) {\n        MiniDi d = MiniDi.container();\n        OrderService x = d.get(OrderService.class), y = d.get(OrderService.class);\n        System.out.println(x.create());\n        System.out.println(y.create());\n    }\n}\n",
+      "task": "注文番号が、注文のたびに1ずつ増えるようにします。今は、`OrderService` ごとに別々の `Sequence` が渡されるので、どちらも `ORD-1` になってしまいます。\n\n- `Sequence` に、**アプリ全体で1つだけ作って共有する** スコープの注釈を付ける\n\n入力はありません。出力はこうです。\n\n```\nORD-1\nORD-2\n```",
+      "starterCode": "import jakarta.inject.Inject;\nimport jakarta.enterprise.context.ApplicationScoped;\n// TODO アプリ全体で1つにする注釈を付ける\nclass Sequence {\n    private int value;\n\n    int next() {\n        return ++value;\n    }\n}\n\nclass OrderService {\n    private final Sequence sequence;\n\n    @Inject\n    OrderService(Sequence s) {\n        this.sequence = s;\n    }\n\n    String create() {\n        return \"ORD-\" + sequence.next();\n    }\n}\n\npublic class DiScope {\n    public static void main(String[] a) {\n        MiniDi d = MiniDi.container();\n        OrderService x = d.get(OrderService.class), y = d.get(OrderService.class);\n        System.out.println(x.create());\n        System.out.println(y.create());\n    }\n}\n",
       "visibleCases": [
         {
           "label": "共有される採番",
@@ -155,7 +145,7 @@
       ],
       "hiddenCases": [],
       "hints": [
-        "Sequenceクラスの直前に `@ApplicationScoped`。",
+        "`class Sequence` のすぐ上の行に、`@ApplicationScoped` と書きます。",
         "OrderService自体には付けないので取得ごとに別ですが、依存先Sequenceは同じです。"
       ],
       "sourceChecks": [
@@ -163,11 +153,6 @@
           "pattern": "@ApplicationScoped",
           "minimum": 1,
           "message": "`ORD-1`, `ORD-2` を直接書かず、Sequenceに `@ApplicationScoped` を付けて共有させてください。"
-        },
-        {
-          "pattern": "\\.next\\s*\\(",
-          "minimum": 1,
-          "message": "番号は `sequence.next()` から取ってください。"
         },
         {
           "pattern": "@ApplicationScoped\\s+(?:(?:public|final|abstract)\\s+)*class\\s+Sequence\\b",
@@ -179,8 +164,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "逆に、利用者名を持つ `CurrentRequest` は共有してはいけません。ApplicationScopedを付けず、2回getした実体が別であることを `separate` と表示してください。",
-          "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\n\nclass CurrentRequest {\n    String user;\n}\n\npublic class DiRequestScope {\n    public static void main(String[] a) {\n        MiniDi d = MiniDi.container();\n        CurrentRequest x = d.get(CurrentRequest.class), y = d.get(CurrentRequest.class);\n        x.user = \"alice\";\n        // TODO: same または separate\n    }\n}\n",
+          "task": "今度は、共有しては **いけない** ものです。`CurrentRequest` は利用者の名前を持つので、共有すると、ほかの人の名前が見えてしまいます。\n\n`CurrentRequest` にはスコープの注釈を付けていません。2回 `get` した `x` と `y` が、同じ実体かどうかを確かめてください。\n\n- 同じ実体なら `same`、別の実体なら `separate` と出力する\n\n入力はありません。正しく書ければ、`separate` と出力されます。",
+          "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\n\nclass CurrentRequest {\n    String user;\n}\n\npublic class DiRequestScope {\n    public static void main(String[] a) {\n        MiniDi d = MiniDi.container();\n        CurrentRequest x = d.get(CurrentRequest.class), y = d.get(CurrentRequest.class);\n        x.user = \"alice\";\n        // TODO x と y が同じ実体かどうかで、出力を分ける\n    }\n}\n",
           "visibleCases": [
             {
               "label": "別実体",
@@ -190,8 +175,8 @@
           ],
           "hiddenCases": [],
           "hints": [
-            "`x == y` を三項演算子で判定。",
-            "CurrentRequestへApplicationScopedを付けないままにします。"
+            "同じ実体かどうかは `x == y` で分かります（第9章）。",
+            "文字列を直接書かず、`x == y ? \"same\" : \"separate\"` の結果を出力します。"
           ],
           "sourceChecks": [
             {
@@ -216,10 +201,10 @@
       "objectiveIds": [
         "ch25-o4"
       ],
-      "explanation": "## はじめて学ぶ人へ\n\n同じ役割の実装が複数あるとき、CDIには選び方と作り方を伝えます。たとえばカード決済とテスト決済がどちらも `PaymentService` を実装しているなら、Qualifierは**名札**として使う実装を区別します。\n\n- Qualifier: 同じ型の候補から用途に合う1つを選ぶ\n- Producer: 設定値などを使い、生成手順が特殊な部品を作る\n- Event: 発生した出来事を、送り手と受け手を直接結ばず通知する\n\n注文完了イベントを「領収書メール」「分析記録」がそれぞれ受け取る形なら、注文処理は通知先を知る必要がありません。ただし、決済のように成功確認が必須な中心処理までイベントへ隠さず、戻り値が必要な処理は通常のメソッド呼び出しにします。\n\n## 同じ型の候補を区別する\n\n`PaymentGateway` の実装が複数あると型だけでは選べません。`@Qualifier` を付けた独自注釈で意味を指定します。\n\n```java\n@Qualifier @Retention(RUNTIME) @Target({TYPE, FIELD, PARAMETER})\n@interface TestMode {}\n\n@TestMode class FakeGateway implements PaymentGateway { ... }\n@Inject Service(@TestMode PaymentGateway gateway) { ... }\n```\n\n外部ライブラリの型や設定値は `@Produces` メソッドでBean化します。イベントは `event.fire(new OrderCreated(...))` と `void on(@Observes OrderCreated e)` で発行元と通知処理を疎結合にします。ただし処理順序や失敗を厳密に制御する主処理をイベントへ隠すと追いにくくなります。\n\nこの教材のMiniDiはQualifier自動解決を省略しているため、実行問題ではbindで同じ差し替えを体験します。注釈の形は本物と同じです。\n\n## MiniDiから実際のCDIへ\n\n先のbind問題と自作EventBusは仕組みを分けて考えるためのモデルです。bindはCDIのAPIではなく、Qualifier・Producer・Observerが実行された証拠にもなりません。最後のプロジェクト課題ではWeldというCDI実装を使います。\n\n1. テストがコンテナへSmsSender・Producers・Service・Observerを登録する。\n2. コンテナが `@Mail` の付いたProducerを見つけ、同じ名札の注入先へSenderを渡す。\n3. Serviceが同期イベントをfireすると、コンテナが `@Observes` のメソッドを呼ぶ。\n4. テストが返却値とObserverの記録を両方確認する。\n\nProducerは「生成するメソッド」、Qualifierは「どの用途か」、Observerは「どの出来事を受け取るか」です。どれかを外したときの失敗も、原因と結び付けて読みましょう。\n\n参考: [WeldのCDIリファレンス](https://docs.jboss.org/weld/reference/6.0.4.Final/en-US/html/)\n\n最初の2問は任意のモデル練習です。必須の3問目で、実際のCDIによる解決と通知を確認します。",
+      "explanation": "## はじめて学ぶ人へ\n\n同じ役割の実装が複数あるとき、CDIには選び方と作り方を伝えます。たとえばカード決済とテスト決済がどちらも `PaymentService` を実装しているなら、Qualifierは**名札**として使う実装を区別します。\n\n- Qualifier: 同じ型の候補から用途に合う1つを選ぶ\n- Producer: 設定値などを使い、生成手順が特殊な部品を作る\n- Event: 発生した出来事を、送り手と受け手を直接結ばず通知する\n\n注文完了イベントを「領収書メール」「分析記録」がそれぞれ受け取る形なら、注文処理は通知先を知る必要がありません。ただし、決済のように成功確認が必須な中心処理までイベントへ隠さず、戻り値が必要な処理は通常のメソッド呼び出しにします。\n\n## 同じ型の候補を区別する\n\n`PaymentGateway` の実装が2つあると、CDIはどちらを渡せばよいか分かりません。そこで、自分で名札（注釈）を作り、**渡す側と受け取る側の両方** に付けます。\n\n```java\n// 名札を作る（この4行は決まった形）\n@Qualifier\n@Retention(RUNTIME)\n@Target({TYPE, FIELD, PARAMETER, METHOD})\n@interface TestMode {}\n\n@TestMode                                            // 渡す側に付ける\nclass FakeGateway implements PaymentGateway { … }\n\n@Inject\nPaymentService(@TestMode PaymentGateway gateway) { … }   // 受け取る側にも付ける\n```\n\n**Producer** は、作り方をメソッドで書くものです。`@Produces` を付けたメソッドの戻り値が、Beanとして渡されます。\n\n```java\n@Produces\n@TestMode\nPaymentGateway gateway() {\n    return new FakeGateway();\n}\n```\n\n**イベント** は、送る側が `fire`、受け取る側が `@Observes` です。\n\n```java\n@Inject\nEvent<OrderCreated> events;\n\nevents.fire(new OrderCreated(7));                    // 送る側。受け取り手を知らない\n\nvoid on(@Observes OrderCreated e) { … }              // 受け取る側。CDIが呼んでくれる\n```\n\nこの教材のMiniDiはQualifier自動解決を省略しているため、実行問題ではbindで同じ差し替えを体験します。注釈の形は本物と同じです。\n\n## MiniDiから実際のCDIへ\n\n先のbind問題と自作EventBusは仕組みを分けて考えるためのモデルです。bindはCDIのAPIではなく、Qualifier・Producer・Observerが実行された証拠にもなりません。最後のプロジェクト課題ではWeldというCDI実装を使います。\n\n1. テストがコンテナへSmsSender・Producers・Service・Observerを登録する。\n2. コンテナが `@Mail` の付いたProducerを見つけ、同じ名札の注入先へSenderを渡す。\n3. Serviceが同期イベントをfireすると、コンテナが `@Observes` のメソッドを呼ぶ。\n4. テストが返却値とObserverの記録を両方確認する。\n\nProducerは「生成するメソッド」、Qualifierは「どの用途か」、Observerは「どの出来事を受け取るか」です。どれかを外したときの失敗も、原因と結び付けて読みましょう。\n\n参考: [WeldのCDIリファレンス](https://docs.jboss.org/weld/reference/6.0.4.Final/en-US/html/)\n\n最初の2問は任意のモデル練習です。必須の3問目で、実際のCDIによる解決と通知を確認します。",
       "samples": [],
-      "task": "入力 `mail` / `sms` に応じて `MessageSender` のbind先だけを変え、`送信: mail:hello` または `送信: sms:hello` を出してください。NotificationServiceは実装クラスを知りません。",
-      "starterCode": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface MessageSender {\n    String send(String body);\n}\n\nclass MailSender implements MessageSender {\n    public String send(String b) {\n        return \"mail:\" + b;\n    }\n}\n\nclass SmsSender implements MessageSender {\n    public String send(String b) {\n        return \"sms:\" + b;\n    }\n}\n\nclass NotificationService {\n    private final MessageSender sender;\n\n    @Inject\n    NotificationService(MessageSender s) {\n        sender = s;\n    }\n\n    String notify(String b) {\n        return \"送信: \" + sender.send(b);\n    }\n}\n\npublic class DiQualifier {\n    public static void main(String[] a) {\n        String mode = new Scanner(System.in).nextLine();\n        // TODO choose binding\n    }\n}\n",
+      "task": "入力に応じて、メールとSMSを切り替えます。`NotificationService` は、どちらが渡されるかを知りません。\n\n`main` に書いてください。\n\n1. `mode` が `sms` なら `SmsSender`、それ以外なら `MailSender` を渡すと決める\n2. `NotificationService` を作ってもらい、`notify(\"hello\")` の結果を出力する\n\n入力は、`mail` か `sms` の1語です。`mail` なら `送信: mail:hello`、`sms` なら `送信: sms:hello` と出力されます。",
+      "starterCode": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface MessageSender {\n    String send(String body);\n}\n\nclass MailSender implements MessageSender {\n    public String send(String b) {\n        return \"mail:\" + b;\n    }\n}\n\nclass SmsSender implements MessageSender {\n    public String send(String b) {\n        return \"sms:\" + b;\n    }\n}\n\nclass NotificationService {\n    private final MessageSender sender;\n\n    @Inject\n    NotificationService(MessageSender s) {\n        sender = s;\n    }\n\n    String notify(String b) {\n        return \"送信: \" + sender.send(b);\n    }\n}\n\npublic class DiQualifier {\n    public static void main(String[] a) {\n        String mode = new Scanner(System.in).nextLine();\n        // ① mode が \"sms\" なら SmsSender.class にする\n        Class<? extends MessageSender> type = MailSender.class;\n\n        // ② type を渡すと決めて、結果を出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "mail",
@@ -240,15 +225,15 @@
         }
       ],
       "hints": [
-        "`Class<? extends MessageSender> type = mode.equals(\"sms\") ? SmsSender.class : MailSender.class;`。",
-        "bindしてNotificationServiceをget。"
+        "`Class<? extends MessageSender>` は「`MessageSender` を実装したクラスのどれか」という型です（第50章）。`SmsSender.class` も `MailSender.class` も入れられます。",
+        "②は `MiniDi d = MiniDi.container().bind(MessageSender.class, type);` のあと、`d.get(NotificationService.class).notify(\"hello\")` を出力します。"
       ],
-      "solution": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface MessageSender {\n    String send(String body);\n}\n\nclass MailSender implements MessageSender {\n    public String send(String b) {\n        return \"mail:\" + b;\n    }\n}\n\nclass SmsSender implements MessageSender {\n    public String send(String b) {\n        return \"sms:\" + b;\n    }\n}\n\nclass NotificationService {\n    private final MessageSender sender;\n\n    @Inject\n    NotificationService(MessageSender s) {\n        sender = s;\n    }\n\n    String notify(String b) {\n        return \"送信: \" + sender.send(b);\n    }\n}\n\npublic class DiQualifier {\n    public static void main(String[] a) {\n        String mode = new Scanner(System.in).nextLine();\n        Class<? extends MessageSender> type = mode.equals(\"sms\") ? SmsSender.class : MailSender.class;\n        MiniDi d = MiniDi.container().bind(MessageSender.class, type);\n        System.out.println(d.get(NotificationService.class).notify(\"hello\"));\n    }\n}\n",
+      "solution": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface MessageSender {\n    String send(String body);\n}\n\nclass MailSender implements MessageSender {\n    public String send(String b) {\n        return \"mail:\" + b;\n    }\n}\n\nclass SmsSender implements MessageSender {\n    public String send(String b) {\n        return \"sms:\" + b;\n    }\n}\n\nclass NotificationService {\n    private final MessageSender sender;\n\n    @Inject\n    NotificationService(MessageSender s) {\n        sender = s;\n    }\n\n    String notify(String b) {\n        return \"送信: \" + sender.send(b);\n    }\n}\n\npublic class DiQualifier {\n    public static void main(String[] a) {\n        String mode = new Scanner(System.in).nextLine();\n        Class<? extends MessageSender> type = mode.equals(\"sms\")\n                ? SmsSender.class\n                : MailSender.class;\n        MiniDi d = MiniDi.container().bind(MessageSender.class, type);\n        System.out.println(d.get(NotificationService.class).notify(\"hello\"));\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "注文IDの整数が1つ入力されます。その注文の作成後に、2つのObserver（メールと監査ログ）へイベントを通知する簡易EventBusを完成させてください。主処理の戻り値は変えず副作用を分離します。",
-          "starterCode": "import java.util.*;\n\nrecord OrderCreated(int id) { }\n\ninterface Observer {\n    void on(OrderCreated e);\n}\n\nclass MailObserver implements Observer {\n    public void on(OrderCreated e) {\n        System.out.println(\"mail order=\" + e.id());\n    }\n}\n\nclass AuditObserver implements Observer {\n    public void on(OrderCreated e) {\n        System.out.println(\"audit order=\" + e.id());\n    }\n}\n\nclass EventBus {\n    private final List<Observer> observers;\n\n    EventBus(List<Observer> o) {\n        observers = o;\n    }\n\n    void fire(OrderCreated e) {\n        // TODO\n    }\n}\n\npublic class DiEvent {\n    public static void main(String[] a) {\n        int id = new Scanner(System.in).nextInt();\n        EventBus bus = new EventBus(List.of(new MailObserver(), new AuditObserver()));\n        System.out.println(\"created=\" + id);\n        bus.fire(new OrderCreated(id));\n    }\n}\n",
+          "task": "注文が作られたら、メール係と監査係の両方に知らせます。`EventBus` は、受け取り手の一覧 `observers` を持っています。\n\n- `fire` … `observers` の全員の `on` を、順に呼ぶ\n\n入力は、注文のIDの整数が1つです。`7` なら、出力はこうです。\n\n```\ncreated=7\nmail order=7\naudit order=7\n```",
+          "starterCode": "import java.util.*;\n\nrecord OrderCreated(int id) { }\n\ninterface Observer {\n    void on(OrderCreated e);\n}\n\nclass MailObserver implements Observer {\n    public void on(OrderCreated e) {\n        System.out.println(\"mail order=\" + e.id());\n    }\n}\n\nclass AuditObserver implements Observer {\n    public void on(OrderCreated e) {\n        System.out.println(\"audit order=\" + e.id());\n    }\n}\n\nclass EventBus {\n    private final List<Observer> observers;\n\n    EventBus(List<Observer> o) {\n        observers = o;\n    }\n\n    void fire(OrderCreated e) {\n        // TODO 全員に知らせる\n    }\n}\n\npublic class DiEvent {\n    public static void main(String[] a) {\n        int id = new Scanner(System.in).nextInt();\n        EventBus bus = new EventBus(List.of(new MailObserver(), new AuditObserver()));\n        System.out.println(\"created=\" + id);\n        bus.fire(new OrderCreated(id));\n    }\n}\n",
           "visibleCases": [
             {
               "label": "通知",
@@ -266,19 +251,7 @@
           "hints": [
             "`for (Observer observer : observers) observer.on(e);`。"
           ],
-          "solution": "import java.util.*;\n\nrecord OrderCreated(int id) { }\n\ninterface Observer {\n    void on(OrderCreated e);\n}\n\nclass MailObserver implements Observer {\n    public void on(OrderCreated e) {\n        System.out.println(\"mail order=\" + e.id());\n    }\n}\n\nclass AuditObserver implements Observer {\n    public void on(OrderCreated e) {\n        System.out.println(\"audit order=\" + e.id());\n    }\n}\n\nclass EventBus {\n    private final List<Observer> observers;\n\n    EventBus(List<Observer> o) {\n        observers = o;\n    }\n\n    void fire(OrderCreated e) {\n        for (Observer o : observers) o.on(e);\n    }\n}\n\npublic class DiEvent {\n    public static void main(String[] a) {\n        int id = new Scanner(System.in).nextInt();\n        EventBus bus = new EventBus(List.of(new MailObserver(), new AuditObserver()));\n        System.out.println(\"created=\" + id);\n        bus.fire(new OrderCreated(id));\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "\\bimplements\\s+Observer\\b",
-              "minimum": 2,
-              "message": "メールと監査ログの2つを、同じ `Observer` として作ってください。"
-            },
-            {
-              "pattern": "\\bvoid\\s+fire\\s*\\(",
-              "minimum": 1,
-              "message": "通知は `fire` にまとめてください。主処理は「起きたことを知らせる」だけで、誰が受け取るかを知りません。"
-            }
-          ],
+          "solution": "import java.util.*;\n\nrecord OrderCreated(int id) { }\n\ninterface Observer {\n    void on(OrderCreated e);\n}\n\nclass MailObserver implements Observer {\n    public void on(OrderCreated e) {\n        System.out.println(\"mail order=\" + e.id());\n    }\n}\n\nclass AuditObserver implements Observer {\n    public void on(OrderCreated e) {\n        System.out.println(\"audit order=\" + e.id());\n    }\n}\n\nclass EventBus {\n    private final List<Observer> observers;\n\n    EventBus(List<Observer> o) {\n        observers = o;\n    }\n\n    void fire(OrderCreated e) {\n        for (Observer observer : observers) {\n            observer.on(e);\n        }\n    }\n}\n\npublic class DiEvent {\n    public static void main(String[] a) {\n        int id = new Scanner(System.in).nextInt();\n        EventBus bus = new EventBus(List.of(new MailObserver(), new AuditObserver()));\n        System.out.println(\"created=\" + id);\n        bus.fire(new OrderCreated(id));\n    }\n}\n",
           "required": false
         },
         {
@@ -287,7 +260,7 @@
           "objectiveIds": [
             "ch25-o4"
           ],
-          "task": "実際のCDIコンテナでQualifier・Producer・イベントをつなぐ\n\nJDK 21以上とMavenを使います。初回は依存物をダウンロードします。Workshop.javaのTODOを完成させてください。\n\n- SmsSenderを残したまま、Producers.mailSenderを `@Produces @Mail` のBeanとして公開する。\n- NotificationServiceのSenderへ `@Inject @Mail` を付け、CDIに選ばせる。\n- sendの結果をSentへ包み、Event.fireで通知する。\n- ReceiptObserver.onの引数へ `@Observes` を付け、受け取った結果を記録する。\n\nnotify(\"hello\")はmail:helloを返し、同じ結果がObserverへ1回届きます。テストがWeldを起動し、複数候補の解決・2回の通知・新しいコンテナの状態を確認します。",
+          "task": "本物のCDI（Weld）で、名札・Producer・イベントをつなぎます。`Workshop.java` の `TODO` を完成させてください。\n\n1. `Producers.mailSender` に `@Produces` と `@Mail` を付け、「`@Mail` のSender」として渡せるようにする\n2. `NotificationService` の `Sender` に `@Inject` と `@Mail` を付け、その名札のものを受け取る\n3. `send` の結果を `Sent` に包み、`fire` で知らせる\n4. `ReceiptObserver.on` の引数に `@Observes` を付け、知らせを受け取れるようにする\n\n`SmsSender` は消さずに残します。候補が2つあっても、名札で選べることを確かめるためです。\n\n`notify(\"hello\")` を呼ぶと、`mail:hello` が返り、同じ結果がObserverに1回届きます。\n\n提出すると、Mavenがテストを動かします（JDK 21以上が必要で、初回はダウンロードに時間がかかります）。",
           "project": {
             "name": "cdi-se-exercise",
             "source": "labs/cdi-se-exercise",
@@ -376,8 +349,8 @@
           "code": "import jakarta.inject.Qualifier;\nimport java.lang.annotation.*;\n\n@Qualifier\n@Retention(RetentionPolicy.RUNTIME)\n@Target({ElementType.TYPE, ElementType.PARAMETER, ElementType.FIELD})\n@interface Fast { }\n\ninterface Sender {\n    String send();\n}\n\n@Fast\nclass FastSender implements Sender {\n    public String send() {\n        return \"fast\";\n    }\n}\n\npublic class QualifierSample {\n    public static void main(String[] a) {\n        System.out.println(FastSender.class.isAnnotationPresent(Fast.class));\n    }\n}\n"
         }
       ],
-      "task": "【基本】GreetingRepositoryとその実装を作り、GreetingServiceへ `@Inject` でコンストラクタ注入します。MiniDiで結び、nameを読み `こんにちは, name` と表示してください（あいさつの語はRepositoryが返します）。",
-      "starterCode": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface GreetingRepository {\n    String prefix();\n}\n\nclass JapaneseGreetingRepository implements GreetingRepository {\n    public String prefix() {\n        return \"こんにちは\";\n    }\n}\n\nclass GreetingService {\n    private final GreetingRepository repository;\n\n    @Inject\n    GreetingService(GreetingRepository repository) {\n        this.repository = repository;\n    }\n\n    String greet(String name) {\n        // TODO: Repository のあいさつ語と name をつないで返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        String name = new Scanner(System.in).next();\n        MiniDi di = MiniDi.container().bind(GreetingRepository.class, JapaneseGreetingRepository.class);\n        System.out.println(di.get(GreetingService.class).greet(name));\n    }\n}\n",
+      "task": "【基本】あいさつの言葉を持つ `GreetingRepository` を、`GreetingService` に渡してもらいます。\n\n1. `GreetingService` のコンストラクタに `@Inject` を付ける\n2. `greet` … `repository` の `prefix()` と名前を、`, ` でつないで返す\n\n入力は、名前の1語です。`Aki` なら、出力は `こんにちは, Aki` です。",
+      "starterCode": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface GreetingRepository {\n    String prefix();\n}\n\nclass JapaneseGreetingRepository implements GreetingRepository {\n    public String prefix() {\n        return \"こんにちは\";\n    }\n}\n\nclass GreetingService {\n    private final GreetingRepository repository;\n\n    // ① ここに @Inject を付ける\n    GreetingService(GreetingRepository repository) {\n        this.repository = repository;\n    }\n\n    String greet(String name) {\n        // TODO ② あいさつの言葉と name をつないで返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        String name = new Scanner(System.in).next();\n        MiniDi di = MiniDi.container().bind(GreetingRepository.class, JapaneseGreetingRepository.class);\n        System.out.println(di.get(GreetingService.class).greet(name));\n    }\n}\n",
       "visibleCases": [
         {
           "label": "挨拶",
@@ -392,8 +365,8 @@
       ],
       "hiddenCases": [],
       "hints": [
-        "コンストラクタで受け取ったrepositoryをフィールドへ保存します。",
-        "greetではrepository.prefix()とnameを連結します。"
+        "①はコンストラクタのすぐ上の行に `@Inject` です。付けないと、MiniDiは何を渡せばよいか分かりません。",
+        "②は `return repository.prefix() + \", \" + name;` です。"
       ],
       "solution": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface GreetingRepository {\n    String prefix();\n}\n\nclass JapaneseGreetingRepository implements GreetingRepository {\n    public String prefix() {\n        return \"こんにちは\";\n    }\n}\n\nclass GreetingService {\n    private final GreetingRepository repository;\n\n    @Inject\n    GreetingService(GreetingRepository repository) {\n        this.repository = repository;\n    }\n\n    String greet(String name) {\n        return repository.prefix() + \", \" + name;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        String name = new Scanner(System.in).next();\n        MiniDi di = MiniDi.container().bind(GreetingRepository.class, JapaneseGreetingRepository.class);\n        System.out.println(di.get(GreetingService.class).greet(name));\n    }\n}\n",
       "sourceChecks": [
@@ -409,8 +382,8 @@
             "ch25-o3"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】`@ApplicationScoped` なSequenceを作り、`next()` で1から増える番号を返します。MiniDiからSequenceを2回取得し、同じインスタンスであることと2つの番号を `same=true values=1,2` と表示してください。",
-          "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\n\n@ApplicationScoped\nclass Sequence {\n    private int value;\n\n    int next() {\n        // TODO: 1から増える番号を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        MiniDi di = MiniDi.container();\n        Sequence a = di.get(Sequence.class), b = di.get(Sequence.class);\n        System.out.println(\"same=\" + (a == b) + \" values=\" + a.next() + \",\" + b.next());\n    }\n}\n",
+          "task": "【組み合わせ】アプリ全体で1つだけの、番号を配る `Sequence` を作ります。\n\n1. `Sequence` に、アプリ全体で共有するスコープの注釈を付ける\n2. `next` … `value` を1増やして、その値を返す。1回目は `1`\n\n`main` は、`Sequence` を2回取り出し、同じ実体かどうかと、2つの番号を出力します。\n\n入力はありません。出力はこうです。\n\n```\nsame=true values=1,2\n```",
+          "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\n\n// ① ここに、スコープの注釈を付ける\nclass Sequence {\n    private int value;\n\n    int next() {\n        // TODO ② 1増やしてから返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        MiniDi di = MiniDi.container();\n        Sequence a = di.get(Sequence.class), b = di.get(Sequence.class);\n        System.out.println(\"same=\" + (a == b) + \" values=\" + a.next() + \",\" + b.next());\n    }\n}\n",
           "visibleCases": [
             {
               "label": "共有",
@@ -428,16 +401,6 @@
               "pattern": "@ApplicationScoped",
               "minimum": 1,
               "message": "`same=true values=1,2` を直接書かず、Sequenceに `@ApplicationScoped` を付けて共有させてください。"
-            },
-            {
-              "pattern": "a\\s*==\\s*b",
-              "minimum": 1,
-              "message": "同一インスタンスかどうかは `a == b` の結果から出してください。"
-            },
-            {
-              "pattern": "\\.next\\s*\\(",
-              "minimum": 2,
-              "message": "2つの番号は `a.next()` と `b.next()` から取ってください。"
             }
           ],
           "solution": "import jakarta.enterprise.context.ApplicationScoped;\n\n@ApplicationScoped\nclass Sequence {\n    private int value;\n\n    int next() {\n        return ++value;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        MiniDi di = MiniDi.container();\n        Sequence a = di.get(Sequence.class), b = di.get(Sequence.class);\n        System.out.println(\"same=\" + (a == b) + \" values=\" + a.next() + \",\" + b.next());\n    }\n}\n"
@@ -447,8 +410,8 @@
             "ch25-o2"
           ],
           "kind": "applied",
-          "task": "【実践】1行に、`mode`（`test` か、それ以外の語）と金額（`0` 以上の整数）が、この順で入力されます。PaymentインターフェースにCardPaymentとTestPaymentを用意します。`mode` が `test` ならTestPayment、それ以外はCardPaymentをMiniDiへbindし、PaymentServiceから `card:金額` または `test:金額` と表示してください。",
-          "starterCode": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface Payment {\n    String pay(int amount);\n}\n\nclass CardPayment implements Payment {\n    public String pay(int amount) {\n        return \"card:\" + amount;\n    }\n}\n\nclass TestPayment implements Payment {\n    public String pay(int amount) {\n        return \"test:\" + amount;\n    }\n}\n\nclass PaymentService {\n    private final Payment payment;\n\n    @Inject\n    PaymentService(Payment payment) {\n        this.payment = payment;\n    }\n\n    String execute(int amount) {\n        // TODO\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String mode = sc.next();\n        int amount = sc.nextInt();\n        Class<? extends Payment> type = mode.equals(\"test\") ? TestPayment.class : CardPayment.class;\n        MiniDi di = MiniDi.container().bind(Payment.class, type);\n        System.out.println(di.get(PaymentService.class).execute(amount));\n    }\n}\n",
+          "task": "【実践】支払い方法を、`PaymentService` を変えずに切り替えます。\n\n1. `PaymentService.execute` … 渡された `payment` で支払い、その結果を返す\n2. `main` … `mode` が `test` なら `TestPayment`、それ以外なら `CardPayment` を選び、`Payment` として渡すと決める\n\n入力は、`mode`（1語）と金額（`0` 以上の整数）です。\n\n| 入力 | 出力 |\n|---|---|\n| `test 500` | `test:500` |\n| `card 1200` | `card:1200` |",
+          "starterCode": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface Payment {\n    String pay(int amount);\n}\n\nclass CardPayment implements Payment {\n    public String pay(int amount) {\n        return \"card:\" + amount;\n    }\n}\n\nclass TestPayment implements Payment {\n    public String pay(int amount) {\n        return \"test:\" + amount;\n    }\n}\n\nclass PaymentService {\n    private final Payment payment;\n\n    @Inject\n    PaymentService(Payment payment) {\n        this.payment = payment;\n    }\n\n    String execute(int amount) {\n        // TODO ① payment で支払って、結果を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String mode = sc.next();\n        int amount = sc.nextInt();\n        // ② mode が \"test\" なら TestPayment.class にして、Payment として渡すと決める\n        Class<? extends Payment> type = CardPayment.class;\n        MiniDi di = MiniDi.container();\n        System.out.println(di.get(PaymentService.class).execute(amount));\n    }\n}\n",
           "visibleCases": [
             {
               "label": "テスト決済",
@@ -475,19 +438,9 @@
           "solution": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface Payment {\n    String pay(int amount);\n}\n\nclass CardPayment implements Payment {\n    public String pay(int amount) {\n        return \"card:\" + amount;\n    }\n}\n\nclass TestPayment implements Payment {\n    public String pay(int amount) {\n        return \"test:\" + amount;\n    }\n}\n\nclass PaymentService {\n    private final Payment payment;\n\n    @Inject\n    PaymentService(Payment payment) {\n        this.payment = payment;\n    }\n\n    String execute(int amount) {\n        return payment.pay(amount);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String mode = sc.next();\n        int amount = sc.nextInt();\n        Class<? extends Payment> type = mode.equals(\"test\") ? TestPayment.class : CardPayment.class;\n        MiniDi di = MiniDi.container().bind(Payment.class, type);\n        System.out.println(di.get(PaymentService.class).execute(amount));\n    }\n}\n",
           "sourceChecks": [
             {
-              "pattern": "\\bimplements\\s+Payment\\b",
-              "minimum": 2,
-              "message": "本番用とテスト用の2つを、同じ `Payment` として作ってください。"
-            },
-            {
               "pattern": "\\bbind\\s*\\(",
               "minimum": 1,
               "message": "どちらを使うかは `bind` で決めます。`PaymentService` の中では分岐しません。"
-            },
-            {
-              "pattern": "@Inject",
-              "minimum": 1,
-              "message": "`PaymentService` は `@Inject` で受け取ってください。"
             }
           ]
         }

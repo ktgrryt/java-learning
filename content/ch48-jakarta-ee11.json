@@ -62,7 +62,7 @@
       "objectiveIds": [
         "ch48-o1"
       ],
-      "explanation": "## プロファイルは、アプリの用途ごとに「必要な仕様の範囲」をそろえる\n\nJakarta EEは1つの巨大なライブラリではなく、REST、依存性注入、永続化、トランザクションなど、サーバーアプリに必要な標準仕様をまとめたものです。しかし、すべてのアプリが全機能を必要とするわけではありません。そこで、用途に合う仕様の組み合わせを **プロファイル** として定義します。\n\n- **Core Profile**: 軽量なサービスの土台となる最小構成。REST、依存性注入、JSON処理などを中心にする\n- **Web Profile**: Webアプリ向け。Coreの範囲に加え、Servlet、Persistence、トランザクションなどWeb開発でよく使う仕様を含む\n- **Platform**: Jakarta EE全体。Web Profileより広く、メッセージングなどを含む完全な仕様集合\n\nプロファイルが嬉しいのは、開発者とサーバー実装の間で「この種類のアプリに必要なAPIは一式そろう」という共通の約束を持てることです。個々のAPIを毎回ばらばらに確認する負担を減らし、対応する別実装へ移すときも必要機能を比較しやすくなります。\n\nただし、Core Profileを選んだだけで、必ず起動が速くなったり配布サイズが小さくなったりするわけではありません。プロファイルは **仕様の範囲** です。実際の起動時間やサイズは、利用するサーバー実装、機能の有効化方法、依存関係、コンテナイメージを測って判断します。\n\nMavenの `jakarta.jakartaee-api` のような依存関係は、主にコンパイル時にAPIの型を提供します。実行時の処理本体はJakarta EE対応サーバーが提供するため、一般に依存範囲を `provided` とし、アプリへ同じAPIを重ねて同梱しないようにします。\n\nJakarta EE 11はJava SE 17以上を対象とします。利用前に、コンパイルするJavaの版、サーバーが対応するJakarta EEの版、実行環境のJavaの版をそろえて確認します。最終的な対応可否は採用サーバーの公式文書でも確認してください。",
+      "explanation": "## プロファイルは、アプリの用途ごとに「必要な仕様の範囲」をそろえる\n\nJakarta EEは1つの巨大なライブラリではなく、REST、依存性注入、永続化、トランザクションなど、サーバーアプリに必要な標準仕様をまとめたものです。しかし、すべてのアプリが全機能を必要とするわけではありません。そこで、用途に合う仕様の組み合わせを **プロファイル** として定義します。\n\n- **Core Profile**: 軽量なサービスの土台となる最小構成。REST、依存性注入、JSON処理などを中心にする\n- **Web Profile**: Webアプリ向け。Coreの範囲に加え、Servlet、Persistence、トランザクションなどWeb開発でよく使う仕様を含む\n- **Platform**: Jakarta EE全体。Web Profileより広く、メッセージングなどを含む完全な仕様集合\n\nプロファイルが嬉しいのは、開発者とサーバー実装の間で「この種類のアプリに必要なAPIは一式そろう」という共通の約束を持てることです。個々のAPIを毎回ばらばらに確認する負担を減らし、対応する別実装へ移すときも必要機能を比較しやすくなります。\n\n:::more プロファイルを小さくすれば、速くなるのか\nただし、Core Profileを選んだだけで、必ず起動が速くなったり配布サイズが小さくなったりするわけではありません。プロファイルは **仕様の範囲** です。実際の起動時間やサイズは、利用するサーバー実装、機能の有効化方法、依存関係、コンテナイメージを測って判断します。\n:::\n\nMavenの `jakarta.jakartaee-api` のような依存関係は、主にコンパイル時にAPIの型を提供します。実行時の処理本体はJakarta EE対応サーバーが提供するため、一般に依存範囲を `provided` とし、アプリへ同じAPIを重ねて同梱しないようにします。\n\nJakarta EE 11はJava SE 17以上を対象とします。利用前に、コンパイルするJavaの版、サーバーが対応するJakarta EEの版、実行環境のJavaの版をそろえて確認します。最終的な対応可否は採用サーバーの公式文書でも確認してください。",
       "samples": [],
       "quiz": [
         {
@@ -107,7 +107,7 @@
       "objectiveIds": [
         "ch48-o2"
       ],
-      "explanation": "## Jakarta Dataは、よくあるデータ操作を「何をしたいか」の宣言にする\n\nデータベースを使うアプリでは、IDで1件取得する、条件に合う一覧を返す、保存する、といった処理を何度も書きます。SQLやEntityManagerを毎回組み立てると、定型コードが増え、業務上の目的が見えにくくなります。\n\nJakarta Dataは、この繰り返しを減らすための仕様です。開発者は **リポジトリ** というインターフェースに必要な操作を宣言し、Jakarta Dataの提供者が、宣言に合う実装を用意します（ビルド時に生成する製品も、実行時に用意する製品もあります）。保存・削除・IDでの検索・全件取得は `BasicRepository` を継承すれば受け取れます。追加（`insert`）と更新（`update`）を分けて扱いたいときは、それも持つ `CrudRepository` を継承します。メソッド名の規則のほかに、`@Find`（検索）と `@By`（引数がどの属性か）、`@OrderBy`（並び）、`@Query`（JDQLで直接書く）でも宣言できます。\n\n```java\n@Repository\npublic interface BookRepository extends BasicRepository<Book, Long> {\n    List<Book> findByAuthor(String author);\n}\n```\n\nここで `Book` は扱うエンティティ、`Long` はIDの型です。`findByAuthor` のようなメソッド名や注釈から問い合わせの意図を表せるため、サービス層はSQLの組み立てより業務処理へ集中できます。実装クラスを自分で `new` するのではなく、CDIなどを通じてサーバーが生成した実装を受け取ります。\n\nJakarta Persistence（JPA）がエンティティの対応付け、永続化コンテキスト、問い合わせなど低い層の仕組みを提供するのに対し、Jakarta Dataはその上でリポジトリ形式のアクセスを標準化します。JPAを置き換える同義語ではありません。\n\n定型操作には便利ですが、複雑な集計、データベース固有の最適化、大量更新までメソッド名へ押し込むと、かえって意図が分かりにくくなります。その場合は明示的な問い合わせを使い、実行されるSQL、インデックス、トランザクション境界を確認します。\n\n実際のinterface宣言は章末のJakarta Data実ビルド演習で行います。",
+      "explanation": "## Jakarta Dataは、よくあるデータ操作を「何をしたいか」の宣言にする\n\nデータベースを使うアプリでは、IDで1件取得する、条件に合う一覧を返す、保存する、といった処理を何度も書きます。SQLやEntityManagerを毎回組み立てると、定型コードが増え、業務上の目的が見えにくくなります。\n\nJakarta Dataは、この繰り返しを減らすための仕様です。開発者は **リポジトリ** というインターフェースに必要な操作を宣言し、Jakarta Dataの提供者が、宣言に合う実装を用意します（ビルド時に生成する製品も、実行時に用意する製品もあります）。保存や削除のようなよくある操作は、次のどちらかを `extends` すると、宣言しなくても使えます。\n\n| 継承するもの | 使える操作 |\n|---|---|\n| `BasicRepository` | 保存、削除、IDで検索、全件取得 |\n| `CrudRepository` | 上の全部と、追加（`insert`）、更新（`update`） |\n\n```java\n@Repository\npublic interface BookRepository extends BasicRepository<Book, Long> {\n    List<Book> findByAuthor(String author);\n}\n```\n\nここで `Book` は扱うエンティティ、`Long` はIDの型です。`findByAuthor` のようなメソッド名や注釈から問い合わせの意図を表せるため、サービス層はSQLの組み立てより業務処理へ集中できます。実装クラスを自分で `new` するのではなく、CDIなどを通じてサーバーが生成した実装を受け取ります。\n\nJakarta Persistence（JPA）がエンティティの対応付け、永続化コンテキスト、問い合わせなど低い層の仕組みを提供するのに対し、Jakarta Dataはその上でリポジトリ形式のアクセスを標準化します。JPAを置き換える同義語ではありません。\n\n検索は、注釈でも宣言できます。\n\n```java\n@Repository\npublic interface BookRepository extends CrudRepository<Book, Long> {\n    @Find\n    @OrderBy(\"title\")\n    List<Book> inGenre(@By(\"genre\") String genre);        // genre が一致する本を、題名の順に\n\n    @Query(\"SELECT COUNT(b) FROM Book b WHERE b.price > :min\")\n    long countOver(@Param(\"min\") int min);                // 決まりで書けないものは、直接書く\n}\n```\n\n| 注釈 | 意味 |\n|---|---|\n| `@Find` | 引数と一致するものを探す |\n| `@By(\"genre\")` | この引数は、`genre` という項目と比べる |\n| `@OrderBy(\"title\")` | 並び順。大きい順なら `@OrderBy(value = \"title\", descending = true)` |\n| `@Query(\"…\")` | JPQLによく似た言語（JDQL）で、検索を直接書く |\n| `@Param(\"min\")` | この引数を、`:min` に入れる |\n\n定型操作には便利ですが、複雑な集計、データベース固有の最適化、大量更新までメソッド名へ押し込むと、かえって意図が分かりにくくなります。その場合は明示的な問い合わせを使い、実行されるSQL、インデックス、トランザクション境界を確認します。\n\n実際のinterface宣言は章末のJakarta Data実ビルド演習で行います。",
       "samples": [],
       "quiz": [
         {
@@ -159,8 +159,8 @@
           "code": "record Request(String name) {\n    Request {\n        if (name == null || name.isBlank()) throw new IllegalArgumentException();\n        name = name.strip();\n    }\n}\n\npublic class Main {\n    public static void main(String[] a) {\n        System.out.println(new Request(\" Java \"));\n    }\n}\n"
         }
       ],
-      "task": "1行に、ISO-8601の時点とZoneIdが、この順で入力されます（`bad` のように時点の形になっていない語も来ます）。その地域の日付を `yyyy-MM-dd` で表示してください。不正入力なら `INVALID`。",
-      "starterCode": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String instant = sc.next(), zone = sc.next();\n        /* TODO */\n    }\n}\n",
+      "task": "世界共通の時刻を、指定した地域の **日付** に直します。\n\n1. `instant` を `Instant` として読み、`zone` の地域の日付にする\n2. `2025-01-02` の形で出力する\n3. 時刻や地域として読めなければ、`INVALID` と出力する\n\n入力は、時刻と地域の名前です（`bad` のように、時刻の形でない語も来ます）。`2025-01-01T23:30:00Z Asia/Tokyo` なら、出力はこうです。日本は9時間進んでいるので、次の日になります。\n\n```\n2025-01-02\n```",
+      "starterCode": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String instant = sc.next();\n        String zone = sc.next();\n\n        // TODO 地域の日付に直して出力する。読めなければ INVALID\n    }\n}\n",
       "visibleCases": [
         {
           "label": "日付が進む",
@@ -181,10 +181,10 @@
         }
       ],
       "hints": [
-        "`Instant.parse(instant).atZone(ZoneId.of(zone))`。",
-        "DateTimeParseExceptionとDateTimeExceptionはまとめてRuntimeExceptionとしてcatchできますが、ここではDateTimeExceptionをcatchします。"
+        "`Instant.parse(instant).atZone(ZoneId.of(zone)).toLocalDate()` で日付になります。`LocalDate` は、そのまま出力すれば `2025-01-02` の形です。",
+        "読めないときは `DateTimeException` の仲間が投げられます。`try` で囲み、`catch (DateTimeException e)` で `INVALID` と出力します。"
       ],
-      "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String instant = sc.next(), zone = sc.next();\n        try {\n            LocalDate d = Instant.parse(instant).atZone(ZoneId.of(zone)).toLocalDate();\n            System.out.println(d.format(DateTimeFormatter.ISO_LOCAL_DATE));\n        } catch (DateTimeException e) {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
+      "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String instant = sc.next();\n        String zone = sc.next();\n\n        try {\n            LocalDate date = Instant.parse(instant)\n                    .atZone(ZoneId.of(zone))\n                    .toLocalDate();\n            System.out.println(date);\n        } catch (DateTimeException e) {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
       "quiz": [
         {
           "question": "サーバー間で時点を保存する基本方針は？",
@@ -223,8 +223,8 @@
           "code": "public class Main {\n    static String forLog(String secret) {\n        // 値そのものも、長さや先頭の文字も出さない。設定されているかどうかだけを出す\n        return secret == null || secret.isEmpty() ? \"(未設定)\" : \"[REDACTED]\";\n    }\n\n    public static void main(String[] a) {\n        System.out.println(\"token=\" + forLog(\"secret-value\"));\n        System.out.println(\"token=\" + forLog(\"\"));\n    }\n}"
         }
       ],
-      "task": "1行に、件数 `n`（`1` 以上）、続けて `n` 件ぶんの `key value` が入力されます。keyを小文字化したものに `password`、`token`、`secret` のいずれかが含まれれば `key=[REDACTED]`、それ以外は `key=value` と表示してください。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    static boolean sensitive(String key) {\n        // TODO: key に password / token / secret が含まれるかを返す\n        return false;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String key = sc.next(), value = sc.next();\n            System.out.println(key + \"=\" + (sensitive(key) ? \"[REDACTED]\" : value));\n        }\n    }\n}\n",
+      "task": "ログに出してはいけない項目かどうかを調べる `sensitive` を書きます。\n\n- 項目の名前に `password`、`token`、`secret` のどれかが含まれれば `true`、それ以外は `false` を返す\n- 大文字と小文字は区別しない（`accessToken` も `true`）\n\n入力は、件数 `n`（`1` 以上）と、`n` 組の「項目の名前 値」です。`2 user aki accessToken abc` なら、出力はこうです。\n\n```\nuser=aki\naccessToken=[REDACTED]\n```",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    static boolean sensitive(String key) {\n        // TODO: key に password / token / secret が含まれるかを返す\n        return false;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            String value = sc.next();\n            System.out.println(key + \"=\" + (sensitive(key) ? \"[REDACTED]\" : value));\n        }\n    }\n}\n",
       "visibleCases": [
         {
           "label": "伏字",
@@ -240,10 +240,10 @@
         }
       ],
       "hints": [
-        "`key.toLowerCase(Locale.ROOT)` を使います。",
-        "3語のcontainsをORでつなぎます。"
+        "先に `String k = key.toLowerCase(Locale.ROOT);` で小文字にそろえます。",
+        "`k.contains(\"password\")` のような確認を3つ、`||` でつなぎます。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    static boolean sensitive(String key) {\n        String k = key.toLowerCase(Locale.ROOT);\n        return k.contains(\"password\") || k.contains(\"token\") || k.contains(\"secret\");\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String key = sc.next(), value = sc.next();\n            System.out.println(key + \"=\" + (sensitive(key) ? \"[REDACTED]\" : value));\n        }\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    static boolean sensitive(String key) {\n        String k = key.toLowerCase(Locale.ROOT);\n        return k.contains(\"password\")\n                || k.contains(\"token\")\n                || k.contains(\"secret\");\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            String value = sc.next();\n            System.out.println(key + \"=\" + (sensitive(key) ? \"[REDACTED]\" : value));\n        }\n    }\n}\n",
       "quiz": [
         {
           "question": "パスワード保存について適切なものは？",
@@ -272,7 +272,7 @@
         {
           "kind": "applied",
           "type": "runtime-lab",
-          "task": "【実装演習】`labs/security/rehash-exercise`の`PasswordHasher`を、この節の説明どおりに直してください。解説の前半（パスワードの保存と段階移行）を、実際に動かして確かめます。\n\n出発点はSHA-256を1回だけ計算する実装です。照合は動くので気づきにくいのですが、ソルトも無く、方式や設定の版も保存値に残っていません。次の3つを満たしてください。\n\n1. `hash`はPBKDF2（`PBKDF2WithHmacSHA256`）で導出し、利用者ごとのソルトを付ける。保存値は`pbkdf2-sha256$<反復回数>$<Base64のsalt>$<Base64の導出値>`の形にし、反復回数は100000以上にする\n2. `verify`は新形式に加え、旧形式`sha256$<hex>`も照合できる。移行の途中でも既存利用者がログインできなくならないようにする\n3. `needsRehash`は、旧形式か反復回数が100000未満のときtrueを返す。ログインに成功した利用者だけを新形式へ入れ替えるために使う\n\n提出すると実際に`PasswordHasher`を呼び、保存値の形、同じパスワードでも値が変わること、照合、旧形式の受け入れ、入れ替え対象の判定を検査します。",
+          "task": "【実装演習】`labs/security/rehash-exercise` の `PasswordHasher` を直して、パスワードを安全に保存します。今は、SHA-256を1回計算しているだけです。\n\n1. `hash` … `PBKDF2WithHmacSHA256` で計算する。利用者ごとに違うソルトを付け、10万回以上繰り返す。保存する値は、次の形にする\n\n```\npbkdf2-sha256$<繰り返しの回数>$<Base64のソルト>$<Base64の計算結果>\n```\n\n2. `verify` … 新しい形に加えて、**古い形 `sha256$<16進数>` も** 照合できるようにする。前からいる利用者が、ログインできなくならないようにするためです\n3. `needsRehash` … 古い形か、繰り返しが10万回より少なければ `true` を返す。ログインに成功した人の値だけを、新しい形に入れ替えるのに使います\n\n提出すると、保存した値の形、同じパスワードでも値が変わること、古い形の照合などを確かめます。",
           "runtimeLab": {
             "name": "Password storage migration lab",
             "source": "labs/security/rehash-exercise",
@@ -349,7 +349,7 @@
       ],
       "kind": "applied",
       "type": "runtime-lab",
-      "task": "【実サーバー演習】`labs/jakarta-ee11/runtime-exercise`の`UserResource`を完成させてください。Javaの模型ではなく、Jakarta EE 11対応サーバーへ実際に配備して確かめる問題です。\n\n要求は`POST /api/users`で、本文は`{\"name\":\" Aki \",\"email\":\"aki@example.test\",\"registeredAt\":\"2026-08-13T09:00:00Z\"}`です。次の3つを実サーバーの応答として成り立たせます。\n\n1. 新規作成なのでHTTP 201を返し、前後の空白を除いた名前とメールをJSONへ入れる\n2. 名前が空、メールが形式違反の要求をHTTP 400で拒否する\n3. 応答へ登録時刻を`Instant`として入れ、ISO-8601の文字列として返す\n\n`pom.xml`と`server.xml`は変更しません（Feature Managerの扱いは第61章で行います）。提出するとOpen Liberty 26を一時領域へ準備し、採点側が確保した動的portへWARを配備します。recordがgetterなしでJSONへ変換されること、Bean Validationがrecordの構成要素の制約で400にすることを実HTTPで確認し、最後にサーバーを停止します。",
+      "task": "【実サーバー演習】`labs/jakarta-ee11/runtime-exercise` の `UserResource` を完成させて、Jakarta EE 11のサーバーで動かします。\n\n`POST /api/users` に、次のJSONが送られてきます。\n\n```\n{\"name\":\" Aki \",\"email\":\"aki@example.test\",\"registeredAt\":\"2026-08-13T09:00:00Z\"}\n```\n\n1. `201` を返す。本文は、前後の空白を取った名前と、メールアドレスを入れたJSONにする\n2. 名前が空か、メールアドレスの形でなければ、`400` で断る\n3. 本文に、登録した時刻を `Instant` のまま入れる（JSONでは `2026-08-13T09:00:00Z` の形になります）\n\n`pom.xml` と `server.xml` は変えません。\n\n提出すると、Open Libertyにアプリを配備し、HTTPで要求を送って確かめます。",
       "runtimeLab": {
         "name": "Jakarta EE 11 real server lab",
         "source": "labs/jakarta-ee11/runtime-exercise",
@@ -415,7 +415,7 @@
           ],
           "kind": "applied",
           "type": "runtime-lab",
-          "task": "`labs/jakarta-ee11/data-exercise`で、**Jakarta Data 1.0 のリポジトリを宣言**してください。\n\nJakarta Dataでは実装を書きません。インタフェースの宣言に合う実装を提供者が用意するので、**宣言の形そのものが仕様**です。次の4つを宣言します。\n\n- 基本操作は`CrudRepository<Order, Long>`を継承して受け取る（保存・削除・全件を自分で宣言しない）\n- `@Find`で状態を指定して取り出す。引数がどの属性かは`@By`で示し、並びは`@OrderBy`で注文IDの降順にする\n- `@Query`（JDQL）で、金額のしきい値より大きい注文の件数を数える\n- 1件だけ取り出すメソッドの戻り値は`Optional<Order>`にする\n\n採点はAPIに対する`compile`と、宣言の形を確かめます。**DBへ問い合わせて結果が返るかは確かめていません**（それには実装とDBが必要です）。宣言が正しいことと、問い合わせが意図どおり動くことは別だと分けて考えてください。",
+          "task": "`labs/jakarta-ee11/data-exercise` で、注文を扱うJakarta Dataのリポジトリを宣言します。中身の実装は書きません。**宣言の形そのものが答え** です。\n\n1. `CrudRepository<Order, Long>` を継承する。保存や削除は、自分で宣言しない\n2. 状態を指定して取り出すメソッド … `@Find` を付け、引数には `@By`、並びは `@OrderBy` で注文IDの大きい順にする\n3. 金額がしきい値より大きい注文の件数を数えるメソッド … `@Query` で書く\n4. 1件だけ取り出すメソッド … 戻り値を `Optional<Order>` にする\n\n書き方は、48-2の例を見てください。\n\n提出すると、コンパイルできることと、宣言の形を確かめます。データベースにはつなぎません。",
           "hints": [
             "`jakarta.data.repository`に`@Repository`・`CrudRepository`・`@Find`・`@By`・`@OrderBy`・`@Query`があります。",
             "`@OrderBy`は`@OrderBy(value = \"id\", descending = true)`の形で降順を指定します。",
@@ -479,8 +479,8 @@
             "ch48-o2"
           ],
           "kind": "applied",
-          "task": "【任意・Repositoryの結果をJava collectionで再現】Jakarta Dataを実際に宣言した後、sortとpage計算も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n【組み合わせ】本をn件 `id title` の形で読み、続けて `sort page size` を読みます。`sort` は `id` または `title` で、その順に昇順で並べます（`title` は辞書順）。`page` は1から数えるページ番号、`size` は1ページの件数で1以上です。指定ページに入る本を `id:title` の形で表示してください。そのページに1件も無ければ `EMPTY_PAGE` と表示します。最後に総ページ数を `PAGES 数` の形で表示します（0件のときは0ページです）。",
-          "starterCode": "import java.util.*;\n\nrecord Book(long id, String title) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Book> books = new ArrayList<>();\n        for (int i = 0; i < n; i++) books.add(new Book(sc.nextLong(), sc.next()));\n        String sort = sc.next();\n        int page = sc.nextInt(), size = sc.nextInt();\n        /* TODO 並べ替え */ /* TODO ページの切り出しと表示 */ /* TODO 総ページ数 */\n    }\n}\n",
+          "task": "【任意・Repositoryの結果をJava collectionで再現】Jakarta Dataを実際に宣言した後、sortとpage計算も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n【組み合わせ】本の一覧を並べ替えて、指定されたページだけを出力します。読み込みと、総ページ数の出力は、ひな形にあります。\n\n1. `sort` が `id` ならIDの順、`title` なら題名の順（どちらも小さいほうから）に並べる\n2. `page` ページ目の本を `10:a` の形で1行ずつ出力する。`page` は1から数え、1ページは `size` 件です\n3. そのページに1冊も無ければ、`EMPTY_PAGE` と出力する\n\n入力は、件数 `n`、`n` 組の「ID 題名」、`sort`、`page`、`size` です（`size` は1以上）。`3 30 c 10 a 20 b id 1 2` なら、出力はこうです。\n\n```\n10:a\n20:b\nPAGES 2\n```",
+          "starterCode": "import java.util.*;\n\nrecord Book(long id, String title) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Book> books = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            books.add(new Book(sc.nextLong(), sc.next()));\n        }\n        String sort = sc.next();\n        int page = sc.nextInt();\n        int size = sc.nextInt();\n\n        // ① sort に合わせて並べ替える\n\n        // ② そのページの始まりと終わりを決めて、出力する。③ 無ければ EMPTY_PAGE\n\n        System.out.println(\"PAGES \" + (n + size - 1) / size);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "title順の2ページ目",
@@ -521,11 +521,11 @@
             }
           ],
           "hints": [
-            "並べ替えは `books.sort(Comparator.comparingLong(Book::id))` と `Comparator.comparing(Book::title)` を使い分けます。",
-            "切り出す範囲は `from=(page-1)*size` から `Math.min(from+size, n)` までです。`from` が件数以上なら空ページです。",
-            "総ページ数は `(n+size-1)/size` で計算できます。全件取得ではなくページで返すのは、件数が増えても応答が壊れないようにするためです。"
+            "並べ替えは `books.sort(Comparator.comparingLong(Book::id));` と `books.sort(Comparator.comparing(Book::title));` を使い分けます。",
+            "始まりは `(page - 1) * size`、終わりは `Math.min(from + size, n)` です。`from` が `n` 以上なら、そのページは空です。",
+            "`books.subList(from, to)` で、そのページの本だけを取り出せます。"
           ],
-          "solution": "import java.util.*;\n\nrecord Book(long id, String title) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Book> books = new ArrayList<>();\n        for (int i = 0; i < n; i++) books.add(new Book(sc.nextLong(), sc.next()));\n        String sort = sc.next();\n        int page = sc.nextInt(), size = sc.nextInt();\n        books.sort(sort.equals(\"id\") ? Comparator.comparingLong(Book::id) : Comparator.comparing(Book::title));\n        int from = (page - 1) * size, to = Math.min(from + size, n);\n        if (from >= n || from < 0) System.out.println(\"EMPTY_PAGE\");\n        else for (Book b : books.subList(from, to)) System.out.println(b.id() + \":\" + b.title());\n        System.out.println(\"PAGES \" + (n + size - 1) / size);\n    }\n}\n",
+          "solution": "import java.util.*;\n\nrecord Book(long id, String title) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Book> books = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            books.add(new Book(sc.nextLong(), sc.next()));\n        }\n        String sort = sc.next();\n        int page = sc.nextInt();\n        int size = sc.nextInt();\n\n        if (sort.equals(\"id\")) {\n            books.sort(Comparator.comparingLong(Book::id));\n        } else {\n            books.sort(Comparator.comparing(Book::title));\n        }\n\n        int from = (page - 1) * size;\n        int to = Math.min(from + size, n);\n\n        if (from < 0 || from >= n) {\n            System.out.println(\"EMPTY_PAGE\");\n        } else {\n            for (Book b : books.subList(from, to)) {\n                System.out.println(b.id() + \":\" + b.title());\n            }\n        }\n\n        System.out.println(\"PAGES \" + (n + size - 1) / size);\n    }\n}\n",
           "required": false
         },
         {
@@ -534,8 +534,8 @@
             "ch48-o4"
           ],
           "kind": "applied",
-          "task": "【任意・Validation結果をJavaで再現】実サーバーのHTTP検証後、入力分類も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n【実践】表示用タイムゾーン `zone` と件数nを読み、続けてn件のリクエストを `name email password createdAt` の形で読みます。各リクエストについて次を上から順に確かめ、最初に外れた項目だけを `400 行番号 項目名` と表示してください（行番号は1から）。\n\n1. `name` が `-`（値なしを表します）なら `name`\n2. `email` に `@` が含まれなければ `email`\n3. `password` が8文字未満なら `password`\n4. `createdAt` を `Instant` として読めなければ `createdAt`\n\nすべて満たしたら `201 行番号 表示日付` と表示します。表示日付は `createdAt` を `zone` の地域時刻へ直した `yyyy-MM-dd` です。\n\nすべてのリクエストを判定し終えたあと、監査ログとして全件を読んだ順に `LOG 行番号 name=値 email=値 password=[REDACTED]` の形で表示してください。`password` は妥当でも不正でも値を出さず、必ず `[REDACTED]` にします。",
-          "starterCode": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\nrecord Request(String name, String email, String password, String createdAt) { }\n\npublic class Main {\n    static String violation(Request r) {\n        /* TODO 上から順に検査し、外れた項目名か null を返す */ return null;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        ZoneId zone = ZoneId.of(sc.next());\n        int n = sc.nextInt();\n        List<Request> requests = new ArrayList<>();\n        for (int i = 0; i < n; i++) requests.add(new Request(sc.next(), sc.next(), sc.next(), sc.next()));\n        /* TODO 判定の表示 */ /* TODO 監査ログの表示 */\n    }\n}\n",
+          "task": "【任意・Validation結果をJavaで再現】実サーバーのHTTP検証後、入力分類も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n【実践】登録の申し込みを調べる `violation` を書きます。結果の表示と、パスワードを隠したログの出力は、ひな形にあります。\n\n上から順に調べ、最初に見つかった項目の名前を返してください。どれも問題なければ `null` を返します。\n\n| 条件 | 返す値 |\n|---|---|\n| `name` が `-`（値なし） | `\"name\"` |\n| `email` に `@` が無い | `\"email\"` |\n| `password` が8文字より短い | `\"password\"` |\n| `createdAt` を `Instant` として読めない | `\"createdAt\"` |\n\n入力は、地域の名前、件数 `n`、`n` 件の「名前 メールアドレス パスワード 時刻」です。`Asia/Tokyo 1 aki aki@example.test hunter2secret 2025-01-01T23:30:00Z` なら、出力はこうです。\n\n```\n201 1 2025-01-02\nLOG 1 name=aki email=aki@example.test password=[REDACTED]\n```",
+          "starterCode": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\nrecord Request(String name, String email, String password, String createdAt) { }\n\npublic class Main {\n    /** 最初に見つかった、問題のある項目の名前を返す。無ければ null。 */\n    static String violation(Request r) {\n        // TODO 上から順に調べて、最初に見つかった項目の名前を返す\n        return null;   // 仮の値。書けたら消す\n\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        ZoneId zone = ZoneId.of(sc.next());\n        int n = sc.nextInt();\n        List<Request> requests = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            requests.add(new Request(sc.next(), sc.next(), sc.next(), sc.next()));\n        }\n\n        for (int k = 1; k <= n; k++) {\n            Request r = requests.get(k - 1);\n            String bad = violation(r);\n            if (bad != null) {\n                System.out.println(\"400 \" + k + \" \" + bad);\n            } else {\n                LocalDate date = Instant.parse(r.createdAt()).atZone(zone).toLocalDate();\n                System.out.println(\"201 \" + k + \" \" + date);\n            }\n        }\n\n        for (int k = 1; k <= n; k++) {\n            Request r = requests.get(k - 1);\n            System.out.println(\"LOG \" + k + \" name=\" + r.name() + \" email=\" + r.email() + \" password=[REDACTED]\");\n        }\n    }\n}\n",
           "visibleCases": [
             {
               "label": "作成できる",
@@ -581,19 +581,19 @@
             }
           ],
           "hints": [
-            "`Instant.parse` は読めないと `DateTimeParseException` を投げます。`try` で囲み、`catch` のときだけ `\"createdAt\"` を返します。",
-            "表示日付は `Instant.parse(...).atZone(zone).toLocalDate()` で作れます。保存する値は `Instant` のまま、地域を当てるのは表示のときだけです。",
-            "判定のループと監査ログのループを分けます。ログは妥当・不正にかかわらず全件出し、秘密の項目は値を持たせません。"
+            "`Instant.parse` は、読めないと `DateTimeParseException` を投げます。`try` で囲み、`catch` の中で `\"createdAt\"` を返します。",
+            "条件に当てはまったら、すぐ `return` します。そうすれば、最初の1つだけが返ります。",
+            "どの条件にも当てはまらなければ、最後の `return null;` に着きます。"
           ],
-          "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\nrecord Request(String name, String email, String password, String createdAt) { }\n\npublic class Main {\n    static String violation(Request r) {\n        if (r.name().equals(\"-\")) return \"name\";\n        if (!r.email().contains(\"@\")) return \"email\";\n        if (r.password().length() < 8) return \"password\";\n        try {\n            Instant.parse(r.createdAt());\n        } catch (DateTimeParseException e) {\n            return \"createdAt\";\n        }\n        return null;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        ZoneId zone = ZoneId.of(sc.next());\n        int n = sc.nextInt();\n        List<Request> requests = new ArrayList<>();\n        for (int i = 0; i < n; i++) requests.add(new Request(sc.next(), sc.next(), sc.next(), sc.next()));\n        for (int k = 1; k <= n; k++) {\n            Request r = requests.get(k - 1);\n            String bad = violation(r);\n            if (bad != null) System.out.println(\"400 \" + k + \" \" + bad);\n            else System.out.println(\"201 \" + k + \" \" + Instant.parse(r.createdAt()).atZone(zone).toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE));\n        }\n        for (int k = 1; k <= n; k++) {\n            Request r = requests.get(k - 1);\n            System.out.println(\"LOG \" + k + \" name=\" + r.name() + \" email=\" + r.email() + \" password=[REDACTED]\");\n        }\n    }\n}\n",
+          "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\nrecord Request(String name, String email, String password, String createdAt) { }\n\npublic class Main {\n    /** 最初に見つかった、問題のある項目の名前を返す。無ければ null。 */\n    static String violation(Request r) {\n        if (r.name().equals(\"-\")) {\n            return \"name\";\n        }\n        if (!r.email().contains(\"@\")) {\n            return \"email\";\n        }\n        if (r.password().length() < 8) {\n            return \"password\";\n        }\n        try {\n            Instant.parse(r.createdAt());\n        } catch (DateTimeParseException e) {\n            return \"createdAt\";\n        }\n        return null;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        ZoneId zone = ZoneId.of(sc.next());\n        int n = sc.nextInt();\n        List<Request> requests = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            requests.add(new Request(sc.next(), sc.next(), sc.next(), sc.next()));\n        }\n\n        for (int k = 1; k <= n; k++) {\n            Request r = requests.get(k - 1);\n            String bad = violation(r);\n            if (bad != null) {\n                System.out.println(\"400 \" + k + \" \" + bad);\n            } else {\n                LocalDate date = Instant.parse(r.createdAt()).atZone(zone).toLocalDate();\n                System.out.println(\"201 \" + k + \" \" + date);\n            }\n        }\n\n        for (int k = 1; k <= n; k++) {\n            Request r = requests.get(k - 1);\n            System.out.println(\"LOG \" + k + \" name=\" + r.name() + \" email=\" + r.email() + \" password=[REDACTED]\");\n        }\n    }\n}\n",
           "required": false
         },
         {
           "objectiveIds": [
             "ch48-o1"
           ],
-          "task": "【任意・版番号の分類をJavaで練習】実サーバーで対応を確かめた後、条件分岐も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n【基本】必要な最低版を `minJava minJakarta` の形で読み、続けてサーバーをn件 `name java jakarta` の形で読みます。\n\n各サーバーについて、読んだ順に `name STATUS` と表示してください。`STATUS` は次のとおりです。\n\n| STATUS | 条件 |\n|---|---|\n| `READY` | `java` が minJava 以上かつ `jakarta` が minJakarta 以上 |\n| `UPGRADE_JAVA` | Javaだけ足りない |\n| `UPGRADE_SERVER` | Jakartaだけ足りない |\n| `UPGRADE_BOTH` | 両方足りない |\n\n最後に `READY 件数/全件数` の形で、そのまま使えるサーバーの数を表示します。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int minJava = sc.nextInt(), minJakarta = sc.nextInt(), n = sc.nextInt();\n        int ready = 0;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int java = sc.nextInt(), jakarta = sc.nextInt();\n            /* TODO 4つの判定 */\n        }\n        System.out.println(\"READY \" + ready + \"/\" + n);\n    }\n}\n",
+          "task": "【任意・版番号の分類をJavaで練習】実サーバーで対応を確かめた後、条件分岐も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n【基本】サーバーが、必要な版を満たしているかを調べます。1台ずつ、名前と判定を `liberty READY` の形で出力してください。使える（`READY`）サーバーの数を `ready` に数えると、最後の行はひな形が出力します。\n\n| 判定 | 条件 |\n|---|---|\n| `READY` | Javaも、Jakarta EEも足りている |\n| `UPGRADE_JAVA` | Javaだけ足りない |\n| `UPGRADE_SERVER` | Jakarta EEだけ足りない |\n| `UPGRADE_BOTH` | 両方足りない |\n\n「足りている」は、必要な版 **以上** のことです。\n\n入力は、必要なJavaの版、必要なJakarta EEの版、件数 `n`、`n` 台の「名前 Javaの版 Jakarta EEの版」です。`17 11 1 tomcat 21 10` なら、出力はこうです。\n\n```\ntomcat UPGRADE_SERVER\nREADY 0/1\n```",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int minJava = sc.nextInt(), minJakarta = sc.nextInt(), n = sc.nextInt();\n        int ready = 0;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int java = sc.nextInt(), jakarta = sc.nextInt();\n            boolean okJava = java >= minJava;\n            boolean okJakarta = jakarta >= minJakarta;\n\n            // TODO 4つに分けて出力する。READY なら ready も増やす\n        }\n        System.out.println(\"READY \" + ready + \"/\" + n);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "3種類の不足",
@@ -629,11 +629,11 @@
             }
           ],
           "hints": [
-            "`boolean okJava=java>=minJava, okJakarta=jakarta>=minJakarta;` と2つの真偽値にしてから分けると読みやすくなります。",
-            "両方足りない場合を先に判定すると、残りの分岐が短くなります。",
-            "APIのJARだけ新しくしてもサーバー機能は動きません。そのためJavaとサーバーの版を別々に数えています。"
+            "`okJava` と `okJakarta` は、足りていれば `true` です。まず `okJava && okJakarta` なら `READY` にします。",
+            "残りは `else if (okJakarta)` … Javaだけ足りない、`else if (okJava)` … Jakarta EEだけ足りない、`else` … 両方足りない、と分けられます。",
+            "`READY` のときだけ `ready++;` します。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int minJava = sc.nextInt(), minJakarta = sc.nextInt(), n = sc.nextInt();\n        int ready = 0;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int java = sc.nextInt(), jakarta = sc.nextInt();\n            boolean okJava = java >= minJava, okJakarta = jakarta >= minJakarta;\n            String status = okJava && okJakarta ? \"READY\" : !okJava && !okJakarta ? \"UPGRADE_BOTH\" : !okJava ? \"UPGRADE_JAVA\" : \"UPGRADE_SERVER\";\n            if (status.equals(\"READY\")) ready++;\n            System.out.println(name + \" \" + status);\n        }\n        System.out.println(\"READY \" + ready + \"/\" + n);\n    }\n}\n",
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int minJava = sc.nextInt(), minJakarta = sc.nextInt(), n = sc.nextInt();\n        int ready = 0;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int java = sc.nextInt(), jakarta = sc.nextInt();\n            boolean okJava = java >= minJava;\n            boolean okJakarta = jakarta >= minJakarta;\n\n            String status;\n            if (okJava && okJakarta) {\n                status = \"READY\";\n                ready++;\n            } else if (okJakarta) {\n                status = \"UPGRADE_JAVA\";\n            } else if (okJava) {\n                status = \"UPGRADE_SERVER\";\n            } else {\n                status = \"UPGRADE_BOTH\";\n            }\n            System.out.println(name + \" \" + status);\n        }\n        System.out.println(\"READY \" + ready + \"/\" + n);\n    }\n}\n",
           "kind": "applied",
           "required": false
         }
