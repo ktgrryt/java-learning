@@ -67,7 +67,7 @@ CONSTRUCTS = [
     ('extends',            r'\bextends\b',                          '10-1#1'),
     ('@Override',          r'@Override',                            '10-2#1'),
     ('super',              r'\bsuper\b',                            '10-3#1'),
-    ('instanceof',         r'\binstanceof\b',                       '10-4#1'),
+    ('instanceof',         r'\binstanceof\b',                       '10-4#2'),
     ('abstract',           r'\babstract\b',                         '11-3#1'),
     ('interface',          r'\binterface\b',                        '12-1#1'),
     ('implements',         r'\bimplements\b',                       '12-1#1'),

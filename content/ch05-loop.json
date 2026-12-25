@@ -638,8 +638,8 @@
             "ch05-o3",
             "ch05-o4"
           ],
-          "task": "解説の「内側から外側のループを抜ける」を使います。表から探しものを見つけて、**見つかった時点で読むのをやめてください**。\n\n1行目に `r c target`（行数・列数・探す値）が与えられ、続けて `r` 行に `c` 個の整数が並びます。\n\n上の行から、左の列から順に見ていき、次の**2行**を出力します。\n\n- `found=行,列` … 最初に見つかった位置（**1から数えます**）。見つからなければ `found=none`\n- `checked=数` … 見たマスの数\n\n`checked` があるので、**見つけたあとも回り続けていると答えが変わります**。内側の `break` だけでは外側が次の行へ進んでしまうので、解説の2つのやり方のどちらかで両方を抜けてください（どちらで書いても構いません）。\n\n残りの入力は読まずに終わってよいです。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int r = sc.nextInt();\n        int c = sc.nextInt();\n        int target = sc.nextInt();\n        /* TODO 表を上から左から順に読み、見つかったらそこで読むのをやめる */\n    }\n}\n",
+          "task": "表から探しものを見つけて、**見つかった時点で読むのをやめます**。\n\n上の行から、左の列から順に1マスずつ読む二重ループを書いてください。1マス読むたびに `checked` を1増やし、`target` と同じ値なら、行を `foundRow`、列を `foundCol` に入れて（**1から数えます**）、**外側のループまで抜けます**。\n\n内側の `break` だけでは、外側が次の行へ進んでしまいます。解説の2つのやり方の、どちらで抜けても構いません。\n\n入力は、1行目に `r c target`（行数・列数・探す値）、続く `r` 行に `c` 個ずつの整数です。`3 2 3` / `1 2` / `3 4` / `5 6` なら、出力はこうです（出力の行はひな形にあります）。\n\n```\nfound=2,1\nchecked=3\n```\n\n見つからなければ、1行目は `found=none` です。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int r = sc.nextInt();\n        int c = sc.nextInt();\n        int target = sc.nextInt();\n\n        int foundRow = 0;\n        int foundCol = 0;\n        int checked = 0;\n        // TODO 上から左から順に読み、見つかったら両方のループを抜ける\n\n        if (foundRow == 0) {\n            System.out.println(\"found=none\");\n        } else {\n            System.out.println(\"found=\" + foundRow + \",\" + foundCol);\n        }\n        System.out.println(\"checked=\" + checked);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "1行目で見つかったら、その先は読まない",
@@ -755,7 +755,7 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "`do-while` が本当に向いているのは「**1回やってみて、足りなければもう1回**」という形です。サンプル2の「合計がある値を超えるまで足す」を自分で書いてみます。\n\n整数 `limit` が入力されます。`1, 2, 3, ...` と順に足していき、**合計が `limit` を超えた時点で止めて**、次の2行を出力してください。\n\n`10` が入力されたときの出力はこうです。\n\n```\n足した最後の数 5\n合計 15\n```\n\n`1+2+3+4=10` はまだ `10` を超えていないので続け、`+5` で `15` になり超えたので止まります。\n\n- 「超えた」は `合計 > limit` です（`==` では止まりません）\n- 足す前に判定できないので、**先に1回足してから** 条件を見ます\n- `limit` が `0` や負の数のときも、必ず1回は足します（`1` を足した時点で超えているので `足した最後の数 1` / `合計 1`）\n\nこの「必ず1回は実行される」性質が `do-while` の持ち味です。",
+          "task": "「**1回やってみて、足りなければもう1回**」は、`do-while` が得意な形です。\n\n`1, 2, 3, ...` と順に足していき、**合計が `limit` を超えたら止めて**、最後に足した数と合計を出力してください。変数 `sum` と `i` はひな形にあります。\n\n整数 `limit` が入力されます。`10` なら、出力はこうです。\n\n```\n足した最後の数 5\n合計 15\n```\n\n`1+2+3+4` は `10` で、まだ超えていないので続けます。`5` を足すと `15` になり、超えたので止まります。\n\n`limit` が `0` やマイナスでも、必ず1回は足します（`足した最後の数 1` と `合計 1` になります）。",
           "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int limit = sc.nextInt();\n        int sum = 0;\n        int i = 0;\n\n        // do-while で、合計が limit を超えるまで足そう\n\n        // 抜けてから2行出力\n    }\n}\n",
           "visibleCases": [
             {

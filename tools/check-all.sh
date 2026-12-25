@@ -45,6 +45,7 @@ CHECKS=(
   check-input-domain.sh
   check-task-input.sh
   check-starter-placeholder.sh
+  check-workload.sh
   check-explanation-output.sh
   check-block-alignment.sh
   check-markdown-lists.sh

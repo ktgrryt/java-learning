@@ -4906,6 +4906,8 @@
       // 階層はタグではなく class で見る ―― markdown.js は `##` を h3、`###` を h4 として
       // 描く（見た目の大きさをそろえるため）。`md-h2` / `md-h3` が本文での段の深さである。
       [].forEach.call(explain.querySelectorAll('.md-h2, .md-h3'), function (head) {
+        // 折りたたみの補足の中は本筋ではない。閉じていると飛び先も無いので目次へ出さない
+        if (head.closest('.md-more')) { return; }
         index += 1;
         if (!head.id) { head.id = 'sec-' + index; }
         entries.push({

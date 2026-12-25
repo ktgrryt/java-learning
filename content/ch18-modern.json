@@ -32,7 +32,7 @@
       "objectiveIds": [
         "ch18-o1"
       ],
-      "explanation": "## 右辺から型を決めてもらう\n\n`var`を使うと、コンパイラが初期化式からローカル変数の型を決めます。型が消えるわけではありません。\n\n```java\nvar i = 10;                                  // int\nvar text = \"abc\";                            // String\nvar names = new ArrayList<String>();         // ArrayList<String>\n```\n\n`i`は宣言時に`int`へ確定するため、あとから文字列を代入できません。JavaScriptの`var`とは別物です。\n\n## 使える場所\n\n| 場所 | `var` |\n|---|---|\n| 初期化式のあるローカル変数 | ✅ |\n| 通常for・拡張forのローカル変数 | ✅ |\n| 暗黙に型付けされたラムダ式の仮引数（Java 11以降） | ✅ |\n| フィールド | ❌ |\n| 通常メソッドの引数・戻り値型 | ❌ |\n\n```java\nvar x;          // ❌ 初期化式がない\nvar y = null;   // ❌ nullだけでは型が決まらない\n(var left, var right) -> left + right   // ✅ ラムダ式では利用可能\n```\n\n## diamond演算子と組み合わせたとき\n\n`var list = new ArrayList<>();`は**コンパイルできます**。ただし代入先から要素型を受け取れないため、この式では`ArrayList<Object>`と推論されます。文字列だけのリストにしたいなら、右辺へ型引数を書きます。\n\n```java\nvar mixed = new ArrayList<>();          // ArrayList<Object>\nmixed.add(\"text\");\nmixed.add(100);                         // Objectなのでこれも入る\n\nvar words = new ArrayList<String>();    // ArrayList<String>\n```\n\n`var`は予約語ではなく「予約型名」なので、`int var = 10;`のような変数名には使えますが、読みづらいため通常は避けます。\n\n> 💡 右辺を見て型と意味がすぐ分かる場合に使い、`var result = process();`のように型が見えにくくなる場合は明示型を選びましょう。",
+      "explanation": "この回でできるようになること … **右辺を見れば型が分かる変数を、短く宣言する**。\n\n## 右辺から型を決めてもらう\n\n`var`を使うと、コンパイラが初期化式からローカル変数の型を決めます。型が消えるわけではありません。\n\n```java\nvar i = 10;                                  // int\nvar text = \"abc\";                            // String\nvar names = new ArrayList<String>();         // ArrayList<String>\n```\n\n`i`は宣言時に`int`へ確定するため、あとから文字列を代入できません。JavaScriptの`var`とは別物です。\n\n## 使える場所\n\n| 場所 | `var` |\n|---|---|\n| 初期化式のあるローカル変数 | ✅ |\n| 通常for・拡張forのローカル変数 | ✅ |\n| 暗黙に型付けされたラムダ式の仮引数（Java 11以降） | ✅ |\n| フィールド | ❌ |\n| 通常メソッドの引数・戻り値型 | ❌ |\n\n```java\nvar x;          // ❌ 初期化式がない\nvar y = null;   // ❌ nullだけでは型が決まらない\n(var left, var right) -> left + right   // ✅ ラムダ式では利用可能\n```\n\n## diamond演算子と組み合わせたとき\n\n`var list = new ArrayList<>();`は**コンパイルできます**。ただし代入先から要素型を受け取れないため、この式では`ArrayList<Object>`と推論されます。文字列だけのリストにしたいなら、右辺へ型引数を書きます。\n\n```java\nvar mixed = new ArrayList<>();          // ArrayList<Object>\nmixed.add(\"text\");\nmixed.add(100);                         // Objectなのでこれも入る\n\nvar words = new ArrayList<String>();    // ArrayList<String>\n```\n\n:::more `var` という名前の変数も作れる\n`var`は予約語ではなく「予約型名」なので、`int var = 10;`のような変数名には使えますが、読みづらいため通常は避けます。\n:::\n\n> 💡 右辺を見て型と意味がすぐ分かる場合に使い、`var result = process();`のように型が見えにくくなる場合は明示型を選びましょう。",
       "samples": [
         {
           "caption": "var で書いてみる",
@@ -43,8 +43,8 @@
           "code": "public class Main {\n    // var field = 10;                 ← フィールドには使えない\n    int field = 10;\n\n    // static void method(var arg) { } ← 引数には使えない\n\n    public static void main(String[] args) {\n        var ok = 10;\n        System.out.println(ok);\n\n        // var x;            ← 初期化がないので推論できない\n        // var y = null;     ← null では型が決まらない\n\n        // var は予約語ではないので、変数名にも使える（読みにくいので非推奨）\n        int var = 5;\n        System.out.println(var);\n    }\n}\n"
         }
       ],
-      "task": "整数 `n` と単語 `s` が、この順で1行に入力されます。入力済みの3変数より後は、**ローカル変数をすべて `var` で宣言して**次の4行を出力してください。\n\n1. `n`の2倍\n2. `s`の長さ\n3. `ArrayList<String>`へ`s`を2回追加したリスト\n4. 1から`n`までの合計（`n`が0以下なら0）\n\n`3 ab`なら次の出力です。\n\n```\n6\n2\n[ab, ab]\n6\n```\n\n- 文字列だけを入れる意図を型にも残すため、リストは`new ArrayList<String>()`と書きます\n- `new ArrayList<>()`もコンパイルできますが、`var`との組み合わせでは`ArrayList<Object>`になります\n- `n`にはマイナスも入力されます",
-      "starterCode": "import java.util.ArrayList;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String s = sc.next();\n\n        // ここから下は var で宣言する\n\n        // 1. n の2倍\n\n        // 2. s の長さ\n\n        // 3. リストに s を2回追加して出力\n\n        // 4. 1 から n までの合計\n    }\n}\n",
+      "task": "変数を **`var`** で宣言する練習です。型を書かずに、右辺から決めてもらいましょう。\n\n1. `var` で `i`（`n` を入れる）、`text`（`s` を入れる）を作る\n2. `var` で `list` を作る。右辺は `new ArrayList<String>()` とする\n3. `var` で `sum`（`0` を入れる）を作り、`1` から `n` までを足す。ループの変数 `j` も `var` にする\n\n`var` と組み合わせるときは、右辺に `<String>` を書かないと、何でも入るリストになってしまいます。\n\n整数 `n`、単語 `s` の順で入力されます。`3 ab` なら、出力はこうです（出力の行はひな形にあります）。\n\n```\n6\n2\n[ab, ab]\n6\n```\n\n`n` が `0` 以下なら、最後の行は `0` です。",
+      "starterCode": "import java.util.ArrayList;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String s = sc.next();\n\n        // ① var で i と text を作る\n        // ② var で list を作る\n        // ③ var で sum を作り、1 から n までを足す\n\n        /* ①〜③が書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(i * 2);\n        System.out.println(text.length());\n        list.add(s);\n        list.add(s);\n        System.out.println(list);\n        System.out.println(sum);\n        ここまで */\n    }\n}\n",
       "visibleCases": [
         {
           "label": "3 と ab",
@@ -85,11 +85,11 @@
         }
       ],
       "hints": [
-        "`var i = n;` のように書けば `i` は `int` になります。`var` はローカル変数でだけ使えます。",
-        "3行目は `var list = new ArrayList<String>();` です。`new ArrayList<>()`も書けますが、その場合は要素型がObjectと推論されます。",
-        "4行目は `var sum = 0;` としてから `for (var j = 1; j <= n; j++) { sum += j; }` と足していきます。`n` が 0 以下ならループが1回も回らないので `0` のままです。"
+        "①は `var i = n;` と `var text = s;` です。",
+        "②は `var list = new ArrayList<String>();` です。",
+        "③は `var sum = 0;` のあと、`for (var j = 1; j <= n; j++) { sum += j; }` です。"
       ],
-      "solution": "import java.util.ArrayList;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String s = sc.next();\n\n        var i = n;\n        System.out.println(i * 2);\n\n        var text = s;\n        System.out.println(text.length());\n\n        var list = new ArrayList<String>();\n        list.add(s);\n        list.add(s);\n        System.out.println(list);\n\n        var sum = 0;\n        for (var j = 1; j <= n; j++) {\n            sum += j;\n        }\n        System.out.println(sum);\n    }\n}\n",
+      "solution": "import java.util.ArrayList;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String s = sc.next();\n\n        var i = n;\n        var text = s;\n        var list = new ArrayList<String>();\n        var sum = 0;\n        for (var j = 1; j <= n; j++) {\n            sum += j;\n        }\n\n        System.out.println(i * 2);\n        System.out.println(text.length());\n        list.add(s);\n        list.add(s);\n        System.out.println(list);\n        System.out.println(sum);\n    }\n}\n",
       "sourceChecks": [
         {
           "pattern": "\\bvar\\s+[A-Za-z_$][A-Za-z0-9_$]*",
@@ -100,48 +100,48 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "入力は1行目に個数`k`（1以上）、2行目に`k`個の単語です。\n\n**`Scanner`と`k`の読み取り、そして`int var`という名前の確認用変数以外は、すべて`var`で宣言して**次の4行を出力してください。\n\n1. `語`のあとに単語を入力順で並べる（拡張forも`var`）\n2. `名前 `のあとに、`var`という名前の`int`変数へ入れた`k * 10`\n3. `長さ `のあとに`TreeMap<String, Integer>`の単語と文字数\n4. `割り算 `のあとに`k / 2`と`k / 2.0`\n\n`3`と`java is fun`なら次の出力です。\n\n```\n語 java is fun\n名前 30\n長さ {fun=3, is=2, java=4}\n割り算 1 1.5\n```\n\n- `new ArrayList<>()`もコンパイルできますが、`var`では`ArrayList<Object>`と推論されます。この課題では意図を明示するため`new ArrayList<String>()`を使います\n- `var`は予約語ではないため`int var = ...;`と書けますが、実務では避けましょう\n- `TreeMap`はキー順に並びます",
-          "starterCode": "import java.util.ArrayList;\nimport java.util.Scanner;\nimport java.util.TreeMap;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        // 単語を var のリストに読み込む\n\n        // 1. 語 …（拡張for の変数も var）\n\n        // 2. 名前 …（var という名前の変数）\n\n        // 3. 長さ …（TreeMap に単語→文字数）\n\n        // 4. 割り算 …（int と double）\n    }\n}\n",
+          "task": "`var` は、リストや `Map`、拡張forでも使えます。長い型名ほど短くなります。\n\n1. `var` で `words` を作る（`ArrayList<String>`）\n2. 拡張forで `words` を回し、`line` に半角スペースと単語を足す。変数 `w` も `var` にする\n3. `var` で `map` を作る（`TreeMap<String, Integer>`）\n4. `var` で `seisu`（`k / 2`）と `shousu`（`k / 2.0`）を作る\n\n入力は、1行目に個数 `k`（1以上）、2行目に `k` 個の単語です。`3` / `java is fun` なら、出力はこうです（出力の行はひな形にあります）。\n\n```\n語 java is fun\n長さ {fun=3, is=2, java=4}\n割り算 1 1.5\n```\n\n右辺の型がそのまま変数の型になるので、`seisu` は `int`、`shousu` は `double` です。",
+          "starterCode": "import java.util.ArrayList;\nimport java.util.Scanner;\nimport java.util.TreeMap;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        // ① var で words を作る\n        /* ①が書けたら、この行と、下の「ここまで」の行を消す\n        for (var i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n        ここまで */\n\n        var line = \"語\";\n        // ② 拡張for（変数 w も var）で、line に単語を足す\n        System.out.println(line);\n\n        // ③ var で map を作る\n        /* ③が書けたら、この行と、下の「ここまで」の行を消す\n        for (var w : words) {\n            map.put(w, w.length());\n        }\n        System.out.println(\"長さ \" + map);\n        ここまで */\n\n        // ④ var で seisu と shousu を作る\n        /* ④が書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(\"割り算 \" + seisu + \" \" + shousu);\n        ここまで */\n    }\n}\n",
           "visibleCases": [
             {
               "label": "3語",
               "stdin": "3\njava is fun",
-              "expected": "語 java is fun\n名前 30\n長さ {fun=3, is=2, java=4}\n割り算 1 1.5"
+              "expected": "語 java is fun\n長さ {fun=3, is=2, java=4}\n割り算 1 1.5"
             },
             {
               "label": "1語",
               "stdin": "1\na",
-              "expected": "語 a\n名前 10\n長さ {a=1}\n割り算 0 0.5"
+              "expected": "語 a\n長さ {a=1}\n割り算 0 0.5"
             }
           ],
           "hiddenCases": [
             {
               "label": "同じ単語が2回",
               "stdin": "4\nb a c a",
-              "expected": "語 b a c a\n名前 40\n長さ {a=1, b=1, c=1}\n割り算 2 2.0"
+              "expected": "語 b a c a\n長さ {a=1, b=1, c=1}\n割り算 2 2.0"
             },
             {
               "label": "大文字は前に来る",
               "stdin": "2\nZoo apple",
-              "expected": "語 Zoo apple\n名前 20\n長さ {Zoo=3, apple=5}\n割り算 1 1.0"
+              "expected": "語 Zoo apple\n長さ {Zoo=3, apple=5}\n割り算 1 1.0"
             },
             {
               "label": "日本語",
               "stdin": "5\nあ いい ううう ああ い",
-              "expected": "語 あ いい ううう ああ い\n名前 50\n長さ {あ=1, ああ=2, い=1, いい=2, ううう=3}\n割り算 2 2.5"
+              "expected": "語 あ いい ううう ああ い\n長さ {あ=1, ああ=2, い=1, いい=2, ううう=3}\n割り算 2 2.5"
             },
             {
               "label": "7語",
               "stdin": "7\na bb ccc dddd e ff g",
-              "expected": "語 a bb ccc dddd e ff g\n名前 70\n長さ {a=1, bb=2, ccc=3, dddd=4, e=1, ff=2, g=1}\n割り算 3 3.5"
+              "expected": "語 a bb ccc dddd e ff g\n長さ {a=1, bb=2, ccc=3, dddd=4, e=1, ff=2, g=1}\n割り算 3 3.5"
             }
           ],
           "hints": [
-            "単語は `var words = new ArrayList<String>();` に入れます。`new ArrayList<>()`もコンパイルできますが、ここでは文字列だけのリストだと型で示します。",
-            "2行目は `int var = k * 10;` です。`var` は予約語ではない（予約型名）なので、変数名として使えます。",
-            "4行目は `var seisu = k / 2;`（int になる）と `var shousu = k / 2.0;`（double になる）を作って並べます。同じ `var` でも右辺で型が変わります。"
+            "①は `var words = new ArrayList<String>();`、③は `var map = new TreeMap<String, Integer>();` です。型は右辺にだけ書きます。",
+            "②は `for (var w : words) { line += \" \" + w; }` です。",
+            "④は `var seisu = k / 2;` と `var shousu = k / 2.0;` です。"
           ],
-          "solution": "import java.util.ArrayList;\nimport java.util.Scanner;\nimport java.util.TreeMap;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        var words = new ArrayList<String>();\n        for (var i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n\n        var line = \"語\";\n        for (var w : words) {\n            line += \" \" + w;\n        }\n        System.out.println(line);\n\n        int var = k * 10;\n        System.out.println(\"名前 \" + var);\n\n        var map = new TreeMap<String, Integer>();\n        for (var w : words) {\n            map.put(w, w.length());\n        }\n        System.out.println(\"長さ \" + map);\n\n        var seisu = k / 2;\n        var shousu = k / 2.0;\n        System.out.println(\"割り算 \" + seisu + \" \" + shousu);\n    }\n}\n",
+          "solution": "import java.util.ArrayList;\nimport java.util.Scanner;\nimport java.util.TreeMap;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        var words = new ArrayList<String>();\n        for (var i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n\n        var line = \"語\";\n        for (var w : words) {\n            line += \" \" + w;\n        }\n        System.out.println(line);\n\n        var map = new TreeMap<String, Integer>();\n        for (var w : words) {\n            map.put(w, w.length());\n        }\n        System.out.println(\"長さ \" + map);\n\n        var seisu = k / 2;\n        var shousu = k / 2.0;\n        System.out.println(\"割り算 \" + seisu + \" \" + shousu);\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "\\bvar\\s+[A-Za-z_$][A-Za-z0-9_$]*",
@@ -171,7 +171,7 @@
       "objectiveIds": [
         "ch18-o2"
       ],
-      "explanation": "## アロー構文と、switch式\n\nアロー構文`case ... ->`は第4章で使いました。該当する処理だけを実行するので`break`が要らない（従来の`case ...:`は`break`を忘れると次のcaseへ流れる）、という形です。\n\n```java\nswitch (n) {\n    case 1 -> System.out.println(\"月曜日\");\n    case 2 -> System.out.println(\"火曜日\");\n    default -> System.out.println(\"?\");\n}\n```\n\nこの章で足すのは、**`switch`全体から値を得る**書き方です。複数行の処理から値を返すときは`return`ではなく`yield`を使います。\n\n```java\nint score = switch (n) {\n    case 1, 2, 3, 4, 5 -> {\n        int base = n * 100;\n        yield base;\n    }\n    case 6, 7 -> 0;\n    default -> -1;\n};\n```\n\n## 網羅性とdefault\n\n`switch`式は、どの入力でも値を決められるよう**網羅的**でなければなりません。`int`や`String`のように候補を列挙しきれない型では、通常`default`を書きます。\n\n一方、次の場合はコンパイラが網羅性を確認できるため`default`を省略できます。\n\n- `enum`の全定数をcaseへ書いた場合（`enum`は`18-5`）\n- `sealed`な型階層の全候補を型パターンで扱った場合（第43章）\n\n`:`と`->`を同じswitch内で混ぜることはできません。従来のswitch文も引き続き利用でき、意図的なフォールスルーを扱う場面では`:`形式を使います。",
+      "explanation": "この回でできるようになること … **場合分けの結果を、そのまま変数に入れる**。\n\n## アロー構文と、switch式\n\nアロー構文`case ... ->`は第4章で使いました。該当する処理だけを実行するので`break`が要らない（従来の`case ...:`は`break`を忘れると次のcaseへ流れる）、という形です。\n\n```java\nswitch (n) {\n    case 1 -> System.out.println(\"月曜日\");\n    case 2 -> System.out.println(\"火曜日\");\n    default -> System.out.println(\"?\");\n}\n```\n\nこの章で足すのは、**`switch`全体から値を得る**書き方です。複数行の処理から値を返すときは`return`ではなく`yield`を使います。\n\n```java\nint score = switch (n) {\n    case 1, 2, 3, 4, 5 -> {\n        int base = n * 100;\n        yield base;\n    }\n    case 6, 7 -> 0;\n    default -> -1;\n};\n```\n\n## 網羅性とdefault\n\n`switch`式は、どの入力でも値を決められるよう**網羅的**でなければなりません。`int`や`String`のように候補を列挙しきれない型では、通常`default`を書きます。\n\n一方、次の場合はコンパイラが網羅性を確認できるため`default`を省略できます。\n\n- `enum`の全定数をcaseへ書いた場合（`enum`は`18-5`）\n- `sealed`な型階層の全候補を型パターンで扱った場合（第43章）\n\n`:`と`->`を同じswitch内で混ぜることはできません。従来のswitch文も引き続き利用でき、意図的なフォールスルーを扱う場面では`:`形式を使います。",
       "samples": [
         {
           "caption": "3つの switch 式を書き分ける",
@@ -182,135 +182,130 @@
           "code": "public class Main {\n    public static void main(String[] args) {\n        int n = 1;\n\n        System.out.println(\"--- 従来の switch（break なし）---\");\n        switch (n) {\n            case 1:\n                System.out.println(\"case 1\");\n            case 2:\n                System.out.println(\"case 2 も実行された\");\n            default:\n                System.out.println(\"default も実行された\");\n        }\n\n        System.out.println(\"--- アロー構文 ---\");\n        switch (n) {\n            case 1 -> System.out.println(\"case 1 だけ\");\n            case 2 -> System.out.println(\"これは実行されない\");\n            default -> System.out.println(\"これも実行されない\");\n        }\n    }\n}\n"
         }
       ],
-      "task": "整数 `n` が1つ入力されます。**すべて `switch` 式（アロー構文）で書いて**、\n次の **3行** を出力してください。\n\n1. 曜日の名前。`1`〜`7` を `月曜日`〜`日曜日` に対応させ、それ以外は `?`\n2. `1`〜`5` なら `平日`、`6` と `7` なら `休日`、それ以外は `?`（**複数ラベル** を使います）\n3. `1`〜`5` なら `n * 100`、`6` と `7` なら `0`、それ以外は `-1`（**`yield`** を使います）\n\n`1` が入力されたときの出力はこうです。\n\n```\n月曜日\n平日\n100\n```\n\n`8` が入力されたときはこうなります。\n\n```\n?\n?\n-1\n```\n\n- 3行目は `{}` と `yield` を使って書いてください（`n * 100` を計算してから返します）\n- `0` やマイナスも入力されます",
-      "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        // 1. 曜日の名前（switch 式）\n\n        // 2. 平日 / 休日（複数ラベル）\n\n        // 3. yield を使って点数を返す\n    }\n}\n",
+      "task": "**`switch` 式** で、場合分けの結果をそのまま変数に入れます。\n\n1. `String type` … `n` が `1`〜`5` なら `平日`、`6` か `7` なら `休日`、それ以外は `?`\n2. `int score` … `n` が `1`〜`5` なら `n * 100`、`6` か `7` なら `0`、それ以外は `-1`\n\n`case 1, 2, 3, 4, 5 -> ...` のように、同じ結果になる値はカンマで並べられます。\n\n整数 `n` が1つ入力されます（`0` やマイナスもあります）。`1` なら、出力はこうです（出力の行はひな形にあります）。\n\n```\n平日\n100\n```",
+      "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        // ① switch 式で type を作る\n\n        // ② switch 式で score を作る\n\n        /* ①と②が書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(type);\n        System.out.println(score);\n        ここまで */\n    }\n}\n",
       "visibleCases": [
         {
           "label": "1（月曜日）",
           "stdin": "1",
-          "expected": "月曜日\n平日\n100"
+          "expected": "平日\n100"
         },
         {
           "label": "6（土曜日）",
           "stdin": "6",
-          "expected": "土曜日\n休日\n0"
+          "expected": "休日\n0"
         },
         {
           "label": "8（範囲外）",
           "stdin": "8",
-          "expected": "?\n?\n-1"
+          "expected": "?\n-1"
         }
       ],
       "hiddenCases": [
         {
           "label": "5（平日の境界）",
           "stdin": "5",
-          "expected": "金曜日\n平日\n500"
+          "expected": "平日\n500"
         },
         {
           "label": "7（日曜日）",
           "stdin": "7",
-          "expected": "日曜日\n休日\n0"
+          "expected": "休日\n0"
         },
         {
           "label": "0",
           "stdin": "0",
-          "expected": "?\n?\n-1"
+          "expected": "?\n-1"
         },
         {
           "label": "マイナス",
           "stdin": "-1",
-          "expected": "?\n?\n-1"
+          "expected": "?\n-1"
         },
         {
           "label": "3（水曜日）",
           "stdin": "3",
-          "expected": "水曜日\n平日\n300"
+          "expected": "平日\n300"
         },
         {
           "label": "100",
           "stdin": "100",
-          "expected": "?\n?\n-1"
+          "expected": "?\n-1"
         }
       ],
       "hints": [
-        "`String name = switch (n) { case 1 -> \"月曜日\"; ... default -> \"?\"; };` の形です。最後のセミコロンを忘れないでください。",
-        "2行目は `case 1, 2, 3, 4, 5 -> \"平日\";` のようにカンマで並べます。",
-        "3行目は `case 1, 2, 3, 4, 5 -> { int base = n * 100; yield base; }` です。`return` ではなく `yield` を使います。"
+        "①は `String type = switch (n) { ... };` です。変数に入れる文なので、最後の `}` のうしろに `;` が要ります。",
+        "中は `case 1, 2, 3, 4, 5 -> \"平日\";`、`case 6, 7 -> \"休日\";`、`default -> \"?\";` の3行です。",
+        "②も同じ形で、`->` の右が数になります。`default` を書かないと「決まらない場合がある」というコンパイルエラーになります。"
       ],
-      "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        String name = switch (n) {\n            case 1 -> \"月曜日\";\n            case 2 -> \"火曜日\";\n            case 3 -> \"水曜日\";\n            case 4 -> \"木曜日\";\n            case 5 -> \"金曜日\";\n            case 6 -> \"土曜日\";\n            case 7 -> \"日曜日\";\n            default -> \"?\";\n        };\n        System.out.println(name);\n\n        String type = switch (n) {\n            case 1, 2, 3, 4, 5 -> \"平日\";\n            case 6, 7 -> \"休日\";\n            default -> \"?\";\n        };\n        System.out.println(type);\n\n        int score = switch (n) {\n            case 1, 2, 3, 4, 5 -> {\n                int base = n * 100;\n                yield base;\n            }\n            case 6, 7 -> 0;\n            default -> -1;\n        };\n        System.out.println(score);\n    }\n}\n",
+      "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        String type = switch (n) {\n            case 1, 2, 3, 4, 5 -> \"平日\";\n            case 6, 7 -> \"休日\";\n            default -> \"?\";\n        };\n\n        int score = switch (n) {\n            case 1, 2, 3, 4, 5 -> n * 100;\n            case 6, 7 -> 0;\n            default -> -1;\n        };\n\n        System.out.println(type);\n        System.out.println(score);\n    }\n}\n",
       "sourceChecks": [
         {
-          "pattern": "\\bswitch\\s*\\(",
-          "minimum": 3,
-          "message": "3つの判定をすべてswitchで実装してください。"
-        },
-        {
-          "pattern": "\\byield\\b",
-          "minimum": 1,
-          "message": "3つ目のswitch式ではブロックとyieldを使って値を返してください。"
+          "pattern": "=\\s*switch\\s*\\(",
+          "minimum": 2,
+          "message": "2つとも `String type = switch (n) { ... };` のように、`switch` の結果をそのまま変数へ入れてください。"
         }
       ],
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "`op a b` の順に、文字列と整数2つが入力されます。`op` は `add` `sub` `mul` `div` のどれか、\nまたはそれ以外の単語です。次の **4行** を出力してください。\n\n1. `操作 ` のあとに `たす` / `ひく` / `かける` / `わる` / それ以外なら `ふめい` … **`switch` 文**（アロー構文）で、`->` の右で直接 `System.out.println` する\n2. `結果 ` のあとに計算結果 … **`switch` 式**。`div` は `{}` と **`yield`** を使い、`b` が `0` なら `0` を返す。`op` が未知なら `0`\n3. `記号 ` のあとに `+` `-` `*` `/`、未知なら `?` … `op` の **1文字目（`char`）** を選択子にした `switch` 式\n4. `流れ ` のあとに、**従来の `:` 構文で `break` を書かない** `switch` の結果\n\n4行目の `switch` はこう書きます（`c` は `op` の1文字目）。\n\n```java\nStringBuilder sb = new StringBuilder(\"流れ \");\nswitch (c) {\n    case 'a':\n        sb.append(\"a\");\n    case 's':\n        sb.append(\"s\");\n    case 'm':\n        sb.append(\"m\");\n    default:\n        sb.append(\"d\");\n}\n```\n\n`add 7 3` が入力されたときの出力はこうです。\n\n```\n操作 たす\n結果 10\n記号 +\n流れ asmd\n```\n\n- 1行目は「値を返さない」使い方です。`->` の右に文を書けば `break` なしで1つだけ実行されます\n- 4行目は `break` がないので **フォールスルー** して下の `case` まで流れます。`'a'` なら4つ全部が動きます\n- 1つの `switch` の中で `:` と `->` を混ぜることはできないので、4行目は全部 `:` で書きます",
-          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String op = sc.next();\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        // 1. 操作 …（switch 文・アロー構文）\n\n        // 2. 結果 …（switch 式・div は yield）\n\n        // 3. 記号 …（char を選択子にした switch 式）\n\n        // 4. 流れ …（従来の : 構文で break を書かない）\n    }\n}\n",
+          "task": "`switch` 式の中で **何行か処理してから** 値を返すときは、`{ }` と **`yield`** を使います。\n\n`op a b` の順に、単語1つと整数2つが入力されます。ひな形の `switch` 式に、足りない `case` を足してください。\n\n| `op` | `result` に入れる値 |\n|---|---|\n| `add` | `a + b`（ひな形にあります） |\n| `sub` | `a - b` |\n| `mul` | `a * b` |\n| `div` | `b` が `0` なら `0`、そうでなければ `a / b`（**`yield`** で返す） |\n| それ以外 | `0`（ひな形にあります） |\n\n`div 7 2` なら、出力はこうです。\n\n```\n結果 3\n流れ d\n```\n\n2行目は、`break` を書かない昔ながらの `switch` です（ひな形にあります）。`add` なら `asmd` となり、一致した `case` から下まで **全部流れて** 実行されます。",
+          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String op = sc.next();\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        int result = switch (op) {\n            case \"add\" -> a + b;\n            // sub / mul / div の case を足す\n            default -> 0;\n        };\n        System.out.println(\"結果 \" + result);\n\n        // break を書かないと、一致した case から下まで流れる\n        StringBuilder sb = new StringBuilder(\"流れ \");\n        switch (op.charAt(0)) {\n            case 'a':\n                sb.append(\"a\");\n            case 's':\n                sb.append(\"s\");\n            case 'm':\n                sb.append(\"m\");\n            default:\n                sb.append(\"d\");\n        }\n        System.out.println(sb);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "add",
               "stdin": "add 7 3",
-              "expected": "操作 たす\n結果 10\n記号 +\n流れ asmd"
+              "expected": "結果 10\n流れ asmd"
             },
             {
               "label": "0で割る",
               "stdin": "div 7 0",
-              "expected": "操作 わる\n結果 0\n記号 /\n流れ d"
+              "expected": "結果 0\n流れ d"
             },
             {
               "label": "未知の操作",
               "stdin": "xxx 7 3",
-              "expected": "操作 ふめい\n結果 0\n記号 ?\n流れ d"
+              "expected": "結果 0\n流れ d"
             }
           ],
           "hiddenCases": [
             {
               "label": "sub",
               "stdin": "sub 7 3",
-              "expected": "操作 ひく\n結果 4\n記号 -\n流れ smd"
+              "expected": "結果 4\n流れ smd"
             },
             {
               "label": "mul",
               "stdin": "mul 7 3",
-              "expected": "操作 かける\n結果 21\n記号 *\n流れ md"
+              "expected": "結果 21\n流れ md"
             },
             {
               "label": "div（切り捨て）",
               "stdin": "div 7 2",
-              "expected": "操作 わる\n結果 3\n記号 /\n流れ d"
+              "expected": "結果 3\n流れ d"
             },
             {
               "label": "マイナスの割り算",
               "stdin": "div -7 2",
-              "expected": "操作 わる\n結果 -3\n記号 /\n流れ d"
+              "expected": "結果 -3\n流れ d"
             },
             {
               "label": "マイナス同士の掛け算",
               "stdin": "mul -3 -4",
-              "expected": "操作 かける\n結果 12\n記号 *\n流れ md"
+              "expected": "結果 12\n流れ md"
             }
           ],
           "hints": [
-            "1行目は **式ではなく文** です。`switch (op) { case \"add\" -> System.out.println(\"操作 たす\"); ... default -> System.out.println(\"操作 ふめい\"); }` と書きます。最後にセミコロンは要りません。",
-            "2行目の `div` だけ `{}` を使い、`if (b == 0) { yield 0; }` としてから `yield a / b;` と書きます。`return` ではなく `yield` です。",
-            "3行目の選択子は `char c = op.charAt(0);` です。`case 'a' -> \"+\";` のようにシングルクォートで書きます。"
+            "`sub` は `case \"sub\" -> a - b;` です。`mul` も同じ形です。",
+            "`div` は `case \"div\" -> { ... }` とし、`{ }` の中で値を返すところに `yield` を書きます。`return` ではありません。",
+            "中身は `if (b == 0) { yield 0; }` のあとに `yield a / b;` です。"
           ],
-          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String op = sc.next();\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        switch (op) {\n            case \"add\" -> System.out.println(\"操作 たす\");\n            case \"sub\" -> System.out.println(\"操作 ひく\");\n            case \"mul\" -> System.out.println(\"操作 かける\");\n            case \"div\" -> System.out.println(\"操作 わる\");\n            default -> System.out.println(\"操作 ふめい\");\n        }\n\n        int result = switch (op) {\n            case \"add\" -> a + b;\n            case \"sub\" -> a - b;\n            case \"mul\" -> a * b;\n            case \"div\" -> {\n                if (b == 0) {\n                    yield 0;\n                }\n                yield a / b;\n            }\n            default -> 0;\n        };\n        System.out.println(\"結果 \" + result);\n\n        char c = op.charAt(0);\n        String mark = switch (c) {\n            case 'a' -> \"+\";\n            case 's' -> \"-\";\n            case 'm' -> \"*\";\n            case 'd' -> \"/\";\n            default -> \"?\";\n        };\n        System.out.println(\"記号 \" + mark);\n\n        StringBuilder sb = new StringBuilder(\"流れ \");\n        switch (c) {\n            case 'a':\n                sb.append(\"a\");\n            case 's':\n                sb.append(\"s\");\n            case 'm':\n                sb.append(\"m\");\n            default:\n                sb.append(\"d\");\n        }\n        System.out.println(sb);\n    }\n}\n",
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String op = sc.next();\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        int result = switch (op) {\n            case \"add\" -> a + b;\n            case \"sub\" -> a - b;\n            case \"mul\" -> a * b;\n            case \"div\" -> {\n                if (b == 0) {\n                    yield 0;\n                }\n                yield a / b;\n            }\n            default -> 0;\n        };\n        System.out.println(\"結果 \" + result);\n\n        // break を書かないと、一致した case から下まで流れる\n        StringBuilder sb = new StringBuilder(\"流れ \");\n        switch (op.charAt(0)) {\n            case 'a':\n                sb.append(\"a\");\n            case 's':\n                sb.append(\"s\");\n            case 'm':\n                sb.append(\"m\");\n            default:\n                sb.append(\"d\");\n        }\n        System.out.println(sb);\n    }\n}\n",
           "sourceChecks": [
             {
-              "pattern": "\\bswitch\\s*\\(",
-              "minimum": 2,
-              "message": "`switch`（アロー構文）を使って書いてください。"
+              "pattern": "\\byield\\b",
+              "minimum": 1,
+              "message": "`div` は `{ }` のブロックにして、`yield` で値を返してください。"
             }
           ]
         }
@@ -335,7 +330,7 @@
       "objectiveIds": [
         "ch18-o3"
       ],
-      "explanation": "## 複数行の文字列をそのまま書く\n\n複数行の文字列を書くのは、これまで面倒でした。\n\n```java\nString s = \"1行目\\n\"\n         + \"2行目\\n\"\n         + \"3行目\";\n```\n\n**テキストブロック** を使うと、見たままに書けます。開始と終了を `\"\"\"` で囲みます。\n\n```java\nString s = \"\"\"\n        1行目\n        2行目\n        3行目\"\"\";\n```\n\n`\\n` を書く必要はありません。改行はそのまま改行になります。\n\n### 決まり\n\n- 開始の `\"\"\"` の **直後は必ず改行**（同じ行に文字を書くとコンパイルエラー）\n- 終了の `\"\"\"` は、内容の最後に続けて書くか、次の行に置く\n\n```java\nString a = \"\"\"abc\"\"\";        // ❌ 開始の直後に改行がない\n```\n\n## インデントは自動で取り除かれる\n\nコードを読みやすくするために字下げしますが、その空白まで文字列に入ったら困ります。\nそこでJavaは **すべての行に共通する最小のインデント** を取り除きます。\n\n```java\nString s = \"\"\"\n        あ\n        い\n        \"\"\";\n```\n\nこのとき `あ` と `い` の前の空白は消えて、`\"あ\\nい\\n\"` になります。\n\n**終了の `\"\"\"` の位置も判定に含まれます。** そのため終了行を左に寄せると、\nその分だけインデントが残ります。\n\n```java\nString s = \"\"\"\n        あ\n        い\n\"\"\";                     // ← 左端に置いた\n```\n\nこう書くと `\"        あ\\n        い\\n\"` になり、空白が残ります。\n**終了の `\"\"\"` は内容と同じ位置にそろえる** のが基本です。\n\n## 末尾の改行\n\n終了の `\"\"\"` を **次の行** に置くと、最後の行のあとに改行が入ります。\n**同じ行に続けて** 書くと入りません。\n\n```java\nString withNewline = \"\"\"\n        あ\n        \"\"\";             // \"あ\\n\"\n\nString withoutNewline = \"\"\"\n        あ\"\"\";           // \"あ\"\n```\n\n`System.out.println` は自分で改行を足すので、\n**末尾の改行を入れたくない** ことが多くなります。\n\n## 値を埋め込む\n\nテキストブロックの中で変数を展開することはできません。\n`+` でつなぐか、**`formatted`** を使います。\n\n```java\nString name = \"田中\";\n\nString message = \"\"\"\n        %sさん\n        ようこそ\"\"\".formatted(name);\n```\n\n`formatted` は `String.format` と同じ書式を使います（`%s` が文字列、`%d` が整数）。\n\n> ⚠️ 間違えやすい点 … テキストブロックの中に `\"` を1つ書くのはそのままでOKです。`\"\"\"` を書きたいときだけエスケープが必要です。\n\n> ⚠️ 間違えやすい点 … 行末に `\\` を書くと **改行を打ち消せます**。長い1行を折り返して書くときに使います。\n\n```java\nString s = \"\"\"\n        これは1行に \\\n        なります\"\"\";        // \"これは1行に なります\"\n```\n\n> 💡 テキストブロックの型は普通の `String` です。特別な型ではないので、`length()` なども普通に使えます。",
+      "explanation": "この回でできるようになること … **何行もある文字列を、見たままの形で書く**。\n\n## 複数行の文字列をそのまま書く\n\n複数行の文字列を書くのは、これまで面倒でした。\n\n```java\nString s = \"1行目\\n\"\n         + \"2行目\\n\"\n         + \"3行目\";\n```\n\n**テキストブロック** を使うと、見たままに書けます。開始と終了を `\"\"\"` で囲みます。\n\n```java\nString s = \"\"\"\n        1行目\n        2行目\n        3行目\"\"\";\n```\n\n`\\n` を書く必要はありません。改行はそのまま改行になります。\n\n### 決まり\n\n- 開始の `\"\"\"` の **直後は必ず改行**（同じ行に文字を書くとコンパイルエラー）\n- 終了の `\"\"\"` は、内容の最後に続けて書くか、次の行に置く\n\n```java\nString a = \"\"\"abc\"\"\";        // ❌ 開始の直後に改行がない\n```\n\n## インデントは自動で取り除かれる\n\nコードを読みやすくするために字下げしますが、その空白まで文字列に入ったら困ります。\nそこでJavaは **すべての行に共通する最小のインデント** を取り除きます。\n\n```java\nString s = \"\"\"\n        あ\n        い\n        \"\"\";\n```\n\nこのとき `あ` と `い` の前の空白は消えて、`\"あ\\nい\\n\"` になります。\n\n**終了の `\"\"\"` の位置も判定に含まれます。** そのため終了行を左に寄せると、\nその分だけインデントが残ります。\n\n```java\nString s = \"\"\"\n        あ\n        い\n\"\"\";                     // ← 左端に置いた\n```\n\nこう書くと `\"        あ\\n        い\\n\"` になり、空白が残ります。\n**終了の `\"\"\"` は内容と同じ位置にそろえる** のが基本です。\n\n## 末尾の改行\n\n終了の `\"\"\"` を **次の行** に置くと、最後の行のあとに改行が入ります。\n**同じ行に続けて** 書くと入りません。\n\n```java\nString withNewline = \"\"\"\n        あ\n        \"\"\";             // \"あ\\n\"\n\nString withoutNewline = \"\"\"\n        あ\"\"\";           // \"あ\"\n```\n\n`System.out.println` は自分で改行を足すので、\n**末尾の改行を入れたくない** ことが多くなります。\n\n## 値を埋め込む\n\nテキストブロックの中で変数を展開することはできません。\n`+` でつなぐか、**`formatted`** を使います。\n\n```java\nString name = \"田中\";\n\nString message = \"\"\"\n        %sさん\n        ようこそ\"\"\".formatted(name);\n```\n\n`formatted` は `String.format` と同じ書式を使います（`%s` が文字列、`%d` が整数）。\n\n> ⚠️ 間違えやすい点 … テキストブロックの中に `\"` を1つ書くのはそのままでOKです。`\"\"\"` を書きたいときだけエスケープが必要です。\n\n> ⚠️ 間違えやすい点 … 行末に `\\` を書くと **改行を打ち消せます**。長い1行を折り返して書くときに使います。\n\n```java\nString s = \"\"\"\n        これは1行に \\\n        なります\"\"\";        // \"これは1行に なります\"\n```\n\n> 💡 テキストブロックの型は普通の `String` です。特別な型ではないので、`length()` なども普通に使えます。",
       "samples": [
         {
           "caption": "インデントと末尾の改行を確かめる",
@@ -391,8 +386,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "単語 `name` と整数 `k` が入力されます。テキストブロックの決まりを確かめる **5つ** を\n出力してください（`]` が次の行に来るので、出力は全部で6行になります）。\n\n1. `%sさん` の1行だけのテキストブロックを、**閉じの `\"\"\"` を次の行に置いて** 作り、`[` と `]` で囲んで出力（末尾に改行が入るので `]` が次の行に落ちます）\n2. 同じ内容を、**閉じの `\"\"\"` を内容と同じ行に続けて** 作り、`[` と `]` で囲んで出力\n3. `\"%s\" と言った` … テキストブロックの中に `\"` をそのまま書く\n4. `残り %d 件` … **2行に分けて書き、行末の `\\` で改行を打ち消して** 1行にする\n5. `長さ ` のあとに、4つ目の文字列の `length()`\n\n`田中` と `3` が入力されたときの出力はこうです。\n\n```\n[田中さん\n]\n[田中さん]\n\"田中\" と言った\n残り 3 件\n長さ 6\n```\n\n- 1つ目と2つ目の違いは **閉じの `\"\"\"` の位置だけ** です。次の行に置くと末尾に改行が入ります\n- テキストブロックの中の `\"` は1つならエスケープ不要です\n- 名前と数値の埋め込みは `formatted` を使います（`%s` が文字列、`%d` が整数）\n- どの行も先頭に空白が入らないよう、閉じの `\"\"\"` は内容と同じ位置にそろえてください",
-          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        int k = sc.nextInt();\n\n        // 1. 閉じの \"\"\" を次の行に置く（末尾に改行が入る）\n\n        // 2. 閉じの \"\"\" を同じ行に続ける（改行が入らない）\n\n        // 3. 中に \" をそのまま書く\n\n        // 4. 行末の \\ で改行を打ち消す\n\n        // 5. 4つ目の length()\n    }\n}\n",
+          "task": "テキストブロックの細かい決まりを4つ確かめます。出力の行はひな形にあります。\n\n| 変数 | 内容 | 書き方 |\n|---|---|---|\n| `withNewline` | `田中さん` | 閉じの `\"\"\"` を **次の行** に置く |\n| `withoutNewline` | `田中さん` | 閉じの `\"\"\"` を **同じ行** に続ける |\n| `quoted` | `\"田中\" と言った` | 中に `\"` をそのまま書く |\n| `joined` | `残り 3 件` | `残り ` のあとで改行し、行末の **`\\`** で改行を打ち消す |\n\n名前と件数は `%s` と `%d` にして、`.formatted(...)` で埋め込みます。\n\n単語 `name` と整数 `k` が入力されます。`田中 3` なら、出力はこうです。\n\n```\n[田中さん\n]\n[田中さん]\n\"田中\" と言った\n残り 3 件\n長さ 6\n```\n\n1つ目だけ `]` が次の行に落ちます。閉じの `\"\"\"` を次の行に置くと、最後に改行が入るからです。",
+          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        int k = sc.nextInt();\n\n        // ① withNewline を作る（閉じの \"\"\" は次の行）\n\n        // ② withoutNewline を作る（閉じの \"\"\" は同じ行）\n\n        // ③ quoted を作る\n\n        // ④ joined を作る（行末の \\ で改行を打ち消す）\n\n        /* ①〜④が書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(\"[\" + withNewline + \"]\");\n        System.out.println(\"[\" + withoutNewline + \"]\");\n        System.out.println(quoted);\n        System.out.println(joined);\n        System.out.println(\"長さ \" + joined.length());\n        ここまで */\n    }\n}\n",
           "visibleCases": [
             {
               "label": "田中 と 3",
@@ -428,9 +423,9 @@
             }
           ],
           "hints": [
-            "1つ目は閉じの `\"\"\"` を **次の行** に置きます。末尾に改行が入るので、`System.out.println(\"[\" + s + \"]\")` と囲むと `]` が次の行に来ます。2つ目は `%sさん\"\"\"` のように内容に続けて閉じます。",
-            "3つ目の `\"` はそのまま1つ書けばよく、エスケープは要りません。閉じの `\"\"\"` だけが特別です。",
-            "4つ目は `残り \\` と書いて改行し、次の行に `%d 件\"\"\"` と続けます。行末の `\\` が改行を打ち消すので `残り 3 件` の1行になります。"
+            "①は、開始の `\"\"\"` のあとで改行して `%sさん`、また改行して `\"\"\".formatted(name);` です。",
+            "②は `%sさん\"\"\".formatted(name);` と続けて書きます。③も同じ形で、`\"` はそのまま書けます。",
+            "④は1行目を `残り \\`、2行目を `%d 件\"\"\".formatted(k);` とします。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        int k = sc.nextInt();\n\n        String withNewline = \"\"\"\n                %sさん\n                \"\"\".formatted(name);\n        System.out.println(\"[\" + withNewline + \"]\");\n\n        String withoutNewline = \"\"\"\n                %sさん\"\"\".formatted(name);\n        System.out.println(\"[\" + withoutNewline + \"]\");\n\n        String quoted = \"\"\"\n                \"%s\" と言った\"\"\".formatted(name);\n        System.out.println(quoted);\n\n        String joined = \"\"\"\n                残り \\\n                %d 件\"\"\".formatted(k);\n        System.out.println(joined);\n\n        System.out.println(\"長さ \" + joined.length());\n    }\n}\n",
           "sourceChecks": [
@@ -449,7 +444,7 @@
       "objectiveIds": [
         "ch18-o4"
       ],
-      "explanation": "## 定型文をなくす\n\nデータを表すクラスは、`record` で簡潔に宣言できます。\n\n```java\nrecord Point(int x, int y) { }\n```\n\nこれにより、各コンポーネントに対応する `private final` フィールド、全引数のコンストラクタ、\nアクセサ、`equals`、`hashCode`、`toString` が作られます。アクセサ名は `getX()` ではなく `x()` です。\n\n```java\nPoint p1 = new Point(1, 2);\nPoint p2 = new Point(1, 2);\nSystem.out.println(p1.equals(p2));   // true\n```\n\n```svg `record` 宣言1行から、フィールド・コンストラクタ・アクセサ・equals などが作られる\n<svg viewBox=\"0 0 720 252\">\n  <rect class=\"fig-box-accent\" x=\"14\" y=\"80\" width=\"270\" height=\"50\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"149\" y=\"105\" text-anchor=\"middle\">record Point(int x, int y) { }</text>\n  <line class=\"fig-line-accent\" x1=\"288\" y1=\"105\" x2=\"336\" y2=\"105\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"312\" y=\"64\" text-anchor=\"middle\">これだけで</text>\n\n  <rect class=\"fig-box\" x=\"346\" y=\"30\" width=\"360\" height=\"184\" rx=\"8\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"362\" y=\"54\">private final int x, y;</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"362\" y=\"74\">再代入できない。セッターは作られない</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"362\" y=\"106\">Point(int x, int y)</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"362\" y=\"126\">全コンポーネントを受け取るコンストラクタ</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"362\" y=\"158\">x()　y()</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"362\" y=\"178\">アクセサ（<tspan class=\"fig-mono\">getX()</tspan> ではない）</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"362\" y=\"204\">equals / hashCode / toString</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"238\">final なのはコンポーネントの「参照」。参照先が可変ならその中身は変えられる（<tspan class=\"fig-mono\">List.copyOf</tspan> で防御的コピー）</text>\n</svg>\n```\n\n## record の決まり\n\n- コンポーネントの参照は再代入できず、セッターも自動生成されない\n- recordクラスは暗黙に `final` で、他のクラスを継承できない\n- インターフェースは実装できる\n- 追加のインスタンスフィールドは宣言できないが、メソッドや `static` フィールドは追加できる\n\n### record は深い不変性を保証しない\n\n`final` なのはコンポーネントの**参照**です。参照先が可変なら、その中身は変更できます。\n\n```java\nrecord Team(List<String> members) { }\n\nList<String> source = new ArrayList<>();\nTeam team = new Team(source);\nsource.add(\"Alice\");             // team.members() の中身も変わる\n```\n\n変更不可にしたい場合は、コンストラクタで防御的コピーを作ります。\n\n```java\nrecord Team(List<String> members) {\n    Team {\n        members = List.copyOf(members);\n    }\n}\n```\n\nこれはリスト構造を変更不可にしますが、要素自身が可変なら要素の状態までは固定しません。\n\n## コンパクトコンストラクタ\n\n```java\nrecord Point(int x, int y) {\n    Point {\n        if (x < 0 || y < 0) {\n            throw new IllegalArgumentException(\"マイナスは不可\");\n        }\n    }\n}\n```\n\n引数リストを省略したコンパクトコンストラクタでは、検証や正規化を書けます。処理後にコンポーネントへ自動代入されます。\n\n`record` は値を表すデータキャリアに向いています。ただし、値として安全に扱えるかは、\nコンポーネントの型と必要な防御的コピーまで含めて設計します。",
+      "explanation": "この回でできるようになること … **値をまとめて運ぶだけのクラスを、1行で作る**。\n\n## 定型文をなくす\n\nデータを表すクラスは、`record` で簡潔に宣言できます。\n\n```java\nrecord Point(int x, int y) { }\n```\n\nこれにより、各コンポーネントに対応する `private final` フィールド、全引数のコンストラクタ、\nアクセサ、`equals`、`hashCode`、`toString` が作られます。アクセサ名は `getX()` ではなく `x()` です。\n\n```java\nPoint p1 = new Point(1, 2);\nPoint p2 = new Point(1, 2);\nSystem.out.println(p1.equals(p2));   // true\n```\n\n```svg `record` 宣言1行から、フィールド・コンストラクタ・アクセサ・equals などが作られる\n<svg viewBox=\"0 0 720 252\">\n  <rect class=\"fig-box-accent\" x=\"14\" y=\"80\" width=\"270\" height=\"50\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"149\" y=\"105\" text-anchor=\"middle\">record Point(int x, int y) { }</text>\n  <line class=\"fig-line-accent\" x1=\"288\" y1=\"105\" x2=\"336\" y2=\"105\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"312\" y=\"64\" text-anchor=\"middle\">これだけで</text>\n\n  <rect class=\"fig-box\" x=\"346\" y=\"30\" width=\"360\" height=\"184\" rx=\"8\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"362\" y=\"54\">private final int x, y;</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"362\" y=\"74\">再代入できない。セッターは作られない</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"362\" y=\"106\">Point(int x, int y)</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"362\" y=\"126\">全コンポーネントを受け取るコンストラクタ</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"362\" y=\"158\">x()　y()</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"362\" y=\"178\">アクセサ（<tspan class=\"fig-mono\">getX()</tspan> ではない）</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"362\" y=\"204\">equals / hashCode / toString</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"238\">final なのはコンポーネントの「参照」。参照先が可変ならその中身は変えられる（<tspan class=\"fig-mono\">List.copyOf</tspan> で防御的コピー）</text>\n</svg>\n```\n\n## record の決まり\n\n- コンポーネントの参照は再代入できず、セッターも自動生成されない\n- recordクラスは暗黙に `final` で、他のクラスを継承できない\n- インターフェースは実装できる\n- 追加のインスタンスフィールドは宣言できないが、メソッドや `static` フィールドは追加できる\n\n:::more `record` にリストを入れるときの注意（中身は変えられてしまう）\n`final` なのはコンポーネントの**参照**です。参照先が可変なら、その中身は変更できます。\n\n```java\nrecord Team(List<String> members) { }\n\nList<String> source = new ArrayList<>();\nTeam team = new Team(source);\nsource.add(\"Alice\");             // team.members() の中身も変わる\n```\n\n変更不可にしたい場合は、コンストラクタで防御的コピーを作ります。\n\n```java\nrecord Team(List<String> members) {\n    Team {\n        members = List.copyOf(members);\n    }\n}\n```\n\nこれはリスト構造を変更不可にしますが、要素自身が可変なら要素の状態までは固定しません。\n:::\n\n## コンパクトコンストラクタ\n\n```java\nrecord Point(int x, int y) {\n    Point {\n        if (x < 0 || y < 0) {\n            throw new IllegalArgumentException(\"マイナスは不可\");\n        }\n    }\n}\n```\n\n引数リストを省略したコンパクトコンストラクタでは、検証や正規化を書けます。処理後にコンポーネントへ自動代入されます。\n\n`record` は値を表すデータキャリアに向いています。ただし、値として安全に扱えるかは、\nコンポーネントの型と必要な防御的コピーまで含めて設計します。",
       "samples": [
         {
           "caption": "record が自動で用意してくれるもの",
@@ -460,8 +455,8 @@
           "code": "record Money(String label, int amount) {\n    Money {\n        if (amount < 0) {\n            throw new IllegalArgumentException(\"マイナスは不可: \" + amount);\n        }\n    }\n\n    Money plus(int n) {\n        return new Money(label, amount + n);      // このrecordには可変な要素がない\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Money m = new Money(\"財布\", 100);\n        System.out.println(m);\n        System.out.println(m.plus(50));\n        System.out.println(m);                    // 元は変わらない\n\n        try {\n            new Money(\"借金\", -1);\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"弾かれた: \" + e.getMessage());\n        }\n    }\n}\n"
         }
       ],
-      "task": "**`record`** を使って `Point` を作ってください。\n\n```java\nrecord Point(int x, int y) { }\n```\n\n整数が4つ、`x1 y1 x2 y2` の順で入力されます。`p1` と `p2` を作り、次の **4行** を\n出力してください。\n\n1. `p1` をそのまま `println` に渡した結果\n2. `p1.x() + p1.y()`\n3. `p1.equals(p2)`\n4. `p1 == p2`\n\n`1 2 1 2` が入力されたときの出力はこうです。\n\n```\nPoint[x=1, y=2]\n3\ntrue\nfalse\n```\n\n- 1行目の形（`Point[x=1, y=2]`）は `record` が自動で作る `toString` そのままです\n- 3行目は **自分で `equals` を書かなくても** 内容比較になります（第10章で手で書いたものと比べてみてください）\n- アクセサは `getX()` ではなく **`x()`** です",
-      "starterCode": "import java.util.Scanner;\n\n// record Point を1行で書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int x1 = sc.nextInt();\n        int y1 = sc.nextInt();\n        int x2 = sc.nextInt();\n        int y2 = sc.nextInt();\n\n        // Point を2つ作って、4行のかっこの中を埋めよう\n        System.out.println();   // 1行目\n        System.out.println();   // 2行目\n        System.out.println();   // 3行目\n        System.out.println();   // 4行目\n    }\n}\n",
+      "task": "第10章で何行もかけて書いた「中身で比べられるクラス」を、**`record`** の1行で作ります。\n\n1. `record Point(int x, int y) { }` を書く\n2. 4つのかっこの中を、順に次の式で埋める … `p1`、`x` と `y` の和、`p1.equals(p2)`、`p1 == p2`\n\n整数が4つ、`x1 y1 x2 y2` の順で入力され、そこから `p1` と `p2` を作ります。値を取り出すメソッドは、`getX()` ではなく **`x()`** です。\n\n`1 2 1 2` なら、出力はこうです。\n\n```\nPoint[x=1, y=2]\n3\ntrue\nfalse\n```\n\n`toString` も `equals` も書いていないのに、使えています。",
+      "starterCode": "import java.util.Scanner;\n\n// ① record Point を1行で書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int x1 = sc.nextInt();\n        int y1 = sc.nextInt();\n        int x2 = sc.nextInt();\n        int y2 = sc.nextInt();\n\n        /* ①が書けたら、この行と、下の「ここまで」の行を消す\n        Point p1 = new Point(x1, y1);\n        Point p2 = new Point(x2, y2);\n        ここまで */\n\n        // ② 4行のかっこの中を埋めよう\n        System.out.println();   // p1\n        System.out.println();   // x と y の和\n        System.out.println();   // equals で比べる\n        System.out.println();   // == で比べる\n    }\n}\n",
       "visibleCases": [
         {
           "label": "同じ座標",
@@ -510,8 +505,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "**`record`** で `Money` を作ってください。\n\n```java\nrecord Money(String label, int amount) { ... }\n```\n\n- **コンパクトコンストラクタ**（`Money { ... }`）で、`amount` がマイナスなら `IllegalArgumentException` を投げる。メッセージは `マイナスは不可: ` + `amount`\n- `Money plus(int n)` … `amount` に `n` を足した **新しい `Money` を返す**（元は変えない）\n\n`label amount n` の順に入力されます。次の **5行** を出力してください。\n\n1. 作った `Money` をそのまま `println`\n2. `plus ` のあとに `plus(n)` の結果\n3. `元 ` のあとに、もとの `Money`\n4. `弾かれた ` のあとに、`amount` を `-1` にして作ったときの例外メッセージ\n5. `キー ` のあとに、`HashMap<Money, String>` に作った `Money` をキーで `あり` を入れ、**同じ値で作り直した別の `Money`** で `get` した結果\n\n`財布 100 50` が入力されたときの出力はこうです。\n\n```\nMoney[label=財布, amount=100]\nplus Money[label=財布, amount=150]\n元 Money[label=財布, amount=100]\n弾かれた マイナスは不可: -1\nキー あり\n```\n\n- コンパクトコンストラクタは引数リストを書きません（`Money {` とだけ書きます）\n- 3行目が入力どおりであること＝`plus` が新しい `Money` を返している証拠です\n- 5行目で別インスタンスなのに見つかるのは、`equals` と `hashCode` が自動で作られているからです",
-          "starterCode": "import java.util.HashMap;\nimport java.util.Scanner;\n\n// record Money を書く（コンパクトコンストラクタと plus メソッドを持たせる）\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String label = sc.next();\n        int amount = sc.nextInt();\n        int n = sc.nextInt();\n\n        // 1. Money を作ってそのまま出力\n\n        // 2. plus した結果\n\n        // 3. もとの Money（変わっていないこと）\n\n        // 4. マイナスで作って弾かれることを確かめる\n\n        // 5. HashMap のキーにして、同じ値で取り出す\n    }\n}\n",
+          "task": "`record` にも、入力の検査やメソッドを足せます。`Money` に次の2つを書いてください。`main` はひな形にあります。\n\n1. **コンパクトコンストラクタ** `Money { ... }` … `amount` がマイナスなら `throw new IllegalArgumentException(\"マイナスは不可: \" + amount);`\n2. `Money plus(int n)` … `amount` に `n` を足した **新しい `Money`** を返す\n\n`label amount n` の順に入力されます。`財布 100 50` なら、出力はこうです。\n\n```\nMoney[label=財布, amount=100]\nplus Money[label=財布, amount=150]\n元 Money[label=財布, amount=100]\n弾かれた マイナスは不可: -1\nキー あり\n```\n\n- 3行目 … `plus` は新しい `Money` を返すだけなので、元は変わりません\n- 5行目 … `Map` のキーにしても、同じ値で作り直した `Money` で見つかります。`equals` と `hashCode` が自動で作られているからです",
+          "starterCode": "import java.util.HashMap;\nimport java.util.Scanner;\n\nrecord Money(String label, int amount) {\n    // ① コンパクトコンストラクタを書く\n\n    // ② Money plus(int n) を書く\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String label = sc.next();\n        int amount = sc.nextInt();\n        int n = sc.nextInt();\n\n        /* ①と②が書けたら、この行と、下の「ここまで」の行を消す\n        Money m = new Money(label, amount);\n        System.out.println(m);\n        System.out.println(\"plus \" + m.plus(n));\n        System.out.println(\"元 \" + m);\n\n        try {\n            new Money(label, -1);\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"弾かれた \" + e.getMessage());\n        }\n\n        HashMap<Money, String> map = new HashMap<>();\n        map.put(m, \"あり\");\n        System.out.println(\"キー \" + map.get(new Money(label, amount)));\n        ここまで */\n    }\n}\n",
           "visibleCases": [
             {
               "label": "財布に足す",
@@ -547,17 +542,12 @@
             }
           ],
           "hints": [
-            "`record Money(String label, int amount) { ... }` の中に、カッコのない `Money { ... }` を書きます。これがコンパクトコンストラクタで、書いた処理のあとに自動でフィールドへ代入されます。",
-            "`Money` は可変なコンポーネントを持たない値として設計します。`plus` では `return new Money(label, amount + n);` と新しい値を返します。",
-            "4行目は `try { new Money(label, -1); } catch (IllegalArgumentException e) { System.out.println(\"弾かれた \" + e.getMessage()); }` です。5行目は `map.get(new Money(label, amount))` で、別インスタンスでも同じキーとして見つかります。"
+            "①は `Money { if (amount < 0) { throw new IllegalArgumentException(\"マイナスは不可: \" + amount); } }` です。`(String label, int amount)` は書きません。",
+            "①では `this.amount = amount;` を書く必要はありません。検査のあと、自動で入ります。",
+            "②の中身は `return new Money(label, amount + n);` です。"
           ],
           "solution": "import java.util.HashMap;\nimport java.util.Scanner;\n\nrecord Money(String label, int amount) {\n    Money {\n        if (amount < 0) {\n            throw new IllegalArgumentException(\"マイナスは不可: \" + amount);\n        }\n    }\n\n    Money plus(int n) {\n        return new Money(label, amount + n);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String label = sc.next();\n        int amount = sc.nextInt();\n        int n = sc.nextInt();\n\n        Money m = new Money(label, amount);\n        System.out.println(m);\n        System.out.println(\"plus \" + m.plus(n));\n        System.out.println(\"元 \" + m);\n\n        try {\n            new Money(label, -1);\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"弾かれた \" + e.getMessage());\n        }\n\n        HashMap<Money, String> map = new HashMap<>();\n        map.put(m, \"あり\");\n        System.out.println(\"キー \" + map.get(new Money(label, amount)));\n    }\n}\n",
           "sourceChecks": [
-            {
-              "pattern": "record\\s+Money\\s*\\(",
-              "minimum": 1,
-              "message": "クラスではなく `record Money(String label, int amount)` として書いてください。"
-            },
             {
               "pattern": "Money\\s*\\{",
               "minimum": 1,
@@ -598,7 +588,7 @@
       "objectiveIds": [
         "ch18-o5"
       ],
-      "explanation": "## 「取りうる値」を限定する\n\n季節を表すのに文字列を使うと、何でも入ってしまいます。\n\n```java\nString season = \"はる\";        // 打ち間違えてもコンパイルは通る\n```\n\n**`enum`（列挙型）** を使うと、**決められた値しか入れられない型** を作れます。\n\n```java\nenum Season {\n    SPRING, SUMMER, AUTUMN, WINTER\n}\n\nSeason s = Season.SPRING;\nSeason t = Season.SPRINGG;     // ❌ コンパイルエラー\n```\n\n打ち間違いがコンパイル時に分かります。定数の名前は **大文字** にするのが慣習です。\n\n## 使える機能\n\n| 書き方 | 意味 |\n|---|---|\n| `Season.SPRING` | 定数を取り出す |\n| `Season.values()` | 全定数の配列 |\n| `Season.valueOf(\"SPRING\")` | 名前から定数を得る |\n| `s.name()` | 定数の名前（`\"SPRING\"`） |\n| `s.ordinal()` | 宣言順の番号（**`0` から**） |\n\n```java\nfor (Season s : Season.values()) {\n    System.out.println(s.ordinal() + \" \" + s.name());\n}\n```\n\n`enum` の定数は **1つずつしか存在しない** ので、`==` で比較できます\n（`String` と違うところです）。`equals` でも構いません。\n\n```java\nif (s == Season.SPRING) { ... }        // ✅ これでよい\n```\n\n`switch` でも使えます。すべての定数を書けば `default` を省略できます（18-2）。\n\n```java\nString japanese = switch (s) {\n    case SPRING -> \"春\";\n    case SUMMER -> \"夏\";\n    case AUTUMN -> \"秋\";\n    case WINTER -> \"冬\";\n};\n```\n\n`case` には `Season.SPRING` ではなく **`SPRING` とだけ書く** のがふつうです（`switch` の対象が `Season` なので、型名を付けなくても通じます。JDK 21 以降は `Season.SPRING` と書いても通ります）。\n\n> ⚠️ 間違えやすい点 … `valueOf` に存在しない名前を渡すと **`IllegalArgumentException`** です（`null` を渡すと `NullPointerException`）。大文字小文字も区別されるので、`valueOf(\"spring\")` は例外になります。\n\n## フィールドとメソッドを持てる\n\n`enum` は実はクラスです。そのため各定数に値を持たせられます。\n\n```java\nenum Season {\n    SPRING(\"春\"), SUMMER(\"夏\"), AUTUMN(\"秋\"), WINTER(\"冬\");    // ← セミコロンが必要\n\n    private final String japanese;\n\n    Season(String japanese) {          // コンストラクタは private 扱い\n        this.japanese = japanese;\n    }\n\n    String japanese() {\n        return japanese;\n    }\n}\n\nSystem.out.println(Season.SPRING.japanese());     // 春\n```\n\n定数の一覧の最後に **セミコロン** が必要です（フィールドが続くため）。\nコンストラクタは外から呼べません（`new Season(...)` はコンパイルエラー）。\n定数はクラスの読み込み時に1回だけ作られます。\n\n> ⚠️ 間違えやすい点 … `enum` は `new` できません。また、他のクラスを継承することもできません（内部で `java.lang.Enum` を継承しているため）。インターフェースの実装はできます。\n\n> 💡 `ordinal()` は便利ですが、定数の順番を入れ替えると値が変わってしまいます。永続化やロジックの判断には使わず、表示や並び順の目安として使うのが安全です。",
+      "explanation": "この回でできるようになること … **「春・夏・秋・冬」のような決まった選択肢だけが入る型を作る**。\n\n## 「取りうる値」を限定する\n\n季節を表すのに文字列を使うと、何でも入ってしまいます。\n\n```java\nString season = \"はる\";        // 打ち間違えてもコンパイルは通る\n```\n\n**`enum`（列挙型）** を使うと、**決められた値しか入れられない型** を作れます。\n\n```java\nenum Season {\n    SPRING, SUMMER, AUTUMN, WINTER\n}\n\nSeason s = Season.SPRING;\nSeason t = Season.SPRINGG;     // ❌ コンパイルエラー\n```\n\n打ち間違いがコンパイル時に分かります。定数の名前は **大文字** にするのが慣習です。\n\n## 使える機能\n\n| 書き方 | 意味 |\n|---|---|\n| `Season.SPRING` | 定数を取り出す |\n| `Season.values()` | 全定数の配列 |\n| `Season.valueOf(\"SPRING\")` | 名前から定数を得る |\n| `s.name()` | 定数の名前（`\"SPRING\"`） |\n| `s.ordinal()` | 宣言順の番号（**`0` から**） |\n\n```java\nfor (Season s : Season.values()) {\n    System.out.println(s.ordinal() + \" \" + s.name());\n}\n```\n\n`enum` の定数は **1つずつしか存在しない** ので、`==` で比較できます\n（`String` と違うところです）。`equals` でも構いません。\n\n```java\nif (s == Season.SPRING) { ... }        // ✅ これでよい\n```\n\n`switch` でも使えます。すべての定数を書けば `default` を省略できます（18-2）。\n\n```java\nString japanese = switch (s) {\n    case SPRING -> \"春\";\n    case SUMMER -> \"夏\";\n    case AUTUMN -> \"秋\";\n    case WINTER -> \"冬\";\n};\n```\n\n`case` には `Season.SPRING` ではなく **`SPRING` とだけ書く** のがふつうです（`switch` の対象が `Season` なので、型名を付けなくても通じます。JDK 21 以降は `Season.SPRING` と書いても通ります）。\n\n> ⚠️ 間違えやすい点 … `valueOf` に存在しない名前を渡すと **`IllegalArgumentException`** です（`null` を渡すと `NullPointerException`）。大文字小文字も区別されるので、`valueOf(\"spring\")` は例外になります。\n\n## フィールドとメソッドを持てる\n\n`enum` は実はクラスです。そのため各定数に値を持たせられます。\n\n```java\nenum Season {\n    SPRING(\"春\"), SUMMER(\"夏\"), AUTUMN(\"秋\"), WINTER(\"冬\");    // ← セミコロンが必要\n\n    private final String japanese;\n\n    Season(String japanese) {          // コンストラクタは private 扱い\n        this.japanese = japanese;\n    }\n\n    String japanese() {\n        return japanese;\n    }\n}\n\nSystem.out.println(Season.SPRING.japanese());     // 春\n```\n\n定数の一覧の最後に **セミコロン** が必要です（フィールドが続くため）。\nコンストラクタは外から呼べません（`new Season(...)` はコンパイルエラー）。\n定数はクラスの読み込み時に1回だけ作られます。\n\n:::more `enum` でできないこと／`ordinal()` を頼りにしない\n> ⚠️ 間違えやすい点 … `enum` は `new` できません。また、他のクラスを継承することもできません（内部で `java.lang.Enum` を継承しているため）。インターフェースの実装はできます。\n\n> 💡 `ordinal()` は便利ですが、定数の順番を入れ替えると値が変わってしまいます。永続化やロジックの判断には使わず、表示や並び順の目安として使うのが安全です。\n:::",
       "samples": [
         {
           "caption": "enum に日本語を持たせる",
@@ -609,8 +599,8 @@
           "code": "enum Season { SPRING, SUMMER, AUTUMN, WINTER }\n\npublic class Main {\n    static void show(String name) {\n        try {\n            Season s = Season.valueOf(name);\n            String japanese = switch (s) {          // default を省略できる\n                case SPRING -> \"春\";\n                case SUMMER -> \"夏\";\n                case AUTUMN -> \"秋\";\n                case WINTER -> \"冬\";\n            };\n            System.out.println(name + \" → \" + japanese);\n        } catch (IllegalArgumentException e) {\n            System.out.println(name + \" → 不明\");\n        }\n    }\n\n    public static void main(String[] args) {\n        show(\"SPRING\");\n        show(\"WINTER\");\n        show(\"spring\");        // 小文字は別扱い\n        show(\"XXX\");\n    }\n}\n"
         }
       ],
-      "task": "**`enum`** で `Season` を作ってください。\n\n- 定数は `SPRING` `SUMMER` `AUTUMN` `WINTER` の4つ（この順）\n- それぞれに日本語の名前（`春` `夏` `秋` `冬`）を持たせ、`String japanese()` で取り出せるようにする\n\n### 入力\n\n- 1行目 … 個数 `k`（`0` もありえます）\n- 2行目 … `k` 個の名前（`k` が `0` のときこの行はありません）\n\n### 出力\n\n1つにつき1行、最後にもう1行です。\n\n- `valueOf` に成功したら `名前 番号 日本語`（番号は `ordinal()`）\n- 失敗したら `不明`\n- 最後の行は `全部 ○○`（`values().length`）\n\n`2` と `SPRING WINTER` が入力されたときの出力はこうです。\n\n```\nSPRING 0 春\nWINTER 3 冬\n全部 4\n```\n\n- `ordinal()` は **`0` から** 始まります\n- 存在しない名前や **小文字** は `IllegalArgumentException` になるので、`不明` と出力してください\n- 1つ失敗しても次の名前の処理は続けてください",
-      "starterCode": "import java.util.Scanner;\n\n// enum Season を書く（日本語のフィールドとコンストラクタ、japanese() を持たせる）\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            String name = sc.next();\n            // valueOf を try-catch して出力する\n        }\n\n        // 全部 の行を出力する\n    }\n}\n",
+      "task": "**`enum Season`** を書いてください。`main` はひな形にあります。\n\n- 定数は `SPRING` `SUMMER` `AUTUMN` `WINTER` の4つ（この順）\n- それぞれに日本語の名前 `春` `夏` `秋` `冬` を持たせる（フィールドとコンストラクタを書く）\n- `String japanese()` で、その名前を返す\n\n入力は、1行目に個数 `k`（`0` もあります）、2行目に `k` 個の名前です（`0` のとき2行目はありません）。`2` / `SPRING XXX` なら、出力はこうです。\n\n```\nSPRING 0 春\n不明\n全部 4\n```\n\n`main` は `Season.valueOf(name)` で名前から定数を探しています。無い名前なら例外になるので、`不明` と出力しています。数字は `ordinal()` で、`0` から始まる順番です。",
+      "starterCode": "import java.util.Scanner;\n\n// enum Season を書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        /* Season が書けたら、この行と、下の「ここまで」の行を消す\n        for (int i = 0; i < k; i++) {\n            String name = sc.next();\n            try {\n                Season s = Season.valueOf(name);\n                System.out.println(s.name() + \" \" + s.ordinal() + \" \" + s.japanese());\n            } catch (IllegalArgumentException e) {\n                System.out.println(\"不明\");\n            }\n        }\n\n        System.out.println(\"全部 \" + Season.values().length);\n        ここまで */\n    }\n}\n",
       "visibleCases": [
         {
           "label": "2つ",
@@ -651,16 +641,16 @@
         }
       ],
       "hints": [
-        "定数の一覧は `SPRING(\"春\"), SUMMER(\"夏\"), AUTUMN(\"秋\"), WINTER(\"冬\");` と書き、最後に **セミコロン** を付けます。",
-        "そのあとに `private final String japanese;`、コンストラクタ、`String japanese() { return japanese; }` を書きます。",
-        "`try { Season s = Season.valueOf(name); ... } catch (IllegalArgumentException e) { System.out.println(\"不明\"); }` の形です。"
+        "定数の行は `SPRING(\"春\"), SUMMER(\"夏\"), AUTUMN(\"秋\"), WINTER(\"冬\");` です。最後にセミコロンが要ります。",
+        "続けて `private final String japanese;` と、コンストラクタ `Season(String japanese) { this.japanese = japanese; }` を書きます。",
+        "取り出すメソッドは `String japanese() { return japanese; }` です。"
       ],
       "solution": "import java.util.Scanner;\n\nenum Season {\n    SPRING(\"春\"), SUMMER(\"夏\"), AUTUMN(\"秋\"), WINTER(\"冬\");\n\n    private final String japanese;\n\n    Season(String japanese) {\n        this.japanese = japanese;\n    }\n\n    String japanese() {\n        return japanese;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            String name = sc.next();\n            try {\n                Season s = Season.valueOf(name);\n                System.out.println(s.name() + \" \" + s.ordinal() + \" \" + s.japanese());\n            } catch (IllegalArgumentException e) {\n                System.out.println(\"不明\");\n            }\n        }\n\n        System.out.println(\"全部 \" + Season.values().length);\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "ひな形には `Named` インターフェースと `show` メソッドが用意してあります。\n\n```java\ninterface Named {\n    String jp();\n}\n```\n\n**`enum Signal`** を書いてください。\n\n- 定数は `RED` `YELLOW` `GREEN` の3つ（この順）\n- `Named` を **`implements`** し、`jp()` で `赤` `黄` `青` を返す。中身は **`this` を選択子にした `switch` 式** で書き、`default` は **書かない**（すべての定数を `case` に並べれば省略できます）\n- `Signal next()` … `ordinal()` と `values()` を使って次の定数を返す（`GREEN` の次は `RED`）\n\n信号の名前が2つ入力されます（どちらも正しい名前です）。次の **4行** を出力してください。\n\n1. `show(\"1つ目\", ...)` で1つ目の日本語\n2. `show(\"2つ目\", ...)` で2つ目の日本語\n3. `同じ ` のあとに、2つが同じ定数かどうかを **`==`** で比べた結果\n4. `次 ` のあとに、1つ目の `next()` の **名前**\n\n`RED GREEN` が入力されたときの出力はこうです。\n\n```\n1つ目 赤\n2つ目 青\n同じ false\n次 YELLOW\n```\n\n- `show` は `Named` を受け取ります。`enum` はインターフェースを実装できるので、そのまま渡せます\n- `case` には `Signal.RED` ではなく **`RED`** と書きます\n- 定数は1つずつしか存在しないので `==` で比べられます",
-          "starterCode": "import java.util.Scanner;\n\ninterface Named {\n    String jp();\n}\n\n// enum Signal を書く（Named を実装し、RED YELLOW GREEN の3つ + next()）\n\npublic class Main {\n    static void show(String label, Named n) {\n        System.out.println(label + \" \" + n.jp());\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String a = sc.next();\n        String b = sc.next();\n\n        // 1〜2. show でそれぞれの日本語を出す\n\n        // 3. == で同じかどうか\n\n        // 4. next() の名前\n\n    }\n}\n",
+          "task": "信号の `enum Signal` に、2つのメソッドの中身を書いてください。定数 `RED` `YELLOW` `GREEN` はひな形にあります。\n\n1. `jp()` … `赤` `黄` `青` を返す。**`this` を調べる `switch` 式** で書き、`default` は書かない\n2. `next()` … 次の定数を返す。`GREEN` の次は `RED` に戻る（`values()` と `ordinal()` を使う）\n\n`enum` は選択肢が決まっているので、全部を `case` に並べれば `default` は要りません。\n\n信号の名前が2つ入力されます。`RED GREEN` なら、出力はこうです。\n\n```\n1つ目 赤\n2つ目 青\n同じ false\n次 YELLOW\n```",
+          "starterCode": "import java.util.Scanner;\n\ninterface Named {\n    String jp();\n}\n\nenum Signal implements Named {\n    RED, YELLOW, GREEN;\n\n    @Override\n    public String jp() {\n        // TODO ① switch 式で、赤・黄・青を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    Signal next() {\n        // TODO ② 次の定数を返す\n        return this;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    static void show(String label, Named n) {\n        System.out.println(label + \" \" + n.jp());\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String a = sc.next();\n        String b = sc.next();\n\n        Signal sa = Signal.valueOf(a);\n        Signal sb = Signal.valueOf(b);\n\n        show(\"1つ目\", sa);\n        show(\"2つ目\", sb);\n        System.out.println(\"同じ \" + (sa == sb));\n        System.out.println(\"次 \" + sa.next().name());\n    }\n}\n",
           "visibleCases": [
             {
               "label": "赤と青",
@@ -696,17 +686,12 @@
             }
           ],
           "hints": [
-            "`enum Signal implements Named { RED, YELLOW, GREEN; ... }` です。定数の一覧のあとに **セミコロン** を付けてからメソッドを書きます。",
-            "`jp()` は `return switch (this) { case RED -> \"赤\"; case YELLOW -> \"黄\"; case GREEN -> \"青\"; };` です。インターフェースのメソッドなので `public` を付けます。",
-            "`next()` は `return values()[(ordinal() + 1) % values().length];` です。`%` で最後から先頭に戻ります。"
+            "①は `return switch (this) { case RED -> \"赤\"; ... };` です。`Signal.RED` ではなく `RED` とだけ書きます。",
+            "②の「次の番号」は `ordinal() + 1` です。最後の `GREEN` だけは `0` に戻したいので、`% values().length` で余りを取ります。",
+            "②は `return values()[(ordinal() + 1) % values().length];` です。"
           ],
           "solution": "import java.util.Scanner;\n\ninterface Named {\n    String jp();\n}\n\nenum Signal implements Named {\n    RED, YELLOW, GREEN;\n\n    @Override\n    public String jp() {\n        return switch (this) {\n            case RED -> \"赤\";\n            case YELLOW -> \"黄\";\n            case GREEN -> \"青\";\n        };\n    }\n\n    Signal next() {\n        return values()[(ordinal() + 1) % values().length];\n    }\n}\n\npublic class Main {\n    static void show(String label, Named n) {\n        System.out.println(label + \" \" + n.jp());\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String a = sc.next();\n        String b = sc.next();\n\n        Signal sa = Signal.valueOf(a);\n        Signal sb = Signal.valueOf(b);\n\n        show(\"1つ目\", sa);\n        show(\"2つ目\", sb);\n        System.out.println(\"同じ \" + (sa == sb));\n        System.out.println(\"次 \" + sa.next().name());\n    }\n}\n",
           "sourceChecks": [
-            {
-              "pattern": "enum\\s+Signal\\s+implements\\s+Named",
-              "minimum": 1,
-              "message": "`enum Signal implements Named` として、enumにインターフェースを実装させてください。"
-            },
             {
               "pattern": "values\\s*\\(\\s*\\)",
               "minimum": 1,

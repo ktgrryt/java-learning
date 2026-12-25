@@ -327,6 +327,14 @@
       return;
     }
 
+    // ⌘/Ctrl + / で行コメントの付け外し。ひな形の「コメントを外して使う」行を1行ずつ
+    // 消さずに済むようにする
+    if (mod && e.key === '/') {
+      e.preventDefault();
+      this._toggleComment();
+      return;
+    }
+
     // ---- Tab / Shift+Tab --------------------------------------------------
     if (e.key === 'Tab') {
       e.preventDefault();
@@ -458,6 +466,37 @@
         this._insert('');
       }
     }
+  };
+
+  /**
+   * カーソルのある行（選択中ならその全行）の `//` を付け外しする。
+   * 空行を除いた全部の行に付いていれば外し、1行でも付いていなければ付ける。
+   */
+  Editor.prototype._toggleComment = function () {
+    var el = this.input;
+    var value = el.value;
+    var from = value.lastIndexOf('\n', el.selectionStart - 1) + 1;
+    var last = el.selectionEnd;
+    // 行頭で終わる選択は、その行を選んだつもりではない
+    if (last > el.selectionStart && value.charAt(last - 1) === '\n') { last -= 1; }
+    var to = value.indexOf('\n', last);
+    if (to < 0) { to = value.length; }
+
+    var lines = value.slice(from, to).split('\n');
+    var filled = lines.filter(function (l) { return l.trim() !== ''; });
+    if (!filled.length) { return; }
+    var off = filled.every(function (l) { return /^\s*\/\//.test(l); });
+    var depth = Math.min.apply(null, filled.map(function (l) { return /^\s*/.exec(l)[0].length; }));
+    var changed = lines.map(function (l) {
+      if (l.trim() === '') { return l; }
+      return off ? l.replace(/^(\s*)\/\/ ?/, '$1') : l.slice(0, depth) + '// ' + l.slice(depth);
+    }).join('\n');
+
+    var single = el.selectionStart === el.selectionEnd;
+    var caret = Math.max(0, el.selectionStart - from + changed.length - (to - from));
+    el.selectionStart = from;
+    el.selectionEnd = to;
+    if (single) { this._insert(changed, caret); } else { this._insert(changed, 0, changed.length); }
   };
 
   /** 選択した行すべてを1段深くする。 */

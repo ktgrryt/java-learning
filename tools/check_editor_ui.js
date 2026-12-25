@@ -38,6 +38,7 @@ const TASK = '1';
  * 文言を変えるときは `content/ch02-variables.json` の `2-1` を直す。
  */
 const TIP_LESSON = '2-1';
+const MORE_LESSON = '8-5';   // 解説に :::more があるレッスン
 
 let failures = 0;
 function check(ok, message, detail) {
@@ -162,6 +163,14 @@ const KEYS = {
     await send('Input.dispatchKeyEvent',
       Object.assign({ type: 'keyUp' }, ctrlDown, { modifiers: 0 }));
     await sleep(150);
+  };
+  /** Ctrl + /（行コメントの切り替え）。 */
+  const ctrlSlash = async () => {
+    const common = { key: '/', code: 'Slash', modifiers: 2,
+                     windowsVirtualKeyCode: 191, nativeVirtualKeyCode: 191 };
+    await send('Input.dispatchKeyEvent', Object.assign({ type: 'keyDown' }, common));
+    await send('Input.dispatchKeyEvent', Object.assign({ type: 'keyUp' }, common));
+    await sleep(120);
   };
   /** Control を押して離すだけ（何も起きてはいけない）。 */
   const ctrlAlone = async () => {
@@ -617,6 +626,24 @@ const KEYS = {
   await tab();
   check(await read() === 'x    |', '候補が出ていないときの Tab は4スペース', await read());
 
+  // ── 行コメントの切り替え（Ctrl + /）──────────────────────────────
+  await clear();
+  await write('    int a;');
+  await ctrlSlash();
+  check(await read() === '    // int a;|', 'Ctrl+/ で行をコメントにする（字下げは保つ）', await read());
+  await ctrlSlash();
+  check(await read() === '    int a;|', 'もう一度 Ctrl+/ で元に戻る', await read());
+  await ev(`(() => { const el = document.querySelector('#task-${TASK} .editor-input');
+    el.value = '  a;\\n\\n    // b;'; el.setSelectionRange(0, el.value.length); })()`);
+  await ctrlSlash();
+  check(await ev(`document.querySelector('#task-${TASK} .editor-input').value`) === '  // a;\n\n  //   // b;',
+    '選んだ行をまとめてコメントにする（空行はそのまま）',
+    await ev(`document.querySelector('#task-${TASK} .editor-input').value`));
+  await ctrlSlash();
+  check(await ev(`document.querySelector('#task-${TASK} .editor-input').value`) === '  a;\n\n    // b;',
+    'まとめて外すと、もとからあったコメントは残る',
+    await ev(`document.querySelector('#task-${TASK} .editor-input').value`));
+
   const errors = await ev(`window.__jqErrors || []`);
   check(errors.length === 0, '画面のJavaScriptが例外を出していない', errors);
 
@@ -641,6 +668,23 @@ const KEYS = {
   check(guide.found, `${TIP_LESSON} の解説に \`sysout\` と \`Tab\` の案内が載っている`, guide);
   check(!(await ev(`!!document.querySelector('.card-tip')`)),
     '問題の中に案内カードは出さない（教材の本文へ移した）');
+
+  // ── 解説の折りたたみ（:::more）──────────────────────────────────
+  await openLesson(MORE_LESSON);
+  const more = await ev(`(() => {
+    const boxes = [].slice.call(document.querySelectorAll('.card-explain details.md-more'));
+    const inside = boxes.reduce((all, box) => all.concat([].slice.call(box.querySelectorAll('pre, p'))), []);
+    const before = { open: boxes.filter(b => b.open).length,
+                     seen: inside.filter(n => n.checkVisibility()).length };
+    boxes.forEach(b => b.querySelector('summary').click());
+    return { boxes: boxes.length, inside: inside.length, before,
+             after: inside.filter(n => n.checkVisibility()).length,
+             leaked: document.querySelector('.card-explain').textContent.indexOf(':::') >= 0 };
+  })()`);
+  check(more.boxes > 0 && more.inside > 0 && !more.leaked,
+    `${MORE_LESSON} の解説に折りたたみがあり、記号が本文へ漏れていない`, more);
+  check(more.before.open === 0 && more.before.seen === 0 && more.after === more.inside,
+    '折りたたみは閉じて始まり、押すと中身が全部見える', more);
 
   // ── 編集欄の高さ（書いたコードに合わせて伸びる）────────────────────
   // 固定11行だと**ひな形の81%が開いた時点から隠れる**（→ docs/guide.md
@@ -736,7 +780,7 @@ const KEYS = {
   console.log(`\n${GREEN}EDITOR UI OK: 自動で閉じるかっこと引用符・打ち抜けの条件・`
     + `テキストブロック・位置の追従・候補の移動（↑↓ と Ctrl+P/N）・定型の短縮（sysout）・`
     + `後置の \`[]\` を含む配列の宣言・型を辿れる範囲（new・複数宣言・case・自分のメソッド・キャスト・var）・`
-    + `Tabの字下げ・${TIP_LESSON} の解説にある \`sysout\` の案内・`
+    + `Tabの字下げ・行コメントの切り替え・解説の折りたたみ・${TIP_LESSON} の解説にある \`sysout\` の案内・`
     + `編集欄の高さ（行数に追随・下限と上限・つまみを尊重）を確認しました${RESET}`);
 })().catch(e => {
   console.error(`${RED}検査を実行できませんでした: ${e.message}${RESET}`);

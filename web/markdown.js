@@ -4,7 +4,7 @@
  * 対応しているのは、教材を書くのに必要なものだけ:
  *   見出し(## ###) / 段落 / 箇条書き(- *) / 番号付き(1.) / 引用(>) / 水平線(---)
  *   コードブロック(```lang) / インラインコード(`x`) / 太字(**x**) / 表(| a | b |)
- *   図(```svg キャプション)
+ *   図(```svg キャプション) / 折りたたみの補足(:::more 見出し 〜 :::)
  *
  * 外部ライブラリを持ち込まないのが方針なので自前で書いている。
  * HTMLは必ずエスケープしてから組み立てる。図だけは例外的にタグを通すが、
@@ -287,6 +287,27 @@
         continue;
       }
 
+      // ---- 折りたたみの補足 --------------------------------------------------
+      // 「:::more 見出し」から「:::」だけの行まで。中身はもう一度 render にかける。
+      // 本筋を短く保つための置き場所で、閉じた状態で出す。閉じ忘れは文末までを中身にする
+      // （黙って消さず、書いた本人が画面を見て気づけるようにするため）。
+      var more = /^:::more[ \t]+(.+)$/.exec(line);
+      if (more) {
+        var inside = [];
+        var inFence = false;
+        i++;
+        while (i < lines.length && (inFence || !/^:::\s*$/.test(lines[i]))) {
+          if (/^```/.test(lines[i])) { inFence = !inFence; }
+          inside.push(lines[i]);
+          i++;
+        }
+        i++; // 閉じの ::: を飛ばす
+        out.push('<details class="md-more"><summary><span class="md-more-tag">補足</span>'
+          + inline(esc(more[1].trim())) + '</summary><div class="md-more-body">'
+          + render(inside.join('\n')) + '</div></details>');
+        continue;
+      }
+
       // ---- 表（ヘッダ行のすぐ下が区切り行なら表とみなす） -------------------
       if (/^\s*\|/.test(line) && i + 1 < lines.length && isTableDivider(lines[i + 1])) {
         var headerLine = line;
@@ -367,6 +388,7 @@
         && lines[i].trim() !== ''
         && !/^```/.test(lines[i])
         && !/^#{1,4}\s/.test(lines[i])
+        && !/^:::/.test(lines[i])
         && !/^>\s?/.test(lines[i])
         && !/^\s*[-*]\s+/.test(lines[i])
         && !/^\s*\d+\.\s+/.test(lines[i])
