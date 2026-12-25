@@ -787,8 +787,8 @@
         "一時ファイルは対象と同じディレクトリに作り、成功・失敗のどちらでも掃除する"
       ],
       "samples": [],
-      "task": "【基本】1つの文字列を読み、`utf8.txt` へUTF-8で、`utf16le.txt` へUTF-16LEで書いてください。それぞれ正しい文字コードで読み戻し、次の3行を出力します。\n\n```\nUTF8 バイト数\nUTF16LE バイト数\nTEXT UTF-8で戻した文字列|UTF-16LEで戻した文字列\n```",
-      "starterCode": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        String text = new Scanner(System.in).next();\n        Path utf8 = Path.of(\"utf8.txt\");\n        Path utf16 = Path.of(\"utf16le.txt\");\n        // 2つの文字コードで書き、サイズと読み戻した結果を出そう\n    }\n}\n",
+      "task": "【基本】同じ文字列を、2つの文字コードでファイルに書いて、大きさを比べます。ファイルの場所 `utf8` と `utf16` は、ひな形にあります。\n\n1. `text` を、`utf8` に `UTF_8` で、`utf16` に `UTF_16LE` で書く\n2. それぞれのファイルの大きさ（バイト数）を出力する\n3. それぞれを、書いたときと同じ文字コードで読み戻し、`|` でつないで出力する\n\n入力は、空白の無い文字列が1つです。`猫` なら、出力はこうです。\n\n```\nUTF8 3\nUTF16LE 2\nTEXT 猫|猫\n```",
+      "starterCode": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        String text = new Scanner(System.in).next();\n        Path utf8 = Path.of(\"utf8.txt\");\n        Path utf16 = Path.of(\"utf16le.txt\");\n        // ① 2つの文字コードで書く\n\n        // ② 大きさを出力する\n\n        // ③ 読み戻して出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "ASCII",
@@ -819,9 +819,9 @@
         }
       ],
       "hints": [
-        "`Files.writeString` と `Files.readString` には文字コードを渡せます。",
-        "ファイルのバイト数は `Files.size(path)` で取得します。",
-        "UTF-16LEはASCIIの英字にも1文字あたり2バイトを使います。"
+        "文字コードは、最後の引数で渡します。`Files.writeString(utf8, text, StandardCharsets.UTF_8);` です。",
+        "ファイルの大きさは `Files.size(utf8)` です。",
+        "`Files.readString(utf16, StandardCharsets.UTF_16LE)` のように、読むときも文字コードを渡します。"
       ],
       "solution": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        String text = new Scanner(System.in).next();\n        Path utf8 = Path.of(\"utf8.txt\");\n        Path utf16 = Path.of(\"utf16le.txt\");\n        Files.writeString(utf8, text, StandardCharsets.UTF_8);\n        Files.writeString(utf16, text, StandardCharsets.UTF_16LE);\n        System.out.println(\"UTF8 \" + Files.size(utf8));\n        System.out.println(\"UTF16LE \" + Files.size(utf16));\n        System.out.println(\"TEXT \"\n                + Files.readString(utf8, StandardCharsets.UTF_8) + \"|\"\n                + Files.readString(utf16, StandardCharsets.UTF_16LE));\n    }\n}\n",
       "sourceChecks": [
@@ -844,8 +844,8 @@
       "extraTasks": [
         {
           "kind": "drill",
-          "task": "【組み合わせ】`work/incoming` ディレクトリを `Files.createDirectories` で作ります。前回の実行で残った直下のファイルがあれば、`Files.list` をtry-with-resourcesで開いて `Files.deleteIfExists` で削除し、作業領域を空にしてください。個数 `n` と `n` 個のファイル名を読み、各名前の空ファイルをその中へ作ります。そのあともう一度 `Files.list` をtry-with-resourcesで開き、直下の通常ファイルのうち名前が `.txt` で終わるものだけを辞書順に並べ、`TXT 件数 名前1,名前2,...` と出力してください。0件なら `TXT 0` だけを出力します。",
-          "starterCode": "import java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Path dir = Path.of(\"work\", \"incoming\");\n        // ディレクトリを作成して前回のファイルを消し、作成後にFiles.listで.txtだけ集めよう\n    }\n}\n",
+          "task": "【組み合わせ】フォルダの中から、名前が `.txt` で終わるファイルだけを集めます。前に作ったファイルの掃除と、新しいファイルを作るところは、ひな形にあります。\n\n1. `Files.createDirectories` で、フォルダ `dir` を作る\n2. `Files.list(dir)` で中身を順に見て、次の条件に合うものの名前を、辞書順に `names` に入れる\n   - ふつうのファイルである（`Files.isRegularFile`）\n   - 名前が `.txt` で終わる\n\n`Files.list` は、使い終わったら閉じる必要があります。ひな形の掃除と同じように、`try ( … )` の中で開いてください。\n\n入力は、個数と、ファイルの名前です。`4 b.txt memo.csv a.txt image.png` なら、出力はこうです。1つも無ければ `TXT 0` です。\n\n```\nTXT 2 a.txt,b.txt\n```",
+          "starterCode": "import java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Path dir = Path.of(\"work\", \"incoming\");\n        // ① フォルダを作る（無いと、下の掃除で止まる）\n\n        // 前に作ったファイルを消す\n        try (Stream<Path> entries = Files.list(dir)) {\n            for (Path old : entries.toList()) {\n                Files.deleteIfExists(old);\n            }\n        }\n        // 空のファイルを作る\n        for (int i = 0; i < n; i++) {\n            Files.writeString(dir.resolve(sc.next()), \"\");\n        }\n\n        List<String> names = List.of();\n        // ② .txt で終わるファイルの名前を集める\n\n        String list = names.isEmpty() ? \"\" : \" \" + String.join(\",\", names);\n        System.out.println(\"TXT \" + names.size() + list);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "拡張子で絞る",
@@ -876,11 +876,11 @@
             }
           ],
           "hints": [
-            "`Files.createDirectories(dir)` のあと、`try (Stream<Path> old = Files.list(dir))` で既存ファイルを集め、`Files.deleteIfExists` で作業領域を空にします。",
-            "ファイルは `Files.writeString(dir.resolve(name), \"\")` で作れます。",
-            "Files.listの各Pathから `getFileName().toString()` を取り、`sorted()` してListにします。"
+            "①は `Files.createDirectories(dir);` です。もうあるときは、何も起きません。",
+            "②は `try (Stream<Path> entries = Files.list(dir)) { … }` の中で、`filter` → `map` → `filter` → `sorted` → `toList` とつなぎます。",
+            "ファイルの名前だけを取り出すのは `path.getFileName().toString()` です。"
           ],
-          "solution": "import java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Path dir = Path.of(\"work\", \"incoming\");\n        Files.createDirectories(dir);\n        try (Stream<Path> oldEntries = Files.list(dir)) {\n            for (Path old : oldEntries.toList()) Files.deleteIfExists(old);\n        }\n        for (int i = 0; i < n; i++) {\n            Files.writeString(dir.resolve(sc.next()), \"\");\n        }\n        List<String> names;\n        try (Stream<Path> entries = Files.list(dir)) {\n            names = entries\n                    .filter(Files::isRegularFile)\n                    .map(p -> p.getFileName().toString())\n                    .filter(name -> name.endsWith(\".txt\"))\n                    .sorted()\n                    .toList();\n        }\n        System.out.println(\"TXT \" + names.size()\n                + (names.isEmpty() ? \"\" : \" \" + String.join(\",\", names)));\n    }\n}\n",
+          "solution": "import java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Path dir = Path.of(\"work\", \"incoming\");\n        Files.createDirectories(dir);\n\n        // 前に作ったファイルを消す\n        try (Stream<Path> entries = Files.list(dir)) {\n            for (Path old : entries.toList()) {\n                Files.deleteIfExists(old);\n            }\n        }\n        // 空のファイルを作る\n        for (int i = 0; i < n; i++) {\n            Files.writeString(dir.resolve(sc.next()), \"\");\n        }\n\n        List<String> names = List.of();\n        try (Stream<Path> entries = Files.list(dir)) {\n            names = entries\n                    .filter(Files::isRegularFile)\n                    .map(path -> path.getFileName().toString())\n                    .filter(name -> name.endsWith(\".txt\"))\n                    .sorted()\n                    .toList();\n        }\n\n        String list = names.isEmpty() ? \"\" : \" \" + String.join(\",\", names);\n        System.out.println(\"TXT \" + names.size() + list);\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "Files\\s*\\.\\s*createDirectories\\s*\\(",
@@ -894,20 +894,15 @@
             },
             {
               "pattern": "try\\s*\\(",
-              "minimum": 1,
+              "minimum": 2,
               "message": "Files.listが返すStreamはtry-with-resourcesで閉じてください。"
-            },
-            {
-              "pattern": "Files\\s*\\.\\s*deleteIfExists\\s*\\(",
-              "minimum": 1,
-              "message": "前回実行のファイルが結果へ混ざらないよう、直下の既存ファイルを削除してください。"
             }
           ]
         },
         {
           "kind": "applied",
-          "task": "【実践】`config/settings.txt` を安全に置き換えます。旧内容と新内容（どちらも空白を含まない1語）が、この順で1行に入力されます。ディレクトリを作って対象へ旧内容をUTF-8で書きます。次に**同じディレクトリ**へ `Files.createTempFile` で一時ファイルを作り、新内容をUTF-8で書いて閉じてから、`ATOMIC_MOVE` と `REPLACE_EXISTING` を付けた `Files.move` で置き換えてください。`AtomicMoveNotSupportedException` の場合だけ、`REPLACE_EXISTING` を付けた通常のmoveへフォールバックします。finallyで一時ファイルを削除し、次の3行を出力します。\n\n```\nTARGET 新内容\nTEMP_EXISTS false\nDIRECTORY true\n```",
-          "starterCode": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.AtomicMoveNotSupportedException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.StandardCopyOption;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        String oldText = sc.next();\n        String newText = sc.next();\n        Path dir = Path.of(\"config\");\n        Path target = dir.resolve(\"settings.txt\");\n        Path temp = null;\n        // 同じdirの一時ファイルへ書いてから置き換えよう\n    }\n}\n",
+          "task": "【実践】設定ファイルを、安全に書き換えます。新しい中身を別のファイルに書き終えてから、入れかえます。こうすると、途中で止まっても、書きかけの設定が残りません。\n\nはじめの中身を書くところと、最後の片づけは、ひな形にあります。\n\n1. `Files.createTempFile(dir, \"settings-\", \".tmp\")` で、同じフォルダに一時ファイルを作って `temp` に入れ、`newText` をUTF-8で書く\n2. `Files.move` で、`temp` を `target` に移す。`ATOMIC_MOVE`（途中の状態を見せない）と `REPLACE_EXISTING`（上書きする）を付ける\n3. 2で `AtomicMoveNotSupportedException` が起きたときだけ、`REPLACE_EXISTING` だけを付けて、もう一度移す\n\n2と3の設定は、どちらも `StandardCopyOption` にあります。\n\n入力は「前の中身 新しい中身」です。`old new` なら、出力はこうです。\n\n```\nTARGET new\nTEMP_EXISTS false\nDIRECTORY true\n```",
+          "starterCode": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.AtomicMoveNotSupportedException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.StandardCopyOption;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        String oldText = sc.next();\n        String newText = sc.next();\n        Path dir = Path.of(\"config\");\n        Path target = dir.resolve(\"settings.txt\");\n        Files.createDirectories(dir);\n        Files.writeString(target, oldText, StandardCharsets.UTF_8);\n\n        Path temp = null;\n        try {\n            // ① 一時ファイルを作って、新しい中身を書く\n\n            // ②③ target に移す\n        } finally {\n            if (temp != null) {\n                Files.deleteIfExists(temp);   // 失敗しても、一時ファイルを残さない\n            }\n        }\n\n        System.out.println(\"TARGET \" + Files.readString(target, StandardCharsets.UTF_8));\n        System.out.println(\"TEMP_EXISTS \" + (temp != null && Files.exists(temp)));\n        System.out.println(\"DIRECTORY \" + Files.isDirectory(dir));\n    }\n}\n",
           "visibleCases": [
             {
               "label": "設定を更新",
@@ -933,11 +928,11 @@
             }
           ],
           "hints": [
-            "最初に `Files.createDirectories(dir)`、次に `Files.createTempFile(dir, \"settings-\", \".tmp\")` と進めます。",
-            "try本体で一時ファイルへ書いたあと、原子的なmoveをtryし、`AtomicMoveNotSupportedException` だけをcatchします。",
-            "finallyでは `temp != null` を確認して `Files.deleteIfExists(temp)` を呼びます。移動済みならfalseが返るだけです。"
+            "①の1行目は `temp = Files.createTempFile(dir, \"settings-\", \".tmp\");` です。`temp` は、上で用意してあります。",
+            "②は `Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);` です。",
+            "②を `try { … }` の中に書き、③を `catch (AtomicMoveNotSupportedException e) { … }` の中に書きます。"
           ],
-          "solution": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.AtomicMoveNotSupportedException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.StandardCopyOption;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        String oldText = sc.next();\n        String newText = sc.next();\n        Path dir = Path.of(\"config\");\n        Path target = dir.resolve(\"settings.txt\");\n        Path temp = null;\n\n        Files.createDirectories(dir);\n        Files.writeString(target, oldText, StandardCharsets.UTF_8);\n        try {\n            temp = Files.createTempFile(dir, \"settings-\", \".tmp\");\n            Files.writeString(temp, newText, StandardCharsets.UTF_8);\n            try {\n                Files.move(temp, target,\n                        StandardCopyOption.ATOMIC_MOVE,\n                        StandardCopyOption.REPLACE_EXISTING);\n            } catch (AtomicMoveNotSupportedException e) {\n                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);\n            }\n        } finally {\n            if (temp != null) Files.deleteIfExists(temp);\n        }\n\n        System.out.println(\"TARGET \" + Files.readString(target, StandardCharsets.UTF_8));\n        System.out.println(\"TEMP_EXISTS \" + (temp != null && Files.exists(temp)));\n        System.out.println(\"DIRECTORY \" + Files.isDirectory(dir));\n    }\n}\n",
+          "solution": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.AtomicMoveNotSupportedException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.StandardCopyOption;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        String oldText = sc.next();\n        String newText = sc.next();\n        Path dir = Path.of(\"config\");\n        Path target = dir.resolve(\"settings.txt\");\n        Files.createDirectories(dir);\n        Files.writeString(target, oldText, StandardCharsets.UTF_8);\n\n        Path temp = null;\n        try {\n            temp = Files.createTempFile(dir, \"settings-\", \".tmp\");\n            Files.writeString(temp, newText, StandardCharsets.UTF_8);\n            try {\n                Files.move(temp, target,\n                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);\n            } catch (AtomicMoveNotSupportedException e) {\n                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);\n            }\n        } finally {\n            if (temp != null) {\n                Files.deleteIfExists(temp);   // 失敗しても、一時ファイルを残さない\n            }\n        }\n\n        System.out.println(\"TARGET \" + Files.readString(target, StandardCharsets.UTF_8));\n        System.out.println(\"TEMP_EXISTS \" + (temp != null && Files.exists(temp)));\n        System.out.println(\"DIRECTORY \" + Files.isDirectory(dir));\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "Files\\s*\\.\\s*createTempFile\\s*\\(\\s*dir",
@@ -958,11 +953,6 @@
               "pattern": "catch\\s*\\(\\s*AtomicMoveNotSupportedException",
               "minimum": 1,
               "message": "原子的移動が未対応の場合を明示的に扱ってください。"
-            },
-            {
-              "pattern": "finally",
-              "minimum": 1,
-              "message": "成功・失敗に関係なく一時ファイルを掃除できるようfinallyを使ってください。"
             }
           ]
         }

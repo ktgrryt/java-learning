@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""1問・1レッスンの量が上限を超えていないかを検査する（Java基礎編）。
+"""1問・1レッスンの量が上限を超えていないかを検査する。
 
 tools/check-workload.sh から呼ばれる。
 
@@ -16,11 +16,18 @@ tools/check-workload.sh から呼ばれる。
 1問ずつ見ると、どれも「あったほうがよい確認」に見える。足すたびに少しずつ重くなり、
 **どの1問も単独では間違っていない**ので、ほかの検査には出ない。だから合計を機械で見張る。
 
+同じ日に、基礎編以外も「わかりやすく、挫折しないような難易度になっているか」を見直すよう依頼があり、
+全編へ広げた。そこでも、読み込みから表示までを毎回全部書かせる問題が多かった。
+
 ## 判定
 
   1. 学習者が書く行数 … ひな形に無く、模範解答にある行。import と、かっこだけの行は数えない
   2. 課題文の文字数
   3. 解説の文字数 … コードブロック・図・折りたたみ（`:::more`）の中は数えない
+
+上限は2段階ある。基礎編より後は、表で条件を渡す問題が多いぶん、少しだけ緩い。
+任意問題の先頭にある「【任意・…】」の段落（毎回同じ断り書き）は、課題文に数えない。
+artifact（設定ファイル・JSON・文書）は、決まった形を書き写す行が多いので、行数は見ない。
 
 ## 直し方
 
@@ -37,16 +44,17 @@ import sys
 
 CONTENT = pathlib.Path('content')
 
-LINES = 10          # ふだんの問題で書く行数
-LINES_EXERCISE = 16   # 「演習」と付くレッスン（章のまとめ）
-TASK = 600          # 課題文の文字数
-EXPLANATION = 1500  # 解説の文字数
+# (ふだんの問題で書く行数, 「演習」と付くレッスンで書く行数, 課題文の文字数, 解説の文字数)
+LIMITS_BASIC = (10, 16, 600, 1500)   # Java基礎編
+LIMITS_LATER = (12, 16, 700, 1600)   # それ以外の編
+TASK_PROJECT = 850  # 複数ファイルの課題（project・runtime-lab）の課題文。ファイルごとにすることを書くため
 
 # 上限を超えてよいもの。足すときは理由を必ず書く。
 #   'レッスンID' は解説、'レッスンID#問題番号' は問題を指す。
 ALLOWED = {
     '9-3': 'package とフォルダの対応を、複数ファイルの問題の前に説明しきる必要がある',
     '14-2': 'String のメソッド表が本体で、読み通すのではなく見返して使う',
+    '53-2#1': '判断と表示を別のクラスに分けることが主題で、2つのメソッドを両方書く必要がある',
     '16-5': 'Set・変更できないリスト・hashCode の3つを扱い、問題も3問に分かれている',
 }
 
@@ -91,25 +99,29 @@ def main():
             return
         failures.append(f'{chapter} {target}: {what}が{value}{unit}（上限{limit}{unit}）')
 
-    for filename in manifest['parts'][0]['chapters']:
+    chapters = [(filename, LIMITS_LATER if index else LIMITS_BASIC)
+                for index, part in enumerate(manifest['parts']) for filename in part['chapters']]
+    for filename, (lines, lines_exercise, task_length, explanation) in chapters:
         data = json.load(open(CONTENT / filename, encoding='utf-8'))
         counts = []
         for lesson in data['lessons']:
             text = FENCE.sub('', FOLDED.sub('', lesson.get('explanation') or ''))
-            judge(data['id'], lesson['id'], '解説', len(text), EXPLANATION, '字')
+            judge(data['id'], lesson['id'], '解説', len(text), explanation, '字')
             if re.search(r'^:::', text, re.M):
                 failures.append(f"{data['id']} {lesson['id']}: `:::more` と `:::` の数が合っていません")
-            limit = LINES_EXERCISE if '演習' in lesson['title'] else LINES
+            limit = lines_exercise if '演習' in lesson['title'] else lines
             tasks = ([lesson] if lesson.get('task') else []) + list(lesson.get('extraTasks') or [])
             for number, task in enumerate(tasks, start=1):
-                if not task.get('solution'):
-                    continue
                 checked += 1
                 target = f"{lesson['id']}#{number}"
+                body = re.sub(r'\A【任意・.*?\n\n', '', task['task'], flags=re.S)
+                judge(data['id'], target, '課題文', len(body),
+                      TASK_PROJECT if task.get('type') in ('project', 'runtime-lab') else task_length, '字')
+                if not task.get('solution') or task.get('type') == 'artifact':
+                    continue
                 count = lines_to_write(task.get('starterCode') or '', task['solution'])
                 counts.append(count)
                 judge(data['id'], target, '書く行', count, limit, '行')
-                judge(data['id'], target, '課題文', len(task['task']), TASK, '字')
         if listing and counts:
             print(f"  {data['id']} {len(counts):3}問  書く行 平均{sum(counts) / len(counts):4.1f}"
                   f"  最大{max(counts)}")
@@ -117,7 +129,7 @@ def main():
     for target in sorted(set(ALLOWED) - seen):
         failures.append(f'{target}: ALLOWED にありますが、上限を超えていません（表から外してください）')
 
-    print(f'Java基礎編の{checked}問について、書く行数・課題文・解説の量を見ました'
+    print(f'全{checked}問について、書く行数・課題文・解説の量を見ました'
           f'（意図して超える{len(ALLOWED)}件は対象外）。')
     if not failures:
         print('  上限を超えるものはありません。')

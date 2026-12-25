@@ -301,8 +301,8 @@
           "stdin": "GET /items\nPOST /items\nDELETE /items\nPUT /items"
         }
       ],
-      "task": "商品（IDは `1` と `2` だけ）を、取得と削除できるようにします。IDを読み取る `id` メソッドは、ひな形にあります。整数でなければ `400` を返し、`null` を返します。\n\n**`doGet`（取得）**\n\n- あれば `item-1` の形で出力する\n- 無ければ `sendError` で `404`、メッセージは `itemが見つかりません`\n\n**`doDelete`（削除）**\n\n- あれば `ids` から消して、番号を `204`（成功。本文なし）にする\n- 無ければ、`doGet` と同じ `404`\n\nどちらも、`id` が `null` なら、すぐに `return` します。\n\n入力は、1行が1つのリクエスト（`メソッド /パス?クエリ` の形）で、上から順に処理されます。`GET /items?id=1` なら、出力はこうです。\n\n```\n200 OK\nitem-1\n```\n\n書いていないメソッド（`POST` など）は、自動で `405` になります。",
-      "starterCode": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\nimport java.util.*;\n\n@WebServlet(\"/items\")\npublic class ItemServlet extends HttpServlet {\n    private final Set<Integer> ids = new HashSet<>(Set.of(1, 2));\n\n    private Integer id(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        try {\n            return Integer.parseInt(req.getParameter(\"id\"));\n        } catch (RuntimeException e) {\n            res.sendError(400, \"idは整数です\");\n            return null;\n        }\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        // ① 商品を探して出力する。無ければ 404\n    }\n\n    protected void doDelete(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        // ② 商品を消して 204 にする。無ければ 404\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().register(ItemServlet.class).serve();\n    }\n}\n",
+      "task": "商品（IDは `1` と `2` だけ）を、取得と削除できるようにします。IDを読み取る `id` メソッドは、ひな形にあります。整数でなければ `400` を返し、`null` を返します。\n\n**`doGet`（取得）**\n\n- あれば `item-1` の形で出力する\n- 無ければ `sendError` で `404`、メッセージは `itemが見つかりません`\n\n**`doDelete`（削除）**\n\n- あれば `ids` から消して、番号を `204`（成功。本文なし）にする\n- 無ければ、`doGet` と同じ `404`\n\n`id` が `null` なら、すぐに `return` するところは、ひな形にあります。\n\n入力は、1行が1つのリクエスト（`メソッド /パス?クエリ` の形）で、上から順に処理されます。`GET /items?id=1` なら、出力はこうです。\n\n```\n200 OK\nitem-1\n```\n\n書いていないメソッド（`POST` など）は、自動で `405` になります。",
+      "starterCode": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\nimport java.util.*;\n\n@WebServlet(\"/items\")\npublic class ItemServlet extends HttpServlet {\n    private final Set<Integer> ids = new HashSet<>(Set.of(1, 2));\n\n    private Integer id(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        try {\n            return Integer.parseInt(req.getParameter(\"id\"));\n        } catch (RuntimeException e) {\n            res.sendError(400, \"idは整数です\");\n            return null;\n        }\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        Integer id = id(req, res);\n        if (id == null) {\n            return;\n        }\n        // ① 商品を探して出力する。無ければ 404\n    }\n\n    protected void doDelete(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        Integer id = id(req, res);\n        if (id == null) {\n            return;\n        }\n        // ② 商品を消して 204 にする。無ければ 404\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().register(ItemServlet.class).serve();\n    }\n}\n",
       "visibleCases": [
         {
           "label": "取得",
@@ -338,7 +338,7 @@
         }
       ],
       "hints": [
-        "①は `Integer id = id(req, res);` で受け取り、`null` ならすぐ `return;` します。",
+        "①は、先に「無いとき」を調べると書きやすくなります。`id` は `Integer` なので、`ids.contains(id)` にそのまま渡せます。",
         "`ids.contains(id)` が `false` なら `res.sendError(404, \"itemが見つかりません\");` のあとに `return;` です。",
         "②は `ids.remove(id)` が、消せたら `true`、無ければ `false` を返すのを使います。成功なら `res.setStatus(204);` です。"
       ],
