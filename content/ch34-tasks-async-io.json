@@ -28,15 +28,15 @@
       "objectiveIds": [
         "34-o1"
       ],
-      "explanation": "## はじめて学ぶ人へ\n\nExecutorは「やる仕事」と「働くスレッド」を分ける仕組みです。レストランで注文票を受付へ置き、空いた料理人が順に調理する形に似ています。注文ごとに料理人を新しく雇う必要はありません。\n\n```text\nTaskをsubmit → キューで待つ → ワーカースレッドが実行 → Futureで結果を受け取る\n```\n\nCPU計算中心ならスレッドを増やしすぎても速くなりにくく、待ち時間の多い処理なら別の設計が合います。キューにも上限を設けないと、仕事が増えたときメモリを圧迫します。終了時は、新規受付を止める `shutdown` と、実行中の仕事の終わりを待つ `awaitTermination` の手順まで含めて管理します。\n\n## Executorが実行方法を分離する\n\n`ExecutorService`へRunnableやCallableをsubmitすると、業務タスクとスレッド管理を分離できます。固定プールは同時実行数を制限しますが、待ち行列が無制限なら過負荷を先送りするだけです。CPU中心ならコア数を基準に、待ち時間の多いI/O中心なら接続先の許容量も含めて決め、測定します。\n\n```svg 「やる仕事」と「働くスレッド」を分ける。タスクはキューに並び、空いたワーカーが実行する\n<svg viewBox=\"0 0 720 234\">\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"270\" y=\"32\" text-anchor=\"middle\">submit</text>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"495\" y=\"32\" text-anchor=\"middle\">空いたワーカーが実行</text>\n\n  <rect class=\"fig-box\" x=\"14\" y=\"52\" width=\"120\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"74\" y=\"66\" text-anchor=\"middle\">task</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"88\" width=\"120\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"74\" y=\"102\" text-anchor=\"middle\">task</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"124\" width=\"120\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"74\" y=\"138\" text-anchor=\"middle\">task</text>\n  <line class=\"fig-line\" x1=\"138\" y1=\"66\" x2=\"166\" y2=\"78\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"138\" y1=\"102\" x2=\"166\" y2=\"100\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"138\" y1=\"138\" x2=\"166\" y2=\"124\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-region\" x=\"170\" y=\"44\" width=\"200\" height=\"114\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"270\" y=\"60\" text-anchor=\"middle\">キュー（待ち行列）</text>\n  <rect class=\"fig-box\" x=\"186\" y=\"70\" width=\"168\" height=\"24\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"270\" y=\"82\" text-anchor=\"middle\">task</text>\n  <rect class=\"fig-box\" x=\"186\" y=\"100\" width=\"168\" height=\"24\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"270\" y=\"112\" text-anchor=\"middle\">task</text>\n  <rect class=\"fig-box\" x=\"186\" y=\"130\" width=\"168\" height=\"24\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"270\" y=\"142\" text-anchor=\"middle\">task</text>\n\n  <line class=\"fig-line-accent\" x1=\"374\" y1=\"100\" x2=\"404\" y2=\"100\" marker-end=\"arrow-accent\"/>\n  <rect class=\"fig-region\" x=\"410\" y=\"44\" width=\"170\" height=\"114\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"495\" y=\"60\" text-anchor=\"middle\">ワーカースレッド</text>\n  <rect class=\"fig-box\" x=\"426\" y=\"74\" width=\"138\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"495\" y=\"90\" text-anchor=\"middle\">thread</text>\n  <rect class=\"fig-box\" x=\"426\" y=\"114\" width=\"138\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"495\" y=\"130\" text-anchor=\"middle\">thread</text>\n\n  <line class=\"fig-line\" x1=\"584\" y1=\"100\" x2=\"612\" y2=\"100\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"616\" y=\"82\" width=\"90\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"661\" y=\"100\" text-anchor=\"middle\">Future</text>\n\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"192\">キューに上限が無いと、混んだときメモリを圧迫するだけ（過負荷の先送りになる）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"214\">受付終了は shutdown、それでも残るなら shutdownNow の段階的終了。Future.get() は完了待ちと結果取得を兼ねる</text>\n</svg>\n```\n\n`Future.get()` は結果取得と完了待ちを行い、タスク例外を `ExecutionException` で伝えます。タイムアウトとキャンセル時の割込み対応も設計します。受付終了はshutdown、一定時間後も残るならshutdownNowという段階的終了が基本です。JDK 21ではExecutorServiceをtry-with-resourcesでも閉じられます。",
+      "explanation": "## スレッドを、自分で作らずに使い回す\n\n第32章では、仕事1つにつきスレッドを1本作りました。仕事が1万件あれば1万本です。スレッドを作るのには手間もメモリもかかるので、これでは苦しくなります。\n\nそこで、**決まった人数の働き手（スレッド）を用意しておき、仕事だけを次々に渡す** 仕組みを使います。これが **`ExecutorService`**（スレッドプール）です。\n\n```svg 「やる仕事」と「働くスレッド」を分ける。タスクはキューに並び、空いたワーカーが実行する\n<svg viewBox=\"0 0 720 234\">\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"270\" y=\"32\" text-anchor=\"middle\">submit</text>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"495\" y=\"32\" text-anchor=\"middle\">空いたワーカーが実行</text>\n\n  <rect class=\"fig-box\" x=\"14\" y=\"52\" width=\"120\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"74\" y=\"66\" text-anchor=\"middle\">task</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"88\" width=\"120\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"74\" y=\"102\" text-anchor=\"middle\">task</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"124\" width=\"120\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"74\" y=\"138\" text-anchor=\"middle\">task</text>\n  <line class=\"fig-line\" x1=\"138\" y1=\"66\" x2=\"166\" y2=\"78\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"138\" y1=\"102\" x2=\"166\" y2=\"100\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"138\" y1=\"138\" x2=\"166\" y2=\"124\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-region\" x=\"170\" y=\"44\" width=\"200\" height=\"114\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"270\" y=\"60\" text-anchor=\"middle\">キュー（待ち行列）</text>\n  <rect class=\"fig-box\" x=\"186\" y=\"70\" width=\"168\" height=\"24\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"270\" y=\"82\" text-anchor=\"middle\">task</text>\n  <rect class=\"fig-box\" x=\"186\" y=\"100\" width=\"168\" height=\"24\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"270\" y=\"112\" text-anchor=\"middle\">task</text>\n  <rect class=\"fig-box\" x=\"186\" y=\"130\" width=\"168\" height=\"24\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"270\" y=\"142\" text-anchor=\"middle\">task</text>\n\n  <line class=\"fig-line-accent\" x1=\"374\" y1=\"100\" x2=\"404\" y2=\"100\" marker-end=\"arrow-accent\"/>\n  <rect class=\"fig-region\" x=\"410\" y=\"44\" width=\"170\" height=\"114\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"495\" y=\"60\" text-anchor=\"middle\">ワーカースレッド</text>\n  <rect class=\"fig-box\" x=\"426\" y=\"74\" width=\"138\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"495\" y=\"90\" text-anchor=\"middle\">thread</text>\n  <rect class=\"fig-box\" x=\"426\" y=\"114\" width=\"138\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"495\" y=\"130\" text-anchor=\"middle\">thread</text>\n\n  <line class=\"fig-line\" x1=\"584\" y1=\"100\" x2=\"612\" y2=\"100\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"616\" y=\"82\" width=\"90\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"661\" y=\"100\" text-anchor=\"middle\">Future</text>\n\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"192\">キューに上限が無いと、混んだときメモリを圧迫するだけ（過負荷の先送りになる）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"214\">受付終了は shutdown、それでも残るなら shutdownNow の段階的終了。Future.get() は完了待ちと結果取得を兼ねる</text>\n</svg>\n```\n\n```java\ntry (ExecutorService pool = Executors.newFixedThreadPool(2)) {   // 働き手は2人\n    Future<Integer> future = pool.submit(() -> 3 * 4);           // 仕事を渡す\n\n    System.out.println(future.get());                            // 結果を受け取る → 12\n}\n```\n\n登場する名前は3つです。\n\n| 名前 | 役割 |\n|---|---|\n| `Callable<T>` | 結果を返す仕事。ラムダ `() -> 値` で書ける |\n| `Future<T>` | 仕事の **引換券**。渡した時点では、まだ結果は無い |\n| `get()` | 結果を受け取る。まだなら、できるまで待つ |\n\n`try ( … )` で開くと、最後に「全部の仕事が終わるのを待って、片付ける」までやってくれます。\n\n### 結果を、渡した順に受け取る\n\nどの仕事が先に終わるかは、毎回変わります。それでも、**引換券をリストに入れておき、その順に `get` すれば**、結果は必ず渡した順に並びます。\n\n```java\nList<Future<Integer>> futures = new ArrayList<>();\nfor (int value : values) {\n    futures.add(pool.submit(() -> value * 2));    // まず全部渡す\n}\nfor (Future<Integer> f : futures) {\n    System.out.println(f.get());                  // そのあと順に受け取る\n}\n```\n\n渡してすぐ `get` すると、1件ずつ待つことになり、同時に進みません。\n\n全部の仕事が先にそろっているなら、`pool.invokeAll(tasks)` でまとめて渡せます。`Callable` のリストを渡すと、同じ順の `Future` のリストが返ります。\n\n:::more 失敗した仕事・時間切れ・片付け（3問目で使います）\n- 仕事の中で例外が起きると、`get()` が `ExecutionException` を投げます。元の例外は `getCause()` で取れます\n- `get(600, TimeUnit.MILLISECONDS)` のように、待つ時間の上限を決められます。過ぎると `TimeoutException` です\n- いらなくなった仕事は `future.cancel(true)` で打ち切れます\n- `shutdown()` は「新しい仕事を受け付けない」、`shutdownNow()` は「動いている仕事にも中断を伝える」という終わらせ方です。終わらせないと、プログラムが終了しません\n:::\n\n:::more 働き手は何人がよいか\n計算ばかりの仕事なら、CPUのコア数くらいが目安です。それより増やしても速くなりません。通信など、待つ時間が多い仕事なら、もう少し増やせます。\n\n待っている仕事の列に上限が無いと、仕事が増えすぎたときにメモリを使い切ります。実際に測りながら決めます。\n:::",
       "samples": [
         {
           "caption": "固定プールでCallableを実行",
           "code": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {\n            List<Future<Integer>> fs = new ArrayList<>();\n            for (int n : List.of(3, 4, 5)) fs.add(pool.submit(() -> n * n));\n            for (Future<Integer> f : fs) System.out.println(f.get());\n        }\n    }\n}\n"
         }
       ],
-      "task": "poolSize、個数n、n個の整数を読み、固定スレッドプールへ各値の平方を返すCallableをsubmitしてください。Futureを投入順にgetして平方を1行ずつ表示し、try-with-resourcesでExecutorServiceを閉じます。",
-      "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int size = sc.nextInt(), n = sc.nextInt();\n        long[] values = new long[n];\n        for (int i = 0; i < n; i++) values[i] = sc.nextLong();\n        // TODO\n    }\n}\n",
+      "task": "`n` 個の整数の2乗を、スレッドプールで計算します。\n\n1. 値ごとに、2乗を返す仕事を `pool` に渡し、返ってきた `Future` を `futures` に入れる\n2. `futures` を順に `get` して、1行ずつ出力する\n\n入力は、働き手の数 `size`、個数 `n`、続けて整数が `n` 個です（マイナスも来ます）。`2 3 3 4 5` なら、出力はこうです。\n\n```\n9\n16\n25\n```",
+      "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int size = sc.nextInt();\n        int n = sc.nextInt();\n        long[] values = new long[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextLong();\n        }\n\n        try (ExecutorService pool = Executors.newFixedThreadPool(size)) {\n            List<Future<Long>> futures = new ArrayList<>();\n            // ① 2乗する仕事を渡し、引換券を futures に入れる\n\n            // ② 順に受け取って出力する\n        }\n    }\n}\n",
       "visibleCases": [
         {
           "label": "2スレッド",
@@ -62,26 +62,16 @@
         }
       ],
       "hints": [
-        "`try (ExecutorService pool = Executors.newFixedThreadPool(size))` と書けます。",
-        "`List<Future<Long>>` へ `pool.submit(() -> value * value)` を追加します。",
-        "Futureリストを同じ順で回してgetすると出力順が固定されます。"
+        "①は `for (long value : values)` の中で `futures.add(pool.submit(() -> value * value));` です。",
+        "②は `for (Future<Long> f : futures)` で回し、`f.get()` を出力します。",
+        "①と②のループは分けます。同じループの中で `get` すると、1件ずつ待ってしまいます。"
       ],
-      "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int size = sc.nextInt(), n = sc.nextInt();\n        long[] values = new long[n];\n        for (int i = 0; i < n; i++) values[i] = sc.nextLong();\n        try (ExecutorService pool = Executors.newFixedThreadPool(size)) {\n            List<Future<Long>> fs = new ArrayList<>();\n            for (long v : values) fs.add(pool.submit(() -> v * v));\n            for (Future<Long> f : fs) System.out.println(f.get());\n        }\n    }\n}\n",
+      "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int size = sc.nextInt();\n        int n = sc.nextInt();\n        long[] values = new long[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextLong();\n        }\n\n        try (ExecutorService pool = Executors.newFixedThreadPool(size)) {\n            List<Future<Long>> futures = new ArrayList<>();\n            for (long value : values) {\n                futures.add(pool.submit(() -> value * value));\n            }\n\n            for (Future<Long> f : futures) {\n                System.out.println(f.get());\n            }\n        }\n    }\n}\n",
       "sourceChecks": [
-        {
-          "pattern": "Executors\\s*\\.\\s*newFixedThreadPool\\s*\\(",
-          "minimum": 1,
-          "message": "スレッド数を決めたプールは `Executors.newFixedThreadPool(poolSize)` で作ってください。"
-        },
         {
           "pattern": "\\.submit\\s*\\(",
           "minimum": 1,
           "message": "各値の計算は `pool.submit(...)` で投入し、`Future` を投入順に保持してください。ループで直接計算すると、タスクを投入したことになりません。"
-        },
-        {
-          "pattern": "\\btry\\s*\\(",
-          "minimum": 1,
-          "message": "プールは閉じないとプログラムが終わりません。try-with-resources で受けてください。"
         },
         {
           "pattern": "\\.get\\s*\\(\\s*\\)",
@@ -92,8 +82,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "poolSize、単語数n、n個の単語を読み、各単語の長さを返すCallable一覧を作って `invokeAll` してください。返されたFutureを順にgetし、長さの合計を表示します。",
-          "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int size = sc.nextInt(), n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n        // TODO\n    }\n}\n",
+          "task": "単語の長さの合計を求めます。今度は、仕事のリストを先に作って、`invokeAll` でまとめて渡します。\n\n1. 単語ごとに、長さを返す仕事を作って `tasks` に入れる\n2. `pool.invokeAll(tasks)` で渡し、返ってきた `Future` を順に `get` して `total` に足す\n\n入力は、働き手の数 `size`、単語の数 `n`、続けて単語が `n` 個です。`2 3 java jvm api` なら `10` です。",
+          "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int size = sc.nextInt();\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            words.add(sc.next());\n        }\n\n        try (ExecutorService pool = Executors.newFixedThreadPool(size)) {\n            List<Callable<Integer>> tasks = new ArrayList<>();\n            // ① 長さを返す仕事を作って tasks に入れる\n\n            int total = 0;\n            // ② まとめて渡し、結果を total に足す\n            System.out.println(total);\n        }\n    }\n}\n",
           "visibleCases": [
             {
               "label": "3語",
@@ -119,37 +109,22 @@
             }
           ],
           "hints": [
-            "`List<Callable<Integer>> tasks` を作り、各wordについて `() -> word.length()` を追加します。",
-            "`pool.invokeAll(tasks)` はFutureのリストを入力と同じ順で返します。"
+            "①は `tasks.add(() -> word.length());` です。ここではまだ実行されず、仕事をリストに入れるだけです。",
+            "②は `for (Future<Integer> f : pool.invokeAll(tasks))` と書けます。返ってくる順番は `tasks` と同じです。"
           ],
-          "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int size = sc.nextInt(), n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n        try (ExecutorService pool = Executors.newFixedThreadPool(size)) {\n            List<Callable<Integer>> tasks = new ArrayList<>();\n            for (String w : words) tasks.add(w::length);\n            int total = 0;\n            for (Future<Integer> f : pool.invokeAll(tasks)) total += f.get();\n            System.out.println(total);\n        }\n    }\n}\n",
+          "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int size = sc.nextInt();\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            words.add(sc.next());\n        }\n\n        try (ExecutorService pool = Executors.newFixedThreadPool(size)) {\n            List<Callable<Integer>> tasks = new ArrayList<>();\n            for (String word : words) {\n                tasks.add(() -> word.length());\n            }\n\n            int total = 0;\n            for (Future<Integer> f : pool.invokeAll(tasks)) {\n                total += f.get();\n            }\n            System.out.println(total);\n        }\n    }\n}\n",
           "sourceChecks": [
-            {
-              "pattern": "\\bCallable\\s*<",
-              "minimum": 1,
-              "message": "戻り値のあるタスクは `Callable` です（`Runnable` は値を返せません）。"
-            },
             {
               "pattern": "\\.invokeAll\\s*\\(",
               "minimum": 1,
               "message": "まとめて投入して全部の完了を待つのは `invokeAll` です。"
-            },
-            {
-              "pattern": "Executors\\s*\\.\\s*newFixedThreadPool\\s*\\(",
-              "minimum": 1,
-              "message": "スレッド数を決めたプールは `Executors.newFixedThreadPool` で作ってください。"
-            },
-            {
-              "pattern": "\\btry\\s*\\(",
-              "minimum": 1,
-              "message": "プールは閉じないとプログラムが終わりません。try-with-resources で受けてください。"
             }
           ]
         },
         {
           "kind": "applied",
           "type": "runtime-lab",
-          "task": "【実行演習】`labs/concurrency/executor-exercise`で、集計jobをプールで実行するサービスを完成させます。\n\n`exercise/ReportService.java`はプールを作るだけで、実際には**呼び出し元のスレッドで順番に**実行しています。採点は4つを別に測ります。\n\n(1)4本のプールへ8件投入し、**同時に走った最大数**と所要時間を実測します（逐次なら同時1件・1200ms超）。結果は投入順のまま返してください。\n(2)4秒かかるjobを含む4件に600msの制限をかけ、間に合わなかった位置が`TIMEOUT`になり、遅いjobを待たずに戻ることを確かめます。打ち切りで起きた例外は失敗として扱いません。\n(3)`collect`では、jobが投げた`IllegalStateException(\"boom-42\")`が**原因を保って**呼び出し元まで届くことを確かめます。握りつぶすと失敗です。\n(4)`close`のあと、**別のJVM**が自力で終了できることを確かめます。プールのスレッドはdaemonではないので、終わらせないとJVMは終了できません。10秒待って残っていれば失敗です。\n\nクラス名とメソッドの形は採点の足場が呼ぶので変えず、中の作りを変えてください。",
+          "task": "【実行演習】`labs/concurrency/executor-exercise` の `exercise/ReportService.java` を直して、集計の仕事をスレッドプールで動かします。今のコードは、プールを作っているのに使わず、1件ずつ順番に実行しています。\n\n確かめることは4つです。上から順に直すと進めやすくなります。\n\n1. **同時に動く** … 4人のプールに8件渡すと、同時に何件も進む。結果は渡した順に並ぶ\n2. **時間で打ち切る** … 4秒かかる仕事に600ミリ秒の上限を付けると、その位置の結果が `TIMEOUT` になり、終わるのを待たずに戻る\n3. **失敗を伝える** … `collect` では、仕事が投げた例外が、元の原因を残したまま呼び出し元に届く\n4. **片付ける** … `close` のあと、プログラムがひとりでに終了する\n\n3は `getCause()`、4は `shutdown` が鍵です。クラス名とメソッドの形は変えないでください。\n\n提出すると、実際に動かして、同時に進んだ数や、かかった時間を測ります。",
           "runtimeLab": {
             "name": "executor lifecycle lab",
             "source": "labs/concurrency/executor-exercise",
@@ -259,7 +234,7 @@
         "34-o2",
         "34-o3"
       ],
-      "explanation": "## はじめて学ぶ人へ\n\n非同期処理は、待ち時間のある仕事をつなぎ、完了した結果から次へ進める考え方です。注文確認→在庫照会→配送手配という流れなら、`CompletableFuture` の各処理が工程になります。\n\n- `thenApply`: 結果を別の値へ変換\n- `thenCompose`: 結果を使う次の非同期処理へつなぐ\n- `exceptionally`: 失敗時の代替処理\n\nVirtual Threadは、通信待ちの多い仕事を大量に扱いやすい軽量スレッドです。窓口係が待っている客ごとに高価な専任席を占有しないイメージです。ただしCPU自体が増えるわけではなく、接続プールや外部APIの上限も消えません。待ち時間・失敗・キャンセルまで含めてパイプラインを設計します。\n\n## 非同期の依存関係を表す\n\n`CompletableFuture` は「値が後で得られる」ことと後続処理を表します。`thenApply` は値の変換、`thenCompose` はFutureを返す処理の直列化、`thenCombine` は独立処理の合流です。`join` は待機し、失敗を未検査例外で伝えます。どのExecutorで動くかを決めずにcommon poolへ重いブロッキングI/Oを大量投入しないようにします。\n\n## JDK 21のVirtual Threads\n\nVirtual ThreadはJVMが大量に扱える軽量スレッドです。同期的で読みやすいコードのまま、多数の待ち時間の長いI/Oタスクを扱えます。`Executors.newVirtualThreadPerTaskExecutor()` はタスクごとにVirtual Threadを作るため、従来のように少数スレッドを使い回すためのプールサイズ調整はしません。\n\n```svg 待ちに入った Virtual Thread はキャリアから外れるので、待っている間はスレッドを占有しない\n<svg viewBox=\"0 0 720 248\">\n  <text class=\"fig-t fig-title\" x=\"182\" y=\"22\" text-anchor=\"middle\">プラットフォームスレッド</text>\n  <text class=\"fig-t fig-title\" x=\"543\" y=\"22\" text-anchor=\"middle\">Virtual Threads</text>\n\n  <rect class=\"fig-box\" x=\"30\" y=\"40\" width=\"290\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"175\" y=\"57\" text-anchor=\"middle\">task ↔ OSスレッド（通信を待つ間も占有）</text>\n  <rect class=\"fig-box\" x=\"30\" y=\"82\" width=\"290\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"175\" y=\"99\" text-anchor=\"middle\">task ↔ OSスレッド（待ち）</text>\n  <rect class=\"fig-box\" x=\"30\" y=\"124\" width=\"290\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"175\" y=\"141\" text-anchor=\"middle\">task ↔ OSスレッド（待ち）</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"184\">OSスレッドは高価なので、待ちが多い処理では数を増やせない</text>\n\n  <rect class=\"fig-box-accent\" x=\"386\" y=\"40\" width=\"96\" height=\"26\" rx=\"13\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"434\" y=\"53\" text-anchor=\"middle\">vthread</text>\n  <rect class=\"fig-box-accent\" x=\"492\" y=\"40\" width=\"96\" height=\"26\" rx=\"13\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"540\" y=\"53\" text-anchor=\"middle\">vthread</text>\n  <rect class=\"fig-box-accent\" x=\"598\" y=\"40\" width=\"96\" height=\"26\" rx=\"13\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"646\" y=\"53\" text-anchor=\"middle\">vthread</text>\n  <rect class=\"fig-box-accent\" x=\"386\" y=\"74\" width=\"96\" height=\"26\" rx=\"13\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"434\" y=\"87\" text-anchor=\"middle\">vthread</text>\n  <rect class=\"fig-box-accent\" x=\"492\" y=\"74\" width=\"96\" height=\"26\" rx=\"13\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"540\" y=\"87\" text-anchor=\"middle\">vthread</text>\n  <rect class=\"fig-box-accent\" x=\"598\" y=\"74\" width=\"96\" height=\"26\" rx=\"13\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"646\" y=\"87\" text-anchor=\"middle\">vthread</text>\n\n  <line class=\"fig-line-accent\" x1=\"434\" y1=\"100\" x2=\"490\" y2=\"122\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line-accent\" x1=\"540\" y1=\"100\" x2=\"540\" y2=\"122\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line-accent\" x1=\"646\" y1=\"100\" x2=\"600\" y2=\"122\" marker-end=\"arrow-accent\"/>\n  <rect class=\"fig-box\" x=\"430\" y=\"126\" width=\"240\" height=\"42\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"550\" y=\"147\" text-anchor=\"middle\">キャリアスレッド（少数のOSスレッド）</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"380\" y=\"192\">待ちに入ると外れる（unmount）ので、キャリアを空けられる</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"234\">CPU 負荷はコア数が上限のまま。DB接続数や外部APIの同時実行数は Semaphore などで別に絞る</text>\n</svg>\n```\n\n待ちに入ったVirtual Threadは、ふつうはキャリアから外れます。ただし JDK 21〜23 では、`synchronized` の中で待つとキャリアに固定されたまま外れません（pinning。JDK 24 で解消されました）。\n\nVirtual Threadは処理自体を高速化する魔法ではありません。CPU負荷はコア数が上限で、DB接続数や外部APIの同時実行数はSemaphore等で別に制限します。ThreadLocalへ大きな値を置く設計にも注意します。\n\n## 結果をつなぐ3つの操作\n\n`thenApply` は1つの成功結果を別の値へ変換します。`thenCombine` は2つの成功結果がそろってから合成します。`exceptionally` はそれ以前の失敗を代替値へ変換します。登録した順に直ちに処理が終わるわけではなく、最後の `join()` で結果を待ちます。代替値で成功扱いにしてよい失敗かは業務ごとに決めます。",
+      "explanation": "## 「終わったら、次はこれ」をつなぐ\n\n`Future` は、`get` で待たないと先へ進めませんでした。**`CompletableFuture`** なら、「終わったら、その結果で次の処理をする」と先に決めておけます。\n\n```java\nCompletableFuture<Integer> f = CompletableFuture\n        .supplyAsync(() -> 10)          // 別のスレッドで計算を始める\n        .thenApply(x -> x + 1);         // 終わったら、結果に1を足す\n\nSystem.out.println(f.join());           // 最後の結果を受け取る → 11\n```\n\n`join()` は、`get()` と同じく結果を待って受け取ります。違うのは、検査例外を投げないことです。\n\n| 書き方 | すること |\n|---|---|\n| `supplyAsync(() -> 値)` | 別のスレッドで計算を始める |\n| `thenApply(x -> …)` | 結果を、別の値に変える |\n| `a.thenCombine(b, (x, y) -> …)` | 2つの結果がそろったら、合わせる |\n| `exceptionally(e -> 代わりの値)` | ここまでに失敗していたら、代わりの値にする |\n\n```java\nCompletableFuture<Integer> price = CompletableFuture.supplyAsync(() -> 300);\nCompletableFuture<Integer> fee = CompletableFuture.supplyAsync(() -> 50);\n\nint total = price.thenCombine(fee, (p, f) -> p + f)    // 2つがそろったら足す\n        .exceptionally(e -> -1)                        // どちらかが失敗したら -1\n        .join();\n```\n\n> ⚠️ 間違えやすい点 … 失敗を何でも代わりの値に変えると、壊れていることに気付けません。「代わりの値で続けてよい失敗か」を、毎回考えます。\n\n:::more ほかにもある、つなぎ方と注意\n- `thenCompose` は、次の処理も `CompletableFuture` を返すときに使います\n- 何も指定しないと、共用のスレッドで動きます。通信のように長く待つ処理をたくさん流すと、ほかの処理まで待たされます。その場合は、専用の `ExecutorService` を2番目の引数で渡します\n:::\n\n## Virtual Thread … 軽いスレッド\n\n通信やファイルの読み書きでは、ほとんどの時間が「返事を待っているだけ」です。ふつうのスレッドは、待っている間も1本を占めたままです。\n\nJava 21で入った **Virtual Thread** は、待っている間は席を空けてくれる軽いスレッドです。何万本作っても構いません。\n\n```svg 待ちに入った Virtual Thread はキャリアから外れるので、待っている間はスレッドを占有しない\n<svg viewBox=\"0 0 720 248\">\n  <text class=\"fig-t fig-title\" x=\"182\" y=\"22\" text-anchor=\"middle\">プラットフォームスレッド</text>\n  <text class=\"fig-t fig-title\" x=\"543\" y=\"22\" text-anchor=\"middle\">Virtual Threads</text>\n\n  <rect class=\"fig-box\" x=\"30\" y=\"40\" width=\"290\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"175\" y=\"57\" text-anchor=\"middle\">task ↔ OSスレッド（通信を待つ間も占有）</text>\n  <rect class=\"fig-box\" x=\"30\" y=\"82\" width=\"290\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"175\" y=\"99\" text-anchor=\"middle\">task ↔ OSスレッド（待ち）</text>\n  <rect class=\"fig-box\" x=\"30\" y=\"124\" width=\"290\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"175\" y=\"141\" text-anchor=\"middle\">task ↔ OSスレッド（待ち）</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"184\">OSスレッドは高価なので、待ちが多い処理では数を増やせない</text>\n\n  <rect class=\"fig-box-accent\" x=\"386\" y=\"40\" width=\"96\" height=\"26\" rx=\"13\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"434\" y=\"53\" text-anchor=\"middle\">vthread</text>\n  <rect class=\"fig-box-accent\" x=\"492\" y=\"40\" width=\"96\" height=\"26\" rx=\"13\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"540\" y=\"53\" text-anchor=\"middle\">vthread</text>\n  <rect class=\"fig-box-accent\" x=\"598\" y=\"40\" width=\"96\" height=\"26\" rx=\"13\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"646\" y=\"53\" text-anchor=\"middle\">vthread</text>\n  <rect class=\"fig-box-accent\" x=\"386\" y=\"74\" width=\"96\" height=\"26\" rx=\"13\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"434\" y=\"87\" text-anchor=\"middle\">vthread</text>\n  <rect class=\"fig-box-accent\" x=\"492\" y=\"74\" width=\"96\" height=\"26\" rx=\"13\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"540\" y=\"87\" text-anchor=\"middle\">vthread</text>\n  <rect class=\"fig-box-accent\" x=\"598\" y=\"74\" width=\"96\" height=\"26\" rx=\"13\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"646\" y=\"87\" text-anchor=\"middle\">vthread</text>\n\n  <line class=\"fig-line-accent\" x1=\"434\" y1=\"100\" x2=\"490\" y2=\"122\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line-accent\" x1=\"540\" y1=\"100\" x2=\"540\" y2=\"122\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line-accent\" x1=\"646\" y1=\"100\" x2=\"600\" y2=\"122\" marker-end=\"arrow-accent\"/>\n  <rect class=\"fig-box\" x=\"430\" y=\"126\" width=\"240\" height=\"42\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"550\" y=\"147\" text-anchor=\"middle\">キャリアスレッド（少数のOSスレッド）</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"380\" y=\"192\">待ちに入ると外れる（unmount）ので、キャリアを空けられる</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"234\">CPU 負荷はコア数が上限のまま。DB接続数や外部APIの同時実行数は Semaphore などで別に絞る</text>\n</svg>\n```\n\n使い方は、プールの作り方が変わるだけです。仕事1つにつき1本作るので、人数は指定しません。\n\n```java\ntry (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {\n    Future<String> f = executor.submit(() -> \"こんにちは\");\n    System.out.println(f.get());\n}\n```\n\nいま動いているのがVirtual Threadかどうかは、`Thread.currentThread().isVirtual()` で分かります。\n\n> ⚠️ 間違えやすい点 … 計算が速くなるわけではありません。効くのは「待つ時間が多い仕事」です。また、DBの接続数のように相手側に上限があるものは、別に数を制限します。\n\n:::more 席を空けられない場合（pinning）\nJDK 21〜23では、`synchronized` の中で待つと、席を空けられません（pinning）。JDK 24で解消されました。\n:::",
       "samples": [
         {
           "caption": "Virtual Threadでタスクを実行",
@@ -271,8 +246,8 @@
           "expected": "450\n-1"
         }
       ],
-      "task": "個数nとn個の整数を読みます。各値について `supplyAsync(() -> value * 2)`、続けて `thenApply(x -> x + 1)` のCompletableFutureを作り、投入順にjoinして結果を1行ずつ表示してください。",
-      "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] values = new int[n];\n        for (int i = 0; i < n; i++) values[i] = sc.nextInt();\n        // TODO\n    }\n}\n",
+      "task": "`n` 個の整数を、それぞれ「2倍にする → 1を足す」の順で計算します。\n\n1. 値ごとに、`supplyAsync` で2倍を計算し、`thenApply` で1を足すつながりを作って `futures` に入れる\n2. `futures` を順に `join` して、1行ずつ出力する\n\n入力は、個数 `n`、続けて整数が `n` 個です（マイナスも来ます）。`3 1 2 3` なら、出力はこうです。\n\n```\n3\n5\n7\n```",
+      "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] values = new int[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextInt();\n        }\n\n        List<CompletableFuture<Integer>> futures = new ArrayList<>();\n        // ① 「2倍にする → 1を足す」を作って futures に入れる\n\n        // ② 順に受け取って出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "3件",
@@ -298,11 +273,11 @@
         }
       ],
       "hints": [
-        "`List<CompletableFuture<Integer>>` を用意します。",
-        "`CompletableFuture.supplyAsync(() -> value * 2).thenApply(x -> x + 1)` を追加します。",
-        "リストを投入順に回し、joinした値を表示します。"
+        "作るのは `CompletableFuture.supplyAsync(() -> value * 2).thenApply(x -> x + 1)` です。",
+        "`futures.add( … );` で、作ったものをリストに入れます。",
+        "②は `for (CompletableFuture<Integer> f : futures)` で回し、`f.join()` を出力します。"
       ],
-      "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] values = new int[n];\n        for (int i = 0; i < n; i++) values[i] = sc.nextInt();\n        List<CompletableFuture<Integer>> fs = new ArrayList<>();\n        for (int value : values) fs.add(CompletableFuture.supplyAsync(() -> value * 2).thenApply(x -> x + 1));\n        for (var f : fs) System.out.println(f.join());\n    }\n}\n",
+      "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] values = new int[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextInt();\n        }\n\n        List<CompletableFuture<Integer>> futures = new ArrayList<>();\n        for (int value : values) {\n            futures.add(CompletableFuture.supplyAsync(() -> value * 2)\n                    .thenApply(x -> x + 1));\n        }\n\n        for (CompletableFuture<Integer> f : futures) {\n            System.out.println(f.join());\n        }\n    }\n}\n",
       "sourceChecks": [
         {
           "pattern": "supplyAsync\\s*\\(",
@@ -318,8 +293,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "単語数nとn個の単語を読み、`Executors.newVirtualThreadPerTaskExecutor()` へ各単語を大文字化するCallableをsubmitします。各Futureから投入順に結果を取り、`大文字:true`（現在のThreadがVirtual Threadか）を表示してください。",
-          "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n        // TODO\n    }\n}\n",
+          "task": "単語を大文字にする仕事を、Virtual Threadで動かします。\n\n1. 単語ごとに、`大文字にした単語:Virtual Threadかどうか` の文字列を返す仕事を `executor` に渡し、`futures` に入れる\n2. 順に受け取って出力する（ひな形にあります）\n\n大文字にするには `toUpperCase(Locale.ROOT)`、Virtual Threadかどうかは `Thread.currentThread().isVirtual()` を使います。\n\n入力は、単語の数 `n`、続けて単語が `n` 個です。`2 java jvm` なら、出力はこうです。\n\n```\nJAVA:true\nJVM:true\n```",
+          "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            words.add(sc.next());\n        }\n\n        List<Future<String>> futures = new ArrayList<>();\n        // TODO Virtual Thread の ExecutorService を try ( … ) で開き、仕事を渡して futures に入れる\n\n        for (Future<String> f : futures) {\n            System.out.println(f.get());\n        }\n    }\n}\n",
           "visibleCases": [
             {
               "label": "2語",
@@ -345,10 +320,10 @@
             }
           ],
           "hints": [
-            "ExecutorServiceをtry-with-resourcesで開きます。",
-            "Callable内で `word.toUpperCase(Locale.ROOT) + \":\" + Thread.currentThread().isVirtual()` を返します。"
+            "`try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) { … }` の中で、`words` を `for` で回します。",
+            "`futures.add(executor.submit(() -> word.toUpperCase(Locale.ROOT) + \":\" + Thread.currentThread().isVirtual()));` です。"
           ],
-          "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {\n            List<Future<String>> fs = new ArrayList<>();\n            for (String word : words) fs.add(executor.submit(() -> word.toUpperCase(Locale.ROOT) + \":\" + Thread.currentThread().isVirtual()));\n            for (Future<String> f : fs) System.out.println(f.get());\n        }\n    }\n}\n",
+          "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            words.add(sc.next());\n        }\n\n        List<Future<String>> futures = new ArrayList<>();\n        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {\n            for (String word : words) {\n                futures.add(executor.submit(() -> word.toUpperCase(Locale.ROOT)\n                        + \":\" + Thread.currentThread().isVirtual()));\n            }\n        }\n\n        for (Future<String> f : futures) {\n            System.out.println(f.get());\n        }\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "newVirtualThreadPerTaskExecutor\\s*\\(",
@@ -421,15 +396,15 @@
       "objectiveIds": [
         "34-o4"
       ],
-      "explanation": "## はじめて学ぶ人へ\n\nI/Oは、プログラムの外とデータを出し入れする境界です。byteは荷物の小箱、charは人が読む文字と考えると区別しやすくなります。同じ「こんにちは」でも、UTF-8などの文字コードによって小箱への詰め方が決まります。\n\n```text\n文字列 ──UTF-8でencode──> byte列 ──decode──> 文字列\n```\n\nNIOのBufferは、書き込み位置と読み取り位置を持つ作業台です。書いたあと `flip()` で読み取りモードへ切り替えます。ファイル、ソケット、HTTP通信はいずれも相手を待って止まる可能性があるため、タイムアウト、部分的な読み書き、切断、そしてcloseを通常のケースとして扱います。\n\n## バイトと文字を区別する\n\nInputStream/OutputStreamはバイト、Reader/Writerは文字を扱います。文字とバイトを変換するときはUTF-8などのcharsetを明示します。`Files` と `Path` はファイル操作の中心APIで、小さなファイルはreadString/readAllLines、大きなファイルはストリームで逐次処理します。入力サイズを信用して全件をメモリへ載せないことも実務設計です。\n\nNIOのBufferはposition・limit・capacityを持ちます。書込み後の `flip()` はlimitを現在位置へ、positionを0へ変え、読取りモードにします。\n\nソケット通信では接続、読取、書込の各タイムアウト、部分読書き、切断、プロトコル境界を扱います。ブロッキングI/Oは待ちますが、Virtual Threadと組み合わせれば読みやすい同期コードで多数接続を扱えます。Closeableな資源はtry-with-resourcesで必ず閉じます。",
+      "explanation": "## プログラムの外とのやり取りは、すべて「バイト」\n\nファイルや通信でやり取りされるのは、文字ではなく **バイト**（0〜255の数）の並びです。文字との間は、**文字コード** の決まりで変換します。\n\n```text\n文字列 ──UTF-8でバイトに変える──> バイトの列 ──UTF-8で読み直す──> 文字列\n```\n\n書いたときと違う文字コードで読むと、文字化けします。そのため、いつも `StandardCharsets.UTF_8` と **はっきり書きます**。\n\n同じ1文字でも、バイト数は違います。UTF-8では、`a` は1バイト、`猫` は3バイトです。\n\n```java\n\"猫\".length();                                    // 1（文字の数）\n\"猫\".getBytes(StandardCharsets.UTF_8).length;     // 3（バイトの数）\n```\n\n### ファイルに書いて、読む\n\n```java\nPath path = Path.of(\"data.txt\");                              // ファイルの場所\nFiles.write(path, lines, StandardCharsets.UTF_8);             // List<String> を1行ずつ書く\nList<String> read = Files.readAllLines(path, StandardCharsets.UTF_8);\n```\n\n`readAllLines` は全部をメモリに載せるので、大きなファイルには向きません。\n\n## ByteBuffer … 書いてから読む作業台\n\n速さが大事な場面では、バイトを **`ByteBuffer`** にまとめて出し入れします。中に「いまの位置」があり、書いても読んでも進みます。\n\n```java\nByteBuffer buffer = ByteBuffer.allocate(2 * Integer.BYTES);   // int 2個ぶん（8バイト）\nbuffer.putInt(10);        // 書くと、位置が進む\nbuffer.putInt(20);\n\nbuffer.flip();            // 位置を先頭に戻し、「読むほう」に切り替える\n\nwhile (buffer.hasRemaining()) {              // まだ残っていれば\n    System.out.println(buffer.getInt());     // 読むと、位置が進む\n}\n```\n\n> ⚠️ 間違えやすい点 … `flip()` を忘れると、書き終わった位置から読もうとするので、正しく読めません。\n\n:::more 通信で起きる「待ち」と「途中まで」\nファイルや通信は、相手の都合で待たされます。待っている間に処理が止まることを **ブロッキング** と呼びます。\n\n通信では、一度に全部が届くとは限らず、途中で切れることもあります。待つ時間の上限（タイムアウト）を付け、使い終わったら `try-with-resources` で必ず閉じます。待ちの多い処理は、Virtual Threadと相性がよいです。\n:::",
       "samples": [
         {
           "caption": "UTF-8でファイルを往復する（文字数とバイト数は違う）",
           "code": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Path p = Path.of(\"sample.txt\");\n        Files.writeString(p, \"こんにちは\", StandardCharsets.UTF_8);\n        String text = Files.readString(p, StandardCharsets.UTF_8);\n        System.out.println(text + \" / \" + text.length() + \"文字 / \" + Files.size(p) + \"バイト\");\n    }\n}"
         }
       ],
-      "task": "行数nとn個の文字列を読み、`data.txt`へUTF-8で1行ずつ書いてください。その後 `Files.readAllLines` で読み、1始まりの `番号:内容` を表示します。",
-      "starterCode": "import java.util.*;\nimport java.nio.charset.*;\nimport java.nio.file.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> lines = new ArrayList<>();\n        for (int i = 0; i < n; i++) lines.add(sc.next());\n        // TODO\n    }\n}\n",
+      "task": "文字列をファイルに書いて、読み直します。\n\n1. `lines` を `data.txt` に、UTF-8で書く\n2. 同じファイルをUTF-8で読み直し、`番号:内容` の形で1行ずつ出力する（番号は1から）\n\n入力は、個数 `n`、続けて文字列が `n` 個です（日本語も来ます）。`2 猫 Java` なら、出力はこうです。\n\n```\n1:猫\n2:Java\n```",
+      "starterCode": "import java.nio.charset.*;\nimport java.nio.file.*;\nimport java.util.*;\n\npublic class Main {\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> lines = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            lines.add(sc.next());\n        }\n\n        Path path = Path.of(\"data.txt\");\n\n        // ① lines をファイルに書く\n\n        // ② 読み直して、番号を付けて出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "3行",
@@ -455,16 +430,16 @@
         }
       ],
       "hints": [
-        "`Path path = Path.of(\"data.txt\")` を作ります。",
-        "`Files.write(path, lines, StandardCharsets.UTF_8)` で書けます。",
-        "readAllLinesの結果を添字で回し、`i + 1` を表示します。"
+        "①は `Files.write(path, lines, StandardCharsets.UTF_8);` です。",
+        "②は `List<String> read = Files.readAllLines(path, StandardCharsets.UTF_8);` で読みます。",
+        "番号は `i + 1` です。`(i + 1) + \":\" + read.get(i)` と、かっこを付けて足します。"
       ],
-      "solution": "import java.util.*;\nimport java.nio.charset.*;\nimport java.nio.file.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> lines = new ArrayList<>();\n        for (int i = 0; i < n; i++) lines.add(sc.next());\n        Path path = Path.of(\"data.txt\");\n        Files.write(path, lines, StandardCharsets.UTF_8);\n        List<String> read = Files.readAllLines(path, StandardCharsets.UTF_8);\n        for (int i = 0; i < read.size(); i++) System.out.println((i + 1) + \":\" + read.get(i));\n    }\n}\n",
+      "solution": "import java.nio.charset.*;\nimport java.nio.file.*;\nimport java.util.*;\n\npublic class Main {\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> lines = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            lines.add(sc.next());\n        }\n\n        Path path = Path.of(\"data.txt\");\n        Files.write(path, lines, StandardCharsets.UTF_8);\n\n        List<String> read = Files.readAllLines(path, StandardCharsets.UTF_8);\n        for (int i = 0; i < read.size(); i++) {\n            System.out.println((i + 1) + \":\" + read.get(i));\n        }\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "整数数nとn個のintを読み、`ByteBuffer.allocate(n * Integer.BYTES)` へputIntしてください。flip後、hasRemainingの間getIntして合計を表示します。",
-          "starterCode": "import java.util.*;\nimport java.nio.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        ByteBuffer buffer = ByteBuffer.allocate(n * Integer.BYTES);\n        // TODO\n    }\n}\n",
+          "task": "`n` 個の整数を `ByteBuffer` に書いてから読み直し、合計を求めます。\n\n1. 整数を1つずつ読み、`buffer` に書く\n2. 読むほうに切り替えて、残っている間、1つずつ取り出して `sum` に足す\n\n入力は、個数 `n`（`0` 以上）、続けて整数が `n` 個です（マイナスも来ます）。`3 10 20 -5` なら `25` です。",
+          "starterCode": "import java.nio.*;\nimport java.util.*;\n\npublic class Main {\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        ByteBuffer buffer = ByteBuffer.allocate(n * Integer.BYTES);\n\n        // ① n 個の整数を buffer に書く\n\n        long sum = 0;\n        // ② 読むほうに切り替えて、sum に足していく\n\n        System.out.println(sum);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "3整数",
@@ -493,13 +468,8 @@
             "入力ごとに `buffer.putInt(sc.nextInt())` します。",
             "書込み完了後に `buffer.flip()` してから読みます。"
           ],
-          "solution": "import java.util.*;\nimport java.nio.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        ByteBuffer buffer = ByteBuffer.allocate(n * Integer.BYTES);\n        for (int i = 0; i < n; i++) buffer.putInt(sc.nextInt());\n        buffer.flip();\n        long sum = 0;\n        while (buffer.hasRemaining()) sum += buffer.getInt();\n        System.out.println(sum);\n    }\n}\n",
+          "solution": "import java.nio.*;\nimport java.util.*;\n\npublic class Main {\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        ByteBuffer buffer = ByteBuffer.allocate(n * Integer.BYTES);\n\n        for (int i = 0; i < n; i++) {\n            buffer.putInt(sc.nextInt());\n        }\n\n        long sum = 0;\n        buffer.flip();\n        while (buffer.hasRemaining()) {\n            sum += buffer.getInt();\n        }\n\n        System.out.println(sum);\n    }\n}\n",
           "sourceChecks": [
-            {
-              "pattern": "ByteBuffer\\s*\\.\\s*allocate\\s*\\(",
-              "minimum": 1,
-              "message": "`ByteBuffer.allocate(n * Integer.BYTES)` で確保してください。"
-            },
             {
               "pattern": "\\.flip\\s*\\(",
               "minimum": 1,
@@ -588,8 +558,8 @@
           "expected": "30\n10\n20"
         }
       ],
-      "task": "【基本】プールの本数poolSize（1以上）と個数nを読み、続けてn個の整数を読みます。固定スレッドプールへ「値が正ならその2倍、そうでなければ0を返す」`Callable` を1件ずつ投入し、`Future` を**投入した順に** `get` して結果を1行ずつ表示してください。`ExecutorService` は try-with-resources で閉じます。最後に結果の合計を `total=合計` の形で表示します。",
-      "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int poolSize = sc.nextInt(), n = sc.nextInt();\n        long total = 0;\n        try (ExecutorService pool = Executors.newFixedThreadPool(poolSize)) {\n            List<Future<Integer>> futures = new ArrayList<>();\n            for (int i = 0; i < n; i++) {\n                int value = sc.nextInt();\n                /* TODO submit */\n            }\n            /* TODO 投入順に get して表示・合計 */\n        }\n        System.out.println(\"total=\" + total);\n    }\n}\n",
+      "task": "【基本】正の数は2倍に、それ以外は `0` にする計算を、スレッドプールで行います。\n\n1. 値ごとに、計算の仕事を `pool` に渡して `futures` に入れる\n2. 順に受け取り、1行ずつ出力して、`total` にも足す\n\n合計の出力は、ひな形にあります。\n\n入力は、働き手の数（`1` 以上）、個数 `n`、続けて整数が `n` 個です。`2 4 3 -1 5 0` なら、出力はこうです。\n\n```\n6\n0\n10\n0\ntotal=16\n```",
+      "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int poolSize = sc.nextInt();\n        int n = sc.nextInt();\n        long total = 0;\n        try (ExecutorService pool = Executors.newFixedThreadPool(poolSize)) {\n            List<Future<Integer>> futures = new ArrayList<>();\n            for (int i = 0; i < n; i++) {\n                int value = sc.nextInt();\n                // ① 計算の仕事を渡して futures に入れる\n            }\n            // ② 順に受け取って出力し、total に足す\n        }\n        System.out.println(\"total=\" + total);\n    }\n}\n",
       "visibleCases": [
         {
           "label": "正の値だけ2倍",
@@ -625,11 +595,11 @@
         }
       ],
       "hints": [
-        "`pool.submit(() -> value>0?value*2:0)` の戻り値 `Future<Integer>` をリストへ貯めます。",
+        "①は `futures.add(pool.submit(() -> value > 0 ? value * 2 : 0));` です。",
         "終わる順番はプールの都合で変わります。リストへ入れた順に `get` すれば、表示は投入順になります。",
-        "try-with-resources で閉じた `ExecutorService` は、全タスクの終了を待ってから抜けます。`shutdown` を書き忘れて止まらないことを防げます。"
+        "②は `int result = f.get();` と受け取ってから、`total` に足して出力します。`get` を2回書く必要はありません。"
       ],
-      "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int poolSize = sc.nextInt(), n = sc.nextInt();\n        long total = 0;\n        try (ExecutorService pool = Executors.newFixedThreadPool(poolSize)) {\n            List<Future<Integer>> futures = new ArrayList<>();\n            for (int i = 0; i < n; i++) {\n                int value = sc.nextInt();\n                futures.add(pool.submit(() -> value > 0 ? value * 2 : 0));\n            }\n            for (Future<Integer> f : futures) {\n                int result = f.get();\n                total += result;\n                System.out.println(result);\n            }\n        }\n        System.out.println(\"total=\" + total);\n    }\n}\n",
+      "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int poolSize = sc.nextInt();\n        int n = sc.nextInt();\n        long total = 0;\n        try (ExecutorService pool = Executors.newFixedThreadPool(poolSize)) {\n            List<Future<Integer>> futures = new ArrayList<>();\n            for (int i = 0; i < n; i++) {\n                int value = sc.nextInt();\n                futures.add(pool.submit(() -> value > 0 ? value * 2 : 0));\n            }\n            for (Future<Integer> f : futures) {\n                int result = f.get();\n                total += result;\n                System.out.println(result);\n            }\n        }\n        System.out.println(\"total=\" + total);\n    }\n}\n",
       "sourceChecks": [
         {
           "pattern": "\\.submit\\s*\\(",
@@ -648,8 +618,8 @@
             "34-o2"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】n組の整数を読み、組ごとに**独立した2つの非同期処理を合流**させます。各組 `a b` について次の2つを `supplyAsync` で作ってください。\n\n- `a*2` を返すもの\n- `b` が0なら例外を投げ、そうでなければ `100/b` を返すもの\n\nこの2つを `thenCombine` で足し合わせ、さらに `exceptionally` で「失敗したら `-1` にする」代替値をつなぎます。投入した順に `join` して `value=結果` と1行ずつ表示し、最後に結果の合計を `sum=合計` の形で表示してください。",
-          "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<CompletableFuture<Integer>> futures = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            int a = sc.nextInt(), b = sc.nextInt();\n            /* TODO 2つのsupplyAsyncを thenCombine で合流し、exceptionally で代替値 */\n        }\n        long sum = 0;\n        /* TODO 投入順に join して表示・合計 */ System.out.println(\"sum=\" + sum);\n    }\n}\n",
+          "task": "【組み合わせ】`a` と `b` の組ごとに、2つの計算を同時に行い、結果を合わせます。計算の2つは、ひな形の `left`（`a * 2`）と `right`（`100 / b`。`b` が `0` なら例外）です。\n\n1. `left` と `right` の結果がそろったら足し、どちらかが失敗していたら `-1` にするつながりを作って `futures` に入れる\n2. 順に `join` して `value=結果` と出力し、`sum` にも足す\n\n入力は、組の数 `n`、続けて `a b` が `n` 組です。`2 5 0 1 1` なら、出力はこうです。\n\n```\nvalue=-1\nvalue=102\nsum=101\n```",
+          "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    static int divide(int b) {\n        if (b == 0) {\n            throw new IllegalArgumentException();\n        }\n        return 100 / b;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<CompletableFuture<Integer>> futures = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            int a = sc.nextInt();\n            int b = sc.nextInt();\n            CompletableFuture<Integer> left = CompletableFuture.supplyAsync(() -> a * 2);\n            CompletableFuture<Integer> right = CompletableFuture.supplyAsync(() -> divide(b));\n\n            // ① 2つを足し、失敗なら -1 にするつながりを作って futures に入れる\n        }\n\n        long sum = 0;\n        // ② 順に受け取って出力し、sum に足す\n        System.out.println(\"sum=\" + sum);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "2組を合流",
@@ -690,17 +660,12 @@
             }
           ],
           "hints": [
-            "`thenCombine` は独立した2つのFutureが**どちらも**終わってから合流します。前の結果を次へ渡す `thenApply` とは役割が違います。",
-            "`exceptionally` は前段のどこかで例外が出たときだけ呼ばれ、代わりの値を返します。これを付けずに `join` すると、失敗が未検査例外で飛んできて止まります。",
-            "0除算は `supplyAsync` の中で起きます。非同期処理の中の例外はその場では飛ばず、`join` か `exceptionally` まで運ばれます。"
+            "①は `left.thenCombine(right, (x, y) -> x + y)` に `.exceptionally(e -> -1)` をつなげます。",
+            "`exceptionally` は、`left` か `right` で例外が起きていたときだけ使われます。付けないと、`join` のところで例外が飛びます。",
+            "②は `int result = f.join();` と受け取ります。"
           ],
-          "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<CompletableFuture<Integer>> futures = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            int a = sc.nextInt(), b = sc.nextInt();\n            CompletableFuture<Integer> left = CompletableFuture.supplyAsync(() -> a * 2), right = CompletableFuture.supplyAsync(() -> {\n                if (b == 0) throw new IllegalArgumentException();\n                return 100 / b;\n            });\n            futures.add(left.thenCombine(right, Integer::sum).exceptionally(e -> - 1));\n        }\n        long sum = 0;\n        for (CompletableFuture<Integer> f : futures) {\n            int result = f.join();\n            sum += result;\n            System.out.println(\"value=\" + result);\n        }\n        System.out.println(\"sum=\" + sum);\n    }\n}\n",
+          "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    static int divide(int b) {\n        if (b == 0) {\n            throw new IllegalArgumentException();\n        }\n        return 100 / b;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<CompletableFuture<Integer>> futures = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            int a = sc.nextInt();\n            int b = sc.nextInt();\n            CompletableFuture<Integer> left = CompletableFuture.supplyAsync(() -> a * 2);\n            CompletableFuture<Integer> right = CompletableFuture.supplyAsync(() -> divide(b));\n\n            futures.add(left.thenCombine(right, Integer::sum)\n                    .exceptionally(e -> -1));\n        }\n\n        long sum = 0;\n        for (CompletableFuture<Integer> f : futures) {\n            int result = f.join();\n            sum += result;\n            System.out.println(\"value=\" + result);\n        }\n        System.out.println(\"sum=\" + sum);\n    }\n}\n",
           "sourceChecks": [
-            {
-              "pattern": "supplyAsync\\s*\\(",
-              "minimum": 2,
-              "message": "2つは独立しているので、それぞれ `supplyAsync` で作ってください。"
-            },
             {
               "pattern": "thenCombine\\s*\\(",
               "minimum": 1,
@@ -715,8 +680,8 @@
         },
         {
           "kind": "applied",
-          "task": "【実践】1行に、件数 `n`（`0` 以上）、続けて `n` 個の単語（空白を含まない語。日本語も来ます）が入力されます。`Executors.newVirtualThreadPerTaskExecutor()` へ、単語ごとに `単語:文字数:UTF-8のバイト数` という文字列を作るタスクを投入し、投入順に結果を集めてください。\n\n集めた行を `words.txt` へUTF-8で書き出し、`Files.readAllLines` で読み直して、1始まりの番号を付けて `番号:内容` と表示します。最後に `chars=文字数の合計 bytes=バイト数の合計` と表示してください。",
-          "starterCode": "import java.nio.charset.*;\nimport java.nio.file.*;\nimport java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n        List<String> lines = new ArrayList<>();\n        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {\n            /* TODO 投入して投入順に集める */\n        }\n        Path path = Path.of(\"words.txt\");\n        /* TODO 書き出して読み直す */ /* TODO 番号付きの表示と合計 */\n    }\n}\n",
+          "task": "【実践】単語ごとに、文字数とバイト数を調べる仕事をVirtual Threadで動かし、結果をファイルに書いて読み直します。\n\n1. 単語ごとに `describe(word)` を呼ぶ仕事を渡し、結果を順に `lines` に入れる\n2. `lines` を `path` にUTF-8で書き、読み直して `番号:内容` の形で出力する（番号は1から）\n\n合計の行は、ひな形が出力します。\n\n入力は、件数 `n`（`0` 以上）、続けて単語が `n` 個です（日本語も来ます）。`2 java 猫` なら、出力はこうです。\n\n```\n1:java:4:4\n2:猫:1:3\nchars=5 bytes=7\n```",
+          "starterCode": "import java.nio.charset.*;\nimport java.nio.file.*;\nimport java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    static int bytes(String word) {\n        return word.getBytes(StandardCharsets.UTF_8).length;\n    }\n\n    static String describe(String word) {\n        return word + \":\" + word.length() + \":\" + bytes(word);\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            words.add(sc.next());\n        }\n\n        List<String> lines = new ArrayList<>();\n        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {\n            List<Future<String>> futures = new ArrayList<>();\n            // ① 仕事を渡し、結果を順に lines に入れる\n\n        }\n\n        Path path = Path.of(\"words.txt\");\n        // ② lines を書いて読み直し、番号を付けて出力する\n\n        int chars = 0;\n        int bytes = 0;\n        for (String word : words) {\n            chars += word.length();\n            bytes += bytes(word);\n        }\n        System.out.println(\"chars=\" + chars + \" bytes=\" + bytes);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "ASCIIと多バイト",
@@ -752,20 +717,15 @@
             }
           ],
           "hints": [
-            "バイト数は `word.getBytes(StandardCharsets.UTF_8).length` です。`word.length()` は文字数（UTF-16の単位数）で、同じとは限りません。",
-            "書き出しは `Files.write(path, lines, StandardCharsets.UTF_8)`、読み直しは `Files.readAllLines(path, StandardCharsets.UTF_8)` です。文字コードは必ず明示します。",
-            "Virtual Threadは1タスクに1本作って構いません。それでも `Future` を投入順に `get` すれば、結果の並びは入力順のままです。"
+            "①は、34-1で書いた形と同じです。`futures.add(pool.submit(() -> describe(word)));` で渡します。",
+            "続けて `for (Future<String> f : futures) { lines.add(f.get()); }` で受け取ります。",
+            "②は、34-3で書いたファイルの読み書きと同じです。`Files.write` で書き、`Files.readAllLines` で読みます。"
           ],
-          "solution": "import java.nio.charset.*;\nimport java.nio.file.*;\nimport java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n        List<String> lines = new ArrayList<>();\n        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {\n            List<Future<String>> futures = new ArrayList<>();\n            for (String word : words) futures.add(pool.submit(() -> word + \":\" + word.length() + \":\" + word.getBytes(StandardCharsets.UTF_8).length));\n            for (Future<String> f : futures) lines.add(f.get());\n        }\n        Path path = Path.of(\"words.txt\");\n        Files.write(path, lines, StandardCharsets.UTF_8);\n        List<String> read = Files.readAllLines(path, StandardCharsets.UTF_8);\n        for (int i = 0; i < read.size(); i++) System.out.println((i + 1) + \":\" + read.get(i));\n        int chars = 0, bytes = 0;\n        for (String word : words) {\n            chars += word.length();\n            bytes += word.getBytes(StandardCharsets.UTF_8).length;\n        }\n        System.out.println(\"chars=\" + chars + \" bytes=\" + bytes);\n    }\n}\n",
+          "solution": "import java.nio.charset.*;\nimport java.nio.file.*;\nimport java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    static int bytes(String word) {\n        return word.getBytes(StandardCharsets.UTF_8).length;\n    }\n\n    static String describe(String word) {\n        return word + \":\" + word.length() + \":\" + bytes(word);\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            words.add(sc.next());\n        }\n\n        List<String> lines = new ArrayList<>();\n        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {\n            List<Future<String>> futures = new ArrayList<>();\n            for (String word : words) {\n                futures.add(pool.submit(() -> describe(word)));\n            }\n            for (Future<String> f : futures) {\n                lines.add(f.get());\n            }\n        }\n\n        Path path = Path.of(\"words.txt\");\n        Files.write(path, lines, StandardCharsets.UTF_8);\n        List<String> read = Files.readAllLines(path, StandardCharsets.UTF_8);\n        for (int i = 0; i < read.size(); i++) {\n            System.out.println((i + 1) + \":\" + read.get(i));\n        }\n\n        int chars = 0;\n        int bytes = 0;\n        for (String word : words) {\n            chars += word.length();\n            bytes += bytes(word);\n        }\n        System.out.println(\"chars=\" + chars + \" bytes=\" + bytes);\n    }\n}\n",
           "sourceChecks": [
             {
-              "pattern": "newVirtualThreadPerTaskExecutor\\s*\\(",
-              "minimum": 1,
-              "message": "Virtual Threadを1タスク1本で使ってください。"
-            },
-            {
               "pattern": "StandardCharsets\\s*\\.\\s*UTF_8",
-              "minimum": 1,
+              "minimum": 2,
               "message": "外部と受け渡すファイルなので、文字コードは `StandardCharsets.UTF_8` と明示してください（`Files` の既定もUTF-8ですが、読む人に意図が伝わります）。"
             },
             {

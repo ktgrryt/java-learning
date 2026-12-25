@@ -29,7 +29,7 @@
         "32-o1",
         "32-o4"
       ],
-      "explanation": "## はじめて学ぶ人へ\n\n複数スレッドが同じ値を扱うときは、2人の店員が同じ売上表を同時に更新する場面を想像してください。`count++` は1動作に見えても、実際は「読む→1足す→書く」の3段階です。\n\n```svg `count++` は「読む → 1足す → 書く」の3段階。割り込まれると1回ぶん消える\n<svg viewBox=\"0 0 720 292\">\n  <text class=\"fig-t fig-title\" x=\"150\" y=\"26\" text-anchor=\"middle\">スレッドA</text>\n  <text class=\"fig-t fig-title\" x=\"360\" y=\"26\" text-anchor=\"middle\">count（共有）</text>\n  <text class=\"fig-t fig-title\" x=\"570\" y=\"26\" text-anchor=\"middle\">スレッドB</text>\n\n  <rect class=\"fig-box\" x=\"30\" y=\"44\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"150\" y=\"62\" text-anchor=\"middle\">count を読む</text>\n  <rect class=\"fig-box\" x=\"300\" y=\"44\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"360\" y=\"62\" text-anchor=\"middle\">0</text>\n  <line class=\"fig-line\" x1=\"296\" y1=\"62\" x2=\"274\" y2=\"62\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box\" x=\"450\" y=\"88\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"570\" y=\"106\" text-anchor=\"middle\">count を読む</text>\n  <rect class=\"fig-box\" x=\"300\" y=\"88\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"360\" y=\"106\" text-anchor=\"middle\">0</text>\n  <line class=\"fig-line\" x1=\"424\" y1=\"106\" x2=\"446\" y2=\"106\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box\" x=\"30\" y=\"132\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"150\" y=\"150\" text-anchor=\"middle\">0 + 1 = 1 を書く</text>\n  <rect class=\"fig-box\" x=\"300\" y=\"132\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"360\" y=\"150\" text-anchor=\"middle\">1</text>\n  <line class=\"fig-line\" x1=\"274\" y1=\"150\" x2=\"296\" y2=\"150\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box\" x=\"450\" y=\"176\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"570\" y=\"194\" text-anchor=\"middle\">0 + 1 = 1 を書く</text>\n  <rect class=\"fig-box-ng\" x=\"300\" y=\"176\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-ng\" x=\"360\" y=\"194\" text-anchor=\"middle\">1</text>\n  <line class=\"fig-line-ng\" x1=\"446\" y1=\"194\" x2=\"424\" y2=\"194\" marker-end=\"arrow-ng\"/>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"62\">①</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"106\">②</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"150\">③</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"194\">④</text>\n\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"360\" y=\"242\" text-anchor=\"middle\">2回足したのに count は 1。Bは「足す前の 0」を持ったまま書いてしまった</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"360\" y=\"270\" text-anchor=\"middle\">AtomicInteger や synchronized なら、この3段階が途中で割り込まれない</text>\n</svg>\n```\n\n原子性は途中で割り込まれないこと、可視性は他スレッドの更新が見えること、順序性は処理が期待する順で観測されることです。`synchronized` や `AtomicInteger` は必要なhappens-before関係を作り、これらの問題を避けます。\n\n## `count++` は一操作ではない\n\n並行は複数タスクが重なって進むこと、並列は同じ瞬間に複数CPUコアで実行されることです。共有変数では、読み書きが割り込まれない**原子性**、他スレッドの更新が見える**可視性**、処理順が保証される**順序性**を考えます。`count++` は読取・加算・書込なので競合します。\n\n`Thread.start()` より前の書込みは開始したスレッドから見え、スレッド内の処理は `join()` 成功後のスレッドから見える、というhappens-before関係があります。単にsleepして待つのは完了保証ではありません。\n\n単一値の原子的な更新には `AtomicInteger`、複数の値を一緒に守るときはロック、完了待ちには `join`、`CountDownLatch`、`Future`など目的に合う道具を使います。\n\n## CountDownLatchで完了を待つ\n\n`new CountDownLatch(2)` は「あと2件」を表します。各作業が `countDown()` すると2→1→0と減り、`await()` は0になるまで呼び出し側を待たせます。カウンタ値は作業数であり、処理結果の合計ではありません。例外時も完了を知らせるため `finally` に置きます。0になったLatchは再利用せず、新しいまとまりには新しく作ります。\n\n下の例は完了前後だけを表示するので、作業の実行順が変わっても出力は同じです。`await()` は完了待ちを担当し、共有カウンタの加算を原子的にする役目はありません。",
+      "explanation": "## 同時に進む処理を、自分で作る\n\nここまでのプログラムは、上から順に1つずつ進みました。**スレッド** を使うと、いくつもの処理を同時に進められます。\n\n```java\nThread t = new Thread(() -> {\n    System.out.println(\"別のスレッドで動く処理\");\n});\n\nt.start();    // 動かし始める（終わるのを待たずに次の行へ進む）\nt.join();     // t が終わるまで、ここで待つ\n```\n\n- `new Thread(…)` に、やらせたい処理をラムダで渡します\n- `start()` を呼んで、はじめて動き出します\n- `join()` で終わりを待ちます。待たずに結果を読むと、まだ計算の途中かもしれません\n- `join()` は、待っている途中に中断されると検査例外を投げます。そのため `main` に `throws Exception` を付けてあります\n\nいくつも動かすときは、**全部を `start` してから、全部を `join`** します。1つずつ `start` と `join` を続けて書くと、前のものが終わるまで次が始まらず、同時に進みません。\n\n```java\nList<Thread> threads = new ArrayList<>();\nfor (int i = 0; i < 3; i++) {\n    Thread t = new Thread(() -> System.out.println(\"こんにちは\"));\n    threads.add(t);\n    t.start();\n}\nfor (Thread t : threads) {\n    t.join();\n}\n```\n\n> 📌 ラムダの中で使えるのは、あとから変わらない変数だけです。ループの `i` は変わるので使えません。`int value = …;` と、ループの中で作った変数なら使えます。\n\n## 同じ変数を同時に変えると、数が合わなくなる\n\n`count++` は1つの動作に見えますが、実際は「読む → 1足す → 書く」の3段階です。2つのスレッドが同時に行うと、片方の結果が消えることがあります。\n\n```svg `count++` は「読む → 1足す → 書く」の3段階。割り込まれると1回ぶん消える\n<svg viewBox=\"0 0 720 292\">\n  <text class=\"fig-t fig-title\" x=\"150\" y=\"26\" text-anchor=\"middle\">スレッドA</text>\n  <text class=\"fig-t fig-title\" x=\"360\" y=\"26\" text-anchor=\"middle\">count（共有）</text>\n  <text class=\"fig-t fig-title\" x=\"570\" y=\"26\" text-anchor=\"middle\">スレッドB</text>\n\n  <rect class=\"fig-box\" x=\"30\" y=\"44\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"150\" y=\"62\" text-anchor=\"middle\">count を読む</text>\n  <rect class=\"fig-box\" x=\"300\" y=\"44\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"360\" y=\"62\" text-anchor=\"middle\">0</text>\n  <line class=\"fig-line\" x1=\"296\" y1=\"62\" x2=\"274\" y2=\"62\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box\" x=\"450\" y=\"88\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"570\" y=\"106\" text-anchor=\"middle\">count を読む</text>\n  <rect class=\"fig-box\" x=\"300\" y=\"88\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"360\" y=\"106\" text-anchor=\"middle\">0</text>\n  <line class=\"fig-line\" x1=\"424\" y1=\"106\" x2=\"446\" y2=\"106\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box\" x=\"30\" y=\"132\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"150\" y=\"150\" text-anchor=\"middle\">0 + 1 = 1 を書く</text>\n  <rect class=\"fig-box\" x=\"300\" y=\"132\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"360\" y=\"150\" text-anchor=\"middle\">1</text>\n  <line class=\"fig-line\" x1=\"274\" y1=\"150\" x2=\"296\" y2=\"150\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box\" x=\"450\" y=\"176\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"570\" y=\"194\" text-anchor=\"middle\">0 + 1 = 1 を書く</text>\n  <rect class=\"fig-box-ng\" x=\"300\" y=\"176\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-ng\" x=\"360\" y=\"194\" text-anchor=\"middle\">1</text>\n  <line class=\"fig-line-ng\" x1=\"446\" y1=\"194\" x2=\"424\" y2=\"194\" marker-end=\"arrow-ng\"/>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"62\">①</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"106\">②</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"150\">③</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"194\">④</text>\n\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"360\" y=\"242\" text-anchor=\"middle\">2回足したのに count は 1。Bは「足す前の 0」を持ったまま書いてしまった</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"360\" y=\"270\" text-anchor=\"middle\">AtomicInteger や synchronized なら、この3段階が途中で割り込まれない</text>\n</svg>\n```\n\nこれを防ぐ道具が **`AtomicInteger`** です。「読む・足す・書く」を、割り込まれない1つの動作で行います。\n\n```java\nAtomicInteger count = new AtomicInteger();   // 0から始まる\ncount.incrementAndGet();                     // 1増やす\ncount.addAndGet(5);                          // 5増やす\ncount.get();                                 // 値を読む → 6\n```\n\n`long` の範囲で数えるなら `AtomicLong` を使います。\n\n:::more 原子性・可視性・順序性という3つの言葉\n同時に動くプログラムで考えることは、3つあります。\n\n- **原子性** … 途中で割り込まれないこと\n- **可視性** … ほかのスレッドが書いた値が、ちゃんと見えること\n- **順序性** … 処理が、期待した順に行われたように見えること\n\n`start()` の前に書いた値は、始まったスレッドから見えます。スレッドの中で書いた値は、`join()` のあとなら見えます。この「先に起きたことが見える」という約束を **happens-before** と呼びます。`Thread.sleep` で待つだけでは、この約束はありません。\n\nなお、いくつかの処理が重なって進むことを **並行**、同じ瞬間に複数のCPUコアで動くことを **並列** と呼びます。\n:::\n\n## CountDownLatch … 「あと何件」で待つ\n\n`join` の代わりに、残りの件数で待つ方法もあります。\n\n```java\nCountDownLatch latch = new CountDownLatch(2);   // あと2件\n\nnew Thread(() -> {\n    try {\n        System.out.println(\"仕事をする\");\n    } finally {\n        latch.countDown();                      // 終わったら1減らす\n    }\n}).start();\n// もう1つのスレッドも同じように countDown する\n\nlatch.await();                                  // 0になるまで待つ\n```\n\n`countDown()` は **`finally`** に書きます。途中で例外が起きて減らし忘れると、`await()` がずっと待ち続けるからです。\n\n下の例は完了前後だけを表示するので、作業の実行順が変わっても出力は同じです。`await()` は完了待ちを担当し、共有カウンタの加算を原子的にする役目はありません。",
       "samples": [
         {
           "caption": "AtomicIntegerで安全に数える",
@@ -41,8 +41,8 @@
           "expected": "remaining=2\nremaining=0"
         }
       ],
-      "task": "1行に、スレッド数 `workers`（`1` 以上）と各スレッドの反復回数 `iterations`（`0` 以上）が、この順で入力されます。全スレッドで共有するAtomicIntegerをincrementAndGetしてください。全スレッドをstartしてからjoinし、最終値を表示します。",
-      "starterCode": "import java.util.*;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int workers = sc.nextInt(), iterations = sc.nextInt();\n        AtomicInteger count = new AtomicInteger();\n        // TODO\n        System.out.println(count.get());\n    }\n}\n",
+      "task": "`workers` 本のスレッドが、共有の `count` をそれぞれ `iterations` 回ずつ1増やします。\n\n1. スレッドを `workers` 本作り、全部を `start` する\n2. 全部を `join` してから、`count` の値を出力する（出力はひな形にあります）\n\n入力は、スレッドの数 `workers`（`1` 以上）、回数 `iterations`（`0` 以上）の順です。`4 1000` なら `4000` です。`count++` ではなく `incrementAndGet()` を使うので、何度動かしても同じ結果になります。",
+      "starterCode": "import java.util.*;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int workers = sc.nextInt();\n        int iterations = sc.nextInt();\n        AtomicInteger count = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        // ① スレッドを workers 本作り、threads に入れて start する\n\n        // ② 全部を join する\n\n        System.out.println(count.get());\n    }\n}\n",
       "visibleCases": [
         {
           "label": "4スレッド",
@@ -68,10 +68,10 @@
         }
       ],
       "hints": [
-        "ThreadをListに追加し、ラムダ内でiterations回 `count.incrementAndGet()` します。",
-        "最初のループで全Threadをstartし、次のループで全Threadをjoinします。"
+        "`for` で `workers` 回、`Thread t = new Thread(() -> { … });` と作り、`threads.add(t);` と `t.start();` をします。ラムダの中で `count.incrementAndGet();` を `iterations` 回くり返します。",
+        "`start` のループが終わったあとに、別のループで `t.join();` を呼びます。"
       ],
-      "solution": "import java.util.*;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int workers = sc.nextInt(), iterations = sc.nextInt();\n        AtomicInteger count = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        for (int w = 0; w < workers; w++) threads.add(new Thread(() -> {\n            for (int i = 0; i < iterations; i++) count.incrementAndGet();\n        }));\n        threads.forEach(Thread::start);\n        for (Thread t : threads) t.join();\n        System.out.println(count.get());\n    }\n}\n",
+      "solution": "import java.util.*;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int workers = sc.nextInt();\n        int iterations = sc.nextInt();\n        AtomicInteger count = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        for (int w = 0; w < workers; w++) {\n            Thread t = new Thread(() -> {\n                for (int i = 0; i < iterations; i++) {\n                    count.incrementAndGet();\n                }\n            });\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n\n        System.out.println(count.get());\n    }\n}\n",
       "sourceChecks": [
         {
           "pattern": "\\bnew\\s+Thread\\s*\\(|Thread\\s*\\.\\s*of(Platform|Virtual)\\s*\\(",
@@ -87,8 +87,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "n個の整数を読み、各整数の平方を別スレッドでAtomicLongへ加算します。CountDownLatchをnで作り、各スレッドはfinallyでcountDown、mainはawaitしてから合計を表示してください。",
-          "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long[] values = new long[n];\n        for (int i = 0; i < n; i++) values[i] = sc.nextLong();\n        // TODO\n    }\n}\n",
+          "task": "`n` 個の整数の2乗を、1個につき1本のスレッドで計算し、合計を求めます。今度は `join` ではなく `CountDownLatch` で待ちます。\n\n1. 値ごとにスレッドを作って `start` する。中では、`sum` に2乗を加え、`finally` で `latch` を1減らす\n2. `latch` が0になるまで待つ\n\n合計の出力は、ひな形にあります。\n\n入力は、個数 `n`、続けて整数が `n` 個です（マイナスも来ます）。`3 1 2 3` なら `14` です。",
+          "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long[] values = new long[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextLong();\n        }\n\n        CountDownLatch latch = new CountDownLatch(n);\n        AtomicLong sum = new AtomicLong();\n\n        // ① 値ごとにスレッドを作って start する\n\n        // ② latch が0になるまで待つ\n\n        System.out.println(sum.get());\n    }\n}\n",
           "visibleCases": [
             {
               "label": "1,2,3",
@@ -114,21 +114,11 @@
             }
           ],
           "hints": [
-            "`CountDownLatch latch = new CountDownLatch(n)` と `AtomicLong sum` を用意します。",
-            "ラムダ内をtry-finallyにし、finallyで `latch.countDown()` します。"
+            "`for (long v : values)` の中で `new Thread(() -> { … }).start();` と書きます。`v` は1回ごとに別の変数なので、ラムダの中で使えます。",
+            "ラムダの中は `try { sum.addAndGet(v * v); } finally { latch.countDown(); }`、待つのは `latch.await();` です。"
           ],
-          "solution": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long[] values = new long[n];\n        for (int i = 0; i < n; i++) values[i] = sc.nextLong();\n        CountDownLatch latch = new CountDownLatch(n);\n        AtomicLong sum = new AtomicLong();\n        for (long v : values) new Thread(() -> {\n            try {\n                sum.addAndGet(v * v);\n            } finally {\n                latch.countDown();\n            }\n        }).start();\n        latch.await();\n        System.out.println(sum.get());\n    }\n}\n",
+          "solution": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long[] values = new long[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextLong();\n        }\n\n        CountDownLatch latch = new CountDownLatch(n);\n        AtomicLong sum = new AtomicLong();\n\n        for (long v : values) {\n            new Thread(() -> {\n                try {\n                    sum.addAndGet(v * v);\n                } finally {\n                    latch.countDown();\n                }\n            }).start();\n        }\n        latch.await();\n\n        System.out.println(sum.get());\n    }\n}\n",
           "sourceChecks": [
-            {
-              "pattern": "\\bnew\\s+AtomicLong\\b",
-              "minimum": 1,
-              "message": "複数スレッドから足すので `AtomicLong` を使ってください。`long` の `+=` は読み・足し・書きの3段階で、途中に割り込まれます。"
-            },
-            {
-              "pattern": "\\bnew\\s+CountDownLatch\\s*\\(",
-              "minimum": 1,
-              "message": "「n本すべて終わった」を待つので `CountDownLatch` を使ってください。"
-            },
             {
               "pattern": "\\bcountDown\\s*\\(",
               "minimum": 1,
@@ -201,15 +191,15 @@
         "32-o2",
         "32-o3"
       ],
-      "explanation": "## はじめて学ぶ人へ\n\nスレッドセーフとは、共有データの**守るべき条件（不変条件）**が同時実行でも壊れないことです。残高が0円未満にならない口座から、2人が同時に800円ずつ引き出す例を考えます。\n\n```text\n残高1000円\nA: 1000円あると確認\nB: 1000円あると確認\nA/Bとも800円を引く → 条件が壊れる\n```\n\n確認と更新を別々ではなく、1本の鍵でまとめて守る必要があります。`synchronized` は部屋の鍵、`Lock` は期限付き取得などもできる高機能な鍵です。`volatile` は、書いた値がほかのスレッドから見えることを保証しますが、「確認してから更新」の複合操作を原子的にはしません。\n\n## ロックはデータの不変条件を守る\n\n`synchronized` は同じモニタを使う区間を一度に1スレッドへ限定し、可視性も保証します。残高確認と減算のような複数操作は一つの臨界区間にします。\n\nメソッド全体ではなく、特定のオブジェクトを鍵にして区間を書くこともできます。2つの口座を両方守るときは、鍵を入れ子にします。\n\n```java\nsynchronized (first) {          // 先に取る鍵\n    synchronized (second) {     // 両方を持っている間だけ動く\n        from.add(-amount);\n        to.add(amount);\n    }\n}\n```\n\nどのスレッドも同じ順（たとえば口座IDの小さい方から）で鍵を取ることが大切です。順番がスレッドによって違うと、互いに相手の持つ鍵を待ち続けます（デッドロック）。\n\n`ConcurrentHashMap` は並行アクセス向けですが、`get`して計算して`put`という組合せ全体が自動で原子的になるわけではありません。`merge`、`compute`、`putIfAbsent`などの複合APIを使います。複数ロックを取る場合は順序を統一し、ロック中に遅いI/Oや外部コールをしないことがデッドロックと詰まりを避ける基本です。",
+      "explanation": "## はじめて学ぶ人へ\n\nスレッドセーフとは、共有データの**守るべき条件（不変条件）**が同時実行でも壊れないことです。残高が0円未満にならない口座から、2人が同時に800円ずつ引き出す例を考えます。\n\n```text\n残高1000円\nA: 1000円あると確認\nB: 1000円あると確認\nA/Bとも800円を引く → 条件が壊れる\n```\n\n「確認」と「更新」を、**途中で割り込まれないひとまとまり** にする必要があります。\n\n## synchronized … 1人ずつ入る部屋にする\n\nメソッドに `synchronized` を付けると、同じオブジェクトの `synchronized` メソッドは、**同時に1つのスレッドしか実行できません**。部屋に鍵をかけて、1人ずつ入るのと同じです。\n\n```java\nclass Stock {\n    private int rest = 10;\n\n    synchronized boolean take(int n) {\n        if (rest < n) {\n            return false;\n        }\n        rest -= n;        // 確認から更新まで、割り込まれない\n        return true;\n    }\n\n    synchronized int rest() {\n        return rest;      // 読むほうにも付ける\n    }\n}\n```\n\n`AtomicInteger` が守れるのは、1つの値の1つの動作だけです。「確認してから更新する」のような組み合わせには `synchronized` を使います。\n\nメソッド全体ではなく、特定のオブジェクトを鍵にして区間を書くこともできます。2つの口座を両方守るときは、鍵を入れ子にします。\n\n```java\nsynchronized (first) {          // 先に取る鍵\n    synchronized (second) {     // 両方を持っている間だけ動く\n        from.add(-amount);\n        to.add(amount);\n    }\n}\n```\n\nどのスレッドも同じ順（たとえば口座IDの小さい方から）で鍵を取ることが大切です。順番がスレッドによって違うと、互いに相手の持つ鍵を待ち続けます（デッドロック）。\n\n## ConcurrentHashMap … 同時に使えるMap\n\n`HashMap` を複数のスレッドから同時に変えると、中身が壊れることがあります。**`ConcurrentHashMap`** なら安全です。\n\nただし、「`get` して、計算して、`put` する」と分けて書くと、その間に割り込まれます。1回で済む `merge` を使います。\n\n```java\nMap<String, Integer> counts = new ConcurrentHashMap<>();\ncounts.merge(word, 1, Integer::sum);     // 無ければ1、あれば今の値に1を足す\n```\n\n> 📌 `synchronized` の中では、ファイルの読み書きや通信のような遅い処理をしないようにします。その間、ほかのスレッドがずっと待たされるからです。",
       "samples": [
         {
           "caption": "ConcurrentHashMap.mergeで集計",
           "code": "import java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        var counts = new ConcurrentHashMap<String, Integer>();\n        Thread a = new Thread(() -> counts.merge(\"java\", 1, Integer::sum));\n        Thread b = new Thread(() -> counts.merge(\"java\", 1, Integer::sum));\n        a.start();\n        b.start();\n        a.join();\n        b.join();\n        System.out.println(counts);\n    }\n}\n"
         }
       ],
-      "task": "単語数nとn個の単語を読み、単語ごとに1本のThreadを作ってConcurrentHashMap.mergeで件数を加算してください。全Threadをjoin後、TreeMapへ移して `単語=件数` を1行ずつ表示します。",
-      "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String[] words = new String[n];\n        for (int i = 0; i < n; i++) words[i] = sc.next();\n        // TODO\n    }\n}\n",
+      "task": "単語の数を、複数のスレッドで数えます。\n\n1. 単語ごとにスレッドを1本作って `start` する。中では、共有の `counts` に1件加える\n2. 全部を `join` する\n\n単語の辞書順に出力する部分は、ひな形にあります。\n\n入力は、単語の数 `n`、続けて単語が `n` 個です。`5 java api java jvm api` なら、出力はこうです。\n\n```\napi=2\njava=2\njvm=1\n```",
+      "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String[] words = new String[n];\n        for (int i = 0; i < n; i++) {\n            words[i] = sc.next();\n        }\n\n        // 同時に変えるので、HashMap ではなく ConcurrentHashMap を使う\n        Map<String, Integer> counts = new ConcurrentHashMap<>();\n        List<Thread> threads = new ArrayList<>();\n\n        // ① 単語ごとにスレッドを作って start する\n\n        // ② 全部を join する\n\n        new TreeMap<>(counts).forEach((k, v) -> System.out.println(k + \"=\" + v));\n    }\n}\n",
       "visibleCases": [
         {
           "label": "重複あり",
@@ -235,21 +225,16 @@
         }
       ],
       "hints": [
-        "共有Mapは `ConcurrentHashMap<String,Integer>` にします。",
-        "各Threadで `counts.merge(word, 1, Integer::sum)` を呼び、joinします。",
-        "`new TreeMap<>(counts).forEach((k,v) -> ...)` で順序を固定します。"
+        "スレッドの中身は `counts.merge(word, 1, Integer::sum)` の1行です。",
+        "`for (String word : words)` の中で `Thread t = new Thread(() -> …);` と作り、`threads.add(t);` と `t.start();` をします。",
+        "`start` のループのあとで、`for (Thread t : threads) { t.join(); }` です。"
       ],
-      "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String[] words = new String[n];\n        for (int i = 0; i < n; i++) words[i] = sc.next();\n        Map<String, Integer> counts = new ConcurrentHashMap<>();\n        List<Thread> ts = new ArrayList<>();\n        for (String w : words) ts.add(new Thread(() -> counts.merge(w, 1, Integer::sum)));\n        ts.forEach(Thread::start);\n        for (Thread t : ts) t.join();\n        new TreeMap<>(counts).forEach((k, v) -> System.out.println(k + \"=\" + v));\n    }\n}\n",
+      "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String[] words = new String[n];\n        for (int i = 0; i < n; i++) {\n            words[i] = sc.next();\n        }\n\n        Map<String, Integer> counts = new ConcurrentHashMap<>();\n        List<Thread> threads = new ArrayList<>();\n\n        for (String word : words) {\n            Thread t = new Thread(() -> counts.merge(word, 1, Integer::sum));\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n\n        new TreeMap<>(counts).forEach((k, v) -> System.out.println(k + \"=\" + v));\n    }\n}\n",
       "sourceChecks": [
         {
           "pattern": "\\bnew\\s+Thread\\s*\\(|Thread\\s*\\.\\s*of(Platform|Virtual)\\s*\\(",
           "minimum": 1,
           "message": "単語ごとにスレッドを1本作って走らせてください。1本で順に数えると、共有状態の練習になりません。"
-        },
-        {
-          "pattern": "\\bnew\\s+ConcurrentHashMap\\b",
-          "minimum": 1,
-          "message": "件数の加算は複数スレッドから同時に来るので、`ConcurrentHashMap` を使ってください。"
         },
         {
           "pattern": "\\.join\\s*\\(",
@@ -265,8 +250,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "1行に、初期残高 `balance`（`0` 以上）、同額の出金要求数 `requests`（`1` 以上）、1回の金額 `amount`（`0` 以上）が、この順で入力されます。`synchronized boolean withdraw(int amount)` を持つAccountを作り、各要求を別Threadで実行してください。成功数はAtomicIntegerで数え、全join後に `balance=残高` と `success=成功数` を表示します。",
-          "starterCode": "import java.util.*;\nimport java.util.concurrent.atomic.*;\n\nclass Account {\n    private int balance;\n\n    Account(int balance) {\n        this.balance = balance;\n    }\n\n    // synchronized boolean withdraw(int amount) と synchronized int balance() を書く\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int initial = sc.nextInt(), requests = sc.nextInt(), amount = sc.nextInt();\n        // TODO\n    }\n}\n",
+          "task": "同じ口座から、`requests` 本のスレッドが同時にお金を引き出します。残高が負にならないように、`Account` に次の2つを書いてください。どちらも `synchronized` を付けます。\n\n- `boolean withdraw(int amount)` … 残高が `amount` より少なければ、何もせず `false` を返す。足りていれば減らして `true` を返す\n- `int balance()` … 残高を返す\n\nスレッドを動かす部分は、ひな形にあります（`Account` が書けたらコメントを外します）。\n\n入力は、最初の残高 `balance`、引き出す回数 `requests`、1回の金額 `amount` の順です。`100 5 30` なら、3回だけ成功して、出力はこうです。\n\n```\nbalance=10\nsuccess=3\n```",
+          "starterCode": "import java.util.*;\nimport java.util.concurrent.atomic.*;\n\nclass Account {\n    private int balance;\n\n    Account(int balance) {\n        this.balance = balance;\n    }\n\n    // ① withdraw を書く\n\n    // ② balance を書く\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int initial = sc.nextInt();\n        int requests = sc.nextInt();\n        int amount = sc.nextInt();\n\n        /* ①と②が書けたら、この行と、下の「ここまで」の行を消す\n        Account account = new Account(initial);\n        AtomicInteger success = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < requests; i++) {\n            Thread t = new Thread(() -> {\n                if (account.withdraw(amount)) {\n                    success.incrementAndGet();\n                }\n            });\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n\n        System.out.println(\"balance=\" + account.balance());\n        System.out.println(\"success=\" + success.get());\n        ここまで */\n    }\n}\n",
           "visibleCases": [
             {
               "label": "一部成功",
@@ -292,37 +277,22 @@
             }
           ],
           "hints": [
-            "withdraw内で残高不足ならfalse、そうでなければ減算してtrueを返します。",
-            "成功したThreadだけAtomicIntegerをincrementします。"
+            "`synchronized boolean withdraw(int amount) { … }` の中で、まず `balance < amount` なら `return false;`、そのあと `balance -= amount;` として `return true;` です。",
+            "`balance()` は `return balance;` の1行です。読むだけでも `synchronized` を付けます。"
           ],
-          "solution": "import java.util.*;\nimport java.util.concurrent.atomic.*;\n\nclass Account {\n    private int balance;\n\n    Account(int balance) {\n        this.balance = balance;\n    }\n\n    synchronized boolean withdraw(int amount) {\n        if (balance < amount) return false;\n        balance -= amount;\n        return true;\n    }\n\n    synchronized int balance() {\n        return balance;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int initial = sc.nextInt(), requests = sc.nextInt(), amount = sc.nextInt();\n        Account a = new Account(initial);\n        AtomicInteger success = new AtomicInteger();\n        List<Thread> ts = new ArrayList<>();\n        for (int i = 0; i < requests; i++) ts.add(new Thread(() -> {\n            if (a.withdraw(amount)) success.incrementAndGet();\n        }));\n        ts.forEach(Thread::start);\n        for (Thread t : ts) t.join();\n        System.out.println(\"balance=\" + a.balance());\n        System.out.println(\"success=\" + success.get());\n    }\n}\n",
+          "solution": "import java.util.*;\nimport java.util.concurrent.atomic.*;\n\nclass Account {\n    private int balance;\n\n    Account(int balance) {\n        this.balance = balance;\n    }\n\n    synchronized boolean withdraw(int amount) {\n        if (balance < amount) {\n            return false;\n        }\n        balance -= amount;\n        return true;\n    }\n\n    synchronized int balance() {\n        return balance;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int initial = sc.nextInt();\n        int requests = sc.nextInt();\n        int amount = sc.nextInt();\n\n        Account account = new Account(initial);\n        AtomicInteger success = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < requests; i++) {\n            Thread t = new Thread(() -> {\n                if (account.withdraw(amount)) {\n                    success.incrementAndGet();\n                }\n            });\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n\n        System.out.println(\"balance=\" + account.balance());\n        System.out.println(\"success=\" + success.get());\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "\\bsynchronized\\s+boolean\\s+withdraw\\s*\\(",
               "minimum": 1,
               "message": "残高の確認と引き落としを1つの操作にするので、`synchronized boolean withdraw(int amount)` にしてください。"
-            },
-            {
-              "pattern": "\\bprivate\\s+int\\s+balance\\b",
-              "minimum": 1,
-              "message": "残高は `private` にして、`synchronized` なメソッド経由でだけ触れるようにしてください。"
-            },
-            {
-              "pattern": "\\bnew\\s+AtomicInteger\\b",
-              "minimum": 1,
-              "message": "成功数も複数スレッドから増えるので `AtomicInteger` で数えてください。"
-            },
-            {
-              "pattern": "\\.join\\s*\\(",
-              "minimum": 1,
-              "message": "結果を読む前に、全スレッドを `join()` で待ってください。"
             }
           ]
         },
         {
           "kind": "applied",
           "type": "runtime-lab",
-          "task": "【実行演習】`labs/concurrency/race-exercise`で、**8スレッドから同時に呼ばれる集計**を直します。\n\n`exercise/StockCounter.java`は1スレッドなら正しく動きますが、同時に呼ばれると3通りに壊れます。採点は`CyclicBarrier`で8スレッドを同じ瞬間に走り出させ、1スレッド50,000回・20回戦まわして実測します。競合はタイミング次第で再現しないものですが、この回数と一斉スタートで確定させてあるので、ひな形のままなら20回戦すべてで取りこぼしが出ます。\n\n測るのは3つです。(1)成功した`ship`の回数と`shipped`が一致すること。(2)別スレッドから`snapshot()`を何度覗いても、`在庫＋出荷済み`が最初の在庫数と変わらないこと。(3)在庫を超えて出荷しないこと。在庫は全要求より1,000少なくしてあるので、足りない分は`false`で断るのが正しい動きです。\n\n`AtomicInteger`を2本にするのでは足りません。1本ずつは原子的でも、片方を更新してからもう片方を更新するまでの間に他のスレッドが読めるので、合計が合わない瞬間ができます。`StockCounter(int)`・`ship(int)`・`snapshot()`は採点の足場が呼ぶので名前・引数・戻り値は変えず、中の作りを変えてください。",
+          "task": "【実行演習】`labs/concurrency/race-exercise` の `exercise/StockCounter.java` を直してください。1つのスレッドで使えば正しく動きますが、8つのスレッドから同時に使うと壊れます。\n\n守ってほしいことは3つです。\n\n1. `ship` が成功した回数と、出荷数 `shipped` が同じになる\n2. いつ `snapshot()` を呼んでも、「在庫 + 出荷済み」が最初の在庫数と同じになる\n3. 在庫より多く出荷しない。足りないときは `false` を返す\n\n`StockCounter(int)`、`ship(int)`、`snapshot()` の名前・引数・戻り値は変えないでください。\n\n`AtomicInteger` を2つ使うだけでは、2が守れません。片方を変えてから、もう片方を変えるまでの間に、ほかのスレッドが読めてしまうからです。\n\n提出すると、8つのスレッドを同時に走らせて、1つにつき50,000回の処理を20回くり返して調べます。",
           "runtimeLab": {
             "name": "shared counter race lab",
             "source": "labs/concurrency/race-exercise",
@@ -436,8 +406,8 @@
           "expected": "5"
         }
       ],
-      "task": "【基本】1行に、件数 `n`（`0` 以上）、続けて `n` 個の整数（マイナスも来ます）が入力されます。値ごとに1本のスレッドを作ります。各スレッドは共有の `AtomicInteger` へ値そのものを、共有の `AtomicLong` へ値の2乗を加算してください。`CountDownLatch` をnで作り、各スレッドは `finally` で `countDown`、mainは `await` してから `sum=合計 squareSum=2乗の合計` と表示します。",
-      "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        AtomicInteger sum = new AtomicInteger();\n        AtomicLong squareSum = new AtomicLong();\n        CountDownLatch latch = new CountDownLatch(n);\n        for (int i = 0; i < n; i++) {\n            int value = sc.nextInt();\n            /* TODO スレッドを作って start */\n        }\n        /* TODO await して表示 */\n    }\n}\n",
+      "task": "【基本】値ごとに1本のスレッドで、合計と、2乗の合計を求めます。\n\n1. 値ごとにスレッドを作って `start` する。中では、`sum` に値を、`squareSum` に値の2乗を加え、`finally` で `latch` を1減らす\n2. `latch` が0になるまで待つ\n\n結果の出力は、ひな形にあります。\n\n入力は、件数 `n`（`0` 以上）、続けて整数が `n` 個です（マイナスも来ます）。`3 1 2 3` なら `sum=6 squareSum=14` です。",
+      "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        AtomicInteger sum = new AtomicInteger();\n        AtomicLong squareSum = new AtomicLong();\n        CountDownLatch latch = new CountDownLatch(n);\n        for (int i = 0; i < n; i++) {\n            int value = sc.nextInt();\n            \n            // ① スレッドを作って start する\n        }\n        // ② latch が0になるまで待つ\n\n        System.out.println(\"sum=\" + sum.get() + \" squareSum=\" + squareSum.get());\n    }\n}\n",
       "visibleCases": [
         {
           "label": "3件",
@@ -473,9 +443,9 @@
         }
       ],
       "hints": [
-        "ラムダの中で使う `value` は、ループの中で宣言したローカル変数にします。そうすればスレッドごとに別の値を捉えられます。",
+        "`new Thread(() -> { try { … } finally { latch.countDown(); } }).start();` の形です。`value` はループの中で作った変数なので、ラムダの中で使えます。",
         "2乗は `(long)value*value` と書きます。`value*value` のままだと int で計算してから long へ入れるので溢れます。",
-        "`countDown` は `finally` に置きます。途中で例外が起きても待ち合わせが解けるようにするためです。"
+        "待つのは `latch.await();` です。"
       ],
       "solution": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        AtomicInteger sum = new AtomicInteger();\n        AtomicLong squareSum = new AtomicLong();\n        CountDownLatch latch = new CountDownLatch(n);\n        for (int i = 0; i < n; i++) {\n            int value = sc.nextInt();\n            new Thread(() -> {\n                try {\n                    sum.addAndGet(value);\n                    squareSum.addAndGet((long) value * value);\n                } finally {\n                    latch.countDown();\n                }\n            }).start();\n        }\n        latch.await();\n        System.out.println(\"sum=\" + sum.get() + \" squareSum=\" + squareSum.get());\n    }\n}\n",
       "sourceChecks": [
@@ -501,8 +471,8 @@
             "32-o3"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】在庫stock、単価price、要求数n、1回に買う数量amountを読みます。`Shop` クラスに `synchronized boolean buy(int amount)` を作り、**在庫と売上を1つの `synchronized` の中でまとめて更新**してください。在庫が足りなければ何も変えずに `false`、足りれば在庫を amount 減らし、売上に `amount*price` を足して `true` を返します。\n\nn本のスレッドがそれぞれ1回ずつ `buy` を呼びます。成功数は共有の `AtomicInteger` で数え、全スレッドを `join` したあとに `ok=成功数 sold=売れた数量 revenue=売上 rest=残り在庫` と表示してください。\n\n最後に、`sold*price == revenue` と `sold == 初期在庫-rest` の両方が成り立っていれば `INVARIANT_OK`、どちらかが崩れていれば `INVARIANT_BROKEN` と表示します。この検算は、すべてのスレッドが終わった後の値だけを見ます。`synchronized` を付けずに更新すると、更新が失われてここが崩れることがあります。",
-          "starterCode": "import java.util.*;\nimport java.util.concurrent.atomic.*;\n\nclass Shop {\n    private int rest;\n    private long revenue;\n    private final int price;\n\n    Shop(int rest, int price) {\n        this.rest = rest;\n        this.price = price;\n    }\n\n    synchronized boolean buy(int amount) {\n        /* TODO 在庫と売上をまとめて更新する */ return false;\n    }\n\n    synchronized int rest() {\n        return rest;\n    }\n\n    synchronized long revenue() {\n        return revenue;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int stock = sc.nextInt(), price = sc.nextInt(), n = sc.nextInt(), amount = sc.nextInt();\n        Shop shop = new Shop(stock, price);\n        AtomicInteger ok = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        /* TODO スレッドを作って start し、join する */ int sold = stock - shop.rest();\n        System.out.println(\"ok=\" + ok.get() + \" sold=\" + sold + \" revenue=\" + shop.revenue() + \" rest=\" + shop.rest());\n        /* TODO 不変条件の検算 */\n    }\n}\n",
+          "task": "【組み合わせ】在庫と売上を、いつも一緒に正しく更新する `buy` を書いてください。`synchronized` はもう付いています。\n\n- 在庫 `rest` が `amount` より少なければ、何も変えずに `false` を返す\n- 足りていれば、`rest` を `amount` 減らし、`revenue`（売上）に `amount * price` を足して、`true` を返す\n\n`n` 本のスレッドで `buy` を呼ぶ部分と、結果の出力は、ひな形にあります。最後の行は、売れた数と売上の計算が合っていれば `INVARIANT_OK` になります。\n\n入力は、在庫、単価、人数 `n`、1人が買う数 `amount` の順です。`10 100 3 2` なら、出力はこうです。\n\n```\nok=3 sold=6 revenue=600 rest=4\nINVARIANT_OK\n```",
+          "starterCode": "import java.util.*;\nimport java.util.concurrent.atomic.*;\n\nclass Shop {\n    private int rest;\n    private long revenue;\n    private final int price;\n\n    Shop(int rest, int price) {\n        this.rest = rest;\n        this.price = price;\n    }\n\n    synchronized boolean buy(int amount) {\n        // TODO 在庫を確かめて、足りていれば在庫と売上を更新する\n        return false;   // 仮の値。書けたら消す\n    }\n\n    synchronized int rest() {\n        return rest;\n    }\n\n    synchronized long revenue() {\n        return revenue;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int stock = sc.nextInt();\n        int price = sc.nextInt();\n        int n = sc.nextInt();\n        int amount = sc.nextInt();\n\n        Shop shop = new Shop(stock, price);\n        AtomicInteger ok = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            Thread t = new Thread(() -> {\n                if (shop.buy(amount)) {\n                    ok.incrementAndGet();\n                }\n            });\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n\n        int sold = stock - shop.rest();\n        System.out.println(\"ok=\" + ok.get() + \" sold=\" + sold + \" revenue=\" + shop.revenue() + \" rest=\" + shop.rest());\n        boolean correct = (long) sold * price == shop.revenue();\n        System.out.println(correct ? \"INVARIANT_OK\" : \"INVARIANT_BROKEN\");\n    }\n}\n",
           "visibleCases": [
             {
               "label": "在庫が足りる",
@@ -543,31 +513,19 @@
             }
           ],
           "hints": [
-            "在庫の確認・在庫の減算・売上の加算を、1つの `synchronized` メソッドの中で続けて行います。途中で他のスレッドへ割り込まれない範囲が「不変条件を守る単位」です。",
-            "先に全スレッドを `start` し、そのあとで全部を `join` します。成功数は複数スレッドから触るので `AtomicInteger` です。",
-            "在庫を減らすメソッドと売上を足すメソッドを別々に `synchronized` にすると、片方だけ済んだ状態が途中で他のスレッドから見えてしまいます。最後の検算は終わった後の値しか見ないので、この食い違いは `INVARIANT_OK` のまま見逃されます。検算で捕まるのは、`synchronized` を付けずに更新が失われた場合です。"
+            "32-2の `withdraw` に、売上の更新が1行加わった形です。",
+            "売上は `revenue += (long) amount * price;` です。`(long)` を付けると、大きな数でも桁があふれません。",
+            "在庫を減らすメソッドと売上を足すメソッドを別々に `synchronized` にすると、片方だけ済んだ状態が途中で他のスレッドから見えてしまいます。最後の検算は終わった後の値しか見ないので、この食い違いは `INVARIANT_OK` のまま見逃されます。だから、まとめて1つのメソッドに書きます。"
           ],
-          "solution": "import java.util.*;\nimport java.util.concurrent.atomic.*;\n\nclass Shop {\n    private int rest;\n    private long revenue;\n    private final int price;\n\n    Shop(int rest, int price) {\n        this.rest = rest;\n        this.price = price;\n    }\n\n    synchronized boolean buy(int amount) {\n        if (rest < amount) return false;\n        rest -= amount;\n        revenue += (long) amount * price;\n        return true;\n    }\n\n    synchronized int rest() {\n        return rest;\n    }\n\n    synchronized long revenue() {\n        return revenue;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int stock = sc.nextInt(), price = sc.nextInt(), n = sc.nextInt(), amount = sc.nextInt();\n        Shop shop = new Shop(stock, price);\n        AtomicInteger ok = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            Thread t = new Thread(() -> {\n                if (shop.buy(amount)) ok.incrementAndGet();\n            });\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) t.join();\n        int sold = stock - shop.rest();\n        System.out.println(\"ok=\" + ok.get() + \" sold=\" + sold + \" revenue=\" + shop.revenue() + \" rest=\" + shop.rest());\n        System.out.println((long) sold * price == shop.revenue() && sold == stock - shop.rest() ? \"INVARIANT_OK\" : \"INVARIANT_BROKEN\");\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "\\bsynchronized\\s+boolean\\s+buy\\s*\\(",
-              "minimum": 1,
-              "message": "在庫と売上を**1つの** `synchronized` の中でまとめて更新してください。別々に分けると、在庫は減ったが売上は増えていない状態が他のスレッドから見えます。"
-            },
-            {
-              "pattern": "\\.join\\s*\\(",
-              "minimum": 1,
-              "message": "集計する前に全スレッドを `join()` で待ってください。"
-            }
-          ]
+          "solution": "import java.util.*;\nimport java.util.concurrent.atomic.*;\n\nclass Shop {\n    private int rest;\n    private long revenue;\n    private final int price;\n\n    Shop(int rest, int price) {\n        this.rest = rest;\n        this.price = price;\n    }\n\n    synchronized boolean buy(int amount) {\n        if (rest < amount) {\n            return false;\n        }\n        rest -= amount;\n        revenue += (long) amount * price;\n        return true;\n    }\n\n    synchronized int rest() {\n        return rest;\n    }\n\n    synchronized long revenue() {\n        return revenue;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int stock = sc.nextInt();\n        int price = sc.nextInt();\n        int n = sc.nextInt();\n        int amount = sc.nextInt();\n\n        Shop shop = new Shop(stock, price);\n        AtomicInteger ok = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            Thread t = new Thread(() -> {\n                if (shop.buy(amount)) {\n                    ok.incrementAndGet();\n                }\n            });\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n\n        int sold = stock - shop.rest();\n        System.out.println(\"ok=\" + ok.get() + \" sold=\" + sold + \" revenue=\" + shop.revenue() + \" rest=\" + shop.rest());\n        boolean correct = (long) sold * price == shop.revenue();\n        System.out.println(correct ? \"INVARIANT_OK\" : \"INVARIANT_BROKEN\");\n    }\n}\n"
         },
         {
           "objectiveIds": [
             "32-o3"
           ],
           "kind": "applied",
-          "task": "【実践】口座間の送金を並行に行います。口座数m（口座IDは0から）、続けてm件の初期残高、送金件数n、続けてn件の `from to amount` を読みます。各口座から出ていく合計は、その口座の初期残高を超えません。\n\n送金1件ごとに1本のスレッドを作り、`from` の残高を減らして `to` の残高を増やしてください。2つの口座を両方ロックする必要がありますが、**必ずIDの小さい口座から順に** `synchronized` を取ります。取る順番をスレッドごとに変えると、互いのロックを待ち合ってデッドロックになります。\n\n全スレッドを `join` したあと、口座ごとの残高をID昇順に `id=残高` と表示し、最後に全口座の合計を `total=合計` と表示してください（送金では総額が変わらないので、検算になります）。",
-          "starterCode": "import java.util.*;\n\nclass Account {\n    final int id;\n    private long balance;\n\n    Account(int id, long balance) {\n        this.id = id;\n        this.balance = balance;\n    }\n\n    void add(long amount) {\n        balance += amount;\n    }\n\n    long balance() {\n        return balance;\n    }\n}\n\npublic class Main {\n    static void transfer(Account from, Account to, long amount) {\n        /* TODO IDの小さい方から順にロックして動かす */\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        List<Account> accounts = new ArrayList<>();\n        for (int i = 0; i < m; i++) accounts.add(new Account(i, sc.nextLong()));\n        int n = sc.nextInt();\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            Account from = accounts.get(sc.nextInt()), to = accounts.get(sc.nextInt());\n            long amount = sc.nextLong();\n            /* TODO スレッドを作って start */\n        }\n        for (Thread t : threads) t.join();\n        /* TODO 残高と合計の表示 */\n    }\n}\n",
+          "task": "【実践】口座の間の送金を、1件につき1本のスレッドで同時に行います。`transfer` を書いてください。\n\n1. **IDの小さい口座を `first`、大きい口座を `second`** とする\n2. `first`、`second` の順に鍵を取り、両方を持っている間に、`from` から `amount` を引いて `to` に足す\n\n向きが逆の送金があっても、鍵を取る順番がいつも同じなので、互いを待って止まることがありません。スレッドを動かす部分と出力は、ひな形にあります。\n\n入力は、口座の数、最初の残高（IDは0から）、送金の件数、`from to amount` の組の順です。`2 100 50 2 0 1 30 1 0 20` なら、出力はこうです。\n\n```\n0=90\n1=60\ntotal=150\n```\n\n送金では合計が変わらないので、`total` で確かめられます。",
+          "starterCode": "import java.util.*;\n\nclass Account {\n    final int id;\n    private long balance;\n\n    Account(int id, long balance) {\n        this.id = id;\n        this.balance = balance;\n    }\n\n    void add(long amount) {\n        balance += amount;\n    }\n\n    long balance() {\n        return balance;\n    }\n}\n\npublic class Main {\n    static void transfer(Account from, Account to, long amount) {\n        // ① first と second を決める\n\n        // ② first、second の順に鍵を取って送金する\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        List<Account> accounts = new ArrayList<>();\n        for (int i = 0; i < m; i++) {\n            accounts.add(new Account(i, sc.nextLong()));\n        }\n\n        int n = sc.nextInt();\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            Account from = accounts.get(sc.nextInt());\n            Account to = accounts.get(sc.nextInt());\n            long amount = sc.nextLong();\n            Thread t = new Thread(() -> transfer(from, to, amount));\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n\n        long total = 0;\n        for (Account a : accounts) {\n            System.out.println(a.id + \"=\" + a.balance());\n            total += a.balance();\n        }\n        System.out.println(\"total=\" + total);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "2口座で行き違いに送る",
@@ -608,21 +566,16 @@
             }
           ],
           "hints": [
-            "`from` と `to` のうちIDの小さい方を先に取ります。`Account first=from.id<to.id?from:to;` のように決めてから、`synchronized(first){synchronized(second){ ... }}` と入れ子にします。",
-            "全スレッドが同じ順序でロックを取れば、待ち合いの輪ができません。`from` → `to` の順で取ると、逆向きの送金と組んだときにデッドロックします。",
-            "残高を読むのは全スレッドを `join` したあとです。`join` には happens-before があるので、mainから最新の値が見えます。"
+            "①は `Account first = from.id < to.id ? from : to;`、`second` はその逆です。",
+            "②は `synchronized (first) { synchronized (second) { … } }` と入れ子にします。",
+            "中は `from.add(-amount);` と `to.add(amount);` です。鍵を取る順番と、お金の向きは別のものです。"
           ],
-          "solution": "import java.util.*;\n\nclass Account {\n    final int id;\n    private long balance;\n\n    Account(int id, long balance) {\n        this.id = id;\n        this.balance = balance;\n    }\n\n    void add(long amount) {\n        balance += amount;\n    }\n\n    long balance() {\n        return balance;\n    }\n}\n\npublic class Main {\n    static void transfer(Account from, Account to, long amount) {\n        Account first = from.id < to.id ? from : to, second = from.id < to.id ? to : from;\n        synchronized (first) {\n            synchronized (second) {\n                from.add(- amount);\n                to.add(amount);\n            }\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        List<Account> accounts = new ArrayList<>();\n        for (int i = 0; i < m; i++) accounts.add(new Account(i, sc.nextLong()));\n        int n = sc.nextInt();\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            Account from = accounts.get(sc.nextInt()), to = accounts.get(sc.nextInt());\n            long amount = sc.nextLong();\n            Thread t = new Thread(() -> transfer(from, to, amount));\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) t.join();\n        long total = 0;\n        for (Account a : accounts) {\n            System.out.println(a.id + \"=\" + a.balance());\n            total += a.balance();\n        }\n        System.out.println(\"total=\" + total);\n    }\n}\n",
+          "solution": "import java.util.*;\n\nclass Account {\n    final int id;\n    private long balance;\n\n    Account(int id, long balance) {\n        this.id = id;\n        this.balance = balance;\n    }\n\n    void add(long amount) {\n        balance += amount;\n    }\n\n    long balance() {\n        return balance;\n    }\n}\n\npublic class Main {\n    static void transfer(Account from, Account to, long amount) {\n        Account first = from.id < to.id ? from : to;\n        Account second = from.id < to.id ? to : from;\n\n        synchronized (first) {\n            synchronized (second) {\n                from.add(-amount);\n                to.add(amount);\n            }\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        List<Account> accounts = new ArrayList<>();\n        for (int i = 0; i < m; i++) {\n            accounts.add(new Account(i, sc.nextLong()));\n        }\n\n        int n = sc.nextInt();\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            Account from = accounts.get(sc.nextInt());\n            Account to = accounts.get(sc.nextInt());\n            long amount = sc.nextLong();\n            Thread t = new Thread(() -> transfer(from, to, amount));\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n\n        long total = 0;\n        for (Account a : accounts) {\n            System.out.println(a.id + \"=\" + a.balance());\n            total += a.balance();\n        }\n        System.out.println(\"total=\" + total);\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "\\bsynchronized\\b",
               "minimum": 1,
               "message": "残高の増減は `synchronized` で守ってください。守らないと、同じ口座への同時更新が消えます。"
-            },
-            {
-              "pattern": "\\.join\\s*\\(",
-              "minimum": 1,
-              "message": "残高を読む前に、全スレッドを `join()` で待ってください。"
             },
             {
               "pattern": "\\b\\w+\\s*\\.\\s*id\\s*(?:<|>|<=|>=)\\s*\\w+\\s*\\.\\s*id\\b|\\bInteger\\s*\\.\\s*compare\\s*\\(",
