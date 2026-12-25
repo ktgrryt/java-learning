@@ -2377,6 +2377,27 @@ const HELPERS = `window.__t = {
     document.execCommand('insertText', false, '/*書きかけ*/');
     block.querySelector('.code-head .task-focus-btn').click();
   })()`);
+  // 結果が出る前（コード欄がいちばん高いとき）に見る。書く欄が枠より低いと、下に敷いた
+  // 色付けと高さが食い違い、スクロールした位置で文字とカーソルがずれる
+  const filled = await ev(`(() => {
+    const ta = document.querySelector('.task-focus .editor-input');
+    const code = ta.value;
+    ta.value = code + '\\n'.repeat(60);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    ta.scrollTop = 9999;
+    return new Promise(done => setTimeout(() => {
+      const box = document.querySelector('.task-focus .editor');
+      const got = { input: ta.offsetHeight, frame: box.clientHeight, top: ta.scrollTop,
+                    pre: box.querySelector('pre').scrollTop, gutter: box.querySelector('.editor-gutter').scrollTop };
+      ta.value = code;
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      done(got);
+    }, 200));
+  })()`);
+  check(filled.input === filled.frame && filled.top > 0
+    && filled.top === filled.pre && filled.top === filled.gutter,
+    'コード欄は枠いっぱいに広がり、下まで送っても色付けと行番号がずれない', filled);
+
   const wide = await ev(`(async () => {
     document.getElementById('tryBtn-${STDIN_TASK}').click();
     await window.__t.until(() => document.querySelector('#result-${STDIN_TASK} .card-try, #result-${STDIN_TASK} .diag-list'));
