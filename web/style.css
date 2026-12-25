@@ -2695,6 +2695,165 @@ kbd {
   white-space: nowrap;
 }
 
+/* ── 全画面で解く ───────────────────────────────────────────────────
+   1問のパネルをその場で窓いっぱいに広げる（組み立ては app.js の enterTaskFocus）。
+   左＝読むもの（課題・入出力の例・ヒント・模範解答）、右＝書くもの（コード・結果）。
+   **スクロールは列ごと**なので、コードを書いていても課題は見えたままになる。
+
+   重なりは目次(20)・ヘッダ(40)より上、お祝い(100)・通知と補完の候補(120)より下。 */
+
+.code-head-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.code-head-actions .task-focus-btn { margin-bottom: 0; }
+.task-focus-btn { display: inline-flex; align-items: center; gap: 7px; flex: none; white-space: nowrap; }
+.task-block-head .task-focus-btn { padding: 4px 11px; font-size: 13px; }
+
+body.task-focus-open { overflow: hidden; }
+
+.task-block.task-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.task-focus .task-block-head { flex: none; min-width: 0; border-radius: 0; padding: 9px 18px; }
+.task-focus .code-head-actions .task-focus-btn { display: none; }   /* 戻るボタンは帯の1つだけ */
+.task-focus-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-focus-nav { display: flex; flex: none; gap: 8px; }
+.task-focus-nav .ghost-btn { padding: 4px 11px; font-size: 13px; }
+/* 通ったら、次へ進むほうを主ボタンの色にする（それまでは寄り道の強さ） */
+.task-focus.is-cleared .task-focus-next {
+  border-color: var(--accent-surface);
+  background: var(--accent-surface);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.task-focus .task-block-body {
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-columns: var(--focus-read, 40%) 9px minmax(0, 1fr);
+  /* 結果が出るまでは下の2行が空になり、コード欄が列を使い切る */
+  grid-template-rows: minmax(0, 1fr) auto fit-content(var(--focus-result, 34%));
+}
+.task-focus .task-focus-read { grid-area: 1 / 1 / -1 / 2; padding: 0; border: 0; overflow-y: auto; }
+.task-focus .task-focus-split-read { grid-area: 1 / 2 / -1 / 3; }
+.task-focus .card-code { grid-area: 1 / 3 / 2 / 4; }
+.task-focus .task-focus-split-result { grid-area: 2 / 3 / 3 / 4; }
+.task-focus .result { grid-area: 3 / 3 / 4 / 4; min-height: 0; padding: 14px 18px; border: 0; overflow-y: auto; }
+
+/* 左の列の中の段。通常の表示では .task-block-body の直下にあって付く余白と線を、ここで付け直す */
+.task-focus-read:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.task-focus-read > * { padding: 18px 22px; border-top: 1px solid var(--border-soft); }
+.task-focus-read > *:empty { display: none; }
+.task-focus-read > .card-task { margin: 0; border: 0; border-radius: 0; background: transparent; }
+
+/* つまみ。見える線は細く、掴める幅は9px取る */
+.task-focus .task-focus-split {
+  display: block;          /* 空の段を隠す指定（.task-block-body > *:empty）に当たるため */
+  padding: 0;
+  border: 0;
+  background: var(--bg-elev-2);
+  touch-action: none;
+  transition: background 0.15s;
+}
+.task-focus .task-focus-split:hover,
+.task-focus .task-focus-split:focus-visible,
+.task-focus .task-focus-split.is-dragging { background: var(--accent); outline: none; }
+.task-focus-split-read { cursor: col-resize; }
+.task-focus-split-result { height: 9px; cursor: row-resize; }
+.task-focus .result:empty + .task-focus-split-result { display: none; }
+
+/* コード欄は列の残りを全部使う。行数から決めた高さ（editor.js が inline で入れる）は
+   通常の表示へ戻ったときにそのまま使うので、消さずにここでだけ上書きする。 */
+.task-focus .card-code {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 14px 18px 12px;
+  overflow-y: auto;
+}
+.task-focus .card-code > * { flex: none; }
+.task-focus .card-code > .editor { flex: 1 1 0; min-height: 100px; }
+.task-focus .card-code > .project-editor {
+  flex: 1 1 0;
+  min-height: 220px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.task-focus .project-file-list { max-height: none; }
+.task-focus .project-file-work { grid-template-rows: minmax(0, 1fr); }
+.task-focus .project-file-pane .editor { min-height: 0; }
+.task-focus .editor-scroll { height: 100%; }
+.task-focus .card-code .editor-input {
+  height: 100% !important;
+  min-height: 0;
+  max-height: none;
+  resize: none;
+}
+.task-focus .code-head { margin-bottom: 8px; }
+.task-focus .code-head .card-h { margin-bottom: 0; }
+.task-focus .code-head .ghost-btn { padding: 4px 11px; font-size: 13px; }
+.task-focus .try-input { margin-top: 9px; }
+.task-focus .actions { margin-top: 10px; }
+/* 結果が出たあとも、続きを直せるだけの行数を残す。入力欄は2行ぶんへ縮め（つまみで
+   広げられる）、キーの案内は譲る。 */
+.task-focus .task-block-body:has(> .result:not(:empty)) .try-stdin { height: 57px; }
+.task-focus .task-block-body:has(> .result:not(:empty)) .shortcut-note { display: none; }
+
+/* 復習のフッタ（次の問題へ・もう理解した）を下に敷く */
+.task-focus > .lesson-next {
+  flex: none;
+  margin: 0;
+  padding: 10px 18px;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: var(--bg-elev-2);
+}
+
+/* 横に並べると1列が狭くなりすぎる幅では、上に課題・下にコードを置く（境目は app.js と同じ） */
+@media (max-width: 900px) {
+  .task-focus .task-block-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--focus-read, 40%) 9px minmax(0, 1fr) auto fit-content(var(--focus-result, 34%));
+  }
+  .task-focus .task-focus-read { grid-area: 1 / 1; }
+  .task-focus .task-focus-split-read { grid-area: 2 / 1; cursor: row-resize; }
+  .task-focus .card-code { grid-area: 3 / 1; }
+  .task-focus .task-focus-split-result { grid-area: 4 / 1; }
+  .task-focus .result { grid-area: 5 / 1; }
+  .task-focus .shortcut-note,
+  .task-focus-title { display: none; }
+}
+
+/* 帯の幅が足りない画面では印だけにする（文字は読み上げ用に残す → .bookmark-label と同じ手） */
+@media (max-width: 560px) {
+  /* 種別とクリア済みの札は譲る（クリアは帯の ✓ と緑で分かる） */
+  .task-focus .task-kind,
+  .task-focus .task-clear-chip { display: none; }
+  .task-block-head .task-focus-btn { position: relative; padding: 7px 9px; }
+  .task-block-head .task-focus-btn span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 /* ── マークダウン ───────────────────────────────────────────────────── */
 
 .md-h1, .md-h2 { font-size: 19px; margin: 26px 0 12px; line-height: 1.5; }
