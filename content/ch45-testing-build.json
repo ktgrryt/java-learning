@@ -354,7 +354,7 @@
       "objectiveIds": [
         "ch45-o4"
       ],
-      "explanation": "## コンパイルから配布用のファイルまでを、1つのコマンドで\n\nファイルが増え、他の人が作ったライブラリも使うようになると、`javac` を手で打つのは大変です。**Maven** は、プロジェクトの設計書 `pom.xml` を読んで、ライブラリの用意、コンパイル、テスト、まとめる作業を代わりにやってくれます。この一連の作業を **ビルド** と呼びます。\n\n| コマンド | やること |\n|---|---|\n| `mvn test` | コンパイルして、テストを走らせる |\n| `mvn package` | さらに、配布用のファイル（JAR）を作る |\n\nソースの置き場所は決まっています。本体は `src/main/java`、テストは `src/test/java` です。**JAR** は、クラスファイルなどを1つにまとめたZIP形式のファイルです。\n\n`pom.xml` には、使うライブラリの版（バージョン）を必ず書きます。誰がいつビルドしても、同じ結果になるようにするためです。\n\n:::more モジュールで、使ってよい範囲を決める（3問目で使います）\nJavaには、パッケージをさらにまとめた **モジュール** という単位があります。`module-info.java` に、次の2つを書きます。\n\n- `exports パッケージ名;` … このパッケージは、外から使ってよい\n- `requires モジュール名;` … このモジュールを使う\n\n`exports` に書かなかったパッケージは、`public` なクラスがあっても、外からは使えません。`labs/modules` に、2つのモジュールの小さな例があります。\n:::\n\n### ビルドすると何ができるか\n\n```\n$ mvn test\n[INFO] Running cafe.lab.PriceServiceTest\n[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS\n\n$ mvn package\ntarget/testing-maven-lab-1.0.0-SNAPSHOT.jar\n```\n\n`target/` の中は役割で分かれています。\n\n| 場所 | 中身 |\n|---|---|\n| `target/classes` | 本体のクラス（JARに入る） |\n| `target/test-classes` | テストのクラス（**JARに入らない**） |\n| `target/*.jar` | 配布する成果物 |\n\n### scopeは「どの場面のクラスパスで必要か」の宣言\n\n依存ライブラリは、コンパイル時・通常実行時・テスト時のどこで必要かが違います。Mavenのscopeは、そのライブラリを**どのクラスパスへ載せるか**と、依存先へ伝播させるかを指定します。\n\n| scope | 本体のコンパイル | 通常実行 | テスト | 主な用途 |\n|---|---|---|---|---|\n| `compile`（既定） | ○ | ○ | ○ | 本体コードから使い、実行時にも必要 |\n| `test` | × | × | ○ | JUnitなどテストだけで使う |\n| `provided` | ○ | × | ○ | 実行環境やアプリサーバーが用意する |\n| `runtime` | × | ○ | ○ | JDBCドライバーなど実行時に初めて必要 |\n\n:::more ライブラリの中身は、JARに入るのか\nここで注意したいのは、scopeだけでは「依存ライブラリの中身を成果物へ詰め込むか」は決まらないことです。通常のMaven JARへ自動的に入るのは、基本的に自分の `target/classes` のクラスとリソースです。依存JARは別に置いてクラスパスへ追加します。依存まで1つへまとめたfat JAR（uber JAR）を作るなら、Maven Shade Pluginなどの追加設定が必要です。WARでは、`compile` や `runtime` の依存が通常 `WEB-INF/lib` へ入るため、**JAR・WAR・fat JARを分けて考えます**。\n:::\n\nJUnitが `test` なのは、テストを動かすときだけ必要だからです。Jakarta EEのAPIが `provided` なのは、アプリサーバーが実行時に同じAPIを提供するからです（第21章）。\n\n> ⚠️ 間違えやすい点 … `SNAPSHOT` は「まだ確定していない版」で、同じバージョン番号のまま\n> 中身が差し替わります。再現性が要るビルド（本番へ出すもの）では、依存に `SNAPSHOT` を\n> 使わないこと。「昨日は通ったのに今日落ちる」の原因になります。\n\n必須演習では、成功表示だけでは要件を満たしていないMavenビルドを実際に直し、続いてモジュールの公開境界をコンパイルで確認します。依存座標をJavaで集計する問題は任意です。",
+      "explanation": "## コンパイルから配布用のファイルまでを、1つのコマンドで\n\nファイルが増え、他の人が作ったライブラリも使うようになると、`javac` を手で打つのは大変です。**Maven** は、プロジェクトの設計書 `pom.xml` を読んで、ライブラリの用意、コンパイル、テスト、まとめる作業を代わりにやってくれます。この一連の作業を **ビルド** と呼びます。\n\n| コマンド | やること |\n|---|---|\n| `mvn test` | コンパイルして、テストを走らせる |\n| `mvn package` | さらに、配布用のファイル（JAR）を作る |\n\nソースの置き場所は決まっています。本体は `src/main/java`、テストは `src/test/java` です。**JAR** は、クラスファイルなどを1つにまとめたZIP形式のファイルです。\n\n`pom.xml` には、使うライブラリの版（バージョン）を必ず書きます。誰がいつビルドしても、同じ結果になるようにするためです。\n\n:::more モジュールで、使ってよい範囲を決める（2問目で使います）\nJavaには、パッケージをさらにまとめた **モジュール** という単位があります。`module-info.java` に、次の2つを書きます。\n\n- `exports パッケージ名;` … このパッケージは、外から使ってよい\n- `requires モジュール名;` … このモジュールを使う\n\n`exports` に書かなかったパッケージは、`public` なクラスがあっても、外からは使えません。`labs/modules` に、2つのモジュールの小さな例があります。\n:::\n\n### ビルドすると何ができるか\n\n```\n$ mvn test\n[INFO] Running cafe.lab.PriceServiceTest\n[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS\n\n$ mvn package\ntarget/testing-maven-lab-1.0.0-SNAPSHOT.jar\n```\n\n`target/` の中は役割で分かれています。\n\n| 場所 | 中身 |\n|---|---|\n| `target/classes` | 本体のクラス（JARに入る） |\n| `target/test-classes` | テストのクラス（**JARに入らない**） |\n| `target/*.jar` | 配布する成果物 |\n\n### scopeは「どの場面のクラスパスで必要か」の宣言\n\n依存ライブラリは、コンパイル時・通常実行時・テスト時のどこで必要かが違います。Mavenのscopeは、そのライブラリを**どのクラスパスへ載せるか**と、依存先へ伝播させるかを指定します。\n\n| scope | 本体のコンパイル | 通常実行 | テスト | 主な用途 |\n|---|---|---|---|---|\n| `compile`（既定） | ○ | ○ | ○ | 本体コードから使い、実行時にも必要 |\n| `test` | × | × | ○ | JUnitなどテストだけで使う |\n| `provided` | ○ | × | ○ | 実行環境やアプリサーバーが用意する |\n| `runtime` | × | ○ | ○ | JDBCドライバーなど実行時に初めて必要 |\n\n:::more ライブラリの中身は、JARに入るのか\nここで注意したいのは、scopeだけでは「依存ライブラリの中身を成果物へ詰め込むか」は決まらないことです。通常のMaven JARへ自動的に入るのは、基本的に自分の `target/classes` のクラスとリソースです。依存JARは別に置いてクラスパスへ追加します。依存まで1つへまとめたfat JAR（uber JAR）を作るなら、Maven Shade Pluginなどの追加設定が必要です。WARでは、`compile` や `runtime` の依存が通常 `WEB-INF/lib` へ入るため、**JAR・WAR・fat JARを分けて考えます**。\n:::\n\nJUnitが `test` なのは、テストを動かすときだけ必要だからです。Jakarta EEのAPIが `provided` なのは、アプリサーバーが実行時に同じAPIを提供するからです（第21章）。\n\n> ⚠️ 間違えやすい点 … `SNAPSHOT` は「まだ確定していない版」で、同じバージョン番号のまま\n> 中身が差し替わります。再現性が要るビルド（本番へ出すもの）では、依存に `SNAPSHOT` を\n> 使わないこと。「昨日は通ったのに今日落ちる」の原因になります。\n\n必須演習では、成功表示だけでは要件を満たしていないMavenビルドを実際に直し、続いてモジュールの公開境界をコンパイルで確認します。",
       "samples": [],
       "quiz": [
         {
@@ -448,54 +448,6 @@
         "implement"
       ],
       "extraTasks": [
-        {
-          "objectiveIds": [
-            "ch45-o4"
-          ],
-          "kind": "applied",
-          "required": false,
-          "task": "【任意・依存座標をJavaで集計する練習】実際のMavenビルドを直した後、文字列と集合の処理も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n同じライブラリが、違う版で2回以上書かれていないかを調べます。\n\n入力は、件数 `n`、続けて `n` 件の `group:artifact:version`（例: `org.demo:core:1.0`）です。`group:artifact` が同じで版が違うものがあれば、辞書順に `CONFLICT org.demo:core` の形で出力します。1つもなければ `OK` です。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Set<String>> versions = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String[] p = sc.next().split(\":\", - 1);\n            // ① group:artifact をキーにして、版の集合に加える\n        }\n        // ② 版が2つ以上あるものを出力する。なければ OK\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "競合",
-              "stdin": "3 org.demo:core:1.0 org.demo:web:1.0 org.demo:core:2.0",
-              "expected": "CONFLICT org.demo:core"
-            },
-            {
-              "label": "なし",
-              "stdin": "2 a:b:1 a:c:2",
-              "expected": "OK"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "同一版重複",
-              "stdin": "2 a:b:1 a:b:1",
-              "expected": "OK"
-            },
-            {
-              "label": "0件",
-              "stdin": "0",
-              "expected": "OK"
-            },
-            {
-              "label": "競合が2つ辞書順",
-              "stdin": "4 z:z:1 z:z:2 a:a:1 a:a:2",
-              "expected": "CONFLICT a:a\nCONFLICT z:z"
-            },
-            {
-              "label": "3バージョン",
-              "stdin": "3 a:b:1 a:b:2 a:b:3",
-              "expected": "CONFLICT a:b"
-            }
-          ],
-          "hints": [
-            "キーは `p[0] + \":\" + p[1]` です。",
-            "`computeIfAbsent` でTreeSetを作り、sizeが2以上のキーを出します。"
-          ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Set<String>> versions = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String[] p = sc.next().split(\":\", - 1);\n            versions.computeIfAbsent(p[0] + \":\" + p[1], k -> new TreeSet<>()).add(p[2]);\n        }\n        boolean ok = true;\n        for (var e : versions.entrySet()) {\n            if (e.getValue().size() > 1) {\n                System.out.println(\"CONFLICT \" + e.getKey());\n                ok = false;\n            }\n        }\n        if (ok) {\n            System.out.println(\"OK\");\n        }\n    }\n}\n"
-        },
         {
           "kind": "applied",
           "type": "runtime-lab",

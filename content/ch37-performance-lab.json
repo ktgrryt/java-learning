@@ -125,7 +125,7 @@
       "objectiveIds": [
         "37-o2"
       ],
-      "explanation": "## スレッドダンプは「その瞬間、各処理がどこで待っているか」の写真\n\n画面が固まった、リクエストが返らない、といった症状では、まずJavaの各スレッドが何をしているかを確認します。**スレッドダンプ** は、ある瞬間のスレッド名、状態、実行中のメソッド、保持・待機しているロックを記録したものです。実行中のJVMに対して `jcmd <PID> Thread.print -l` などで取得できます。\n\n主な状態を、調査で必要な意味に絞ると次のようになります。\n\n- `RUNNABLE`: JVMから見て実行可能。CPUで実行中とは限らず、一部のOS処理を待つ場合もある\n- `BLOCKED`: `synchronized` のロックを別スレッドが持っており、入れない\n- `WAITING`: 終了時刻を決めず、通知や別処理の完了を待つ\n- `TIMED_WAITING`: `sleep` や時間指定の待機など、期限付きで待つ\n\n2つ以上のスレッドが、互いの持つロックを待って永久に進めない状態が **デッドロック** です。一方、1つのロックへ処理が集中して遅くなるだけなら **ロック競合** であり、必ずしもデッドロックではありません。\n\nJVMは循環待ちを自分で見つけられるので、デッドロックがあるとスレッドダンプの末尾に `Found one Java-level deadlock` と出ます。同じ検出は、プログラムの中から `ThreadMXBean` の `findDeadlockedThreads()` でも呼べます。\n\n1枚のダンプは一瞬の写真なので、正常な短い待機も写ります。数秒おきに複数回取り、同じスレッドが同じ場所で待ち続けているか、ロック所有者が変化しているかを比べます。次にJFRのロックイベントや処理時間と照合すると、影響の大きさを判断しやすくなります。\n\n任意のJava復習では、単純化したダンプから `BLOCKED` のスレッドと待っている資源を抽出します。`BLOCKED` を見つけることは調査の入口であり、それだけでデッドロックと決めない点も意識してください。\n\n必須演習では動いているJVMからスレッドダンプを取得し、循環待ちのlockを読んでコードを直します。状態一覧をJavaで集計する問題は任意です。",
+      "explanation": "## スレッドダンプは「その瞬間、各処理がどこで待っているか」の写真\n\n画面が固まった、リクエストが返らない、といった症状では、まずJavaの各スレッドが何をしているかを確認します。**スレッドダンプ** は、ある瞬間のスレッド名、状態、実行中のメソッド、保持・待機しているロックを記録したものです。実行中のJVMに対して `jcmd <PID> Thread.print -l` などで取得できます。\n\n主な状態を、調査で必要な意味に絞ると次のようになります。\n\n- `RUNNABLE`: JVMから見て実行可能。CPUで実行中とは限らず、一部のOS処理を待つ場合もある\n- `BLOCKED`: `synchronized` のロックを別スレッドが持っており、入れない\n- `WAITING`: 終了時刻を決めず、通知や別処理の完了を待つ\n- `TIMED_WAITING`: `sleep` や時間指定の待機など、期限付きで待つ\n\n2つ以上のスレッドが、互いの持つロックを待って永久に進めない状態が **デッドロック** です。一方、1つのロックへ処理が集中して遅くなるだけなら **ロック競合** であり、必ずしもデッドロックではありません。\n\nJVMは循環待ちを自分で見つけられるので、デッドロックがあるとスレッドダンプの末尾に `Found one Java-level deadlock` と出ます。同じ検出は、プログラムの中から `ThreadMXBean` の `findDeadlockedThreads()` でも呼べます。\n\n1枚のダンプは一瞬の写真なので、正常な短い待機も写ります。数秒おきに複数回取り、同じスレッドが同じ場所で待ち続けているか、ロック所有者が変化しているかを比べます。次にJFRのロックイベントや処理時間と照合すると、影響の大きさを判断しやすくなります。\n\n`BLOCKED` を見つけることは調査の入口です。それだけで、デッドロックとは決めません。\n\n必須演習では動いているJVMからスレッドダンプを取得し、循環待ちのlockを読んでコードを直します。",
       "samples": [
         {
           "caption": "JVMにデッドロックを見つけさせる",
@@ -224,41 +224,7 @@
       "rubric": [
         "diagnose"
       ],
-      "extraTasks": [
-        {
-          "objectiveIds": [
-            "37-o2"
-          ],
-          "kind": "applied",
-          "required": false,
-          "task": "【任意・スレッドダンプの一覧をJavaで集計する練習】実物のdumpを取得してdeadlockを直した後、文字列処理も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\nスレッドの一覧から、ロックを待って止まっているもの（`BLOCKED`）だけを取り出します。\n\n- スレッド名の辞書順に、`thread waits resource` の形で1行ずつ出力する\n- 1つも無ければ `NONE` と出力する\n\n入力は、件数 `n`（`1` 以上）、続けて `thread state resource` が `n` 組です。`2 workerB BLOCKED lockA workerA RUNNABLE cpu` なら `workerB waits lockA` です。",
-          "starterCode": "import java.util.*;\n\nrecord Entry(String thread, String state, String resource) { }\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Entry> entries = new ArrayList<>();\n        for (int i = 0; i < n; i++) entries.add(new Entry(sc.next(), sc.next(), sc.next()));\n        // ① BLOCKED だけを、スレッド名の順に取り出す\n\n        // ② 1行ずつ出力する。無ければ NONE\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "待機あり",
-              "stdin": "3 workerB BLOCKED lockA workerA RUNNABLE cpu timer TIMED_WAITING clock",
-              "expected": "workerB waits lockA"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "複数",
-              "stdin": "3 z BLOCKED L2 a BLOCKED L1 b WAITING Q",
-              "expected": "a waits L1\nz waits L2"
-            },
-            {
-              "label": "無し",
-              "stdin": "1 main RUNNABLE cpu",
-              "expected": "NONE"
-            }
-          ],
-          "hints": [
-            "filterしてスレッド名でsortedします。",
-            "結果をListへ確定し、emptyを判定します。"
-          ],
-          "solution": "import java.util.*;\n\nrecord Entry(String thread, String state, String resource) { }\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Entry> entries = new ArrayList<>();\n        for (int i = 0; i < n; i++) entries.add(new Entry(sc.next(), sc.next(), sc.next()));\n        List<Entry> blocked = entries.stream()\n                .filter(e -> e.state().equals(\"BLOCKED\"))\n                .sorted(Comparator.comparing(Entry::thread))\n                .toList();\n\n        if (blocked.isEmpty()) {\n            System.out.println(\"NONE\");\n        }\n        for (Entry e : blocked) {\n            System.out.println(e.thread() + \" waits \" + e.resource());\n        }\n    }\n}\n"
-        }
-      ]
+      "extraTasks": []
     },
     {
       "id": "37-3",
@@ -266,7 +232,7 @@
       "objectiveIds": [
         "37-o3"
       ],
-      "explanation": "## 時間の流れを記録し、遅延とJVM内の出来事を重ねる\n\nスレッドダンプが一瞬の写真なら、**JFR（Java Flight Recorder）** はJVMとアプリケーションで起きた出来事を時刻付きで記録する仕組みです。CPU使用、GC、オブジェクト割り当て、ロック待ちなどのイベントをまとめて追えるため、「遅くなった時刻に何が起きたか」を調べられます。\n\n記録した結果を画面で見る道具が **JMC（JDK Mission Control）** です。\n\n動いているJVMに頼んで記録するなら、次のようにします。\n\n```text\njcmd <PID> JFR.start name=slow duration=60s filename=slow.jfr settings=profile\n```\n\n| 指定 | 意味 |\n|---|---|\n| `duration=60s` | 60秒だけ記録する |\n| `filename=slow.jfr` | 記録を保存するファイル |\n| `settings=profile` | 詳しく記録する（ふだん用の `default` より負荷は増える） |\n\nJVMを起動するときから記録するなら、`-XX:StartFlightRecording=` の後ろに、同じ指定をカンマ区切りで書きます。記録にはアプリの情報も入るので、置き場所と、見られる人にも気を付けます。\n\n**GCログ** は、不要なオブジェクトを回収するGCの種類、所要時間、回収前後のメモリ量などを追うための記録です。レイテンシの急上昇時刻と長いGC停止が重なるかを見れば、GCが候補かどうかを絞れます。ただし時刻が重なっただけでは原因確定ではありません。CPU飽和や外部サービスの遅延も同時に確認します。\n\n:::more GCログの出し方と、1行の読み方\nGCログは既定では出ません。時刻と保存の上限まで決めて付けます。\n\n```bash\njava \"-Xlog:gc*:file=gc.log:time,uptime,level,tags:filecount=5,filesize=10M\" -jar app.jar\n```\n\n`gc*` の `*` はシェルが展開しようとするので、**引用符で囲みます**（zshでは囲まないと\n`no matches found` になって起動しません）。\n\nHotSpot系のJVM（Temurin・Oracle JDK など）で出てくるのはこういう行です（`G1` の例。`gc*` は開始の行も出すので、**回収の前後が\n`->` で並んでいる行**を読みます）。OpenJ9系（Semeru）でも同じ指定でファイルは出ますが、中身はXML形式（`<verbosegc>`）で、この形の行にはなりません。\n\n```text\n[2026-08-16T10:12:03.412+0900][12.475s][info][gc,start    ] GC(7) Pause Young (Normal) (G1 Evacuation Pause)\n[2026-08-16T10:12:03.420+0900][12.483s][info][gc          ] GC(7) Pause Young (Normal) (G1 Evacuation Pause) 512M->48M(1024M) 8.203ms\n```\n\n読むところは4つです。\n\n| 見るもの | 上の例 | 分かること |\n|---|---|---|\n| 種類 | `Pause Young` | 若い領域だけの回収か、ヒープ全体か |\n| 理由 | `G1 Evacuation Pause` | なぜ動いたか |\n| 回収前→回収後（ヒープの大きさ） | `512M->48M(1024M)` | 464MB回収した。（ ）内はその時点で確保しているヒープの大きさで、`-Xmx` の上限とは限らない |\n| 止まった時間 | `8.203ms` | この回で止まっていた時間 |\n\n**古い領域まで回収した後の値（`Pause Young (Mixed)` や `Pause Full` の `->` の右）が、回を追って上がり続けているなら、手放していないものがあります**\n（第30章のメモリリーク）。若い領域だけの回収（`Pause Young (Normal)`）の後の値は、古い領域へ移ったオブジェクトの分だけ、リークがなくても上がっていきます。その値だけでは判断しません。止まった時間だけが伸びているなら、上限やコレクタの見直しです。\n`Pause Full` が繰り返し出るのは、ヒープが足りていない合図です。\n\n任意のJava復習では、この行から取り出した「秒」と「止まった時間」だけを入力にしています。\n形式はJVM実装と版で変わるので、**実物のログでは上の4つを自分で見つけてください**。\n:::\n\n:::more メモリの確保（アロケーション）を減らす前に\nまた、**アロケーション** は新しいオブジェクト用のメモリを確保することです。割り当て量が多い箇所を減らすとGC頻度が下がる場合がありますが、可読性を犠牲にする変更を先に行わず、記録上の大きな箇所から検証します。\n:::\n\n任意のJava復習では、GC停止時間がしきい値以上の記録を抽出します。これは「調べるべき時刻」を見つける処理であり、その時点でGCを原因と断定する処理ではありません。\n\n必須演習ではJVMを起動して短いJFRを実際に記録し、`jfr summary`で内容を読みます。停止時間の一覧をJavaで分類する問題は任意です。",
+      "explanation": "## 時間の流れを記録し、遅延とJVM内の出来事を重ねる\n\nスレッドダンプが一瞬の写真なら、**JFR（Java Flight Recorder）** はJVMとアプリケーションで起きた出来事を時刻付きで記録する仕組みです。CPU使用、GC、オブジェクト割り当て、ロック待ちなどのイベントをまとめて追えるため、「遅くなった時刻に何が起きたか」を調べられます。\n\n記録した結果を画面で見る道具が **JMC（JDK Mission Control）** です。\n\n動いているJVMに頼んで記録するなら、次のようにします。\n\n```text\njcmd <PID> JFR.start name=slow duration=60s filename=slow.jfr settings=profile\n```\n\n| 指定 | 意味 |\n|---|---|\n| `duration=60s` | 60秒だけ記録する |\n| `filename=slow.jfr` | 記録を保存するファイル |\n| `settings=profile` | 詳しく記録する（ふだん用の `default` より負荷は増える） |\n\nJVMを起動するときから記録するなら、`-XX:StartFlightRecording=` の後ろに、同じ指定をカンマ区切りで書きます。記録にはアプリの情報も入るので、置き場所と、見られる人にも気を付けます。\n\n**GCログ** は、不要なオブジェクトを回収するGCの種類、所要時間、回収前後のメモリ量などを追うための記録です。レイテンシの急上昇時刻と長いGC停止が重なるかを見れば、GCが候補かどうかを絞れます。ただし時刻が重なっただけでは原因確定ではありません。CPU飽和や外部サービスの遅延も同時に確認します。\n\n:::more GCログの出し方と、1行の読み方\nGCログは既定では出ません。時刻と保存の上限まで決めて付けます。\n\n```bash\njava \"-Xlog:gc*:file=gc.log:time,uptime,level,tags:filecount=5,filesize=10M\" -jar app.jar\n```\n\n`gc*` の `*` はシェルが展開しようとするので、**引用符で囲みます**（zshでは囲まないと\n`no matches found` になって起動しません）。\n\nHotSpot系のJVM（Temurin・Oracle JDK など）で出てくるのはこういう行です（`G1` の例。`gc*` は開始の行も出すので、**回収の前後が\n`->` で並んでいる行**を読みます）。OpenJ9系（Semeru）でも同じ指定でファイルは出ますが、中身はXML形式（`<verbosegc>`）で、この形の行にはなりません。\n\n```text\n[2026-08-16T10:12:03.412+0900][12.475s][info][gc,start    ] GC(7) Pause Young (Normal) (G1 Evacuation Pause)\n[2026-08-16T10:12:03.420+0900][12.483s][info][gc          ] GC(7) Pause Young (Normal) (G1 Evacuation Pause) 512M->48M(1024M) 8.203ms\n```\n\n読むところは4つです。\n\n| 見るもの | 上の例 | 分かること |\n|---|---|---|\n| 種類 | `Pause Young` | 若い領域だけの回収か、ヒープ全体か |\n| 理由 | `G1 Evacuation Pause` | なぜ動いたか |\n| 回収前→回収後（ヒープの大きさ） | `512M->48M(1024M)` | 464MB回収した。（ ）内はその時点で確保しているヒープの大きさで、`-Xmx` の上限とは限らない |\n| 止まった時間 | `8.203ms` | この回で止まっていた時間 |\n\n**古い領域まで回収した後の値（`Pause Young (Mixed)` や `Pause Full` の `->` の右）が、回を追って上がり続けているなら、手放していないものがあります**\n（第30章のメモリリーク）。若い領域だけの回収（`Pause Young (Normal)`）の後の値は、古い領域へ移ったオブジェクトの分だけ、リークがなくても上がっていきます。その値だけでは判断しません。止まった時間だけが伸びているなら、上限やコレクタの見直しです。\n`Pause Full` が繰り返し出るのは、ヒープが足りていない合図です。\n\n形式はJVM実装と版で変わるので、**実物のログでは上の4つを自分で見つけてください**。\n:::\n\n:::more メモリの確保（アロケーション）を減らす前に\nまた、**アロケーション** は新しいオブジェクト用のメモリを確保することです。割り当て量が多い箇所を減らすとGC頻度が下がる場合がありますが、可読性を犠牲にする変更を先に行わず、記録上の大きな箇所から検証します。\n:::\n\n止まった時間が長い行は、「調べるべき時刻」を教えてくれます。その時点で、GCが原因だと決めるわけではありません。\n\n必須演習ではJVMを起動して短いJFRを実際に記録し、`jfr summary`で内容を読みます。",
       "samples": [
         {
           "caption": "独自JFRイベントは、記録中にだけ残る",
@@ -348,41 +314,7 @@
       "rubric": [
         "diagnose"
       ],
-      "extraTasks": [
-        {
-          "objectiveIds": [
-            "37-o3"
-          ],
-          "kind": "applied",
-          "required": false,
-          "task": "【任意・停止時間の一覧をJavaで分類する練習】JFRを実際に記録した後、しきい値判定も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\nGCで止まった時間の一覧から、長く止まったところだけを探します。\n\n- 止まった時間が `50` ミリ秒以上なら、`SPIKE 秒 止まった時間` と出力する\n- 1つも無ければ、最後に `STABLE` と出力する（ひな形にあります）\n\n入力は、件数 `n`（`1` 以上）、続けて `秒 止まった時間`（どちらも `0` 以上の整数）が `n` 組です。`2 1 2 2 60` なら `SPIKE 2 60` です。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        boolean spike = false;\n        for (int i = 0; i < n; i++) {\n            int second = sc.nextInt();\n            int pause = sc.nextInt();\n\n            // TODO 50ミリ秒以上なら出力して、spike を true にする\n        }\n        if (!spike) System.out.println(\"STABLE\");\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "スパイク",
-              "stdin": "4 1 2 2 60 3 10 4 120",
-              "expected": "SPIKE 2 60\nSPIKE 4 120"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "境界",
-              "stdin": "2 1 49 2 50",
-              "expected": "SPIKE 2 50"
-            },
-            {
-              "label": "安定",
-              "stdin": "1 5 0",
-              "expected": "STABLE"
-            }
-          ],
-          "hints": [
-            "pause>=50なら表示しspike=trueにします。",
-            "入力順のまま表示します。"
-          ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        boolean spike = false;\n        for (int i = 0; i < n; i++) {\n            int second = sc.nextInt();\n            int pause = sc.nextInt();\n\n            if (pause >= 50) {\n                System.out.println(\"SPIKE \" + second + \" \" + pause);\n                spike = true;\n            }\n        }\n        if (!spike) System.out.println(\"STABLE\");\n    }\n}\n"
-        }
-      ]
+      "extraTasks": []
     },
     {
       "id": "37-4",

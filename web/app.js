@@ -18,6 +18,7 @@
   'use strict';
 
   var md = window.JQMarkdown.render;
+  var mdInline = window.JQMarkdown.inline;
   var esc = window.JQHighlight.escapeHtml;
   var hlJava = window.JQHighlight.java;
   var hlSql = window.JQHighlight.sql;
@@ -5686,7 +5687,7 @@
     }
     if (task.type === 'artifact') {
       var requirements = (task.artifact.requirements || []).map(function (message) {
-        return '<li>' + esc(message) + '</li>';
+        return '<li>' + mdInline(message) + '</li>';
       }).join('');
       return '<div class="cases artifact-requirements">' +
         '<div class="cases-title">検証すること（全' + task.artifact.checkCount + '件）</div>' +
@@ -6025,7 +6026,7 @@
       (res.checks || []).forEach(function (check) {
         html += '<li class="case-result ' + (check.pass ? 'pass' : 'fail') + '">' +
           '<div class="case-result-head"><span class="case-mark">' + (check.pass ? '✅' : '❌') + '</span>' +
-          '<span class="case-label">' + esc(check.message) + '</span></div></li>';
+          '<span class="case-label">' + mdInline(check.message) + '</span></div></li>';
       });
       html += '</ul><div class="out-label">runtime lab出力</div><pre class="out-pre project-output">' +
         (res.output ? esc(res.output) : '<em>（出力はありません）</em>') + '</pre>';
@@ -6074,7 +6075,7 @@
       res.checks.forEach(function (check) {
         html += '<li class="case-result ' + (check.pass ? 'pass' : 'fail') + '">' +
           '<div class="case-result-head"><span class="case-mark">' + (check.pass ? '✅' : '❌') + '</span>' +
-          '<span class="case-label">' + esc(check.message) + '</span></div></li>';
+          '<span class="case-label">' + mdInline(check.message) + '</span></div></li>';
       });
       html += '</ul>';
       result.innerHTML = html + '</div>';
@@ -6102,7 +6103,7 @@
 
     if (sourceFailures.length) {
       html += '<div class="hint-box"><strong>🧩 問題で指定された書き方を確認してください</strong><ul>'
-        + sourceFailures.map(function (message) { return '<li>' + esc(message) + '</li>'; }).join('')
+        + sourceFailures.map(function (message) { return '<li>' + mdInline(message) + '</li>'; }).join('')
         + '</ul></div>';
     }
 

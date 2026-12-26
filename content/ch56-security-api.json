@@ -28,7 +28,7 @@
       "objectiveIds": [
         "ch56-o1"
       ],
-      "explanation": "HTTPをそのまま使うと、途中で通信をのぞかれたとき、パスワードや注文の内容が読まれてしまいます。つないだ相手が、偽物のサーバーかもしれません。\n\n**TLS** は、この2つを防ぐ仕組みです。HTTPをTLSで守ったものが、**HTTPS** です。\n\n- 通信の中身を **暗号化** する。書き換えられても気づける\n- **相手が本物か** を確かめる\n\n## 証明書は、サーバーの身分証明書\n\nつないだとき、サーバーは **証明書** を見せます。受け取った側は、3つのことを確かめます。\n\n1. 信頼している機関（**認証局、CA**）が発行したものか\n2. 期限が切れていないか\n3. つなごうとした名前（`localhost` など）が、証明書に書いてあるか\n\n3つ目の名前は、証明書の **SAN** という欄に書きます。`dns:cafe.example`、`ip:192.0.2.10` のように並べます。\n\n> ⚠️ 「どんな証明書でも信頼する」という設定は、開発でも使いません。暗号化はされていても、**偽物の相手と安全に話している** ことになってしまいます。\n\n## 2つの入れ物\n\n| 名前 | 入れるもの |\n|---|---|\n| **keystore** | 自分の証明書と、**秘密鍵**（自分が持ち主である証拠） |\n| **truststore** | 信頼する相手（CAなど）の証明書 |\n\n証明書は見せてもよいものですが、秘密鍵は、必要なプログラムだけが読める場所に置きます。\n\n## Javaで「信頼する相手」を決める\n\n`HttpClient` などに渡す `SSLContext` を作ります。使う部品は3つです。\n\n| 部品 | すること |\n|---|---|\n| `KeyStore` | truststoreのファイルを読む。`KeyStore.getInstance(\"PKCS12\")` で作り、`load(入力ストリーム, パスワードのchar配列)` で読む |\n| `TrustManagerFactory` | 信頼する相手を調べる係を作る。`getInstance(\"PKIX\")` で作り、`init(keyStore)` で渡す |\n| `SSLContext` | TLSの設定をまとめる。`init(null, 係の配列, null)` で渡す。係の配列は `getTrustManagers()` で取り出す |\n\n:::more 期限切れを防ぐ\n期限が切れると、急につながらなくなります。残りの日数を見張り、早めに新しい証明書に取り替えます。自動で更新していても、失敗に気づけるようにしておきます。\n:::\n\n:::more 調べるための道具と、mTLS\n- `keytool` … 証明書を作ったり、中身を見たりする、JDKに入っている道具\n- `openssl s_client` … 実際につないで、相手が見せた証明書を調べる道具\n\n信頼する機関までの署名のつながりを **証明書チェーン** と呼びます。\n\nつなぐ側も証明書を見せて、お互いに確かめ合う方式を **mTLS** と呼びます。\n:::\n\n証明書が信頼できるかは、本物の接続でしか確かめられません。必須の演習では、`labs/security-platform` で実際にTLSでつなぎます。Javaで証明書の表示を読む問題は任意です。",
+      "explanation": "HTTPをそのまま使うと、途中で通信をのぞかれたとき、パスワードや注文の内容が読まれてしまいます。つないだ相手が、偽物のサーバーかもしれません。\n\n**TLS** は、この2つを防ぐ仕組みです。HTTPをTLSで守ったものが、**HTTPS** です。\n\n- 通信の中身を **暗号化** する。書き換えられても気づける\n- **相手が本物か** を確かめる\n\n## 証明書は、サーバーの身分証明書\n\nつないだとき、サーバーは **証明書** を見せます。受け取った側は、3つのことを確かめます。\n\n1. 信頼している機関（**認証局、CA**）が発行したものか\n2. 期限が切れていないか\n3. つなごうとした名前（`localhost` など）が、証明書に書いてあるか\n\n3つ目の名前は、証明書の **SAN** という欄に書きます。`dns:cafe.example`、`ip:192.0.2.10` のように並べます。\n\n> ⚠️ 「どんな証明書でも信頼する」という設定は、開発でも使いません。暗号化はされていても、**偽物の相手と安全に話している** ことになってしまいます。\n\n## 2つの入れ物\n\n| 名前 | 入れるもの |\n|---|---|\n| **keystore** | 自分の証明書と、**秘密鍵**（自分が持ち主である証拠） |\n| **truststore** | 信頼する相手（CAなど）の証明書 |\n\n証明書は見せてもよいものですが、秘密鍵は、必要なプログラムだけが読める場所に置きます。\n\n## Javaで「信頼する相手」を決める\n\n`HttpClient` などに渡す `SSLContext` を作ります。使う部品は3つです。\n\n| 部品 | すること |\n|---|---|\n| `KeyStore` | truststoreのファイルを読む。`KeyStore.getInstance(\"PKCS12\")` で作り、`load(入力ストリーム, パスワードのchar配列)` で読む |\n| `TrustManagerFactory` | 信頼する相手を調べる係を作る。`getInstance(\"PKIX\")` で作り、`init(keyStore)` で渡す |\n| `SSLContext` | TLSの設定をまとめる。`init(null, 係の配列, null)` で渡す。係の配列は `getTrustManagers()` で取り出す |\n\n:::more 期限切れを防ぐ\n期限が切れると、急につながらなくなります。残りの日数を見張り、早めに新しい証明書に取り替えます。自動で更新していても、失敗に気づけるようにしておきます。\n:::\n\n:::more 調べるための道具と、mTLS\n- `keytool` … 証明書を作ったり、中身を見たりする、JDKに入っている道具\n- `openssl s_client` … 実際につないで、相手が見せた証明書を調べる道具\n\n信頼する機関までの署名のつながりを **証明書チェーン** と呼びます。\n\nつなぐ側も証明書を見せて、お互いに確かめ合う方式を **mTLS** と呼びます。\n:::\n\n証明書が信頼できるかは、本物の接続でしか確かめられません。必須の演習では、`labs/security-platform` で実際にTLSでつなぎます。",
       "samples": [],
       "quiz": [
         {
@@ -120,61 +120,7 @@
         "implement",
         "diagnose"
       ],
-      "extraTasks": [
-        {
-          "objectiveIds": [
-            "ch56-o1"
-          ],
-          "kind": "applied",
-          "required": false,
-          "task": "【任意・証明書表示をJavaで解析する練習】実TLS接続で証明書を確認した後、日付とwildcard判定も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n証明書の内容を読んで、使えるかどうかを判定します。読み込みと、最後の判定 `verdict` は、ひな形にあります。\n\n1. `matches` … 証明書に書かれた名前の1つ `entry` が、つなぐ相手 `host` に合うかを返す\n   - `*.` で始まらなければ、同じ文字列のときだけ `true`\n   - `*.example.com` なら、`api.example.com` には合い、`sub.api.example.com` や `example.com` には合わない。`*` は、`.` を含まない1つ分だけ\n2. `main` … 残りの日数 `left` を計算する。`today` から `until` までの日数です\n\n入力は、今日、基準の日数、つなぐ相手、件数と、1件につき3行です。\n\n```\nToday: 2026-08-15\nThreshold: 30\nHost: api.example.com\n1\nSubject: CN=api.example.com\nValid until: 2026-09-01\nSAN: DNS:api.example.com, DNS:www.example.com\n```\n\n残りが17日で、基準の30日以下なので、出力は `api.example.com ROTATE` です。",
-          "starterCode": "import java.time.LocalDate;\nimport java.time.temporal.ChronoUnit;\nimport java.util.*;\n\npublic class Main {\n    /** SANの1つが、相手の名前に合うか。 */\n    static boolean matches(String entry, String host) {\n        // TODO ① *. で始まるかどうかで分ける\n        return false;   // 仮の値。書けたら消す\n    }\n\n    /** SANのどれかが、相手の名前に合うか。 */\n    static boolean covers(String san, String host) {\n        for (String entry : san.split(\",\")) {\n            String name = entry.trim();\n            if (name.startsWith(\"DNS:\")) {\n                name = name.substring(4).trim();\n            }\n            if (matches(name, host)) {\n                return true;\n            }\n        }\n        return false;\n    }\n\n    static String verdict(long left, String san, String host, long threshold) {\n        if (left < 0) {\n            return \"EXPIRED\";\n        }\n        if (!covers(san, host)) {\n            return \"HOSTNAME_MISMATCH\";\n        }\n        if (left <= threshold) {\n            return \"ROTATE\";\n        }\n        return \"OK\";\n    }\n\n    /** 「Host: api.example.com」の : より後ろを返す。 */\n    static String value(String line) {\n        return line.substring(line.indexOf(':') + 1).trim();\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate today = LocalDate.parse(value(sc.nextLine()));\n        long threshold = Long.parseLong(value(sc.nextLine()));\n        String host = value(sc.nextLine());\n        int n = Integer.parseInt(sc.nextLine().trim());\n        for (int i = 0; i < n; i++) {\n            String subject = value(sc.nextLine());\n            LocalDate until = LocalDate.parse(value(sc.nextLine()));\n            String san = value(sc.nextLine());\n\n            String name = subject.substring(subject.indexOf(\"CN=\") + 3).trim();\n            long left = 0;   // 仮の値。② 残りの日数に直す\n            System.out.println(name + \" \" + verdict(left, san, host, threshold));\n        }\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "残り17日で更新期、もう1件は期限切れ",
-              "stdin": "Today: 2026-08-15\nThreshold: 30\nHost: api.example.com\n2\nSubject: CN=api.example.com\nValid until: 2026-09-01\nSAN: DNS:api.example.com, DNS:www.example.com\nSubject: CN=old.example.com\nValid until: 2026-08-01\nSAN: DNS:old.example.com\n",
-              "expected": "api.example.com ROTATE\nold.example.com EXPIRED"
-            },
-            {
-              "label": "期限に余裕があり一致もする",
-              "stdin": "Today: 2026-08-15\nThreshold: 30\nHost: api.example.com\n1\nSubject: CN=api.example.com\nValid until: 2027-01-01\nSAN: DNS:api.example.com\n",
-              "expected": "api.example.com OK"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "SANに接続先が無い",
-              "stdin": "Today: 2026-08-15\nThreshold: 30\nHost: api.example.com\n1\nSubject: CN=other.example.com\nValid until: 2027-06-30\nSAN: DNS:other.example.com\n",
-              "expected": "other.example.com HOSTNAME_MISMATCH"
-            },
-            {
-              "label": "ワイルドカードが1ラベルに一致",
-              "stdin": "Today: 2026-08-15\nThreshold: 30\nHost: api.example.com\n1\nSubject: CN=wild\nValid until: 2027-06-30\nSAN: DNS:*.example.com\n",
-              "expected": "wild OK"
-            },
-            {
-              "label": "ワイルドカードは複数ラベルに一致しない",
-              "stdin": "Today: 2026-08-15\nThreshold: 30\nHost: sub.api.example.com\n1\nSubject: CN=wild\nValid until: 2027-06-30\nSAN: DNS:*.example.com\n",
-              "expected": "wild HOSTNAME_MISMATCH"
-            },
-            {
-              "label": "期限切れはホスト名より先に判定",
-              "stdin": "Today: 2026-08-15\nThreshold: 30\nHost: api.example.com\n1\nSubject: CN=gone.example.com\nValid until: 2026-08-14\nSAN: DNS:gone.example.com\n",
-              "expected": "gone.example.com EXPIRED"
-            },
-            {
-              "label": "残り日数が閾値ちょうどと閾値+1",
-              "stdin": "Today: 2026-08-15\nThreshold: 30\nHost: api.example.com\n2\nSubject: CN=api.example.com\nValid until: 2026-09-14\nSAN: DNS:api.example.com\nSubject: CN=api.example.com\nValid until: 2026-09-15\nSAN: DNS:api.example.com\n",
-              "expected": "api.example.com ROTATE\napi.example.com OK"
-            }
-          ],
-          "hints": [
-            "①は `entry.substring(1)` で `.example.com` を取り出し、`host.endsWith(…)` で終わりが同じかを調べます。",
-            "①の残りは、`host` からその終わりの部分を除いた文字列です。空ではなく、`.` も含まなければ合っています。②は `ChronoUnit.DAYS.between(today, until)` です。"
-          ],
-          "solution": "import java.time.LocalDate;\nimport java.time.temporal.ChronoUnit;\nimport java.util.*;\n\npublic class Main {\n    /** SANの1つが、相手の名前に合うか。 */\n    static boolean matches(String entry, String host) {\n        if (!entry.startsWith(\"*.\")) {\n            return entry.equals(host);\n        }\n        String suffix = entry.substring(1);      // \".example.com\"\n        if (!host.endsWith(suffix)) {\n            return false;\n        }\n        String label = host.substring(0, host.length() - suffix.length());\n        return !label.isEmpty() && !label.contains(\".\");\n    }\n\n    /** SANのどれかが、相手の名前に合うか。 */\n    static boolean covers(String san, String host) {\n        for (String entry : san.split(\",\")) {\n            String name = entry.trim();\n            if (name.startsWith(\"DNS:\")) {\n                name = name.substring(4).trim();\n            }\n            if (matches(name, host)) {\n                return true;\n            }\n        }\n        return false;\n    }\n\n    static String verdict(long left, String san, String host, long threshold) {\n        if (left < 0) {\n            return \"EXPIRED\";\n        }\n        if (!covers(san, host)) {\n            return \"HOSTNAME_MISMATCH\";\n        }\n        if (left <= threshold) {\n            return \"ROTATE\";\n        }\n        return \"OK\";\n    }\n\n    /** 「Host: api.example.com」の : より後ろを返す。 */\n    static String value(String line) {\n        return line.substring(line.indexOf(':') + 1).trim();\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate today = LocalDate.parse(value(sc.nextLine()));\n        long threshold = Long.parseLong(value(sc.nextLine()));\n        String host = value(sc.nextLine());\n        int n = Integer.parseInt(sc.nextLine().trim());\n        for (int i = 0; i < n; i++) {\n            String subject = value(sc.nextLine());\n            LocalDate until = LocalDate.parse(value(sc.nextLine()));\n            String san = value(sc.nextLine());\n\n            String name = subject.substring(subject.indexOf(\"CN=\") + 3).trim();\n            long left = ChronoUnit.DAYS.between(today, until);\n            System.out.println(name + \" \" + verdict(left, san, host, threshold));\n        }\n    }\n}\n"
-        }
-      ]
+      "extraTasks": []
     },
     {
       "id": "56-2",

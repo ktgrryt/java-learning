@@ -1470,10 +1470,6 @@ public final class ProgressStore {
                     Map.entry("37-1", 2),
                     Map.entry("37-5", 3),
                     Map.entry("45-5", 3),
-                    Map.entry("46-1", 1),
-                    Map.entry("46-2", 1),
-                    Map.entry("46-3", 1),
-                    Map.entry("46-4", 1),
                     Map.entry("48-1", 1),
                     Map.entry("48-2", 1),
                     Map.entry("50-1", 1),
@@ -1495,12 +1491,7 @@ public final class ProgressStore {
                     Map.entry("53-5", 1),
                     Map.entry("55-3", 1),
                     Map.entry("58-5", 1),
-                    Map.entry("60-2", 1),
-                    Map.entry("61-3", 1),
-                    Map.entry("60-3", 1),
-                    Map.entry("60-4", 1),
                     Map.entry("61-5", 1),
-                    Map.entry("62-4", 1),
                     Map.entry("62-6", 1));
 
     /** 読み替える旧キーの一覧。検査が自前の写しを持たないように公開する。 */

@@ -65,7 +65,7 @@
       "objectiveIds": [
         "ch52-o2"
       ],
-      "explanation": "## なぜビルドツールと依存管理が必要なのか\n\nJavaアプリは、自分が書いたコードだけではできていません。テスト用ライブラリ、Webフレームワーク、DBドライバなど、多くの外部部品を使います。開発者ごとに手作業でJARを集めると、Aさんの環境では動くのにBさんやCIでは動かない、という状態になります。\n\n**ビルドツール**は、ソースのコンパイル、テスト、ライブラリの取得、配布物の作成を、決めた手順で繰り返す道具です。代表例がMavenとGradleです。\n\n- **Maven** — `pom.xml`に必要な部品と処理を宣言し、`test`や`package`など決まった段階で実行する\n- **Gradle** — タスクとその前後関係を、専用の書き方（DSL）で定義する\n- **wrapper（ラッパー）** — プロジェクトが指定した版のMaven/Gradleを実行する小さな起動スクリプト\n- **JDK toolchain** — コンパイルやテストに使うJDKの版を指定する仕組み\n\nラッパーとJDKの版を固定すると、開発PCとCIで同じ条件を作りやすくなります。\n\n### 依存関係で起きる問題\n\n自分が直接追加したライブラリを**直接依存**、そのライブラリが内部で必要として連れてくるものを**推移的依存**と呼びます。\n\n```text\n自分のアプリ → web-library 2.0 → json-library 3.0\n             → db-library 1.5  → json-library 2.4\n```\n\n:::more mvn dependency:tree で見たときの表示\n`mvn dependency:tree -Dverbose` は、これを次の形で出します（`-Dverbose` を付けないと、採用されなかった版の行は出ません）。採用されなかった版には理由が付きます。\n\n```text\n[INFO] com.example:app:jar:1.0.0\n[INFO] +- org.example:web-library:jar:2.0:compile\n[INFO] |  \\- org.example:json-library:jar:3.0:compile\n[INFO] \\- org.example:db-library:jar:1.5:compile\n[INFO]    \\- (org.example:json-library:jar:2.4:compile - omitted for conflict with 3.0)\n```\n:::\n\nこの例では、同じJSONライブラリの別バージョンが要求されています。ビルドツールはいずれか一つを選びますが、選ばれた版に必要なメソッドがなければ、実行時に`NoSuchMethodError`などが起きます。\n\n### BOMとロックファイル\n\n**BOM（Bill of Materials）**は、一緒に使えるライブラリのバージョンをセットで定義した一覧です。SpringやQuarkusなどが公開するBOMを使うと、関連部品を個別に推測せず、検証された組み合わせへそろえられます。\n\n**ロックファイル**は、実際に選ばれた依存の版を記録するファイルです。次回も同じ版を取得できるため、「昨日と同じコードなのに違う依存が選ばれた」という事故を防ぎます。Mavenでは`dependency:tree`、Gradleでは`dependencies`などで、最終的に何が選ばれたかを確認します。\n\n大切なのはツール名を覚えることではなく、**誰が、どこで実行しても、同じ入力から同じ成果物を作れる状態にすること**です。依存を追加したときは、目的、選ばれた版、ライセンス、既知の脆弱性、不要になった依存が残っていないかまで確認します。\n\n必須演習では、用意されたMavenプロジェクトで実際に`NoSuchMethodError`を再現し、`pom.xml`を直してJackson関連部品の版をそろえます。依存ツリーの文字列をJavaで解析する問題は任意です。",
+      "explanation": "## なぜビルドツールと依存管理が必要なのか\n\nJavaアプリは、自分が書いたコードだけではできていません。テスト用ライブラリ、Webフレームワーク、DBドライバなど、多くの外部部品を使います。開発者ごとに手作業でJARを集めると、Aさんの環境では動くのにBさんやCIでは動かない、という状態になります。\n\n**ビルドツール**は、ソースのコンパイル、テスト、ライブラリの取得、配布物の作成を、決めた手順で繰り返す道具です。代表例がMavenとGradleです。\n\n- **Maven** — `pom.xml`に必要な部品と処理を宣言し、`test`や`package`など決まった段階で実行する\n- **Gradle** — タスクとその前後関係を、専用の書き方（DSL）で定義する\n- **wrapper（ラッパー）** — プロジェクトが指定した版のMaven/Gradleを実行する小さな起動スクリプト\n- **JDK toolchain** — コンパイルやテストに使うJDKの版を指定する仕組み\n\nラッパーとJDKの版を固定すると、開発PCとCIで同じ条件を作りやすくなります。\n\n### 依存関係で起きる問題\n\n自分が直接追加したライブラリを**直接依存**、そのライブラリが内部で必要として連れてくるものを**推移的依存**と呼びます。\n\n```text\n自分のアプリ → web-library 2.0 → json-library 3.0\n             → db-library 1.5  → json-library 2.4\n```\n\n:::more mvn dependency:tree で見たときの表示\n`mvn dependency:tree -Dverbose` は、これを次の形で出します（`-Dverbose` を付けないと、採用されなかった版の行は出ません）。採用されなかった版には理由が付きます。\n\n```text\n[INFO] com.example:app:jar:1.0.0\n[INFO] +- org.example:web-library:jar:2.0:compile\n[INFO] |  \\- org.example:json-library:jar:3.0:compile\n[INFO] \\- org.example:db-library:jar:1.5:compile\n[INFO]    \\- (org.example:json-library:jar:2.4:compile - omitted for conflict with 3.0)\n```\n:::\n\nこの例では、同じJSONライブラリの別バージョンが要求されています。ビルドツールはいずれか一つを選びますが、選ばれた版に必要なメソッドがなければ、実行時に`NoSuchMethodError`などが起きます。\n\n### BOMとロックファイル\n\n**BOM（Bill of Materials）**は、一緒に使えるライブラリのバージョンをセットで定義した一覧です。SpringやQuarkusなどが公開するBOMを使うと、関連部品を個別に推測せず、検証された組み合わせへそろえられます。\n\n**ロックファイル**は、実際に選ばれた依存の版を記録するファイルです。次回も同じ版を取得できるため、「昨日と同じコードなのに違う依存が選ばれた」という事故を防ぎます。Mavenでは`dependency:tree`、Gradleでは`dependencies`などで、最終的に何が選ばれたかを確認します。\n\n大切なのはツール名を覚えることではなく、**誰が、どこで実行しても、同じ入力から同じ成果物を作れる状態にすること**です。依存を追加したときは、目的、選ばれた版、ライセンス、既知の脆弱性、不要になった依存が残っていないかまで確認します。\n\n必須演習では、用意されたMavenプロジェクトで実際に`NoSuchMethodError`を再現し、`pom.xml`を直してJackson関連部品の版をそろえます。",
       "samples": [],
       "quiz": [
         {
@@ -154,51 +154,7 @@
       "rubric": [
         "diagnose"
       ],
-      "extraTasks": [
-        {
-          "objectiveIds": [
-            "ch52-o2"
-          ],
-          "kind": "applied",
-          "required": false,
-          "task": "【任意・依存ツリー文字列をJavaで読む練習】実際のMavenで衝突を解消した後、文字列解析も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n`mvn dependency:tree -Dverbose` の出力から、版がぶつかった部品を探します。注目するのは、次のような行です。\n\n```\n[INFO]    \\- org.example:json-library:jar:2.4:compile - omitted for conflict with 3.0\n```\n\n`json-library` の `2.4` は使われず、`3.0` が選ばれた、という意味です。部品は `groupId:artifactId:種類:版:範囲` の形で書かれています。\n\n1. `omitted for conflict with ` が無い行は飛ばす\n2. 選ばれた版 `winner` を取り出す（この文字列の後ろ）\n3. `parts` から名前と、使われなかった版を取り出し、`CONFLICT 名前 選ばれた版 使われなかった版` の文字列を `conflicts` に加える\n\n並べ替えと出力はひな形にあります。1件も無ければ `OK` です。\n\n入力は、行数、続けて出力の各行です。上の行があれば `CONFLICT json-library 3.0 2.4` となります。`omitted for duplicate` は同じ版が重なっただけなので、数えません。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n\n    static final String MARK = \"omitted for conflict with \";\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine().trim());\n        List<String> conflicts = new ArrayList<>();\n\n        for (int i = 0; i < n; i++) {\n            String line = sc.nextLine();\n            int at = line.indexOf(MARK);\n            // ① MARK が無い行（at が -1）は飛ばす\n\n            // ② MARK の後ろから、選ばれた版 winner を取り出す\n\n            // ③ coordinate(line) を \":\" で分け、結果の文字列を conflicts に加える\n        }\n\n        // 名前の辞書順、同じ名前なら使われなかった版の順に並べる\n        conflicts.sort(Comparator.comparing((String s) -> s.split(\" \")[1])\n                .thenComparing(s -> s.split(\" \")[3]));\n        for (String conflict : conflicts) {\n            System.out.println(conflict);\n        }\n        if (conflicts.isEmpty()) {\n            System.out.println(\"OK\");\n        }\n    }\n\n    /** 行の中から groupId:artifactId:種類:版:範囲 の形の語を取り出す。 */\n    static String coordinate(String line) {\n        for (String token : line.split(\" +\")) {\n            if (token.split(\":\").length >= 4) {\n                return token;\n            }\n        }\n        return \":::\";\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "json-libraryの版が衝突",
-              "stdin": "5\n[INFO] com.example:app:jar:1.0.0\n[INFO] +- org.example:web-library:jar:2.0:compile\n[INFO] |  \\- org.example:json-library:jar:3.0:compile\n[INFO] \\- org.example:db-library:jar:1.5:compile\n[INFO]    \\- org.example:json-library:jar:2.4:compile - omitted for conflict with 3.0\n",
-              "expected": "CONFLICT json-library 3.0 2.4"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "衝突なし",
-              "stdin": "3\n[INFO] com.example:app:jar:1.0.0\n[INFO] +- org.example:web-library:jar:2.0:compile\n[INFO] \\- org.example:json-library:jar:3.0:compile\n",
-              "expected": "OK"
-            },
-            {
-              "label": "omitted for duplicateは報告しない",
-              "stdin": "3\n[INFO] com.example:app:jar:1.0.0\n[INFO] +- org.example:a:jar:1.0:compile\n[INFO] \\- org.example:a:jar:1.0:compile - omitted for duplicate\n",
-              "expected": "OK"
-            },
-            {
-              "label": "2つのartifactが衝突（辞書順）",
-              "stdin": "5\n[INFO] com.example:app:jar:1.0.0\n[INFO] +- org.example:zlib:jar:9.0:compile\n[INFO] |  \\- org.example:zlib:jar:8.0:compile - omitted for conflict with 9.0\n[INFO] \\- org.example:alib:jar:2.0:compile\n[INFO]    \\- org.example:alib:jar:1.0:compile - omitted for conflict with 2.0\n",
-              "expected": "CONFLICT alib 2.0 1.0\nCONFLICT zlib 9.0 8.0"
-            },
-            {
-              "label": "同じartifactが2回衝突",
-              "stdin": "4\n[INFO] com.example:app:jar:1.0.0\n[INFO] +- org.example:json-library:jar:2.5:compile - omitted for conflict with 3.0\n[INFO] +- org.example:json-library:jar:2.4:compile - omitted for conflict with 3.0\n[INFO] \\- org.example:json-library:jar:3.0:compile\n",
-              "expected": "CONFLICT json-library 3.0 2.4\nCONFLICT json-library 3.0 2.5"
-            }
-          ],
-          "hints": [
-            "①は `if (at < 0) { continue; }` です。`indexOf` は、見つからなければ `-1` を返します。",
-            "②は `line.substring(at + MARK.length()).trim()` です。"
-          ],
-          "solution": "import java.util.*;\n\npublic class Main {\n\n    static final String MARK = \"omitted for conflict with \";\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine().trim());\n        List<String> conflicts = new ArrayList<>();\n\n        for (int i = 0; i < n; i++) {\n            String line = sc.nextLine();\n            int at = line.indexOf(MARK);\n            if (at < 0) {\n                continue;\n            }\n\n            String winner = line.substring(at + MARK.length()).trim();\n            String[] parts = coordinate(line).split(\":\");\n            conflicts.add(\"CONFLICT \" + parts[1] + \" \" + winner + \" \" + parts[3]);\n        }\n\n        // 名前の辞書順、同じ名前なら使われなかった版の順に並べる\n        conflicts.sort(Comparator.comparing((String s) -> s.split(\" \")[1])\n                .thenComparing(s -> s.split(\" \")[3]));\n        for (String conflict : conflicts) {\n            System.out.println(conflict);\n        }\n        if (conflicts.isEmpty()) {\n            System.out.println(\"OK\");\n        }\n    }\n\n    /** 行の中から groupId:artifactId:種類:版:範囲 の形の語を取り出す。 */\n    static String coordinate(String line) {\n        for (String token : line.split(\" +\")) {\n            if (token.split(\":\").length >= 4) {\n                return token;\n            }\n        }\n        return \":::\";\n    }\n}\n"
-        }
-      ]
+      "extraTasks": []
     },
     {
       "id": "52-6",

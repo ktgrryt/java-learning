@@ -239,9 +239,114 @@
       "objectiveIds": [
         "ch61-o3"
       ],
-      "explanation": "Open Libertyのアプリコードは、特定ベンダー専用APIよりJakarta EEの標準APIを中心に書けます。Jakarta RESTはHTTP API、CDI（Contexts and Dependency Injection）は部品の生成とDI、Jakarta Validationは入力検証、JSON-BはJavaオブジェクトとJSONの変換を担当します。実装を標準APIの境界に保つと、別のJakarta EE実装へ移す場合の変更範囲を抑えやすくなります。\n\n```java\n@Path(\"/greeting\")\n@Produces(MediaType.APPLICATION_JSON)\npublic class GreetingResource {\n    @Inject\n    GreetingService service;\n\n    @GET\n    public GreetingResponse greet(@QueryParam(\"name\") @NotBlank String name) {\n        return new GreetingResponse(service.message(name));\n    }\n}\n```\n\n## 注釈の意味\n\n`@Path`はURL、`@GET`はHTTPメソッド、`@Produces`はレスポンス形式です。`@Inject`によりCDIがGreetingServiceを渡します。Serviceには`@ApplicationScoped`を付けるとアプリ内で共有されます。共有されるため、利用者ごとの入力をフィールドへ保存してはいけません。\n\n## 役割を分ける\n\nJakarta Validationを有効にすると、`@NotBlank`などの制約違反をHTTP境界で検出できます。業務上の「在庫が足りない」のような規則はValidationだけへ押し込まずServiceで判定します。役割は、ResourceがHTTPを受ける、Serviceが業務ルールを実行する、RepositoryがDBを操作する、DTO（Data Transfer Object）がHTTPの入力・出力データを運ぶ、と分けます。この分担にすると変更理由が混ざりにくく、HTTPを起動しないServiceの単体テストも書きやすくなります。Open Libertyでは、これらのコードが使うランタイム機能をFeature Managerで有効にする点も忘れないでください。\n\n:::more URLの始まりと、エラーの形\nアプリのベースパスは`@ApplicationPath(\"/api\")`を付けた`Application`サブクラスで定義できます。この場合、上のResourceは`/api/greeting`になります。404、400、409などのエラーJSONを統一するには`ExceptionMapper`を使います。例外詳細を利用者へそのまま公開しない原則も同じです。\n\n:::\n\n## 次の実装演習へ\n\n実際のフレームワークを通した検証は、61-6の実行演習で行います。",
-      "samples": [],
+      "explanation": "## 標準の注釈で、APIを書く\n\nOpen Libertyのアプリは、製品だけの書き方ではなく、**Jakarta EEの標準** で書きます。標準で書いておくと、別の製品へ移すときに直すところが少なくて済みます。\n\n| 標準 | 受け持つこと |\n|---|---|\n| Jakarta REST | URLとメソッドを結び付ける |\n| CDI | 部品を作って、必要なクラスに渡す |\n| Jakarta Validation | 入力を検査する |\n| JSON-B | JavaのオブジェクトとJSONを変換する |\n\n```java\n@Path(\"/greeting\")\n@Produces(MediaType.APPLICATION_JSON)\npublic class GreetingResource {\n    @Inject\n    GreetingService service;\n\n    @GET\n    public GreetingResponse greet(@QueryParam(\"name\") @NotBlank String name) {\n        return new GreetingResponse(service.message(name));\n    }\n}\n```\n\n| 注釈 | 意味 |\n|---|---|\n| `@Path(\"/greeting\")` | 受け持つURL。メソッドにも付けると、続きのURLになる |\n| `@GET` / `@POST` | HTTPメソッド |\n| `@Produces` / `@Consumes` | 返す形式 / 受け取る形式 |\n| `@QueryParam(\"name\")` | `?name=…` の値を受け取る |\n| `@PathParam(\"id\")` | URLの `{id}` の部分を受け取る |\n| `@Inject` | CDIに、部品を入れてもらう |\n\n本文のJSONは、**注釈の無い引数** で受け取ります。\n\nURLの始まりは、`@ApplicationPath(\"/api\")` を付けた `Application` の子クラスで決めます。この場合、上のクラスは `/api/greeting` になります。\n\n## 役割を分ける\n\nHTTPを受け持つクラスを **Resource**、業務のルールを受け持つクラスを **Service** と呼びます。Serviceには `@ApplicationScoped` を付けます。アプリで1つだけ作り、全員の要求で使い回す、という意味です。\n\n> ⚠️ 間違えやすい点 … 使い回されるので、要求ごとの値をフィールドに入れると、ほかの人の値と混ざります。\n\n## 入力を検査する\n\nrecordの項目に `@NotBlank` や `@Min(1)` を付け、受け取る引数に `@Valid` を付けます。合わなければ、メソッドは呼ばれずに `400` が返ります。「在庫が足りない」のような業務のルールは、ここではなくServiceで調べます。\n\n## ステータスを決める\n\n値をそのまま返すと `200` です。ほかのステータスにするときは、`Response` を返します。\n\n```java\nreturn Response.status(Response.Status.CREATED).entity(本文).build();\n```\n\n業務の例外は、`ExceptionMapper` で1か所にまとめて直せます。\n\n```java\n@Provider\npublic class SoldOutMapper implements ExceptionMapper<SoldOutException> {\n    @Override\n    public Response toResponse(SoldOutException e) {\n        return Response.status(Response.Status.CONFLICT)\n                .entity(new ErrorBody(e.getMessage()))\n                .build();\n    }\n}\n```\n\n`@Provider` は、「見つけて登録する」という印です。\n\n### ⚠️ ここが本物と違う\n\n「1ファイルで書く問題」は、Open Liberty の代わりに、アプリに入っている `MiniJakarta` で動かします。**注釈の名前と書き方は本物と同じ** です。違うのは次の点です。\n\n- `main` から起動し、入力の1行を1つの要求として扱う。設定ファイルの中身も、入力で渡す\n- `400` や `404` のときに、理由をかっこで添える\n- DB、認証、トランザクションは無い。受け取れるJSONは、入れ子の無い簡単なものだけ\n- 1つのファイルにまとめるため、クラスに `public` を付けない。本物では1クラス1ファイルにして、`public` を付ける\n\n> 💡 本物でだけ確かめられること … `server.xml` で機能を有効にし忘れると動かないこと、WARの配置、実際のHTTP。これは61-6で、本物のOpen Libertyを起動して確かめます。\n",
+      "samples": [
+        {
+          "caption": "挨拶を返すAPI。2つ目は、名前が空なので400になる",
+          "code": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.validation.constraints.NotBlank;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord GreetingResponse(String message) { }\n\n@ApplicationScoped\nclass GreetingService {\n    String message(String name) {\n        return \"Hello, \" + name.trim();\n    }\n}\n\n@Path(\"/greeting\")\n@Produces(MediaType.APPLICATION_JSON)\nclass GreetingResource {\n    @Inject\n    GreetingService service;\n\n    @GET\n    public GreetingResponse greet(@QueryParam(\"name\") @NotBlank String name) {\n        return new GreetingResponse(service.message(name));\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+          "stdin": "GET /api/greeting?name=Java\nGET /api/greeting?name=\n",
+          "expected": "200 OK {\"message\":\"Hello, Java\"}\n400 Bad Request（name: 空にできません）"
+        }
+      ],
       "kind": "practice",
+      "task": "在庫の数を返すAPIを作ります。`GET /api/stock?item=coffee` と送られたら、`{\"item\":\"coffee\",\"count\":12}` を返します。`/api` の部分は、`CafeApplication` が決めています。\n\n1. `StockService` を、アプリで1つだけ作る部品にする\n2. `StockResource` を書く\n   - `/stock` への `GET` を受け持ち、JSONを返す\n   - `StockService` を、CDIに入れてもらう\n   - `item` を受け取り、数を調べて `Stock` を返す\n\n入力は、1行が1つの要求です。\n\n```\nGET /api/stock?item=coffee\nGET /api/stock?item=tea\n```\n\n出力は、1行が1つの答えです。\n\n```\n200 OK {\"item\":\"coffee\",\"count\":12}\n200 OK {\"item\":\"tea\",\"count\":0}\n```",
+      "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord Stock(String item, int count) { }\n\n// ① 注釈を付ける\nclass StockService {\n    int countOf(String item) {\n        return item.equals(\"coffee\") ? 12 : 0;\n    }\n}\n\n// ② 注釈を付け、中身を書く\nclass StockResource {\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "2つの商品",
+          "stdin": "GET /api/stock?item=coffee\nGET /api/stock?item=tea\n",
+          "expected": "200 OK {\"item\":\"coffee\",\"count\":12}\n200 OK {\"item\":\"tea\",\"count\":0}"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "1つだけ",
+          "stdin": "GET /api/stock?item=milk\n",
+          "expected": "200 OK {\"item\":\"milk\",\"count\":0}"
+        }
+      ],
+      "hints": [
+        "①は `@ApplicationScoped` です。付け忘れると、「StockService の部品が見つかりません」と出て起動できません。",
+        "②のクラスには `@Path(\"/stock\")` と `@Produces(MediaType.APPLICATION_JSON)` を付け、フィールドに `@Inject StockService service;` を書きます。",
+        "メソッドは `@GET` を付けて `public Stock find(@QueryParam(\"item\") String item)` です。"
+      ],
+      "solution": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord Stock(String item, int count) { }\n\n@ApplicationScoped\nclass StockService {\n    int countOf(String item) {\n        return item.equals(\"coffee\") ? 12 : 0;\n    }\n}\n\n@Path(\"/stock\")\n@Produces(MediaType.APPLICATION_JSON)\nclass StockResource {\n    @Inject\n    StockService service;\n\n    @GET\n    public Stock find(@QueryParam(\"item\") String item) {\n        return new Stock(item, service.countOf(item));\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "@Inject",
+          "minimum": 1,
+          "message": "`StockService` は `new` せず、`@Inject` でCDIに入れてもらってください。"
+        },
+        {
+          "pattern": "@Produces\\s*\\(",
+          "minimum": 1,
+          "message": "返す形式を `@Produces(MediaType.APPLICATION_JSON)` で書いてください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "task": "商品が届いたことを記録するAPIを作ります。Serviceは書いてあります。\n\n1. `ArrivalRequest` に決まりを付ける … `item` は空にできない。`count` は1〜100\n2. `ArrivalResource` に、`POST` を受け持つメソッドを書く\n   - JSONを受け取る、と書く\n   - 本文を `ArrivalRequest` で受け取り、**決まりに合うか検査する**\n   - `service.receive(…)` の結果を本文にして、`201` で返す\n\n入力は、1行が1つの要求です。\n\n```\nPOST /api/arrivals {\"item\":\"coffee\",\"count\":5}\nPOST /api/arrivals {\"item\":\"coffee\",\"count\":0}\n```\n\n出力は、こうなります。かっこの中の理由は、自動で付きます。\n\n```\n201 Created {\"item\":\"coffee\",\"count\":15}\n400 Bad Request（count: 小さすぎます）\n```",
+          "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\n// ① 2つの項目に、決まりの注釈を付ける\nrecord ArrivalRequest(String item, int count) { }\n\nrecord Stock(String item, int count) { }\n\n@ApplicationScoped\nclass StockService {\n    /** 届いた分を足した、新しい在庫を返す（もとの在庫は10個）。 */\n    Stock receive(ArrivalRequest request) {\n        return new Stock(request.item(), 10 + request.count());\n    }\n}\n\n@Path(\"/arrivals\")\n@Produces(MediaType.APPLICATION_JSON)\nclass ArrivalResource {\n    @Inject\n    StockService service;\n\n    // ② POST を受け持つメソッドを書く\n\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "受け付ける数と、0個",
+              "stdin": "POST /api/arrivals {\"item\":\"coffee\",\"count\":5}\nPOST /api/arrivals {\"item\":\"coffee\",\"count\":0}\n",
+              "expected": "201 Created {\"item\":\"coffee\",\"count\":15}\n400 Bad Request（count: 小さすぎます）"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "数の境目",
+              "stdin": "POST /api/arrivals {\"item\":\"tea\",\"count\":1}\nPOST /api/arrivals {\"item\":\"tea\",\"count\":100}\nPOST /api/arrivals {\"item\":\"tea\",\"count\":101}\n",
+              "expected": "201 Created {\"item\":\"tea\",\"count\":11}\n201 Created {\"item\":\"tea\",\"count\":110}\n400 Bad Request（count: 大きすぎます）"
+            },
+            {
+              "label": "商品名が空",
+              "stdin": "POST /api/arrivals {\"item\":\" \",\"count\":1}\n",
+              "expected": "400 Bad Request（item: 空にできません）"
+            }
+          ],
+          "hints": [
+            "①は `@NotBlank String item, @Min(1) @Max(100) int count` です。",
+            "②の引数は `@Valid ArrivalRequest request` です。`@Valid` を忘れると、①の決まりは調べられません。",
+            "戻り値は `Response` にして、`Response.status(Response.Status.CREATED).entity(…).build()` を返します。"
+          ],
+          "solution": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord ArrivalRequest(@NotBlank String item, @Min(1) @Max(100) int count) { }\n\nrecord Stock(String item, int count) { }\n\n@ApplicationScoped\nclass StockService {\n    /** 届いた分を足した、新しい在庫を返す（もとの在庫は10個）。 */\n    Stock receive(ArrivalRequest request) {\n        return new Stock(request.item(), 10 + request.count());\n    }\n}\n\n@Path(\"/arrivals\")\n@Produces(MediaType.APPLICATION_JSON)\nclass ArrivalResource {\n    @Inject\n    StockService service;\n\n    @POST\n    @Consumes(MediaType.APPLICATION_JSON)\n    public Response receive(@Valid ArrivalRequest request) {\n        return Response.status(Response.Status.CREATED)\n                .entity(service.receive(request))\n                .build();\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+          "sourceChecks": [
+            {
+              "pattern": "@Consumes\\s*\\(",
+              "minimum": 1,
+              "message": "JSONを受け取ることを、`@Consumes(MediaType.APPLICATION_JSON)` で書いてください。"
+            }
+          ]
+        },
+        {
+          "kind": "drill",
+          "task": "`StockService.find` は、扱っていない商品だと `ItemNotFoundException` を投げます。これを `404` とJSONに直します。\n\n1. `StockResource` に、`GET /api/stock/{item}` を受け持つメソッドを書く。`service.find(item)` の結果を返す（**例外はここで捕まえない**）\n2. 例外を `Response` に直すクラス `ItemNotFoundMapper` を書く\n   - ステータスは `404`（`NOT_FOUND`）\n   - 本文は `ErrorBody`。文章は、例外の `getMessage()`\n\n入力は、1行が1つの要求です。\n\n```\nGET /api/stock/coffee\nGET /api/stock/cake\n```\n\n出力は、こうなります。\n\n```\n200 OK {\"item\":\"coffee\",\"count\":12}\n404 Not Found {\"message\":\"cake は扱っていません\"}\n```",
+          "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport jakarta.ws.rs.ext.*;\nimport java.util.Map;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord Stock(String item, int count) { }\n\nrecord ErrorBody(String message) { }\n\nclass ItemNotFoundException extends RuntimeException {\n    ItemNotFoundException(String item) {\n        super(item + \" は扱っていません\");\n    }\n}\n\n@ApplicationScoped\nclass StockService {\n    private final Map<String, Integer> counts = Map.of(\"coffee\", 12, \"tea\", 3);\n\n    Stock find(String item) {\n        Integer count = counts.get(item);\n        if (count == null) {\n            throw new ItemNotFoundException(item);\n        }\n        return new Stock(item, count);\n    }\n}\n\n@Path(\"/stock\")\n@Produces(MediaType.APPLICATION_JSON)\nclass StockResource {\n    @Inject\n    StockService service;\n\n    // ① GET /stock/{item} を受け持つメソッドを書く\n\n}\n\n// ② 例外を Response に直すクラス ItemNotFoundMapper を書く\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "ある商品と、無い商品",
+              "stdin": "GET /api/stock/coffee\nGET /api/stock/cake\n",
+              "expected": "200 OK {\"item\":\"coffee\",\"count\":12}\n404 Not Found {\"message\":\"cake は扱っていません\"}"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "ほかの商品",
+              "stdin": "GET /api/stock/tea\nGET /api/stock/juice\n",
+              "expected": "200 OK {\"item\":\"tea\",\"count\":3}\n404 Not Found {\"message\":\"juice は扱っていません\"}"
+            }
+          ],
+          "hints": [
+            "①は、メソッドに `@GET` と `@Path(\"/{item}\")`、引数に `@PathParam(\"item\")` を付けます。",
+            "②は `@Provider` を付け、`implements ExceptionMapper<ItemNotFoundException>` と書きます。解説の `SoldOutMapper` と同じ形です。",
+            "`@Provider` を付け忘れると見つけてもらえず、`500` になります。"
+          ],
+          "solution": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport jakarta.ws.rs.ext.*;\nimport java.util.Map;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord Stock(String item, int count) { }\n\nrecord ErrorBody(String message) { }\n\nclass ItemNotFoundException extends RuntimeException {\n    ItemNotFoundException(String item) {\n        super(item + \" は扱っていません\");\n    }\n}\n\n@ApplicationScoped\nclass StockService {\n    private final Map<String, Integer> counts = Map.of(\"coffee\", 12, \"tea\", 3);\n\n    Stock find(String item) {\n        Integer count = counts.get(item);\n        if (count == null) {\n            throw new ItemNotFoundException(item);\n        }\n        return new Stock(item, count);\n    }\n}\n\n@Path(\"/stock\")\n@Produces(MediaType.APPLICATION_JSON)\nclass StockResource {\n    @Inject\n    StockService service;\n\n    @GET\n    @Path(\"/{item}\")\n    public Stock find(@PathParam(\"item\") String item) {\n        return service.find(item);\n    }\n}\n\n@Provider\nclass ItemNotFoundMapper implements ExceptionMapper<ItemNotFoundException> {\n    @Override\n    public Response toResponse(ItemNotFoundException e) {\n        return Response.status(Response.Status.NOT_FOUND)\n                .entity(new ErrorBody(e.getMessage()))\n                .build();\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n"
+        }
+      ],
       "quiz": [
         {
           "question": "Jakarta RESTの`@Path`が表すものはどれですか？",
@@ -276,8 +381,7 @@
           "answer": 2,
           "explanation": "普通のJavaとして呼ぶテストで確かめられるのは、戻り値や業務ルールまでです。`@Path` による経路の登録や `@Inject` による注入はコンテナが行うので、61-6の実サーバーで確かめます。"
         }
-      ],
-      "lessonType": "concept"
+      ]
     },
     {
       "id": "61-4",
@@ -285,7 +389,7 @@
       "objectiveIds": [
         "ch61-o4"
       ],
-      "explanation": "**MicroProfile** は、サービスを本番で動かすときに共通して必要になる機能を、仕様としてまとめたものです。Jakarta EEが業務アプリの土台、MicroProfileがその運用を助ける部品、と考えてください。\n\n| 名前 | できること |\n|---|---|\n| Config | 設定の値を、コードの外から読む |\n| Health | 動いているかを答えるURLを作る |\n| Fault Tolerance | 時間切れ、再試行などを注釈で書く |\n| OpenAPI | APIの説明書を作る |\n\n## Config … 設定をコードの外に出す\n\n`META-INF/microprofile-config.properties` に書きます。\n\n```properties\ncafe.menu.url=http://localhost:8080/menu\ncafe.menu.timeout-ms=1500\n\n# このファイルの優先順位\nconfig_ordinal=150\n```\n\nコードからは `@ConfigProperty(name = \"cafe.menu.url\")` で受け取れます。\n\n同じ名前の値がいくつかの場所にあるときは、**数の大きいほう** が使われます。\n\n| 場所 | 優先順位（何も書かないとき） |\n|---|---|\n| 起動するときに渡す値（システムプロパティ） | 400 |\n| 環境変数 | 300 |\n| `microprofile-config.properties` | 100（`config_ordinal` で変えられる） |\n\nだから、ファイルに書いた値は、環境変数で上書きできます。\n\n**パスワードやAPIキーは、このファイルに書きません。** Gitに入る場所に一度置くと、消しても履歴に残るからです。環境変数などで渡します。\n\n## Health … 動いているかを答える\n\n```java\n@Readiness\n@ApplicationScoped\npublic class DatabaseReadiness implements HealthCheck {\n    public HealthCheckResponse call() {\n        return database.ping()\n            ? HealthCheckResponse.up(\"database\")\n            : HealthCheckResponse.down(\"database\");\n    }\n}\n```\n\n`@Readiness` は「要求を受けられるか」、`@Liveness` は「生きているか」です。`@Readiness` がだめなら要求が来なくなり、`@Liveness` がだめなら再起動されます。DBの一時的な障害を `@Liveness` に入れると、何度も再起動してしまいます。\n\n:::more Fault Tolerance … うまくいかない相手とのつき合い方\n- **Timeout** … 一定の時間で待つのをやめる\n- **Retry** … もう一度試す。2回動いても困らない処理だけに付ける\n- **Circuit Breaker** … 失敗が続く相手への呼び出しを、しばらく止める\n- **Bulkhead** … 同時に動かす数を制限し、ほかの処理まで止まらないようにする\n:::",
+      "explanation": "**MicroProfile** は、サービスを本番で動かすときに共通して必要になる機能を、仕様としてまとめたものです。Jakarta EEが業務アプリの土台、MicroProfileがその運用を助ける部品、と考えてください。\n\n| 名前 | できること |\n|---|---|\n| Config | 設定の値を、コードの外から読む |\n| Health | 動いているかを答えるURLを作る |\n| Fault Tolerance | 時間切れ、再試行などを注釈で書く |\n| OpenAPI | APIの説明書を作る |\n\n## Config … 設定をコードの外に出す\n\n`META-INF/microprofile-config.properties` に書きます。\n\n```properties\ncafe.menu.url=http://localhost:8080/menu\ncafe.menu.timeout-ms=1500\n\n# このファイルの優先順位\nconfig_ordinal=150\n```\n\nコードでは、`@ConfigProperty` を付けて受け取ります。\n\n```java\n@Inject\n@ConfigProperty(name = \"cafe.menu.url\")\nString url;\n\n@Inject\n@ConfigProperty(name = \"cafe.menu.timeout-ms\", defaultValue = \"1000\")\nint timeoutMs;\n```\n\n`defaultValue` は、どこにも値が無いときに使われます。`defaultValue` も値も無ければ、**アプリは起動に失敗します**。設定し忘れに、すぐ気づけます。\n\n同じ名前の値がいくつかの場所にあるときは、**数の大きいほう** が使われます。\n\n| 場所 | 優先順位（何も書かないとき） |\n|---|---|\n| 起動するときに渡す値（システムプロパティ） | 400 |\n| 環境変数 | 300 |\n| `microprofile-config.properties` | 100（`config_ordinal` で変えられる） |\n\nだから、ファイルに書いた値は、環境変数で上書きできます。環境変数の名前は、英数字のほかを `_` に変えて、大文字にします。`cafe.menu.timeout-ms` なら `CAFE_MENU_TIMEOUT_MS` です。\n\n**パスワードやAPIキーは、このファイルに書きません。** Gitに入る場所に一度置くと、消しても履歴に残るからです。環境変数などで渡します。\n\n## Health … 動いているかを答える\n\n```java\n@Readiness\n@ApplicationScoped\npublic class DatabaseReadiness implements HealthCheck {\n    @Inject\n    Database database;\n\n    @Override\n    public HealthCheckResponse call() {\n        return database.ping()\n            ? HealthCheckResponse.up(\"database\")\n            : HealthCheckResponse.down(\"database\");\n    }\n}\n```\n\n`@Readiness` は「要求を受けられるか」、`@Liveness` は「生きているか」です。`@Readiness` がだめなら要求が来なくなり、`@Liveness` がだめなら再起動されます。DBの一時的な障害を `@Liveness` に入れると、何度も再起動してしまいます。\n\n:::more Fault Tolerance … うまくいかない相手とのつき合い方\n- **Timeout** … 一定の時間で待つのをやめる\n- **Retry** … もう一度試す。2回動いても困らない処理だけに付ける\n- **Circuit Breaker** … 失敗が続く相手への呼び出しを、しばらく止める\n- **Bulkhead** … 同時に動かす数を制限し、ほかの処理まで止まらないようにする\n:::",
       "samples": [],
       "task": "設定ファイル `META-INF/microprofile-config.properties` を直します。今は、APIキーがそのまま書かれています。\n\n1. APIキーの行を、このファイルから **消す**（動かすときに、環境変数で渡します）\n2. `cafe.orders.endpoint` を `http://localhost:8080/orders` にする\n3. `cafe.orders.timeout-ms` を `2000` にする\n4. `config_ordinal` を `150` にする（環境変数の300より小さいので、環境変数で上書きできるままです）",
       "hints": [
@@ -294,7 +398,71 @@
       ],
       "solution": "# 注文サービスの設定\n# 呼び出し先と待ち時間。どの環境でも通じる既定値だけを置く\ncafe.orders.endpoint=http://localhost:8080/orders\ncafe.orders.timeout-ms=2000\n\n# このファイルの優先順位。環境変数(300)より低いので、環境側から上書きできる\nconfig_ordinal=150\n",
       "kind": "drill",
-      "extraTasks": [],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "task": "メニューのサービスへつなぐための設定を、コードの外から受け取ります。`MenuClient` の2つのフィールドに、注釈を付けてください。\n\n| フィールド | 設定の名前 | 値が無いとき |\n|---|---|---|\n| `url` | `cafe.menu.url` | 起動に失敗させる |\n| `timeoutMs` | `cafe.menu.timeout-ms` | `1000` を使う |\n\n入力は、設定ファイルの中身、環境変数（あるときだけ）、要求の順です。`[…]` の行が区切りです。\n\n```\n[microprofile-config.properties]\ncafe.menu.url=http://localhost:8080/menu\n[環境変数]\nCAFE_MENU_TIMEOUT_MS=1500\n[要求]\nGET /api/settings\n```\n\n出力は、こうなります。\n\n```\n200 OK {\"url\":\"http://localhost:8080/menu\",\"timeoutMs\":1500}\n```\n\n`url` が無いときは、`起動できませんでした: …` と自動で出ます。",
+          "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport org.eclipse.microprofile.config.inject.ConfigProperty;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord Settings(String url, int timeoutMs) { }\n\n@ApplicationScoped\nclass MenuClient {\n    // 2つのフィールドに、注釈を付ける\n    String url;\n\n    int timeoutMs;\n\n    Settings settings() {\n        return new Settings(url, timeoutMs);\n    }\n}\n\n@Path(\"/settings\")\n@Produces(MediaType.APPLICATION_JSON)\nclass SettingsResource {\n    @Inject\n    MenuClient client;\n\n    @GET\n    public Settings show() {\n        return client.settings();\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "ファイルと環境変数",
+              "stdin": "[microprofile-config.properties]\ncafe.menu.url=http://localhost:8080/menu\n[環境変数]\nCAFE_MENU_TIMEOUT_MS=1500\n[要求]\nGET /api/settings\n",
+              "expected": "200 OK {\"url\":\"http://localhost:8080/menu\",\"timeoutMs\":1500}"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "待ち時間が無い",
+              "stdin": "[microprofile-config.properties]\ncafe.menu.url=http://localhost:8080/menu\n[要求]\nGET /api/settings\n",
+              "expected": "200 OK {\"url\":\"http://localhost:8080/menu\",\"timeoutMs\":1000}"
+            },
+            {
+              "label": "環境変数がファイルより優先される",
+              "stdin": "[microprofile-config.properties]\ncafe.menu.url=http://localhost:8080/menu\ncafe.menu.timeout-ms=2000\n[環境変数]\nCAFE_MENU_URL=http://menu:8080/menu\n[要求]\nGET /api/settings\n",
+              "expected": "200 OK {\"url\":\"http://menu:8080/menu\",\"timeoutMs\":2000}"
+            },
+            {
+              "label": "URLが無い",
+              "stdin": "[microprofile-config.properties]\ncafe.menu.timeout-ms=2000\n[要求]\nGET /api/settings\n",
+              "expected": "起動できませんでした: 設定 cafe.menu.url がありません"
+            }
+          ],
+          "hints": [
+            "どちらにも `@Inject` と `@ConfigProperty(name = \"…\")` を付けます。",
+            "既定値は `defaultValue = \"1000\"` です。数でも、文字列で書きます。`url` には書きません。"
+          ],
+          "solution": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport org.eclipse.microprofile.config.inject.ConfigProperty;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord Settings(String url, int timeoutMs) { }\n\n@ApplicationScoped\nclass MenuClient {\n    @Inject\n    @ConfigProperty(name = \"cafe.menu.url\")\n    String url;\n\n    @Inject\n    @ConfigProperty(name = \"cafe.menu.timeout-ms\", defaultValue = \"1000\")\n    int timeoutMs;\n\n    Settings settings() {\n        return new Settings(url, timeoutMs);\n    }\n}\n\n@Path(\"/settings\")\n@Produces(MediaType.APPLICATION_JSON)\nclass SettingsResource {\n    @Inject\n    MenuClient client;\n\n    @GET\n    public Settings show() {\n        return client.settings();\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n"
+        },
+        {
+          "kind": "drill",
+          "task": "注文アプリは、DBにつながらないと要求を受けられません。「今、要求を受けられるか」を答える部品 `DatabaseReadiness` を書いてください。\n\n- `HealthCheck` を実装し、**要求を受けられるかを答える部品** の注釈と、アプリで1つだけ作る注釈を付ける\n- `Database` を、CDIに入れてもらう\n- `database.ping()` が `true` なら `UP`、`false` なら `DOWN` を返す。名前はどちらも `database`\n\n入力は、DBの状態の設定と、要求です。\n\n```\n[microprofile-config.properties]\ndemo.db.up=false\n[要求]\nGET /health/ready\n```\n\n出力は、こうなります。\n\n```\n503 Service Unavailable {\"status\":\"DOWN\",\"checks\":[{\"name\":\"database\",\"status\":\"DOWN\"}]}\n```",
+          "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport org.eclipse.microprofile.config.inject.ConfigProperty;\nimport org.eclipse.microprofile.health.*;\n\n/** 練習用のDB。demo.db.up の設定で、つながるかどうかを切り替える。 */\n@ApplicationScoped\nclass Database {\n    @Inject\n    @ConfigProperty(name = \"demo.db.up\", defaultValue = \"true\")\n    boolean up;\n\n    boolean ping() {\n        return up;\n    }\n}\n\n// ここに DatabaseReadiness を書く\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "DBが止まっている",
+              "stdin": "[microprofile-config.properties]\ndemo.db.up=false\n[要求]\nGET /health/ready\n",
+              "expected": "503 Service Unavailable {\"status\":\"DOWN\",\"checks\":[{\"name\":\"database\",\"status\":\"DOWN\"}]}"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "DBが動いている",
+              "stdin": "[microprofile-config.properties]\ndemo.db.up=true\n[要求]\nGET /health/ready\n",
+              "expected": "200 OK {\"status\":\"UP\",\"checks\":[{\"name\":\"database\",\"status\":\"UP\"}]}"
+            },
+            {
+              "label": "Livenessには出さない",
+              "stdin": "[microprofile-config.properties]\ndemo.db.up=false\n[要求]\nGET /health/live\nGET /health/ready\n",
+              "expected": "200 OK {\"status\":\"UP\",\"checks\":[]}\n503 Service Unavailable {\"status\":\"DOWN\",\"checks\":[{\"name\":\"database\",\"status\":\"DOWN\"}]}"
+            }
+          ],
+          "hints": [
+            "解説の `DatabaseReadiness` と同じ形です。注釈は `@Readiness` と `@ApplicationScoped` の2つです。",
+            "`call` は `HealthCheckResponse.up(\"database\")` か `HealthCheckResponse.down(\"database\")` を返します。"
+          ],
+          "solution": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport org.eclipse.microprofile.config.inject.ConfigProperty;\nimport org.eclipse.microprofile.health.*;\n\n/** 練習用のDB。demo.db.up の設定で、つながるかどうかを切り替える。 */\n@ApplicationScoped\nclass Database {\n    @Inject\n    @ConfigProperty(name = \"demo.db.up\", defaultValue = \"true\")\n    boolean up;\n\n    boolean ping() {\n        return up;\n    }\n}\n\n@Readiness\n@ApplicationScoped\nclass DatabaseReadiness implements HealthCheck {\n    @Inject\n    Database database;\n\n    @Override\n    public HealthCheckResponse call() {\n        return database.ping()\n                ? HealthCheckResponse.up(\"database\")\n                : HealthCheckResponse.down(\"database\");\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n"
+        }
+      ],
       "quiz": [
         {
           "question": "MicroProfile Configを使う目的として適切なものはどれですか？",
@@ -503,56 +671,7 @@
       "rubric": [
         "implement"
       ],
-      "extraTasks": [
-        {
-          "objectiveIds": [
-            "ch61-o5"
-          ],
-          "kind": "applied",
-          "required": false,
-          "task": "【任意・InstantOn対応表をJavaで分類する練習】Open Libertyを実際に起動した後、集合処理も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n使っているFeatureが、全部InstantOnに対応しているかを調べます。対応表の読み込みは、ひな形にあります（`support` に、Featureの名前 → `SUPPORTED` か `UNSUPPORTED` が入っています）。\n\n1. 使っているFeatureを1つずつ読み、対応していないものを `blocked` に、対応表に載っていないものを `unknown` に入れる\n2. `blocked` を `BLOCKED 名前`、次に `unknown` を `UNKNOWN 名前` の形で、1行ずつ出力する（`TreeSet` なので、辞書順に並びます）\n3. どちらも空なら `READY`、そうでなければ `NOT_READY` と出力する\n\n入力は、対応表の行数と表、使っているFeatureの数 `k` と名前です。\n\n```\n2\ncdi-4.1 SUPPORTED\nbatch-2.1 UNSUPPORTED\n2\ncdi-4.1\nbatch-2.1\n```\n\nこの入力なら、出力はこうです。\n\n```\nBLOCKED batch-2.1\nNOT_READY\n```",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int m = Integer.parseInt(sc.nextLine().trim());\n        Map<String, String> support = new HashMap<>();\n        for (int i = 0; i < m; i++) {\n            String[] parts = sc.nextLine().trim().split(\"\\\\s+\");\n            support.put(parts[0], parts[1]);\n        }\n        int k = Integer.parseInt(sc.nextLine().trim());\n        Set<String> blocked = new TreeSet<>();\n        Set<String> unknown = new TreeSet<>();\n        for (int i = 0; i < k; i++) {\n            String feature = sc.nextLine().trim();\n            // ① 対応表で調べて、blocked か unknown に入れる\n        }\n\n        // ② blocked と unknown を出力し、③ 最後の1行を出力する\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "未対応のfeatureを1つ使っている",
-              "stdin": "4\nrestfulWS-4.0 SUPPORTED\ncdi-4.1 SUPPORTED\nmpHealth-4.0 SUPPORTED\nbatch-2.1 UNSUPPORTED\n3\nrestfulWS-4.0\ncdi-4.1\nbatch-2.1\n",
-              "expected": "BLOCKED batch-2.1\nNOT_READY"
-            },
-            {
-              "label": "使用feature全てが対応済み",
-              "stdin": "4\nrestfulWS-4.0 SUPPORTED\ncdi-4.1 SUPPORTED\nmpHealth-4.0 SUPPORTED\nbatch-2.1 UNSUPPORTED\n2\nrestfulWS-4.0\nmpHealth-4.0\n",
-              "expected": "READY"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "対応表に無いfeature",
-              "stdin": "4\nrestfulWS-4.0 SUPPORTED\ncdi-4.1 SUPPORTED\nmpHealth-4.0 SUPPORTED\nbatch-2.1 UNSUPPORTED\n2\nrestfulWS-4.0\njms-3.1\n",
-              "expected": "UNKNOWN jms-3.1\nNOT_READY"
-            },
-            {
-              "label": "BLOCKEDとUNKNOWNが混ざり辞書順",
-              "stdin": "5\nrestfulWS-4.0 SUPPORTED\ncdi-4.1 SUPPORTED\nmpHealth-4.0 SUPPORTED\nbatch-2.1 UNSUPPORTED\nzlib-1.0 UNSUPPORTED\n4\nzlib-1.0\nbatch-2.1\nxyz-9.9\nabc-1.1\n",
-              "expected": "BLOCKED batch-2.1\nBLOCKED zlib-1.0\nUNKNOWN abc-1.1\nUNKNOWN xyz-9.9\nNOT_READY"
-            },
-            {
-              "label": "同じfeatureが2回使われている",
-              "stdin": "4\nrestfulWS-4.0 SUPPORTED\ncdi-4.1 SUPPORTED\nmpHealth-4.0 SUPPORTED\nbatch-2.1 UNSUPPORTED\n2\nbatch-2.1\nbatch-2.1\n",
-              "expected": "BLOCKED batch-2.1\nNOT_READY"
-            },
-            {
-              "label": "使用featureが0件",
-              "stdin": "4\nrestfulWS-4.0 SUPPORTED\ncdi-4.1 SUPPORTED\nmpHealth-4.0 SUPPORTED\nbatch-2.1 UNSUPPORTED\n0\n",
-              "expected": "READY"
-            }
-          ],
-          "hints": [
-            "①は `String state = support.get(feature);` で調べます。表に無ければ `null` なので、先に `null` を調べます。",
-            "③は `blocked.isEmpty() && unknown.isEmpty()` なら `READY` です。"
-          ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int m = Integer.parseInt(sc.nextLine().trim());\n        Map<String, String> support = new HashMap<>();\n        for (int i = 0; i < m; i++) {\n            String[] parts = sc.nextLine().trim().split(\"\\\\s+\");\n            support.put(parts[0], parts[1]);\n        }\n        int k = Integer.parseInt(sc.nextLine().trim());\n        Set<String> blocked = new TreeSet<>();\n        Set<String> unknown = new TreeSet<>();\n        for (int i = 0; i < k; i++) {\n            String feature = sc.nextLine().trim();\n            String state = support.get(feature);\n            if (state == null) {\n                unknown.add(feature);\n            } else if (state.equals(\"UNSUPPORTED\")) {\n                blocked.add(feature);\n            }\n        }\n\n        for (String feature : blocked) {\n            System.out.println(\"BLOCKED \" + feature);\n        }\n        for (String feature : unknown) {\n            System.out.println(\"UNKNOWN \" + feature);\n        }\n        System.out.println(blocked.isEmpty() && unknown.isEmpty() ? \"READY\" : \"NOT_READY\");\n    }\n}\n"
-        }
-      ]
+      "extraTasks": []
     },
     {
       "id": "61-7",
@@ -571,106 +690,63 @@
       "kind": "applied",
       "extraTasks": [
         {
-          "objectiveIds": [
-            "ch61-o2",
-            "ch61-o5"
-          ],
-          "task": "【組み合わせ】2つの `server.xml` のFeatureを比べて、何が変わったかを報告します。読み込みは、ひな形にあります。`before` と `after` には、Featureの名前 → 版が入っています（`cdi-4.1` なら `cdi` → `4.1`）。\n\n`names`（両方の名前を、辞書順に集めたもの）を順に見て、次のように出力してください。\n\n| 条件 | 出力 |\n|---|---|\n| `after` だけにある | `ADDED mpHealth-4.0` |\n| `before` だけにある | `REMOVED batch-2.1` |\n| 両方にあり、版が違う | `UPGRADED restfulWS 3.1 -> 4.0` |\n\n最後に、`UPGRADED` が1つでもあれば `SPEC_MIGRATION`、無ければ `ZERO_MIGRATION` と出力します。版が同じものは、何も出力しません。\n\n入力は、変更前の行数とFeatureの行、変更後の行数とFeatureの行です。\n\n```\n1\n    <feature>cdi-4.0</feature>\n2\n    <feature>cdi-4.1</feature>\n    <feature>mpHealth-4.0</feature>\n```\n\nこの入力なら、出力はこうです。\n\n```\nUPGRADED cdi 4.0 -> 4.1\nADDED mpHealth-4.0\nSPEC_MIGRATION\n```",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 件数と feature の行を読み、「名前 → 版」にする。 */\n    static Map<String, String> read(Scanner sc) {\n        int n = Integer.parseInt(sc.nextLine().trim());\n        Map<String, String> map = new HashMap<>();\n        for (int i = 0; i < n; i++) {\n            String line = sc.nextLine();\n            String feature = line.substring(line.indexOf('>') + 1, line.lastIndexOf('<'));\n            int dash = feature.lastIndexOf('-');\n            map.put(feature.substring(0, dash), feature.substring(dash + 1));\n        }\n        return map;\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, String> before = read(sc);\n        Map<String, String> after = read(sc);\n\n        Set<String> names = new TreeSet<>();\n        names.addAll(before.keySet());\n        names.addAll(after.keySet());\n\n        boolean upgraded = false;\n        for (String name : names) {\n            String was = before.get(name);\n            String now = after.get(name);\n\n            // TODO 3つの条件に分けて出力する。版が違えば upgraded も true にする\n        }\n\n        System.out.println(upgraded ? \"SPEC_MIGRATION\" : \"ZERO_MIGRATION\");\n    }\n}\n",
+          "kind": "applied",
+          "task": "【組み合わせ】商品の出荷を記録するAPIを仕上げます。在庫を数えるServiceと、例外 `OutOfStockException` は書いてあります。\n\n1. `ShipmentRequest` … `item` は空にできない。`count` は1以上\n2. `ShipmentResource` … `POST /api/shipments` を受け持つ。本文を検査して `service.ship(…)` を呼び、結果を `201` で返す\n3. `OutOfStockMapper` … `OutOfStockException` を、`409`（`CONFLICT`）と `ErrorBody` に直す。文章は例外の `getMessage()`\n\n入力は、在庫の数の設定と、要求です。\n\n```\n[microprofile-config.properties]\ncafe.stock.initial=5\n[要求]\nPOST /api/shipments {\"item\":\"coffee\",\"count\":4}\nPOST /api/shipments {\"item\":\"coffee\",\"count\":2}\n```\n\n出力は、こうなります。\n\n```\n201 Created {\"item\":\"coffee\",\"count\":4,\"left\":1}\n409 Conflict {\"message\":\"在庫は残り1個です\"}\n```",
+          "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport org.eclipse.microprofile.config.inject.ConfigProperty;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport jakarta.ws.rs.ext.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\n// ① 決まりを付ける\nrecord ShipmentRequest(String item, int count) { }\n\nrecord Shipment(String item, int count, int left) { }\n\nrecord ErrorBody(String message) { }\n\nclass OutOfStockException extends RuntimeException {\n    OutOfStockException(int left) {\n        super(\"在庫は残り\" + left + \"個です\");\n    }\n}\n\n/** 在庫を持つ。残りより多ければ、OutOfStockExceptionを投げる。 */\n@ApplicationScoped\nclass StockService {\n    @Inject\n    @ConfigProperty(name = \"cafe.stock.initial\", defaultValue = \"10\")\n    int left;\n\n    synchronized Shipment ship(ShipmentRequest request) {\n        if (request.count() > left) {\n            throw new OutOfStockException(left);\n        }\n        left -= request.count();\n        return new Shipment(request.item(), request.count(), left);\n    }\n}\n\n// ② ShipmentResource を書く\n\n// ③ OutOfStockMapper を書く\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
           "visibleCases": [
             {
-              "label": "追加・削除・版上げが混ざる",
-              "stdin": "3\n    <feature>restfulWS-3.1</feature>\n    <feature>cdi-4.0</feature>\n    <feature>batch-2.1</feature>\n3\n    <feature>restfulWS-4.0</feature>\n    <feature>cdi-4.0</feature>\n    <feature>mpHealth-4.0</feature>\n",
-              "expected": "REMOVED batch-2.1\nADDED mpHealth-4.0\nUPGRADED restfulWS 3.1 -> 4.0\nSPEC_MIGRATION"
-            },
-            {
-              "label": "追加だけで版は動かない",
-              "stdin": "1\n    <feature>cdi-4.1</feature>\n2\n    <feature>cdi-4.1</feature>\n    <feature>mpConfig-3.1</feature>\n",
-              "expected": "ADDED mpConfig-3.1\nZERO_MIGRATION"
+              "label": "2回目で在庫が足りない",
+              "stdin": "[microprofile-config.properties]\ncafe.stock.initial=5\n[要求]\nPOST /api/shipments {\"item\":\"coffee\",\"count\":4}\nPOST /api/shipments {\"item\":\"coffee\",\"count\":2}\n",
+              "expected": "201 Created {\"item\":\"coffee\",\"count\":4,\"left\":1}\n409 Conflict {\"message\":\"在庫は残り1個です\"}"
             }
           ],
           "hiddenCases": [
             {
-              "label": "並び順が違うだけで変更なし",
-              "stdin": "2\n    <feature>cdi-4.1</feature>\n    <feature>jsonb-3.0</feature>\n2\n    <feature>jsonb-3.0</feature>\n    <feature>cdi-4.1</feature>\n",
-              "expected": "ZERO_MIGRATION"
+              "label": "ちょうど使い切る",
+              "stdin": "[microprofile-config.properties]\ncafe.stock.initial=3\n[要求]\nPOST /api/shipments {\"item\":\"tea\",\"count\":3}\nPOST /api/shipments {\"item\":\"tea\",\"count\":1}\n",
+              "expected": "201 Created {\"item\":\"tea\",\"count\":3,\"left\":0}\n409 Conflict {\"message\":\"在庫は残り0個です\"}"
             },
             {
-              "label": "削除だけなら仕様の版は動かない",
-              "stdin": "2\n    <feature>cdi-4.1</feature>\n    <feature>batch-2.1</feature>\n1\n    <feature>cdi-4.1</feature>\n",
-              "expected": "REMOVED batch-2.1\nZERO_MIGRATION"
-            },
-            {
-              "label": "3つとも版が上がる（名前の辞書順）",
-              "stdin": "3\n    <feature>restfulWS-3.1</feature>\n    <feature>jsonb-2.0</feature>\n    <feature>cdi-3.0</feature>\n3\n    <feature>restfulWS-4.0</feature>\n    <feature>jsonb-3.0</feature>\n    <feature>cdi-4.1</feature>\n",
-              "expected": "UPGRADED cdi 3.0 -> 4.1\nUPGRADED jsonb 2.0 -> 3.0\nUPGRADED restfulWS 3.1 -> 4.0\nSPEC_MIGRATION"
-            },
-            {
-              "label": "版の桁が変わる",
-              "stdin": "1\n    <feature>appSecurity-5.0</feature>\n1\n    <feature>appSecurity-6.0</feature>\n",
-              "expected": "UPGRADED appSecurity 5.0 -> 6.0\nSPEC_MIGRATION"
+              "label": "入力が正しくない出荷は、在庫を減らさない",
+              "stdin": "[要求]\nPOST /api/shipments {\"item\":\"\",\"count\":2}\nPOST /api/shipments {\"item\":\"tea\",\"count\":0}\nPOST /api/shipments {\"item\":\"tea\",\"count\":1}\n",
+              "expected": "400 Bad Request（item: 空にできません）\n400 Bad Request（count: 小さすぎます）\n201 Created {\"item\":\"tea\",\"count\":1,\"left\":9}"
             }
           ],
           "hints": [
-            "`before` に無ければ `was` が `null`、`after` に無ければ `now` が `null` です。先に `null` を調べます。",
-            "最後の `else if (!was.equals(now))` が、版の違うときです。`upgraded = true;` を忘れないようにします。"
+            "①は `@NotBlank String item, @Min(1) int count` です。",
+            "②は、`@Path(\"/shipments\")` を付けたクラスに、`@Inject` のフィールドと `@POST` のメソッドを書きます。引数には `@Valid` を付けます。",
+            "③は `@Provider` を付け、`implements ExceptionMapper<OutOfStockException>` と書きます。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    /** 件数と feature の行を読み、「名前 → 版」にする。 */\n    static Map<String, String> read(Scanner sc) {\n        int n = Integer.parseInt(sc.nextLine().trim());\n        Map<String, String> map = new HashMap<>();\n        for (int i = 0; i < n; i++) {\n            String line = sc.nextLine();\n            String feature = line.substring(line.indexOf('>') + 1, line.lastIndexOf('<'));\n            int dash = feature.lastIndexOf('-');\n            map.put(feature.substring(0, dash), feature.substring(dash + 1));\n        }\n        return map;\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, String> before = read(sc);\n        Map<String, String> after = read(sc);\n\n        Set<String> names = new TreeSet<>();\n        names.addAll(before.keySet());\n        names.addAll(after.keySet());\n\n        boolean upgraded = false;\n        for (String name : names) {\n            String was = before.get(name);\n            String now = after.get(name);\n\n            if (was == null) {\n                System.out.println(\"ADDED \" + name + \"-\" + now);\n            } else if (now == null) {\n                System.out.println(\"REMOVED \" + name + \"-\" + was);\n            } else if (!was.equals(now)) {\n                System.out.println(\"UPGRADED \" + name + \" \" + was + \" -> \" + now);\n                upgraded = true;\n            }\n        }\n\n        System.out.println(upgraded ? \"SPEC_MIGRATION\" : \"ZERO_MIGRATION\");\n    }\n}\n",
-          "kind": "drill",
-          "rubric": [
-            "implement",
-            "decide"
+          "solution": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport org.eclipse.microprofile.config.inject.ConfigProperty;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport jakarta.ws.rs.ext.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord ShipmentRequest(@NotBlank String item, @Min(1) int count) { }\n\nrecord Shipment(String item, int count, int left) { }\n\nrecord ErrorBody(String message) { }\n\nclass OutOfStockException extends RuntimeException {\n    OutOfStockException(int left) {\n        super(\"在庫は残り\" + left + \"個です\");\n    }\n}\n\n/** 在庫を持つ。残りより多ければ、OutOfStockExceptionを投げる。 */\n@ApplicationScoped\nclass StockService {\n    @Inject\n    @ConfigProperty(name = \"cafe.stock.initial\", defaultValue = \"10\")\n    int left;\n\n    synchronized Shipment ship(ShipmentRequest request) {\n        if (request.count() > left) {\n            throw new OutOfStockException(left);\n        }\n        left -= request.count();\n        return new Shipment(request.item(), request.count(), left);\n    }\n}\n\n@Path(\"/shipments\")\n@Produces(MediaType.APPLICATION_JSON)\n@Consumes(MediaType.APPLICATION_JSON)\nclass ShipmentResource {\n    @Inject\n    StockService service;\n\n    @POST\n    public Response ship(@Valid ShipmentRequest request) {\n        return Response.status(Response.Status.CREATED)\n                .entity(service.ship(request))\n                .build();\n    }\n}\n\n@Provider\nclass OutOfStockMapper implements ExceptionMapper<OutOfStockException> {\n    @Override\n    public Response toResponse(OutOfStockException e) {\n        return Response.status(Response.Status.CONFLICT)\n                .entity(new ErrorBody(e.getMessage()))\n                .build();\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+          "objectiveIds": [
+            "ch61-o3"
           ]
         },
         {
-          "objectiveIds": [
-            "ch61-o4"
-          ],
-          "task": "【実践】健康診断（Health）の結果を読み、どう対応するかを決めます。\n\n1. 1行ずつ見て、`DOWN` なら、種別によって `livenessDown` か `readinessDown` を `true` にする\n2. 次の表を上から順に調べて、1行出力する\n\n| 条件 | 出力 |\n|---|---|\n| `Liveness` に `DOWN` がある | `LIVENESS=DOWN READINESS=DOWN ACTION=RESTART` |\n| `Readiness` に `DOWN` がある | `LIVENESS=UP READINESS=DOWN ACTION=STOP_TRAFFIC` |\n| どちらにも無い | `LIVENESS=UP READINESS=UP ACTION=NONE` |\n\n入力は、件数 `n` と、`n` 行の「名前 `UP`か`DOWN` 種別」です。\n\n```\n2\nprocess UP Liveness\ndatabase DOWN Readiness\n```\n\nDBだけが止まっているこの入力なら、出力は `LIVENESS=UP READINESS=DOWN ACTION=STOP_TRAFFIC` です。再起動してもDBは直らないので、要求を止めるだけにします。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine().trim());\n        boolean livenessDown = false, readinessDown = false;\n        for (int i = 0; i < n; i++) {\n            String[] parts = sc.nextLine().trim().split(\"\\\\s+\");\n            // ① parts[1] が状態、parts[2] が種別。DOWN なら、どちらかを true にする\n        }\n        // ② 上から順に調べて、1行出力する\n    }\n}\n",
+          "kind": "applied",
+          "task": "【実践】DBが数秒止まっただけで、全部の注文アプリが再起動してしまいました。今のコードは、**「生きているか」を聞かれたときに、DBの状態まで答えている** からです。\n\n1. `DatabaseCheck` を、「要求を受けられるか」（Readiness）のほうで答えるように直す\n2. 「生きているか」（Liveness）に答える `ProcessCheck` を足す。いつも `UP`、名前は `process`\n\n入力は、DBの状態の設定と、要求です。\n\n```\n[microprofile-config.properties]\ndemo.db.up=false\n[要求]\nGET /health/live\nGET /health/ready\n```\n\n出力は、こうなります。DBが止まっても、`live` は `UP` のままです。\n\n```\n200 OK {\"status\":\"UP\",\"checks\":[{\"name\":\"process\",\"status\":\"UP\"}]}\n503 Service Unavailable {\"status\":\"DOWN\",\"checks\":[{\"name\":\"database\",\"status\":\"DOWN\"}]}\n```",
+          "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport org.eclipse.microprofile.config.inject.ConfigProperty;\nimport org.eclipse.microprofile.health.*;\n\n/** 練習用のDB。demo.db.up の設定で、つながるかどうかを切り替える。 */\n@ApplicationScoped\nclass Database {\n    @Inject\n    @ConfigProperty(name = \"demo.db.up\", defaultValue = \"true\")\n    boolean up;\n\n    boolean ping() {\n        return up;\n    }\n}\n\n// ① 答える場所を直す\n@Liveness\n@ApplicationScoped\nclass DatabaseCheck implements HealthCheck {\n    @Inject\n    Database database;\n\n    @Override\n    public HealthCheckResponse call() {\n        return database.ping()\n                ? HealthCheckResponse.up(\"database\")\n                : HealthCheckResponse.down(\"database\");\n    }\n}\n\n// ② ProcessCheck を書く\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
           "visibleCases": [
             {
-              "label": "依存先だけが落ちている",
-              "stdin": "3\nprocess UP Liveness\ndatabase DOWN Readiness\nexternal-api UP Readiness\n",
-              "expected": "LIVENESS=UP READINESS=DOWN ACTION=STOP_TRAFFIC"
-            },
-            {
-              "label": "すべてUP",
-              "stdin": "2\nprocess UP Liveness\ndatabase UP Readiness\n",
-              "expected": "LIVENESS=UP READINESS=UP ACTION=NONE"
+              "label": "DBが止まっている",
+              "stdin": "[microprofile-config.properties]\ndemo.db.up=false\n[要求]\nGET /health/live\nGET /health/ready\n",
+              "expected": "200 OK {\"status\":\"UP\",\"checks\":[{\"name\":\"process\",\"status\":\"UP\"}]}\n503 Service Unavailable {\"status\":\"DOWN\",\"checks\":[{\"name\":\"database\",\"status\":\"DOWN\"}]}"
             }
           ],
           "hiddenCases": [
             {
-              "label": "Livenessが落ちている",
-              "stdin": "2\nprocess DOWN Liveness\ndatabase UP Readiness\n",
-              "expected": "LIVENESS=DOWN READINESS=DOWN ACTION=RESTART"
-            },
-            {
-              "label": "両方落ちていてもRESTART",
-              "stdin": "2\nprocess DOWN Liveness\ndatabase DOWN Readiness\n",
-              "expected": "LIVENESS=DOWN READINESS=DOWN ACTION=RESTART"
-            },
-            {
-              "label": "Readinessが複数あり1つだけ落ちる",
-              "stdin": "4\nprocess UP Liveness\ndb UP Readiness\ncache DOWN Readiness\napi UP Readiness\n",
-              "expected": "LIVENESS=UP READINESS=DOWN ACTION=STOP_TRAFFIC"
-            },
-            {
-              "label": "検査が0件",
-              "stdin": "0\n",
-              "expected": "LIVENESS=UP READINESS=UP ACTION=NONE"
+              "label": "DBが動いている",
+              "stdin": "[要求]\nGET /health/live\nGET /health/ready\n",
+              "expected": "200 OK {\"status\":\"UP\",\"checks\":[{\"name\":\"process\",\"status\":\"UP\"}]}\n200 OK {\"status\":\"UP\",\"checks\":[{\"name\":\"database\",\"status\":\"UP\"}]}"
             }
           ],
           "hints": [
-            "見るのは `DOWN` の行だけです。`UP` の行は読み飛ばして構いません。",
-            "判定は「Livenessが落ちているか」を先に見ます。順番を逆にすると、DBの障害でプロセスを再起動する判定になってしまいます。"
+            "①は、付いている注釈を1つ取り替えるだけです。中身は変えません。",
+            "②は `@Liveness` と `@ApplicationScoped` を付け、`HealthCheck` を実装します。`call` は `HealthCheckResponse.up(\"process\")` を返します。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine().trim());\n        boolean livenessDown = false, readinessDown = false;\n        for (int i = 0; i < n; i++) {\n            String[] parts = sc.nextLine().trim().split(\"\\\\s+\");\n            if (parts[1].equals(\"DOWN\")) {\n                if (parts[2].equals(\"Liveness\")) {\n                    livenessDown = true;\n                } else {\n                    readinessDown = true;\n                }\n            }\n        }\n        if (livenessDown) {\n            System.out.println(\"LIVENESS=DOWN READINESS=DOWN ACTION=RESTART\");\n        } else if (readinessDown) {\n            System.out.println(\"LIVENESS=UP READINESS=DOWN ACTION=STOP_TRAFFIC\");\n        } else {\n            System.out.println(\"LIVENESS=UP READINESS=UP ACTION=NONE\");\n        }\n    }\n}\n",
-          "kind": "applied",
-          "rubric": [
-            "implement",
-            "decide"
+          "solution": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport org.eclipse.microprofile.config.inject.ConfigProperty;\nimport org.eclipse.microprofile.health.*;\n\n/** 練習用のDB。demo.db.up の設定で、つながるかどうかを切り替える。 */\n@ApplicationScoped\nclass Database {\n    @Inject\n    @ConfigProperty(name = \"demo.db.up\", defaultValue = \"true\")\n    boolean up;\n\n    boolean ping() {\n        return up;\n    }\n}\n\n@Readiness\n@ApplicationScoped\nclass DatabaseCheck implements HealthCheck {\n    @Inject\n    Database database;\n\n    @Override\n    public HealthCheckResponse call() {\n        return database.ping()\n                ? HealthCheckResponse.up(\"database\")\n                : HealthCheckResponse.down(\"database\");\n    }\n}\n\n@Liveness\n@ApplicationScoped\nclass ProcessCheck implements HealthCheck {\n    @Override\n    public HealthCheckResponse call() {\n        return HealthCheckResponse.up(\"process\");\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+          "objectiveIds": [
+            "ch61-o4"
           ]
         }
       ],
@@ -728,5 +804,12 @@
         "decide"
       ]
     }
+  ],
+  "libs": [
+    "jakarta-rest",
+    "jakarta-cdi",
+    "jakarta-validation",
+    "mini-app",
+    "mini-jakarta"
   ]
 }

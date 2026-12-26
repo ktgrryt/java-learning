@@ -404,5 +404,5 @@
     return out.join('\n');
   }
 
-  global.JQMarkdown = { render: render };
+  global.JQMarkdown = { render: render, inline: function (text) { return inline(esc(text)); } };
 })(window);

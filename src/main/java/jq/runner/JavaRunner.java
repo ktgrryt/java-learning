@@ -174,7 +174,9 @@ public final class JavaRunner {
                             null,
                             fileManager,
                             collector,
-                            List.of("-encoding", "UTF-8", "-nowarn", "-proc:none"),
+                            // -parameters: @RequestParam String name のように、引数の名前を見る書き方のため。
+                            // 本物のSpring BootやQuarkusのビルドも、この指定を付けている
+                            List.of("-encoding", "UTF-8", "-nowarn", "-proc:none", "-parameters"),
                             null,
                             compilationUnits)
                     .call();

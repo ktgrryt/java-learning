@@ -454,7 +454,7 @@
         "ch53-o1",
         "ch53-o4"
       ],
-      "explanation": "## 同じAPIを実際にビルドして比べる\n\n章末の必須演習では、同じ注文APIをSpring Boot・Open Liberty・Quarkusで実際にビルドし、成果物の形、起動方法、標準対応、設定の違いを観測して比較表へ記録します。\n\n架空の点数や対応一覧をJavaで集計する3問は、collection処理も復習したい場合だけの任意課題です。製品選定の根拠には、実測条件、必須制約、組織の運用能力、移行コストを残します。\n\n## 配備物を観察する例\n\nビルド後、Spring Bootでは起動用JAR、Libertyではサーバーへ配置するWAR、Quarkusのfast-jarでは `quarkus-app` ディレクトリ全体を確認します。Quarkusの `quarkus-run.jar` だけをコピーすると依存物が不足します。比較labでは、成果物の名前を暗記するだけでなく、実際の起動コマンドと一緒に配備単位を確認してください。",
+      "explanation": "## 同じAPIを実際にビルドして比べる\n\n章末の必須演習では、同じ注文APIをSpring Boot・Open Liberty・Quarkusで実際にビルドし、成果物の形、起動方法、標準対応、設定の違いを観測して比較表へ記録します。\n\n製品を選ぶ根拠には、実測した条件、必ず守る条件、運用できる人がいるか、移すときの手間を残します。\n\n## 同じAPIを、2つの書き方で並べる\n\nもう1問では、同じ注文APIを、Jakarta EEの書き方とSpringの書き方で並べます。することは同じで、注釈の名前が違います。\n\n| すること | Jakarta EE（Open Liberty・Quarkus） | Spring Boot |\n|---|---|---|\n| HTTPを受け持つクラスにする | `@Path(\"/orders\")` | `@RestController` と `@RequestMapping(\"/orders\")` |\n| `GET` を受け持つ | `@GET` | `@GetMapping` |\n| 続きのURLを決める | `@Path(\"/{id}\")` | `@GetMapping(\"/{id}\")` |\n| `?item=…` を受け取る | `@QueryParam(\"item\") String item` | `@RequestParam String item` |\n| 部品として登録する | `@ApplicationScoped` | `@Service` |\n| 部品を受け取る | `@Inject` を付けたフィールド | コンストラクタの引数 |\n| ステータスを決めて返す | `Response.status(409).entity(本文).build()` | `ResponseEntity.status(HttpStatus.CONFLICT).body(本文)` |\n\n業務のルールに注釈を付けずにおくと、どちらからも同じクラスを使えます。\n\n## 配備物を観察する例\n\nビルド後、Spring Bootでは起動用JAR、Libertyではサーバーへ配置するWAR、Quarkusのfast-jarでは `quarkus-app` ディレクトリ全体を確認します。Quarkusの `quarkus-run.jar` だけをコピーすると依存物が不足します。比較labでは、成果物の名前を暗記するだけでなく、実際の起動コマンドと一緒に配備単位を確認してください。\n\n### ⚠️ ここが本物と違う\n\n「1ファイルで書く問題」は、本物の製品の代わりに、アプリに入っている `MiniJakarta` と小さなSpringで動かします。**注釈の名前と書き方は本物と同じ** です。違うのは次の点です。\n\n- `main` から起動し、入力の1行を1つの要求として扱う。設定ファイルの中身も、入力で渡す\n- `400` や `404` のときに、理由をかっこで添える\n- DB、認証、トランザクションは無い。受け取れるJSONは、入れ子の無い簡単なものだけ\n- 1つのファイルにまとめるため、クラスに `public` を付けない。本物では1クラス1ファイルにして、`public` を付ける\n\n> 💡 本物でだけ確かめられること … ビルドした成果物の形、起動の時間、必要な設定。これは「実ビルド比較演習」で、3製品を本当にビルドして確かめます。\n",
       "samples": [],
       "kind": "applied",
       "type": "runtime-lab",
@@ -520,174 +520,54 @@
       ],
       "extraTasks": [
         {
-          "objectiveIds": [
-            "ch53-o2"
-          ],
           "kind": "applied",
-          "task": "【任意・API観測結果をJavaで分類する練習】3製品を実際にビルドした後、集合処理も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n【組み合わせ】同じAPIを3つのフレームワークで作りました。どれも同じ答えを返すかを調べます。フレームワークごとの失敗の件数と、最後の判定の表示は、ひな形にあります。\n\n1. `expected` … 名前から、正しい番号を決める。長さが1〜20文字なら `200`、それ以外は `400`。`-` は空文字と考える\n2. `main` … 正しい番号と、実際の番号 `actual` を比べ、1行出力する。違っていたら、そのフレームワークの `fails` を1増やす\n\n入力は、件数 `n` と、`n` 組の「名前 フレームワーク 実際の番号」です。`2 Java spring 200 - liberty 200` なら、出力はこうです。\n\n```\n1 spring expected=200 actual=200 PASS\n2 liberty expected=400 actual=200 FAIL\nspring 0\nliberty 1\nquarkus 0\nCONTRACT_BROKEN\n```",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 名前から、返るべき番号を決める。 */\n    static int expected(String name) {\n        // TODO ① 名前の長さで決める\n        return 200;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> frameworks = List.of(\"spring\", \"liberty\", \"quarkus\");\n        Map<String, Integer> fails = new LinkedHashMap<>();\n        for (String f : frameworks) {\n            fails.put(f, 0);\n        }\n\n        for (int k = 1; k <= n; k++) {\n            String name = sc.next();\n            String framework = sc.next();\n            int actual = sc.nextInt();\n\n            // ② 正しい番号と比べて出力する。違えば fails を増やす\n        }\n\n        int total = 0;\n        for (String f : frameworks) {\n            System.out.println(f + \" \" + fails.get(f));\n            total += fails.get(f);\n        }\n        System.out.println(total > 0 ? \"CONTRACT_BROKEN\" : \"CONTRACT_OK\");\n    }\n}\n",
+          "task": "【組み合わせ】注文できるかを答えるAPIを、Jakarta EEの書き方で作ってあります。同じAPIを、**Spring Bootの書き方** でも作ってください。\n\n`SpringOrderController` … `JakartaOrderResource` と同じ要求に、同じ答えを返す\n\n- 業務のルールは、`StockRule.canOrder` をそのまま使う。**書き写さない**\n- 注文できるときは `200`、できないときは `409`（`HttpStatus.CONFLICT`）を返す。本文は `Answer`\n- 戻り値の型は `ResponseEntity<Answer>`\n\n注釈の対応は、解説の表にあります。\n\n入力は、1行が1つの要求です。同じ要求を、2つの書き方の両方に送ります。\n\n```\nGET /orders/check?item=book&count=2\nGET /orders/check?item=pen&count=2\n```\n\n出力は、上下で同じになります。\n\n```\n[Jakarta EE]\n200 OK {\"result\":\"OK\"}\n409 Conflict {\"result\":\"OUT_OF_STOCK\"}\n[Spring Boot]\n200 OK {\"result\":\"OK\"}\n409 Conflict {\"result\":\"OUT_OF_STOCK\"}\n```",
+          "starterCode": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.*;\nimport org.springframework.web.bind.annotation.*;\nimport java.util.Map;\n\nrecord Answer(String result) { }\n\n/** 業務のルール。どの製品の注釈も付けない。 */\nclass StockRule {\n    private static final Map<String, Integer> STOCK = Map.of(\"book\", 3, \"pen\", 1);\n\n    static boolean canOrder(String item, int count) {\n        return count >= 1 && count <= STOCK.getOrDefault(item, 0);\n    }\n}\n\n/** Jakarta EE の書き方（Open Liberty・Quarkus）。 */\n@Path(\"/orders/check\")\n@Produces(MediaType.APPLICATION_JSON)\nclass JakartaOrderResource {\n    @GET\n    public Response check(@QueryParam(\"item\") String item, @QueryParam(\"count\") int count) {\n        if (!StockRule.canOrder(item, count)) {\n            return Response.status(Response.Status.CONFLICT).entity(new Answer(\"OUT_OF_STOCK\")).build();\n        }\n        return Response.ok(new Answer(\"OK\")).build();\n    }\n}\n\n/** Spring Boot の書き方。 */\n// 注釈を付け、中身を書く\nclass SpringOrderController {\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"[Jakarta EE]\");\n        MiniJakarta.run(Main.class);\n        System.out.println(\"[Spring Boot]\");\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
           "visibleCases": [
             {
-              "label": "1つだけ食い違う",
-              "stdin": "3 Java spring 200 - liberty 400 Java quarkus 400",
-              "expected": "1 spring expected=200 actual=200 PASS\n2 liberty expected=400 actual=400 PASS\n3 quarkus expected=200 actual=400 FAIL\nspring 0\nliberty 0\nquarkus 1\nCONTRACT_BROKEN"
-            },
-            {
-              "label": "そろっている",
-              "stdin": "2 Cafe spring 200 Cafe liberty 200",
-              "expected": "1 spring expected=200 actual=200 PASS\n2 liberty expected=200 actual=200 PASS\nspring 0\nliberty 0\nquarkus 0\nCONTRACT_OK"
+              "label": "注文できる数と、できない数",
+              "stdin": "GET /orders/check?item=book&count=2\nGET /orders/check?item=pen&count=2\n",
+              "expected": "[Jakarta EE]\n200 OK {\"result\":\"OK\"}\n409 Conflict {\"result\":\"OUT_OF_STOCK\"}\n[Spring Boot]\n200 OK {\"result\":\"OK\"}\n409 Conflict {\"result\":\"OUT_OF_STOCK\"}"
             }
           ],
           "hiddenCases": [
             {
-              "label": "観測0件",
-              "stdin": "0",
-              "expected": "spring 0\nliberty 0\nquarkus 0\nCONTRACT_OK"
+              "label": "在庫の境目",
+              "stdin": "GET /orders/check?item=book&count=3\nGET /orders/check?item=book&count=4\nGET /orders/check?item=book&count=0\n",
+              "expected": "[Jakarta EE]\n200 OK {\"result\":\"OK\"}\n409 Conflict {\"result\":\"OUT_OF_STOCK\"}\n409 Conflict {\"result\":\"OUT_OF_STOCK\"}\n[Spring Boot]\n200 OK {\"result\":\"OK\"}\n409 Conflict {\"result\":\"OUT_OF_STOCK\"}\n409 Conflict {\"result\":\"OUT_OF_STOCK\"}"
             },
             {
-              "label": "21文字は400",
-              "stdin": "1 abcdefghijklmnopqrstu spring 400",
-              "expected": "1 spring expected=400 actual=400 PASS\nspring 0\nliberty 0\nquarkus 0\nCONTRACT_OK"
-            },
-            {
-              "label": "ちょうど20文字は200",
-              "stdin": "1 abcdefghijklmnopqrst liberty 200",
-              "expected": "1 liberty expected=200 actual=200 PASS\nspring 0\nliberty 0\nquarkus 0\nCONTRACT_OK"
-            },
-            {
-              "label": "3つとも空文字を通してしまう",
-              "stdin": "3 - spring 200 - liberty 200 - quarkus 200",
-              "expected": "1 spring expected=400 actual=200 FAIL\n2 liberty expected=400 actual=200 FAIL\n3 quarkus expected=400 actual=200 FAIL\nspring 1\nliberty 1\nquarkus 1\nCONTRACT_BROKEN"
-            },
-            {
-              "label": "同じフレームワークで2件",
-              "stdin": "2 ok spring 200 - spring 200",
-              "expected": "1 spring expected=200 actual=200 PASS\n2 spring expected=400 actual=200 FAIL\nspring 1\nliberty 0\nquarkus 0\nCONTRACT_BROKEN"
+              "label": "無い商品",
+              "stdin": "GET /orders/check?item=cup&count=1\n",
+              "expected": "[Jakarta EE]\n409 Conflict {\"result\":\"OUT_OF_STOCK\"}\n[Spring Boot]\n409 Conflict {\"result\":\"OUT_OF_STOCK\"}"
             }
           ],
           "hints": [
-            "①は、先に `-` を空文字 `\"\"` に置き換えてから、長さを調べます。",
-            "②は `int want = expected(name);` と `actual` を比べ、同じなら `PASS`、違えば `FAIL` です。",
-            "件数は `fails.merge(framework, 1, Integer::sum);` で1増やせます（第10章）。"
+            "クラスには `@RestController` と `@RequestMapping(\"/orders/check\")` を付けます。",
+            "メソッドは `@GetMapping` を付けて `ResponseEntity<Answer> check(@RequestParam String item, @RequestParam int count)` です。",
+            "できないときは `ResponseEntity.status(HttpStatus.CONFLICT).body(new Answer(\"OUT_OF_STOCK\"))`、できるときは `ResponseEntity.ok(new Answer(\"OK\"))` を返します。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    /** 名前から、返るべき番号を決める。 */\n    static int expected(String name) {\n        String value = name.equals(\"-\") ? \"\" : name;\n        return !value.isEmpty() && value.length() <= 20 ? 200 : 400;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> frameworks = List.of(\"spring\", \"liberty\", \"quarkus\");\n        Map<String, Integer> fails = new LinkedHashMap<>();\n        for (String f : frameworks) {\n            fails.put(f, 0);\n        }\n\n        for (int k = 1; k <= n; k++) {\n            String name = sc.next();\n            String framework = sc.next();\n            int actual = sc.nextInt();\n\n            int want = expected(name);\n            String mark = \"PASS\";\n            if (want != actual) {\n                mark = \"FAIL\";\n                fails.merge(framework, 1, Integer::sum);\n            }\n            System.out.println(k + \" \" + framework + \" expected=\" + want + \" actual=\" + actual + \" \" + mark);\n        }\n\n        int total = 0;\n        for (String f : frameworks) {\n            System.out.println(f + \" \" + fails.get(f));\n            total += fails.get(f);\n        }\n        System.out.println(total > 0 ? \"CONTRACT_BROKEN\" : \"CONTRACT_OK\");\n    }\n}\n",
-          "rubric": [
-            "diagnose"
+          "solution": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.*;\nimport org.springframework.web.bind.annotation.*;\nimport java.util.Map;\n\nrecord Answer(String result) { }\n\n/** 業務のルール。どの製品の注釈も付けない。 */\nclass StockRule {\n    private static final Map<String, Integer> STOCK = Map.of(\"book\", 3, \"pen\", 1);\n\n    static boolean canOrder(String item, int count) {\n        return count >= 1 && count <= STOCK.getOrDefault(item, 0);\n    }\n}\n\n/** Jakarta EE の書き方（Open Liberty・Quarkus）。 */\n@Path(\"/orders/check\")\n@Produces(MediaType.APPLICATION_JSON)\nclass JakartaOrderResource {\n    @GET\n    public Response check(@QueryParam(\"item\") String item, @QueryParam(\"count\") int count) {\n        if (!StockRule.canOrder(item, count)) {\n            return Response.status(Response.Status.CONFLICT).entity(new Answer(\"OUT_OF_STOCK\")).build();\n        }\n        return Response.ok(new Answer(\"OK\")).build();\n    }\n}\n\n/** Spring Boot の書き方。 */\n@RestController\n@RequestMapping(\"/orders/check\")\nclass SpringOrderController {\n    @GetMapping\n    ResponseEntity<Answer> check(@RequestParam String item, @RequestParam int count) {\n        if (!StockRule.canOrder(item, count)) {\n            return ResponseEntity.status(HttpStatus.CONFLICT).body(new Answer(\"OUT_OF_STOCK\"));\n        }\n        return ResponseEntity.ok(new Answer(\"OK\"));\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"[Jakarta EE]\");\n        MiniJakarta.run(Main.class);\n        System.out.println(\"[Spring Boot]\");\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+          "sourceChecks": [
+            {
+              "pattern": "(?s)@RestController.*StockRule\\s*\\.\\s*canOrder",
+              "minimum": 1,
+              "message": "`SpringOrderController` の判断には、`StockRule.canOrder` を使ってください。"
+            }
           ],
-          "required": false
-        },
-        {
           "objectiveIds": [
+            "ch53-o2",
             "ch53-o3"
-          ],
-          "kind": "applied",
-          "task": "【任意・移行機能一覧をJavaで整理する練習】比較演習後に文字列処理も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n【実践】別の製品に乗り換えたとき、今使っている機能がそのまま使えるかを調べます。読み込みは、ひな形にあります。\n\n1. 対応表 `m` 行を読み、**移行先 `target` の行だけ** の機能名を `supported` に集める\n2. 使っている機能 `using` を順に見て、移行先にあれば `OK rest`、無ければ `NOT_SUPPORTED health` の形で出力する\n3. `移行できる 1/2` の形で、`OK` の数を出力する。全部 `OK` なら `判定 そのまま移行可`、1つでも無ければ `判定 代替が必要` と出力する\n\n入力の順番は、次のとおりです。\n\n```\nliberty quarkus     ← 移行元と移行先\n2                   ← 使っている機能の数 n\nrest\nhealth\n3                   ← 対応表の行数 m\nliberty rest        ← 製品名と、対応している機能\nliberty health\nquarkus rest\n```\n\nこの入力なら、出力はこうです。\n\n```\nOK rest\nNOT_SUPPORTED health\n移行できる 1/2\n判定 代替が必要\n```",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String[] products = sc.nextLine().trim().split(\"\\\\s+\");\n        String target = products[1];\n        int n = Integer.parseInt(sc.nextLine().trim());\n        List<String> using = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            using.add(sc.nextLine().trim());\n        }\n        int m = Integer.parseInt(sc.nextLine().trim());\n        Set<String> supported = new HashSet<>();\n        for (int i = 0; i < m; i++) {\n            String[] row = sc.nextLine().trim().split(\"\\\\s+\");\n            // ① row[0] が製品名、row[1] が機能名。移行先の行なら supported に入れる\n        }\n\n        // ② using を順に見て、OK か NOT_SUPPORTED を出力する\n        // ③ 移行できる数と、判定を出力する\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "2つの機能に代替が必要",
-              "stdin": "liberty quarkus\n4\nrest\ncdi\nejb-remote\nhealth\n6\nliberty rest\nliberty cdi\nliberty ejb-remote\nliberty health\nquarkus rest\nquarkus cdi\n",
-              "expected": "OK rest\nOK cdi\nNOT_SUPPORTED ejb-remote\nNOT_SUPPORTED health\n移行できる 2/4\n判定 代替が必要"
-            },
-            {
-              "label": "すべて対応している",
-              "stdin": "spring quarkus\n2\nrest\njson\n4\nspring rest\nspring json\nquarkus rest\nquarkus json\n",
-              "expected": "OK rest\nOK json\n移行できる 2/2\n判定 そのまま移行可"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "移行先が1つも対応していない",
-              "stdin": "liberty spring\n2\nejb-remote\njakarta-batch\n3\nliberty ejb-remote\nliberty jakarta-batch\nspring rest\n",
-              "expected": "NOT_SUPPORTED ejb-remote\nNOT_SUPPORTED jakarta-batch\n移行できる 0/2\n判定 代替が必要"
-            },
-            {
-              "label": "移行元の対応は判定に使わない",
-              "stdin": "liberty quarkus\n1\nrest\n2\nquarkus rest\nliberty cdi\n",
-              "expected": "OK rest\n移行できる 1/1\n判定 そのまま移行可"
-            },
-            {
-              "label": "対応表に同じ組が2回出てくる",
-              "stdin": "liberty quarkus\n2\nrest\ncdi\n4\nquarkus rest\nquarkus rest\nquarkus cdi\nliberty rest\n",
-              "expected": "OK rest\nOK cdi\n移行できる 2/2\n判定 そのまま移行可"
-            },
-            {
-              "label": "機能が1つだけで対応していない",
-              "stdin": "spring quarkus\n1\nspring-batch\n1\nspring spring-batch\n",
-              "expected": "NOT_SUPPORTED spring-batch\n移行できる 0/1\n判定 代替が必要"
-            },
-            {
-              "label": "対応表が移行先だけで埋まっている",
-              "stdin": "a b\n3\nx\ny\nz\n2\nb x\nb z\n",
-              "expected": "OK x\nNOT_SUPPORTED y\nOK z\n移行できる 2/3\n判定 代替が必要"
-            }
-          ],
-          "hints": [
-            "①は `row[0].equals(target)` のときだけ `supported.add(row[1]);` です。移行元の行も混ざっているので、分けないと答えが変わります。",
-            "②は `supported.contains(feature)` で調べ、`OK` の数を `ok` に数えておきます。",
-            "③の判定は、`ok == n` なら `そのまま移行可` です。"
-          ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String[] products = sc.nextLine().trim().split(\"\\\\s+\");\n        String target = products[1];\n        int n = Integer.parseInt(sc.nextLine().trim());\n        List<String> using = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            using.add(sc.nextLine().trim());\n        }\n        int m = Integer.parseInt(sc.nextLine().trim());\n        Set<String> supported = new HashSet<>();\n        for (int i = 0; i < m; i++) {\n            String[] row = sc.nextLine().trim().split(\"\\\\s+\");\n            if (row[0].equals(target)) {\n                supported.add(row[1]);\n            }\n        }\n\n        int ok = 0;\n        for (String feature : using) {\n            if (supported.contains(feature)) {\n                ok++;\n                System.out.println(\"OK \" + feature);\n            } else {\n                System.out.println(\"NOT_SUPPORTED \" + feature);\n            }\n        }\n        System.out.println(\"移行できる \" + ok + \"/\" + n);\n        System.out.println(\"判定 \" + (ok == n ? \"そのまま移行可\" : \"代替が必要\"));\n    }\n}\n",
-          "rubric": [
-            "implement",
-            "decide"
-          ],
-          "required": false
-        },
-        {
-          "objectiveIds": [
-            "ch53-o1"
-          ],
-          "task": "【任意・評価点をJavaで集計する練習】実際のビルド比較後に、重み付き集計も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n【基本】候補の製品に点数を付け、いちばん良いものを選びます。候補を1つずつ調べる部分を書いてください。\n\n1. 3つの点数のうち、どれか1つでも `minEach` より低ければ、`a DISQUALIFIED` の形で出力して、次の候補に進む\n2. そうでなければ、点数に重みを掛けて足した合計を `b 12` の形で出力する\n3. 合計が、今までの最高 `top` より大きければ、`top` と `best` を書き換える（同じ点なら、先の候補のまま）\n\n最後の `PICK` の行は、ひな形が出力します。\n\n入力は、3つの重み、`minEach`、候補の数 `n`、`n` 組の「名前 点数 点数 点数」です。`1 1 1 4 2 a 5 5 3 b 4 4 4` なら、出力はこうです。\n\n```\na DISQUALIFIED\nb 12\nPICK b 12\n```",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int ws = sc.nextInt();\n        int wo = sc.nextInt();\n        int wp = sc.nextInt();\n        int minEach = sc.nextInt();\n        int n = sc.nextInt();\n\n        String best = \"NONE\";\n        int top = -1;\n\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int standards = sc.nextInt();\n            int operations = sc.nextInt();\n            int performance = sc.nextInt();\n\n            // ① 低い点数があれば、失格にして次へ進む\n\n            // ② 合計を出力し、③ 最高なら top と best を書き換える\n        }\n\n        System.out.println(top < 0 ? \"PICK NONE\" : \"PICK \" + best + \" \" + top);\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "重みで順位が変わる",
-              "stdin": "3 2 1 3 3 SpringBoot 3 5 4 OpenLiberty 5 4 3 Quarkus 4 3 5",
-              "expected": "SpringBoot 23\nOpenLiberty 26\nQuarkus 23\nPICK OpenLiberty 26"
-            },
-            {
-              "label": "必要な最低点に届かない",
-              "stdin": "1 1 1 4 2 a 5 5 3 b 4 4 4",
-              "expected": "a DISQUALIFIED\nb 12\nPICK b 12"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "全部失格",
-              "stdin": "1 1 1 5 2 a 1 1 1 b 4 4 4",
-              "expected": "a DISQUALIFIED\nb DISQUALIFIED\nPICK NONE"
-            },
-            {
-              "label": "同点は先に入力されたもの",
-              "stdin": "1 1 1 0 2 alpha 1 1 1 beta 1 1 1",
-              "expected": "alpha 3\nbeta 3\nPICK alpha 3"
-            },
-            {
-              "label": "候補0件",
-              "stdin": "1 1 1 0 0",
-              "expected": "PICK NONE"
-            },
-            {
-              "label": "重みが0の軸は効かない",
-              "stdin": "0 0 1 1 2 a 5 5 1 b 1 1 5",
-              "expected": "a 1\nb 5\nPICK b 5"
-            },
-            {
-              "label": "候補1件",
-              "stdin": "2 2 2 3 1 only 3 3 3",
-              "expected": "only 18\nPICK only 18"
-            }
-          ],
-          "hints": [
-            "①は3つの比較を `||` でつなぎ、出力したら `continue;` で次の候補に進みます。",
-            "②の合計は `standards * ws + operations * wo + performance * wp` です。",
-            "③は `total > top` で比べます。`>=` にすると、同じ点のときに後の候補に変わってしまいます。"
-          ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int ws = sc.nextInt();\n        int wo = sc.nextInt();\n        int wp = sc.nextInt();\n        int minEach = sc.nextInt();\n        int n = sc.nextInt();\n\n        String best = \"NONE\";\n        int top = -1;\n\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int standards = sc.nextInt();\n            int operations = sc.nextInt();\n            int performance = sc.nextInt();\n\n            if (standards < minEach || operations < minEach || performance < minEach) {\n                System.out.println(name + \" DISQUALIFIED\");\n                continue;\n            }\n\n            int total = standards * ws + operations * wo + performance * wp;\n            System.out.println(name + \" \" + total);\n            if (total > top) {\n                top = total;\n                best = name;\n            }\n        }\n\n        System.out.println(top < 0 ? \"PICK NONE\" : \"PICK \" + best + \" \" + top);\n    }\n}\n",
-          "kind": "applied",
-          "required": false
+          ]
         }
+      ],
+      "libs": [
+        "jakarta-rest",
+        "jakarta-cdi",
+        "jakarta-validation",
+        "mini-app",
+        "mini-jakarta",
+        "mini-spring"
       ]
     }
   ]

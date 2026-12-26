@@ -1,6 +1,8 @@
 # SQLラボ
 
-Java実践・開発基盤編『SQLとリレーショナルデータベース』の必須`runtime-lab`です。
+Java実践・開発基盤編『SQLとリレーショナルデータベース』の、章末にある**任意**の`runtime-lab`です。
+SQLの書き方は、章の必須問題（アプリに同梱したH2で動きます。準備は要りません）で練習します。
+ここでは同じことを、本番に近い本物のPostgreSQLで確かめます。
 画面から提出すると、一時的なPostgreSQL 16 containerへ
 学習者が編集したDDLとSQLを適用し、制約・JOIN・集約・HAVING・実行計画を直接検証します。
 実行ごとに一意なcontainer名と動的なlocalhost portを使い、終了時にcontainerを削除します。
@@ -22,10 +24,9 @@ podman image inspect postgres:16-alpine
 
 手元でSQLだけを試す場合は、次のどちらかを利用できます。
 
-- **H2 2.x**（手軽。JARひとつで動きます）
+- **H2 2.x**（手軽。アプリに同梱したJARで動きます。リポジトリの一番上で実行します）
   ```bash
-  # h2-*.jar を入手して、ファイルDBに対してシェルを開く
-  java -cp h2-2.*.jar org.h2.tools.Shell -url "jdbc:h2:./lab" -user sa -password ""
+  java -cp content/lib/h2/h2-*.jar org.h2.tools.Shell -url "jdbc:h2:mem:lab;MODE=PostgreSQL" -user sa -password ""
   ```
 - **PostgreSQL 14以降**（本番に近い）
   ```bash

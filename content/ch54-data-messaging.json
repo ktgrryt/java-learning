@@ -194,7 +194,7 @@
       "objectiveIds": [
         "ch54-o2"
       ],
-      "explanation": "新しい版のアプリに入れ替えている間は、**古いアプリと新しいアプリが、同時に動きます**。だから、DBを変えるときは、どちらのアプリも動ける形を保ちながら、少しずつ進めます。\n\n## 3つの段階に分ける\n\n列の名前を変えるときの例です。\n\n| 段階 | DBですること | アプリ |\n|---|---|---|\n| expand（広げる） | 新しい列を足す | 古いアプリも動いている |\n| migrate（移す） | 今ある行に、新しい列の値を入れる | 新しい列を使う版に入れ替える |\n| contract（縮める） | 古い列を消す、制約を厳しくする | 古いアプリは、もう動いていない |\n\n## 列を足すときは、古いアプリのINSERTを考える\n\n```sql\nALTER TABLE customer ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE';\n```\n\n古いアプリは `status` を知らないので、`INSERT` に値を書きません。`DEFAULT 'ACTIVE'` があれば、DBが代わりに入れてくれます。\n\n> ⚠️ `NOT NULL` を、`DEFAULT` なしで足すと、古いアプリの `INSERT` が **その瞬間から失敗します**。\n\n## 変更は、番号の付いたファイルで進める\n\n`V1`、`V2`、`V3` のように番号を付けたSQLファイルを、順に適用します。**Flyway** や **Liquibase** は、どこまで適用したかを記録してくれる道具です。\n\n一度適用したファイルは、書き換えません。直したいときは、次の番号のファイルを足します。書き換えると、環境ごとにDBの形がずれてしまいます。\n\n:::more 本番に適用する前の準備\n大きな表の形を変えると、終わるまで表が使えなくなることがあります。かかる時間と、途中でやめる手順を、先に確かめておきます。\n\nバックアップがあることと、元に戻せることは別です。列を消すような変更の前には、バックアップから戻す練習もしておきます。\n\n`labs/integration-data` の `db/migration` には、`V1`〜`V3` のファイルがあります（`outbox`は`54-4`で扱います）。\n:::\n\n必須の演習では、`V2` のファイルを直して、本物のPostgreSQLに適用します。Javaで段階を分ける問題は任意です。",
+      "explanation": "新しい版のアプリに入れ替えている間は、**古いアプリと新しいアプリが、同時に動きます**。だから、DBを変えるときは、どちらのアプリも動ける形を保ちながら、少しずつ進めます。\n\n## 3つの段階に分ける\n\n列の名前を変えるときの例です。\n\n| 段階 | DBですること | アプリ |\n|---|---|---|\n| expand（広げる） | 新しい列を足す | 古いアプリも動いている |\n| migrate（移す） | 今ある行に、新しい列の値を入れる | 新しい列を使う版に入れ替える |\n| contract（縮める） | 古い列を消す、制約を厳しくする | 古いアプリは、もう動いていない |\n\n## 列を足すときは、古いアプリのINSERTを考える\n\n```sql\nALTER TABLE customer ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE';\n```\n\n古いアプリは `status` を知らないので、`INSERT` に値を書きません。`DEFAULT 'ACTIVE'` があれば、DBが代わりに入れてくれます。\n\n> ⚠️ `NOT NULL` を、`DEFAULT` なしで足すと、古いアプリの `INSERT` が **その瞬間から失敗します**。\n\n## 変更は、番号の付いたファイルで進める\n\n`V1`、`V2`、`V3` のように番号を付けたSQLファイルを、順に適用します。**Flyway** や **Liquibase** は、どこまで適用したかを記録してくれる道具です。\n\n一度適用したファイルは、書き換えません。直したいときは、次の番号のファイルを足します。書き換えると、環境ごとにDBの形がずれてしまいます。\n\n:::more 本番に適用する前の準備\n大きな表の形を変えると、終わるまで表が使えなくなることがあります。かかる時間と、途中でやめる手順を、先に確かめておきます。\n\nバックアップがあることと、元に戻せることは別です。列を消すような変更の前には、バックアップから戻す練習もしておきます。\n\n`labs/integration-data` の `db/migration` には、`V1`〜`V3` のファイルがあります（`outbox`は`54-4`で扱います）。\n:::\n\n## 列の名前を変えるときの、SQLの順番\n\n`ALTER TABLE … RENAME COLUMN` で一気に変えると、古い名前を使っているアプリが、その瞬間に動かなくなります。代わりに、新しい列を足して、少しずつ移します。\n\n```sql\n-- expand：NULLを許す列を足す。古いアプリのINSERTは、そのまま通る\nALTER TABLE customer ADD COLUMN display_name VARCHAR(100);\n\n-- migrate：今ある行の値を、新しい列へ写す\nUPDATE customer SET display_name = fullname WHERE display_name IS NULL;\n\n-- contract：古いアプリが全部止まってから、制約を付けて古い列を消す\nALTER TABLE customer ALTER COLUMN display_name SET NOT NULL;\nALTER TABLE customer DROP COLUMN fullname;\n```\n\n入れ替えの途中では、古いアプリが `fullname` だけを入れた行も増えます。だから、contractの直前に **もう一度** 写してから、`NOT NULL` を付けます。\n\n最初の演習では、`V2` のファイルを直して、本物のPostgreSQLに適用します。続く2問は、この画面だけで動きます。",
       "samples": [],
       "quiz": [
         {
@@ -280,53 +280,65 @@
       ],
       "extraTasks": [
         {
-          "objectiveIds": [
-            "ch54-o2"
-          ],
-          "kind": "applied",
-          "required": false,
-          "task": "【任意・migration文をJavaで分類する練習】実DBへ段階的migrationを適用した後、文字列分類も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\nSQLの文を読んで、どの段階の変更かを判定します。順番の確認（`ordered`）は、ひな形にあります。\n\n`stageOf` を完成させてください。`sql` は、全部大文字に変えてあります。上から順に調べて、最初に当てはまったものを返します。\n\n| 文に含まれるもの | 返す値 |\n|---|---|\n| `DROP COLUMN` | `contract` |\n| `SET NOT NULL` | `contract` |\n| `ADD COLUMN` と `NOT NULL` があり、`DEFAULT` が無い | `unsafe` |\n| `ADD COLUMN`（それ以外） | `expand` |\n| `UPDATE` | `migrate` |\n| どれも無い | `unsafe` |\n\n入力は、文の数 `n` と、`n` 行のSQLです。\n\n```\n2\nALTER TABLE customer ADD COLUMN status VARCHAR(20) NOT NULL\nUPDATE customer SET status = 'ACTIVE'\n```\n\nこの入力なら、出力はこうです。最後の行は、`expand` → `migrate` → `contract` の順で、`unsafe` が無ければ `order=ok` になります。\n\n```\nunsafe\nmigrate\norder=ng\n```",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 文の段階を返す。sql は大文字に変えてある。 */\n    static String stageOf(String sql) {\n        // TODO 表の上から順に調べる\n        return \"unsafe\";\n    }\n\n    /** expand → migrate → contract の順に並んでいるか。unsafe があれば false。 */\n    static boolean ordered(List<String> stages) {\n        List<String> order = List.of(\"expand\", \"migrate\", \"contract\");\n        int reached = 0;\n        for (String stage : stages) {\n            int rank = order.indexOf(stage);      // unsafe は -1 になる\n            if (rank < reached) {\n                return false;\n            }\n            reached = rank;\n        }\n        return true;\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine().trim());\n        List<String> stages = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            String sql = sc.nextLine().toUpperCase();\n            String stage = stageOf(sql);\n            stages.add(stage);\n            System.out.println(stage);\n        }\n        System.out.println(\"order=\" + (ordered(stages) ? \"ok\" : \"ng\"));\n    }\n}\n",
+          "kind": "drill",
+          "type": "sql",
+          "task": "`product`（商品）の列 `label` を、`name` という名前に変えていきます。今は、古いアプリがまだ動いています。\n\n| id | label |\n|---|---|\n| 1 | コーヒー |\n| 2 | 紅茶 |\n\n**expandとmigrateの段階** のSQLを書いてください。\n\n1. `name` という列を、`VARCHAR(100)` で足す。古いアプリの `INSERT`（`id` と `label` だけを入れる）が、そのまま通るようにする\n2. 今ある行の `label` の値を、`name` に写す。`name` がまだ入っていない行だけを変える\n\n`label` の列は、まだ消しません。",
+          "setup": "CREATE TABLE product (\n  id    BIGINT PRIMARY KEY,\n  label VARCHAR(100) NOT NULL\n);\nINSERT INTO product (id, label) VALUES (1, 'コーヒー'), (2, '紅茶');",
+          "starterCode": "-- ① 新しい列を足す（expand）\n\n-- ② 今ある行の値を写す（migrate）\n",
+          "solution": "ALTER TABLE product ADD COLUMN name VARCHAR(100);\nUPDATE product SET name = label WHERE name IS NULL;\n",
           "visibleCases": [
             {
-              "label": "正しく段階を踏んだ計画",
-              "stdin": "4\nALTER TABLE customer ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE'\nUPDATE customer SET status = 'ACTIVE' WHERE status IS NULL\nALTER TABLE customer ALTER COLUMN status SET NOT NULL\nALTER TABLE customer DROP COLUMN old_status\n",
-              "expected": "expand\nmigrate\ncontract\ncontract\norder=ok"
-            },
-            {
-              "label": "既定値なしのNOT NULLを足してしまった",
-              "stdin": "2\nALTER TABLE customer ADD COLUMN status VARCHAR(20) NOT NULL\nUPDATE customer SET status = 'ACTIVE'\n",
-              "expected": "unsafe\nmigrate\norder=ng"
+              "label": "今ある行と、2つのアプリのINSERT",
+              "after": "-- 今ある行\nSELECT id, label, name FROM product ORDER BY id;\n-- 古いアプリのINSERT\nINSERT INTO product (id, label) VALUES (10, 'ケーキ');\n-- 新しいアプリのINSERT\nINSERT INTO product (id, label, name) VALUES (11, 'パン', 'パン');",
+              "expected": "【今ある行】\nid | label | name\n1 | コーヒー | コーヒー\n2 | 紅茶 | 紅茶\n古いアプリのINSERT → 受け付けた\n新しいアプリのINSERT → 受け付けた"
             }
           ],
           "hiddenCases": [
             {
-              "label": "削除を先にやってしまった",
-              "stdin": "3\nALTER TABLE customer DROP COLUMN old_status\nALTER TABLE customer ADD COLUMN status VARCHAR(20) NULL\nUPDATE customer SET status = 'ACTIVE'\n",
-              "expected": "contract\nexpand\nmigrate\norder=ng"
-            },
-            {
-              "label": "NULL可の追加だけ",
-              "stdin": "1\nALTER TABLE customer ADD COLUMN memo VARCHAR(100) NULL\n",
-              "expected": "expand\norder=ok"
-            },
-            {
-              "label": "同じ段階が続くのは可",
-              "stdin": "3\nalter table customer add column status varchar(20) null\nalter table customer add column memo varchar(100) null\nupdate customer set status = 'ACTIVE'\n",
-              "expected": "expand\nexpand\nmigrate\norder=ok"
-            },
-            {
-              "label": "段階を決められない文",
-              "stdin": "2\nCREATE INDEX ix_status ON customer (status)\nUPDATE customer SET status = 'ACTIVE'\n",
-              "expected": "unsafe\nmigrate\norder=ng"
+              "label": "商品が増えていても同じ",
+              "data": "INSERT INTO product (id, label) VALUES (3, 'ジュース');",
+              "after": "-- 今ある行\nSELECT id, label, name FROM product ORDER BY id;\n-- 古いアプリのINSERT\nINSERT INTO product (id, label) VALUES (10, 'ケーキ');\n-- 新しいアプリのINSERT\nINSERT INTO product (id, label, name) VALUES (11, 'パン', 'パン');",
+              "expected": "【今ある行】\nid | label | name\n1 | コーヒー | コーヒー\n2 | 紅茶 | 紅茶\n3 | ジュース | ジュース\n古いアプリのINSERT → 受け付けた\n新しいアプリのINSERT → 受け付けた"
             }
           ],
           "hints": [
-            "`sql.contains(\"DROP COLUMN\")` のように調べ、当てはまったらすぐ `return` します。",
-            "`ADD COLUMN` のときだけ、`NOT NULL` と `DEFAULT` を調べて `unsafe` か `expand` に分けます。",
-            "`ALTER COLUMN … SET NOT NULL` は `ADD COLUMN` ではないので、先に調べた `contract` になります。"
+            "①で `NOT NULL` を付けると、`name` を知らない古いアプリの `INSERT` が失敗します。付けるのは、最後の段階です。",
+            "②は `UPDATE product SET name = label WHERE name IS NULL;` です。`=` の右には、同じ行の別の列も書けます。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    /** 文の段階を返す。sql は大文字に変えてある。 */\n    static String stageOf(String sql) {\n        if (sql.contains(\"DROP COLUMN\") || sql.contains(\"SET NOT NULL\")) {\n            return \"contract\";\n        }\n        if (sql.contains(\"ADD COLUMN\")) {\n            boolean breaksOldApp = sql.contains(\"NOT NULL\") && !sql.contains(\"DEFAULT\");\n            return breaksOldApp ? \"unsafe\" : \"expand\";\n        }\n        if (sql.contains(\"UPDATE\")) {\n            return \"migrate\";\n        }\n        return \"unsafe\";\n    }\n\n    /** expand → migrate → contract の順に並んでいるか。unsafe があれば false。 */\n    static boolean ordered(List<String> stages) {\n        List<String> order = List.of(\"expand\", \"migrate\", \"contract\");\n        int reached = 0;\n        for (String stage : stages) {\n            int rank = order.indexOf(stage);      // unsafe は -1 になる\n            if (rank < reached) {\n                return false;\n            }\n            reached = rank;\n        }\n        return true;\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine().trim());\n        List<String> stages = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            String sql = sc.nextLine().toUpperCase();\n            String stage = stageOf(sql);\n            stages.add(stage);\n            System.out.println(stage);\n        }\n        System.out.println(\"order=\" + (ordered(stages) ? \"ok\" : \"ng\"));\n    }\n}\n"
+          "objectiveIds": [
+            "ch54-o2"
+          ]
+        },
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "入れ替えが終わり、古いアプリは全部止まりました。入れ替えの途中で、古いアプリは `label` だけを、新しいアプリは `name` だけを入れていたので、`product` は今こうなっています。\n\n| id | label | name |\n|---|---|---|\n| 1 | コーヒー | コーヒー |\n| 2 | 紅茶 | 紅茶 |\n| 3 | ケーキ | NULL |\n| 4 | NULL | パン |\n\n**contractの段階** のSQLを書いてください。\n\n1. `name` がまだ入っていない行に、`label` の値を写す\n2. `name` を、必ず入れる列にする\n3. `label` の列を消す",
+          "setup": "CREATE TABLE product (\n  id    BIGINT PRIMARY KEY,\n  label VARCHAR(100),\n  name  VARCHAR(100)\n);\nINSERT INTO product (id, label, name) VALUES (1, 'コーヒー', 'コーヒー'), (2, '紅茶', '紅茶');\nINSERT INTO product (id, label) VALUES (3, 'ケーキ');\nINSERT INTO product (id, name) VALUES (4, 'パン');",
+          "starterCode": "-- ① 残っている行を写す\n\n-- ② name を必ず入れる列にする\n\n-- ③ label を消す\n",
+          "solution": "UPDATE product SET name = label WHERE name IS NULL;\nALTER TABLE product ALTER COLUMN name SET NOT NULL;\nALTER TABLE product DROP COLUMN label;\n",
+          "visibleCases": [
+            {
+              "label": "移し終わった表",
+              "after": "-- 今ある行\nSELECT id, name FROM product ORDER BY id;\n-- 新しいアプリのINSERT\nINSERT INTO product (id, name) VALUES (10, 'ジュース');\n-- 名前の無いINSERT\nINSERT INTO product (id, name) VALUES (11, NULL);\n-- 残っている列の数\nSELECT COUNT(*) AS cnt FROM information_schema.columns WHERE table_name = 'product';",
+              "expected": "【今ある行】\nid | name\n1 | コーヒー\n2 | 紅茶\n3 | ケーキ\n4 | パン\n新しいアプリのINSERT → 受け付けた\n名前の無いINSERT → 拒否（NOT NULL）\n【残っている列の数】\ncnt\n2"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "古いアプリの行がもっとある",
+              "data": "INSERT INTO product (id, label) VALUES (5, 'ココア'), (6, '水');",
+              "after": "-- 今ある行\nSELECT id, name FROM product ORDER BY id;\n-- 新しいアプリのINSERT\nINSERT INTO product (id, name) VALUES (10, 'ジュース');\n-- 名前の無いINSERT\nINSERT INTO product (id, name) VALUES (11, NULL);\n-- 残っている列の数\nSELECT COUNT(*) AS cnt FROM information_schema.columns WHERE table_name = 'product';",
+              "expected": "【今ある行】\nid | name\n1 | コーヒー\n2 | 紅茶\n3 | ケーキ\n4 | パン\n5 | ココア\n6 | 水\n新しいアプリのINSERT → 受け付けた\n名前の無いINSERT → 拒否（NOT NULL）\n【残っている列の数】\ncnt\n2"
+            }
+          ],
+          "hints": [
+            "①で `WHERE name IS NULL` を忘れると、`4` 番の `パン` が `NULL` で上書きされます。",
+            "②は `ALTER TABLE product ALTER COLUMN name SET NOT NULL;`、③は `ALTER TABLE product DROP COLUMN label;` です。",
+            "③を先にすると、`label` の値が消えて、①で写せなくなります。"
+          ],
+          "objectiveIds": [
+            "ch54-o2"
+          ]
         }
       ]
     },
@@ -426,7 +438,7 @@
       "objectiveIds": [
         "ch54-o4"
       ],
-      "explanation": "## 「少なくとも一回」を前提にする\n\nメッセージブローカーは送信側と受信側を時間的に切り離してくれますが、通信障害によって「処理は終えたのに、確認応答（ack）を返せなかった」状態が起きます。そのため at-least-once（少なくとも一回）配信では重複を前提にして、イベントIDの処理済み記録や業務上の一意制約によって、受信側を冪等にします。再試行には指数バックオフと上限を持たせ、回復しないエラーはdead-letter queueへ隔離して、再処理の手順を用意します。\n\nDBの更新とメッセージ送信を別々に行う「二重書き込み」は、片方だけ成功しえます。transactional outboxは、業務データとイベントを同じDBトランザクションで保存し、別のプロセスがoutboxを読んで送信する方式です。順序が必要な範囲は集約のキーなどに限定し、イベント形式の互換性と、個人情報をどこまで保持するかも合わせて管理します。\n\n```svg 別々に書くと片方だけ成功しうる。同じトランザクションで outbox に書き、後から publish する\n<svg viewBox=\"0 0 720 250\">\n  <text class=\"fig-t fig-title fig-t-ng\" x=\"172\" y=\"22\" text-anchor=\"middle\">dual write</text>\n  <text class=\"fig-t fig-title fig-t-ok\" x=\"543\" y=\"22\" text-anchor=\"middle\">transactional outbox</text>\n\n  <rect class=\"fig-box\" x=\"90\" y=\"40\" width=\"160\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"170\" y=\"58\" text-anchor=\"middle\">業務処理</text>\n  <line class=\"fig-line-ok\" x1=\"140\" y1=\"76\" x2=\"100\" y2=\"104\" marker-end=\"arrow-ok\"/>\n  <line class=\"fig-line-ng\" x1=\"200\" y1=\"76\" x2=\"250\" y2=\"104\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box-ok\" x=\"30\" y=\"108\" width=\"130\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-ok\" x=\"95\" y=\"126\" text-anchor=\"middle\">DB 更新 成功</text>\n  <rect class=\"fig-box-ng\" x=\"190\" y=\"108\" width=\"130\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-ng\" x=\"255\" y=\"126\" text-anchor=\"middle\">publish 失敗</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"172\">片方だけ成功して、データとイベントがずれる</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"194\">あとから整合させる手段が無い</text>\n\n  <rect class=\"fig-box\" x=\"460\" y=\"40\" width=\"160\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"540\" y=\"58\" text-anchor=\"middle\">業務処理</text>\n  <line class=\"fig-line-ok\" x1=\"540\" y1=\"76\" x2=\"540\" y2=\"88\" marker-end=\"arrow-ok\"/>\n  <rect class=\"fig-box-accent\" x=\"390\" y=\"92\" width=\"300\" height=\"62\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"540\" y=\"108\" text-anchor=\"middle\">同じトランザクション</text>\n  <rect class=\"fig-box\" x=\"404\" y=\"116\" width=\"130\" height=\"30\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"469\" y=\"131\" text-anchor=\"middle\">業務データ</text>\n  <rect class=\"fig-box\" x=\"546\" y=\"116\" width=\"130\" height=\"30\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"611\" y=\"131\" text-anchor=\"middle\">outbox</text>\n  <line class=\"fig-line\" x1=\"610\" y1=\"154\" x2=\"610\" y2=\"172\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"530\" y=\"176\" width=\"160\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"610\" y=\"192\" text-anchor=\"middle\">別プロセスが publish</text>\n  <line class=\"fig-line\" x1=\"526\" y1=\"192\" x2=\"506\" y2=\"192\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"390\" y=\"176\" width=\"112\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"446\" y=\"192\" text-anchor=\"middle\">broker</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"238\">受信側は at-least-once（重複あり）前提で冪等にする。イベント ID の処理済み記録や業務の一意制約で吸収する</text>\n</svg>\n```\n\n## 成功した直後に落ちると何が起きるか\n\n1. 注文とoutboxを同じDBトランザクションで保存する。ここが失敗したら両方を取り消す。\n2. 配信処理がoutboxを読み、メッセージを送る。\n3. 送信成功の直後、送信済みをDBに記録する前にプロセスが停止する。\n4. 再起動すると未送信扱いの行を再送する。受信側は同じeventIdを受け取る。\n\nつまりoutboxは送信回数を1回に保証しません。受信側も、処理済みIDの保存と業務更新を同じトランザクションで確定する必要があります。メモリのSetだけなら再起動で消え、先にSetへ追加して業務更新が失敗すると再試行を誤って捨てます。\n\nこの節のSet演習は同一プロセス内の重複検出に限った準備です。永続化と途中失敗を含む原子性は58-4・58-6の注文処理の演習へ進んで確かめてください。",
+      "explanation": "## 「少なくとも一回」を前提にする\n\nメッセージブローカーは送信側と受信側を時間的に切り離してくれますが、通信障害によって「処理は終えたのに、確認応答（ack）を返せなかった」状態が起きます。そのため at-least-once（少なくとも一回）配信では重複を前提にして、イベントIDの処理済み記録や業務上の一意制約によって、受信側を冪等にします。再試行には指数バックオフと上限を持たせ、回復しないエラーはdead-letter queueへ隔離して、再処理の手順を用意します。\n\nDBの更新とメッセージ送信を別々に行う「二重書き込み」は、片方だけ成功しえます。transactional outboxは、業務データとイベントを同じDBトランザクションで保存し、別のプロセスがoutboxを読んで送信する方式です。順序が必要な範囲は集約のキーなどに限定し、イベント形式の互換性と、個人情報をどこまで保持するかも合わせて管理します。\n\n```svg 別々に書くと片方だけ成功しうる。同じトランザクションで outbox に書き、後から publish する\n<svg viewBox=\"0 0 720 250\">\n  <text class=\"fig-t fig-title fig-t-ng\" x=\"172\" y=\"22\" text-anchor=\"middle\">dual write</text>\n  <text class=\"fig-t fig-title fig-t-ok\" x=\"543\" y=\"22\" text-anchor=\"middle\">transactional outbox</text>\n\n  <rect class=\"fig-box\" x=\"90\" y=\"40\" width=\"160\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"170\" y=\"58\" text-anchor=\"middle\">業務処理</text>\n  <line class=\"fig-line-ok\" x1=\"140\" y1=\"76\" x2=\"100\" y2=\"104\" marker-end=\"arrow-ok\"/>\n  <line class=\"fig-line-ng\" x1=\"200\" y1=\"76\" x2=\"250\" y2=\"104\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box-ok\" x=\"30\" y=\"108\" width=\"130\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-ok\" x=\"95\" y=\"126\" text-anchor=\"middle\">DB 更新 成功</text>\n  <rect class=\"fig-box-ng\" x=\"190\" y=\"108\" width=\"130\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-ng\" x=\"255\" y=\"126\" text-anchor=\"middle\">publish 失敗</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"172\">片方だけ成功して、データとイベントがずれる</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"194\">あとから整合させる手段が無い</text>\n\n  <rect class=\"fig-box\" x=\"460\" y=\"40\" width=\"160\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"540\" y=\"58\" text-anchor=\"middle\">業務処理</text>\n  <line class=\"fig-line-ok\" x1=\"540\" y1=\"76\" x2=\"540\" y2=\"88\" marker-end=\"arrow-ok\"/>\n  <rect class=\"fig-box-accent\" x=\"390\" y=\"92\" width=\"300\" height=\"62\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"540\" y=\"108\" text-anchor=\"middle\">同じトランザクション</text>\n  <rect class=\"fig-box\" x=\"404\" y=\"116\" width=\"130\" height=\"30\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"469\" y=\"131\" text-anchor=\"middle\">業務データ</text>\n  <rect class=\"fig-box\" x=\"546\" y=\"116\" width=\"130\" height=\"30\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"611\" y=\"131\" text-anchor=\"middle\">outbox</text>\n  <line class=\"fig-line\" x1=\"610\" y1=\"154\" x2=\"610\" y2=\"172\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"530\" y=\"176\" width=\"160\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"610\" y=\"192\" text-anchor=\"middle\">別プロセスが publish</text>\n  <line class=\"fig-line\" x1=\"526\" y1=\"192\" x2=\"506\" y2=\"192\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"390\" y=\"176\" width=\"112\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"446\" y=\"192\" text-anchor=\"middle\">broker</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"238\">受信側は at-least-once（重複あり）前提で冪等にする。イベント ID の処理済み記録や業務の一意制約で吸収する</text>\n</svg>\n```\n\n## 成功した直後に落ちると何が起きるか\n\n1. 注文とoutboxを同じDBトランザクションで保存する。ここが失敗したら両方を取り消す。\n2. 配信処理がoutboxを読み、メッセージを送る。\n3. 送信成功の直後、送信済みをDBに記録する前にプロセスが停止する。\n4. 再起動すると未送信扱いの行を再送する。受信側は同じeventIdを受け取る。\n\nつまりoutboxは送信回数を1回に保証しません。受信側も、処理済みIDの保存と業務更新を同じトランザクションで確定する必要があります。メモリのSetだけなら再起動で消え、先にSetへ追加して業務更新が失敗すると再試行を誤って捨てます。\n\n## SQLで書くと、こうなる\n\n送る側は、注文と `outbox_event` への記録を、1つのトランザクションにします。\n\n```sql\nBEGIN;\nINSERT INTO orders (id, item) VALUES (1, 'coffee');\nINSERT INTO outbox_event (event_id, event_type, payload)\nVALUES ('e1', 'OrderCreated', '{\"orderId\":1}');\nCOMMIT;\n```\n\n受け取る側は、処理した番号の表を持ちます。番号を **主キー** にしておき、業務の更新と同じトランザクションで入れます。\n\n```sql\nBEGIN;\nINSERT INTO processed_event (event_id) VALUES ('e1');\nUPDATE stock SET count = count - 1 WHERE item = 'coffee';\nCOMMIT;\n```\n\n同じ `e1` がもう一度届くと、最初の `INSERT` が主キーの制約で断られます。アプリはそこで `ROLLBACK` し、在庫は変わりません。2つの受信処理が同時に動いても、片方だけが通ります。\n\n> ⚠️ 間違えやすい点 … 先に `SELECT` で「まだ処理していない」と確かめてから更新するだけでは足りません。\n> 2つの処理が同時に確かめると、どちらも「まだ」と判断して、2回とも更新してしまいます。\n\n最初の問題は、重複を見分ける考え方だけをJavaで確かめます。続く2問で、DBに残す形をSQLで書きます。途中で失敗したときの動きは、58-4と58-6の注文処理の演習で確かめます。",
       "samples": [
         {
           "caption": "イベントIDで重複を除く",
@@ -487,6 +499,92 @@
           "answer": 1,
           "explanation": "配信は成功しても送信済み記録が失われるため再送が起きます。送信前に削除すると未配信を失います。受信側にも永続的な冪等性が必要です。"
         }
+      ],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "注文を保存し、「注文ができた」というイベントを、あとで送れるように残します。`orders` と `outbox_event` の表は、もうあります。\n\n1. トランザクションを始める\n2. `orders` に、`id` が `7`、`item` が `tea` の行を入れる\n3. `outbox_event` に、次の行を入れる\n\n| 列 | 値 |\n|---|---|\n| `event_id` | `e7` |\n| `event_type` | `OrderCreated` |\n| `payload` | `{\"orderId\":7}` |\n\n4. 確定する\n\n`published_at`（送った時刻）は、まだ送っていないので書きません。",
+          "setup": "CREATE TABLE orders (\n  id   BIGINT PRIMARY KEY,\n  item VARCHAR(50) NOT NULL\n);\nCREATE TABLE outbox_event (\n  event_id     VARCHAR(36) PRIMARY KEY,\n  event_type   VARCHAR(100) NOT NULL,\n  payload      VARCHAR(500) NOT NULL,\n  published_at TIMESTAMP\n);",
+          "starterCode": "-- ここに、順に書く\n",
+          "solution": "BEGIN;\nINSERT INTO orders (id, item) VALUES (7, 'tea');\nINSERT INTO outbox_event (event_id, event_type, payload)\nVALUES ('e7', 'OrderCreated', '{\"orderId\":7}');\nCOMMIT;\n",
+          "visibleCases": [
+            {
+              "label": "保存した注文とイベント",
+              "after": "-- 注文\nSELECT id, item FROM orders ORDER BY id;\n-- まだ送っていないイベント\nSELECT event_id, event_type, payload FROM outbox_event WHERE published_at IS NULL ORDER BY event_id;",
+              "expected": "【注文】\nid | item\n7 | tea\n【まだ送っていないイベント】\nevent_id | event_type | payload\ne7 | OrderCreated | {\"orderId\":7}"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "前の注文が残っている",
+              "data": "INSERT INTO orders VALUES (6, 'coffee');\nINSERT INTO outbox_event VALUES ('e6', 'OrderCreated', '{\"orderId\":6}', '2026-04-01 10:00:00');",
+              "after": "-- 注文\nSELECT id, item FROM orders ORDER BY id;\n-- まだ送っていないイベント\nSELECT event_id, event_type, payload FROM outbox_event WHERE published_at IS NULL ORDER BY event_id;",
+              "expected": "【注文】\nid | item\n6 | coffee\n7 | tea\n【まだ送っていないイベント】\nevent_id | event_type | payload\ne7 | OrderCreated | {\"orderId\":7}"
+            }
+          ],
+          "hints": [
+            "`BEGIN;` と `COMMIT;` の間に、`INSERT` を2つ書きます。",
+            "JSONは、全体を一重引用符で囲んだ文字列です。`'{\"orderId\":7}'` と書きます。"
+          ],
+          "sourceChecks": [
+            {
+              "pattern": "\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
+              "minimum": 1,
+              "message": "注文だけ、またはイベントだけが残らないように、`BEGIN;` で始めてください。"
+            },
+            {
+              "pattern": "\\bCOMMIT\\b",
+              "minimum": 1,
+              "message": "最後に `COMMIT;` で確定してください。"
+            }
+          ],
+          "objectiveIds": [
+            "ch54-o4"
+          ]
+        },
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "買い物のイベントを受け取り、ポイントを足します。同じイベントは2回届くことがあるので、**2回目は全部取り消される** 形にします。\n\n`points`（ポイント）\n\n| customer_id | balance |\n|---|---|\n| 1 | 100 |\n| 2 | 50 |\n\n`processed_event`（処理したイベントの番号）の列は `event_id` だけで、主キーです。今は `e1` が入っています。\n\nイベント `e2`（`1` 番の顧客に `30` ポイント）を処理するSQLを書いてください。\n\n1. トランザクションを始める\n2. `processed_event` に `e2` を入れる\n3. `1` 番の `balance` に `30` を足す\n4. 確定する",
+          "setup": "CREATE TABLE points (\n  customer_id BIGINT PRIMARY KEY,\n  balance     INTEGER NOT NULL\n);\nINSERT INTO points (customer_id, balance) VALUES (1, 100), (2, 50);\nCREATE TABLE processed_event (\n  event_id VARCHAR(36) PRIMARY KEY\n);\nINSERT INTO processed_event (event_id) VALUES ('e1');",
+          "starterCode": "-- ここに、順に書く\n",
+          "solution": "BEGIN;\nINSERT INTO processed_event (event_id) VALUES ('e2');\nUPDATE points SET balance = balance + 30 WHERE customer_id = 1;\nCOMMIT;\n",
+          "visibleCases": [
+            {
+              "label": "1回目のあとに、もう一度届く",
+              "after": "-- ポイント\nSELECT customer_id, balance FROM points ORDER BY customer_id;\n-- 同じe2がもう一度届いたときのINSERT\nINSERT INTO processed_event (event_id) VALUES ('e2');\n-- 別のe3が届いたときのINSERT\nINSERT INTO processed_event (event_id) VALUES ('e3');",
+              "expected": "【ポイント】\ncustomer_id | balance\n1 | 130\n2 | 50\n同じe2がもう一度届いたときのINSERT → 拒否（PRIMARY KEY）\n別のe3が届いたときのINSERT → 受け付けた"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "残高が違うとき",
+              "data": "UPDATE points SET balance = 0 WHERE customer_id = 1;",
+              "after": "-- ポイント\nSELECT customer_id, balance FROM points ORDER BY customer_id;\n-- 同じe2がもう一度届いたときのINSERT\nINSERT INTO processed_event (event_id) VALUES ('e2');\n-- 別のe3が届いたときのINSERT\nINSERT INTO processed_event (event_id) VALUES ('e3');",
+              "expected": "【ポイント】\ncustomer_id | balance\n1 | 30\n2 | 50\n同じe2がもう一度届いたときのINSERT → 拒否（PRIMARY KEY）\n別のe3が届いたときのINSERT → 受け付けた"
+            }
+          ],
+          "hints": [
+            "`BEGIN;` と `COMMIT;` の間に、`INSERT` と `UPDATE` を1つずつ書きます。",
+            "足すほうは `UPDATE points SET balance = balance + 30 WHERE customer_id = 1;` です。"
+          ],
+          "sourceChecks": [
+            {
+              "pattern": "\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
+              "minimum": 1,
+              "message": "ポイントと番号がばらばらに確定しないように、`BEGIN;` で始めてください。"
+            },
+            {
+              "pattern": "\\bCOMMIT\\b",
+              "minimum": 1,
+              "message": "最後に `COMMIT;` で確定してください。"
+            }
+          ],
+          "objectiveIds": [
+            "ch54-o4"
+          ]
+        }
       ]
     },
     {
@@ -495,7 +593,7 @@
       "objectiveIds": [
         "ch54-o1"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**接続予算の配分・スキーマ移行の段階・少なくとも一回の配送・冪等な受信側**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する\n\n実DBでの移行とoutboxは、54-2 と 54-1 の実DB演習で扱いました（素材は `labs/integration-data` にあります）。ここで書くのは、**そこで壊れないために先に決めておく規則**のほうです。\n\n> 🧪 アプリで確かめること / labs で動かすこと … この問題で確かめるのは実DB・スキーマ移行・非同期連携の判断です。\n> 実DBは、54-2 の必須課題と 54-1 の追加課題を提出すると、この画面から実際のPostgreSQLで動きます。メッセージブローカーはこの教材では動かさず、outboxテーブルへ書くところまでを確かめます。",
+      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**接続予算の配分・スキーマ移行の段階・少なくとも一回の配送・冪等な受信側**をまとめて使います。新しい書き方は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する\n\n`【組み合わせ】` では、列を足すSQLと、注文とイベントをまとめて保存するSQLを書きます。本物のPostgreSQLでの移行は、54-2の実DB演習で扱いました（素材は `labs/integration-data` にあります）。\n\n> 🧪 アプリで確かめること / labs で動かすこと … この問題で確かめるのは実DB・スキーマ移行・非同期連携の判断です。\n> 実DBは、54-2 の必須課題と 54-1 の追加課題を提出すると、この画面から実際のPostgreSQLで動きます。メッセージブローカーはこの教材では動かさず、outboxテーブルへ書くところまでを確かめます。",
       "samples": [
         {
           "caption": "復習用サンプル：初めて見たIDかどうかは add の戻り値で分かる",
@@ -552,57 +650,47 @@
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int max = sc.nextInt();\n        int reserved = sc.nextInt();\n        int n = sc.nextInt();\n\n        String[] names = new String[n];\n        int[] instances = new int[n];\n        int totalInstances = 0;\n        for (int i = 0; i < n; i++) {\n            names[i] = sc.next();\n            instances[i] = sc.nextInt();\n            totalInstances += instances[i];\n        }\n        int budget = max - reserved;\n\n        int per = 0;\n        if (totalInstances > 0) {\n            per = budget / totalInstances;\n        }\n        System.out.println(\"BUDGET \" + budget);\n        System.out.println(\"PER_INSTANCE \" + per);\n\n        for (int i = 0; i < n; i++) {\n            System.out.println(names[i] + \" \" + instances[i] * per);\n        }\n        System.out.println(\"SPARE \" + (budget - per * totalInstances));\n\n        if (totalInstances > 0 && per == 0) {\n            System.out.println(\"INSUFFICIENT\");\n        } else {\n            System.out.println(\"OK\");\n        }\n    }\n}\n",
       "extraTasks": [
         {
-          "objectiveIds": [
-            "ch54-o2"
-          ],
-          "kind": "drill",
-          "task": "【組み合わせ】DBを段階的に変えている途中で、その操作をしてよいかを調べます。段階の意味 `meaning` と、段階ごとに許す操作 `allowed` は、ひな形にあります。\n\n1. `PHASE` のあとに、段階の意味を出力する\n2. 操作を1つずつ見て、`allowed` にあれば `ALLOW`、無ければ `FORBID` を、`1 write-both ALLOW` の形で出力する（番号は1から）\n3. 最後に、`FORBID` の数を `FORBIDDEN 1` の形で出力する\n\n入力は、段階（`expand`・`migrate`・`contract`）、操作の数 `n`、`n` 個の操作です。`expand 2 write-both drop-old-column` なら、出力はこうです。\n\n```\nPHASE ADD_COMPATIBLE\n1 write-both ALLOW\n2 drop-old-column FORBID\nFORBIDDEN 1\n```\n\n`add-not-null-column`（予備の値なしで `NOT NULL` の列を足す）は、どの段階の `allowed` にも入っていません。古いアプリの `INSERT` が失敗するからです。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String phase = sc.next();\n        int n = sc.nextInt();\n\n        Map<String, String> meaning = Map.of(\n                \"expand\", \"ADD_COMPATIBLE\",\n                \"migrate\", \"BACKFILL_AND_SWITCH\",\n                \"contract\", \"REMOVE_OLD\");\n        Map<String, Set<String>> allowed = Map.of(\n                \"expand\", Set.of(\"add-nullable-column\", \"write-both\"),\n                \"migrate\", Set.of(\"write-both\", \"backfill\", \"switch-read\"),\n                \"contract\", Set.of(\"drop-old-column\"));\n\n        // ① 段階の意味を出力する\n\n        int forbidden = 0;\n        for (int k = 1; k <= n; k++) {\n            String op = sc.next();\n            // ② ALLOW か FORBID を出力し、FORBID なら数える\n        }\n        // ③ FORBID の数を出力する\n    }\n}\n",
+          "kind": "applied",
+          "type": "sql",
+          "task": "【組み合わせ】注文に「どこから注文されたか」の列 `channel` を足し、新しいアプリの最初の注文を保存します。古いアプリも、まだ動いています。\n\n1. `orders` に `channel` を足す。型は `VARCHAR(20)` で、**必ず入れる列** にする。古いアプリの `INSERT`（`id` と `item` だけを入れる）では、`WEB` が入るようにする\n2. 1つのトランザクションで、次の2つを保存する\n   - `orders` … `id` は `8`、`item` は `tea`、`channel` は `APP`\n   - `outbox_event` … `event_id` は `e8`、`event_type` は `OrderCreated`、`payload` は `{\"orderId\":8}`\n\n`orders` には、`id` と `item` の列があり、`1` 番の `coffee` が入っています。",
+          "setup": "CREATE TABLE orders (\n  id   BIGINT PRIMARY KEY,\n  item VARCHAR(50) NOT NULL\n);\nCREATE TABLE outbox_event (\n  event_id     VARCHAR(36) PRIMARY KEY,\n  event_type   VARCHAR(100) NOT NULL,\n  payload      VARCHAR(500) NOT NULL,\n  published_at TIMESTAMP\n);\nINSERT INTO orders (id, item) VALUES (1, 'coffee');",
+          "starterCode": "-- ① 列を足す\n\n-- ② 注文とイベントを、まとめて保存する\n",
+          "solution": "ALTER TABLE orders ADD COLUMN channel VARCHAR(20) NOT NULL DEFAULT 'WEB';\n\nBEGIN;\nINSERT INTO orders (id, item, channel) VALUES (8, 'tea', 'APP');\nINSERT INTO outbox_event (event_id, event_type, payload)\nVALUES ('e8', 'OrderCreated', '{\"orderId\":8}');\nCOMMIT;\n",
           "visibleCases": [
             {
-              "label": "expandで旧列を消そうとする",
-              "stdin": "expand 3 add-nullable-column write-both drop-old-column",
-              "expected": "PHASE ADD_COMPATIBLE\n1 add-nullable-column ALLOW\n2 write-both ALLOW\n3 drop-old-column FORBID\nFORBIDDEN 1"
-            },
-            {
-              "label": "migrateでNOT NULL列を足そうとする",
-              "stdin": "migrate 3 backfill switch-read add-not-null-column",
-              "expected": "PHASE BACKFILL_AND_SWITCH\n1 backfill ALLOW\n2 switch-read ALLOW\n3 add-not-null-column FORBID\nFORBIDDEN 1"
+              "label": "保存した内容と、古いアプリのINSERT",
+              "after": "-- 注文\nSELECT id, item, channel FROM orders ORDER BY id;\n-- まだ送っていないイベント\nSELECT event_id, event_type, payload FROM outbox_event WHERE published_at IS NULL ORDER BY event_id;\n-- 古いアプリのINSERT\nINSERT INTO orders (id, item) VALUES (90, 'cake');\n-- 古いアプリが入れた行\nSELECT id, item, channel FROM orders WHERE id = 90;",
+              "expected": "【注文】\nid | item | channel\n1 | coffee | WEB\n8 | tea | APP\n【まだ送っていないイベント】\nevent_id | event_type | payload\ne8 | OrderCreated | {\"orderId\":8}\n古いアプリのINSERT → 受け付けた\n【古いアプリが入れた行】\nid | item | channel\n90 | cake | WEB"
             }
           ],
           "hiddenCases": [
             {
-              "label": "contractで戻ろうとする",
-              "stdin": "contract 2 drop-old-column backfill",
-              "expected": "PHASE REMOVE_OLD\n1 drop-old-column ALLOW\n2 backfill FORBID\nFORBIDDEN 1"
-            },
-            {
-              "label": "操作0件",
-              "stdin": "expand 0",
-              "expected": "PHASE ADD_COMPATIBLE\nFORBIDDEN 0"
-            },
-            {
-              "label": "両方書きは2つの段階で許される",
-              "stdin": "migrate 1 write-both",
-              "expected": "PHASE BACKFILL_AND_SWITCH\n1 write-both ALLOW\nFORBIDDEN 0"
-            },
-            {
-              "label": "NOT NULL列の追加はいつでも止める",
-              "stdin": "contract 1 add-not-null-column",
-              "expected": "PHASE REMOVE_OLD\n1 add-not-null-column FORBID\nFORBIDDEN 1"
-            },
-            {
-              "label": "すべて許される",
-              "stdin": "expand 2 write-both add-nullable-column",
-              "expected": "PHASE ADD_COMPATIBLE\n1 write-both ALLOW\n2 add-nullable-column ALLOW\nFORBIDDEN 0"
+              "label": "前の注文がもっとある",
+              "data": "INSERT INTO orders (id, item) VALUES (2, 'tea'), (3, 'cake');",
+              "after": "-- 注文\nSELECT id, item, channel FROM orders ORDER BY id;\n-- まだ送っていないイベント\nSELECT event_id, event_type, payload FROM outbox_event WHERE published_at IS NULL ORDER BY event_id;\n-- 古いアプリのINSERT\nINSERT INTO orders (id, item) VALUES (90, 'cake');\n-- 古いアプリが入れた行\nSELECT id, item, channel FROM orders WHERE id = 90;",
+              "expected": "【注文】\nid | item | channel\n1 | coffee | WEB\n2 | tea | WEB\n3 | cake | WEB\n8 | tea | APP\n【まだ送っていないイベント】\nevent_id | event_type | payload\ne8 | OrderCreated | {\"orderId\":8}\n古いアプリのINSERT → 受け付けた\n【古いアプリが入れた行】\nid | item | channel\n90 | cake | WEB"
             }
           ],
           "hints": [
-            "その段階で許す操作は `allowed.get(phase)` で取り出せます。中にあるかは `contains(op)` で調べます。",
-            "①は `meaning.get(phase)` です。",
-            "②で `FORBID` を出力するときに、`forbidden++;` も書きます。"
+            "①は `NOT NULL` と `DEFAULT` の両方を付けます。`ALTER TABLE orders ADD COLUMN channel VARCHAR(20) NOT NULL DEFAULT 'WEB';` です。",
+            "②は `BEGIN;` と `COMMIT;` の間に `INSERT` を2つ書きます。54-4と同じ形です。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String phase = sc.next();\n        int n = sc.nextInt();\n\n        Map<String, String> meaning = Map.of(\n                \"expand\", \"ADD_COMPATIBLE\",\n                \"migrate\", \"BACKFILL_AND_SWITCH\",\n                \"contract\", \"REMOVE_OLD\");\n        Map<String, Set<String>> allowed = Map.of(\n                \"expand\", Set.of(\"add-nullable-column\", \"write-both\"),\n                \"migrate\", Set.of(\"write-both\", \"backfill\", \"switch-read\"),\n                \"contract\", Set.of(\"drop-old-column\"));\n\n        System.out.println(\"PHASE \" + meaning.get(phase));\n\n        int forbidden = 0;\n        for (int k = 1; k <= n; k++) {\n            String op = sc.next();\n            if (allowed.get(phase).contains(op)) {\n                System.out.println(k + \" \" + op + \" ALLOW\");\n            } else {\n                System.out.println(k + \" \" + op + \" FORBID\");\n                forbidden++;\n            }\n        }\n        System.out.println(\"FORBIDDEN \" + forbidden);\n    }\n}\n"
+          "sourceChecks": [
+            {
+              "pattern": "\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
+              "minimum": 1,
+              "message": "注文だけ、またはイベントだけが残らないように、`BEGIN;` で始めてください。"
+            },
+            {
+              "pattern": "\\bCOMMIT\\b",
+              "minimum": 1,
+              "message": "最後に `COMMIT;` で確定してください。"
+            }
+          ],
+          "objectiveIds": [
+            "ch54-o2",
+            "ch54-o4"
+          ]
         },
         {
           "objectiveIds": [

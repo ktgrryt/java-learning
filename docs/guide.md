@@ -11,9 +11,9 @@
 アプリ内の問題に加えて `labs/` の実測手順で学びます。
 書いたコードを提出すると隠しテストを含む全ケースで自動採点され、全部通ると ★ が付きます。
 
-**★ は必須問題ごと（全591問）に付きます。** このほかに章クリアへ影響しない任意発展問題が22問あります。
-提出課題を持たない**概念レッスン**（49レッスン）だけは、確認クイズに全問正解すると★が1つ付きます
-（「概念レッスンを書く」）。★の総数は 591 + 49 = 640 です。
+**★ は必須問題ごと（全632問）に付きます。** このほかに章クリアへ影響しない任意発展問題が19問あります。
+提出課題を持たない**概念レッスン**（40レッスン）だけは、確認クイズに全問正解すると★が1つ付きます
+（「概念レッスンを書く」）。★の総数は 632 + 40 = 672 です。
 
 **「クリア済み」は、必須問題を全部通し、かつ確認クイズを全部答えたときです。正誤は見ません。**
 2026-08-26に利用者と3往復して決めました。
@@ -49,10 +49,10 @@
 状態を目安に作ってあります。1問は1枚のパネルにまとまっていて、クリア済みは緑になります
 （→「レッスン画面」）。
 
-**4択の確認クイズ** は全637問で、**章あたり3〜27問**です。全レッスンにあるわけではありません
+**4択の確認クイズ** は全642問で、**章あたり3〜27問**です。全レッスンにあるわけではありません
 （最多はシステム開発ライフサイクル編の「開発の全体像と工程」で、★の根拠がクイズだけの概念レッスンを3つ持ちます）。
-355レッスンのうち**236レッスン**に1問以上置いてあり（1問だけ55レッスン、複数問181レッスン）、残り119レッスンには0問です。
-このうち18レッスンは★対象外の環境事前確認で、49レッスンはクイズだけで★が付く概念レッスンです。
+358レッスンのうち**239レッスン**に1問以上置いてあり（1問だけ55レッスン、複数問184レッスン）、残り119レッスンには0問です。
+このうち18レッスンは★対象外の環境事前確認で、40レッスンはクイズだけで★が付く概念レッスンです。
 **その内容を教えたレッスンへ置きます**（かつては基礎編で章の最後のレッスンへ寄せていました。下記）。
 
 **クイズは、その内容を教えたレッスンへ置きます。** 2026-08-26に利用者から「`8-5`（可変長引数）の
@@ -201,7 +201,7 @@
 出さないかわりに、**問題を書く側の基準**として使います。
 
 - `sourceChecks` で字面を縛ってよいかの判断が、その章の目標に紐づく（「sourceChecks は…」）
-- 591問と637クイズが必ずどれかの目標へ解決されることを `./tools/check-objectives.sh` が見張る。
+- 632問と642クイズが必ずどれかの目標へ解決されることを `./tools/check-objectives.sh` が見張る。
   測る問題の無い目標、どの目標にも紐づかないレッスンを落とす
 
 `/api/state` には `objectives` と `objectiveIds` を出してあるので、別の見せ方をしたくなれば使えます。
@@ -262,7 +262,7 @@
 | `decide` | 制約のもとで候補から選び、理由を示す | 出力がverdictでも、規則の当てはめなら書かない |
 | `test` | テストそのものを書く／テストの範囲を決める | テスト対象の実装を書くだけ |
 
-現在は必須591問のうち**80問**へ書いてあります（`single-file` 31・`runtime-lab` 34・`artifact` 9・
+現在は必須632問のうち**72問**へ書いてあります（`single-file` 23・`runtime-lab` 34・`artifact` 9・
 `project` 6）。**全600問を1度は見ているので、`rubric` が無いことは「見たうえで実装のみ」を意味します。**
 
 そのため、**問題を足すときは実装以外の軸を測るかどうかを必ず判断してください。** 書き忘れると、
@@ -390,14 +390,14 @@ Rank5は約1.27倍）、Rank6以降と出店費は据え置いてあります。
 ブランド倍率は**復習でも育ちます**。復習で正解した問題1問につき1回だけ加算し、初回クリア1問より
 小さい重みにしてあるので、新しい問題を解くより復習した方が儲かることはありません。倍率は
 これからの報酬に掛かるため、**早く復習した方が得**です。加えて、復習で正解すると自動売上の枠が
-戻ります。全640★を取り終えると★が増えなくなり、それまでは★のたびに戻っていた枠が尽きてしまうため、
+戻ります。全672★を取り終えると★が増えなくなり、それまでは★のたびに戻っていた枠が尽きてしまうため、
 完走後は復習が自動営業設備を動かし続ける入口になります。期限が来た復習には初回報酬の50%、
 期限前でも1日6問までは12%を払い、復習手当の設備で増えます。同じ問題から同じ日に受け取れるのは
 1回だけなので、連打で無限に稼ぐことはできません。
 
 ★520以降は、収益倍率に影響しない**終盤改装プロジェクト**へ任意で投資できます。
-20問分の★を追加で獲得するたびに次の段階が自動で解放され、現行教材（647★）では
-★520から640までの20刻みで7段階あります。今後章を追加しても、新しいコインの使い道が
+20問分の★を追加で獲得するたびに次の段階が自動で解放され、現行教材（672★）では
+★520から660までの20刻みで8段階あります。今後章を追加しても、新しいコインの使い道が
 同じ間隔で増えます。価格は基準4,200億から**1段ごとに1.2倍**です。
 
 さらに、設備とは別枠の**スペシャルアイテムが全12種**あります。未発見の枠や総数は表示されず、
@@ -1181,7 +1181,7 @@ Eclipseの略記と同じです。出力そのものが到達目標の第1章で
 ただし模範解答は写して終わりにせず、**1行ずつ「なぜそう書くのか」を自分の言葉で説明できるか**
 試してみるのがおすすめです。
 
-## カリキュラム（全69章 / 355レッスン / 必須591問 + 任意発展39問）
+## カリキュラム（全69章 / 358レッスン / 必須632問 + 任意発展19問）
 
 メニューではカリキュラムを **Java基礎編**（第1〜22章）、**Java実践・開発基盤編**（第1〜14章）、
 **JVM・並行処理・性能編**（第1〜4章）、**Web・Jakarta EE編**（第1〜11章）、
@@ -1257,8 +1257,8 @@ Eclipseの略記と同じです。出力そのものが到達目標の第1章で
 
 | 章 | 内容 | レッスン | 問 |
 |---|---|---|---|
-| 1 Javaの成り立ちとプラットフォーム | OakからJava、class file版と実行可否、環境差の突き合わせ、JDK/JRE/JVM、SE/EE/ME、JCP/JSR/OpenJDK/JEP（概念）、章末演習3問 | 5 | 7 |
-| 2 JDKの選定・互換性・標準ツール | release/LTS、`--release`、javap/jdeps/jlink実測、jshellスクリプトとjpackage配布物（runtime-lab）、previewの版一致規則と移行、章末演習3問 | 6 | 9 |
+| 1 Javaの成り立ちとプラットフォーム | OakからJava、class file版と実行可否、環境差の突き合わせ、JDK/JRE/JVM、SE/EE/ME、JCP/JSR/OpenJDK/JEP（概念）、章末演習3問 | 5 | 1 |
+| 2 JDKの選定・互換性・標準ツール | release/LTS、`--release`、javap/jdeps/jlink実測、jshellスクリプトとjpackage配布物（runtime-lab）、previewの版一致規則と移行、章末演習3問 | 6 | 2 + 任意1 |
 | 3 Stream API と Optional | filter/map、集約、Optional、Collectors、プリミティブStream、並列処理の境界 | 5 | 11 |
 | 4 ジェネリクスと型の安全 | 型パラメータ、境界とwildcard/PECS、型消去で区別できないこと、章末演習3問 | 4 | 9 |
 | 5 データ構造とネストした型 | Queue/Deque、Iteratorでの安全な削除、Sequenced Collection、static nested と inner の使い分け、章末演習3問 | 3 | 7 |
@@ -1266,13 +1266,15 @@ Eclipseの略記と同じです。出力そのものが到達目標の第1章で
 | 7 文字列処理とロケール | 正規表現 Pattern/Matcher、Locale、NumberFormat、ResourceBundle（**複数ファイルのlab**で3環境の一致を確かめる）、章末演習3問 | 3 | 8 |
 | 8 Java 21の型パターンとメタデータ | sealed class、pattern switch、record patterns、annotation、reflection | 5 | 11 |
 | 9 実務の日付・時刻 | Instant、Offset/ZonedDateTime、夏時間、Clockによるテスト | 4 | 9 |
-| 10 テストとビルド | JUnitのパラメータ化テスト、準備と後片付け、flaky test対策、stub・fakeと任意のMockito、Maven、JAR、JPMS | 8 | 15 |
-| 11 SQLとリレーショナルデータベース | 制約と正規化、JOIN/集約、インデックスと実行計画、分離レベル、migration、章末演習3問 | 6 | 8 |
-| 12 JSONとHTTPクライアント | JSON/JSON-B/JSON-P、HttpClient、timeout、再試行、API契約、章末演習3問 | 5 | 8 |
-| 13 変更と依存を管理する | Git/review、レビューできる変更の大きさ、Maven/Gradleと依存の固定、章末演習3問 | 3 | 6 |
-| 14 品質を確かめて出す | テスト戦略と実DBの結合テスト、debug/計算量/静的解析、CI/CD・SBOM、章末演習3問 | 4 | 7 |
+| 10 テストとビルド | JUnitのパラメータ化テスト、準備と後片付け、flaky test対策、stub・fakeと任意のMockito、Maven、JAR、JPMS | 8 | 11 |
+| 11 SQLとリレーショナルデータベース | 表の作成と制約、`WHERE`・並べ替え、JOIN、`GROUP BY`、更新とトランザクション、インデックスと実行計画、分離レベル（**どれも、アプリの中で本物のSQLを書いて動かす**）、章末演習3問 | 9 | 24 + 任意1 |
+| 12 JSONとHTTPクライアント | JSON/JSON-B/JSON-P、HttpClient、timeout、再試行、API契約、章末演習3問 | 5 | 9 |
+| 13 変更と依存を管理する | Git/review、レビューできる変更の大きさ、Maven/Gradleと依存の固定、章末演習3問 | 3 | 1 |
+| 14 品質を確かめて出す | テスト戦略と実DBの結合テスト、debug/計算量/静的解析、CI/CD・SBOM、章末演習3問 | 4 | 1 |
 
-外部ツールが必要な題材は、アプリ内の自動採点問題で考え方を確認したあと、`labs/` で
+SQLは、同梱した本物のデータベース（H2）で動くので、何も用意せずに書いて試せます（[sql問題を書く](#sql問題を書く)）。
+
+そのほかの外部ツールが必要な題材は、アプリ内の自動採点問題で考え方を確認したあと、`labs/` で
 JUnit/Maven、JPMS/JAR、SQL、ローカルHTTP、Git/CI、PBKDF2を実測できます。
 
 最初の2章でJavaのプラットフォームと手元のJDKを対応づけ、標準API、テスト、外部システムへ進みます。
@@ -1285,7 +1287,7 @@ JUnit/Maven、JPMS/JAR、SQL、ローカルHTTP、Git/CI、PBKDF2を実測でき
 | 1 JVMの実行とメモリ管理 | bytecode、JVM、class loader、module、JIT、heap/stack、到達可能性、GC、上限付きcache、章末演習3問 | 3 | 8 |
 | 2 スレッドとスレッドセーフ | 原子性/可視性/順序性、happens-before、`synchronized`、atomic、並行collection、章末演習3問 | 3 | 8 |
 | 3 タスク実行・非同期処理・I/O | `ExecutorService`/`Future`、`CompletableFuture`、Virtual Threads、charset、Path/Files、ByteBuffer、章末演習3問 | 4 | 10 |
-| 4 性能測定とJVM計測ラボ | percentile、JMH、実スレッドダンプからのdeadlock解消（runtime-lab）、JFR/JMC、GC log、改善cycle、章末演習3問 | 6 | 10 |
+| 4 性能測定とJVM計測ラボ | percentile、JMH、実スレッドダンプからのdeadlock解消（runtime-lab）、JFR/JMC、GC log、改善cycle、章末演習3問 | 6 | 3 + 任意1 |
 
 JVM・並行処理・性能編では、JVMの内部動作、並行処理、I/O、性能診断を一つの軸で扱います。
 並行処理とI/Oを同じ章に置いているのは、**待たされる相手がほとんどI/Oだから**です。
@@ -1295,7 +1297,7 @@ JDK 21のVirtual Threads、thread dump、JFR、GC logも実際にcompile・実�
 
 | 章 | 内容 | レッスン | 問 |
 |---|---|---|---|
-| 1 業務アプリの骨格 | 3層アーキテクチャ、Repositoryの差し替え、Entity/DTO、例外設計、Maven/WAR | 6 | 13 |
+| 1 業務アプリの骨格 | 3層アーキテクチャ、Repositoryの差し替え、Entity/DTO、例外設計、Maven/WAR | 6 | 11 |
 | 2 サーブレットとHTTP | Servlet、パラメータ、HTTPメソッド/ステータス、ライフサイクル、レスポンスとXSS対策 | 7 | 14 |
 | 3 画面遷移と状態管理 | request/forward/redirect、Session、Cookie、Filterによる認証・ログ | 6 | 12 |
 | 4 JDBCとデータベース | Connection/PreparedStatement/ResultSet、安全な更新、トランザクションと接続プール | 5 | 10 |
@@ -1304,13 +1306,13 @@ JDK 21のVirtual Threads、thread dump、JFR、GC logも実際にcompile・実�
 
 | 章 | 内容 | レッスン | 問 |
 |---|---|---|---|
-| 5 CDIと依存性注入 | `@Inject`、スコープ、Qualifier/Producer/Event、テスト差し替え | 4 | 9 |
+| 5 CDIと依存性注入 | `@Inject`、スコープ、Qualifier/Producer/Event、テスト差し替え | 4 | 8 + 任意2 |
 | 6 Jakarta Persistence (JPA) | Entity設計、EntityManagerと状態、JPQL、関連/N+1、楽観ロック | 5 | 10 |
-| 7 トランザクションと整合性 | `@Transactional`、rollback規則、伝播、短い境界、冪等性と同時更新 | 5 | 10 |
+| 7 トランザクションと整合性 | `@Transactional`、rollback規則、伝播、短い境界、冪等性と同時更新 | 5 | 8 |
 | 8 REST APIとセキュリティ | Jakarta REST、Response/エラー/ページング、認証・認可、CSRFと秘密情報 | 5 | 10 |
 | 9 入力の検証とAPIの境界 | Bean Validation、項目間/業務検証、実サーバー配備（runtime-lab）、章末演習4問 | 4 | 8 |
 | 10 運用の備えとAPI境界 | テスト・設定・可観測性、ログの機密と再試行、認可まで含めた判定順序の総合演習 | 2 | 4 |
-| 11 Jakarta EE 11アップデート | Platform/Profile、Jakarta Dataのリポジトリ宣言（runtime-lab）、record/Validation、Instant、認証情報、段階移行、実サーバー配備、章末演習3問 | 6 | 10 |
+| 11 Jakarta EE 11アップデート | Platform/Profile、Jakarta Dataのリポジトリ宣言（runtime-lab）、record/Validation、Instant、認証情報、段階移行、実サーバー配備、章末演習3問 | 6 | 5 |
 
 Web・Jakarta EE編では、Jakarta EE 11とWeb Profileで実務上よく組み合わせるServlet、CDI、Persistence、
 Transactions、REST、Validation、Securityを、アプリの入口からDB・運用まで一続きで扱います。
@@ -1320,6 +1322,13 @@ Messaging、Batch、Mail、WebSocket、Faces、Concurrencyなどは用途と選�
 Servlet/CDI/Persistence/REST/Validation/JUnitの演習には、JDKだけで採点できる**教材用の最小コンテナ/API**を
 同梱しています。import・注釈・主要メソッドは実APIと同じ形ですが、本物のJakarta EEランタイムやDBを
 完全再現するものではありません。各章で差分を明示し、最後に実サーバへ移る手順を案内しています。
+
+業務フレームワーク編も同じ考え方です。`content/lib/mini-spring` は、Spring Bootの注釈と `SpringApplication` を
+**本物と同じパッケージ名**で提供し、`content/lib/mini-jakarta` は、CDI・Jakarta REST・MicroProfile Config/Healthを
+まとめて動かします。どちらも `content/lib/mini-app` を土台にして、標準入力の「設定ファイル・環境変数・要求」を順に処理します。
+学習者は、`@RestController` や `@ConfigProperty` を実際に書き、要求への答えで採点されます。2026-12-26に、
+60〜62章の模範解答と全ケースを、本物のSpring Boot 4.1.0とQuarkus 3.33.3.1でも動かし、同じ答えになることを確かめました
+（Open Liberty固有の起動は確かめていません。61章のコードは、同じ標準を実装したQuarkusで照合しています）。
 
 `content/lib/junit-jupiter` は `org.junit.jupiter.api.Test` / `Assertions` / `@ParameterizedTest` を
 本物と同じ名前・同じ引数の並び・同じ失敗文面で提供し、同梱の `MiniJUnit` が起動します。テスト対象の
@@ -1332,10 +1341,10 @@ Servlet/CDI/Persistence/REST/Validation/JUnitの演習には、JDKだけで採�
 
 | 章 | 内容 | レッスン | 問 |
 |---|---|---|---|
-| 1 3製品の設計思想と選定 | 共通設計と選定軸、3製品の構成方法（概念3レッスン）、移行できない機能の洗い出し、章末演習3問 | 7 | 6 |
-| 2 Spring Boot実践入門 | Starter・自動構成、REST、外部設定、Spring Ecosystem、テスト、Actuator・更新、章末演習3問 | 8 | 11 |
-| 3 Open Liberty実践入門 | アプリケーションサーバー、Feature Manager、Jakarta REST/CDI、MicroProfile、Zero Migration、InstantOn、章末演習3問 | 8 | 10 |
-| 4 Quarkus実践入門 | Extensionを実`pom.xml`へ宣言、Config・@QuarkusTest、JVM実起動、Dev Services、更新・Spring互換、任意Native Image実測、章末演習3問 | 8 | 11 + 任意1 |
+| 1 3製品の設計思想と選定 | 共通設計と選定軸、3製品の構成方法（概念3レッスン）、同じAPIをJakarta EEとSpring Bootの両方の書き方で作る、章末演習 | 7 | 3 |
+| 2 Spring Boot実践入門 | Starter・自動構成、`@RestController`・`@Service`・`@Valid`・例外ハンドラ、`@Value` と `@ConditionalOnProperty`、`pom.xml` のStarter、テスト、Actuator・更新、章末演習3問 | 8 | 13 |
+| 3 Open Liberty実践入門 | アプリケーションサーバー、Feature Manager、`@Path`・`@Inject`・`ExceptionMapper`、`@ConfigProperty` と `@Readiness`、Zero Migration、InstantOn、章末演習3問 | 8 | 12 |
+| 4 Quarkus実践入門 | Extensionを実`pom.xml`へ宣言、REST・CDI・設定の注入、@QuarkusTest、JVM実起動、Dev Services、更新・Spring互換、任意Native Image実測、`@ConfigMapping` と使い回す部品のバグ直しを含む章末演習3問 | 8 | 9 + 任意1 |
 
 第1章は3製品を同じ要件で比較する入口です。第2〜4章では製品ごとに用語から始め、
 最小APIの開発、外部設定、テスト、health、パッケージング、更新判断までを独立して学びます。
@@ -1347,22 +1356,22 @@ READMEに沿って開発モード、設定変更、テスト、成果物、運�
 
 | 章 | 内容 | レッスン | 問 |
 |---|---|---|---|
-| 1 実DB・スキーマ移行・非同期連携 | 本番同等DBでの検証方式（runtime-lab）、接続予算、段階migration（runtime-lab）、cache、messaging/outbox、章末演習3問 | 6 | 9 |
+| 1 実DB・スキーマ移行・非同期連携 | 本番同等DBでの検証方式（runtime-lab）、接続予算、段階migration（runtime-labと、列の改名をexpand→contractで進めるSQL）、cache、outboxと処理済み番号の表をSQLで書く、章末演習3問 | 6 | 12 |
 | 2 バッチ処理と定期実行 | chunkとcheckpoint、途中再開、二重起動の防止、取り戻しの上限、章末演習3問 | 2 | 5 |
 | 3 本番で壊れにくい処理と可観測性 | timeout、再試行、backoff、過負荷制御、Graceful Shutdown、構造化log、metrics→trace→logの相関、SLOとalert、章末演習3問 | 3 | 8 |
-| 4 設定・コンテナ・可観測性 | 外部設定とsecret、JVM資源、health/graceful rollout、log/metrics/trace/SLO、章末演習3問 | 6 | 8 |
-| 5 本番セキュリティとAPI契約 | TLS、OAuth 2.0/OIDC/JWT、object認可、OpenAPI/versioning、供給網security、章末演習3問 | 5 | 8 |
+| 4 設定・コンテナ・可観測性 | 外部設定とsecret、JVM資源、health/graceful rollout、log/metrics/trace/SLO、章末演習3問 | 6 | 7 |
+| 5 本番セキュリティとAPI契約 | TLS、OAuth 2.0/OIDC/JWT、object認可、OpenAPI/versioning、供給網security、章末演習3問 | 5 | 7 |
 
 **システム開発ライフサイクル編 第1〜6章：企画から保守までを工程と成果物で追う**
 
 | 章 | 内容 | レッスン | 問 |
 |---|---|---|---|
-| 1 開発の全体像と工程 | 工程と成果物（RFP・基本設計・詳細設計）、V字モデルと手戻り、工程型と反復型（WBS・ガント／バックログ・ベロシティ）、章末演習2問 | 4 | 2 |
-| 2 企画・見積り・体制 | 提案の評価軸、請負と準委任、体制と役割、WBSと100%ルール、3点見積りと全体バッファ、出来高（SPI・CPI）、リスクと課題（影響度×発生確率・4つの対応・担当と期限）、章末演習2問 | 6 | 8 |
-| 3 要求から要件へ | 要求と要件、曖昧語、要件IDとMoSCoW、境界値、非機能要件（稼働率・p95・RTO/RPO）、抜けと矛盾の観点、章末演習2問 | 5 | 5 |
-| 4 基本設計と詳細設計 | 外部設計の対象と決める順番、API契約（OpenAPIのartifact）、CRUD表、詳細設計の粒度とADR、状態遷移と契約の互換性、章末演習2問 | 5 | 4 |
-| 5 試験工程と品質管理 | 工程ごとの担当・環境・データ、消化と結果、テスト密度とバグ密度、収束の判断、出荷の条件と重大度、章末演習2問 | 5 | 5 |
-| 6 移行・受入・保守 | 受入と検収、引き渡す成果物、移行の順序とリハーサル、切り戻しの閾値と段階公開、保守の4区分と変更管理、章末演習2問 | 5 | 5 |
+| 1 開発の全体像と工程 | 工程と成果物（RFP・基本設計・詳細設計）、V字モデルと手戻り、工程型と反復型（WBS・ガント／バックログ・ベロシティ）、章末演習2問 | 4 | 1 + 任意2 |
+| 2 企画・見積り・体制 | 提案の評価軸、請負と準委任、体制と役割、WBSと100%ルール、3点見積りと全体バッファ、出来高（SPI・CPI）、リスクと課題（影響度×発生確率・4つの対応・担当と期限）、章末演習2問 | 6 | 7 + 任意3 |
+| 3 要求から要件へ | 要求と要件、曖昧語、要件IDとMoSCoW、境界値、非機能要件（稼働率・p95・RTO/RPO）、抜けと矛盾の観点、章末演習2問 | 5 | 4 + 任意2 |
+| 4 基本設計と詳細設計 | 外部設計の対象と決める順番、API契約（OpenAPIのartifact）、CRUD表、詳細設計の粒度とADR、状態遷移と契約の互換性、章末演習2問 | 5 | 3 + 任意2 |
+| 5 試験工程と品質管理 | 工程ごとの担当・環境・データ、消化と結果、テスト密度とバグ密度、収束の判断、出荷の条件と重大度、章末演習2問 | 5 | 4 + 任意2 |
+| 6 移行・受入・保守 | 受入と検収、引き渡す成果物、移行の順序とリハーサル、切り戻しの閾値と段階公開、保守の4区分と変更管理、章末演習2問 | 5 | 4 + 任意2 |
 
 この編は**概念レッスン**（提出課題を持たず、確認クイズ全問正解で★が付くレッスン）を使う編です。全12レッスンが
 この形で、工程名・契約の形・設計判断・出荷の条件のように、コードで提出させると測る対象がずれる論点を扱います。
@@ -1377,7 +1386,7 @@ READMEに沿って開発モード、設定変更、テスト、成果物、運�
 
 | 章 | 内容 | レッスン | 問 |
 |---|---|---|---|
-| 1 既存コードを改修する | 処理経路と影響範囲、受け入れ条件、層をまたぐ実装、DB変更・outbox・冪等性、テスト・ログ・PR、章末演習3問 | 6 | 8 |
+| 1 既存コードを改修する | 処理経路と影響範囲、受け入れ条件、層をまたぐ実装、DB変更・outbox・冪等性、テスト・ログ・PR、章末演習3問 | 6 | 7 |
 | 2 実務ロギングと障害調査 | SLF4Jとprovider、レベル・例外、構造化ログ・MDC、機密情報、本番設定、時系列調査、章末演習3問 | 6 | 8 |
 | 3 運用統合演習 | 直前の配備の特定、N+1と問い合わせ回数、上限付き再試行と冪等キー、readiness、壊さないAPI契約、章末演習3問 | 5 | 11 |
 
@@ -1419,11 +1428,11 @@ JDK配布物、migration/outbox、CI/container、TLS/OIDC/OpenAPIを実測でき
 `labs/logging-investigation`では安全な記録と障害報告へ、
 `labs/operations-capstone`では運用の立て直しと判断の記録へつなげます。
 
-必須問題と任意発展を合わせたテストケースと、artifact・project・runtime-labの実テストは全3217件で、そのうち **1889件が隠しテスト**です（`sourceChecks` の636件はこの数に入りません。`Task.totalCaseCount` が数えるのはケースと実テストだけです）。
+必須問題と任意発展を合わせたテストケースと、artifact・project・runtime-labの実テストは全3184件で、そのうち **1849件が隠しテスト**です（`sourceChecks` の655件はこの数に入りません。`Task.totalCaseCount` が数えるのはケースと実テストだけです）。
 `0`、負の数、境界値（「80点ちょうど」「残高とちょうど同じ額の出金」「教材環境での `Integer.valueOf` の `127` と `128`」
 「1月31日の1か月後」など）が仕込まれているので、たまたま通るコードではクリアできません。
 
-加えて、各章に **4択の確認クイズ** が入っています（全637問）。
+加えて、各章に **4択の確認クイズ** が入っています（全642問）。
 出力の一致では試せない次のような論点は、こちらで出題しています。
 
 - 「次のうちコンパイルエラーになるのはどれか」（`byte b = b + 5;` と `b += 5;` の違いなど）
@@ -2045,10 +2054,10 @@ Aの判定は語の一致なので、問題文の言い回しが検査の字面�
 | 直した形 | 対象 |
 |---|---|
 | 概念レッスンへ変換（提出課題を外す） | `50-4`（接頭辞で役割を分類）・`53-3`（3つの0/1から3値）・`53-4`・`53-5`（要件からIDへ引く） |
-| 問題を差し替え（進捗キーは変えない） | `50-2#1`（語を数える→環境差の突き合わせ）・`50-5#2`（用語6分類→1つのclass fileと複数のJVM）・`51-5#3`（2つの表を引く→非推奨APIを重い順に並べる）・`53-6#3`（3製品の表を写す→移行できない機能の洗い出し） |
+| 問題を差し替え（進捗キーは変えない） | `50-2#1`（語を数える→環境差の突き合わせ）・`50-5#2`（用語6分類→1つのclass fileと複数のJVM）・`51-5#3`（2つの表を引く→非推奨APIを重い順に並べる） |
 
 **紛らわしいが直さなかった例**も残しておきます。`51-2#1`（compile / target / runtime の大小）、
-`53-1#1`（多基準の絞り込み）、`62-5#1`（優先順位付きの判定）、`54-5#2`（段階ごとに許される操作）は、
+`53-1#1`（多基準の絞り込み）などは、
 表が**規則**として与えられていて、コードは集合演算・優先順位・突き合わせをしています。
 問題文に表が出てくること自体は、隠しケースだけが文言を求めないための**必要な配慮**です
 （「求める文言は問題文へ書く」）。表の有無ではなく、**コードが表の転記だけで終わっていないか**で見ます。
@@ -2165,13 +2174,57 @@ artifact問題では `starterCode`、`visibleCases`、`hiddenCases`、`sourceChe
 JSONの「この位置にこのキーがある」「この配列にこの名前が入っている」は、`regex` ではなく `jsonPointerExists` / `jsonPointerContains` で書きます。`regex` はどの階層に書いたかを見ないので、別の階層へ置いた誤答が通り、`{0,200}` のような距離の上限が正しい並びを落とします（73-2 で両方起きました）。
 
 XMLは整形式かを先に解析し、DOCTYPE・外部エンティティ・外部DTDを拒否します。JSONとpropertiesも
-形式を解析してから個別条件を検査します。SQL、Dockerfile、YAMLは現時点では外部パーサーを
-同梱していないため、`regex`による教材固有の条件だけを検査します。「構文全体が正しい」ことまで
+形式を解析してから個別条件を検査します。SQL、Dockerfile、YAMLは
+構文を解析しないため、`regex`による教材固有の条件だけを検査します。「構文全体が正しい」ことまで
 保証する問題にはせず、`project` / `runtime-lab` で実ツールを動かす検証へつなげてください。
+SQLを書かせる問題は、artifactではなく次の `sql` 問題にします。
 
 `message` は提出前の「検証すること」と不合格時の案内に表示されます。答えそのものを隠す用途にはせず、
 受け入れ条件を具体的に書きます。要素の順序や字下げなど本題でない差はXPath等で許容し、正しい別解を
 弾かないようにしてください。模範解答とひな形は `verify-solutions.sh` が実際に検証します。
+
+### sql問題を書く
+
+SQLを書いて、本物のデータベースで動かす問題です。`content/lib/h2` に同梱したH2を、1ケースごとに新しいメモリ上の
+データベースとして起動します。Dockerも、学習者の準備も要りません。
+
+```json
+{
+  "type": "sql",
+  "task": "……表の中身を、Markdownの表で見せてから、何を書くかを伝える……",
+  "setup": "CREATE TABLE orders (…);\nINSERT INTO orders …;",
+  "starterCode": "-- ここに DELETE を書く\n",
+  "solution": "DELETE FROM orders WHERE status = 'CANCELLED';\n",
+  "visibleCases": [
+    { "label": "取り消しを消す",
+      "after": "-- 注文の一覧\nSELECT id, status FROM orders ORDER BY id;",
+      "expected": "【注文の一覧】\nid | status\n1 | PAID" }
+  ],
+  "hiddenCases": [
+    { "label": "取り消しが2件", "data": "INSERT INTO orders …;", "after": "…", "expected": "…" }
+  ]
+}
+```
+
+| 欄 | いつ流すか |
+|---|---|
+| `setup` | 最初に毎回。表と、はじめから入っているデータを作る |
+| `data` | `setup` の次に。そのケースだけのデータを足す |
+| `starterCode` / `solution` | 学習者のSQL |
+| `after` | 最後に、**別の接続** で。結果を確かめるSQL。`COMMIT` を忘れた変更は、ここからは見えない |
+
+- **`SELECT` を書かせる問題は `after` を書きません。** 学習者の `SELECT` の結果を、そのまま採点します。
+  行の順番も比べるので、順番を求めないなら、課題文と模範解答に `ORDER BY` を入れます
+- **表を変える問題は `after` を書きます。** `-- 見出し` の行は、結果の上に `【見出し】` と出ます。
+  `after` の中の `INSERT` などは「受け付けた」「拒否（NOT NULL）」のように出るので、制約が効いているかを確かめられます
+- 書き方は、PostgreSQLに寄せてあります（`MODE=PostgreSQL`）。`NULL` の並び順も合わせています。
+  それでもH2とPostgreSQLは別の製品なので、実行計画の文面や、同時に更新したときの動きは、`runtime-lab` で確かめます
+- `sourceChecks` は、結果だけでは分からないこと（`BEGIN` で始めたか、など）にだけ使います。コメントと文字列は除いて調べます
+- 学習者のSQLは、Javaの問題と同じく別のJVMで動き、時間と結果の行数に上限があります。止めているのはそれだけです。
+  H2の `RUNSCRIPT` や `CREATE ALIAS` はファイルやJavaに触れられるので、知らない人からもらったSQLは、中身を読んでから実行します
+
+解説のサンプルも `"language": "sql"` と `setup` を付けると、画面で実行できます。
+ひな形はSQLとして未完成でかまいません。実行のしくみを触ったら `./tools/check-sql-runner.sh` を通してください。
 
 ### project問題を書く
 
@@ -2796,7 +2849,8 @@ IDの番号をそのまま出していたときは `4-1 4-2 4-3 4-6` のよう�
 ### mini実装の章に書くこと
 
 教材は Servlet・CDI・JPA・Validation・JUnit・JDBC を、`content/lib/` に置いた**学習用の最小実装**
-（`MiniWeb` `MiniDi` `MiniJpa` `MiniValidator` `MiniJUnit` `MiniJdbc`）で練習させます。
+（`MiniWeb` `MiniDi` `MiniJpa` `MiniValidator` `MiniJUnit` `MiniJdbc` `MiniJakarta`）で練習させます。
+Spring Bootの注釈（`content/lib/mini-spring`）も同じです。
 **書き方は本物と同じ**にしてありますが、挙動は削っています。そこを書かないと、学習者は
 「教材でできたこと」を実務でできることだと思い込みます。
 
@@ -2888,7 +2942,7 @@ Python側 `is_compact` の**両方**にあります。片方だけ直すと、�
 ./tools/verify-solutions.sh
 ```
 
-必須591問と任意発展39問について次を確認します。
+必須632問と任意発展19問について次を確認します。
 
 - `single-file` の `starterCode` がコンパイルでき、`artifact` の `starterContent` を解析できるか
 - **ひな形が最初から合格していないか**（`artifact`・`project`・`runtime-lab`）。合格するなら、その問題は学習者へ何も要求していない
@@ -2900,9 +2954,9 @@ Python側 `is_compact` の**両方**にあります。片方だけ直すと、�
 - ヒントを全部開くと `solution` が取れるようになるか
 - 確認クイズの **正解がちょうど1つ** あり、解説が書かれているか（全選択肢を実際に投げて確かめます）
 
-最後に「レッスン355件 / 問題591問（練習問題247問 / ドリル61問 / 応用283問） + 任意発展39問 /
-テストケース3217件（うち隠し1889件） / 確認クイズ637問」のように集計が出ます。
-3217件のテストケース・構成検査・project/runtime実テストを実行するので、20〜30分かかります。任意Native課題は
+最後に「レッスン358件 / 問題632問（練習問題260問 / ドリル82問 / 応用290問） + 任意発展19問 /
+テストケース3184件（うち隠し1849件） / 確認クイズ642問」のように集計が出ます。
+3184件のテストケース・構成検査・project/runtime実テストを実行するので、20〜30分かかります。任意Native課題は
 Docker／Podmanまたは必要imageがなければ環境不足として省略します。
 
 **環境をそろえれば省略0件で完走します**（2026-08-15に確認。HotSpotのJDKとPodman、Quarkusの
@@ -2910,14 +2964,14 @@ builder imageを用意した状態で「注意」が1件も出なかった）。
 
 ### どこまで検証するか（毎回フル回帰はしない）
 
-全件実行は3217件のテストケースとproject/runtimeの実テストを回すので20〜30分かかります。毎回通す
+全件実行は3184件のテストケースとproject/runtimeの実テストを回すので20〜30分かかります。毎回通す
 必要はありません。**変更が影響する範囲で選びます。**
 
 | 変更したもの | 走らせるもの | なぜそれで足りるか |
 |---|---|---|
 | 1つの章のJSON（問題・解説・クイズ） | `--only 52` のようにレッスンIDの先頭を渡す | `ContentLoader` は `content/` が変わっていれば全manifestを読み直すので、他章のJSON崩れは章限定の実行でも即座に出る（読み直すかの判定は更新時刻と大きさ。編集すれば必ず読み直しになる） |
 | labのscriptや `exercise/` `reference/` | そのlabを直接実行し、続けて `--only <レッスンIDの先頭>` | 影響がそのlabと、それを参照する問題に閉じる |
-| `ContentLoader`・各`Runner`・`Judge`などengine | 対応する `tools/check-*.sh` と、非single-file問題を持つ章（9 20 22 23 24 25 26 27 28 29 30 32 34 37 38 45 46 47 48 50 51 52 53 54 55 56 58 59 60 61 62 63 66 68 70 71 72 73 74 75） | 564問の `single-file` は `JavaRunner` と `Judge` にしか依存しない。章の一覧は増えるので、`content` から機械的に出すとよい（この一覧は `/api/state` の `tasks[].type` を数え直したもの。手で足すと今回のように漏れる） |
+| `ContentLoader`・各`Runner`・`Judge`などengine | 対応する `tools/check-*.sh` と、非single-file問題を持つ章（9 20 22 23 24 25 26 27 28 29 30 32 34 37 38 45 46 47 48 50 51 52 53 54 55 56 58 59 60 61 62 63 66 68 70 71 72 73 74 75） | 554問の `single-file` は `JavaRunner` と `Judge` にしか依存しない。章の一覧は増えるので、`content` から機械的に出すとよい（この一覧は `/api/state` の `tasks[].type` を数え直したもの。手で足すと今回のように漏れる） |
 | `web/` だけ | `node --check web/app.js`・`node tools/check-cafe-scene.js`・`./tools/check-learn-ui.sh` | 採点はサーバー側で行うため、模範解答の合否は変わらない。ただし**採点結果の描き方・`applyDelta` の上書き・通知（と消えたあとに読み返す獲得の履歴）・復習の出題・サイドバーの検索は画面にしか無い**ので、最後の1本で1問を解き切る経路と検索を通す |
 | `web/editor.js`・`web/complete.js`（コードを書く欄）、および**キー割り当てを足したとき**（`app.js` の `⌘K` のような画面全体の近道も含む） | `./tools/check-editor-ui.sh` | 打鍵に対する補助（かっこと引用符の自動補完・閉じ記号の打ち抜け・候補の移動・Tabの字下げ）は、**キーを送らないと動かない**ので他の検査では出ない。とくに打ち抜けは位置の記憶（`_autoClosed`）に頼っており、ずれると「打った `)` が消える」か「`)` が重なる」のどちらかになる。キー割り当てを足したときは、**窓が閉じているときに横取りしていないか**（`defaultPrevented`）も見る ― 合成キーイベントではOS側の行移動が起きないので、カーソル位置では測れない。画面全体の近道は `document` で受けるので、コード欄の打鍵を奪っていないかを同じ形で確かめる（macOSの `Ctrl+K` は入力欄では「行末まで削除」） |
 | カフェの規則・価格・アイテム（`CafeEconomy` / `CafeCatalog`） | `./tools/simulate-cafe.sh`・`check-achievements.sh`・`check-review-economy.sh`・`check-cafe-ui.sh` | 前3本が数（投資率・解放条件・上限）を、最後の1本が画面（タブの描画・購入で残高が価格ぶん減る・通知・自動売上）を見る。学習の採点には影響しないので `verify-solutions.sh` は要らない |
@@ -2926,7 +2980,7 @@ builder imageを用意した状態で「注意」が1件も出なかった）。
 | 問題数の増減・概念レッスンの追加 | 上のいずれか＋ `./tools/simulate-cafe.sh` | ★が増えると1問あたりの報酬が積み上がって投資率は下がるが、★が20の倍数を越えると改装が1段増えて逆に上がる。向きは決めつけず出力を読む |
 | 概念レッスン（`lessonType: concept`）を足した | `./tools/check-layer-completion.sh`・`check-quiz-fairness.sh`・`check-content-inventory.sh`・`verify-solutions.sh --only <章>` | ★の根拠がクイズだけなので、選択肢の手がかりがそのまま★になる。層の数え方（章クリアの分母に★が入るか、コード層へ混ざっていないか）も機械でしか見えない |
 | 版を上げた・版の書き方を変えた | `./tools/check-version.sh` （1秒） | 版は `APP_VERSION`（画面と起動時の表示）と README の末尾（配布物の目印）の2箇所に見えている。手で上げると片方を忘れ、**利用者に見える2箇所が食い違う**（v1.0.2 では README だけが先に進んでいた）。上げるのは `./tools/bump-version.sh` に任せ、この検査はそれを忘れたときの受け皿にする |
-| コードの一括整形・複数章の同時修正・コミット前 | `./tools/check-all.sh`（速い44本）＋ 全件（`--only` なし） | 全章のコードや共通の採点条件を書き換えるので、影響範囲を絞れない |
+| コードの一括整形・複数章の同時修正・コミット前 | `./tools/check-all.sh`（速い45本）＋ 全件（`--only` なし） | 全章のコードや共通の採点条件を書き換えるので、影響範囲を絞れない |
 | 採点条件（`sourceChecks`・`visibleCases`・`hiddenCases`）を書き換えた | `--strict-starters` を付けて対象章 | `single-file`のひな形も全ケースで採点し、ひな形が偶然通る状態を捕まえる（所要はおよそ2倍） |
 | ひな形へ出力（空の `println`）を並べた | `--strict-starters` を付けて対象レッスン（`--only 14-2 19-4` のように並べられる） | ひな形が期待出力に一歩近づくので、**偶然合格しないこと**を確かめる。既定の `single-file` はひな形のコンパイルしか見ていないので、この形はそこをすり抜ける |
 | ひな形から `import` や準備行を外した | `./tools/check-starter-imports.sh` （1秒）＋ `--only <対象レッスン>` | 前者は「道具を初めて使う問題で先に書いていないか」を全件で見る。後者は**外したひな形が単体でコンパイルできること**を確かめる（`import` だけ消すと落ちるので、既定の `single-file` でも捕まる） |
@@ -2959,7 +3013,7 @@ builder imageを用意した状態で「注意」が1件も出なかった）。
 
 **版を上げたら必ずそのlabを動かします**（ツールは「新しい版がある」ことしか言えません）。
 `labs/testing-maven` と `labs/jakarta-*`、`labs/frameworks/{open-liberty,quarkus}` は
-`mvn` だけで動くので手元で確かめられます。Docker が要るのは `62-5#3`（native image）だけです。
+`mvn` だけで動くので手元で確かめられます。Docker が要るのは `62-5#2`（native image）だけです。
 **`ch61`・`ch62` は本文（`61-1`・`62-1` の `starterContent` と `solution`）にpomの抜粋が載っている**ので、
 labの版を上げたら本文も一緒に直します。どちらも `artifact` 型なので採点規則は版の文字列を見ていません。
 
@@ -2989,7 +3043,7 @@ index名の綴りが違って誰も合格できない検査、要件に書いた
 
 全件を回したときは、失敗0件だけでなく「注意」の中身まで読みます。「注意」は環境不足で省略した
 問題で、実装の誤りとは別物です。**ただし「省略」は「環境があれば通る」を意味しません。**
-長く省略され続けた `62-5#3` は、Dockerを用意しても失敗する状態でした（labが `-Dnative` を渡して
+長く省略され続けた `62-5#2` は、Dockerを用意しても失敗する状態でした（labが `-Dnative` を渡して
 いたが、pomに `native` プロファイルが無いため**mvnは成功したままJVMのjarだけを作っていた**）。
 **省略が続いている問題は、環境を用意して一度は中身を走らせてください。**
 
@@ -2999,9 +3053,9 @@ index名の綴りが違って誰も合格できない検査、要件に書いた
 
 | 要る環境 | 対象 | 用意のしかた |
 |---|---|---|
-| Podman（またはDocker） | PostgreSQL系7問（`24-4#4` `26-3#3` `27-3#3` `46-5#4` `54-1#2` `54-2#2` `55-5#4`）と `62-5#3` | `podman machine start`。**imageは使う側で取得**します（Dockerで取得したimageはPodmanから見えません） |
-| **HotSpotのJDK** | `37-3#2`（JFR） | `JQ_JAVA_HOME=<HotSpotのJDK> ./tools/verify-solutions.sh --only 37-3`。**OpenJ9（IBM Semeru）は `-XX:StartFlightRecording` を受け付けても0バイトのファイルを作る**ので、事前確認が正しく落とします |
-| Quarkusのbuilder image | `62-5#3` | `podman pull quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-21`（1.27GB）と `…/ubi9-quarkus-micro-image:2.0`（27MB）。採点は自動pullしません |
+| Podman（またはDocker） | PostgreSQL系7問（`24-4#4` `26-3#3` `27-3#3` `46-5#4`（任意） `54-1#2` `54-2#1` `55-5#4`）と `62-5#2`（任意） | `podman machine start`。**imageは使う側で取得**します（Dockerで取得したimageはPodmanから見えません） |
+| **HotSpotのJDK** | `37-3#1`（JFR） | `JQ_JAVA_HOME=<HotSpotのJDK> ./tools/verify-solutions.sh --only 37-3`。**OpenJ9（IBM Semeru）は `-XX:StartFlightRecording` を受け付けても0バイトのファイルを作る**ので、事前確認が正しく落とします |
+| Quarkusのbuilder image | `62-5#2` | `podman pull quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-21`（1.27GB）と `…/ubi9-quarkus-micro-image:2.0`（27MB）。採点は自動pullしません |
 | `mvn` だけ | Liberty・Quarkus・Jakarta EE・Maven系のlab | 追加の用意は要りません。**サーバを実際に起動して検証できます** |
 
 `JAVA_HOME` や `/usr/libexec/java_home` がOpenJ9を指している環境は珍しくないので、JFRの省略を
@@ -3010,10 +3064,11 @@ index名の綴りが違って誰も合格できない検査、要件に書いた
 カフェ・復習・artifact・project・runtime-lab・事前確認には次の回帰チェックがあります。
 
 ```bash
-./tools/simulate-cafe.sh          # 全647★を通したときの経済（投資率・買い切れるか）を試算
+./tools/simulate-cafe.sh          # 全672★を通したときの経済（投資率・買い切れるか）を試算
 ./tools/check-achievements.sh     # 初回達成・復習での再達成・完走時救済を含むアイテム条件を検査
 ./tools/check-review-economy.sh   # 復習報酬（期限ぶん・早めぶん）と、復習が渡す倍率・枠の上限を検査
 ./tools/check-artifact-validator.sh # artifactの形式別検査と危険なXMLの拒否を確認
+./tools/check-sql-runner.sh        # sql問題の実行・採点・エラーの案内を確認
 ./tools/check-project-runner.sh    # projectの隔離実行・失敗・timeoutを確認
 ./tools/check-runtime-lab-runner.sh # runtimeの動的port・構造化検査・cleanupを確認
 ./tools/check-preflight-runner.sh  # tool版・必須/任意・空きポート判定を確認
@@ -3049,7 +3104,7 @@ index名の綴りが違って誰も合格できない検査、要件に書いた
 ./tools/check-contrast.sh          # 明暗2枚の配色で、字が地に沈んでいないかを検査（--list で実測値）
 ./tools/check-version.sh           # アプリの版が書いてある全部の場所でそろっているかを検査
 ./tools/bump-version.sh            # 版を上げる（patch/minor/major。--commit でコミットまで）
-./tools/check-all.sh               # 速い検査44本をまとめて走らせる（1〜2分。コミット前に）
+./tools/check-all.sh               # 速い検査45本をまとめて走らせる（1〜2分。コミット前に）
 ./tools/check-guide-numbers.sh     # このガイドに書いた集計が教材と合っているかを検査
 ./tools/check-cafe-ui.sh           # カフェ画面をブラウザで操作して描画・購入・自動売上を検査
 ./tools/check-learn-ui.sh          # 学習画面をブラウザで操作して採点・ヒント・★・自動保存・復習を検査
@@ -3211,7 +3266,8 @@ Rank1〜5の価格を触ったら走らせてください。
 | 680★ | 57,000 | 27.20% / 11.54%（応用問題の一覧出力を削り、知識を確認クイズへ移した。524→536問。**クイズのチップも収入なので途中では24.17%まで落ちた**が、直し終えた時点ではほぼ元どおり。購入の時期がずれると生涯売上が階段状に動くので、**途中の数字で係数を動かさない**） |
 
 | 683★ | 57,000 | 27.04% / 12.58%（複数ファイルのlabを3問追加。★680→683で問題ぶんの報酬が先に効き23.73%へ落ちたので、終盤改装の基準額を3,000億→4,200億へ。改装は9段目のままなので跳ねる側は動かず。ラッキーコイン未解放は36.48%。当時） |
-| 647★ | 57,000 | 28.80% / 12.30%（概念判断をクイズへ、実環境の操作を必須課題へ整理。必須600問＋概念47レッスン。ラッキーコイン未解放は36.12%。現在） |
+| 647★ | 57,000 | 28.80% / 12.30%（概念判断をクイズへ、実環境の操作を必須課題へ整理。必須600問＋概念47レッスン。ラッキーコイン未解放は36.12%） |
+| 672★ | 57,000 | 25.11% / 11.01%（SQLの章をH2で実際に書く24問へ作り替え、フレームワーク・移行の章に実コードの問題を追加。単元と関係のない任意問題を削除。必須632問＋概念40レッスン。ラッキーコイン未解放は33.70%。現在値） |
 
 アイテムを21種から12種へ整理した際、同じ軸で重複していた6アイテムを復習専用の効果へ差し替えたとき、
 消した倍率（クイズ×2×2・章+50%+50%・4問ごと×2・7問ごと×2）をそのまま失うと
@@ -3276,7 +3332,7 @@ Rank1〜5を約4.2倍の傾きへ引き直して、1章クリアで3個・2章�
 plain 27.95%・未解放 28.99% と変わらず、価格も基準額も触っていません。抽選の枠を100→1000へ
 増やして0.1%刻みを表せるようにしたので、`CafeEconomy` の定数は千分率です）。基準額はその後、問題を596問へ増やしたぶんの余りを
 受け止めるため2,000億へ戻し、あわせて1段ごとの値上がりを2倍から1.5倍へ寝かせています
-（現在の630問ではplain 33.50%、reviewer 16.94%、全問外れる試算 38.72%）。
+（当時の630問ではplain 33.50%、reviewer 16.94%、全問外れる試算 38.72%）。
 
 **アイテム同士の効きは1枚ずつ無効にして測ります。** 2026-08-21、コンボスタンプ帳を
 **7倍→5倍**へ下げ、下げたぶんをラッキーコインの大当たり（**+100%→+400%**）へ移しました（依頼
@@ -3382,6 +3438,7 @@ reviewer の生涯コインで **-5.3%**（148.53兆→140.70兆）から **-7.7
 │   ├── make-app.sh            「Java Café.app」を作る（macOS）
 │   ├── format-content-code.sh 教材コードの整形（1行に詰め込まれたものを直す）
 │   ├── verify-solutions.sh    コンテンツの回帰チェック
+│   ├── check-sql-runner.sh    sql問題の実行と採点の回帰チェック
 │   ├── check-project-runner.sh project実行境界の回帰チェック
 │   ├── check-runtime-lab-runner.sh runtime実行境界の回帰チェック
 │   ├── check-preflight-runner.sh 環境事前確認の回帰チェック
@@ -3411,7 +3468,7 @@ reviewer の生涯コインで **-5.3%**（148.53兆→140.70兆）から **-7.7
 │   ├── check-contrast.sh      明暗2枚の配色の読みやすさ（明るさの比）チェック
 │   ├── check-version.sh       アプリの版がそろっているかのチェック
 │   ├── bump-version.sh        アプリの版を上げる（書く場所は1回で全部）
-│   ├── check-all.sh           速い検査44本をまとめて走らせる
+│   ├── check-all.sh           速い検査45本をまとめて走らせる
 │   ├── check-guide-numbers.sh このガイドの集計と教材の突き合わせ
 │   ├── check-cafe-ui.sh       カフェ画面のブラウザ操作チェック（Chrome。無ければ省略）
 │   ├── check-learn-ui.sh      学習画面のブラウザ操作チェック（Chrome。無ければ省略）
@@ -3419,7 +3476,7 @@ reviewer の生涯コインで **-5.3%**（148.53兆→140.70兆）から **-7.7
 ├── labs/                      実ツールを使う独立ラボ
 │   ├── testing-maven/         Maven + JUnit
 │   ├── modules/               JPMS + modular JAR
-│   ├── sql/                   制約・JOIN・実行計画用SQL
+│   ├── sql/                   PostgreSQLで制約・JOIN・実行計画を確かめる任意演習
 │   ├── http-client/           ローカルHTTPサーバー + HttpClient
 │   ├── jakarta-ee11/           Jakarta REST + Validationの実サーバーWAR
 │   ├── security/              PBKDF2によるパスワード保存

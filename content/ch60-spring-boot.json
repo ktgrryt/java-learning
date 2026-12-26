@@ -155,9 +155,107 @@
       "objectiveIds": [
         "ch60-o2"
       ],
-      "explanation": "## 役割を分ける\n\nREST APIでは、HTTPを受け取る処理と業務ルールを同じメソッドへ詰め込まないことが重要です。ControllerはURL、HTTPメソッド、入力、HTTPステータスを扱います。Serviceは「注文できるか」「表示名をどう作るか」といった業務ルールを扱います。DBアクセスが必要なら、さらにRepositoryへ分けます。こうするとHTTPを起動しないServiceの単体テストと、Webの接続だけを見るControllerテストを分けられます。\n\n```java\n@RestController\n@RequestMapping(\"/api/greetings\")\nclass GreetingController {\n    private final GreetingService service;\n\n    GreetingController(GreetingService service) {\n        this.service = service;\n    }\n\n    @GetMapping\n    GreetingResponse greet(@RequestParam @NotBlank String name) {\n        return new GreetingResponse(service.message(name));\n    }\n}\n```\n\n## 注釈の意味\n\n`@RestController`は戻り値をJSONなどのHTTPレスポンスへ変換するControllerです。`@GetMapping`はGETリクエストとの対応、`@RequestParam`はクエリ文字列、`@NotBlank`は空文字を拒否する入力検証です。DTO（Data Transfer Object）は、HTTPで受け取る値や返す値を運ぶための専用クラスです。入力用・出力用のDTOをEntity（DBへ保存する形）と分けると、DB設計の変更がそのままAPI変更になるのを防ぎやすくなります。\n\n## Serviceは、コンストラクタで受け取る\n\nServiceはコンストラクタで注入します。フィールドへ直接`@Autowired`を付ける方法より、必要な依存関係が明確で、通常のJavaコードとしてテストしやすくなります。また、ControllerやServiceは通常1個だけ共有されるBeanです。リクエストごとの名前や合計金額をフィールドへ保存すると、同時アクセスで値が混ざります。リクエスト固有の値はローカル変数として扱ってください。\n\n## 失敗の返し方\n\n入力不正は400、対象なしは404、作成成功は201など、HTTPの意味に合わせて返します。想定される業務例外は`@RestControllerAdvice`へ集めると、全Controllerで同じエラーJSONを返せます。例外の詳細やスタックトレースを利用者へそのまま返してはいけません。\n\n## 次の実装演習へ\n\n実際のフレームワークを通した検証は、60-5の実行演習で行います。",
-      "samples": [],
+      "explanation": "## 役割を分ける\n\nSpring BootのREST APIは、役割ごとにクラスを分けて書きます。\n\n| クラス | 受け持つこと |\n|---|---|\n| Controller | URL、入力の受け取りと検査、HTTPのステータス |\n| Service | 「注文できるか」「合計はいくらか」といった業務のルール |\n| Repository | DBへの保存と検索 |\n\n分けておくと、ServiceはHTTPを使わずに試せます。\n\n## Controllerの書き方\n\n```java\n@RestController\n@RequestMapping(\"/api/greetings\")\nclass GreetingController {\n    private final GreetingService service;\n\n    GreetingController(GreetingService service) {\n        this.service = service;\n    }\n\n    @GetMapping\n    GreetingResponse greet(@RequestParam @NotBlank String name) {\n        return new GreetingResponse(service.message(name));\n    }\n}\n```\n\n| 注釈 | 意味 |\n|---|---|\n| `@RestController` | HTTPの要求を受け持つ。戻り値はJSONになる |\n| `@RequestMapping(\"/api/greetings\")` | 受け持つURLの始まり |\n| `@GetMapping` / `@PostMapping` | `GET` / `POST` を受け持つ。`@GetMapping(\"/{id}\")` のように、続きのURLも書ける |\n| `@RequestParam` | `?name=Java` の値を受け取る |\n| `@PathVariable` | URLの `{id}` の部分を受け取る |\n| `@RequestBody` | 本文のJSONを、recordで受け取る |\n\nServiceには `@Service` を付けます。Springが1つだけ作り、必要なクラスの **コンストラクタ** に渡します。Springが作って管理するものを **Bean** と呼びます。\n\n> ⚠️ 間違えやすい点 … ControllerもServiceも、1つを全員の要求で使い回します。\n> 要求ごとの値（名前や合計）を **フィールドに入れてはいけません**。ほかの人の値と混ざります。\n\n## 入力を検査する\n\n受け取るrecordに、決まりを注釈で書きます。\n\n```java\nrecord OrderRequest(@NotBlank String item, @Min(1) @Max(10) int quantity) { }\n```\n\n`@NotBlank` は空と空白だけを断り、`@Min` `@Max` は範囲の外を断ります。本文で受け取るときは、引数に **`@Valid` を付けたときだけ** 検査されます。合わなければ、メソッドは呼ばれずに `400` が返ります。\n\n## ステータスを決める\n\n何も書かなければ `200` です。作成に成功したときの `201` は、メソッドに `@ResponseStatus(HttpStatus.CREATED)` を付けます。結果によって変えるときは、`ResponseEntity.ok(本文)` や `ResponseEntity.notFound().build()` を返します。\n\n業務の例外は、1か所にまとめてHTTPの答えに直せます。\n\n```java\n@RestControllerAdvice\nclass ErrorAdvice {\n    @ExceptionHandler(SoldOutException.class)\n    @ResponseStatus(HttpStatus.CONFLICT)\n    ErrorBody soldOut(SoldOutException e) {\n        return new ErrorBody(e.getMessage());\n    }\n}\n```\n\nどのControllerで起きても、`409` と同じ形のJSONになります。\n\n:::more 受け取る形・返す形を、DBの形と分ける（DTO）\nHTTPで受け取る値や返す値を運ぶための専用の型を、DTO（Data Transfer Object）と呼びます。DBに保存する形をそのまま返すと、原価やパスワードのような **外に出してはいけない項目** まで出てしまいます。DBの表を変えただけで、APIの形が変わる原因にもなります。\n:::\n\n### ⚠️ ここが本物と違う\n\nこの章の「1ファイルで書く問題」は、Spring Bootの代わりに、アプリに入っている小さな実装で動かします。**注釈の名前と書き方は本物と同じ** なので、書いたコードはそのまま実務で通用します。違うのは次の点です。\n\n- ポートを開かず、入力の1行を1つの要求として扱う。設定ファイルの中身も、入力で渡す\n- `400` や `404` のときに、理由をかっこで添える。本物では、理由は主にログに出る\n- DB、認証、トランザクションは無い。受け取れるJSONは、入れ子の無い簡単なものだけ\n\n> 💡 本物でだけ確かめられること … Starterと自動構成の組み合わせ、`MockMvc` のテスト、実際のHTTP。これは60-5と60-6で、本物のSpring Bootを動かして確かめます。\n",
+      "samples": [
+        {
+          "caption": "挨拶を返すAPI。2つ目は、名前が空なので400になる",
+          "code": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\nimport jakarta.validation.constraints.NotBlank;\n\nrecord GreetingResponse(String message) { }\n\n@Service\nclass GreetingService {\n    String message(String name) {\n        return \"Hello, \" + name.trim();\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/greetings\")\nclass GreetingController {\n    private final GreetingService service;\n\n    GreetingController(GreetingService service) {\n        this.service = service;\n    }\n\n    @GetMapping\n    GreetingResponse greet(@RequestParam @NotBlank String name) {\n        return new GreetingResponse(service.message(name));\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+          "stdin": "GET /api/greetings?name=Java\nGET /api/greetings?name=\n",
+          "expected": "200 OK {\"message\":\"Hello, Java\"}\n400 Bad Request（name: 空にできません）"
+        }
+      ],
       "kind": "practice",
+      "task": "商品の値段を返すAPIを作ります。`GET /api/menu?name=coffee` と送られたら、`{\"name\":\"coffee\",\"price\":400}` を返します。\n\n1. `MenuService` を、Springに見つけてもらえるようにする\n2. `MenuController` を書く\n   - `/api/menu` への `GET` を受け持つ\n   - `MenuService` を、コンストラクタで受け取る\n   - `name` を受け取り、値段を調べて `MenuItem` を返す\n\n入力は、1行が1つの要求です。\n\n```\nGET /api/menu?name=coffee\nGET /api/menu?name=tea\n```\n\n出力は、1行が1つの答えです。\n\n```\n200 OK {\"name\":\"coffee\",\"price\":400}\n200 OK {\"name\":\"tea\",\"price\":500}\n```",
+      "starterCode": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\n\nrecord MenuItem(String name, int price) { }\n\n// ① 注釈を付ける\nclass MenuService {\n    int priceOf(String name) {\n        return name.equals(\"coffee\") ? 400 : 500;\n    }\n}\n\n// ② 注釈を付け、中身を書く\nclass MenuController {\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "2つの商品",
+          "stdin": "GET /api/menu?name=coffee\nGET /api/menu?name=tea\n",
+          "expected": "200 OK {\"name\":\"coffee\",\"price\":400}\n200 OK {\"name\":\"tea\",\"price\":500}"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "1つだけ",
+          "stdin": "GET /api/menu?name=cake\n",
+          "expected": "200 OK {\"name\":\"cake\",\"price\":500}"
+        },
+        {
+          "label": "名前を送らない",
+          "stdin": "GET /api/menu\nGET /api/menu?name=coffee\n",
+          "expected": "400 Bad Request（name: 送られていません）\n200 OK {\"name\":\"coffee\",\"price\":400}"
+        }
+      ],
+      "hints": [
+        "①は `@Service` です。付け忘れると、「MenuService の部品が見つかりません」と出て起動できません。",
+        "②のクラスには `@RestController` と `@RequestMapping(\"/api/menu\")` の2つを付けます。解説の `GreetingController` と同じ形です。",
+        "メソッドは `@GetMapping` を付けて `MenuItem find(@RequestParam String name)` です。値段は `service.priceOf(name)` で調べます。"
+      ],
+      "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\n\nrecord MenuItem(String name, int price) { }\n\n@Service\nclass MenuService {\n    int priceOf(String name) {\n        return name.equals(\"coffee\") ? 400 : 500;\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/menu\")\nclass MenuController {\n    private final MenuService service;\n\n    MenuController(MenuService service) {\n        this.service = service;\n    }\n\n    @GetMapping\n    MenuItem find(@RequestParam String name) {\n        return new MenuItem(name, service.priceOf(name));\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "MenuController\\s*\\(\\s*(?:final\\s+)?MenuService",
+          "minimum": 1,
+          "message": "`MenuService` は `new` せず、コンストラクタの引数で受け取ってください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "task": "注文を受け付けるAPIを作ります。Serviceは書いてあります。\n\n1. `OrderRequest` に決まりを付ける … `item` は空にできない。`quantity` は1〜10\n2. `OrderController` に、`POST /api/orders` を受け持つメソッドを書く\n   - 本文を `OrderRequest` で受け取り、**決まりに合うか検査する**\n   - `service.accept(…)` の結果を返す\n   - 成功したときのステータスは `201`\n\n入力は、1行が1つの要求です。\n\n```\nPOST /api/orders {\"item\":\"coffee\",\"quantity\":2}\nPOST /api/orders {\"item\":\"coffee\",\"quantity\":0}\n```\n\n出力は、こうなります。かっこの中の理由は、自動で付きます。\n\n```\n201 Created {\"item\":\"coffee\",\"quantity\":2,\"total\":800}\n400 Bad Request（quantity: 小さすぎます）\n```",
+          "starterCode": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\n\n// ① 2つの項目に、決まりの注釈を付ける\nrecord OrderRequest(String item, int quantity) { }\n\nrecord OrderResponse(String item, int quantity, int total) { }\n\n@Service\nclass OrderService {\n    OrderResponse accept(OrderRequest request) {\n        return new OrderResponse(request.item(), request.quantity(), request.quantity() * 400);\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/orders\")\nclass OrderController {\n    private final OrderService service;\n\n    OrderController(OrderService service) {\n        this.service = service;\n    }\n\n    // ② POST を受け持つメソッドを書く\n\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "受け付ける注文と、0個の注文",
+              "stdin": "POST /api/orders {\"item\":\"coffee\",\"quantity\":2}\nPOST /api/orders {\"item\":\"coffee\",\"quantity\":0}\n",
+              "expected": "201 Created {\"item\":\"coffee\",\"quantity\":2,\"total\":800}\n400 Bad Request（quantity: 小さすぎます）"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "個数の境目",
+              "stdin": "POST /api/orders {\"item\":\"tea\",\"quantity\":1}\nPOST /api/orders {\"item\":\"tea\",\"quantity\":10}\nPOST /api/orders {\"item\":\"tea\",\"quantity\":11}\n",
+              "expected": "201 Created {\"item\":\"tea\",\"quantity\":1,\"total\":400}\n201 Created {\"item\":\"tea\",\"quantity\":10,\"total\":4000}\n400 Bad Request（quantity: 大きすぎます）"
+            },
+            {
+              "label": "商品名が空",
+              "stdin": "POST /api/orders {\"item\":\" \",\"quantity\":1}\n",
+              "expected": "400 Bad Request（item: 空にできません）"
+            }
+          ],
+          "hints": [
+            "①は `@NotBlank String item, @Min(1) @Max(10) int quantity` です。",
+            "②の引数は `@RequestBody @Valid OrderRequest request` です。`@Valid` を忘れると、①の決まりは調べられません。",
+            "ステータスは、メソッドに `@ResponseStatus(HttpStatus.CREATED)` を付けて決めます。"
+          ],
+          "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\n\nrecord OrderRequest(@NotBlank String item, @Min(1) @Max(10) int quantity) { }\n\nrecord OrderResponse(String item, int quantity, int total) { }\n\n@Service\nclass OrderService {\n    OrderResponse accept(OrderRequest request) {\n        return new OrderResponse(request.item(), request.quantity(), request.quantity() * 400);\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/orders\")\nclass OrderController {\n    private final OrderService service;\n\n    OrderController(OrderService service) {\n        this.service = service;\n    }\n\n    @PostMapping\n    @ResponseStatus(HttpStatus.CREATED)\n    OrderResponse create(@RequestBody @Valid OrderRequest request) {\n        return service.accept(request);\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n"
+        },
+        {
+          "kind": "drill",
+          "task": "`MenuService.find` は、商品が無いと `MenuNotFoundException` を投げます。これを `404` とJSONに直します。\n\n1. `MenuController` に、`GET /api/menu/{name}` を受け持つメソッドを書く。`service.find(name)` の結果を返す（**例外はここで捕まえない**）\n2. 例外をまとめて受け持つクラス `ErrorAdvice` を書く\n   - `MenuNotFoundException` が起きたら、ステータスを `404` にする\n   - 本文は `ErrorBody`。文章は、例外の `getMessage()`\n\n入力は、1行が1つの要求です。\n\n```\nGET /api/menu/coffee\nGET /api/menu/cake\n```\n\n出力は、こうなります。\n\n```\n200 OK {\"name\":\"coffee\",\"price\":400}\n404 Not Found {\"message\":\"cake はありません\"}\n```",
+          "starterCode": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\nimport java.util.Map;\n\nrecord MenuItem(String name, int price) { }\n\nrecord ErrorBody(String message) { }\n\nclass MenuNotFoundException extends RuntimeException {\n    MenuNotFoundException(String name) {\n        super(name + \" はありません\");\n    }\n}\n\n@Service\nclass MenuService {\n    private final Map<String, Integer> prices = Map.of(\"coffee\", 400, \"tea\", 500);\n\n    MenuItem find(String name) {\n        Integer price = prices.get(name);\n        if (price == null) {\n            throw new MenuNotFoundException(name);\n        }\n        return new MenuItem(name, price);\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/menu\")\nclass MenuController {\n    private final MenuService service;\n\n    MenuController(MenuService service) {\n        this.service = service;\n    }\n\n    // ① GET /api/menu/{name} を受け持つメソッドを書く\n\n}\n\n// ② 例外をまとめて受け持つクラス ErrorAdvice を書く\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "ある商品と、無い商品",
+              "stdin": "GET /api/menu/coffee\nGET /api/menu/cake\n",
+              "expected": "200 OK {\"name\":\"coffee\",\"price\":400}\n404 Not Found {\"message\":\"cake はありません\"}"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "ほかの商品",
+              "stdin": "GET /api/menu/tea\nGET /api/menu/juice\n",
+              "expected": "200 OK {\"name\":\"tea\",\"price\":500}\n404 Not Found {\"message\":\"juice はありません\"}"
+            }
+          ],
+          "hints": [
+            "①は `@GetMapping(\"/{name}\")` と `@PathVariable String name` の組です。",
+            "②のクラスには `@RestControllerAdvice`、メソッドには `@ExceptionHandler(MenuNotFoundException.class)` と `@ResponseStatus(HttpStatus.NOT_FOUND)` を付けます。",
+            "②のメソッドは `ErrorBody notFound(MenuNotFoundException e)` です。`new ErrorBody(e.getMessage())` を返します。"
+          ],
+          "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\nimport java.util.Map;\n\nrecord MenuItem(String name, int price) { }\n\nrecord ErrorBody(String message) { }\n\nclass MenuNotFoundException extends RuntimeException {\n    MenuNotFoundException(String name) {\n        super(name + \" はありません\");\n    }\n}\n\n@Service\nclass MenuService {\n    private final Map<String, Integer> prices = Map.of(\"coffee\", 400, \"tea\", 500);\n\n    MenuItem find(String name) {\n        Integer price = prices.get(name);\n        if (price == null) {\n            throw new MenuNotFoundException(name);\n        }\n        return new MenuItem(name, price);\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/menu\")\nclass MenuController {\n    private final MenuService service;\n\n    MenuController(MenuService service) {\n        this.service = service;\n    }\n\n    @GetMapping(\"/{name}\")\n    MenuItem find(@PathVariable String name) {\n        return service.find(name);\n    }\n}\n\n@RestControllerAdvice\nclass ErrorAdvice {\n    @ExceptionHandler(MenuNotFoundException.class)\n    @ResponseStatus(HttpStatus.NOT_FOUND)\n    ErrorBody notFound(MenuNotFoundException e) {\n        return new ErrorBody(e.getMessage());\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n"
+        }
+      ],
       "quiz": [
         {
           "question": "ControllerとServiceを分ける理由として最も適切なものはどれですか？",
@@ -192,8 +290,7 @@
           "answer": 1,
           "explanation": "Serviceへ直接値を渡すだけではHTTPのバインドや400応答は通りません。60-5で実際のWeb境界も確認します。"
         }
-      ],
-      "lessonType": "concept"
+      ]
     },
     {
       "id": "60-3",
@@ -201,8 +298,85 @@
       "objectiveIds": [
         "ch60-o3"
       ],
-      "explanation": "## 自動構成は、条件で決まる\n\nAuto Configurationは魔法ではありません。主に「特定のクラスが依存関係にあるか」「特定の設定値があるか」「利用者が同種のBeanをまだ定義していないか」といった条件を確認し、条件を満たした構成だけを登録します。例えばDataSource用ライブラリと接続設定があれば候補を作り、自分でDataSourceのBeanを定義すれば自動構成が後退（back off）する、という設計です。\n\n自動構成が期待どおりでないときは、推測で設定を増やさず、起動ログとCondition Evaluation Reportを確認します。`--debug`で起動すると、どの自動構成が有効・無効になり、どの条件が理由だったかを調べられます。自動構成クラスは通常のアプリコードで直接呼び出すものではありません。\n\n## 環境で変わる値は、外に出す\n\n環境ごとに変わる値はソースコードへ埋め込まず、`application.properties`または`application.yml`へ置きます。さらに本番では環境変数やコマンドライン引数などで上書きできます。`@ConfigurationProperties`は`app.greeting.prefix`のような自作設定を型付きのクラスへまとめ、検証しやすくする方法です。1個だけ参照する場合は`@Value`も使えますが、関連する設定が増えたら`@ConfigurationProperties`の方が見通しが良くなります。\n\n```properties\napp.greeting.prefix=Hello\nserver.port=8080\n```\n\n```java\n@Validated\n@ConfigurationProperties(\"app.greeting\")\npublic record GreetingProperties(@NotBlank String prefix) {}\n```\n\n`@NotBlank` が起動時に効くのは、クラスへ `@Validated` を付けたときだけです。このクラスは `@ConfigurationPropertiesScan`（または `@EnableConfigurationProperties`）で登録します。\n\n## どの値が勝つか\n\n優先順位を把握していないと、ファイルを直したのに環境変数の値が勝ち続けることがあります。また、パスワードやAPIキーをGit管理される設定ファイルへ書いてはいけません。秘密情報はSecret管理機構などから実行時に渡し、ログにも出さないでください。",
-      "samples": [],
+      "explanation": "## 設定を、コードの外に出す\n\n開発と本番で変わる値は、コードに書かず `application.properties` に置きます。\n\n```properties\napp.greeting.prefix=Hello\napp.greeting.max-length=20\n```\n\n同じ名前の値が何か所かにあるときは、上のものほど優先されます。\n\n| 強い順 | 場所 | 例 |\n|---|---|---|\n| 1 | 起動するときの引数 | `--app.greeting.prefix=Hi` |\n| 2 | 環境変数 | `APP_GREETING_PREFIX=Hi` |\n| 3 | `application.properties` | `app.greeting.prefix=Hi` |\n\n環境変数の名前は、`.` を `_` に、`-` を取り除き、大文字にしたものです。ファイルを直しても変わらないときは、環境変数を疑います。\n\nパスワードやAPIキーは、ファイルに書きません。環境変数などで渡します。\n\n## 設定を受け取る\n\n1つだけなら、コンストラクタの引数に `@Value(\"${app.greeting.prefix:Hello}\")` と書きます。`:` の後ろは、設定が無いときの値です。\n\n関係する設定がいくつかあるなら、1つの型にまとめます。\n\n```java\n@Validated\n@ConfigurationProperties(\"app.greeting\")\nrecord GreetingProperties(@NotBlank String prefix, @Min(1) int maxLength) { }\n```\n\n- `@ConfigurationProperties` に、名前の始まりを書く。`maxLength` には `app.greeting.max-length` の値が入る\n- `@Validated` を付けると、**起動するときに** 決まりを調べる。間違った設定のまま動き出さない\n- 起点のクラスに `@ConfigurationPropertiesScan` を付けておくと、見つけて登録してくれる\n\n使うクラスは、ほかの部品と同じように、コンストラクタで受け取ります。\n\n## 自動構成は、条件で決まる\n\nSpring Bootは、よく使う部品を自動で用意します。これを **自動構成**（Auto Configuration）と呼びます。魔法ではなく、条件の付いた `@Bean` の集まりです。\n\n```java\n@AutoConfiguration\nclass ClockAutoConfiguration {\n    @Bean\n    @ConditionalOnMissingBean\n    Clock clock() {\n        return Clock.systemDefaultZone();\n    }\n}\n```\n\n`@Bean` は、「このメソッドの戻り値を部品として登録する」という印です。\n\n| 条件 | 登録されるとき |\n|---|---|\n| `@ConditionalOnMissingBean` | 同じ型の部品を、**利用者がまだ作っていない** とき |\n| `@ConditionalOnProperty(name = \"…\", havingValue = \"true\")` | 設定がその値のとき |\n\n自分で部品を作ると、自動構成は引き下がります。これを **back off** と呼びます。自分の部品は、`@Configuration` を付けたクラスの中に `@Bean` で書きます。\n\n:::more どの自動構成が働いたかを調べる\n思ったとおりに動かないときは、`--debug` を付けて起動します。どの条件に当てはまり、どれに当てはまらなかったかの一覧（Condition Evaluation Report）が出ます。推測で設定を増やすより早く分かります。\n:::\n\n練習では、設定ファイルと環境変数の中身も、入力で渡します。本物では、`src/main/resources/application.properties` に書きます。\n",
+      "samples": [
+        {
+          "caption": "環境変数が、設定ファイルより優先される",
+          "code": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.beans.factory.annotation.Value;\nimport org.springframework.web.bind.annotation.*;\n\nrecord Greeting(String message) { }\n\n@RestController\nclass GreetingController {\n    private final String prefix;\n\n    GreetingController(@Value(\"${app.greeting.prefix:Hello}\") String prefix) {\n        this.prefix = prefix;\n    }\n\n    @GetMapping(\"/greeting\")\n    Greeting greet(@RequestParam String name) {\n        return new Greeting(prefix + \", \" + name);\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+          "stdin": "[application.properties]\napp.greeting.prefix=Welcome\n[環境変数]\nAPP_GREETING_PREFIX=Hi\n[要求]\nGET /greeting?name=Java\n",
+          "expected": "200 OK {\"message\":\"Hi, Java\"}"
+        }
+      ],
+      "kind": "practice",
+      "task": "注文の上限と案内の文章を、設定から受け取ります。\n\n| 設定の名前 | 決まり | 受け取る項目 |\n|---|---|---|\n| `cafe.order.message` | 空にできない | `String message` |\n| `cafe.order.max-quantity` | 1以上 | `int maxQuantity` |\n\n1. 2つをまとめて受け取るrecord `OrderProperties` を書く。決まりに合わなければ、起動しないようにする\n2. `OrderService` … `OrderProperties` をコンストラクタで受け取り、`check` を書く\n   - `quantity` が上限以下なら `\"OK\"`、超えたら `message` の値を返す\n\n入力は、設定ファイルの中身、環境変数（あるときだけ）、要求の順です。`[…]` の行が区切りです。\n\n```\n[application.properties]\ncafe.order.message=Please call us\ncafe.order.max-quantity=10\n[要求]\nGET /api/orders/check?quantity=10\nGET /api/orders/check?quantity=11\n```\n\n出力は、こうなります。\n\n```\n200 OK {\"message\":\"OK\"}\n200 OK {\"message\":\"Please call us\"}\n```\n\n設定が決まりに合わないときは、`起動できませんでした: …` と自動で出ます。",
+      "starterCode": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.boot.context.properties.*;\nimport org.springframework.stereotype.Service;\nimport org.springframework.validation.annotation.Validated;\nimport org.springframework.web.bind.annotation.*;\nimport jakarta.validation.constraints.*;\n\nrecord Answer(String message) { }\n\n// ① 2つの設定を受け取る OrderProperties を、record で書く\n\n@Service\nclass OrderService {\n    // ② OrderProperties を受け取る\n\n    String check(int quantity) {\n        // TODO: 上限以下なら OK、超えたら設定の文章\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\n@RestController\nclass OrderController {\n    private final OrderService service;\n\n    OrderController(OrderService service) {\n        this.service = service;\n    }\n\n    @GetMapping(\"/api/orders/check\")\n    Answer check(@RequestParam int quantity) {\n        return new Answer(service.check(quantity));\n    }\n}\n\n@SpringBootApplication\n@ConfigurationPropertiesScan\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "設定ファイルの上限",
+          "stdin": "[application.properties]\ncafe.order.message=Please call us\ncafe.order.max-quantity=10\n[要求]\nGET /api/orders/check?quantity=10\nGET /api/orders/check?quantity=11\n",
+          "expected": "200 OK {\"message\":\"OK\"}\n200 OK {\"message\":\"Please call us\"}"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "環境変数で上限を変える",
+          "stdin": "[application.properties]\ncafe.order.message=Too many\ncafe.order.max-quantity=10\n[環境変数]\nCAFE_ORDER_MAXQUANTITY=3\n[要求]\nGET /api/orders/check?quantity=3\nGET /api/orders/check?quantity=4\n",
+          "expected": "200 OK {\"message\":\"OK\"}\n200 OK {\"message\":\"Too many\"}"
+        },
+        {
+          "label": "上限が0",
+          "stdin": "[application.properties]\ncafe.order.message=Too many\ncafe.order.max-quantity=0\n[要求]\nGET /api/orders/check?quantity=1\n",
+          "expected": "起動できませんでした: 設定 cafe.order が正しくありません（maxQuantity: 小さすぎます）"
+        },
+        {
+          "label": "文章が空",
+          "stdin": "[application.properties]\ncafe.order.message=\ncafe.order.max-quantity=5\n[要求]\nGET /api/orders/check?quantity=1\n",
+          "expected": "起動できませんでした: 設定 cafe.order が正しくありません（message: 空にできません）"
+        }
+      ],
+      "hints": [
+        "①は `@Validated` と `@ConfigurationProperties(\"cafe.order\")` を付けた `record OrderProperties(…)` です。",
+        "項目は `@NotBlank String message, @Min(1) int maxQuantity` です。`maxQuantity` という名前にすると、`max-quantity` の値が入ります。",
+        "②は、フィールドとコンストラクタを書き、`properties.maxQuantity()` と比べます。"
+      ],
+      "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.boot.context.properties.*;\nimport org.springframework.stereotype.Service;\nimport org.springframework.validation.annotation.Validated;\nimport org.springframework.web.bind.annotation.*;\nimport jakarta.validation.constraints.*;\n\nrecord Answer(String message) { }\n\n@Validated\n@ConfigurationProperties(\"cafe.order\")\nrecord OrderProperties(@NotBlank String message, @Min(1) int maxQuantity) { }\n\n@Service\nclass OrderService {\n    private final OrderProperties properties;\n\n    OrderService(OrderProperties properties) {\n        this.properties = properties;\n    }\n\n    String check(int quantity) {\n        return quantity <= properties.maxQuantity() ? \"OK\" : properties.message();\n    }\n}\n\n@RestController\nclass OrderController {\n    private final OrderService service;\n\n    OrderController(OrderService service) {\n        this.service = service;\n    }\n\n    @GetMapping(\"/api/orders/check\")\n    Answer check(@RequestParam int quantity) {\n        return new Answer(service.check(quantity));\n    }\n}\n\n@SpringBootApplication\n@ConfigurationPropertiesScan\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "task": "ふだんは定価、セールのときだけ半額にします。値段の決め方 `PricePolicy` の部品を、設定で切り替えます。\n\n1. 自動構成の `regularPrice` に、条件を付ける … **ほかに `PricePolicy` の部品が無いときだけ** 登録する\n2. `SaleConfiguration` を、部品を置くクラスにして、`salePrice` を書く\n   - 半額にする `PricePolicy` を部品として登録する（`price -> price / 2`）\n   - 設定 `cafe.sale` が `true` のときだけ登録する\n\n入力は、設定ファイルの中身と要求です。\n\n```\n[application.properties]\ncafe.sale=true\n[要求]\nGET /api/price?base=400\n```\n\n出力は、こうなります。\n\n```\n200 OK {\"price\":200}\n```\n\n`cafe.sale` が `false` のときや、書かれていないときは、`400` のままです。",
+          "starterCode": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.boot.autoconfigure.AutoConfiguration;\nimport org.springframework.boot.autoconfigure.condition.*;\nimport org.springframework.context.annotation.*;\nimport org.springframework.web.bind.annotation.*;\n\n/** 値段の決め方。 */\ninterface PricePolicy {\n    int apply(int price);\n}\n\n/** 自動構成。何もしなければ、定価で売る。 */\n@AutoConfiguration\nclass PriceAutoConfiguration {\n    @Bean\n    // ① 条件を付ける\n    PricePolicy regularPrice() {\n        return price -> price;\n    }\n}\n\n/** お店が用意する、値引きの部品。 */\n// ② 注釈を付け、salePrice を書く\nclass SaleConfiguration {\n}\n\nrecord Price(int price) { }\n\n@RestController\nclass PriceController {\n    private final PricePolicy policy;\n\n    PriceController(PricePolicy policy) {\n        this.policy = policy;\n    }\n\n    @GetMapping(\"/api/price\")\n    Price price(@RequestParam int base) {\n        return new Price(policy.apply(base));\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "セール中",
+              "stdin": "[application.properties]\ncafe.sale=true\n[要求]\nGET /api/price?base=400\n",
+              "expected": "200 OK {\"price\":200}"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "セールではない",
+              "stdin": "[application.properties]\ncafe.sale=false\n[要求]\nGET /api/price?base=400\n",
+              "expected": "200 OK {\"price\":400}"
+            },
+            {
+              "label": "設定が無い",
+              "stdin": "[要求]\nGET /api/price?base=300\n",
+              "expected": "200 OK {\"price\":300}"
+            },
+            {
+              "label": "環境変数で始める",
+              "stdin": "[application.properties]\ncafe.sale=false\n[環境変数]\nCAFE_SALE=true\n[要求]\nGET /api/price?base=300\n",
+              "expected": "200 OK {\"price\":150}"
+            }
+          ],
+          "hints": [
+            "①は `@ConditionalOnMissingBean` です。無いと、セール中に `PricePolicy` の部品が2つになり、どちらを使うか決まらなくなります。",
+            "②のクラスには `@Configuration`、メソッドには `@Bean` を付けます。",
+            "条件は `@ConditionalOnProperty(name = \"cafe.sale\", havingValue = \"true\")` です。"
+          ],
+          "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.boot.autoconfigure.AutoConfiguration;\nimport org.springframework.boot.autoconfigure.condition.*;\nimport org.springframework.context.annotation.*;\nimport org.springframework.web.bind.annotation.*;\n\n/** 値段の決め方。 */\ninterface PricePolicy {\n    int apply(int price);\n}\n\n/** 自動構成。何もしなければ、定価で売る。 */\n@AutoConfiguration\nclass PriceAutoConfiguration {\n    @Bean\n    @ConditionalOnMissingBean\n    PricePolicy regularPrice() {\n        return price -> price;\n    }\n}\n\n/** お店が用意する、値引きの部品。 */\n@Configuration\nclass SaleConfiguration {\n    @Bean\n    @ConditionalOnProperty(name = \"cafe.sale\", havingValue = \"true\")\n    PricePolicy salePrice() {\n        return price -> price / 2;\n    }\n}\n\nrecord Price(int price) { }\n\n@RestController\nclass PriceController {\n    private final PricePolicy policy;\n\n    PriceController(PricePolicy policy) {\n        this.policy = policy;\n    }\n\n    @GetMapping(\"/api/price\")\n    Price price(@RequestParam int base) {\n        return new Price(policy.apply(base));\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n"
+        }
+      ],
       "quiz": [
         {
           "question": "自分で同種のBeanを定義したとき、自動構成が登録をやめる設計を何と捉えればよいですか？",
@@ -237,8 +411,7 @@
           "answer": 1,
           "explanation": "Auto Configurationは条件付きで適用され、利用者が同種のBeanを定義した場合は通常そちらを優先して後退します。"
         }
-      ],
-      "lessonType": "concept"
+      ]
     },
     {
       "id": "60-4",
@@ -248,6 +421,63 @@
       ],
       "explanation": "Spring Bootの強みは、Webだけでなく業務アプリでよく使う機能を同じ考え方で組み合わせられることです。ただし「Springだから全部入れる」のではなく、解決する課題に応じて選びます。\n\n- Spring Data JPA: Repositoryを通じたDBアクセスを支援する。SQLやトランザクションの理解は引き続き必要です。\n- Spring Security: 認証（誰かを確認）と認可（何を許すか）を担当する。Starterを追加しただけで業務権限設計が完成するわけではありません。\n- Spring Batch: 大量データを一定件数ずつ読み、加工し、書き込むバッチを構成する。再実行や途中再開の設計と組み合わせます。\n- Spring for Apache Kafkaなど: メッセージ送受信を支援する。少なくとも1回配信を前提に、重複しても壊れない処理が必要です。\n- Spring Cloud: 分散システム向け機能の集合です。単一アプリに必要とは限りません。\n\nどのモジュールも、使うときは `pom.xml` へStarterを1つ足す形になります。\n\n```xml\n<dependency>\n  <groupId>org.springframework.boot</groupId>\n  <artifactId>spring-boot-starter-data-jpa</artifactId>\n</dependency>\n```\n\n| 要件 | Starter |\n|---|---|\n| REST APIを公開する | `spring-boot-starter-webmvc` |\n| DBへ読み書きする | `spring-boot-starter-data-jpa` |\n| ログインを扱う | `spring-boot-starter-security` |\n| 夜間バッチを回す | `spring-boot-starter-batch` |\n| 稼働情報を公開する | `spring-boot-starter-actuator` |\n\n**要らないStarterを残さないことも設計です。** クラスパスにあるだけで自動構成が動くことがあるので、「入れたが使っていない」状態は意図しない挙動の原因になります。\n\n:::more トランザクションの境界と、選び方の考え\nDB更新のまとまりはServiceの業務操作を境界に`@Transactional`を付けるのが基本です。Controller全体や1件ずつの細かな呼び出しへ無計画に付けると、トランザクションが長くなったり、途中だけ確定したりします。外部API呼び出しはDBトランザクションで巻き戻せない点にも注意してください。\n\nエコシステムが広いことは、組織でWeb、DB、認証、バッチ、メッセージングを一つの技術体系に寄せやすい利点です。同時に、各モジュールの目的を理解せずStarterだけ増やすと、自動構成に振り回されます。要件、責務、障害時の挙動を先に言葉にして選定してください。\n:::",
       "samples": [],
+      "kind": "practice",
+      "type": "artifact",
+      "task": "注文APIの `pom.xml` を、次の要件に合わせて直します。Webとテストの行は、もうあります。\n\n1. 注文を、DBに保存する\n2. ログインした人だけが使えるようにする\n3. 夜間バッチは、別のアプリに分けた。**このアプリからは外す**\n\n- どのStarterを使うかは、解説の表で選びます\n- `<version>` は書きません\n- 要件に無いStarterは、足しません",
+      "starterContent": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n\n  <!-- parentが依存ライブラリの版をまとめて決めます。ここは変更しません。\n       これがあるので、下の各Starterに <version> を書く必要がありません。 -->\n  <parent>\n    <groupId>org.springframework.boot</groupId>\n    <artifactId>spring-boot-starter-parent</artifactId>\n    <version>4.1.0</version>\n    <relativePath/>\n  </parent>\n\n  <groupId>cafe</groupId>\n  <artifactId>orders</artifactId>\n  <version>1.0.0</version>\n\n  <properties>\n    <java.version>21</java.version>\n  </properties>\n\n  <dependencies>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-webmvc</artifactId>\n    </dependency>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-batch</artifactId>\n    </dependency>\n    <!-- TODO: 要件に合うように、足りないStarterを足し、要らないStarterを消す -->\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-test</artifactId>\n      <scope>test</scope>\n    </dependency>\n  </dependencies>\n\n  <build>\n    <plugins>\n      <plugin>\n        <groupId>org.springframework.boot</groupId>\n        <artifactId>spring-boot-maven-plugin</artifactId>\n      </plugin>\n    </plugins>\n  </build>\n</project>\n",
+      "artifact": {
+        "path": "pom.xml",
+        "format": "xml",
+        "checks": [
+          {
+            "type": "xpath",
+            "expression": "count(/project/parent[normalize-space(artifactId) = 'spring-boot-starter-parent']) = 1",
+            "message": "parentの spring-boot-starter-parent を残す。これがStarterの版を決めている"
+          },
+          {
+            "type": "xpath",
+            "expression": "count(/project/dependencies/dependency[normalize-space(artifactId) = 'spring-boot-starter-webmvc' or normalize-space(artifactId) = 'spring-boot-starter-web']) = 1",
+            "message": "REST APIとJSONのために spring-boot-starter-webmvc を1回だけ宣言する（Spring Boot 3までの名前 spring-boot-starter-web も通るが、4では非推奨）"
+          },
+          {
+            "type": "xpath",
+            "expression": "count(/project/dependencies/dependency[normalize-space(artifactId) = 'spring-boot-starter-data-jpa']) = 1",
+            "message": "DBに保存するために spring-boot-starter-data-jpa を1回だけ書く"
+          },
+          {
+            "type": "xpath",
+            "expression": "count(/project/dependencies/dependency[normalize-space(artifactId) = 'spring-boot-starter-security']) = 1",
+            "message": "ログインを扱うために spring-boot-starter-security を1回だけ書く"
+          },
+          {
+            "type": "xpath",
+            "expression": "count(/project/dependencies/dependency[normalize-space(artifactId) = 'spring-boot-starter-batch']) = 0",
+            "message": "使わなくなった spring-boot-starter-batch を消す"
+          },
+          {
+            "type": "xpath",
+            "expression": "count(/project/dependencies/dependency[starts-with(normalize-space(artifactId), 'spring-boot-starter-')]) = 4",
+            "message": "Starterは、Web・DB・ログイン・テストの4つだけにする（もとからあるWebとテストは残す）"
+          },
+          {
+            "type": "xpath",
+            "expression": "count(/project/dependencies/dependency[starts-with(normalize-space(artifactId), 'spring-boot-starter-')][version]) = 0",
+            "message": "Starterに <version> を書かない。版はparentが決めるので、個別に書くと食い違いの原因になる"
+          },
+          {
+            "type": "xpath",
+            "expression": "count(/project/dependencies/dependency[starts-with(normalize-space(artifactId), 'spring-boot-starter-')][not(normalize-space(groupId) = 'org.springframework.boot')]) = 0",
+            "message": "StarterのgroupIdは org.springframework.boot にする"
+          }
+        ]
+      },
+      "hints": [
+        "DBは `spring-boot-starter-data-jpa`、ログインは `spring-boot-starter-security` です。",
+        "すでにあるWebの `<dependency>` を写して、`<artifactId>` だけを変えます。",
+        "`spring-boot-starter-batch` は、`<dependency>` から `</dependency>` までの4行をまとめて消します。"
+      ],
+      "solution": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n\n  <!-- parentが依存ライブラリの版をまとめて決めます。ここは変更しません。\n       これがあるので、下の各Starterに <version> を書く必要がありません。 -->\n  <parent>\n    <groupId>org.springframework.boot</groupId>\n    <artifactId>spring-boot-starter-parent</artifactId>\n    <version>4.1.0</version>\n    <relativePath/>\n  </parent>\n\n  <groupId>cafe</groupId>\n  <artifactId>orders</artifactId>\n  <version>1.0.0</version>\n\n  <properties>\n    <java.version>21</java.version>\n  </properties>\n\n  <dependencies>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-webmvc</artifactId>\n    </dependency>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-data-jpa</artifactId>\n    </dependency>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-security</artifactId>\n    </dependency>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-test</artifactId>\n      <scope>test</scope>\n    </dependency>\n  </dependencies>\n\n  <build>\n    <plugins>\n      <plugin>\n        <groupId>org.springframework.boot</groupId>\n        <artifactId>spring-boot-maven-plugin</artifactId>\n      </plugin>\n    </plugins>\n  </build>\n</project>\n",
+      "extraTasks": [],
       "quiz": [
         {
           "question": "Spring Securityを追加した直後にも設計が必要なものはどれですか？",
@@ -282,8 +512,7 @@
           "answer": 0,
           "explanation": "要件に対応するWebとActuatorを選び、使わないStarterによる自動構成や依存の増加を避けます。"
         }
-      ],
-      "lessonType": "concept"
+      ]
     },
     {
       "id": "60-5",
@@ -370,56 +599,7 @@
         "implement",
         "test"
       ],
-      "extraTasks": [
-        {
-          "objectiveIds": [
-            "ch60-o4"
-          ],
-          "kind": "applied",
-          "required": false,
-          "task": "【任意・test annotationをJavaで分類する練習】Spring Boot projectのtestを実行した後、表の判定も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\nテストの一覧を読み、起動する範囲がちょうどよいかを調べます。対象ごとの「いちばん狭い範囲」と、範囲の「広さ」の表は、ひな形にあります。\n\n`actual`（実際の範囲）と `expected`（いちばん狭い範囲）を比べ、次のどれかを出力してください。\n\n| 条件 | 出力（`名前` のあと） |\n|---|---|\n| 同じ | `OK` |\n| 広さが、`expected` より大きい | `TOO_WIDE` と `expected` |\n| 広さが、`expected` より小さい | `TOO_NARROW` と `expected` |\n| 広さは同じだが、別の範囲 | `WRONG_SLICE` と `expected` |\n\n入力は、件数 `n` と、`n` 行の「名前 範囲 対象」です（普通のJUnitの範囲は `none`）。\n\n```\n2\nPriceRuleTest none SERVICE_RULE\nOrderApiTest @SpringBootTest JSON_VALIDATION\n```\n\nこの入力なら、出力はこうです。\n\n```\nPriceRuleTest OK\nOrderApiTest TOO_WIDE @WebMvcTest\n```",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, String> smallest = Map.of(\n                \"SERVICE_RULE\", \"none\",\n                \"JSON_VALIDATION\", \"@WebMvcTest\",\n                \"REPOSITORY_QUERY\", \"@DataJpaTest\",\n                \"FULL_FLOW\", \"@SpringBootTest\");\n        Map<String, Integer> width = Map.of(\n                \"none\", 0, \"@WebMvcTest\", 1, \"@DataJpaTest\", 1, \"@SpringBootTest\", 2);\n\n        int n = Integer.parseInt(sc.nextLine().trim());\n        for (int i = 0; i < n; i++) {\n            String[] parts = sc.nextLine().trim().split(\"\\\\s+\");\n            String name = parts[0];\n            String actual = parts[1];\n            String target = parts[2];\n\n            String expected = smallest.get(target);\n            int actualWidth = width.get(actual);\n            int expectedWidth = width.get(expected);\n\n            // TODO 範囲を比べて、結果を出力する\n        }\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "1件だけ範囲が広すぎる",
-              "stdin": "3\nPriceRuleTest none SERVICE_RULE\nOrderApiTest @SpringBootTest JSON_VALIDATION\nStockRepositoryTest @DataJpaTest REPOSITORY_QUERY\n",
-              "expected": "PriceRuleTest OK\nOrderApiTest TOO_WIDE @WebMvcTest\nStockRepositoryTest OK"
-            },
-            {
-              "label": "2件とも適切",
-              "stdin": "2\nCheckoutFlowTest @SpringBootTest FULL_FLOW\nTaxTest none SERVICE_RULE\n",
-              "expected": "CheckoutFlowTest OK\nTaxTest OK"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "素のJUnitでJSONは確かめられない",
-              "stdin": "1\nApiTest none JSON_VALIDATION\n",
-              "expected": "ApiTest TOO_NARROW @WebMvcTest"
-            },
-            {
-              "label": "広さは同じで切り口が違う",
-              "stdin": "2\nRepoTest @WebMvcTest REPOSITORY_QUERY\nWebTest @DataJpaTest JSON_VALIDATION\n",
-              "expected": "RepoTest WRONG_SLICE @DataJpaTest\nWebTest WRONG_SLICE @WebMvcTest"
-            },
-            {
-              "label": "広すぎと狭すぎが混ざる",
-              "stdin": "2\nFlowTest @WebMvcTest FULL_FLOW\nRuleTest @DataJpaTest SERVICE_RULE\n",
-              "expected": "FlowTest TOO_NARROW @SpringBootTest\nRuleTest TOO_WIDE none"
-            },
-            {
-              "label": "入力順を保つ",
-              "stdin": "3\nCTest none SERVICE_RULE\nATest @SpringBootTest FULL_FLOW\nBTest @WebMvcTest JSON_VALIDATION\n",
-              "expected": "CTest OK\nATest OK\nBTest OK"
-            }
-          ],
-          "hints": [
-            "まず `actual.equals(expected)` を調べ、同じでなければ `actualWidth` と `expectedWidth` を比べます。",
-            "広さが同じで名前が違うのが `WRONG_SLICE` です。`@WebMvcTest` と `@DataJpaTest` は、どちらも広さ1です。"
-          ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, String> smallest = Map.of(\n                \"SERVICE_RULE\", \"none\",\n                \"JSON_VALIDATION\", \"@WebMvcTest\",\n                \"REPOSITORY_QUERY\", \"@DataJpaTest\",\n                \"FULL_FLOW\", \"@SpringBootTest\");\n        Map<String, Integer> width = Map.of(\n                \"none\", 0, \"@WebMvcTest\", 1, \"@DataJpaTest\", 1, \"@SpringBootTest\", 2);\n\n        int n = Integer.parseInt(sc.nextLine().trim());\n        for (int i = 0; i < n; i++) {\n            String[] parts = sc.nextLine().trim().split(\"\\\\s+\");\n            String name = parts[0];\n            String actual = parts[1];\n            String target = parts[2];\n\n            String expected = smallest.get(target);\n            int actualWidth = width.get(actual);\n            int expectedWidth = width.get(expected);\n\n            String verdict;\n            if (actual.equals(expected)) {\n                verdict = \"OK\";\n            } else if (actualWidth > expectedWidth) {\n                verdict = \"TOO_WIDE \" + expected;\n            } else if (actualWidth < expectedWidth) {\n                verdict = \"TOO_NARROW \" + expected;\n            } else {\n                verdict = \"WRONG_SLICE \" + expected;\n            }\n            System.out.println(name + \" \" + verdict);\n        }\n    }\n}\n"
-        }
-      ]
+      "extraTasks": []
     },
     {
       "id": "60-6",
@@ -579,104 +759,64 @@
       "kind": "applied",
       "extraTasks": [
         {
-          "objectiveIds": [
-            "ch60-o3"
-          ],
-          "task": "【組み合わせ】環境変数と設定ファイルの両方から、**実際に使われる値** を決めて、挨拶を返します。2つの読み込みは、ひな形にあります。\n\n1. サービスが使えなければ（`available` が `false`）`503 SERVICE_UNAVAILABLE` と出力して終わる\n2. 名前が空か空白だけなら、`400 NAME_REQUIRED` と出力して終わる\n3. 挨拶の言葉を、次の順で探す。先に見つかったものを使う\n   - 環境変数 `env` の `APP_GREETING_PREFIX`\n   - 設定ファイル `file` の `app.greeting.prefix`\n   - どちらも無ければ `Hello`\n4. `200 言葉, 名前` の形で出力する。名前は、前後の空白を取る\n\n入力は、環境変数の数と `名前=値`、設定の数と `名前=値`、名前の行、`true` か `false` の順です。次の入力なら、出力は `200 Hi, Sato` です。\n\n```\n1\nAPP_GREETING_PREFIX=Hi\n1\napp.greeting.prefix=Hello\n  Sato  \ntrue\n```",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 件数と、その数だけの「名前=値」を読む。 */\n    static Map<String, String> readPairs(Scanner sc) {\n        int count = Integer.parseInt(sc.nextLine().trim());\n        Map<String, String> map = new HashMap<>();\n        for (int i = 0; i < count; i++) {\n            String line = sc.nextLine();\n            int eq = line.indexOf('=');\n            map.put(line.substring(0, eq).trim(), line.substring(eq + 1).trim());\n        }\n        return map;\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, String> env = readPairs(sc);\n        Map<String, String> file = readPairs(sc);\n        String name = sc.nextLine().trim();\n        boolean available = Boolean.parseBoolean(sc.nextLine().trim());\n\n        // ① サービスが使えない\n        // ② 名前が空\n\n        // ③ 挨拶の言葉を探して、④ 出力する\n    }\n}\n",
+          "kind": "applied",
+          "task": "【組み合わせ】席の予約APIを仕上げます。席を数えるServiceと、例外 `FullException` は書いてあります。\n\n1. `ReservationRequest` … `name` は空にできない。`people` は1〜6\n2. `ReservationController` … `POST /api/reservations` を受け持つ。本文を検査して `service.reserve(…)` を呼び、`201` で返す\n3. `ErrorAdvice` … `FullException` が起きたら、`409`（`CONFLICT`）と `ErrorBody` を返す。文章は例外の `getMessage()`\n\n入力は、席の数の設定と、要求です。\n\n```\n[application.properties]\ncafe.seats.total=5\n[要求]\nPOST /api/reservations {\"name\":\"山田\",\"people\":4}\nPOST /api/reservations {\"name\":\"佐藤\",\"people\":2}\n```\n\n出力は、こうなります。\n\n```\n201 Created {\"name\":\"山田\",\"people\":4,\"left\":1}\n409 Conflict {\"message\":\"残りは1席です\"}\n```",
+          "starterCode": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.boot.context.properties.*;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\n\n@ConfigurationProperties(\"cafe.seats\")\nrecord SeatProperties(int total) { }\n\n// ① 決まりを付ける\nrecord ReservationRequest(String name, int people) { }\n\nrecord Reservation(String name, int people, int left) { }\n\nrecord ErrorBody(String message) { }\n\nclass FullException extends RuntimeException {\n    FullException(int left) {\n        super(\"残りは\" + left + \"席です\");\n    }\n}\n\n/** 席の残りを持つ。残りより多ければ、FullExceptionを投げる。 */\n@Service\nclass ReservationService {\n    private int left;\n\n    ReservationService(SeatProperties properties) {\n        this.left = properties.total();\n    }\n\n    synchronized Reservation reserve(ReservationRequest request) {\n        if (request.people() > left) {\n            throw new FullException(left);\n        }\n        left -= request.people();\n        return new Reservation(request.name(), request.people(), left);\n    }\n}\n\n// ② ReservationController を書く\n\n// ③ ErrorAdvice を書く\n\n@SpringBootApplication\n@ConfigurationPropertiesScan\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
           "visibleCases": [
             {
-              "label": "環境変数がファイルより強い",
-              "stdin": "1\nAPP_GREETING_PREFIX=Hi\n1\napp.greeting.prefix=Hello\n  Sato  \ntrue\n",
-              "expected": "200 Hi, Sato"
-            },
-            {
-              "label": "環境変数が無くファイルを使う",
-              "stdin": "0\n1\napp.greeting.prefix=Konnichiwa\nTanaka\ntrue\n",
-              "expected": "200 Konnichiwa, Tanaka"
+              "label": "2組目で席が足りない",
+              "stdin": "[application.properties]\ncafe.seats.total=5\n[要求]\nPOST /api/reservations {\"name\":\"山田\",\"people\":4}\nPOST /api/reservations {\"name\":\"佐藤\",\"people\":2}\n",
+              "expected": "201 Created {\"name\":\"山田\",\"people\":4,\"left\":1}\n409 Conflict {\"message\":\"残りは1席です\"}"
             }
           ],
           "hiddenCases": [
             {
-              "label": "どちらも無く既定値を使う",
-              "stdin": "0\n0\nIto\ntrue\n",
-              "expected": "200 Hello, Ito"
+              "label": "ちょうど満席",
+              "stdin": "[application.properties]\ncafe.seats.total=6\n[要求]\nPOST /api/reservations {\"name\":\"山田\",\"people\":6}\nPOST /api/reservations {\"name\":\"佐藤\",\"people\":1}\n",
+              "expected": "201 Created {\"name\":\"山田\",\"people\":6,\"left\":0}\n409 Conflict {\"message\":\"残りは0席です\"}"
             },
             {
-              "label": "Serviceが使えないのが最優先",
-              "stdin": "1\nAPP_GREETING_PREFIX=Hi\n0\n   \nfalse\n",
-              "expected": "503 SERVICE_UNAVAILABLE"
-            },
-            {
-              "label": "空白だけの名前",
-              "stdin": "0\n1\napp.greeting.prefix=Hello\n   \ntrue\n",
-              "expected": "400 NAME_REQUIRED"
-            },
-            {
-              "label": "関係ない環境変数やキーは影響しない",
-              "stdin": "2\nPATH=/usr/bin\nAPP_GREETING_SUFFIX=!\n1\nserver.port=8080\nSuzuki\ntrue\n",
-              "expected": "200 Hello, Suzuki"
+              "label": "入力が正しくない予約は、席を減らさない",
+              "stdin": "[application.properties]\ncafe.seats.total=10\n[要求]\nPOST /api/reservations {\"name\":\"\",\"people\":2}\nPOST /api/reservations {\"name\":\"鈴木\",\"people\":7}\nPOST /api/reservations {\"name\":\"鈴木\",\"people\":0}\nPOST /api/reservations {\"name\":\"鈴木\",\"people\":3}\n",
+              "expected": "400 Bad Request（name: 空にできません）\n400 Bad Request（people: 大きすぎます）\n400 Bad Request（people: 小さすぎます）\n201 Created {\"name\":\"鈴木\",\"people\":3,\"left\":7}"
             }
           ],
           "hints": [
-            "①と②は、出力したら `return;` で終わります。名前の前後の空白は、ひな形で取ってあります。",
-            "③は `String prefix = env.get(\"APP_GREETING_PREFIX\");` から始め、`null` なら次の場所を探す、を2回書きます。"
+            "①は `@NotBlank String name, @Min(1) @Max(6) int people` です。",
+            "②は、`@RestController` と `@RequestMapping` を付けたクラスに、コンストラクタと `@PostMapping` のメソッドを書きます。引数には `@RequestBody` と `@Valid` の両方が要ります。",
+            "③は、`@RestControllerAdvice` を付けたクラスに、`@ExceptionHandler(FullException.class)` と `@ResponseStatus(HttpStatus.CONFLICT)` を付けたメソッドを書きます。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    /** 件数と、その数だけの「名前=値」を読む。 */\n    static Map<String, String> readPairs(Scanner sc) {\n        int count = Integer.parseInt(sc.nextLine().trim());\n        Map<String, String> map = new HashMap<>();\n        for (int i = 0; i < count; i++) {\n            String line = sc.nextLine();\n            int eq = line.indexOf('=');\n            map.put(line.substring(0, eq).trim(), line.substring(eq + 1).trim());\n        }\n        return map;\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, String> env = readPairs(sc);\n        Map<String, String> file = readPairs(sc);\n        String name = sc.nextLine().trim();\n        boolean available = Boolean.parseBoolean(sc.nextLine().trim());\n\n        if (!available) {\n            System.out.println(\"503 SERVICE_UNAVAILABLE\");\n            return;\n        }\n        if (name.isEmpty()) {\n            System.out.println(\"400 NAME_REQUIRED\");\n            return;\n        }\n\n        String prefix = env.get(\"APP_GREETING_PREFIX\");\n        if (prefix == null) {\n            prefix = file.get(\"app.greeting.prefix\");\n        }\n        if (prefix == null) {\n            prefix = \"Hello\";\n        }\n\n        System.out.println(\"200 \" + prefix + \", \" + name);\n    }\n}\n",
-          "kind": "drill",
-          "rubric": [
-            "implement"
+          "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.boot.context.properties.*;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\n\n@ConfigurationProperties(\"cafe.seats\")\nrecord SeatProperties(int total) { }\n\nrecord ReservationRequest(@NotBlank String name, @Min(1) @Max(6) int people) { }\n\nrecord Reservation(String name, int people, int left) { }\n\nrecord ErrorBody(String message) { }\n\nclass FullException extends RuntimeException {\n    FullException(int left) {\n        super(\"残りは\" + left + \"席です\");\n    }\n}\n\n/** 席の残りを持つ。残りより多ければ、FullExceptionを投げる。 */\n@Service\nclass ReservationService {\n    private int left;\n\n    ReservationService(SeatProperties properties) {\n        this.left = properties.total();\n    }\n\n    synchronized Reservation reserve(ReservationRequest request) {\n        if (request.people() > left) {\n            throw new FullException(left);\n        }\n        left -= request.people();\n        return new Reservation(request.name(), request.people(), left);\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/reservations\")\nclass ReservationController {\n    private final ReservationService service;\n\n    ReservationController(ReservationService service) {\n        this.service = service;\n    }\n\n    @PostMapping\n    @ResponseStatus(HttpStatus.CREATED)\n    Reservation reserve(@RequestBody @Valid ReservationRequest request) {\n        return service.reserve(request);\n    }\n}\n\n@RestControllerAdvice\nclass ErrorAdvice {\n    @ExceptionHandler(FullException.class)\n    @ResponseStatus(HttpStatus.CONFLICT)\n    ErrorBody full(FullException e) {\n        return new ErrorBody(e.getMessage());\n    }\n}\n\n@SpringBootApplication\n@ConfigurationPropertiesScan\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+          "objectiveIds": [
+            "ch60-o2"
           ]
         },
         {
-          "objectiveIds": [
-            "ch60-o5"
-          ],
-          "task": "【実践】公開の設定を読んで、その環境に出してはいけない管理用のURLを見つけます。設定の読み込みは、ひな形にあります。公開されている名前は `exposed` に、辞書順に入っています。\n\n1. `verdict` … 環境と名前から、次の表の判定を返す\n2. `main` … `env:DENY` の形で1行ずつ出力する。最後に、`DENY` が1つでもあれば `VIOLATION`、無ければ `OK` と出力する\n\n| 環境 | `health`・`info` | `metrics` | `loggers` | それ以外（`env` など） |\n|---|---|---|---|---|\n| `public` | `ALLOW` | `DENY` | `DENY` | `DENY` |\n| `internal` | `ALLOW` | `ALLOW` | `ADMIN_ONLY` | `DENY` |\n\n入力は、環境の名前、設定の行数、設定の行です。公開の設定が `*` のときは、5つ全部が公開されています。\n\n```\npublic\n1\nmanagement.endpoints.web.exposure.include=health,env\n```\n\nこの入力なら、出力はこうです。\n\n```\nenv:DENY\nhealth:ALLOW\nVIOLATION\n```",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    private static final String KEY = \"management.endpoints.web.exposure.include=\";\n\n    /** その環境で、その名前を公開してよいか。 */\n    static String verdict(String environment, String name) {\n        boolean internal = environment.equals(\"internal\");\n        // TODO ① 表のとおりに判定する\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    /** 設定の値を、公開される名前の一覧に変える。* なら全部。 */\n    static Set<String> exposedNames(String include) {\n        Set<String> names = new TreeSet<>();\n        if (include.equals(\"*\")) {\n            names.addAll(List.of(\"health\", \"info\", \"metrics\", \"loggers\", \"env\"));\n            return names;\n        }\n        for (String name : include.split(\",\")) {\n            if (!name.isBlank()) {\n                names.add(name.trim());\n            }\n        }\n        return names;\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String environment = sc.nextLine().trim();\n        int n = Integer.parseInt(sc.nextLine().trim());\n        String include = \"\";\n        for (int i = 0; i < n; i++) {\n            String line = sc.nextLine().trim();\n            if (line.startsWith(KEY)) {\n                include = line.substring(KEY.length()).trim();\n            }\n        }\n        Set<String> exposed = exposedNames(include);\n\n        // ② 1つずつ判定を出力し、最後に VIOLATION か OK を出力する\n    }\n}\n",
+          "kind": "applied",
+          "task": "【実践】商品のAPIに、問題が2つ見つかりました。\n\n- 原価 `cost` が、そのまま外に出ている\n- 無い商品を聞かれても `200` が返り、本文が空になっている\n\n次のように直します。\n\n1. 外に返す形の `MenuResponse` を作る。項目は `id`・`name`・`price` だけ\n2. `find` … 商品があれば `200` と `MenuResponse`、無ければ `404`（本文なし）を返す\n3. `list` … 全部の商品を、`MenuResponse` のリストで返す\n\n入力は、1行が1つの要求です。\n\n```\nGET /api/menu/1\nGET /api/menu/9\nGET /api/menu\n```\n\n出力は、こうなります。\n\n```\n200 OK {\"id\":1,\"name\":\"coffee\",\"price\":400}\n404 Not Found\n200 OK [{\"id\":1,\"name\":\"coffee\",\"price\":400},{\"id\":2,\"name\":\"tea\",\"price\":500}]\n```",
+          "starterCode": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.stereotype.Repository;\nimport org.springframework.web.bind.annotation.*;\nimport java.util.*;\n\n/** DBに保存する形。cost（原価）は、社外に出してはいけない。 */\nrecord MenuEntity(long id, String name, int price, int cost) { }\n\n@Repository\nclass MenuRepository {\n    private final Map<Long, MenuEntity> rows = new TreeMap<>(Map.of(\n            1L, new MenuEntity(1, \"coffee\", 400, 90),\n            2L, new MenuEntity(2, \"tea\", 500, 120)));\n\n    Optional<MenuEntity> findById(long id) {\n        return Optional.ofNullable(rows.get(id));\n    }\n\n    List<MenuEntity> findAll() {\n        return List.copyOf(rows.values());\n    }\n}\n\n// ① 外に返す形 MenuResponse を、record で書く\n\n@RestController\n@RequestMapping(\"/api/menu\")\nclass MenuController {\n    private final MenuRepository repository;\n\n    MenuController(MenuRepository repository) {\n        this.repository = repository;\n    }\n\n    // ② 直す\n    @GetMapping(\"/{id}\")\n    MenuEntity find(@PathVariable long id) {\n        return repository.findById(id).orElse(null);\n    }\n\n    // ③ 直す\n    @GetMapping\n    List<MenuEntity> list() {\n        return repository.findAll();\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
           "visibleCases": [
             {
-              "label": "publicでenvを公開している",
-              "stdin": "public\n2\nmanagement.endpoints.web.exposure.include=health,info,env\nmanagement.endpoint.health.show-details=never\n",
-              "expected": "env:DENY\nhealth:ALLOW\ninfo:ALLOW\nVIOLATION"
-            },
-            {
-              "label": "internalでmetricsまで公開",
-              "stdin": "internal\n1\nmanagement.endpoints.web.exposure.include=health,metrics\n",
-              "expected": "health:ALLOW\nmetrics:ALLOW\nOK"
+              "label": "ある商品、無い商品、一覧",
+              "stdin": "GET /api/menu/1\nGET /api/menu/9\nGET /api/menu\n",
+              "expected": "200 OK {\"id\":1,\"name\":\"coffee\",\"price\":400}\n404 Not Found\n200 OK [{\"id\":1,\"name\":\"coffee\",\"price\":400},{\"id\":2,\"name\":\"tea\",\"price\":500}]"
             }
           ],
           "hiddenCases": [
             {
-              "label": "*が5つへ展開される",
-              "stdin": "internal\n1\nmanagement.endpoints.web.exposure.include=*\n",
-              "expected": "env:DENY\nhealth:ALLOW\ninfo:ALLOW\nloggers:ADMIN_ONLY\nmetrics:ALLOW\nVIOLATION"
-            },
-            {
-              "label": "publicではmetricsもloggersもDENY",
-              "stdin": "public\n1\nmanagement.endpoints.web.exposure.include=metrics,loggers\n",
-              "expected": "loggers:DENY\nmetrics:DENY\nVIOLATION"
-            },
-            {
-              "label": "ADMIN_ONLYは違反にしない",
-              "stdin": "internal\n1\nmanagement.endpoints.web.exposure.include=loggers\n",
-              "expected": "loggers:ADMIN_ONLY\nOK"
-            },
-            {
-              "label": "includeの行が無い",
-              "stdin": "public\n1\nmanagement.endpoint.health.show-details=never\n",
-              "expected": "OK"
+              "label": "ほかの番号",
+              "stdin": "GET /api/menu/2\nGET /api/menu/0\n",
+              "expected": "200 OK {\"id\":2,\"name\":\"tea\",\"price\":500}\n404 Not Found"
             }
           ],
           "hints": [
-            "①は `switch (name)` で分けます。`metrics` は `internal ? \"ALLOW\" : \"DENY\"` のように、環境で変わります。",
-            "②は `boolean violation = false;` から始め、`DENY` が出たら `true` にします。`ADMIN_ONLY` は違反ではありません。"
+            "①は `record MenuResponse(long id, String name, int price)` です。`MenuEntity` から作る `static` メソッドを用意すると、②と③で使い回せます。",
+            "②の戻り値は `ResponseEntity<MenuResponse>` にします。ある場合は `ResponseEntity.ok(…)`、無い場合は `ResponseEntity.notFound().build()` です。",
+            "③は `repository.findAll().stream().map(MenuResponse::from).toList()` のように、1件ずつ直します。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    private static final String KEY = \"management.endpoints.web.exposure.include=\";\n\n    /** その環境で、その名前を公開してよいか。 */\n    static String verdict(String environment, String name) {\n        boolean internal = environment.equals(\"internal\");\n        return switch (name) {\n            case \"health\", \"info\" -> \"ALLOW\";\n            case \"metrics\" -> internal ? \"ALLOW\" : \"DENY\";\n            case \"loggers\" -> internal ? \"ADMIN_ONLY\" : \"DENY\";\n            default -> \"DENY\";\n        };\n    }\n\n    /** 設定の値を、公開される名前の一覧に変える。* なら全部。 */\n    static Set<String> exposedNames(String include) {\n        Set<String> names = new TreeSet<>();\n        if (include.equals(\"*\")) {\n            names.addAll(List.of(\"health\", \"info\", \"metrics\", \"loggers\", \"env\"));\n            return names;\n        }\n        for (String name : include.split(\",\")) {\n            if (!name.isBlank()) {\n                names.add(name.trim());\n            }\n        }\n        return names;\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String environment = sc.nextLine().trim();\n        int n = Integer.parseInt(sc.nextLine().trim());\n        String include = \"\";\n        for (int i = 0; i < n; i++) {\n            String line = sc.nextLine().trim();\n            if (line.startsWith(KEY)) {\n                include = line.substring(KEY.length()).trim();\n            }\n        }\n        Set<String> exposed = exposedNames(include);\n\n        boolean violation = false;\n        for (String name : exposed) {\n            String result = verdict(environment, name);\n            System.out.println(name + \":\" + result);\n            if (result.equals(\"DENY\")) {\n                violation = true;\n            }\n        }\n        System.out.println(violation ? \"VIOLATION\" : \"OK\");\n    }\n}\n",
-          "kind": "applied",
-          "rubric": [
-            "implement",
-            "decide"
+          "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.stereotype.Repository;\nimport org.springframework.web.bind.annotation.*;\nimport java.util.*;\n\n/** DBに保存する形。cost（原価）は、社外に出してはいけない。 */\nrecord MenuEntity(long id, String name, int price, int cost) { }\n\n@Repository\nclass MenuRepository {\n    private final Map<Long, MenuEntity> rows = new TreeMap<>(Map.of(\n            1L, new MenuEntity(1, \"coffee\", 400, 90),\n            2L, new MenuEntity(2, \"tea\", 500, 120)));\n\n    Optional<MenuEntity> findById(long id) {\n        return Optional.ofNullable(rows.get(id));\n    }\n\n    List<MenuEntity> findAll() {\n        return List.copyOf(rows.values());\n    }\n}\n\nrecord MenuResponse(long id, String name, int price) {\n    static MenuResponse from(MenuEntity entity) {\n        return new MenuResponse(entity.id(), entity.name(), entity.price());\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/menu\")\nclass MenuController {\n    private final MenuRepository repository;\n\n    MenuController(MenuRepository repository) {\n        this.repository = repository;\n    }\n\n    @GetMapping(\"/{id}\")\n    ResponseEntity<MenuResponse> find(@PathVariable long id) {\n        Optional<MenuEntity> found = repository.findById(id);\n        if (found.isEmpty()) {\n            return ResponseEntity.notFound().build();\n        }\n        return ResponseEntity.ok(MenuResponse.from(found.get()));\n    }\n\n    @GetMapping\n    List<MenuResponse> list() {\n        return repository.findAll().stream().map(MenuResponse::from).toList();\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+          "objectiveIds": [
+            "ch60-o2"
           ]
         }
       ],
@@ -723,5 +863,10 @@
         ]
       }
     }
+  ],
+  "libs": [
+    "jakarta-validation",
+    "mini-app",
+    "mini-spring"
   ]
 }
