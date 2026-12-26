@@ -6381,7 +6381,7 @@
   function sendSave(key) {
     var payload = pendingSaves[key].payload;
     delete pendingSaves[key];
-    api('save', payload)
+    return api('save', payload)
       .then(function (res) {
         saveProblem = '';
         state.progress.saveFailed = res.saveFailed;
@@ -6396,6 +6396,18 @@
         // 待っているあいだに新しい入力があれば、そちらが送られるので積み直さない
         if (!rejected && !pendingSaves[key]) { queueSave(payload, SAVE_RETRY_MS); }
       });
+  }
+
+  /**
+   * 待っている下書きを今すぐ送り、完了を待つ。エクスポート直前に呼んで取りこぼしを防ぐ。
+   */
+  function flushPendingSavesNow() {
+    var keys = Object.keys(pendingSaves);
+    if (!keys.length) { return Promise.resolve(); }
+    return Promise.all(keys.map(function (key) {
+      clearTimeout(pendingSaves[key].timer);
+      return sendSave(key);
+    }));
   }
 
   /**
@@ -8395,7 +8407,13 @@
       + '      <div class="settings-fold-body">'
       + '        <div class="settings-rows" id="settingsStore">' + settingsStoreHtml() + '</div>'
       + '        <p class="settings-note">★・書いたコード・復習の記録・カフェの資産は、'
-      + 'この端末の progress.json だけに入っています。どこにも送信されません。</p>'
+      + 'この端末の progress.json だけに入っています。どこにも送信されません。'
+      + '別の端末へ移すときはエクスポートしたJSONファイルをインポートします。</p>'
+      + '        <div class="settings-data-actions">'
+      + '          <button class="ghost-btn settings-data-btn" id="exportProgressBtn" type="button">エクスポート</button>'
+      + '          <button class="ghost-btn settings-data-btn" id="importProgressBtn" type="button">インポート</button>'
+      + '        </div>'
+      + '        <input type="file" id="importProgressInput" accept=".json,application/json" hidden>'
       + '        <button class="ghost-btn settings-reset" id="resetBtn" type="button">進捗をリセット</button>'
       + '      </div>'
       + '    </details>'
@@ -8479,8 +8497,27 @@
         window.JQTheme.setCodeSize(sizeOpt.dataset.codeSize);
         return;
       }
+      var exp = e.target.closest ? e.target.closest('#exportProgressBtn') : null;
+      if (exp) { exportProgress(); return; }
+      var imp = e.target.closest ? e.target.closest('#importProgressBtn') : null;
+      if (imp) {
+        var input = pop.querySelector('#importProgressInput');
+        if (input) {
+          input.value = '';
+          input.click();
+        }
+        return;
+      }
       var reset = e.target.closest ? e.target.closest('#resetBtn') : null;
       if (reset) { resetProgress(); }
+    });
+
+    pop.addEventListener('change', function (e) {
+      if (e.target && e.target.id === 'importProgressInput') {
+        var file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (file) { importProgressFile(file); }
+      }
     });
 
     // 外側クリックと Esc で閉じる。中を触っても閉じないよう、箱の中は除く。
@@ -8537,6 +8574,126 @@
   setupSettings();
   setupCoinLog();
 
+  var progressTransferBusy = false;
+  var MAX_IMPORT_FILE_BYTES = 16 * 1024 * 1024;
+
+  function applyReplacedProgressState(data, message) {
+    // 設定パネルの中から呼ばれるので、先に閉じる。開いたままだと、下で描き直した
+    // 学習ホームの上にパネルだけが残る（もう用のない状態で画面を覆ってしまう）。
+    closeSettings();
+    setState(data);
+    sideExpanded = {};
+    sideQuery = '';
+    sideHitIndex = -1;
+    reviewSession = null;
+    reviewJustFinished = false;
+    reviewRun = null;
+    clearReviewRun();   // 出題の元（クリア済み）が変わるので、途中のセットは成り立たない
+    try { localStorage.removeItem('jq-last-lesson'); } catch (e) { /* 同上 */ }
+    clearCoinLog();
+    goHome();
+    syncCafePassiveMode();
+    toast(message);
+  }
+
+  function exportFilename(res) {
+    var cd = res.headers && res.headers.get ? res.headers.get('Content-Disposition') : '';
+    var m = cd && /filename="([^"]+)"/.exec(cd);
+    if (m && m[1]) { return m[1]; }
+    var d = new Date();
+    var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+    return 'java-cafe-progress-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
+  }
+
+  function exportProgress() {
+    if (progressTransferBusy) { return; }
+    progressTransferBusy = true;
+    flushPendingSavesNow()
+      .then(function () {
+        return fetch('/api/progress/export', { method: 'GET' });
+      })
+      .then(function (res) {
+        return res.text().then(function (body) {
+          if (!res.ok) {
+            var err = null;
+            try { err = body ? JSON.parse(body) : null; } catch (e) { err = null; }
+            throw new Error((err && err.error) || ('エクスポートに失敗しました (' + res.status + ')'));
+          }
+          var blob = new Blob([body], { type: 'application/json;charset=utf-8' });
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = exportFilename(res);
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          toast('進捗をエクスポートしました');
+        });
+      })
+      .catch(toastError)
+      .then(function () { progressTransferBusy = false; });
+  }
+
+  function importProgressFile(file) {
+    if (progressTransferBusy) { return; }
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      toastError(new Error('ファイルが大きすぎます（上限 16MB）。'));
+      return;
+    }
+    progressTransferBusy = true;
+    file.text()
+      .then(function (text) {
+        var parsed;
+        try {
+          parsed = JSON.parse(text);
+        } catch (e) {
+          throw new Error('JSONファイルとして読めませんでした。progress.json を選んでください。');
+        }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('Java Café の進捗ファイルではないようです。');
+        }
+        var starCount = parsed.cleared && typeof parsed.cleared === 'object' && !Array.isArray(parsed.cleared)
+          ? Object.keys(parsed.cleared).length : null;
+        var summary = starCount !== null ? '（★ ' + starCount + ' 個）' : '';
+        if (!window.confirm(
+            '「' + file.name + '」' + summary + ' で現在の進捗を置き換えます。\n\n'
+            + '直前の状態は progress.json.before-import に控えを取ります。'
+            + '戻したいときは、アプリを終了してから progress.json へ戻してください'
+            + '（動かしたまま戻すと、終了時に上書きされます）。\n\n'
+            + 'インポートしますか？')) {
+          return null;
+        }
+        // 待っている下書きが、インポートしたあとに書き戻されないようにする
+        Object.keys(pendingSaves).forEach(function (key) { clearTimeout(pendingSaves[key].timer); });
+        pendingSaves = {};
+        return fetch('/api/progress/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: text
+        }).then(function (res) {
+          return res.text().then(function (body) {
+            var data = null;
+            try { data = body ? JSON.parse(body) : null; } catch (e) { data = null; }
+            if (!res.ok) {
+              throw new Error((data && data.error)
+                || ('インポートに失敗しました (' + res.status + ')'));
+            }
+            if (data === null) {
+              throw new Error('サーバの応答を読めませんでした (' + res.status + ')');
+            }
+            return data;
+          });
+        });
+      })
+      .then(function (data) {
+        if (!data) { return; }
+        applyReplacedProgressState(data, '進捗をインポートしました');
+      })
+      .catch(toastError)
+      .then(function () { progressTransferBusy = false; });
+  }
+
   function resetProgress() {
     // 控えを取ることまで伝える。押し間違いが取り返せると分かっていないと、
     // 「消えた」と思われたまま終わってしまう（控えは ProgressStore.resetAll が取る）。
@@ -8550,21 +8707,7 @@
     pendingSaves = {};
     api('reset', {})
       .then(function (data) {
-        // 設定パネルの中から呼ばれるので、先に閉じる。開いたままだと、下で描き直した
-        // 学習ホームの上にパネルだけが残る（もう用のない状態で画面を覆ってしまう）。
-        closeSettings();
-        setState(data);
-        sideExpanded = {};
-        sideQuery = '';
-        sideHitIndex = -1;
-        reviewSession = null;
-        reviewJustFinished = false;
-        reviewRun = null;
-        clearReviewRun();   // 出題の元（クリア済み）が無くなるので、途中のセットも成り立たない
-        try { localStorage.removeItem('jq-last-lesson'); } catch (e) { /* 同上 */ }
-        clearCoinLog();
-        goHome();
-        toast('進捗をリセットしました');
+        applyReplacedProgressState(data, '進捗をリセットしました');
       })
       .catch(toastError);
   }

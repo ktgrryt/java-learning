@@ -57,13 +57,16 @@ public final class ProgressLoadCheck {
             reorderedTasksKeepTheirOwnProgress(dir);
             shuffledChoicesKeepPointingAtTheSameAnswer(dir);
             rewrittenQuizzesForgetTheOldAnswer(dir);
+            exportAndImportRoundTripAndBackup(dir);
+            invalidImportLeavesStateUntouched(dir);
             System.out.println();
             System.out.println("PROGRESS LOAD OK: 読めないファイルの退避（控えを上書きしない）・"
                     + "形の違う1件で全体を捨てないこと・リセット前の控え・"
                     + "差し替える前に中身をディスクへ載せること・"
                     + "並べ替えた課題の進捗を同じ課題へ移すこと・"
                     + "選択肢を並べ替えたクイズの回答の読み替え（1度だけ）・"
-                    + "問いを差し替えたクイズの記録の破棄（1度だけ）を確認しました");
+                    + "問いを差し替えたクイズの記録の破棄（1度だけ）・"
+                    + "エクスポートとインポート（控えの保全・不正データの拒否）を確認しました");
         } finally {
             deleteTree(dir);
         }
@@ -376,6 +379,81 @@ public final class ProgressLoadCheck {
         ok("教えたレッスンへ移したクイズは、回答を持って移る", Integer.valueOf(1).equals(forward.quizChoice("29-4", 4)));
         ok("残ったクイズは詰めた番号で読める", Integer.valueOf(0).equals(forward.quizChoice("29-5", 0)));
         ok("移したあとの古い番号には何も残らない", forward.quizChoice("29-5", 1) == null);
+    }
+
+    /** エクスポートとインポートで記録を移せ、直前の状態は .before-import に残る。 */
+    private static void exportAndImportRoundTripAndBackup(Path dir) throws Exception {
+        Path srcFile = dir.resolve("export-src.json");
+        write(srcFile, SOUND);
+        ProgressStore src = new ProgressStore(srcFile);
+        // まだディスクへ載る前の下書きも、そのままエクスポートに含まれる
+        src.saveCode("4-1#1", "// 未フラッシュの下書き");
+        String exported = src.exportJson();
+        ok("エクスポートに未フラッシュの下書きも含まれる", exported.contains("未フラッシュの下書き"));
+
+        Path dstFile = dir.resolve("import-dst.json");
+        ProgressStore dst = new ProgressStore(dstFile);
+        dst.markCleared("1-1#1");
+        dst.saveCode("1-1#1", "// 元の端末のコード");
+        dst.flushNow();
+
+        String backup1 = dst.importJson(exported);
+        ok("1回目のインポートで控えを取れる", "import-dst.json.before-import".equals(backup1));
+        ok("控えにインポート前の記録が残る",
+                read(dir.resolve(backup1)).contains("元の端末のコード"));
+        ok("インポートした★と下書きが反映される",
+                dst.clearedIds().contains("2-3#1")
+                        && "// 未フラッシュの下書き".equals(dst.savedCode("4-1#1")));
+        ok("インポート直後にディスクへ書き出される",
+                read(dstFile).contains("未フラッシュの下書き"));
+
+        // 2回目のインポート（古い版の進捗）では、1回目の控えを潰さず .2 へ逃がし、読み替えも効く
+        String backup2 = dst.importJson("{\"onboardingCompleted\":true,"
+                + "\"quizChoices\":{\"50-4#5\":1,\"50-4#4\":2}}");
+        ok("2回目のインポートの控えは .before-import.2 になる",
+                "import-dst.json.before-import.2".equals(backup2));
+        ok("1回目の控えは上書きされない",
+                read(dir.resolve(backup1)).contains("元の端末のコード"));
+        ok("古い版の進捗をインポートしても読み替え・破棄が効く",
+                dst.quizChoice("50-4", 5) == null
+                        && Integer.valueOf(2).equals(dst.quizChoice("50-4", 4)));
+
+        // 再起動してもインポート後の内容がそのまま読める
+        ProgressStore reopened = new ProgressStore(dstFile);
+        ok("再読み込みしてもインポート後の状態が保たれる",
+                Integer.valueOf(2).equals(reopened.quizChoice("50-4", 4)));
+    }
+
+    /** 不正なJSONや無関係なファイルをインポートしようとしても、元の進捗を壊さない。 */
+    private static void invalidImportLeavesStateUntouched(Path dir) throws Exception {
+        Path file = dir.resolve("import-invalid.json");
+        write(file, SOUND);
+        ProgressStore store = new ProgressStore(file);
+        String beforeDisk = read(file);
+
+        String[] badInputs = {
+            "",
+            "   ",
+            "{壊れたJSON",
+            "[1, 2, 3]",
+            "{\"name\":\"unrelated-package\"}",
+            "{\"cleared\":[]}",
+            "{\"onboardingCompleted\":\"yes\"}"
+        };
+        for (String bad : badInputs) {
+            boolean rejected = false;
+            try {
+                store.importJson(bad);
+            } catch (IllegalArgumentException e) {
+                rejected = true;
+            }
+            ok("不正なインポートを断る: " + bad, rejected);
+        }
+        ok("断ったあともメモリ上の★はそのまま",
+                store.clearedIds().contains("1-1#1") && store.clearedIds().contains("2-3#1"));
+        ok("断ったあともディスクのファイルは変わらない", beforeDisk.equals(read(file)));
+        ok("失敗時に不要な控えファイルを作らない",
+                !Files.exists(dir.resolve("import-invalid.json.before-import")));
     }
 
     private static long cash(ProgressStore store) {

@@ -64,6 +64,8 @@ import java.util.function.Supplier;
  *   <li>{@code POST /api/cafe/items/seen} … 解放済みアイテムの通知を既読にする</li>
  *   <li>{@code POST /api/cafe/expand} … カフェの店舗網を拡大</li>
  *   <li>{@code POST /api/cafe/investment/purchase} … 終盤の任意改装へ投資</li>
+ *   <li>{@code GET  /api/progress/export} … 現在の進捗JSONを書き出す（ダウンロード用）</li>
+ *   <li>{@code POST /api/progress/import} … 進捗JSONを取り込んで現在の進捗を置き換える</li>
  *   <li>{@code POST /api/reset}    … 進捗を全消去</li>
  * </ul>
  *
@@ -82,6 +84,14 @@ public final class ApiHandler implements HttpHandler {
      * 以前は「教材としては許しているのに、手前で大きすぎるとして断る」大きさの帯があった。</p>
      */
     private static final int MAX_BODY_BYTES = 4 * ProjectRunner.TOTAL_LIMIT_CHARS;
+
+    /**
+     * 進捗インポート（{@code POST /api/progress/import}）の上限。
+     *
+     * <p>全問ぶんの下書きが入った progress.json は通常の1問提出（{@link #MAX_BODY_BYTES}）より
+     * 大きくなりうるため、別の上限で受ける。</p>
+     */
+    private static final int MAX_IMPORT_BYTES = 16 * 1024 * 1024;
 
     /**
      * 同時に走らせるコード実行の数。
@@ -155,8 +165,32 @@ public final class ApiHandler implements HttpHandler {
                 sendJson(exchange, 200, state());
                 return;
             }
+            if ("GET".equals(method) && path.equals("/api/progress/export")) {
+                byte[] data = progress.exportJson().getBytes(StandardCharsets.UTF_8);
+                String filename = "java-cafe-progress-" + java.time.LocalDate.now() + ".json";
+                exchange.getResponseHeaders().add("Cache-Control", "no-store");
+                exchange.getResponseHeaders().add("Content-Disposition",
+                        "attachment; filename=\"" + filename + "\"");
+                StaticHandler.send(exchange, 200, "application/json; charset=utf-8", data);
+                return;
+            }
             if (!"POST".equals(method)) {
                 sendError(exchange, 405, "このURLは " + method + " を受け付けません: " + path);
+                return;
+            }
+            if (path.equals("/api/progress/import")) {
+                String raw = readRawBody(exchange, MAX_IMPORT_BYTES);
+                String backup;
+                try {
+                    backup = progress.importJson(raw);
+                } catch (IllegalArgumentException e) {
+                    throw new BadRequest(e.getMessage());
+                }
+                Map<String, Object> result = state();
+                if (backup != null) {
+                    result.put("importBackup", backup);
+                }
+                sendJson(exchange, 200, result);
                 return;
             }
 
@@ -224,7 +258,7 @@ public final class ApiHandler implements HttpHandler {
     }
 
     /** カリキュラム全体と進捗をまとめて返す。画面はこれ1本で描ける。 */
-    private Object state() {
+    private Map<String, Object> state() {
         Curriculum c = curriculum.get();
         Set<String> cleared = progress.clearedIds();
         progress.ensureCafeCompletionCatchUp(
@@ -1293,15 +1327,19 @@ public final class ApiHandler implements HttpHandler {
         return list;
     }
 
-    private static Map<String, Object> readJsonBody(HttpExchange exchange) throws IOException {
+    private static String readRawBody(HttpExchange exchange, int maxBytes) throws IOException {
         byte[] raw;
         try (InputStream is = exchange.getRequestBody()) {
-            raw = is.readNBytes(MAX_BODY_BYTES + 1);
+            raw = is.readNBytes(maxBytes + 1);
         }
-        if (raw.length > MAX_BODY_BYTES) {
+        if (raw.length > maxBytes) {
             throw new BadRequest("リクエストが大きすぎます");
         }
-        String text = new String(raw, StandardCharsets.UTF_8);
+        return new String(raw, StandardCharsets.UTF_8);
+    }
+
+    private static Map<String, Object> readJsonBody(HttpExchange exchange) throws IOException {
+        String text = readRawBody(exchange, MAX_BODY_BYTES);
         if (text.isBlank()) {
             return Map.of();
         }
