@@ -334,8 +334,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "更新の途中で失敗しても、`rollback` すれば元に戻ることを確かめます。残高に足す `add` は、ひな形にあります。\n\n1. ID `1` の残高に `-100`、ID `2` の残高に `100` を足す\n2. そのあと、わざと `IllegalStateException` を投げる\n3. `catch` で `rollback` する\n\n入力はありません。残高が最初の値に戻っていれば、出力はこうです。\n\n```\nrollback成功: 1000,500\n```",
-          "starterCode": "import java.sql.*;\n\npublic class JdbcRollback {\n    static int get(Connection c, int id) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"SELECT id, name, balance FROM users WHERE id = ?\")) {\n            p.setInt(1, id);\n            try (ResultSet r = p.executeQuery()) {\n                r.next();\n                return r.getInt(\"balance\");\n            }\n        }\n    }\n\n    static void add(Connection c, int id, int value) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"UPDATE users SET balance = balance + ? WHERE id = ?\")) {\n            p.setInt(1, value);\n            p.setInt(2, id);\n            p.executeUpdate();\n        }\n    }\n\n    public static void main(String[] a) throws Exception {\n        try (Connection c = MiniJdbc.open()) {\n            c.setAutoCommit(false);\n            try {\n                // ① 2つの残高を変えて、② 例外を投げる\n            } catch (Exception e) {\n                // ③ 取り消す\n            }\n            System.out.println(\"rollback成功: \" + get(c, 1) + \",\" + get(c, 2));\n        }\n    }\n}\n",
+          "task": "更新の途中で失敗しても、`rollback` すれば元に戻ることを確かめます。残高に足す `add` は、ひな形にあります。\n\n1. SQLを1つ実行するたびに確定するのを、やめさせる\n2. ID `1` の残高に `-100`、ID `2` の残高に `100` を足す\n3. そのあと、わざと `IllegalStateException` を投げる\n4. `catch` で `rollback` する\n\n入力はありません。残高が最初の値に戻っていれば、出力はこうです。\n\n```\nrollback成功: 1000,500\n```",
+          "starterCode": "import java.sql.*;\n\npublic class JdbcRollback {\n    static int get(Connection c, int id) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"SELECT id, name, balance FROM users WHERE id = ?\")) {\n            p.setInt(1, id);\n            try (ResultSet r = p.executeQuery()) {\n                r.next();\n                return r.getInt(\"balance\");\n            }\n        }\n    }\n\n    static void add(Connection c, int id, int value) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"UPDATE users SET balance = balance + ? WHERE id = ?\")) {\n            p.setInt(1, value);\n            p.setInt(2, id);\n            p.executeUpdate();\n        }\n    }\n\n    public static void main(String[] a) throws Exception {\n        try (Connection c = MiniJdbc.open()) {\n            // ① 自動で確定するのをやめる\n\n            try {\n                // ② 2つの残高を変えて、③ 例外を投げる\n            } catch (Exception e) {\n                // ④ 取り消す\n            }\n            System.out.println(\"rollback成功: \" + get(c, 1) + \",\" + get(c, 2));\n        }\n    }\n}\n",
           "visibleCases": [
             {
               "label": "全更新取消",
@@ -345,9 +345,9 @@
           ],
           "hiddenCases": [],
           "hints": [
-            "`add(c,1,-100); add(c,2,100);`。",
-            "次に `throw new IllegalStateException()`。",
-            "catch内で `c.rollback()`。"
+            "①は `c.setAutoCommit(false);` です。続けて `add(c, 1, -100);` と `add(c, 2, 100);` を書きます。",
+            "次に `throw new IllegalStateException();` です。",
+            "`catch` の中で `c.rollback();` を呼びます。①を忘れると、1つずつ確定してしまうので取り消せません。"
           ],
           "sourceChecks": [
             {
@@ -359,6 +359,11 @@
               "pattern": "\\badd\\s*\\(\\s*c\\s*,",
               "minimum": 2,
               "message": "rollbackされることを確かめる問題です。先に `add(c,1,-100)` と `add(c,2,100)` で2回更新してください。"
+            },
+            {
+              "pattern": "\\bsetAutoCommit\\s*\\(\\s*false\\s*\\)",
+              "minimum": 1,
+              "message": "まとめて取り消せるように、`setAutoCommit(false)` で自動コミットを切ってください。"
             }
           ],
           "solution": "import java.sql.*;\n\npublic class JdbcRollback {\n    static int get(Connection c, int id) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"SELECT id, name, balance FROM users WHERE id = ?\")) {\n            p.setInt(1, id);\n            try (ResultSet r = p.executeQuery()) {\n                r.next();\n                return r.getInt(\"balance\");\n            }\n        }\n    }\n\n    static void add(Connection c, int id, int value) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"UPDATE users SET balance = balance + ? WHERE id = ?\")) {\n            p.setInt(1, value);\n            p.setInt(2, id);\n            p.executeUpdate();\n        }\n    }\n\n    public static void main(String[] a) throws Exception {\n        try (Connection c = MiniJdbc.open()) {\n            c.setAutoCommit(false);\n            try {\n                add(c, 1, -100);\n                add(c, 2, 100);\n                throw new IllegalStateException();\n            } catch (Exception e) {\n                c.rollback();\n            }\n            System.out.println(\"rollback成功: \" + get(c, 1) + \",\" + get(c, 2));\n        }\n    }\n}\n"
@@ -533,8 +538,8 @@
             "ch24-o3"
           ],
           "kind": "applied",
-          "task": "【実践】2つの口座の間で送金します。残高を読む `balance` と、足し引きする `add` は、ひな形にあります。`main` に書いてください。\n\n1. 次のどれかなら、`rollback` して `failed` と出力し、終わる\n   - どちらかの口座が無い（`balance` が `null`）\n   - `amount` が `0` 以下\n   - `from` の残高が足りない\n   - `from` と `to` が同じ\n2. `from` から引き、`to` に足して、`commit` する\n3. `from=残高 to=残高` の形で、送金したあとの残高を出力する\n\n入力は、`from`、`to`、`amount` の3つの整数です。`1 2 300` なら、出力はこうです。\n\n```\nfrom=700 to=800\n```",
-          "starterCode": "import java.sql.*;\nimport java.util.*;\n\npublic class Main {\n    static Integer balance(Connection c, int id) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"SELECT id, name, balance FROM users WHERE id = ?\")) {\n            p.setInt(1, id);\n            try (ResultSet r = p.executeQuery()) {\n                return r.next() ? r.getInt(\"balance\") : null;\n            }\n        }\n    }\n\n    static void add(Connection c, int id, int amount) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"UPDATE users SET balance = balance + ? WHERE id = ?\")) {\n            p.setInt(1, amount);\n            p.setInt(2, id);\n            p.executeUpdate();\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int from = sc.nextInt(), to = sc.nextInt(), amount = sc.nextInt();\n        try (Connection c = MiniJdbc.open()) {\n            c.setAutoCommit(false);\n            // ① 送れない条件を調べる\n\n            // ② 引いて、足して、確定する\n\n            // ③ 残高を出力する\n        }\n    }\n}\n",
+          "task": "【実践】2つの口座の間で送金します。残高を読む `balance` と、足し引きする `add` は、ひな形にあります。`main` に書いてください。\n\n1. SQLを1つ実行するたびに確定するのを、やめさせる\n2. 次のどれかなら、`rollback` して `failed` と出力し、終わる\n   - どちらかの口座が無い（`balance` が `null`）\n   - `amount` が `0` 以下\n   - `from` の残高が足りない\n   - `from` と `to` が同じ\n3. `from` から引き、`to` に足して、`commit` する\n4. `from=残高 to=残高` の形で、送金したあとの残高を出力する\n\n入力は、`from`、`to`、`amount` の3つの整数です。`1 2 300` なら、出力はこうです。\n\n```\nfrom=700 to=800\n```",
+          "starterCode": "import java.sql.*;\nimport java.util.*;\n\npublic class Main {\n    static Integer balance(Connection c, int id) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"SELECT id, name, balance FROM users WHERE id = ?\")) {\n            p.setInt(1, id);\n            try (ResultSet r = p.executeQuery()) {\n                return r.next() ? r.getInt(\"balance\") : null;\n            }\n        }\n    }\n\n    static void add(Connection c, int id, int amount) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"UPDATE users SET balance = balance + ? WHERE id = ?\")) {\n            p.setInt(1, amount);\n            p.setInt(2, id);\n            p.executeUpdate();\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int from = sc.nextInt(), to = sc.nextInt(), amount = sc.nextInt();\n        try (Connection c = MiniJdbc.open()) {\n            // ① 自動で確定するのをやめる\n\n            // ② 送れない条件を調べる\n\n            // ③ 引いて、足して、確定する\n\n            // ④ 残高を出力する\n        }\n    }\n}\n",
           "visibleCases": [
             {
               "label": "送金成功",
@@ -570,7 +575,7 @@
             }
           ],
           "hints": [
-            "`Integer a = balance(c, from);` のように2つの残高を先に読み、失敗の条件を `||` でつなぎます。`null` の確認は、大きさを比べるより前に書きます。",
+            "①は `c.setAutoCommit(false);` です。次に、`Integer a = balance(c, from);` のように2つの残高を先に読み、失敗の条件を `||` でつなぎます。`null` の確認は、大きさを比べるより前に書きます。",
             "失敗なら `c.rollback();`、出力、`return;` です。成功なら `add(c, from, -amount);` と `add(c, to, amount);` のあとに `c.commit();` です。"
           ],
           "solution": "import java.sql.*;\nimport java.util.*;\n\npublic class Main {\n    static Integer balance(Connection c, int id) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"SELECT id, name, balance FROM users WHERE id = ?\")) {\n            p.setInt(1, id);\n            try (ResultSet r = p.executeQuery()) {\n                return r.next() ? r.getInt(\"balance\") : null;\n            }\n        }\n    }\n\n    static void add(Connection c, int id, int amount) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"UPDATE users SET balance = balance + ? WHERE id = ?\")) {\n            p.setInt(1, amount);\n            p.setInt(2, id);\n            p.executeUpdate();\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int from = sc.nextInt(), to = sc.nextInt(), amount = sc.nextInt();\n        try (Connection c = MiniJdbc.open()) {\n            c.setAutoCommit(false);\n            Integer a = balance(c, from);\n            Integer b = balance(c, to);\n\n            if (from == to || a == null || b == null || amount <= 0 || a < amount) {\n                c.rollback();\n                System.out.println(\"failed\");\n                return;\n            }\n            add(c, from, -amount);\n            add(c, to, amount);\n            c.commit();\n            System.out.println(\"from=\" + (a - amount) + \" to=\" + (b + amount));\n        }\n    }\n}\n",
@@ -584,6 +589,11 @@
               "pattern": "\\.commit\\s*\\(",
               "minimum": 1,
               "message": "成功したときだけ `commit()` してください。"
+            },
+            {
+              "pattern": "\\bsetAutoCommit\\s*\\(\\s*false\\s*\\)",
+              "minimum": 1,
+              "message": "2つの更新をまとめて成否を決めるので、`setAutoCommit(false)` で自動コミットを切ってください。"
             }
           ]
         },

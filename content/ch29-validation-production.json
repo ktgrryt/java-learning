@@ -247,8 +247,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "注文できるかを調べる `order` を書きます。在庫は時間とともに変わるので、注釈ではなくServiceで調べます。\n\n1. `count` が `0` 以下なら `数量不正` を返す\n2. 在庫 `stock` が足りなければ `在庫不足` を返す\n3. どちらでもなければ、注文したあとの在庫を `残り=2` の形で返す\n\n入力は、在庫と注文の数です（どちらも整数。`0` 以下の注文も来ます）。`5 3` なら `残り=2`、`2 3` なら `在庫不足` です。",
-          "starterCode": "import jakarta.transaction.Transactional;\nimport java.util.*;\n\nclass OrderService {\n    @Transactional\n    String order(int stock, int count) {\n        // TODO 上から順に調べて、文字列を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class ValidateBusiness {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new OrderService().order(sc.nextInt(), sc.nextInt()));\n    }\n}\n",
+          "task": "注文できるかを調べる `order` を書きます。在庫は時間とともに変わるので、入力の注釈ではなくServiceで調べます。\n\n1. `order` に、**1つのトランザクションとして動かす** 注釈を付ける\n2. 中身を書く。上から順に調べて、当てはまった文字列を返す\n\n| 条件 | 返す文字列 |\n|---|---|\n| `count` が `0` 以下 | `数量不正` |\n| 在庫 `stock` が足りない | `在庫不足` |\n| どちらでもない | 注文したあとの在庫。`残り=2` の形 |\n\n入力は、在庫と注文の数です（どちらも整数。`0` 以下の注文も来ます）。`5 3` なら `残り=2`、`2 3` なら `在庫不足` です。",
+          "starterCode": "import jakarta.transaction.Transactional;\nimport java.util.*;\n\nclass OrderService {\n    // ① 在庫の確認から更新までを、1つのトランザクションにする注釈を付ける\n    String order(int stock, int count) {\n        // TODO ② 上から順に調べて、文字列を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class ValidateBusiness {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new OrderService().order(sc.nextInt(), sc.nextInt()));\n    }\n}\n",
           "visibleCases": [
             {
               "label": "成功",
@@ -279,10 +279,17 @@
             }
           ],
           "hints": [
-            "count<=0を先に判定。",
-            "次にstock<count、最後にstock-count。"
+            "①は、メソッドのすぐ上の行に `@Transactional` です。②は `count <= 0` を先に調べます。",
+            "次に `stock < count`、最後に `return \"残り=\" + (stock - count);` です。"
           ],
-          "solution": "import jakarta.transaction.Transactional;\nimport java.util.*;\n\nclass OrderService {\n    @Transactional\n    String order(int stock, int count) {\n        if (count <= 0) {\n            return \"数量不正\";\n        }\n        if (stock < count) {\n            return \"在庫不足\";\n        }\n        return \"残り=\" + (stock - count);\n    }\n}\n\npublic class ValidateBusiness {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new OrderService().order(sc.nextInt(), sc.nextInt()));\n    }\n}\n"
+          "solution": "import jakarta.transaction.Transactional;\nimport java.util.*;\n\nclass OrderService {\n    @Transactional\n    String order(int stock, int count) {\n        if (count <= 0) {\n            return \"数量不正\";\n        }\n        if (stock < count) {\n            return \"在庫不足\";\n        }\n        return \"残り=\" + (stock - count);\n    }\n}\n\npublic class ValidateBusiness {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new OrderService().order(sc.nextInt(), sc.nextInt()));\n    }\n}\n",
+          "sourceChecks": [
+            {
+              "pattern": "@Transactional",
+              "minimum": 1,
+              "message": "DBの状態に関わる業務ルールなので、Serviceのメソッドへ `@Transactional` を付けてください。"
+            }
+          ]
         }
       ],
       "quiz": [

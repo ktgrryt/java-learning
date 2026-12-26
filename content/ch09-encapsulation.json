@@ -435,8 +435,8 @@
           "code": "class Account {\n    private final String owner;\n    private int balance;\n\n    Account(String owner, int initial) {\n        this.owner = owner;\n        this.balance = initial < 0 ? 0 : initial;\n    }\n\n    String getOwner() {\n        return owner;\n    }\n\n    int getBalance() {\n        return balance;\n    }\n\n    boolean deposit(int amount) {\n        if (amount <= 0) {\n            return false;\n        }\n        balance += amount;\n        return true;\n    }\n\n    boolean withdraw(int amount) {\n        if (amount <= 0 || amount > balance) {\n            return false;\n        }\n        balance -= amount;\n        return true;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Account a = new Account(\"田中\", 1000);\n\n        System.out.println(a.deposit(500) + \" → \" + a.getBalance());\n        System.out.println(a.withdraw(200) + \" → \" + a.getBalance());\n        System.out.println(a.withdraw(5000) + \" → \" + a.getBalance());\n        System.out.println(a.withdraw(1300) + \" → \" + a.getBalance());\n        System.out.println(a.deposit(-1) + \" → \" + a.getBalance());\n    }\n}\n"
         }
       ],
-      "task": "銀行口座 `Account` の、入金と出金を完成させてください。ほかの部分と `main` はひな形にあります。\n\n| メソッド | 失敗するとき（何もせず `false` を返す） | 成功したとき |\n|---|---|---|\n| `boolean deposit(int amount)` | `amount` が `0` 以下 | 残高に足して `true` |\n| `boolean withdraw(int amount)` | `amount` が `0` 以下、または **残高より多い** | 残高から引いて `true` |\n\n残高とちょうど同じ額の出金は **成功** です。\n\n入力は、1行目が「名義 初期残高」、2行目が操作の回数 `k`（`0` もあります）、続く `k` 行が `D 金額`（入金）か `W 金額`（出金）です。\n\n次の入力なら、\n\n```\n田中 1000\n3\nD 500\nW 200\nW 5000\n```\n\n出力はこうなります。\n\n```\n残高 1500\n残高 1300\n失敗 残高 1300\n田中 1300\n```",
-      "starterCode": "import java.util.Scanner;\n\nclass Account {\n    private final String owner;\n    private int balance;\n\n    Account(String owner, int initial) {\n        this.owner = owner;\n        this.balance = initial < 0 ? 0 : initial;\n    }\n\n    String getOwner() {\n        return owner;\n    }\n\n    int getBalance() {\n        return balance;\n    }\n\n    boolean deposit(int amount) {\n        // TODO ① 0以下なら false。それ以外は残高に足して true\n        return false;   // 仮の値。書けたら消す\n    }\n\n    boolean withdraw(int amount) {\n        // TODO ② 0以下か、残高より多いなら false。それ以外は残高から引いて true\n        return false;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String owner = sc.next();\n        int initial = sc.nextInt();\n        int k = sc.nextInt();\n\n        Account account = new Account(owner, initial);\n\n        for (int i = 0; i < k; i++) {\n            String command = sc.next();\n            int amount = sc.nextInt();\n\n            boolean ok;\n            if (command.equals(\"D\")) {\n                ok = account.deposit(amount);\n            } else {\n                ok = account.withdraw(amount);\n            }\n\n            System.out.println((ok ? \"\" : \"失敗 \") + \"残高 \" + account.getBalance());\n        }\n\n        System.out.println(account.getOwner() + \" \" + account.getBalance());\n    }\n}\n",
+      "task": "銀行口座のクラス `Account` を、はじめから1人で組み立てます。この章で習ったことを全部使う問題なので、少し長めです。上から1つずつ書いてください。`main` はひな形にあります。\n\n1. フィールド … 名義 `owner`（`String`。あとから **変えられない**）と、残高 `balance`（`int`）。どちらも外から直接は触れない\n2. コンストラクタ … 名義と初期残高を受け取る。初期残高がマイナスなら `0` にする\n3. `getOwner()` と `getBalance()` … それぞれの値を返す\n4. `boolean deposit(int amount)` … 入金する\n5. `boolean withdraw(int amount)` … 出金する\n\n| メソッド | 失敗するとき（何もせず `false` を返す） | 成功したとき |\n|---|---|---|\n| `deposit` | `amount` が `0` 以下 | 残高に足して `true` |\n| `withdraw` | `amount` が `0` 以下、または **残高より多い** | 残高から引いて `true` |\n\n残高とちょうど同じ額の出金は **成功** です。\n\n入力は、1行目が「名義 初期残高」、2行目が操作の回数 `k`（`0` もあります）、続く `k` 行が `D 金額`（入金）か `W 金額`（出金）です。\n\n次の入力なら、\n\n```\n田中 1000\n3\nD 500\nW 200\nW 5000\n```\n\n出力はこうなります。\n\n```\n残高 1500\n残高 1300\n失敗 残高 1300\n田中 1300\n```",
+      "starterCode": "import java.util.Scanner;\n\nclass Account {\n    // ① フィールド owner（変えられない）と balance\n\n    // ② コンストラクタ\n\n    // ③ getOwner と getBalance\n\n    // ④ deposit\n\n    // ⑤ withdraw\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String owner = sc.next();\n        int initial = sc.nextInt();\n        int k = sc.nextInt();\n\n        /* クラスが書けたら、この行と、下の「ここまで」の行を消す\n        Account account = new Account(owner, initial);\n\n        for (int i = 0; i < k; i++) {\n            String command = sc.next();\n            int amount = sc.nextInt();\n\n            boolean ok;\n            if (command.equals(\"D\")) {\n                ok = account.deposit(amount);\n            } else {\n                ok = account.withdraw(amount);\n            }\n\n            System.out.println((ok ? \"\" : \"失敗 \") + \"残高 \" + account.getBalance());\n        }\n\n        System.out.println(account.getOwner() + \" \" + account.getBalance());\n        ここまで */\n    }\n}\n",
       "visibleCases": [
         {
           "label": "入金・出金・残高不足",
@@ -482,8 +482,8 @@
         }
       ],
       "hints": [
-        "どちらも「先に検査して、通ったら変える」順番で書きます。`deposit` は `if (amount <= 0) { return false; }` から始めます。",
-        "検査を通ったら `balance += amount;`（出金は `balance -= amount;`）、最後に `return true;` です。",
+        "①は `private final String owner;` と `private int balance;`、②は `Account(String owner, int initial) { … }` です。中で `this.owner = owner;` のように入れます。",
+        "④と⑤は「先に検査して、通ったら変える」順番で書きます。`deposit` は `if (amount <= 0) { return false; }` のあと、`balance += amount;` と `return true;` です。",
         "`withdraw` の条件は `amount <= 0 || amount > balance` です。`>=` にすると、残高ちょうどの出金が失敗してしまいます。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Account {\n    private final String owner;\n    private int balance;\n\n    Account(String owner, int initial) {\n        this.owner = owner;\n        this.balance = initial < 0 ? 0 : initial;\n    }\n\n    String getOwner() {\n        return owner;\n    }\n\n    int getBalance() {\n        return balance;\n    }\n\n    boolean deposit(int amount) {\n        if (amount <= 0) {\n            return false;\n        }\n        balance += amount;\n        return true;\n    }\n\n    boolean withdraw(int amount) {\n        if (amount <= 0 || amount > balance) {\n            return false;\n        }\n        balance -= amount;\n        return true;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String owner = sc.next();\n        int initial = sc.nextInt();\n        int k = sc.nextInt();\n\n        Account account = new Account(owner, initial);\n\n        for (int i = 0; i < k; i++) {\n            String command = sc.next();\n            int amount = sc.nextInt();\n\n            boolean ok;\n            if (command.equals(\"D\")) {\n                ok = account.deposit(amount);\n            } else {\n                ok = account.withdraw(amount);\n            }\n\n            System.out.println((ok ? \"\" : \"失敗 \") + \"残高 \" + account.getBalance());\n        }\n\n        System.out.println(account.getOwner() + \" \" + account.getBalance());\n    }\n}\n",
@@ -590,6 +590,18 @@
           ],
           "answer": 3,
           "explanation": "`private` は「インスタンスごとの秘密」ではなく **「クラスの外に対する秘密」** です。そのため `boolean older(Person other) { return this.age > other.age; }` のような書き方ができます。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "private\\s+final\\s+String\\s+owner",
+          "minimum": 1,
+          "message": "名義は `private final String owner` として、あとから変えられないようにしてください。"
+        },
+        {
+          "pattern": "private\\s+int\\s+balance",
+          "minimum": 1,
+          "message": "残高は `private int balance` として、`deposit` と `withdraw` を通してだけ変えられるようにしてください。"
         }
       ]
     },

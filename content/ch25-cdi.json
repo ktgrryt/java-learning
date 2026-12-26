@@ -68,8 +68,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "DBにつながずに `PriceService` を試せるように、偽物のRepositoryに差し替えます。`PriceService` は変えません。\n\n1. `StubPriceRepository.find` … どの商品でも `999` を返す\n2. `main` … `PriceRepository` には `StubPriceRepository` を渡すと決め、`PriceService` を作ってもらって、`price(n)` の結果を出力する\n\n入力は、商品名の1行です。何を入れても、出力は `999` です。",
-          "starterCode": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface PriceRepository {\n    Integer find(String n);\n}\n\nclass RealPriceRepository implements PriceRepository {\n    public Integer find(String n) {\n        throw new IllegalStateException(\"DBへ接続してはいけません\");\n    }\n}\n\nclass StubPriceRepository implements PriceRepository {\n    public Integer find(String n) {\n        // TODO: 999を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\nclass PriceService {\n    private final PriceRepository r;\n\n    @Inject\n    PriceService(PriceRepository r) {\n        this.r = r;\n    }\n\n    int price(String n) {\n        return r.find(n);\n    }\n}\n\npublic class DiTest {\n    public static void main(String[] a) {\n        String n = new Scanner(System.in).nextLine();\n        // ② Stub を渡すと決めて、結果を出力する\n    }\n}\n",
+          "task": "DBにつながずに `PriceService` を試せるように、偽物のRepositoryに差し替えます。`PriceService` は変えません。\n\n1. 偽物の `StubPriceRepository` を作る。本物と同じ `PriceRepository` を実装し、`find` はどの商品でも `999` を返す\n2. `main` … `PriceRepository` には `StubPriceRepository` を渡すと決め、`PriceService` を作ってもらって、`price(n)` の結果を出力する\n\n入力は、商品名の1行です。何を入れても、出力は `999` です。",
+          "starterCode": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface PriceRepository {\n    Integer find(String n);\n}\n\nclass RealPriceRepository implements PriceRepository {\n    public Integer find(String n) {\n        throw new IllegalStateException(\"DBへ接続してはいけません\");\n    }\n}\n\n// ① 偽物の StubPriceRepository を作る\n\nclass PriceService {\n    private final PriceRepository r;\n\n    @Inject\n    PriceService(PriceRepository r) {\n        this.r = r;\n    }\n\n    int price(String n) {\n        return r.find(n);\n    }\n}\n\npublic class DiTest {\n    public static void main(String[] a) {\n        String n = new Scanner(System.in).nextLine();\n        // ② Stub を渡すと決めて、結果を出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "差し替え",
@@ -85,8 +85,8 @@
             }
           ],
           "hints": [
-            "Stubで `public Integer find(String n){return 999;}`。",
-            "bind先はStub。Serviceを取得しpriceを表示。"
+            "①は `class StubPriceRepository implements PriceRepository { … }` で、中は `public Integer find(String n) { return 999; }` です。",
+            "②は `MiniDi.container().bind(PriceRepository.class, StubPriceRepository.class)` です。`di.get(PriceService.class).price(n)` を出力します。"
           ],
           "solution": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface PriceRepository {\n    Integer find(String n);\n}\n\nclass RealPriceRepository implements PriceRepository {\n    public Integer find(String n) {\n        throw new IllegalStateException(\"DBへ接続してはいけません\");\n    }\n}\n\nclass StubPriceRepository implements PriceRepository {\n    public Integer find(String n) {\n        return 999;\n    }\n}\n\nclass PriceService {\n    private final PriceRepository r;\n\n    @Inject\n    PriceService(PriceRepository r) {\n        this.r = r;\n    }\n\n    int price(String n) {\n        return r.find(n);\n    }\n}\n\npublic class DiTest {\n    public static void main(String[] a) {\n        String n = new Scanner(System.in).nextLine();\n        MiniDi di = MiniDi.container().bind(PriceRepository.class, StubPriceRepository.class);\n        System.out.println(di.get(PriceService.class).price(n));\n    }\n}\n",
           "sourceChecks": [
@@ -94,6 +94,11 @@
               "pattern": "\\bbind\\s*\\(\\s*PriceRepository\\s*\\.\\s*class",
               "minimum": 1,
               "message": "本番実装は触らず、MiniDiの `bind` 先だけをテスト用へ差し替えてください。"
+            },
+            {
+              "pattern": "\\bclass\\s+StubPriceRepository\\s+implements\\s+PriceRepository\\b",
+              "minimum": 1,
+              "message": "テスト用の実装も `PriceRepository` を実装してください。同じ型なので、使う側は書き換えずに済みます。"
             }
           ],
           "rubric": [

@@ -467,8 +467,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "こんどは **`equals`** を上書きして、「題名と年が両方同じなら等しい」という `Book` にします。ほかの部分はひな形にあります。\n\n`public boolean equals(Object o)` を、次の順に書いてください。\n\n1. `o` が `Book` で **なければ** `false` を返す\n2. `o` を `Book` 型に変換して、変数 `other` に入れる\n3. `title` と `year` が両方同じかどうかを返す（`title` は文字列なので `equals` で比べる）\n\n入力は `題名1 年1 題名2 年2` の4つです。`Java 2020 Java 2020` なら、出力はこうです。\n\n```\nJava(2020)\nequals true\nコピーと true\nhash一致 true\nnull false\n```\n\nひな形の `hashCode()` は、`equals` を書いたら必ずセットで書く決まりのメソッドです。解説の「hashCode も一緒に」で確かめてください。",
-          "starterCode": "import java.util.Scanner;\n\nclass Book {\n    private String title;\n    private int year;\n\n    Book(String title, int year) {\n        this.title = title;\n        this.year = year;\n    }\n\n    @Override\n    public String toString() {\n        return title + \"(\" + year + \")\";\n    }\n\n    // equals(Object o) を上書きする\n\n    @Override\n    public int hashCode() {\n        return title.hashCode() * 31 + year;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String title1 = sc.next();\n        int year1 = sc.nextInt();\n        String title2 = sc.next();\n        int year2 = sc.nextInt();\n\n        Book b1 = new Book(title1, year1);\n        Book b2 = new Book(title2, year2);\n        Book b3 = new Book(title1, year1);\n\n        System.out.println(b1);\n        System.out.println(\"equals \" + b1.equals(b2));\n        System.out.println(\"コピーと \" + b1.equals(b3));\n        System.out.println(\"hash一致 \" + (b1.hashCode() == b3.hashCode()));\n        System.out.println(\"null \" + b1.equals(null));\n    }\n}\n",
+          "task": "こんどは **`equals`** と **`hashCode`** を上書きして、「題名と年が両方同じなら等しい」という `Book` にします。ほかの部分はひな形にあります。\n\n**① `public boolean equals(Object o)`** は、次の順に書きます。\n\n1. `o` が `Book` で **なければ** `false` を返す\n2. `o` を `Book` 型に変換して、変数 `other` に入れる\n3. `title` と `year` が両方同じかどうかを返す（`title` は文字列なので `equals` で比べる）\n\n**② `public int hashCode()`** は、`title.hashCode() * 31 + year` を返します。`equals` で等しいものどうしは同じ数になる、という決まりを守るためです。\n\n入力は `題名1 年1 題名2 年2` の4つです。`Java 2020 Java 2020` なら、出力はこうです。\n\n```\nJava(2020)\nequals true\nコピーと true\nhash一致 true\nnull false\n```",
+          "starterCode": "import java.util.Scanner;\n\nclass Book {\n    private String title;\n    private int year;\n\n    Book(String title, int year) {\n        this.title = title;\n        this.year = year;\n    }\n\n    @Override\n    public String toString() {\n        return title + \"(\" + year + \")\";\n    }\n\n    // ① equals(Object o) を上書きする\n\n    // ② hashCode() を上書きする\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String title1 = sc.next();\n        int year1 = sc.nextInt();\n        String title2 = sc.next();\n        int year2 = sc.nextInt();\n\n        Book b1 = new Book(title1, year1);\n        Book b2 = new Book(title2, year2);\n        Book b3 = new Book(title1, year1);\n\n        System.out.println(b1);\n        System.out.println(\"equals \" + b1.equals(b2));\n        System.out.println(\"コピーと \" + b1.equals(b3));\n        System.out.println(\"hash一致 \" + (b1.hashCode() == b3.hashCode()));\n        System.out.println(\"null \" + b1.equals(null));\n    }\n}\n",
           "visibleCases": [
             {
               "label": "同じ本",
@@ -510,8 +510,8 @@
           ],
           "hints": [
             "`@Override` を付けて `public boolean equals(Object o) {` と書き始めます。1つ目は `if (!(o instanceof Book)) { return false; }` です。",
-            "2つ目は `Book other = (Book) o;` です。これで `other.title` や `other.year` が使えるようになります。",
-            "3つ目は `return this.title.equals(other.title) && this.year == other.year;` です。"
+            "次に `Book other = (Book) o;`、最後に `return this.title.equals(other.title) && this.year == other.year;` です。",
+            "②も `@Override` を付けて `public int hashCode() { return title.hashCode() * 31 + year; }` です。`equals` で使った2つのフィールドから作ります。"
           ],
           "solution": "import java.util.Scanner;\n\nclass Book {\n    private String title;\n    private int year;\n\n    Book(String title, int year) {\n        this.title = title;\n        this.year = year;\n    }\n\n    @Override\n    public String toString() {\n        return title + \"(\" + year + \")\";\n    }\n\n    @Override\n    public boolean equals(Object o) {\n        if (!(o instanceof Book)) {\n            return false;\n        }\n        Book other = (Book) o;\n        return this.title.equals(other.title) && this.year == other.year;\n    }\n\n    @Override\n    public int hashCode() {\n        return title.hashCode() * 31 + year;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String title1 = sc.next();\n        int year1 = sc.nextInt();\n        String title2 = sc.next();\n        int year2 = sc.nextInt();\n\n        Book b1 = new Book(title1, year1);\n        Book b2 = new Book(title2, year2);\n        Book b3 = new Book(title1, year1);\n\n        System.out.println(b1);\n        System.out.println(\"equals \" + b1.equals(b2));\n        System.out.println(\"コピーと \" + b1.equals(b3));\n        System.out.println(\"hash一致 \" + (b1.hashCode() == b3.hashCode()));\n        System.out.println(\"null \" + b1.equals(null));\n    }\n}\n",
           "sourceChecks": [
@@ -524,6 +524,11 @@
               "pattern": "\\binstanceof\\b",
               "minimum": 1,
               "message": "`equals` の中では `instanceof` で型を確かめてからキャストしてください。"
+            },
+            {
+              "pattern": "hashCode\\s*\\(",
+              "minimum": 3,
+              "message": "`equals` を上書きしたら `hashCode()` も上書きします（同じと判定される2つは `hashCode` も同じでなければなりません）。"
             }
           ]
         }

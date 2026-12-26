@@ -667,8 +667,8 @@
           "expected": "Running MathTest\n  PASS adds[2, 3, 5]\n  PASS adds[0, 0, 0]\n  PASS adds[-2, 5, 3]\nTests run: 3, Failures: 0, Errors: 0"
         }
       ],
-      "task": "値だけが違う3つの確認を、1つの `@ParameterizedTest` で書きます。確かめる相手は、45-2と同じ `PriceRules.discounted` です。\n\n1. `@CsvSource` に、次の3行をこの順で並べる\n2. テストの中身を書く。`throwsExpected` が `true` なら `IllegalArgumentException` が投げられることを、`false` なら戻り値が `expected` であることを確かめる\n\n| price | rate | expected | throwsExpected |\n|---|---|---|---|\n| `1200` | `0` | `1200` | `false` |\n| `1200` | `100` | `0` | `false` |\n| `-1` | `10` | `0` | `true` |\n\n`@CsvSource` の1行は、`\"1200, 0, 1200, false\"` のように、カンマ区切りの文字列で書きます。\n\n入力は、`PriceRules` の版の番号です。版0は正しく、ほかの版には間違いが入っています。",
-      "starterCode": "import org.junit.jupiter.params.ParameterizedTest;\nimport org.junit.jupiter.params.provider.CsvSource;\n\nimport java.util.Scanner;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\nimport static org.junit.jupiter.api.Assertions.assertThrows;\n\nclass DiscountCasesTest {\n    @ParameterizedTest\n    @CsvSource({\n        // ① 3行ぶんの文字列を書く\n    })\n    void discountedPrice(int price, int rate, int expected, boolean throwsExpected) {\n        // ② throwsExpected が true なら例外を、false なら戻り値を確かめる\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        PriceRules.select(new Scanner(System.in).nextInt());\n        MiniJUnit.run(DiscountCasesTest.class);\n    }\n}\n",
+      "task": "値だけが違う3つの確認を、1つの `@ParameterizedTest` で書きます。確かめる相手は、45-2と同じ `PriceRules.discounted` です。\n\n1. `discountedPrice` に `@ParameterizedTest` と `@CsvSource` を付け、次の3行をこの順で並べる\n2. テストの中身を書く。`throwsExpected` が `true` なら `IllegalArgumentException` が投げられることを、`false` なら戻り値が `expected` であることを確かめる\n\n| price | rate | expected | throwsExpected |\n|---|---|---|---|\n| `1200` | `0` | `1200` | `false` |\n| `1200` | `100` | `0` | `false` |\n| `-1` | `10` | `0` | `true` |\n\n`@CsvSource` の1行は、`\"1200, 0, 1200, false\"` のように、カンマ区切りの文字列で書きます。\n\n入力は、`PriceRules` の版の番号です。版0は正しく、ほかの版には間違いが入っています。",
+      "starterCode": "import org.junit.jupiter.params.ParameterizedTest;\nimport org.junit.jupiter.params.provider.CsvSource;\n\nimport java.util.Scanner;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\nimport static org.junit.jupiter.api.Assertions.assertThrows;\n\nclass DiscountCasesTest {\n    // ① 値を変えて何度も動くテストにする注釈と、3行ぶんの値を書く\n    void discountedPrice(int price, int rate, int expected, boolean throwsExpected) {\n        // ② throwsExpected が true なら例外を、false なら戻り値を確かめる\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        PriceRules.select(new Scanner(System.in).nextInt());\n        MiniJUnit.run(DiscountCasesTest.class);\n    }\n}\n",
       "visibleCases": [
         {
           "label": "正しい実装",
@@ -694,7 +694,7 @@
         }
       ],
       "hints": [
-        "`@CsvSource({\"1200, 0, 1200, false\", ...})` の各セルは、メソッド引数のintとbooleanへ変換されます。",
+        "①は `@ParameterizedTest` の次の行に `@CsvSource({\"1200, 0, 1200, false\", …})` です。各セルは、メソッド引数のintとbooleanへ変換されます。",
         "true側は `assertThrows(IllegalArgumentException.class, () -> PriceRules.discounted(price, rate))` です。",
         "false側は `assertEquals(expected, PriceRules.discounted(price, rate))` です。"
       ],
@@ -713,6 +713,16 @@
           "pattern": "assertEquals\\s*\\(",
           "minimum": 1,
           "message": "正常に値を返す行はassertEqualsで確かめてください。"
+        },
+        {
+          "pattern": "@ParameterizedTest",
+          "minimum": 1,
+          "message": "同じ検証をデータだけ変えて実行する@ParameterizedTestを使ってください。"
+        },
+        {
+          "pattern": "@CsvSource",
+          "minimum": 1,
+          "message": "3組の境界値は@CsvSourceへ表として置いてください。"
         }
       ],
       "quiz": [
@@ -786,8 +796,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "DBの代わりに `Map` に保存する偽物 `FakeOrderRepository` を完成させて、注文を取り消す処理を確かめます。取り消しの処理 `OrderService` は、ひな形に書いてあります。\n\n1. `findById` … `orders` から探して、`Optional` に包んで返す（無ければ空の `Optional`）\n2. `save` … 注文を、そのIDで `orders` に入れる（同じIDがあれば置き換える）\n3. `cancel` の最後 … 状態を `CANCELLED` にした新しい `Order` を保存し、`CANCELLED` を返す\n\n入力は、注文の件数 `n`、続けて `ID 状態` が `n` 組、最後に取り消す注文のIDです。`2 1 NEW 2 PAID 1` なら、出力はこうです。\n\n```\nCANCELLED\nFINAL CANCELLED\n```\n\n1行目は `cancel` の結果、2行目は最後の状態です（注文が無ければ `FINAL NONE`）。`PAID` の注文は取り消せず `CONFLICT`、取り消し済みなら `NO_CHANGE`、注文が無ければ `NOT_FOUND` になります。",
-          "starterCode": "import java.util.*;\n\nrecord Order(long id, String status) {}\n\ninterface OrderRepository {\n    Optional<Order> findById(long id);\n    void save(Order order);\n}\n\nclass FakeOrderRepository implements OrderRepository {\n    private final Map<Long, Order> orders = new LinkedHashMap<>();\n\n    public Optional<Order> findById(long id) {\n        // TODO ① orders から探して、Optional に包んで返す\n        return Optional.empty();   // 仮の値。書けたら消す\n    }\n\n    public void save(Order order) {\n        // ② orders に入れる\n    }\n}\n\nclass OrderService {\n    private final OrderRepository repository;\n    OrderService(OrderRepository repository) { this.repository = repository; }\n\n    String cancel(long id) {\n        Optional<Order> found = repository.findById(id);\n        if (found.isEmpty()) {\n            return \"NOT_FOUND\";\n        }\n        String status = found.get().status();\n        if (status.equals(\"PAID\")) {\n            return \"CONFLICT\";\n        }\n        if (status.equals(\"CANCELLED\")) {\n            return \"NO_CHANGE\";\n        }\n\n        // TODO ③ CANCELLED にした Order を保存して、CANCELLED を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        FakeOrderRepository repository = new FakeOrderRepository();\n        for (int i = 0; i < n; i++) repository.save(new Order(sc.nextLong(), sc.next()));\n        long targetId = sc.nextLong();\n        System.out.println(new OrderService(repository).cancel(targetId));\n        System.out.println(\"FINAL \" + repository.findById(targetId).map(Order::status).orElse(\"NONE\"));\n    }\n}\n",
+          "task": "DBの代わりに `Map` に保存する偽物 `FakeOrderRepository` を作って、注文を取り消す処理を確かめます。本物と同じ `OrderRepository` を実装するので、`OrderService` は偽物だと知らずに使えます。\n\n1. `FakeOrderRepository` を作る。`OrderRepository` を実装し、注文を `Map<Long, Order>` に覚える\n   - `findById` … 探して、`Optional` に包んで返す（無ければ空の `Optional`）\n   - `save` … 注文を、そのIDで入れる（同じIDがあれば置き換える）\n2. `cancel` の最後 … 状態を `CANCELLED` にした新しい `Order` を保存し、`CANCELLED` を返す\n\n入力は、注文の件数 `n`、続けて `ID 状態` が `n` 組、最後に取り消す注文のIDです。`2 1 NEW 2 PAID 1` なら、出力はこうです。\n\n```\nCANCELLED\nFINAL CANCELLED\n```\n\n1行目は `cancel` の結果、2行目は最後の状態です（注文が無ければ `FINAL NONE`）。`PAID` の注文は取り消せず `CONFLICT`、取り消し済みなら `NO_CHANGE`、注文が無ければ `NOT_FOUND` になります。",
+          "starterCode": "import java.util.*;\n\nrecord Order(long id, String status) {}\n\ninterface OrderRepository {\n    Optional<Order> findById(long id);\n    void save(Order order);\n}\n\n// ① 偽物の FakeOrderRepository を作る\n\nclass OrderService {\n    private final OrderRepository repository;\n    OrderService(OrderRepository repository) { this.repository = repository; }\n\n    String cancel(long id) {\n        Optional<Order> found = repository.findById(id);\n        if (found.isEmpty()) {\n            return \"NOT_FOUND\";\n        }\n        String status = found.get().status();\n        if (status.equals(\"PAID\")) {\n            return \"CONFLICT\";\n        }\n        if (status.equals(\"CANCELLED\")) {\n            return \"NO_CHANGE\";\n        }\n\n        // TODO ② CANCELLED にした Order を保存して、CANCELLED を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        /* ①が書けたら、この行と、下の「ここまで」の行を消す\n        FakeOrderRepository repository = new FakeOrderRepository();\n        for (int i = 0; i < n; i++) repository.save(new Order(sc.nextLong(), sc.next()));\n        long targetId = sc.nextLong();\n        System.out.println(new OrderService(repository).cancel(targetId));\n        System.out.println(\"FINAL \" + repository.findById(targetId).map(Order::status).orElse(\"NONE\"));\n        ここまで */\n    }\n}\n",
           "visibleCases": [
             {
               "label": "NEWを取り消す",
@@ -818,9 +828,9 @@
             }
           ],
           "hints": [
-            "①は `return Optional.ofNullable(orders.get(id));` です。`get` は、無ければ `null` を返します。",
-            "②は `orders.put(order.id(), order);` です。",
-            "③は `repository.save(new Order(id, \"CANCELLED\"));` です。recordは書き換えられないので、新しく作って保存します。"
+            "①は `class FakeOrderRepository implements OrderRepository { … }` です。フィールドは `private final Map<Long, Order> orders = new HashMap<>();`、2つのメソッドには `public` を付けます。",
+            "`findById` は `return Optional.ofNullable(orders.get(id));`、`save` は `orders.put(order.id(), order);` です。",
+            "②は `repository.save(new Order(id, \"CANCELLED\"));` です。recordは書き換えられないので、新しく作って保存します。"
           ],
           "solution": "import java.util.*;\n\nrecord Order(long id, String status) {}\n\ninterface OrderRepository {\n    Optional<Order> findById(long id);\n    void save(Order order);\n}\n\nclass FakeOrderRepository implements OrderRepository {\n    private final Map<Long, Order> orders = new LinkedHashMap<>();\n\n    public Optional<Order> findById(long id) {\n        return Optional.ofNullable(orders.get(id));\n    }\n\n    public void save(Order order) {\n        orders.put(order.id(), order);\n    }\n}\n\nclass OrderService {\n    private final OrderRepository repository;\n    OrderService(OrderRepository repository) { this.repository = repository; }\n\n    String cancel(long id) {\n        Optional<Order> found = repository.findById(id);\n        if (found.isEmpty()) {\n            return \"NOT_FOUND\";\n        }\n        String status = found.get().status();\n        if (status.equals(\"PAID\")) {\n            return \"CONFLICT\";\n        }\n        if (status.equals(\"CANCELLED\")) {\n            return \"NO_CHANGE\";\n        }\n\n        repository.save(new Order(id, \"CANCELLED\"));\n        return \"CANCELLED\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        FakeOrderRepository repository = new FakeOrderRepository();\n        for (int i = 0; i < n; i++) repository.save(new Order(sc.nextLong(), sc.next()));\n        long targetId = sc.nextLong();\n        System.out.println(new OrderService(repository).cancel(targetId));\n        System.out.println(\"FINAL \" + repository.findById(targetId).map(Order::status).orElse(\"NONE\"));\n    }\n}\n",
           "sourceChecks": [
@@ -828,6 +838,11 @@
               "pattern": "Optional\\s*\\.\\s*ofNullable",
               "minimum": 1,
               "message": "存在しない注文も表せるよう、findByIdはOptionalを返してください。"
+            },
+            {
+              "pattern": "class\\s+FakeOrderRepository\\s+implements\\s+OrderRepository",
+              "minimum": 1,
+              "message": "fakeは本物と同じOrderRepositoryインターフェースを実装してください。"
             }
           ],
           "rubric": [
@@ -891,8 +906,8 @@
         "不安定要因を見つけたら再実行で隠さず、制御できる依存へ変える"
       ],
       "samples": [],
-      "task": "【基本】どの順で走っても同じ結果になるテストを書きます。`items` は全部のテストで共有しているので、前に入っていたデータが残っています。\n\n1. `setUp`（各テストの直前に動く）… `items` を空にして、`\"base\"` を1件入れる\n2. `addingKeepsExpectedSize` … `\"extra\"` を加えると、件数が `2` になる\n3. `freshFixtureStartsWithBase` … 件数が `1` で、先頭が `\"base\"` である\n\n入力は、前から残っているデータの件数と、その文字列です（`main` が `items` に入れます）。どんな入力でも、2つのテストは両方 `PASS` になります。",
-      "starterCode": "import org.junit.jupiter.api.BeforeEach;\nimport org.junit.jupiter.api.Test;\n\nimport java.util.*;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\nclass FixtureTest {\n    static final List<String> items = new ArrayList<>();\n\n    @BeforeEach\n    void setUp() {\n        // ① items を空にして、\"base\" を入れる\n    }\n\n    @Test\n    void addingKeepsExpectedSize() {\n        // ② \"extra\" を加えて、件数を確かめる\n    }\n\n    @Test\n    void freshFixtureStartsWithBase() {\n        // ③ 件数と先頭を確かめる\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) FixtureTest.items.add(sc.next());\n        MiniJUnit.run(FixtureTest.class);\n    }\n}\n",
+      "task": "【基本】どの順で走っても同じ結果になるテストを書きます。`items` は全部のテストで共有しているので、前に入っていたデータが残っています。\n\n1. `setUp` … **各テストの直前に動く** ように注釈を付ける。中では、`items` を空にして、`\"base\"` を1件入れる\n2. `addingKeepsExpectedSize` … `\"extra\"` を加えると、件数が `2` になる\n3. `freshFixtureStartsWithBase` … 件数が `1` で、先頭が `\"base\"` である\n\n入力は、前から残っているデータの件数と、その文字列です（`main` が `items` に入れます）。どんな入力でも、2つのテストは両方 `PASS` になります。",
+      "starterCode": "import org.junit.jupiter.api.BeforeEach;\nimport org.junit.jupiter.api.Test;\n\nimport java.util.*;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\nclass FixtureTest {\n    static final List<String> items = new ArrayList<>();\n\n    // ① 各テストの直前に動くように、注釈を付ける\n    void setUp() {\n        // ① items を空にして、\"base\" を入れる\n    }\n\n    @Test\n    void addingKeepsExpectedSize() {\n        // ② \"extra\" を加えて、件数を確かめる\n    }\n\n    @Test\n    void freshFixtureStartsWithBase() {\n        // ③ 件数と先頭を確かめる\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) FixtureTest.items.add(sc.next());\n        MiniJUnit.run(FixtureTest.class);\n    }\n}\n",
       "visibleCases": [
         {
           "label": "ごみなし",
@@ -918,7 +933,7 @@
         }
       ],
       "hints": [
-        "`setUp` は `items.clear();` のあとに `items.add(\"base\");` です。",
+        "`setUp` には `@BeforeEach` を付けます。中は `items.clear();` のあとに `items.add(\"base\");` です。",
         "②は `items.add(\"extra\");` のあとに `assertEquals(2, items.size());` です。",
         "③は件数と、`items.get(0)` の両方を `assertEquals` で確かめます。"
       ],
@@ -936,6 +951,11 @@
           "pattern": "\\bassertEquals\\s*\\(",
           "minimum": 2,
           "message": "2つのテストメソッドの中で、実際に`assertEquals`で検証してください。中身が空のテストは何も確かめないまま成功します。"
+        },
+        {
+          "pattern": "@BeforeEach",
+          "minimum": 1,
+          "message": "各テストの直前に準備を実行する@BeforeEachを使ってください。"
         }
       ],
       "extraTasks": [

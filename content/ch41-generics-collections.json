@@ -65,8 +65,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "リストの **2番目** を返すメソッド `second` の中身を書いてください。`<T>` が付いているので、単語のリストにも整数のリストにも同じメソッドが使えます。\n\n入力は、単語2つ、整数2つの順です。`a b 10 20` なら、`b` と `20` を1行ずつ出力します。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    static <T> T second(List<T> list) {\n        // TODO list の2番目（番号は 1）を返す\n        return null;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> words = List.of(sc.next(), sc.next());\n        List<Integer> nums = List.of(sc.nextInt(), sc.nextInt());\n        System.out.println(second(words));\n        System.out.println(second(nums));\n    }\n}\n",
+          "task": "どんな型のリストでも受け取って、**2番目** を返すメソッド `second` を作ってください。`main` はひな形にあります。\n\n- 引数は「`T` のリスト」、戻り値は `T`\n- `static` のうしろに `<T>` と書いて、このメソッドで使う型パラメータを宣言する\n\n1つ作るだけで、単語のリストにも整数のリストにも使えます。\n\n入力は、単語2つ、整数2つの順です。`a b 10 20` なら、`b` と `20` を1行ずつ出力します。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    // ジェネリックメソッド second を作る\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> words = List.of(sc.next(), sc.next());\n        List<Integer> nums = List.of(sc.nextInt(), sc.nextInt());\n        /* 書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(second(words));\n        System.out.println(second(nums));\n        ここまで */\n    }\n}\n",
           "visibleCases": [
             {
               "label": "2型",
@@ -92,10 +92,17 @@
             }
           ],
           "hints": [
-            "`T` は「呼び出したときに決まる型」です。戻り値の型も `T` なので、リストから取り出した値をそのまま返せます。",
-            "`return list.get(1);` です。"
+            "1行目は `static <T> T second(List<T> list) {` です。`<T>` が「宣言」、次の `T` が「戻り値の型」です。",
+            "中身は `return list.get(1);` です。戻り値の型も `T` なので、キャストは要りません。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    static <T> T second(List<T> list) {\n        return list.get(1);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> words = List.of(sc.next(), sc.next());\n        List<Integer> nums = List.of(sc.nextInt(), sc.nextInt());\n        System.out.println(second(words));\n        System.out.println(second(nums));\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    static <T> T second(List<T> list) {\n        return list.get(1);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> words = List.of(sc.next(), sc.next());\n        List<Integer> nums = List.of(sc.nextInt(), sc.nextInt());\n        System.out.println(second(words));\n        System.out.println(second(nums));\n    }\n}\n",
+          "sourceChecks": [
+            {
+              "pattern": "<\\s*T\\s*>\\s*T\\s+second\\s*\\(",
+              "minimum": 1,
+              "message": "`static <T> T second(List<T> list)` の形で作ってください。型ごとに同じメソッドを書かずに済みます。"
+            }
+          ]
         }
       ],
       "quiz": [
@@ -132,8 +139,8 @@
           "code": "import java.util.*;\n\npublic class Main {\n    static double sum(List<? extends Number> xs) {\n        double r = 0;\n        for (Number x : xs) r += x.doubleValue();\n        return r;\n    }\n\n    public static void main(String[] args) {\n        List<Integer> ints = List.of(1, 2, 3);\n        List<Double> prices = List.of(1.5, 2.5);\n\n        // 引数が List<Number> だと、List<Integer> も List<Double> も渡せない\n        System.out.println(sum(ints));\n        System.out.println(sum(prices));\n    }\n}"
         }
       ],
-      "task": "`List<Integer>` も `List<Double>` も受け取れるメソッド `sum(List<? extends Number> xs)` の中身を書いてください。全部を `double` として合計して返します。\n\n取り出した値は `Number` として扱えます。`doubleValue()` を呼ぶと `double` になります。\n\n入力は、整数3個、小数2個の順です（どちらもマイナスも来ます）。`1 2 3 1.5 2.5` なら、`6.0` と `4.0` を1行ずつ出力します。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    static double sum(List<? extends Number> xs) {\n        // TODO: xs をすべて double として合計して返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        var a = List.of(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        var b = List.of(sc.nextDouble(), sc.nextDouble());\n        System.out.printf(Locale.ROOT, \"%.1f%n%.1f%n\", sum(a), sum(b));\n    }\n}\n",
+      "task": "`List<Integer>` も `List<Double>` も受け取れるメソッド `sum` を作ってください。全部を `double` として合計して返します。`main` はひな形にあります。\n\n- 引数の型は「`Number` か、その子のリスト」。リストからは **読むだけ** なので、`extends` と `super` のどちらを使うかを考える\n- 取り出した値は `Number` として扱える。`doubleValue()` を呼ぶと `double` になる\n\n入力は、整数3個、小数2個の順です（どちらもマイナスも来ます）。`1 2 3 1.5 2.5` なら、`6.0` と `4.0` を1行ずつ出力します。",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    // sum を作る\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        var a = List.of(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        var b = List.of(sc.nextDouble(), sc.nextDouble());\n        /* 書けたら、この行と、下の「ここまで」の行を消す\n        System.out.printf(Locale.ROOT, \"%.1f%n%.1f%n\", sum(a), sum(b));\n        ここまで */\n    }\n}\n",
       "visibleCases": [
         {
           "label": "整数と小数",
@@ -159,15 +166,15 @@
         }
       ],
       "hints": [
-        "`double total = 0;` を用意し、拡張for で足していきます。要素を受ける変数の型は `Number` です。",
-        "`for (Number n : xs)` の中で `total += n.doubleValue();`、最後に `return total;` です。"
+        "1行目は `static double sum(List<? extends Number> xs) {` です。`List<Number>` と書くと、`List<Integer>` を渡せません。",
+        "`double total = 0;` を用意し、`for (Number n : xs)` の中で `total += n.doubleValue();`、最後に `return total;` です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    static double sum(List<? extends Number> xs) {\n        double total = 0;\n        for (Number n : xs) {\n            total += n.doubleValue();\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        var a = List.of(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        var b = List.of(sc.nextDouble(), sc.nextDouble());\n        System.out.printf(Locale.ROOT, \"%.1f%n%.1f%n\", sum(a), sum(b));\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "今度は **書き込む側** です。`addDefaults(List<? super Integer> out)` の中で、`1` `2` `3` を追加してください。\n\n`main` は、`List<Integer>` と `List<Number>` の両方を渡しています。`? super Integer` なので、どちらにも整数を追加できます。入力はありません。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    static void addDefaults(List<? super Integer> out) {\n        // TODO 1, 2, 3 を out に追加する\n    }\n\n    public static void main(String[] args) {\n        List<Integer> a = new ArrayList<>();\n        List<Number> b = new ArrayList<>();\n        addDefaults(a);\n        addDefaults(b);\n        System.out.println(a);\n        System.out.println(b);\n    }\n}\n",
+          "task": "今度は **書き込む側** です。渡されたリストに `1` `2` `3` を追加するメソッド `addDefaults` を作ってください。戻り値はありません。\n\n`main` は、`List<Integer>` と `List<Number>` の両方を渡しています。どちらにも整数を **書き込める** ように、引数の型を決めてください。引数の名前は `out` にします。\n\n入力はありません。出力は、`[1, 2, 3]` が2行です。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    // addDefaults を作る\n\n    public static void main(String[] args) {\n        List<Integer> a = new ArrayList<>();\n        List<Number> b = new ArrayList<>();\n        /* 書けたら、この行と、下の「ここまで」の行を消す\n        addDefaults(a);\n        addDefaults(b);\n        ここまで */\n        System.out.println(a);\n        System.out.println(b);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "2種類",
@@ -177,13 +184,18 @@
           ],
           "hiddenCases": [],
           "hints": [
-            "`out.add(1);` のように、1つずつ追加します。書き込むだけなので、キャストは要りません。"
+            "1行目は `static void addDefaults(List<? super Integer> out) {` です。書き込む側なので `super`、中では `out.add(1);` のように1つずつ追加します。"
           ],
           "sourceChecks": [
             {
               "pattern": "out\\s*\\.\\s*add\\s*\\(",
               "minimum": 3,
               "message": "期待される出力を直接書かず、`addDefaults` の中で `out.add(...)` を3回呼んでください（`? super Integer` へは書き込めることを確かめる問題です）。"
+            },
+            {
+              "pattern": "\\?\\s*super\\s+Integer",
+              "minimum": 1,
+              "message": "書き込む側の引数なので `List<? super Integer>` で受け取ってください。"
             }
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    static void addDefaults(List<? super Integer> out) {\n        out.add(1);\n        out.add(2);\n        out.add(3);\n    }\n\n    public static void main(String[] args) {\n        List<Integer> a = new ArrayList<>();\n        List<Number> b = new ArrayList<>();\n        addDefaults(a);\n        addDefaults(b);\n        System.out.println(a);\n        System.out.println(b);\n    }\n}\n"
@@ -200,6 +212,13 @@
           ],
           "answer": 3,
           "explanation": "`src` を `? super Integer` にすると、取り出した値の型が `Object` までしか分からず読めません。raw type は型検査を捨てる書き方で、両方 `List<Object>` にすると `List<Integer>` を渡せません。読む側（提供側）は `? extends`、書く側（受入側）は `? super` です。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "\\?\\s*extends\\s+Number",
+          "minimum": 1,
+          "message": "読むだけの引数なので `List<? extends Number>` で受け取ってください。"
         }
       ]
     },
@@ -355,8 +374,8 @@
             "ch41-o2"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】`src` の中身を全部 `dst` に追加する `copy` の中身を書いてください。\n\n`src` は読むだけなので `? extends T`、`dst` は書き込むだけなので `? super T` です。`main` は、`Integer` のリストを `Number` のリストへ追加しています。\n\n入力は、個数 `n`（`0` もあります）、続けて `n` 個の整数です（マイナスも来ます）。`dst` には最初から `0.5` が入っているので、`3 1 2 3` なら `[0.5, 1, 2, 3]` と出力されます。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    static <T> void copy(List<? extends T> src, List<? super T> dst) {\n        // TODO src の要素を1つずつ dst に追加する\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> src = new ArrayList<>();\n        for (int i = 0; i < n; i++) src.add(sc.nextInt());\n        List<Number> dst = new ArrayList<>(List.of(0.5));\n        copy(src, dst);\n        System.out.println(dst);\n    }\n}\n",
+          "task": "【組み合わせ】`src` の中身を全部 `dst` に追加するメソッド `copy` を作ってください。戻り値はありません。\n\n- 型パラメータ `T` を宣言する\n- `src` は読むだけ、`dst` は書き込むだけ。それぞれ `? extends T` と `? super T` のどちらが合うかを決める\n\n`main` は、`Integer` のリストを `Number` のリストへ追加しています。\n\n入力は、個数 `n`（`0` もあります）、続けて `n` 個の整数です（マイナスも来ます）。`dst` には最初から `0.5` が入っているので、`3 1 2 3` なら `[0.5, 1, 2, 3]` と出力されます。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    // copy を作る\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> src = new ArrayList<>();\n        for (int i = 0; i < n; i++) src.add(sc.nextInt());\n        List<Number> dst = new ArrayList<>(List.of(0.5));\n        /* 書けたら、この行と、下の「ここまで」の行を消す\n        copy(src, dst);\n        ここまで */\n        System.out.println(dst);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "copy",
@@ -382,9 +401,21 @@
             }
           ],
           "hints": [
-            "拡張forでsrcからTを読み、dst.addします。"
+            "`static <T> void copy(List<? extends T> src, List<? super T> dst)` です。中は、拡張forで `src` から `T` を読み、`dst.add` します。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    static <T> void copy(List<? extends T> src, List<? super T> dst) {\n        for (T v : src) {\n            dst.add(v);\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> src = new ArrayList<>();\n        for (int i = 0; i < n; i++) src.add(sc.nextInt());\n        List<Number> dst = new ArrayList<>(List.of(0.5));\n        copy(src, dst);\n        System.out.println(dst);\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    static <T> void copy(List<? extends T> src, List<? super T> dst) {\n        for (T v : src) {\n            dst.add(v);\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> src = new ArrayList<>();\n        for (int i = 0; i < n; i++) src.add(sc.nextInt());\n        List<Number> dst = new ArrayList<>(List.of(0.5));\n        copy(src, dst);\n        System.out.println(dst);\n    }\n}\n",
+          "sourceChecks": [
+            {
+              "pattern": "\\?\\s*extends\\s+T",
+              "minimum": 1,
+              "message": "取り出すだけの側は `List<? extends T>` です。"
+            },
+            {
+              "pattern": "\\?\\s*super\\s+T",
+              "minimum": 1,
+              "message": "入れる側は `List<? super T>` です（Producer-Extends, Consumer-Super）。"
+            }
+          ]
         },
         {
           "objectiveIds": [

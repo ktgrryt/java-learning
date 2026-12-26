@@ -420,8 +420,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "すべてのページの前後で、ログを出すFilterを書きます。\n\n1. `[開始] GET /hello` の形で、メソッドとURLを出力する\n2. 先へ進める\n3. 戻ってきたら、`[終了] status=200` の形で、番号を出力する\n\nログは `System.out.println` で出します。\n\n入力は、リクエストの1行（`メソッド /パス?クエリ` の形）です。`GET /hello` なら、出力はこうです。本文は、`MiniWeb` が最後にまとめて出します。\n\n```\n[開始] GET /hello\n[終了] status=200\n200 OK\nHello\n```",
-          "starterCode": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.*;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/hello\")\npublic class HelloServlet extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        res.getWriter().println(\"Hello\");\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().register(LogFilter.class).register(HelloServlet.class).serve();\n    }\n}\n\n@WebFilter(\"/*\")\nclass LogFilter implements Filter {\n    public void doFilter(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {\n        // TODO 開始の行を出す → 先へ進める → 終了の行を出す\n    }\n}\n",
+          "task": "すべてのページの前後で、ログを出すFilterを作ります。サーブレットと `main` はひな形にあります。\n\n1. `LogFilter` を、**全部のURL** にかかるFilterにする（注釈と `implements`）\n2. `doFilter` を作る。中では、次の順に書く\n   - `[開始] GET /hello` の形で、メソッドとURLを出力する\n   - 先へ進める\n   - 戻ってきたら、`[終了] status=200` の形で、番号を出力する\n\n`doFilter` の1行目は、解説の `AuthFilter` と同じです。ログは `System.out.println` で出します。\n\n入力は、リクエストの1行（`メソッド /パス?クエリ` の形）です。`GET /hello` なら、出力はこうです。本文は、`MiniWeb` が最後にまとめて出します。\n\n```\n[開始] GET /hello\n[終了] status=200\n200 OK\nHello\n```",
+          "starterCode": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.*;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/hello\")\npublic class HelloServlet extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        res.getWriter().println(\"Hello\");\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().register(LogFilter.class).register(HelloServlet.class).serve();\n    }\n}\n\n// 全部のURLにかかる Filter にして、doFilter を作る\nclass LogFilter {\n}\n",
           "visibleCases": [
             {
               "label": "GET",
@@ -437,8 +437,8 @@
             }
           ],
           "hints": [
-            "メソッドは `req.getMethod()`、URLは `req.getRequestURI()` で取れます。",
-            "`chain.doFilter(req, res);` を必ず1回呼びます。",
+            "①は `@WebFilter(\"/*\")` の次の行に `class LogFilter implements Filter {` です。メソッドは `req.getMethod()`、URLは `req.getRequestURI()` で取れます。",
+            "`doFilter` の中では、`chain.doFilter(req, res);` を必ず1回呼びます。",
             "そのあとに `res.getStatus()` で番号を取り、出力します。"
           ],
           "solution": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.*;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/hello\")\npublic class HelloServlet extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        res.getWriter().println(\"Hello\");\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().register(LogFilter.class).register(HelloServlet.class).serve();\n    }\n}\n\n@WebFilter(\"/*\")\nclass LogFilter implements Filter {\n    public void doFilter(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {\n        System.out.println(\"[開始] \" + req.getMethod() + \" \" + req.getRequestURI());\n        chain.doFilter(req, res);\n        System.out.println(\"[終了] status=\" + res.getStatus());\n    }\n}\n",
@@ -447,6 +447,16 @@
               "pattern": "\\.doFilter\\s*\\(",
               "minimum": 1,
               "message": "前処理のあと `chain.doFilter` で次へ渡し、戻ってきたところに後処理を書きます。呼ばないとServletが動きません。"
+            },
+            {
+              "pattern": "@WebFilter",
+              "minimum": 1,
+              "message": "全URLに掛けるので `@WebFilter(\"/*\")` を付けてください。"
+            },
+            {
+              "pattern": "\\bimplements\\s+Filter\\b",
+              "minimum": 1,
+              "message": "`Filter` を実装してください。"
             }
           ]
         }
@@ -593,8 +603,8 @@
             "ch23-o3"
           ],
           "kind": "applied",
-          "task": "【実践】画面の色の設定を、Cookieで覚えます。届いたCookieを読む部分は、ひな形にあります。\n\n`set` が送られてきたときの処理を書いてください。\n\n1. `light` でも `dark` でもなければ `400`。メッセージは `themeはlightまたはdarkです`\n2. 正しければ `theme` に入れ、名前が `theme`、Pathが `/` のCookieを返す\n\n`set` が無ければ、覚えている設定（無ければ `light`）が表示されます。\n\n入力は、1行が1つのリクエスト（`メソッド /パス?クエリ ブラウザ名` の形）で、上から順に処理されます。最後の語が違えば、別の利用者です。`GET /theme?set=dark alice` なら、出力はこうです。\n\n```\n200 OK\n+ Cookie: theme=dark\ntheme=dark\n```",
-          "starterCode": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/theme\")\npublic class Main extends HttpServlet {\n    /** 名前が name の Cookie の値を返す。無ければ other を返す。 */\n    private static String cookie(HttpServletRequest req, String name, String other) {\n        Cookie[] cookies = req.getCookies();\n        if (cookies != null) {\n            for (Cookie c : cookies) {\n                if (c.getName().equals(name)) {\n                    return c.getValue();\n                }\n            }\n        }\n        return other;\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String theme = cookie(req, \"theme\", \"light\");\n        String set = req.getParameter(\"set\");\n\n        if (set != null) {\n            // ① light でも dark でもなければ 400 を返して終わる\n\n            // ② theme に入れて、Cookie を返す\n        }\n\n        res.getWriter().println(\"theme=\" + theme);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).showCookies().serve();\n    }\n}\n",
+          "task": "【実践】画面の色の設定を、Cookieで覚えます。\n\n1. `cookie` … 届いたCookieのうち、名前が `name` のものの値を返す。1つも届いていないとき（`null`）や、見つからないときは `other` を返す\n2. `set` が `light` でも `dark` でもなければ `400`。メッセージは `themeはlightまたはdarkです`\n3. 正しければ `theme` に入れ、名前が `theme`、Pathが `/` のCookieを返す\n\n`set` が無ければ、覚えている設定（無ければ `light`）が表示されます。\n\n入力は、1行が1つのリクエスト（`メソッド /パス?クエリ ブラウザ名` の形）で、上から順に処理されます。最後の語が違えば、別の利用者です。`GET /theme?set=dark alice` なら、出力はこうです。\n\n```\n200 OK\n+ Cookie: theme=dark\ntheme=dark\n```",
+          "starterCode": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/theme\")\npublic class Main extends HttpServlet {\n    /** 名前が name の Cookie の値を返す。無ければ other を返す。 */\n    private static String cookie(HttpServletRequest req, String name, String other) {\n        // TODO ① 届いた Cookie から、名前が name のものを探して値を返す\n        return other;\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String theme = cookie(req, \"theme\", \"light\");\n        String set = req.getParameter(\"set\");\n\n        if (set != null) {\n            // ② light でも dark でもなければ 400 を返して終わる\n\n            // ③ theme に入れて、Cookie を返す\n        }\n\n        res.getWriter().println(\"theme=\" + theme);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).showCookies().serve();\n    }\n}\n",
           "visibleCases": [
             {
               "label": "保存して再利用",
@@ -620,8 +630,8 @@
             }
           ],
           "hints": [
-            "①は `sendError` のあと、`return;` を忘れないようにします。",
-            "②は `theme = set;` のあと、`Cookie c = new Cookie(\"theme\", set);` に `setPath(\"/\")` を付けて `res.addCookie(c);` です。"
+            "①は `Cookie[] cookies = req.getCookies();` を読み、`null` でなければ `for` で回します。名前は `getName()`、値は `getValue()` です。②は `sendError` のあと、`return;` を忘れないようにします。",
+            "③は `theme = set;` のあと、`Cookie c = new Cookie(\"theme\", set);` に `setPath(\"/\")` を付けて `res.addCookie(c);` です。"
           ],
           "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/theme\")\npublic class Main extends HttpServlet {\n    /** 名前が name の Cookie の値を返す。無ければ other を返す。 */\n    private static String cookie(HttpServletRequest req, String name, String other) {\n        Cookie[] cookies = req.getCookies();\n        if (cookies != null) {\n            for (Cookie c : cookies) {\n                if (c.getName().equals(name)) {\n                    return c.getValue();\n                }\n            }\n        }\n        return other;\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String theme = cookie(req, \"theme\", \"light\");\n        String set = req.getParameter(\"set\");\n\n        if (set != null) {\n            if (!set.equals(\"light\") && !set.equals(\"dark\")) {\n                res.sendError(400, \"themeはlightまたはdarkです\");\n                return;\n            }\n            theme = set;\n            Cookie c = new Cookie(\"theme\", set);\n            c.setPath(\"/\");\n            res.addCookie(c);\n        }\n\n        res.getWriter().println(\"theme=\" + theme);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).showCookies().serve();\n    }\n}\n",
           "sourceChecks": [
@@ -634,6 +644,11 @@
               "pattern": "SC_BAD_REQUEST|\\b400\\b",
               "minimum": 1,
               "message": "light / dark 以外が来たら 400 を返してください。"
+            },
+            {
+              "pattern": "\\bgetCookies\\s*\\(",
+              "minimum": 1,
+              "message": "`set` が無いときは保存済みのCookieを読みます。`getCookies` は1つも無いと `null` を返します。"
             }
           ]
         },

@@ -105,8 +105,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "保存した利用者を、**パスワードのハッシュを含まない形** にして返します。\n\n- `toDto` … `User` から `id` と `name` だけを取り出して、`UserDto` を作って返す\n\n入力は、利用者名とパスワードのハッシュです（どちらも空白を含まない1語）。`yamada secretHash` なら、出力はこうです。\n\n```\nUserDto[id=1, name=yamada]\n```",
-          "starterCode": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass User {\n    @Id\n    @GeneratedValue\n    Long id;\n    String name;\n    String passwordHash;\n\n    protected User() { }\n\n    User(String n, String h) {\n        name = n;\n        passwordHash = h;\n    }\n}\n\nrecord UserDto(Long id, String name) { }\n\npublic class JpaDto {\n    static UserDto toDto(User u) {\n        // TODO id と name だけを詰め替えて返す\n        return null;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        User u = new User(sc.next(), sc.next());\n        EntityManager em = MiniJpa.open();\n        em.persist(u);\n        System.out.println(toDto(u));\n    }\n}\n",
+          "task": "保存した利用者を、**パスワードのハッシュを含まない形** にして返します。\n\n1. 外へ返す形の record `UserDto` を作る。持つのは `Long id` と `String name` だけ\n2. `static UserDto toDto(User u)` を作る。`User` から `id` と `name` を取り出して、`UserDto` を作って返す\n\n入力は、利用者名とパスワードのハッシュです（どちらも空白を含まない1語）。`yamada secretHash` なら、出力はこうです。\n\n```\nUserDto[id=1, name=yamada]\n```",
+          "starterCode": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass User {\n    @Id\n    @GeneratedValue\n    Long id;\n    String name;\n    String passwordHash;\n\n    protected User() { }\n\n    User(String n, String h) {\n        name = n;\n        passwordHash = h;\n    }\n}\n\n// ① 外へ返す形の record UserDto を作る\n\npublic class JpaDto {\n    // ② User を UserDto に詰め替える toDto を作る\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        User u = new User(sc.next(), sc.next());\n        EntityManager em = MiniJpa.open();\n        em.persist(u);\n        /* 2つとも書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(toDto(u));\n        ここまで */\n    }\n}\n",
           "visibleCases": [
             {
               "label": "機密を除外",
@@ -122,9 +122,16 @@
             }
           ],
           "hints": [
-            "`return new UserDto(u.id, u.name);`。passwordHashは渡しません。"
+            "①は `record UserDto(Long id, String name) { }`、②の中身は `return new UserDto(u.id, u.name);` です。`passwordHash` は、recordにも入れません。"
           ],
-          "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass User {\n    @Id\n    @GeneratedValue\n    Long id;\n    String name;\n    String passwordHash;\n\n    protected User() { }\n\n    User(String n, String h) {\n        name = n;\n        passwordHash = h;\n    }\n}\n\nrecord UserDto(Long id, String name) { }\n\npublic class JpaDto {\n    static UserDto toDto(User u) {\n        return new UserDto(u.id, u.name);\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        User u = new User(sc.next(), sc.next());\n        EntityManager em = MiniJpa.open();\n        em.persist(u);\n        System.out.println(toDto(u));\n    }\n}\n"
+          "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass User {\n    @Id\n    @GeneratedValue\n    Long id;\n    String name;\n    String passwordHash;\n\n    protected User() { }\n\n    User(String n, String h) {\n        name = n;\n        passwordHash = h;\n    }\n}\n\nrecord UserDto(Long id, String name) { }\n\npublic class JpaDto {\n    static UserDto toDto(User u) {\n        return new UserDto(u.id, u.name);\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        User u = new User(sc.next(), sc.next());\n        EntityManager em = MiniJpa.open();\n        em.persist(u);\n        System.out.println(toDto(u));\n    }\n}\n",
+          "sourceChecks": [
+            {
+              "pattern": "\\brecord\\s+UserDto\\s*\\(\\s*Long\\s+id\\s*,\\s*String\\s+name\\s*\\)",
+              "minimum": 1,
+              "message": "DTOは外へ返す値だけにします。`passwordHash` を含めないでください。"
+            }
+          ]
         }
       ],
       "sourceChecks": [

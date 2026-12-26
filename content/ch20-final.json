@@ -458,8 +458,8 @@
           "code": "class InvalidScoreException extends Exception {\n    InvalidScoreException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n    static int check(int score) throws InvalidScoreException {\n        if (score < 0 || score > 100) {\n            throw new InvalidScoreException(\"範囲外: \" + score);\n        }\n        return score;\n    }\n\n    static String grade(int score) {\n        return switch (score / 10) {\n            case 10, 9 -> \"A\";\n            case 8, 7 -> \"B\";\n            case 6 -> \"C\";\n            default -> \"D\";\n        };\n    }\n\n    public static void main(String[] args) {\n        int[] scores = {100, 95, 89, 70, 69, 60, 59, 0, -1, 101};\n\n        for (int s : scores) {\n            try {\n                int valid = check(s);\n                System.out.println(valid + \" → \" + grade(valid));\n            } catch (InvalidScoreException e) {\n                System.out.println(e.getMessage());\n            }\n        }\n    }\n}\n"
         }
       ],
-      "task": "まず、成績処理の部品を2つ作ります。集計をする `main` はひな形にあります。\n\n1. `check(int score)` … `score` が `0` 未満か `100` より大きければ `InvalidScoreException` を投げる。そうでなければ `score` を返す\n2. `grade(int score)` … **`switch` 式** で評価を返す\n\n| 点数 | 評価 |\n|---|---|\n| `90` 以上 | `A` |\n| `70` 以上 | `B` |\n| `60` 以上 | `C` |\n| それ未満 | `D` |\n\n`score / 10` を調べると、`switch` で書けます（`95 / 10` は `9`、`100 / 10` は `10`）。\n\n入力は、1行目に人数 `k`（1以上）、続く `k` 行に `名前 点数` です。`3` / `田中 95` / `佐藤 72` / `鈴木 -1` なら、出力はこうです（平均と合格者数は、範囲外の人を除いて数えます）。\n\n```\n田中 95 A\n佐藤 72 B\n鈴木 範囲外\n平均 83\n合格 2\n```",
-      "starterCode": "import java.util.Scanner;\n\nclass InvalidScoreException extends Exception {\n    InvalidScoreException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n\n    static int check(int score) throws InvalidScoreException {\n        // TODO ① 範囲外なら例外を投げ、そうでなければ score を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    static String grade(int score) {\n        // TODO ② switch 式で評価を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        int sum = 0;\n        int validCount = 0;\n        int passCount = 0;\n\n        for (int i = 0; i < k; i++) {\n            String name = sc.next();\n            int score = sc.nextInt();\n\n            try {\n                int valid = check(score);\n                System.out.println(name + \" \" + valid + \" \" + grade(valid));\n                sum += valid;\n                validCount++;\n                if (valid >= 60) {\n                    passCount++;\n                }\n            } catch (InvalidScoreException e) {\n                System.out.println(name + \" 範囲外\");\n            }\n        }\n\n        System.out.println(\"平均 \" + (validCount == 0 ? 0 : sum / validCount));\n        System.out.println(\"合格 \" + passCount);\n    }\n}\n",
+      "task": "成績処理の部品を3つ、はじめから作ります。集計をする `main` はひな形にあります。\n\n1. 検査例外 `InvalidScoreException` … `Exception` を受け継ぎ、メッセージを受け取るコンストラクタを持つ\n2. `static int check(int score)` … `score` が `0` 未満か `100` より大きければ `InvalidScoreException` を投げる。そうでなければ `score` を返す\n3. `static String grade(int score)` … **`switch` 式** で評価を返す\n\n| 点数 | 評価 |\n|---|---|\n| `90` 以上 | `A` |\n| `70` 以上 | `B` |\n| `60` 以上 | `C` |\n| それ未満 | `D` |\n\n`score / 10` を調べると、`switch` で書けます（`95 / 10` は `9`、`100 / 10` は `10`）。\n\n入力は、1行目に人数 `k`（1以上）、続く `k` 行に `名前 点数` です。`3` / `田中 95` / `佐藤 72` / `鈴木 -1` なら、出力はこうです（平均と合格者数は、範囲外の人を除いて数えます）。\n\n```\n田中 95 A\n佐藤 72 B\n鈴木 範囲外\n平均 83\n合格 2\n```",
+      "starterCode": "import java.util.Scanner;\n\n// ① 検査例外 InvalidScoreException を作る\n\npublic class Main {\n\n    // ② check を作る\n\n    // ③ grade を作る\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        /* 3つとも書けたら、この行と、下の「ここまで」の行を消す\n        int sum = 0;\n        int validCount = 0;\n        int passCount = 0;\n\n        for (int i = 0; i < k; i++) {\n            String name = sc.next();\n            int score = sc.nextInt();\n\n            try {\n                int valid = check(score);\n                System.out.println(name + \" \" + valid + \" \" + grade(valid));\n                sum += valid;\n                validCount++;\n                if (valid >= 60) {\n                    passCount++;\n                }\n            } catch (InvalidScoreException e) {\n                System.out.println(name + \" 範囲外\");\n            }\n        }\n\n        System.out.println(\"平均 \" + (validCount == 0 ? 0 : sum / validCount));\n        System.out.println(\"合格 \" + passCount);\n        ここまで */\n    }\n}\n",
       "visibleCases": [
         {
           "label": "3人（1人が範囲外）",
@@ -505,9 +505,9 @@
         }
       ],
       "hints": [
-        "①は `if (score < 0 || score > 100) { throw new InvalidScoreException(\"範囲外: \" + score); }` のあとに `return score;` です。",
-        "②は `return switch (score / 10) { ... };` です。最後のセミコロンを忘れずに。",
-        "②の中は `case 10, 9 -> \"A\";`、`case 8, 7 -> \"B\";`、`case 6 -> \"C\";`、`default -> \"D\";` です。`10` を忘れると、100点の人が `D` になってしまいます。"
+        "①は `class InvalidScoreException extends Exception { … }` です。コンストラクタの中は `super(message);` の1行です。",
+        "②は `static int check(int score) throws InvalidScoreException` です。検査例外なので `throws` が要ります。範囲外なら `throw new InvalidScoreException(\"範囲外: \" + score);` です。",
+        "③は `return switch (score / 10) { case 10, 9 -> \"A\"; case 8, 7 -> \"B\"; case 6 -> \"C\"; default -> \"D\"; };` です。`10` を忘れると、100点の人が `D` になってしまいます。"
       ],
       "solution": "import java.util.Scanner;\n\nclass InvalidScoreException extends Exception {\n    InvalidScoreException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n\n    static int check(int score) throws InvalidScoreException {\n        if (score < 0 || score > 100) {\n            throw new InvalidScoreException(\"範囲外: \" + score);\n        }\n        return score;\n    }\n\n    static String grade(int score) {\n        return switch (score / 10) {\n            case 10, 9 -> \"A\";\n            case 8, 7 -> \"B\";\n            case 6 -> \"C\";\n            default -> \"D\";\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        int sum = 0;\n        int validCount = 0;\n        int passCount = 0;\n\n        for (int i = 0; i < k; i++) {\n            String name = sc.next();\n            int score = sc.nextInt();\n\n            try {\n                int valid = check(score);\n                System.out.println(name + \" \" + valid + \" \" + grade(valid));\n                sum += valid;\n                validCount++;\n                if (valid >= 60) {\n                    passCount++;\n                }\n            } catch (InvalidScoreException e) {\n                System.out.println(name + \" 範囲外\");\n            }\n        }\n\n        System.out.println(\"平均 \" + (validCount == 0 ? 0 : sum / validCount));\n        System.out.println(\"合格 \" + passCount);\n    }\n}\n",
       "extraTasks": [
@@ -619,6 +619,18 @@
           ],
           "answer": 3,
           "explanation": "モジュールは必須ではありません。`module-info.java` がなければ **unnamed module** として扱われ、これまでどおり動きます（このアプリもそうです）。なお `java.base` はどのモジュールからも暗黙的に `requires` されるので、`String` や `List` はいつでも使えます。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "\\bthrows\\s+InvalidScoreException",
+          "minimum": 1,
+          "message": "`InvalidScoreException` は検査例外です。`check` に `throws InvalidScoreException` を付けてください。"
+        },
+        {
+          "pattern": "class\\s+InvalidScoreException\\s+extends\\s+Exception\\b",
+          "minimum": 1,
+          "message": "`InvalidScoreException` は `extends Exception` で作ってください（検査例外になります）。"
         }
       ]
     },

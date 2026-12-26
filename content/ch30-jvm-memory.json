@@ -440,8 +440,8 @@
             "30-o2"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】LRUキャッシュに、「入れる」と「取り出す」の操作をします。操作ごとに1行出力してください。\n\n| 操作 | すること | 出力 |\n|---|---|---|\n| `put key` | 入れる。容量を超えたら、いちばん古いキーを消して `evicted` を増やす | `put key size=件数`（消したあとの件数） |\n| `get key` | 取り出す | あれば `hit key`、なければ `miss key` |\n\n最後の2行（残っているキーと、消した数）は、ひな形が出力します。\n\n入力は、容量 `limit`、操作の数 `n`、続けて操作が `n` 組です。`2 6 put a put b get a put c get b get c` なら、出力はこうです。\n\n```\nput a size=1\nput b size=2\nhit a\nput c size=2\nmiss b\nhit c\nkeys=[a, c]\nevicted=1\n```",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int n = sc.nextInt();\n        int evicted = 0;\n        LinkedHashMap<String, Integer> cache = new LinkedHashMap<>(16, 0.75f, true);\n        for (int i = 0; i < n; i++) {\n            String op = sc.next();\n            String key = sc.next();\n\n            if (op.equals(\"put\")) {\n                // ① 入れて、超えていれば古いキーを消し、出力する\n            } else {\n                // ② 取り出して、hit か miss を出力する\n            }\n        }\n        System.out.println(\"keys=\" + new ArrayList<>(cache.keySet()));\n        System.out.println(\"evicted=\" + evicted);\n    }\n}\n",
+          "task": "【組み合わせ】LRUキャッシュに、「入れる」と「取り出す」の操作をします。\n\n1. `cache` を、**使った順に並ぶ** `Map` に変える（ひな形は、順番を覚えない `HashMap` です）\n2. 操作ごとに、次のことをして1行出力する\n\n| 操作 | すること | 出力 |\n|---|---|---|\n| `put key` | 入れる。容量を超えたら、いちばん古いキーを消して `evicted` を増やす | `put key size=件数`（消したあとの件数） |\n| `get key` | 取り出す | あれば `hit key`、なければ `miss key` |\n\n最後の2行（残っているキーと、消した数）は、ひな形が出力します。\n\n入力は、容量 `limit`、操作の数 `n`、続けて操作が `n` 組です。`2 6 put a put b get a put c get b get c` なら、出力はこうです。\n\n```\nput a size=1\nput b size=2\nhit a\nput c size=2\nmiss b\nhit c\nkeys=[a, c]\nevicted=1\n```",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int n = sc.nextInt();\n        int evicted = 0;\n        // ① 使った順に並ぶ Map に変える\n        Map<String, Integer> cache = new HashMap<>();\n        for (int i = 0; i < n; i++) {\n            String op = sc.next();\n            String key = sc.next();\n\n            if (op.equals(\"put\")) {\n                // ② 入れて、超えていれば古いキーを消し、出力する\n            } else {\n                // ③ 取り出して、hit か miss を出力する\n            }\n        }\n        System.out.println(\"keys=\" + new ArrayList<>(cache.keySet()));\n        System.out.println(\"evicted=\" + evicted);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "再アクセスで追い出す相手が変わる",
@@ -477,16 +477,26 @@
             }
           ],
           "hints": [
-            "①は30-2と同じ形です。消したら `evicted++;` を忘れずに。",
+            "①は `new LinkedHashMap<>(16, 0.75f, true)` です。3つ目の `true` が「使った順」の印です。②は30-2と同じ形で、消したら `evicted++;` を忘れずに。",
             "出力は、消したあとの `cache.size()` を使います。",
-            "②は `cache.get(key) != null` で調べます。`containsKey` では「使った」ことにならず、並び順が変わりません。"
+            "③は `cache.get(key) != null` で調べます。`containsKey` では「使った」ことにならず、並び順が変わりません。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int n = sc.nextInt();\n        int evicted = 0;\n        LinkedHashMap<String, Integer> cache = new LinkedHashMap<>(16, 0.75f, true);\n        for (int i = 0; i < n; i++) {\n            String op = sc.next();\n            String key = sc.next();\n\n            if (op.equals(\"put\")) {\n                cache.put(key, i);\n                if (cache.size() > limit) {\n                    String oldest = cache.keySet().iterator().next();\n                    cache.remove(oldest);\n                    evicted++;\n                }\n                System.out.println(\"put \" + key + \" size=\" + cache.size());\n            } else {\n                if (cache.get(key) != null) {\n                    System.out.println(\"hit \" + key);\n                } else {\n                    System.out.println(\"miss \" + key);\n                }\n            }\n        }\n        System.out.println(\"keys=\" + new ArrayList<>(cache.keySet()));\n        System.out.println(\"evicted=\" + evicted);\n    }\n}\n",
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int n = sc.nextInt();\n        int evicted = 0;\n        Map<String, Integer> cache = new LinkedHashMap<>(16, 0.75f, true);\n        for (int i = 0; i < n; i++) {\n            String op = sc.next();\n            String key = sc.next();\n\n            if (op.equals(\"put\")) {\n                cache.put(key, i);\n                if (cache.size() > limit) {\n                    String oldest = cache.keySet().iterator().next();\n                    cache.remove(oldest);\n                    evicted++;\n                }\n                System.out.println(\"put \" + key + \" size=\" + cache.size());\n            } else {\n                if (cache.get(key) != null) {\n                    System.out.println(\"hit \" + key);\n                } else {\n                    System.out.println(\"miss \" + key);\n                }\n            }\n        }\n        System.out.println(\"keys=\" + new ArrayList<>(cache.keySet()));\n        System.out.println(\"evicted=\" + evicted);\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "\\.iterator\\s*\\(|removeEldestEntry",
               "minimum": 1,
               "message": "追い出す相手は先頭です。`iterator` で1つ目を取り出して削除するか、`removeEldestEntry` を上書きしてください。"
+            },
+            {
+              "pattern": "\\bnew\\s+LinkedHashMap\\b",
+              "minimum": 1,
+              "message": "入れた順・使った順を覚えるので `LinkedHashMap` を使ってください。"
+            },
+            {
+              "pattern": ",\\s*true\\s*\\)",
+              "minimum": 1,
+              "message": "アクセス順にするには3引数のコンストラクタで `true` を渡します（既定は挿入順なのでLRUになりません）。"
             }
           ]
         },
@@ -495,8 +505,8 @@
             "30-o3"
           ],
           "kind": "applied",
-          "task": "【実践】使い終わったら必ず閉じる資源 `Tracked` を完成させ、`try-with-resources` で使います。`use` の中身はひな形にあります。\n\n1. コンストラクタ … `open` を1増やし、`open 名前` と出力する\n2. `close` … `open` を1減らし、`close 名前` と出力する\n3. `main` … 資源を1つずつ `try-with-resources` で開いて `use(fail)` を呼ぶ。`IllegalStateException` が起きても受け止めて、次へ進む\n\n入力は、件数 `n`、続けて `名前 mode` が `n` 組です。`mode` が `fail` なら、使っている途中で例外が起きます。`2 db ok cache fail` なら、出力はこうです。\n\n```\nopen db\nuse db\nclose db\nopen cache\nerror cache\nclose cache\nopen=0\n```\n\n例外が起きても `close` が動き、最後の `open` が `0` に戻ることを確かめてください。",
-          "starterCode": "import java.util.*;\n\nclass Tracked implements AutoCloseable {\n    static int open;\n    private final String name;\n\n    Tracked(String name) {\n        this.name = name;\n        // ① open を増やして出力する\n    }\n\n    void use(boolean fail) {\n        if (fail) {\n            System.out.println(\"error \" + name);\n            throw new IllegalStateException(name);\n        }\n        System.out.println(\"use \" + name);\n    }\n\n    public void close() {\n        // ② open を減らして出力する\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            boolean fail = sc.next().equals(\"fail\");\n            // ③ try-with-resources で開いて使う\n        }\n        System.out.println(\"open=\" + Tracked.open);\n    }\n}\n",
+          "task": "【実践】使い終わったら必ず閉じる資源 `Tracked` を完成させ、`try-with-resources` で使います。`use` の中身はひな形にあります。\n\n1. コンストラクタ … `open` を1増やし、`open 名前` と出力する\n2. `Tracked` を `try-with-resources` で使えるようにし、`close` を作る … `open` を1減らし、`close 名前` と出力する\n3. `main` … 資源を1つずつ `try-with-resources` で開いて `use(fail)` を呼ぶ。`IllegalStateException` が起きても受け止めて、次へ進む\n\n入力は、件数 `n`、続けて `名前 mode` が `n` 組です。`mode` が `fail` なら、使っている途中で例外が起きます。`2 db ok cache fail` なら、出力はこうです。\n\n```\nopen db\nuse db\nclose db\nopen cache\nerror cache\nclose cache\nopen=0\n```\n\n例外が起きても `close` が動き、最後の `open` が `0` に戻ることを確かめてください。",
+          "starterCode": "import java.util.*;\n\n// ② try-with-resources で使えるようにする\nclass Tracked {\n    static int open;\n    private final String name;\n\n    Tracked(String name) {\n        this.name = name;\n        // ① open を増やして出力する\n    }\n\n    void use(boolean fail) {\n        if (fail) {\n            System.out.println(\"error \" + name);\n            throw new IllegalStateException(name);\n        }\n        System.out.println(\"use \" + name);\n    }\n\n    // ② close を作る\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            boolean fail = sc.next().equals(\"fail\");\n            // ③ try-with-resources で開いて使う\n        }\n        System.out.println(\"open=\" + Tracked.open);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "成功と失敗が混じる",
@@ -532,7 +542,7 @@
             }
           ],
           "hints": [
-            "①は `open++;` と `System.out.println(\"open \" + name);` です。②は `open--;` にします。",
+            "①は `open++;` と `System.out.println(\"open \" + name);` です。②は `class Tracked implements AutoCloseable` とし、`public void close()` の中で `open--;` と出力をします。",
             "③は `try (Tracked t = new Tracked(name)) { t.use(fail); }` の形です。かっこの中で作った資源は、終わると自動で `close` されます。",
             "続けて `catch (IllegalStateException e) { }` を書くと、例外が起きても次の資源へ進めます。"
           ],
@@ -542,6 +552,16 @@
               "pattern": "\\btry\\s*\\(",
               "minimum": 1,
               "message": "`try (Tracked t = new Tracked(name))` の形で開いてください。"
+            },
+            {
+              "pattern": "\\bimplements\\s+AutoCloseable\\b",
+              "minimum": 1,
+              "message": "try-with-resources で閉じてもらうには `AutoCloseable` を実装してください。"
+            },
+            {
+              "pattern": "\\bvoid\\s+close\\s*\\(",
+              "minimum": 1,
+              "message": "`close()` を実装してください。例外が出ても、開いた資源はここで閉じられます。"
             }
           ]
         }

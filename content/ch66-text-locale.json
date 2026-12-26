@@ -192,8 +192,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "言語に合わせて挨拶を出力します。文言は、`MessagesJa` と `MessagesEn` の `greeting` に入っています。\n\n1. `lang` が `ja` なら `MessagesJa`、違えば `MessagesEn` を作る\n2. `greeting` の文言を取り出し、`MessageFormat.format` で `{0}` に名前を埋めて出力する\n\n入力は、言語（`ja` か `en`）、名前の順です。`ja 太郎` なら `こんにちは、太郎さん`、`en Alice` なら `Hello, Alice` です。",
-          "starterCode": "import java.text.*;\nimport java.util.*;\n\nclass MessagesJa extends ListResourceBundle {\n    protected Object[][] getContents() {\n        return new Object[][] {{\"greeting\", \"こんにちは、{0}さん\"}};\n    }\n}\n\nclass MessagesEn extends ListResourceBundle {\n    protected Object[][] getContents() {\n        return new Object[][] {{\"greeting\", \"Hello, {0}\"}};\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String lang = sc.next(), name = sc.next();\n        // TODO lang に合う文言集を選び、greeting に名前を埋めて出力する\n    }\n}\n",
+          "task": "言語に合わせて挨拶を出力します。日本語の文言集 `MessagesJa` は、ひな形にあります。\n\n1. 英語の文言集 `MessagesEn` を作る。`greeting` の文言は `Hello, {0}`\n2. `lang` が `ja` なら `MessagesJa`、違えば `MessagesEn` を選ぶ。`greeting` の文言を取り出し、`MessageFormat.format` で `{0}` に名前を埋めて出力する\n\n入力は、言語（`ja` か `en`）、名前の順です。`ja 太郎` なら `こんにちは、太郎さん`、`en Alice` なら `Hello, Alice` です。",
+          "starterCode": "import java.text.*;\nimport java.util.*;\n\nclass MessagesJa extends ListResourceBundle {\n    protected Object[][] getContents() {\n        return new Object[][] {{\"greeting\", \"こんにちは、{0}さん\"}};\n    }\n}\n\n// ① 英語の文言集 MessagesEn を作る（MessagesJa をまねる）\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String lang = sc.next(), name = sc.next();\n        // ② lang に合う文言集を選び、greeting に名前を埋めて出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "日本語",
@@ -218,7 +218,7 @@
           ],
           "hiddenCases": [],
           "hints": [
-            "文言集は、どちらも `ResourceBundle` 型の変数で受けられます。`ResourceBundle bundle = lang.equals(\"ja\") ? new MessagesJa() : new MessagesEn();` です。",
+            "①は `MessagesJa` と同じ形で、クラス名と文言だけが違います。②の文言集は `ResourceBundle bundle = lang.equals(\"ja\") ? new MessagesJa() : new MessagesEn();` で選べます。",
             "`MessageFormat.format(bundle.getString(\"greeting\"), name)` を出力します。"
           ],
           "solution": "import java.text.*;\nimport java.util.*;\n\nclass MessagesJa extends ListResourceBundle {\n    protected Object[][] getContents() {\n        return new Object[][] {{\"greeting\", \"こんにちは、{0}さん\"}};\n    }\n}\n\nclass MessagesEn extends ListResourceBundle {\n    protected Object[][] getContents() {\n        return new Object[][] {{\"greeting\", \"Hello, {0}\"}};\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String lang = sc.next(), name = sc.next();\n        ResourceBundle bundle = lang.equals(\"ja\") ? new MessagesJa() : new MessagesEn();\n        System.out.println(MessageFormat.format(bundle.getString(\"greeting\"), name));\n    }\n}\n",
@@ -232,6 +232,11 @@
               "pattern": "\\bgetString\\s*\\(",
               "minimum": 1,
               "message": "`greeting` のパターンは、選んだbundleから `getString` で取り出してください。文言をコードへ直接書くと、bundleを分けた意味がなくなります。"
+            },
+            {
+              "pattern": "extends\\s+ListResourceBundle\\b",
+              "minimum": 2,
+              "message": "言語ごとに `ListResourceBundle` を継承したクラスを用意してください。"
             }
           ]
         },

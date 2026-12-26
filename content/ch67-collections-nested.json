@@ -172,8 +172,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "こんどは `static` を付けない **内部クラス** です。内部クラス `Step` は、外側の `Counter` のフィールドを直接使えます。\n\n`Step` の `add(int n)` の中で、外側の `value` を `n` 増やしてください。`main` は `c.new Step()` で `Step` を作り、`add` を2回呼びます。\n\n整数が2つ、`a` `b` の順で入力され、この順で足します（マイナスも来ます）。`3 4` なら `7` と出力されます。",
-          "starterCode": "import java.util.*;\n\nclass Counter {\n    private int value;\n\n    class Step {\n        void add(int n) {\n            // TODO 外側の value を n 増やす\n        }\n    }\n\n    int value() {\n        return value;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Counter c = new Counter();\n        Counter.Step step = c.new Step();\n        step.add(sc.nextInt());\n        step.add(sc.nextInt());\n        System.out.println(c.value());\n    }\n}\n",
+          "task": "こんどは `static` を付けない **内部クラス** です。内部クラスは、外側のクラスのフィールドを直接使えます。\n\n`Counter` の中に、内部クラス `Step` を作ってください。\n\n- `void add(int n)` … 外側の `value` を `n` 増やす\n\n`main` は `c.new Step()` で `Step` を作り、`add` を2回呼びます。\n\n整数が2つ、`a` `b` の順で入力され、この順で足します（マイナスも来ます）。`3 4` なら `7` と出力されます。",
+          "starterCode": "import java.util.*;\n\nclass Counter {\n    private int value;\n\n    // ここに、内部クラス Step を作る\n\n    int value() {\n        return value;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Counter c = new Counter();\n        /* 書けたら、この行と、下の「ここまで」の行を消す\n        Counter.Step step = c.new Step();\n        step.add(sc.nextInt());\n        step.add(sc.nextInt());\n        ここまで */\n        System.out.println(c.value());\n    }\n}\n",
           "visibleCases": [
             {
               "label": "加算",
@@ -199,8 +199,8 @@
             }
           ],
           "hints": [
-            "外側のフィールドは、そのまま `value` と書けます。`value += n;` です。",
-            "`Step` は `c.new Step()` で作られているので、`c` の `value` が増えます。"
+            "`Counter` の中に `class Step { void add(int n) { … } }` と書きます。外側のフィールドは、そのまま `value` と書けます。`value += n;` です。",
+            "`Step` は `c.new Step()` で作られているので、`c` の `value` が増えます。`static` を付けると、外側の `value` に触れなくなります。"
           ],
           "solution": "import java.util.*;\n\nclass Counter {\n    private int value;\n\n    class Step {\n        void add(int n) {\n            value += n;\n        }\n    }\n\n    int value() {\n        return value;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Counter c = new Counter();\n        Counter.Step step = c.new Step();\n        step.add(sc.nextInt());\n        step.add(sc.nextInt());\n        System.out.println(c.value());\n    }\n}\n",
           "sourceChecks": [
@@ -209,6 +209,11 @@
               "minimum": 0,
               "maximum": 0,
               "message": "外側のインスタンスと結び付く inner class なので `static` は付けません。付けると外側の `value` に触れなくなります。"
+            },
+            {
+              "pattern": "\\bclass\\s+Step\\b",
+              "minimum": 1,
+              "message": "`Counter` の中に `Step` を作ってください。"
             }
           ]
         }

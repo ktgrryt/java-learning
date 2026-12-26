@@ -97,8 +97,8 @@
       "extraTasks": [
         {
           "kind": "drill",
-          "task": "障害が何件かあるときに、それぞれの直前の配備を見つけます。読み込みと出力は、ひな形にあります。\n\n`latestBefore` を完成させてください。`deploys` のうち、`at()` が `target` より後ではないもの（同じ時刻は含める）の中で、いちばん新しいものを返します。無ければ `null` を返します。\n\n`for` でも `stream` でも書けます。\n\n入力は、障害の数と時刻、配備の数と「時刻 版」です。\n\n```\n2\n2026-08-12T09:14:07Z\n2026-08-11T12:00:00Z\n2\n2026-08-11T11:05:00Z inventory-1.9.0\n2026-08-12T09:12:58Z orders-2.4.0\n```\n\nこの入力なら、出力はこうです。\n\n```\nprevious=orders-2.4.0 elapsedSeconds=69\nprevious=inventory-1.9.0 elapsedSeconds=3300\n```",
-          "starterCode": "import java.time.*;\nimport java.util.*;\n\nrecord Deploy(Instant at, String name) { }\n\npublic class Main {\n    static Deploy latestBefore(Instant target, List<Deploy> deploys) {\n        // TODO target 以前で、いちばん新しい配備を返す\n        return null;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        List<Instant> targets = new ArrayList<>();\n        for (int i = 0; i < m; i++) {\n            targets.add(Instant.parse(sc.next()));\n        }\n        int n = sc.nextInt();\n        List<Deploy> deploys = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            deploys.add(new Deploy(Instant.parse(sc.next()), sc.next()));\n        }\n\n        for (Instant target : targets) {\n            Deploy latest = latestBefore(target, deploys);\n            if (latest == null) {\n                System.out.println(\"previous=NONE\");\n            } else {\n                long seconds = Duration.between(latest.at(), target).toSeconds();\n                System.out.println(\"previous=\" + latest.name() + \" elapsedSeconds=\" + seconds);\n            }\n        }\n    }\n}\n",
+          "task": "障害が何件かあるときに、それぞれの直前の配備と、そこからの秒数を報告します。直前の配備を返す `latestBefore`（無ければ `null`）と読み込みは、ひな形にあります。\n\n`main` の最後に、`targets`（障害の時刻）を順に見て、1件につき1行を出力する処理を書いてください。\n\n- 直前の配備があれば、`previous=版 elapsedSeconds=秒数`。秒数は、配備から障害までを `Duration.between` で求める\n- 無ければ、`previous=NONE`\n\n入力は、障害の数と時刻、配備の数と「時刻 版」です。\n\n```\n2\n2026-08-12T09:14:07Z\n2026-08-11T12:00:00Z\n2\n2026-08-11T11:05:00Z inventory-1.9.0\n2026-08-12T09:12:58Z orders-2.4.0\n```\n\nこの入力なら、出力はこうです。\n\n```\nprevious=orders-2.4.0 elapsedSeconds=69\nprevious=inventory-1.9.0 elapsedSeconds=3300\n```",
+          "starterCode": "import java.time.*;\nimport java.util.*;\n\nrecord Deploy(Instant at, String name) { }\n\npublic class Main {\n    static Deploy latestBefore(Instant target, List<Deploy> deploys) {\n        Deploy latest = null;\n        for (Deploy deploy : deploys) {\n            if (!deploy.at().isAfter(target)\n                    && (latest == null || deploy.at().isAfter(latest.at()))) {\n                latest = deploy;\n            }\n        }\n        return latest;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        List<Instant> targets = new ArrayList<>();\n        for (int i = 0; i < m; i++) {\n            targets.add(Instant.parse(sc.next()));\n        }\n        int n = sc.nextInt();\n        List<Deploy> deploys = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            deploys.add(new Deploy(Instant.parse(sc.next()), sc.next()));\n        }\n\n        // TODO 障害ごとに、直前の配備を探して1行出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "2件の障害を順に調べる",
@@ -124,12 +124,19 @@
             }
           ],
           "hints": [
-            "`Deploy latest = null;` から始めて、条件に合うたびに書き換え、最後に `return latest;` で返します。",
-            "`stream` なら、`filter` で絞って `.max(Comparator.comparing(Deploy::at)).orElse(null)` と書けます。"
+            "`for (Instant target : targets)` の中で `Deploy latest = latestBefore(target, deploys);` と受け取り、先に `null` かどうかを調べます。",
+            "秒数は `Duration.between(latest.at(), target).toSeconds()` です。古いほうを先に書きます。"
           ],
           "solution": "import java.time.*;\nimport java.util.*;\n\nrecord Deploy(Instant at, String name) { }\n\npublic class Main {\n    static Deploy latestBefore(Instant target, List<Deploy> deploys) {\n        Deploy latest = null;\n        for (Deploy deploy : deploys) {\n            if (!deploy.at().isAfter(target)\n                    && (latest == null || deploy.at().isAfter(latest.at()))) {\n                latest = deploy;\n            }\n        }\n        return latest;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        List<Instant> targets = new ArrayList<>();\n        for (int i = 0; i < m; i++) {\n            targets.add(Instant.parse(sc.next()));\n        }\n        int n = sc.nextInt();\n        List<Deploy> deploys = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            deploys.add(new Deploy(Instant.parse(sc.next()), sc.next()));\n        }\n\n        for (Instant target : targets) {\n            Deploy latest = latestBefore(target, deploys);\n            if (latest == null) {\n                System.out.println(\"previous=NONE\");\n            } else {\n                long seconds = Duration.between(latest.at(), target).toSeconds();\n                System.out.println(\"previous=\" + latest.name() + \" elapsedSeconds=\" + seconds);\n            }\n        }\n    }\n}\n",
           "rubric": [
             "diagnose"
+          ],
+          "sourceChecks": [
+            {
+              "pattern": "Duration\\s*\\.\\s*between",
+              "minimum": 1,
+              "message": "経過秒は自分で引き算せず、`Duration.between` で求めてください。"
+            }
           ]
         }
       ],

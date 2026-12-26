@@ -437,8 +437,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "アプリの名前は、`main` で `appName` という名前の設定として渡してあります。最初に1回だけ読んで、フィールドに入れておきます。\n\n- `init()` の中で、`appName` の値を読んでフィールドに入れる\n\n`init()` は、サーブレットが使われ始めるときに1回だけ呼ばれます。このフィールドはそのあと変わらないので、みんなで共有しても安全です。\n\n入力は、1行が1つのリクエスト（`メソッド /パス?クエリ` の形）で、上から順に処理されます。`GET /info` なら、出力はこうです。\n\n```\n200 OK\napp=Shop\n```",
-          "starterCode": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/info\")\npublic class InfoServlet extends HttpServlet {\n    private String appName;\n\n    public void init() throws ServletException {\n        // TODO appName の設定を読んで、フィールドに入れる\n    }\n\n    protected void doGet(HttpServletRequest q, HttpServletResponse s) throws IOException {\n        s.getWriter().println(\"app=\" + appName);\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().initParameter(\"appName\", \"Shop\").register(InfoServlet.class).serve();\n    }\n}\n",
+          "task": "アプリの名前は、`main` で `appName` という名前の設定として渡してあります。最初に1回だけ読んで、フィールドに入れておきます。\n\n- `init()` を作り、その中で `appName` の値を読んでフィールドに入れる\n\n`init()` は、サーブレットが使われ始めるときに1回だけ呼ばれます。このフィールドはそのあと変わらないので、みんなで共有しても安全です。\n\n入力は、1行が1つのリクエスト（`メソッド /パス?クエリ` の形）で、上から順に処理されます。`GET /info` なら、出力はこうです。\n\n```\n200 OK\napp=Shop\n```",
+          "starterCode": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/info\")\npublic class InfoServlet extends HttpServlet {\n    private String appName;\n\n    // ここに、最初に1回だけ呼ばれるメソッドを作る\n\n    protected void doGet(HttpServletRequest q, HttpServletResponse s) throws IOException {\n        s.getWriter().println(\"app=\" + appName);\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().initParameter(\"appName\", \"Shop\").register(InfoServlet.class).serve();\n    }\n}\n",
           "visibleCases": [
             {
               "label": "設定を表示",
@@ -454,8 +454,8 @@
             }
           ],
           "hints": [
-            "`getServletContext()` はHttpServletのメソッド。",
-            "`appName = getServletContext().getInitParameter(\"appName\");` をinitに書きます。"
+            "`public void init() throws ServletException { … }` と書きます。設定は `getServletContext()`（HttpServletのメソッド）から読みます。",
+            "中身は `appName = getServletContext().getInitParameter(\"appName\");` です。"
           ],
           "solution": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/info\")\npublic class InfoServlet extends HttpServlet {\n    private String appName;\n\n    public void init() throws ServletException {\n        appName = getServletContext().getInitParameter(\"appName\");\n    }\n\n    protected void doGet(HttpServletRequest q, HttpServletResponse s) throws IOException {\n        s.getWriter().println(\"app=\" + appName);\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().initParameter(\"appName\", \"Shop\").register(InfoServlet.class).serve();\n    }\n}\n",
           "sourceChecks": [
@@ -463,6 +463,11 @@
               "pattern": "\\bgetInitParameter\\s*\\(",
               "minimum": 1,
               "message": "初期化パラメータは `getInitParameter` で読みます。"
+            },
+            {
+              "pattern": "\\bvoid\\s+init\\s*\\(",
+              "minimum": 1,
+              "message": "リクエストごとに読み直さないよう、`init()` で1回だけ受け取ってください。"
             }
           ]
         }
