@@ -607,6 +607,7 @@ const HELPERS = `window.__t = {
       return { error: 'カフェ画面が描かれない' };
     }
     const title = document.getElementById('learningBtn').title;
+    document.getElementById('cafeTabequipment').click();
     const buyable = [...document.querySelectorAll(
       '.cafe-item-buy, .equipment-upgrade-btn, .cafe-automation-buy')].filter(b => !b.disabled);
     let bought = null;
@@ -1873,13 +1874,14 @@ const HELPERS = `window.__t = {
     shortcut);
   check(shortcut.metaInEditor === true, 'コード欄からでも ⌘K は効く', shortcut);
 
-  // ── 検索ボタン（一覧の開閉） はどの画面でも出す ────────────────────────────────────────
+  // ── 検索ボタン（一覧の開閉） は、カフェ以外のどの画面でも出す ──────────────────────────
   //
-  // ホームとカフェでは以前隠していた。隠すと、章とレッスンの一覧を開く手立ても、
+  // ホームでは以前隠していた。隠すと、章とレッスンの一覧を開く手立ても、
   // 開いたまま移ってきたときに閉じる手立ても無くなる。CSS1行で消える性質のものなので、
   // 画面ごとに実際の display を見る。
+  // カフェだけは画面いっぱいの店なので、一覧ごと出さない（開いたまま移ってきても出ない）。
   const toggles = {};
-  for (const [name, hash] of [['ホーム', '#menu'], ['カフェ', '#cafe'], ['復習ホーム', '#review']]) {
+  for (const [name, hash] of [['ホーム', '#menu'], ['復習ホーム', '#review']]) {
     await open(hash);
     toggles[name] = await ev(`(() => {
       const btn = document.getElementById('sidebarToggle');
@@ -1892,9 +1894,28 @@ const HELPERS = `window.__t = {
   }
   const toggleNames = Object.keys(toggles);
   check(toggleNames.every(k => toggles[k].before.shown && toggles[k].shown),
-    'ホーム・カフェ・復習ホームでも検索ボタン（一覧の開閉）が出ている', toggles);
+    'ホームと復習ホームでも検索ボタン（一覧の開閉）が出ている', toggles);
   check(toggleNames.every(k => toggles[k].hidden !== toggles[k].before.hidden),
-    'どの画面でも検索ボタン（一覧の開閉）でサイドバーを開閉できる', toggles);
+    'どちらの画面でも検索ボタン（一覧の開閉）でサイドバーを開閉できる', toggles);
+
+  const placed = await ev(`(() => {
+    if (document.body.classList.contains('sidebar-hidden')) {
+      document.getElementById('sidebarToggle').click();
+    }
+    const side = document.getElementById('sidebar').getBoundingClientRect();
+    const main = document.getElementById('content').getBoundingClientRect();
+    return { side: [side.left, side.right], main: [main.left, main.right] };
+  })()`);
+  check(placed.side[0] === 0 && placed.side[1] <= placed.main[0] + 1,
+    'サイドバーは左に出て、本文はその右に並ぶ', placed);
+  await open('#cafe');
+  const inCafe = await ev(`(() => {
+    const shown = id => getComputedStyle(document.getElementById(id)).display !== 'none';
+    return { sidebar: shown('sidebar'), toggle: shown('sidebarToggle'),
+             left: document.getElementById('content').getBoundingClientRect().left };
+  })()`);
+  check(!inCafe.sidebar && !inCafe.toggle && inCafe.left === 0,
+    '一覧を開いたままカフェへ移っても、店が画面いっぱいに出る', inCafe);
 
   // ── 貼り付いた編見出しの上に隙間ができていないか ────────────────────
   //

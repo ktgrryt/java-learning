@@ -152,8 +152,8 @@ def roads(night=False):
         boxes([((x + i * .1, -8.05, -.137), (.05, .26, .01)) for i in range(7)], iron, I, 0)
 
 
-def lot(kind='tiles', col=None):
-    """店の敷地（一辺12）。上に小物を並べるので、手前のL字は平らに空けておく。"""
+def lot(kind='tiles', col=None, bare=None):
+    """店の敷地（一辺12）。上に小物を並べるので、手前のL字は平らに空けておく。bare(x, y) が真の場所には芝を植えない。"""
     if kind == 'grass':
         slab(-6.1, 6.1, -6.1, 6.1, .05, mat('#8a9a55', .95, var=.2, scale=1.2))
         path = lambda x, y: (np.abs(x + y) < 1.15 + .2 * np.sin(x * 3)) & (x > -.2)
@@ -167,7 +167,8 @@ def lot(kind='tiles', col=None):
                     it.append(((t + q * .36, -t + q * .36, .06), (random.uniform(.44, .52), random.uniform(.44, .52), .05), R(random.uniform(-14, 14))))
         if col != 'plain':
             boxes(it, mat('#cdbfa6', .9, var=.12, scale=5, bump=.3), I, .03, .1)
-        grass(-6.1, 6.1, -6.1, 6.1, .05, 90, hole=path if col != 'plain' else lambda x, y: (x > -3) & (y < 3))
+        hole = path if col != 'plain' else lambda x, y: (x > -3) & (y < 3)
+        grass(-6.1, 6.1, -6.1, 6.1, .05, 90, hole=(lambda x, y: hole(x, y) | bare(x, y)) if bare else hole)
         flowers([(random.uniform(-5.8, 5.8), random.choice([random.uniform(2.5, 5.8), random.uniform(-5.8, -3)]), .06) for _ in range(46)], ('#ffffff', '#ffd95e', '#f49ab0'))
         return
     pavers(-6.1, 6.1, -6.1, 6.1, .07, *{'tiles': (.44, .44), 'brick': (.5, .25), 'stone': (.9, .6), 'deck': (1.6, .22)}[kind],

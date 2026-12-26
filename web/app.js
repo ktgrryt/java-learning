@@ -151,23 +151,21 @@
    * （→ {@link buildReviewQuizQueue}）。
    */
   var REVIEW_QUIZ_SESSION_SIZE = 3;
-  var activeCafeSection = 'equipment'; // equipment / network / items
+  var cafePanel = null;     // カフェで開いている画面: equipment / network / items / record（閉じていれば null）
+  var cafeInside = true;    // カフェで見ているのは店内か（false なら店の外）
   var cafePassiveTimer = null;
   var cafePassiveSessionId = null;
   var cafePassiveBusy = false;
   var cafeItemsSeenBusy = false;
   var CAFE_PASSIVE_INTERVAL_MS = 2500;
 
-  // 店舗シーンのSVGを載せる要素。カフェ画面を描き直すたびに作り直すのではなく、
+  // 店舗シーンの絵を載せる要素。カフェ画面を描き直すたびに作り直すのではなく、
   // 一度作ったものを使い回して新しい置き場所へ移し替える。
   // 設備を1つ買うたびに絵が作り直されると、湯気や電飾のアニメーションが
   // そのたびに頭へ戻ってしまい、画面がちらついて見えるため。
   var cafeSceneNode = null;
-  var pendingCafeScene = null;
   /** 最後にカフェ画面で見た店のランク。次に開いたときの建て替え演出に使う。 */
   var CAFE_SEEN_LEVEL_KEY = 'jq-cafe-seen-level';
-  var cafeJourneyScroll = null;
-  var cafeJourneyLevel = 0;
 
   // ---------------------------------------------------------------- 通信
 
@@ -1093,10 +1091,10 @@
 
   /**
    * 近道（⌘K）の行き先。閉じているサイドバーは開いてから合わせる。
-   * 初回案内の最中は何もしない（そのあいだサイドバーは出していない）。
+   * 初回案内の最中とカフェでは何もしない（そのあいだサイドバーは出していない）。
    */
   function focusSidebarSearch() {
-    if (document.body.classList.contains('view-onboarding')) { return; }
+    if (document.body.classList.contains('view-onboarding') || currentView === 'cafe') { return; }
     if (taskFocus) { leaveTaskFocus(true); }   // 全画面のままだと、検索欄が後ろに隠れている
     if (isSidebarHidden()) { setSidebarHidden(false); }
     var input = document.getElementById('sidebarSearch');
@@ -1356,8 +1354,8 @@
       },
       {
         selector: '#cafeBtn',
-        title: '学んだ成果でカフェを育てます',
-        body: '「カフェ」をクリックすると、学習で得たコインを使って設備やお店を育てる画面へ移動できます。'
+        title: '問題を解いて、あなただけのカフェを育てます',
+        body: '問題を解くとコインがもらえます。「カフェ」をクリックすると自分のお店に入れるので、コインで設備を買い、小さな屋台から大きくしていきましょう。'
       }
     ];
   }
@@ -3784,79 +3782,142 @@
 
   // ---------------------------------------------------------- カフェ描画
 
-  function renderCafe(preserveScroll) {
-    var stars = state.progress.starCount;
-    var main = document.getElementById('content');
-    var previousScroll = preserveScroll ? main.scrollTop : 0;
-    main.innerHTML =
-      '<div class="menu cafe-page">' +
-      '  <header class="screen-heading">' +
-      '    <div><h1>Java Café</h1>' +
-      '    <p>問題を解いて得たコインで、あなただけのカフェを育てましょう。</p></div>' +
-      '    <button class="ghost-btn screen-back" id="backToLearningBtn">章を選ぶ</button>' +
-      '  </header>' +
-      renderCafeHero(stars) +
-      renderCafeWorkspace() +
-      '</div>';
-
-    document.getElementById('backToLearningBtn').addEventListener('click', goHome);
-    var expandBtn = document.getElementById('cafeExpandBtn');
-    if (expandBtn) { expandBtn.addEventListener('click', expandCafeNetwork); }
-    var investmentBtn = document.getElementById('cafeInvestmentBtn');
-    if (investmentBtn) { investmentBtn.addEventListener('click', purchaseCafeInvestment); }
-    Array.prototype.forEach.call(document.getElementsByClassName('cafe-item-buy'), function (btn) {
-      btn.addEventListener('click', function () { purchaseCafeItem(btn.dataset.id); });
-    });
-    Array.prototype.forEach.call(document.getElementsByClassName('equipment-upgrade-btn'), function (btn) {
-      btn.addEventListener('click', function () { purchaseCafeUpgrade(btn.dataset.id); });
-    });
-    Array.prototype.forEach.call(document.getElementsByClassName('cafe-automation-buy'), function (btn) {
-      btn.addEventListener('click', function () { purchaseCafeAutomation(btn.dataset.id); });
-    });
-    var cafeTabs = Array.prototype.slice.call(document.getElementsByClassName('cafe-workspace-tab'));
-    cafeTabs.forEach(function (button, index) {
-      button.addEventListener('click', function () { selectCafeSection(button.dataset.section); });
-      button.addEventListener('keydown', function (event) {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') { return; }
-        event.preventDefault();
-        var direction = event.key === 'ArrowRight' ? 1 : -1;
-        var next = cafeTabs[(index + direction + cafeTabs.length) % cafeTabs.length];
-        selectCafeSection(next.dataset.section);
-        next.focus();
-      });
-    });
-    mountCafeScene();
-    if (activeCafeSection === 'items') { acknowledgeCafeItems(); }
-    main.scrollTop = previousScroll;
+  /**
+   * カフェは、店の絵が画面いっぱいに広がる1つの舞台。設備や店舗の画面は、下の並びのボタンで舞台の上に開く。
+   * 骨組みは入ったときに1度だけ作り、あとは中身だけを描き替える（自動売上のたびに通るので、
+   * 作り直すと、開いている画面のスクロールとフォーカスが飛んでしまう）。
+   */
+  function renderCafe() {
+    var root = document.getElementById('cafeStage');
+    var entering = !root;
+    if (entering) {
+      cafePanel = null;
+      cafeInside = true;
+      document.getElementById('content').innerHTML =
+        '<div class="cafe-page cafe-stage" id="cafeStage">' +
+        '  <div class="cafe-scene-slot" id="cafeSceneSlot"></div>' +
+        '  <div id="cafeHud"></div>' +
+        '  <div class="cafe-controls">' +
+        '    <div class="cafe-view" id="cafeView" role="group" aria-label="見る場所"></div>' +
+        '    <nav class="cafe-dock" id="cafeDock" aria-label="カフェのメニュー"></nav>' +
+        '  </div>' +
+        '  <section class="cafe-panel" id="cafePanel" role="dialog" aria-labelledby="cafePanelTitle" tabindex="-1" hidden>' +
+        '    <header class="cafe-panel-head"><h2 id="cafePanelTitle"></h2>' +
+        '      <button class="cafe-panel-close" type="button" data-panel="" aria-label="閉じて店を見る">×</button></header>' +
+        '    <div class="cafe-panel-body" id="cafePanelBody"></div>' +
+        '  </section>' +
+        '</div>';
+      root = document.getElementById('cafeStage');
+      root.addEventListener('click', onCafeClick);
+      document.getElementById('content').scrollTop = 0;
+    }
+    paintCafe();
+    paintCafeScene(entering);
   }
 
-  /**
-   * 店舗シーンを置き場所へ移し、必要なら描き直す。
-   * すでにDOMにある要素を insertBefore すると「移動」になるので、
-   * 絵とアニメーションは切れずにそのまま新しい親へ移る。
-   */
-  function mountCafeScene() {
-    var slot = document.getElementById('cafeSceneSlot');
-    if (!slot || !pendingCafeScene) { return; }
-    placeCafeScene(slot, pendingCafeScene);
-    var level = pendingCafeScene.level;
+  function onCafeClick(event) {
+    var button = event.target.closest('button');
+    if (!button || button.disabled) { return; }
+    var id = button.dataset.id;
+    if (button.dataset.panel != null) {
+      openCafePanel(button.dataset.panel === cafePanel ? null : button.dataset.panel || null);
+    } else if (button.dataset.view) {
+      showCafeSide(button.dataset.view === 'inside');
+    } else if (button.id === 'cafeExpandBtn') {
+      expandCafeNetwork();
+    } else if (button.id === 'cafeInvestmentBtn') {
+      purchaseCafeInvestment();
+    } else if (button.classList.contains('cafe-item-buy')) {
+      purchaseCafeItem(id);
+    } else if (button.classList.contains('equipment-upgrade-btn')) {
+      purchaseCafeUpgrade(id);
+    } else if (button.classList.contains('cafe-automation-buy')) {
+      purchaseCafeAutomation(id);
+    }
+  }
 
-    // 歩みの帯は、いまの店が見える位置から始める。自動売上の描き直しでは動かした位置を保つ
-    var journey = document.getElementById('cafeJourney');
-    if (journey) {
-      if (cafeJourneyScroll == null || cafeJourneyLevel !== level) {
-        var here = journey.querySelector('.current');
-        cafeJourneyScroll = here ? here.offsetLeft - (journey.clientWidth - here.offsetWidth) / 2 : 0;
-        cafeJourneyLevel = level;
+  /** 設備・店舗・アイテム・あゆみの画面を開く。null なら閉じて、店の絵だけにする。 */
+  function openCafePanel(section) {
+    var from = cafePanel;
+    cafePanel = section;
+    paintCafe();
+    if (section) {
+      document.getElementById('cafePanelBody').scrollTop = 0;
+      document.getElementById('cafePanel').focus({ preventScroll: true });
+      if (section === 'items') { acknowledgeCafeItems(); }
+    } else {
+      var back = document.getElementById('cafeTab' + from);
+      if (back) { back.focus({ preventScroll: true }); }
+    }
+  }
+
+  /** 店の外と中を行き来する。 */
+  function showCafeSide(inside) {
+    if (inside === cafeInside) { return; }
+    cafeInside = inside;
+    paintCafe();
+    paintCafeScene(false);
+  }
+
+  /** 店の絵のほか（札・ボタン・開いている画面）を、いまの状態で描き替える。 */
+  function paintCafe() {
+    var root = document.getElementById('cafeStage');
+    var body = document.getElementById('cafePanelBody');
+    if (cafePanel === 'network' && !cafeNetworkUnlocked()) { cafePanel = null; }
+    if (cafePanel === 'items' && !cafeHasItemsTab()) { cafePanel = null; }
+
+    // 描き替えで消えるボタンにフォーカスがあったら、同じ役目のボタンへ戻す
+    var active = document.activeElement;
+    var held = root.contains(active) ? active : null;
+    var inPanel = !!held && document.getElementById('cafePanel').contains(held);
+    var key = !held ? '' : held.id ? '#' + held.id
+      : held.dataset.id ? '[data-id="' + held.dataset.id + '"]'
+        : held.dataset.view ? '[data-view="' + held.dataset.view + '"]' : '';
+    var top = body.scrollTop;
+
+    var panels = {
+      equipment: ['設備', renderCafeShop], network: ['店舗ネットワーク', renderCafeExpansion],
+      items: ['スペシャルアイテム', renderCafeItems], record: ['カフェのあゆみ', renderCafeRecord]
+    };
+    document.getElementById('cafeHud').innerHTML = renderCafeHud();
+    document.getElementById('cafeView').innerHTML = renderCafeView();
+    document.getElementById('cafeDock').innerHTML = renderCafeDock();
+    root.classList.toggle('panel-open', !!cafePanel);
+    document.getElementById('cafePanel').hidden = !cafePanel;
+    document.getElementById('cafePanelTitle').textContent = cafePanel ? panels[cafePanel][0] : '';
+    body.innerHTML = cafePanel ? panels[cafePanel][1]() : '';
+    body.scrollTop = top;
+
+    if (held && !root.contains(held)) {
+      var again = key && root.querySelector(key);
+      if (again && !again.disabled) {
+        again.focus({ preventScroll: true });
+      } else if (inPanel && cafePanel) {
+        document.getElementById('cafePanel').focus({ preventScroll: true });
       }
-      journey.scrollLeft = cafeJourneyScroll;
-      journey.addEventListener('scroll', function () { cafeJourneyScroll = journey.scrollLeft; }, { passive: true });
     }
   }
 
   /**
-   * トップページの外観とカフェ画面の店内で、同じ1つの舞台を使い回す。
-   * 要素ごと移すので、外の絵を押してカフェに入ると、同じ場所で屋根が開いて店内が現れる。
+   * 店の絵を描く。カフェに入ったときは、まず外の店構えを見せてから、歩いて店内へ入る。
+   * 店が新しくなった直後は、建て替わるところを見終わるまで外で待つ。
+   */
+  function paintCafeScene(entering) {
+    var slot = document.getElementById('cafeSceneSlot');
+    var wait = 0;
+    if (entering) {
+      wait = placeCafeScene(slot, cafeSceneView(false)) ? 3.4 : 1;
+    }
+    var view = cafeSceneView(cafeInside);
+    view.walk = wait;
+    placeCafeScene(slot, view);
+    // 縦長の画面で絵の上下に空く所へ、同じ絵をぼかして敷く
+    slot.style.setProperty('--cafe-around', 'url("' + CafeScene.picture(view.level, cafeInside) + '")');
+  }
+
+  /**
+   * トップページの外観とカフェ画面で、同じ1つの舞台を使い回す。要素ごと移すので、絵も動きも途切れない。
+   * すでにDOMにある要素を insertBefore すると「移動」になる。店が新しくなって建て替わるときは true を返す。
    */
   function placeCafeScene(slot, view) {
     if (!cafeSceneNode) {
@@ -3864,17 +3925,19 @@
       cafeSceneNode.className = 'cafe-scene';
       cafeSceneNode.setAttribute('role', 'img');
     }
-    slot.insertBefore(cafeSceneNode, slot.firstChild);
+    if (cafeSceneNode.parentNode !== slot) { slot.insertBefore(cafeSceneNode, slot.firstChild); }
     cafeSceneNode.setAttribute('aria-label', view.label);
     // 前に見たときより店のランクが上がっていれば、古い店から新しい店へ建て替わる
     var seen = 0;
     try { seen = Number(localStorage.getItem(CAFE_SEEN_LEVEL_KEY)) || 0; } catch (e) { /* 演出が出ないだけ */ }
+    var opened = seen > 0 && view.level > seen;
     view.from = seen;
     CafeScene.render(cafeSceneNode, view);
     if (seen !== view.level) {
       try { localStorage.setItem(CAFE_SEEN_LEVEL_KEY, String(view.level)); } catch (e) { /* 使えなくても困らない */ }
-      if (seen > 0 && view.level > seen) { showCafeOpening(view.title); }
+      if (opened) { showCafeOpening(view.title); }
     }
+    return opened;
   }
 
   /** 新しい店の開店を知らせる帯。数秒で消える。 */
@@ -3892,22 +3955,6 @@
     return ((cafe.items || []).length + (cafe.lockedItems || []).length) > 0;
   }
 
-  function selectCafeSection(section) {
-    if (section === 'network' && !cafeNetworkUnlocked()) { section = 'equipment'; }
-    if (section === 'items' && !cafeHasItemsTab()) { section = 'equipment'; }
-    activeCafeSection = section;
-    Array.prototype.forEach.call(document.getElementsByClassName('cafe-workspace-tab'), function (button) {
-      var active = button.dataset.section === section;
-      button.classList.toggle('active', active);
-      button.setAttribute('aria-selected', active ? 'true' : 'false');
-      button.tabIndex = active ? 0 : -1;
-    });
-    Array.prototype.forEach.call(document.getElementsByClassName('cafe-tab-panel'), function (panel) {
-      panel.hidden = panel.dataset.section !== section;
-    });
-    if (section === 'items') { acknowledgeCafeItems(); }
-  }
-
   /** アイテムタブを開いた時点で通知を既読にする。カードのNEW表示は現在の描画中だけ残す。 */
   function acknowledgeCafeItems() {
     if (cafeItemsSeenBusy || !(cafeState().unseenItemCount > 0)) { return; }
@@ -3923,56 +3970,50 @@
       .finally(function () { cafeItemsSeenBusy = false; });
   }
 
-  function renderCafeWorkspace() {
-    var cafe = cafeState();
-    var items = cafe.items || [];
-    var hasItemsTab = cafeHasItemsTab();
-    var upgrades = cafe.upgrades || [];
-    var networkUnlocked = cafeNetworkUnlocked();
-    if (!networkUnlocked && activeCafeSection === 'network') { activeCafeSection = 'equipment'; }
-    if (!hasItemsTab && activeCafeSection === 'items') { activeCafeSection = 'equipment'; }
-    var ownedItems = items.filter(function (item) { return item.owned; }).length;
-    var totalItems = Number(cafe.totalItemCount || (items.length + (cafe.lockedItems || []).length));
-    var equipped = upgrades.filter(function (upgrade) { return upgrade.equipped; }).length;
-    var activeAutomation = (cafe.automation || []).some(function (item) { return item.equipped; });
-
-    function tab(id, icon, label, value, notify) {
-      var active = activeCafeSection === id;
-      return '<button type="button" class="cafe-workspace-tab' + (active ? ' active' : '')
-        + (notify ? ' has-notification' : '')
-        + '" id="cafeTab' + id + '" role="tab" aria-selected="' + active + '" aria-controls="cafePanel'
-        + id + '" tabindex="' + (active ? '0' : '-1') + '" data-section="' + id + '">' +
-        '<span class="cafe-workspace-icon">' + icon + '</span><span><strong>' + label + '</strong><small>'
-        + value + '</small></span></button>';
+  /** 店の外と中を切り替えるボタン。屋台（ランク1）には建物が無いので「店先」と呼ぶ。 */
+  function renderCafeView() {
+    function side(id, label) {
+      var on = (id === 'inside') === cafeInside;
+      return '<button type="button" data-view="' + id + '" aria-pressed="' + on + '">' + label + '</button>';
     }
-
-    var itemTabSub = ownedItems
-      ? numberText(ownedItems) + ' / ' + numberText(totalItems) + '個'
-      : (items.length ? '新しく解放' : '全' + numberText(totalItems) + '種を探索');
-
-    return '<section class="menu-section cafe-workspace" aria-label="カフェ経営メニュー">' +
-      '<nav class="cafe-workspace-nav' + (!networkUnlocked ? ' only-equipment' : '')
-        + (hasItemsTab ? ' has-items' : '')
-        + '" role="tablist" aria-label="経営メニュー">' +
-      tab('equipment', '⚙️', '設備', (equipped + (activeAutomation ? 1 : 0))
-        ? (equipped + (activeAutomation ? 1 : 0)) + '系統が稼働中' : 'まだ未導入') +
-      (networkUnlocked ? tab('network', '🏪', '店舗', (cafe.storeCount || 1) > 1
-        ? numberText(cafe.storeCount) + '店舗を営業中' : '新しく解放') : '') +
-      (hasItemsTab ? tab('items', '🎁', 'アイテム', itemTabSub, cafe.unseenItemCount > 0) : '') +
-      '</nav>' +
-      '<div class="cafe-workspace-body">' + (networkUnlocked ? renderCafeExpansion() : '')
-        + (hasItemsTab ? renderCafeItems() : '') + renderCafeShop() + '</div>' +
-      '</section>';
+    return side('outside', '外観') + side('inside', cafeLevel().level === 1 ? '店先' : '店内');
   }
 
-  /** 問題を解くほど育つ、現在の店舗の様子。 */
+  /** 舞台の下に並ぶ、設備・店舗・アイテム・あゆみの入口。いま買える物の数を印に出す。 */
+  function renderCafeDock() {
+    var cafe = cafeState();
+    function buyable(list) {
+      return (list || []).filter(function (item) {
+        return item.available && !item.owned && cafe.cash >= item.cost;
+      }).length;
+    }
+    function button(id, picture, label, count, notify) {
+      var open = cafePanel === id;
+      return '<button type="button" class="cafe-dock-btn' + (open ? ' active' : '') + (notify ? ' has-notification' : '')
+        + '" id="cafeTab' + id + '" data-panel="' + id + '" aria-expanded="' + open + '" aria-controls="cafePanel">'
+        + '<span class="cafe-dock-pic" aria-hidden="true">' + picture + '</span><strong>' + label + '</strong>'
+        + (count ? '<em class="cafe-dock-count" aria-label="買えるもの' + count + '件">' + count + '</em>' : '') + '</button>';
+    }
+    return button('equipment', CafeScene.icon('grindstand'), '設備', buyable(cafe.upgrades) + buyable(cafe.automation)) +
+      (cafeNetworkUnlocked()
+        ? button('network', '<img src="' + CafeScene.thumb(cafeLevel().level) + '" width="480" height="440" alt="">', '店舗',
+          cafe.expansionCost != null && cafe.cash >= cafe.expansionCost ? 1 : 0)
+        : '') +
+      (cafeHasItemsTab()
+        ? button('items', CafeScene.icon('chest'), 'アイテム', (cafe.items || []).filter(function (item) {
+          return !item.owned && cafe.cash >= item.cost;
+        }).length, cafe.unseenItemCount > 0)
+        : '') +
+      button('record', CafeScene.icon('memoboard'), 'あゆみ');
+  }
+
   /** 店の飾りの段階（0〜8）。全80設備に合わせ、終盤まで伸びが残るようにしてある。 */
   function cafeFurnishing() {
     var owned = (cafeState().ownedUpgrades || []).length;
     return [1, 5, 12, 22, 34, 48, 62, 75].filter(function (need) { return owned >= need; }).length;
   }
 
-  /** いまの店を絵にするための内容。トップページは外観、カフェ画面は店内（inside）を見せる。 */
+  /** いまの店を絵にするための内容。inside なら店内、そうでなければ外観。 */
   function cafeSceneView(inside) {
     var cafe = cafeState();
     var level = cafeLevel();
@@ -3991,28 +4032,17 @@
     };
   }
 
-  function renderCafeHero(stars) {
-
+  /** 店の絵の上に重ねる札。店の名前と次の店までの残り、自動売上、いま効いている演出だけに絞る。 */
+  function renderCafeHud() {
     var cafe = cafeState();
-    var networkUnlocked = cafeNetworkUnlocked();
+    var stars = state.progress.starCount;
     var level = cafeLevel();
-    var equippedUpgrades = (cafe.upgrades || []).filter(function (item) {
-      return item.equipped;
-    });
-    var furnishing = cafeFurnishing();
     var levelPct = level.next
       ? Math.round((stars - level.threshold) / (level.next - level.threshold) * 100)
       : 100;
     levelPct = Math.max(0, Math.min(100, levelPct));
-    var equipment = equippedUpgrades.map(function (item) { return [item.effectType, item]; })
-      .concat((cafe.automation || []).filter(function (item) { return item.equipped; })
-        .map(function (item) { return ['auto', item]; }))
-      .map(function (pair) {
-        return '<span title="' + esc(pair[1].name) + '">' + cafeIconHtml(pair[0], pair[1]) + '</span>';
-      }).join('');
     var passiveCapped = cafe.passiveCashPerMinute > 0
       && !(cafe.passiveCashRemaining > 0);
-    var passiveLabel = '表示中の自動売上';
     var finalLevelMessage = Number(cafe.storeCount || 1) >= Number(cafe.maxStores || 2048)
       ? ((cafe.investmentLevel || 0) > 0
         ? '終盤プロジェクト Lv.' + numberText(cafe.investmentLevel) + 'を完了（全報酬 +'
@@ -4058,92 +4088,69 @@
       ? '<div class="cafe-active-buffs">' + buffs.join('') + '</div>'
       : '';
 
-    pendingCafeScene = cafeSceneView(true);
-
     return '' +
-      '<section class="menu-hero cafe-hero">' +
-      '  <div class="cafe-stage">' +
-      '    <div class="cafe-scene-slot" id="cafeSceneSlot"></div>' +
-      '    <div class="cafe-hud cafe-hud-name">' +
-      '      <div class="cafe-level-label">SHOP Lv.' + level.level + ' / ' + numberText(cafe.maxLevel || 16)
-        + ' · INTERIOR ' + furnishing + '</div>' +
-      '      <h1 class="hero-title">' + esc(level.title) + '</h1>' +
-      '    </div>' +
-      '    <div class="cafe-hud cafe-balance" title="正確な残高 ' + numberText(cafe.cash) + 'コイン">' +
-      '      <small>現在使えるコイン</small><b>' + cafeNumberText(cafe.cash) + '<em>コイン</em></b>' +
-      '    </div>' +
-      '    <div class="cafe-hud cafe-next' + (level.next ? '' : ' complete') + '">' +
-      (level.next
-        ? '      <img class="cafe-next-shape" src="' + CafeScene.thumb(level.level + 1) + '" width="480" height="440" alt="" decoding="sync">'
+      '<div class="cafe-hud cafe-hud-name">' +
+      '  <div class="cafe-level-label">Lv.' + level.level + '</div>' +
+      '  <h1 class="hero-title">' + esc(level.title) + '</h1>' +
+      '  <p class="cafe-next-level">' + (level.next
+        ? '次の店まで あと <b>★' + numberText(level.next - stars) + '</b>' : finalLevelMessage) + '</p>' +
+      '  <div class="cafe-level-progress"><i style="width:' + levelPct + '%"></i></div>' +
+      '</div>' +
+      '<div class="cafe-hud-side">' +
+      // 広い画面では残高はヘッダに出ている。ヘッダに入らない狭い画面だけ、ここに出す
+      '  <div class="cafe-hud cafe-balance" title="正確な残高 ' + numberText(cafe.cash) + 'コイン"><b>'
+        + cafeNumberText(cafe.cash) + '<em>コイン</em></b></div>' +
+      (cafe.passiveCashPerMinute > 0
+        ? '  <div class="cafe-hud cafe-passive-metric' + (passiveCapped ? ' capped' : '') + '"><small>自動売上</small>'
+          + '<b id="cafePassiveLive">' + (passiveCapped ? '上限に達しました'
+            : perMinuteText('+' + cafeNumberText(cafe.passiveCashPerMinute), 'コイン')) + '</b></div>'
         : '') +
-      '      <div class="cafe-next-body"><small>' + (level.next ? '次の店' : '店構えは最高ランク') + '</small>' +
-      '        <p class="cafe-next-level">' + (level.next
-              ? 'あと <b>★' + numberText(level.next - stars) + '</b> で開店'
-              : finalLevelMessage) + '</p>' +
-      '        <div class="cafe-level-progress"><i style="width:' + levelPct + '%"></i></div>' +
-      '      </div>' +
-      '    </div>' +
-      '  </div>' +
-      '  <div class="hero-body">' +
       buffsHtml +
-      '    <div class="cafe-key-metrics' + (networkUnlocked ? '' : ' equipment-only') + '">' +
-      '      <span title="基本の1問クリア売上 ' + numberText(cafe.nextOrderCash || 0) + 'コイン">'
-        + '<small>1問の基本売上</small><b>' + cafeNumberText(cafe.nextOrderCash || 0) + 'コイン</b></span>' +
-      (networkUnlocked
-        ? '      <span><small>営業中</small><b>' + numberText(cafe.storeCount || 1) + '店舗</b></span>'
-        : '') +
-      '      <span class="cafe-passive-metric' + (passiveCapped ? ' capped' : '') + '">'
-               + '<small>' + passiveLabel + '</small><b id="cafePassiveLive">'
-               + (cafe.passiveCashPerMinute <= 0
-                 ? '未導入'
-                 : passiveCapped
-                   ? '上限に達しました'
-                   : perMinuteText('+' + cafeNumberText(cafe.passiveCashPerMinute), 'コイン'))
-               + '</b></span>' +
-      '    </div>' +
-      '    <div class="cafe-meta-row">' +
-      '      <span><small>提供したコーヒー</small><b>' + cafeNumberText(cafe.cups) + '杯</b></span>' +
-      (networkUnlocked
-        ? '      <span><small>ブランド倍率</small><b>×'
-          + multiplierText(cafe.brandMultiplierBasisPoints) + '</b></span>'
-        : '') +
+      '</div>';
+  }
+
+  /** あゆみの画面。通ってきた店と、店の成績をまとめて見返す。 */
+  function renderCafeRecord() {
+    var cafe = cafeState();
+    var stars = state.progress.starCount;
+    var networkUnlocked = cafeNetworkUnlocked();
+    function cell(label, value, title) {
+      return '<span' + (title ? ' title="' + title + '"' : '') + '><small>' + label + '</small><b>' + value + '</b></span>';
+    }
+    return '<section class="cafe-section" id="cafePanelrecord">' +
+      renderCafeJourney(cafeLevel(), stars) +
+      '<h3 class="cafe-subheading">店の成績</h3>' +
+      '<div class="cafe-meta-row">' +
+      cell('スター', '★ ' + numberText(stars)) +
+      cell('1問の基本売上', cafeNumberText(cafe.nextOrderCash || 0) + 'コイン',
+        '基本の1問クリア売上 ' + numberText(cafe.nextOrderCash || 0) + 'コイン') +
+      cell('提供したコーヒー', cafeNumberText(cafe.cups) + '杯') +
+      (networkUnlocked ? cell('営業中', numberText(cafe.storeCount || 1) + '店舗')
+        + cell('ブランド倍率', '×' + multiplierText(cafe.brandMultiplierBasisPoints)) : '') +
       ((cafe.synergyMultiplierBasisPoints || 10000) > 10000
-        ? '      <span><small>系統覚醒</small><b>×'
-          + multiplierText(cafe.synergyMultiplierBasisPoints) + '</b></span>' : '') +
-      '      <span><small>スター</small><b>★ ' + numberText(stars) + '</b></span>' +
+        ? cell('系統覚醒', '×' + multiplierText(cafe.synergyMultiplierBasisPoints)) : '') +
       ((cafe.investmentLevel || 0) > 0
-        ? '      <span><small>終盤プロジェクト</small><b>Lv.'
-          + numberText(cafe.investmentLevel) + '</b></span>' : '') +
-      '    </div>' +
-      (equipment ? '<div class="cafe-equipment"><small>導入設備</small>' + equipment + '</div>' : '') +
-      renderCafeJourney(level, stars) +
-      '  </div>' +
-      '</section>';
+        ? cell('終盤プロジェクト', 'Lv.' + numberText(cafe.investmentLevel)) : '') +
+      '</div></section>';
   }
 
   /**
-   * カフェの歩み。通ってきた店・いまの店・次の店（影だけ）を1本に並べる。
-   * その先の店は「？」のまま伏せて、着いたときの楽しみに残す。
+   * カフェのあゆみ。次の店（影だけ）・いまの店・通ってきた店を、新しい順に並べる。
+   * その先の店は、数も必要な★も出さない。先の長さが見えると、次の1歩が小さく見えてしまうため。
    */
   function renderCafeJourney(level, stars) {
-    var levels = cafeState().levels || [];
-    if (!levels.length) { return ''; }
-    var cards = levels.map(function (each) {
+    var cards = (cafeState().levels || []).filter(function (each) {
+      return each.level <= level.level + 1;
+    }).reverse().map(function (each) {
       var current = each.level === level.level;
-      var next = each.level === level.level + 1;
-      var reached = each.level <= level.level;
-      var kind = current ? 'current' : reached ? 'reached' : next ? 'next' : 'unknown';
-      var title = reached ? each.title : next ? 'あと ★' + numberText(each.threshold - stars) : '★' + numberText(each.threshold);
-      return '<li class="' + kind + '"' + (current ? ' aria-current="step"' : '') + '>'
-        + '<span class="cafe-journey-pic">'
-        + (reached || next
-          ? '<img src="' + CafeScene.thumb(each.level) + '" width="480" height="440" alt="" decoding="sync">'
-          : '<i aria-hidden="true">？</i>')
-        + '</span><small>Lv.' + each.level + '</small><b>' + esc(title) + '</b></li>';
+      var next = each.level > level.level;
+      var title = next ? 'あと ★' + numberText(each.threshold - stars) : each.title;
+      return '<li class="' + (current ? 'current' : next ? 'next' : 'reached') + '"' + (current ? ' aria-current="step"' : '') + '>'
+        + '<span class="cafe-journey-pic"><img src="' + CafeScene.thumb(each.level)
+        + '" width="480" height="440" alt="" decoding="sync"></span><small>'
+        + (next ? '次の店' : current ? 'いまの店' : 'Lv.' + each.level) + '</small><b>' + esc(title) + '</b></li>';
     }).join('');
-    return '<div class="cafe-journey"><h2>カフェの歩み</h2>'
-      + '<ol id="cafeJourney" tabindex="0" aria-label="カフェの歩み。全' + levels.length + '段階のうち'
-      + level.level + '段階目">' + cards + '</ol></div>';
+    return cards ? '<ol class="cafe-journey" aria-label="これまでの店と次の店">' + cards + '</ol>' : '';
   }
 
   /** 繰り返し投資でき、1回ごとの出店数も増えていくチェーン展開。 */
@@ -4165,11 +4172,8 @@
         : '+' + numberText(cafe.nextStoreGain) + '店舗を出店 · '
           + cafeNumberText(cafe.expansionCost) + 'コイン');
 
-    return '<section class="cafe-tab-panel cafe-expansion" id="cafePanelnetwork" role="tabpanel"'
-      + ' aria-labelledby="cafeTabnetwork" data-section="network"'
-      + (activeCafeSection === 'network' ? '' : ' hidden') + '>' +
-      '<header class="cafe-section-heading"><div>' +
-      '<h2>店舗ネットワーク</h2><p>出店して、1回の学習でもらえる報酬を育てます。</p></div>' +
+    return '<section class="cafe-section" id="cafePanelnetwork">' +
+      '<header class="cafe-section-heading"><div><p>出店して、1回の学習でもらえる報酬を育てます。</p></div>' +
       '<span class="cafe-section-status"><b>' + numberText(storeCount) + '</b>店舗'
         + (canExpand ? '<small>次は +' + numberText(cafe.nextStoreGain) + '店舗</small>'
           : (!maximum ? '<small>現在の上限 ' + numberText(cafe.storeLimit) + '店舗</small>' : '')) + '</span></header>' +
@@ -4254,7 +4258,7 @@
   /** 買った物が店に置かれるところを見せる。renderCafe の後に呼ぶ。 */
   function showCafePurchase(track, list, id) {
     var item = (list || []).filter(function (each) { return each.id === id; })[0];
-    if (item) { CafeScene.spotlight(CafeScene.propOf(track || item.effectType, item), item.name); }
+    if (item) { CafeScene.spotlight(CafeScene.propOf(track || item.effectType, item)); }
   }
 
   /** 設備とは別に所持できる、ラッシュ・VIP・シナジー・各編レリックなどのスペシャルアイテム図鑑。 */
@@ -4322,11 +4326,8 @@
         '</article>';
     }).join('');
 
-    return '<section class="cafe-tab-panel cafe-item-shop" id="cafePanelitems" role="tabpanel"'
-      + ' aria-labelledby="cafeTabitems" data-section="items"'
-      + (activeCafeSection === 'items' ? '' : ' hidden') + '>' +
-      '<header class="cafe-section-heading"><div>' +
-      '<h2>スペシャルアイテム</h2><p>学習の節目や各編の制覇で手に入る、経営を一変させる特別な品です。</p></div>' +
+    return '<section class="cafe-section cafe-item-shop" id="cafePanelitems">' +
+      '<header class="cafe-section-heading"><div><p>学習の節目や各編の制覇で手に入る、経営を一変させる特別な品です。</p></div>' +
       '<div class="cafe-item-summary">' +
       '<span>発見 ' + numberText(items.length) + ' / ' + numberText(totalCount) + '個</span>' +
       '<span>所持 ' + numberText(ownedCount) + ' / ' + numberText(totalCount) + '個</span>' +
@@ -4465,9 +4466,7 @@
     var cafe = cafeState();
     var upgrades = cafe.upgrades || [];
     if (!upgrades.length) {
-      return '<section class="cafe-tab-panel cafe-empty-panel" id="cafePanelequipment" role="tabpanel"'
-        + ' aria-labelledby="cafeTabequipment" data-section="equipment"'
-        + (activeCafeSection === 'equipment' ? '' : ' hidden') + '>設備はまだありません。</section>';
+      return '<section class="cafe-section cafe-empty-panel" id="cafePanelequipment">設備はまだありません。</section>';
     }
 
     var trackOrder = ['sales', 'cups', 'chapter', 'tips', 'review'];
@@ -4493,21 +4492,8 @@
       + (activeAutomation ? 1 : 0);
     var automationCount = (cafe.ownedAutomation || []).length;
     var baseOrderCash = Number(cafe.nextOrderCash || 0);
-    return '<section class="cafe-tab-panel cafe-shop" id="cafePanelequipment" role="tabpanel"'
-      + ' aria-labelledby="cafeTabequipment" data-section="equipment"'
-      + (activeCafeSection === 'equipment' ? '' : ' hidden') + '>' +
-      '<header class="cafe-section-heading"><div>' +
-      '<h2>設備アップグレード</h2><p>手持ちの設備を一段ずつ更新します（全16ランク）。</p></div>' +
-      '<div class="cafe-effects">' +
-      '<span>稼働中 ' + equippedCount + '系統</span>' +
-      '<span>設備更新 ' + ((cafe.ownedUpgrades || []).length + automationCount) + '回</span>' +
-      '<span>単価 +' + numberText(cafe.salesBonusPercent || 0) + '%</span>' +
-      '<span>毎注文 +' + numberText(cafe.extraCups || 0) + '杯</span>' +
-      '<span>章ボーナス +' + numberText(cafe.chapterBonusPercent || 0) + '%</span>' +
-      '<span>正解チップ +' + numberText(cafe.quizTipPercent || 0) + '%</span>' +
-      '<span>復習報酬 +' + numberText(cafe.reviewBonusPercent || 0) + '%</span>' +
-      '<span>' + perMinuteText('自動 +' + cafeNumberText(cafe.passiveCashPerMinute), '') + '</span>' +
-      '</div></header>' +
+    return '<section class="cafe-section cafe-shop" id="cafePanelequipment">' +
+      '<header class="cafe-section-heading"><div><p>手持ちの設備を一段ずつ新しくします。買った設備は、そのまま店に並びます。</p></div></header>' +
       renderCafeSynergyBanner(cafe) +
       ((cafe.equipmentDiscountPercent || 0) > 0
         ? '<p class="menu-note cafe-section-note">マイスター工具箱の効果で、設備費は現在 '
@@ -4563,7 +4549,18 @@
           impactHtml +
           '<div class="equipment-action">' + button + shortage + '</div>' +
           '</article>';
-      }).join('') + renderCafeAutomation() + '</div></section>';
+      }).join('') + renderCafeAutomation() + '</div>' +
+      '<h3 class="cafe-subheading">いまの効果</h3>' +
+      '<div class="cafe-effects">' +
+      '<span>稼働中 ' + equippedCount + '系統</span>' +
+      '<span>設備更新 ' + ((cafe.ownedUpgrades || []).length + automationCount) + '回</span>' +
+      '<span>単価 +' + numberText(cafe.salesBonusPercent || 0) + '%</span>' +
+      '<span>毎注文 +' + numberText(cafe.extraCups || 0) + '杯</span>' +
+      '<span>章ボーナス +' + numberText(cafe.chapterBonusPercent || 0) + '%</span>' +
+      '<span>正解チップ +' + numberText(cafe.quizTipPercent || 0) + '%</span>' +
+      '<span>復習報酬 +' + numberText(cafe.reviewBonusPercent || 0) + '%</span>' +
+      '<span>' + perMinuteText('自動 +' + cafeNumberText(cafe.passiveCashPerMinute), '') + '</span>' +
+      '</div></section>';
   }
 
   function purchaseCafeUpgrade(id) {
@@ -4571,7 +4568,8 @@
       .then(function (res) {
         applyDelta(res.delta);
         renderHeader();
-        renderCafe(true);
+        cafeInside = true;   // 設備は店内に並ぶので、外を見ていたら中へ移して見せる
+        renderCafe();
         showCafePurchase(null, cafeState().upgrades, id);
         // 前の設備が店に残ることもあるので「〜から〜へ」とは言わない
         toast(res.upgrade.emoji + ' 「' + res.upgrade.name + '」を導入しました');
@@ -4584,7 +4582,8 @@
       .then(function (res) {
         applyDelta(res.delta);
         renderHeader();
-        renderCafe(true);
+        cafeInside = true;   // 設備は店内に並ぶので、外を見ていたら中へ移して見せる
+        renderCafe();
         showCafePurchase('auto', cafeState().automation, id);
         syncCafePassiveMode();
         toast(res.automation.emoji + ' 「' + res.automation.name + '」が自動営業を始めました');
@@ -4597,7 +4596,7 @@
       .then(function (res) {
         applyDelta(res.delta);
         renderHeader();
-        renderCafe(true);
+        renderCafe();
         showCafeCollected(id);
         toast(res.item.emoji + ' 「' + res.item.name + '」を獲得しました');
       })
@@ -4609,7 +4608,7 @@
       .then(function (res) {
         applyDelta(res.delta);
         renderHeader();
-        renderCafe(true);
+        renderCafe();
         toast('+' + numberText(res.expansion.addedStores) + '店舗オープン！ 全'
           + numberText(res.expansion.storeCount) + '店舗になりました');
       })
@@ -4621,7 +4620,7 @@
       .then(function (res) {
         applyDelta(res.delta);
         renderHeader();
-        renderCafe(true);
+        renderCafe();
         toast(res.investment.emoji + ' 「' + res.investment.name + '」へ投資しました');
       })
       .catch(toastError);
@@ -4669,7 +4668,7 @@
         // 収入が出たときだけ描き直せば足りる。枠を使い切るのは必ず「最後の1コインを
         // 受け取った回」なので、その回の描き直しで「上限に達しました」に変わる。
         if (res.passive.cash > 0 && currentView === 'cafe') {
-          renderCafe(true);
+          renderCafe();
           CafeScene.earn('+' + cafeNumberText(res.passive.cash));
           var live = document.getElementById('cafePassiveLive');
           if (live) {
@@ -7927,7 +7926,7 @@
    *
    * 解いている途中でカフェへ寄り道したなら、そこへ1手で帰す ―― レッスンなら読んでいた
    * 位置ごと、復習ならセットの何項目目かごと。それ以外はこれまでどおり学習ホームへ。
-   * 章を選び直したいときは、カフェ画面の「📚 章を選ぶ」と左上のロゴがいつでもホームへ戻す。
+   * 章を選び直したいときは、左上のロゴがいつでもホームへ戻す。
    */
   function goLearning() {
     var review = learningReturnReview();
@@ -8782,6 +8781,15 @@
   });
   // 読んでいる段の印を追従させる。#content がスクロールしている要素
   document.getElementById('content').addEventListener('scroll', onContentScroll, { passive: true });
+
+  // カフェで開いた画面は Esc で閉じる。店の絵を押したあとはフォーカスが本文へ抜けるので、画面全体で受ける。
+  // 設定やコインの履歴が上に開いていれば、そちらが先に受けて preventDefault している（だから登録は最後）。
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.defaultPrevented || currentView !== 'cafe' || !cafePanel) { return; }
+    if (!document.getElementById('overlay').hidden) { return; }
+    e.preventDefault();
+    openCafePanel(null);
+  });
 
   function beaconCafePassiveStop() {
     var sessionId = cafePassiveSessionId;

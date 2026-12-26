@@ -3,7 +3,7 @@
  * props: 光 → 小物 → [シート上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]
  * icons: icons.webp に並ぶ品（左上から横へ8個ずつ） */
 window.CAFE_ART = {
-  v: '7a2042dd0e',
+  v: '4761a723c0',
   props: {
     day: {
       pots: [0, 2557, 841, 692, 286, 81, 746],

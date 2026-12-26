@@ -3,7 +3,7 @@
  * 絵そのものは tools/cafe-art（Blender）で描いて web/cafe/ に置いた画像で、
  * ここは「どれを、どこへ、どの順で重ねるか」と「動き」だけを受け持つ。
  *
- *   店の絵（外 shop-NN・中 room-NN）＋ 買った設備（props-光）＋ 人（people-光）＋ 車（cars-光）＋ 湯気・花火・コイン
+ *   店の絵（外 shop-NN・中 room-NN。行き来の間は両方を重ねる）＋ 買った設備（props-光）＋ 人（people-光）＋ 車（cars-光）＋ 湯気・花火・コイン
  *
  * すべて同じカメラ（等角の正投影）で描いてあるので、地面の座標 (x, y) から
  * 画面の位置を project() で求めれば、店の絵の上へずれずに重なる。
@@ -85,8 +85,8 @@
     }).filter(Boolean);
   }
 
-  /** 背景の絵。外は店構え、中は同じ場所で屋根と手前の壁を外した店内。 */
-  function backdrop(view) { return (view.inside ? 'room-' : 'shop-') + two(view.level); }
+  /** 背景の絵。外は店構え、中は同じ場所で屋根と手前の壁を外した店内（屋台のランク1だけは荷車の前の青空席）。 */
+  function backdrop(level, inside) { return (inside ? 'room-' : 'shop-') + two(level); }
 
   /** その品の絵の名前。track は設備の系統（店内に置かれる物と同じ）か 'item'。まだ絵が無ければ null。 */
   function propOf(track, item) {
@@ -113,12 +113,12 @@
   function load(name, done) {
     var entry = images[name];
     if (!entry) {
-      entry = images[name] = { img: new Image(), ready: false, wait: [] };
+      entry = images[name] = { img: new Image(), ready: false, failed: false, wait: [] };
       entry.img.onload = function () {
         entry.ready = true;
         entry.wait.splice(0).forEach(function (fn) { fn(); });
       };
-      entry.img.onerror = function () { entry.wait.length = 0; };
+      entry.img.onerror = function () { entry.failed = true; entry.wait.length = 0; };
       entry.img.src = src(name);
     }
     if (done) {
@@ -129,6 +129,11 @@
   function pic(name) {
     var entry = images[name];
     return entry && entry.ready ? entry.img : null;
+  }
+  /** 読み終わったか（読めなかったものも、もう待たない）。 */
+  function settled(name) {
+    var entry = images[name];
+    return !!entry && (entry.ready || entry.failed);
   }
 
   // ---------------------------------------------------------------- 舞台
@@ -171,8 +176,10 @@
     node.appendChild(canvas);
     var s = {
       node: node, canvas: canvas, ctx: canvas.getContext('2d'),
-      view: null, props: [], born: {}, births: [], zoom: null, pip: null, walkers: [], cars: [], fx: [], coins: [],
-      shop: '', old: '', fade: 1, visible: true, running: false,
+      view: null, props: [], born: {}, births: [], zoom: null, walkers: [], cars: [], fx: [], coins: [],
+      // mix: 0 = 外から見た店、1 = 店内。cam: 入口への寄り具合とその速さ。walk: 出入りの途中
+      mix: 0, cam: { k: 1, v: 0 }, walk: null, layer: null,
+      oldLevel: 0, fade: 1, visible: true, running: false,
       last: 0, clock: 0, nextWalker: 0, nextCar: 0, nextFirework: 2, nextStar: 3, puff: 0
     };
     if (window.IntersectionObserver) {
@@ -201,10 +208,8 @@
   function tick(now) {
     var s = stage;
     if (!s) { return; }
-    // 店が画面の外でも、買った物を小窓で見せている間は動かす
-    if (document.hidden || !(s.visible || s.pip) || !s.canvas.isConnected) {
+    if (document.hidden || !s.visible || !s.canvas.isConnected) {
       s.running = false;
-      if (!s.canvas.isConnected) { closePip(s); }
       return;
     }
     window.requestAnimationFrame(tick);
@@ -330,6 +335,8 @@
   function step(s, dt) {
     var view = s.view;
     var space = lightOf(view.level) === 'space';
+    walkThrough(s, dt);
+    var inside = s.mix > 0.5;      // 湯気や花びらは、いま濃く見えている側に合わせる
     s.fade = Math.min(1, s.fade + dt / 0.9);
     if (s.zoom) {
       s.zoom.t += dt;
@@ -363,7 +370,7 @@
     s.puff -= dt;
     if (s.puff <= 0) {
       s.puff = 0.28;
-      (view.inside ? STEAM_INSIDE : STEAM[view.level] || []).forEach(function (p) {
+      (inside ? STEAM_INSIDE : STEAM[view.level] || []).forEach(function (p) {
         var at = project(p[0], p[1], p[2]);
         s.fx.push({
           kind: 'puff', x: at[0] + rnd(-6, 6) * p[3], y: at[1], vx: rnd(3, 11), vy: -rnd(20, 30) * p[3],
@@ -371,14 +378,14 @@
         });
       });
       // 花びら（春の村と、桜の街）
-      if (!view.inside && (view.level <= 3 || view.level === 10) && Math.random() < 0.3) {
+      if (!inside && (view.level <= 3 || view.level === 10) && Math.random() < 0.3) {
         s.fx.push({
           kind: 'petal', x: rnd(200, W), y: rnd(-20, 300), vx: -rnd(18, 42), vy: rnd(24, 44),
           size: rnd(4, 7), spin: rnd(0, 6), life: 0, max: 11, alpha: view.level === 10 ? 0.6 : 0.85
         });
       }
       // 宇宙と殿堂のきらめき
-      if (space && !view.inside && Math.random() < 0.4) {
+      if (space && !inside && Math.random() < 0.4) {
         s.fx.push({
           kind: 'glint', x: rnd(60, W - 60), y: rnd(30, 460), vx: 0, vy: 0, size: rnd(5, 13),
           life: 0, max: rnd(0.8, 1.6), alpha: 0.8, color: view.level === 16 ? '255,226,150' : '215,232,255'
@@ -386,7 +393,7 @@
       }
     }
     // 流れ星
-    if (space && !view.inside) {
+    if (space && !inside) {
       s.nextStar -= dt;
       if (s.nextStar <= 0) {
         s.nextStar = rnd(5, 12);
@@ -394,7 +401,7 @@
       }
     }
     // 花火（イベント設備の後半）
-    if (!view.inside && tiersOf(view).chapter >= FIREWORK_TIER) {
+    if (!inside && tiersOf(view).chapter >= FIREWORK_TIER) {
       s.nextFirework -= dt;
       if (s.nextFirework <= 0) {
         s.nextFirework = rnd(1.6, 3.6);
@@ -441,7 +448,7 @@
 
   /** 買った物を見せている間は、その前を横切る人と車を薄くする。 */
   function clearView(at, reach) {
-    var focus = stage.zoom || (stage.pip && stage.pip.focus);
+    var focus = stage.zoom;
     if (!focus) { return 1; }
     var d = Math.sqrt(Math.pow(at[0] - focus.x, 2) + Math.pow(at[1] - focus.y, 2)) - focus.size * 0.5 - reach;
     return clamp(0.12 + d / 70, 0.12, 1);
@@ -557,17 +564,13 @@
     ctx.drawImage(img, box.sx, box.sy, box.w, box.h, x, y, box.w, box.h);
   }
 
-  function draw() {
-    var s = stage;
-    if (!s || !s.view) { return; }
-    var ctx = s.ctx;
+  /** 外か店内のどちらか一方を、奥から手前へ描く。 */
+  function drawSide(ctx, s, inside) {
     var light = lightOf(s.view.level);
-    var shop = pic(s.shop);
-    if (!shop) { return; }
-    var old = s.fade < 1 && pic(s.old);
+    var shop = pic(backdrop(s.view.level, inside));
+    if (!shop) { return false; }
+    var old = s.fade < 1 && s.oldLevel && pic(backdrop(s.oldLevel, inside));
     ctx.globalAlpha = 1;
-    ctx.save();
-    zoomIn(ctx, s);
     if (old) {
       ctx.drawImage(old, 0, 0, W, H);
       ctx.globalAlpha = s.fade;
@@ -579,7 +582,8 @@
     var guests = s.walkers.filter(function (m) { return Math.abs(m.x) < 6.5 && Math.abs(m.y) < 6.5; });
     var street = s.walkers.filter(function (m) { return guests.indexOf(m) < 0; });
     var depth = function (n) { return (placed(n, light) || { depth: 0 }).depth; };
-    var list = s.props.map(function (n) {
+    var names = inside === s.view.inside ? s.props : propsFor({ level: s.view.level, inside: inside, interior: s.view.interior, tiers: s.view.tiers });
+    var list = names.map(function (n) {
       return { y: depth(n), draw: function () { drawProp(ctx, s, n, light); } };
     }).concat(guests.map(function (m) {
       return { y: project(m.x, m.y)[1], draw: function () { drawWalker(ctx, m, light); } };
@@ -588,23 +592,87 @@
     list.forEach(function (o) { o.draw(); });
 
     var byDepth = function (a, b) { return (a.x - a.y) - (b.x - b.y); };
-    street.map(function (m) {
-      return { d: m.x - m.y, draw: function () { drawWalker(ctx, m, light); } };
-    }).sort(function (a, b) { return a.d - b.d; }).forEach(function (o) { o.draw(); });
+    street.sort(byDepth).forEach(function (m) { drawWalker(ctx, m, light); });
     s.cars.sort(byDepth).forEach(function (m) { drawCar(ctx, m, light, s.clock); });
+    return true;
+  }
+
+  function draw() {
+    var s = stage;
+    if (!s || !s.view) { return; }
+    var ctx = s.ctx;
+    var light = lightOf(s.view.level);
+    ctx.globalAlpha = 1;
+    ctx.save();
+    zoomIn(ctx, s);
+    // 出入りの途中は、外と店内を同じカメラで描いて重ねる。屋根と手前の壁が溶けるように見える
+    if (s.mix <= 0 || !drawBoth(ctx, s)) {
+      if (!drawSide(ctx, s, s.mix > 0)) { ctx.restore(); return; }
+    }
 
     if (light !== 'day') { ctx.globalCompositeOperation = 'lighter'; }
     s.fx.forEach(function (p) { if (p.kind !== 'petal') { drawFx(ctx, p); } });
     ctx.globalCompositeOperation = 'source-over';
     s.fx.forEach(function (p) { if (p.kind === 'petal') { drawFx(ctx, p); } });
-    if (old && s.opening) {   // 新しい店が建つ瞬間の光
+    if (s.fade < 1 && s.opening) {   // 新しい店が建つ瞬間の光
       ctx.globalAlpha = Math.sin(Math.PI * s.fade) * 0.75;
       ctx.drawImage(dot('255,240,200'), -200, -500, W + 400, H + 900);
       ctx.globalAlpha = 1;
     }
     ctx.restore();
     if (!s.zoom) { drawCoins(ctx, s); }
-    drawPip(s);
+  }
+
+  /** 外の絵の上に、店内を mix の濃さで重ねる。片方しか要らない・まだ読めていないときは false。 */
+  function drawBoth(ctx, s) {
+    if (s.mix >= 1) { return false; }
+    if (!drawSide(ctx, s, false)) { return false; }
+    if (!pic(backdrop(s.view.level, true))) { return true; }
+    if (!s.layer) {
+      s.layer = document.createElement('canvas');
+      s.layer.width = W;
+      s.layer.height = H;
+    }
+    var over = s.layer.getContext('2d');
+    drawSide(over, s, true);
+    ctx.globalAlpha = ease(s.mix);
+    ctx.drawImage(s.layer, 0, 0);
+    ctx.globalAlpha = 1;
+    return true;
+  }
+
+  // ------------------------------------------------------------ 外と店内の行き来
+
+  var WALK_IN = 1.5;       // 入口へ寄る秒数
+  var WALK_FADE = 1.3;     // 屋根が溶ける（閉じる）秒数
+  var WALK_K = 1.55;       // 入口へ寄る倍率
+
+  /**
+   * 外と店内の間を歩いて移る。入口へゆっくり寄り、屋根が溶けて、店内の全体へ引く。
+   * 途中で行き先が変わっても、いまの寄り具合と濃さからそのまま続ける。
+   */
+  function walkThrough(s, dt) {
+    var w = s.walk;
+    if (!w) { return; }
+    // 移る先の絵が届くまでは、歩き出さずに待つ
+    if (!settled(backdrop(s.view.level, true)) || !settled(backdrop(s.view.level, false))) { return; }
+    w.t += dt;
+    var to = s.view.inside ? 1 : 0;
+    var goal = w.t > w.hold && w.t < w.hold + WALK_IN ? WALK_K : 1;
+    s.cam.v += (6.8 * (goal - s.cam.k) - 5.2 * s.cam.v) * dt;   // 揺り戻しの出ないばね。出だしも止まり際も滑らかになる
+    s.cam.k += s.cam.v * dt;
+    if (w.t > w.hold + WALK_IN * 0.55) {
+      var was = s.mix > 0.5;
+      s.mix = to ? Math.min(1, s.mix + dt / WALK_FADE) : Math.max(0, s.mix - dt / WALK_FADE);
+      if (was !== s.mix > 0.5) { s.fx = []; }
+    }
+    if (s.mix === to && w.t > w.hold + WALK_IN && Math.abs(s.cam.k - 1) < 0.002) { arrive(s); }
+  }
+  /** 行き先に着いた状態にする（途中で買い物をしたときなど、歩くのを省くときにも使う）。 */
+  function arrive(s) {
+    s.walk = null;
+    s.mix = s.view.inside ? 1 : 0;
+    s.cam = { k: 1, v: 0 };
   }
 
   // ------------------------------------------------------- 買った物を見せる
@@ -620,11 +688,15 @@
     return { x: box.x + box.w * 0.4, y: box.y + box.h * 0.5, size: Math.max(box.w * 0.62, box.h) };
   }
 
-  /** 店の絵を、買った物へ寄せて戻す。 */
+  /** 店の絵を、買った物か店の入口へ寄せて戻す。 */
   function zoomIn(ctx, s) {
-    if (!s.zoom) { return; }
     var z = s.zoom;
-    var k = 1 + (z.k - 1) * Math.min(ease(z.t / ZOOM_IN), ease((z.end - z.t) / ZOOM_OUT));
+    if (!z && s.cam.k === 1) { return; }
+    var k = z ? 1 + (z.k - 1) * Math.min(ease(z.t / ZOOM_IN), ease((z.end - z.t) / ZOOM_OUT)) : Math.max(1, s.cam.k);
+    if (!z) {
+      var door = project(DOOR[0], DOOR[1], 1.2);
+      z = { x: door[0], y: door[1] };
+    }
     var x = clamp(z.x - W / (2 * k), 0, W - W / k);
     var y = clamp(z.y - H / (2 * k), 0, H - H / k);
     ctx.scale(k, k);
@@ -635,84 +707,23 @@
     s.node.classList.remove('zooming');
   }
 
-  /** 店の絵がスクロールで画面の外にあるとき、片隅の小窓に店内を映す。 */
-  var PIP = [560, 350];
-  function openPip(s, focus, caption, still) {
-    closePip(s);
-    var el = document.createElement('button');
-    el.type = 'button';
-    el.className = 'cafe-pip';
-    el.setAttribute('aria-label', caption + 'を店で見る');
-    var canvas = document.createElement('canvas');
-    canvas.width = PIP[0];
-    canvas.height = PIP[1];
-    var text = document.createElement('span');
-    text.innerHTML = '<small>店に届きました</small><b></b>';
-    text.lastChild.textContent = caption;
-    el.appendChild(canvas);
-    el.appendChild(text);
-    el.addEventListener('click', function () {
-      closePip(s);
-      s.canvas.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
-    });
-    document.body.appendChild(el);
-    var pip = s.pip = {
-      el: el, ctx: canvas.getContext('2d'), focus: focus, from: s.clock, still: still,
-      timer: setTimeout(function () {
-        el.classList.add('leaving');
-        pip.timer = setTimeout(function () { if (s.pip === pip) { closePip(s); } }, 320);
-      }, 4200)
-    };
-  }
-  function closePip(s) {
-    if (!s.pip) { return; }
-    clearTimeout(s.pip.timer);
-    if (s.pip.el.parentNode) { s.pip.el.parentNode.removeChild(s.pip.el); }
-    s.pip = null;
-  }
-  function drawPip(s) {
-    if (!s.pip) { return; }
-    var f = s.pip.focus;
-    // 広めに見せてから寄る。どこに置かれたのかが分かるように、まわりも入れる
-    var close = clamp(f.size * 2.1, 330, 760);
-    var w = close * (s.pip.still ? 1.25 : 1.9 - 0.75 * ease((s.clock - s.pip.from) / 1.1));
-    var h = w * PIP[1] / PIP[0];
-    s.pip.ctx.drawImage(s.canvas, clamp(f.x - w / 2, 0, W - w), clamp(f.y - h / 2, 0, H - h), w, h, 0, 0, PIP[0], PIP[1]);
-  }
-
-  /** 店の絵のうち、いま画面に見えている割合。 */
-  function seenPart(s) {
-    var r = s.canvas.getBoundingClientRect();
-    if (!r.height) { return 0; }
-    return (Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0)) / r.height;
-  }
-
   /**
-   * 買ったばかりの物を見せる。render のすぐ後に呼ぶ。
-   * 店の絵が見えていればそこへ寄り、見えていなければ小窓を出す（勝手にスクロールはしない）。
+   * 買ったばかりの物へ寄って見せる。render のすぐ後に呼ぶ。
    * 見せる物が店内に無いとき（まだ絵が無い設備など）は何もせず false を返す。
    */
-  function spotlight(name, caption) {
+  function spotlight(name) {
     var s = stage;
     if (!s || !s.view || !name || s.props.indexOf(name) < 0) { return false; }
     var focus = focusOf(name, lightOf(s.view.level));
     if (!focus) { return false; }
-    var still = reducedMotion();
-    var inView = seenPart(s) >= 0.6;
-    if (!still) {
-      s.born[name] = s.clock + (inView ? 0.5 : 0.6);
+    arrive(s);
+    endZoom(s);
+    if (!reducedMotion()) {
+      s.born[name] = s.clock + 0.5;
       s.births = s.births.filter(function (b) { return b.name !== name; });
       s.births.push({ name: name, at: s.born[name], big: true });
-    }
-    endZoom(s);
-    if (!inView) {
-      openPip(s, focus, caption, still);
-    } else {
-      closePip(s);
-      if (!still) {
-        s.zoom = { x: focus.x, y: focus.y, size: focus.size, k: clamp(H * 0.42 / focus.size, 1.5, 2.3), t: 0, end: 3.4 };
-        s.node.classList.add('zooming');
-      }
+      s.zoom = { x: focus.x, y: focus.y, size: focus.size, k: clamp(H * 0.42 / focus.size, 1.5, 2.3), t: 0, end: 3.4 };
+      s.node.classList.add('zooming');
     }
     wake();
     return true;
@@ -750,10 +761,12 @@
 
   /**
    * 店の絵を更新する。見た目が変わったときだけ true を返す。
-   * view.inside なら店内、無ければ外観。同じ node を渡し続ければ、外から中へ重なりながら移る。
+   * view.inside なら店内、無ければ外観。view.walk を付けると、前に見ていた側から歩いて移る
+   * （秒数を入れると、歩き出す前にその間だけ立ち止まって見せる）。無ければその場で切り替わる。
    * 自動売上のたびに呼ばれるので、同じ店なら動いている人や車をそのまま続ける。
    */
   function render(node, view) {
+    var walk = view.walk;
     var level = clamp(Math.round(view.level) || 1, 1, MAX_LEVEL);
     view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), from: view.from, inside: !!view.inside };
     if (!stage || stage.node !== node) {
@@ -766,27 +779,29 @@
     var first = !s.view;
     var before = first ? (view.from && view.from < level ? { level: view.from, inside: view.inside } : null) : s.view;
     var light = lightOf(level);
-    var moved = !!before && backdrop(before) !== backdrop(view);
-    s.opening = !!before && before.level !== level;
+    var turned = !first && before.inside !== view.inside;
+    var opening = !!before && before.level !== level;
+    s.opening = opening || (s.opening && s.fade < 1);
     s.sig = sig;
 
     var names = propsFor(view);
     // 外から中へ移ったときの設備は、買ったばかりではないので弾ませない
-    var fresh = first || before.inside !== view.inside ? [] : names.filter(function (n) { return s.props.indexOf(n) < 0; });
+    var fresh = first || turned ? [] : names.filter(function (n) { return s.props.indexOf(n) < 0; });
     s.props = names;
     s.view = view;
-    s.shop = backdrop(view);
-    if (before && before.inside !== view.inside) {
-      endZoom(s);
-      closePip(s);
+    if (turned) { endZoom(s); }
+    if (turned && walk != null && !reducedMotion()) {
+      s.walk = { t: 0, hold: s.walk ? 0 : walk };
+    } else if (first || turned) {
+      arrive(s);
       s.fx = [];
     }
-    // 器が絵より横長だと上下が切れる。店内は部屋の中央、外は店の正面が入るようにする
-    s.canvas.style.objectPosition = '50% ' + (view.inside ? 47 : 45) + '%';
-    if (moved) {
-      s.old = backdrop(before);
+    // 器が絵と違う縦横比だと端が切れる。店が中央に入るようにする
+    s.canvas.style.objectPosition = '50% 46%';
+    if (opening) {
+      s.oldLevel = before.level;
       s.fade = 0;
-      if (first) { load(s.old); }
+      if (first) { load(backdrop(before.level, view.inside)); }
     }
     if (first || (before && lightOf(before.level) !== light)) {
       s.walkers = [];
@@ -795,17 +810,16 @@
       for (var i = crowdSize(view); i > 0; i--) { spawnWalker(s, true); }
     }
     load('coin');
-    load(s.shop, function () {
-      if (stage !== s) { return; }
-      node.classList.add('ready');
-      if (moved) {
+    if (s.walk) { load(backdrop(level, !view.inside), shown); }
+    load(backdrop(level, view.inside), function () {
+      shown();
+      if (stage === s && opening) {
         s.fade = 0;
-        if (s.opening && !reducedMotion()) {
+        if (!reducedMotion()) {
           for (var b = 0; b < 5; b++) { burst(s, rnd(400, W - 400), rnd(160, 460), rnd(160, 300), 40); }
         }
         if (reducedMotion()) { s.fade = 1; }
       }
-      wake();
     });
     ['props-', 'people-', 'cars-'].forEach(function (kind) {
       load(kind + light, function () {
@@ -821,13 +835,19 @@
     });
     wake();
     return true;
+
+    function shown() {
+      if (stage !== s) { return; }
+      node.classList.add('ready');
+      wake();
+    }
   }
 
   /** 自動売上が入ったときだけ呼ばれる。店内ではレジから、外では入口からコインが浮かぶ。 */
   function earn(label) {
     var s = stage;
     if (!s || !s.view || reducedMotion()) { return; }
-    var at = s.view.inside ? project(2.5, 3.1, 1.6) : project(DOOR[0], DOOR[1], 2.6);
+    var at = s.mix > 0.5 ? project(2.5, 3.1, 1.6) : project(DOOR[0], DOOR[1], 2.6);
     var n = clamp(3 + Math.floor(s.view.level / 3), 3, 8);
     for (var i = 0; i < n; i++) {
       s.coins.push({ x: at[0] + rnd(-150, 150), y: at[1] + rnd(-20, 60), size: rnd(46, 66), turn: rnd(0, 8), life: 0, wait: i * 0.07 });
@@ -848,7 +868,11 @@
   /** 店だけを切り抜いた小さな絵の置き場所。 */
   function thumb(level) { return src('thumb-' + two(clamp(level, 1, MAX_LEVEL))); }
 
+  /** 店の絵の置き場所。 */
+  function picture(level, inside) { return src(backdrop(clamp(level, 1, MAX_LEVEL), inside)); }
+
   window.CafeScene = {
+    picture: picture,
     render: render,
     earn: earn,
     spotlight: spotlight,

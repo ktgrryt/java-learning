@@ -94,26 +94,70 @@ function connect(url) {
     return { hash: location.hash,
              title: (q('.hero-title') || {}).textContent || '',
              coin: (q('#statCafe b') || {}).textContent || '',
-             tabs: document.querySelectorAll('.cafe-workspace-tab').length };
+             tabs: document.querySelectorAll('.cafe-dock-btn').length,
+             panel: !document.getElementById('cafePanel').hidden,
+             sidebar: getComputedStyle(document.querySelector('.sidebar')).display,
+             scrolls: q('#content').scrollHeight - q('#content').clientHeight,
+             stage: Math.round(q('#cafeSceneSlot').getBoundingClientRect().height
+               / q('#content').getBoundingClientRect().height * 100) };
   })()`);
   check(head.hash === '#cafe', 'カフェ画面を開ける', head.hash);
   check(head.title.length > 0, '店構えの称号が出る', head.title);
   check(head.coin.length > 0, 'ヘッダにコインが出る', head.coin);
-  check(head.tabs === 3, 'タブが3つある', head.tabs);
+  check(head.tabs === 4, '設備・店舗・アイテム・あゆみのボタンがある', head.tabs);
+  check(head.panel === false && head.stage >= 99,
+    '開いた直後は店の絵だけが画面いっぱいに出る', head);
+  check(head.scrolls <= 0, 'カフェ画面は縦にスクロールしない（一画面で完結する）', head.scrolls);
+  check(head.sidebar === 'none', 'カフェ画面にはサイドバーを出さない', head.sidebar);
 
-  for (const tab of ['equipment', 'network', 'items']) {
+  // ── 外観と店内 ──────────────────────────────────────────
+  // 押した側が選ばれた状態になり、店の絵の説明（aria-label）もその側へ変わること
+  const sides = await ev(`(async () => {
+    const seen = {};
+    for (const side of ['outside', 'inside']) {
+      document.querySelector('.cafe-view [data-view="' + side + '"]').click();
+      await new Promise(r => setTimeout(r, 200));
+      seen[side] = {
+        pressed: document.querySelector('.cafe-view [data-view="' + side + '"]').getAttribute('aria-pressed'),
+        label: (document.querySelector('#cafeSceneSlot [aria-label]') || document.createElement('i')).getAttribute('aria-label')
+      };
+    }
+    return seen;
+  })()`);
+  check(sides.outside.pressed === 'true' && sides.inside.pressed === 'true'
+    && sides.outside.label && sides.outside.label !== sides.inside.label,
+    '外観と店内をボタンで行き来できる', sides);
+
+  for (const tab of ['equipment', 'network', 'items', 'record']) {
     const panel = await ev(`(() => {
       const b = document.getElementById('cafeTab${tab}');
       if (!b) { return 'ボタンが無い'; }
       b.click();
       const p = document.getElementById('cafePanel${tab}');
       if (!p) { return 'パネルが無い'; }
-      return { heading: (p.querySelector('h2, h3') || {}).textContent || '', nodes: p.querySelectorAll('*').length };
+      return { heading: document.getElementById('cafePanelTitle').textContent, nodes: p.querySelectorAll('*').length };
     })()`);
     await sleep(400);
     check(typeof panel === 'object' && panel.heading.length > 0 && panel.nodes > 10,
-      `タブ「${tab}」が中身つきで描ける`, panel);
+      `「${tab}」の画面が中身つきで開く`, panel);
   }
+
+  // ── あゆみは、通ってきた店と次の店だけ ────────────────────
+  // 先のランクまで必要★を並べると、残りの遠さばかりが見える（利用者の指摘で外した）。
+  const journey = await ev(`(async () => {
+    const level = (await (await fetch('/api/state')).json()).progress.cafe.level;
+    const cards = [...document.querySelectorAll('.cafe-journey > *')].map(n => n.textContent.replace(/\\s+/g, ' ').trim());
+    return { level: level, cards: cards, needs: cards.filter(t => t.indexOf('★') >= 0).length };
+  })()`);
+  check(journey.cards.length === journey.level + 1 && journey.needs === 1,
+    'カフェのあゆみは「次の店・いまの店・これまでの店」だけで、必要★は次の1つだけ', journey);
+
+  const closed = await ev(`(async () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await new Promise(r => setTimeout(r, 100));
+    return document.getElementById('cafePanel').hidden;
+  })()`);
+  check(closed === true, 'Esc で画面を閉じて店へ戻れる', closed);
 
   // ── 購入（CafeApi 経由で残高が正しく減るか）────────────────
   await ev(`document.getElementById('cafeTabequipment').click()`);
@@ -131,9 +175,7 @@ function connect(url) {
     let shown = '';
     for (let i = 0; i < 25 && !shown; i++) {
       await new Promise(r => setTimeout(r, 60));
-      const pip = document.querySelector('.cafe-pip');
-      shown = pip ? '小窓: ' + pip.innerText.replace(/\\s+/g, ' ').trim()
-        : document.querySelector('.cafe-scene.zooming') ? '店の絵が寄る' : '';
+      shown = document.querySelector('.cafe-scene.zooming') ? '店の絵が寄る' : '';
     }
     await new Promise(r => setTimeout(r, 1500));
     const after = (await (await fetch('/api/state')).json()).progress.cafe;
@@ -158,7 +200,7 @@ function connect(url) {
       { 価格: buy.cost, 減った額: buy.paid, 許容差: allowance + '（同時に入る自動売上のぶん）' });
     check(buy.ownedAfter === buy.ownedBefore + 1, '所持設備が1つ増える', buy);
     check(buy.toast.length > 0, '購入の通知が出る', buy.toast);
-    check(buy.shown.length > 0, '買った物が店に置かれるところを見せる（寄るか、小窓を出す）',
+    check(buy.shown.length > 0, '買った物が店に置かれるところへ、店の絵が寄る',
       { 買った設備: buy.name, 演出: buy.shown });
     check(buy.icons > 0, '設備カードに、店先と同じ3Dの絵が出る', buy.icons);
     check(buy.stillBuyable === false,
@@ -219,6 +261,8 @@ function connect(url) {
   // どれか1つを直し忘れると「スロットが出ない」「?の説明が販売戦略になる」で気づく。
   await ev(`location.hash = '#cafe'`);
   await sleep(1200);
+  await ev(`document.getElementById('cafePanelequipment') || document.getElementById('cafeTabequipment').click()`);
+  await sleep(300);
   const reviewTrack = await ev(`(() => {
     const labels = [...document.querySelectorAll('#cafePanelequipment .upgrade-type')]
       .map(n => n.textContent.trim());
@@ -334,7 +378,7 @@ function connect(url) {
     console.log(`\n${RED}カフェ画面の検査に失敗しました（${failures}件）${RESET}`);
     process.exit(1);
   }
-  console.log(`\n${GREEN}CAFE UI OK: 描画・タブ・購入・自動売上・復習手当スロット・期限ぶんの復習報酬（通知と履歴）・学習画面への復帰を確認しました${RESET}`);
+  console.log(`\n${GREEN}CAFE UI OK: 描画・一画面の構成・外観と店内・あゆみ・購入・自動売上・復習手当スロット・期限ぶんの復習報酬（通知と履歴）・学習画面への復帰を確認しました${RESET}`);
 })().catch(e => {
   console.error(`${RED}検査を実行できませんでした: ${e.message}${RESET}`);
   process.exit(1);

@@ -26,8 +26,8 @@ $P render.py shop 4 --crop .3 .3 .7 .7 --out /tmp/cafe-art                      
 
 # 本番（web/cafe へ書き出す）
 $P render.py shop 4 --samples 56          # 店（1〜16）
-$P render.py room 4 --samples 56          # 店内（1〜16）。外観と同じ場所で、屋根と手前の壁を外した姿
-$P render.py thumb 4 --samples 64         # 「カフェの歩み」用の小さな絵（1〜16）
+$P render.py room 4 --samples 56          # 店内（1〜16）。外観と同じ場所で、屋根と手前の壁を外した姿（1は屋台の青空席）
+$P render.py thumb 4 --samples 64         # 「カフェのあゆみ」用の小さな絵（1〜16）
 $P render.py network 0 11 --samples 48    # 店舗網（0〜11 = 1, 2, 4, … 2048店）
 $P render.py props day --samples 40       # 小物（day / dusk / night / space）
 $P render.py actors day --samples 24      # 人と車（同上）
@@ -54,7 +54,7 @@ $P render.py index                        # 最後に必ず。小物の位置と
 | `stage.py` | カメラ・光・道路・まわりの街・宇宙の足場と背景・仕上げ（にじみ・ぼけ・色） |
 | `building.py` | 角を落とした建物の壁と階、看板、屋上の部品 |
 | `shops.py` | ランク1〜16の店 |
-| `rooms.py` | ランク1〜16の店内。家具・照明と、設備を空けておく場所 |
+| `rooms.py` | ランク1〜16の店内。家具・照明と、設備を空けておく場所。ランク1だけは `yard()`（屋台の店先）で、荷車は `shops.cart()` を外観と共用する |
 | `furniture.py` | 店内のいす・テーブル・長いす・照明・敷物。ランク1の木箱からランク16の金の席まで、16段階 |
 | `props.py` | 店内に立つ設備と、店の外の飾り |
 | `grand.py` | ランク6〜16の設備（`props.py` の続き） |

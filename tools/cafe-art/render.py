@@ -32,12 +32,12 @@ def crop(a):
         r.border_min_x, r.border_max_y, r.border_max_x, r.border_min_y = a.crop[0], 1 - a.crop[1], a.crop[2], 1 - a.crop[3]
 
 
-def surroundings(n, g):
-    """店のまわり。戻り値は宇宙のときの背景画像。"""
+def surroundings(n, g, bare=None):
+    """店のまわり。戻り値は宇宙のときの背景画像。bare は芝を植えない場所（屋台の店先だけが使う）。"""
     s = stage
     if n <= 11:
         s.roads()
-        s.lot('grass' if n <= 2 else 'tiles' if n <= 5 else 'stone', {2: 'plain', 6: '#cdbb9f', 7: '#c9b8a4', 8: '#8b939b', 9: '#b9bfca', 10: '#a89a94', 11: '#8f88a0'}.get(n))
+        s.lot('grass' if n <= 2 else 'tiles' if n <= 5 else 'stone', {2: 'plain', 6: '#cdbb9f', 7: '#c9b8a4', 8: '#8b939b', 9: '#b9bfca', 10: '#a89a94', 11: '#8f88a0'}.get(n), bare)
         s.verge()
         if n <= 3:
             s.back_village()
@@ -111,15 +111,19 @@ def one_shop(n, a):
 
 
 def one_room(n, a):
-    """店内。外観と同じ街並み・光の中に、屋根を外した部屋を置く。"""
+    """店内。外観と同じ街並み・光の中に、屋根を外した部屋を置く（ランク1だけは屋外の店先）。"""
     kit.reset(n * 11)
     lt = LIGHT[n]
     stage.config(a.samples, a.scale, transparent=n >= 12)
     stage.camera()
     g = stage.lights(lt)['glow']
-    back = surroundings(n, g)
-    rooms.room(n, g)
-    rooms.lights(lt)
+    if n == 1:      # 屋台には建物が無い。同じ原っぱで、荷車の前に席と設備を並べた店先を描く
+        back = surroundings(n, g, rooms.yard_bare)
+        rooms.yard(g)
+    else:
+        back = surroundings(n, g)
+        rooms.room(n, g)
+        rooms.lights(lt)
     stage.spill(lt)
     props.LIGHT = lt
     for k in a.put.split(','):   # 確認用: 設備をその場に置いて一緒に描く
