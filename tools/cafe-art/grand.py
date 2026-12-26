@@ -10,7 +10,7 @@ import random
 import kit
 import props
 from kit import *  # noqa: F401,F403
-from props import AUTO_A, AUTO_B, COUNTER, EVENT, MACHINE, REVIEW, REVIEW_B, TIPS, at, counter, dripper, gold, tipstable
+from props import AUTO_A, AUTO_B, COUNTER, EVENT, MACHINE, REVIEW, REVIEW_B, TIPS, at, counter, dripper, gold
 from shops import crystal, gear
 
 PLAZA, GATE, CURB, HOST = (5.0, 5.25), (5.0, -2.5), (-5.5, -6.7), (1.0, -3.4)
@@ -293,32 +293,6 @@ def hourglass(g):
         box(M @ R(i * 30), (.92, 0, 0), (.12, .035, .035), gd, .008)
 
 
-def temple(g):
-    """無限Javaの神殿。柱の奥で金のカップが光る。"""
-    N = at(*MACHINE)
-    ma, gd = marble(), gold()
-    for i, (w, d) in enumerate(((1.75, 1.35), (1.58, 1.18), (1.42, 1.02))):
-        box(N, (0, .02, .06 + i * .12), (w, d, .12), ma, .015)
-    for x in (-.58, -.2, .2, .58):
-        for y in (-.38, .4):
-            P = N @ T((x, y, .36))
-            lathe(P, [(0, 0), (.1, 0), (.1, .05), (.07, .08), (.06, 1.0), (.1, 1.06), (.1, 1.12), (0, 1.12)], ma, 20)
-            ring(P @ T((0, 0, .07)), .078, .014, gd, 20)
-            ring(P @ T((0, 0, 1.03)), .075, .014, gd, 20)
-    box(N, (0, .02, 1.56), (1.5, 1.1, .16), ma, .015)
-    box(N, (0, .02, 1.65), (1.6, 1.2, .05), gd, .012)
-    obj([(-.8, -.56, 1.67), (.8, -.56, 1.67), (0, -.56, 2.12), (-.8, .6, 1.67), (.8, .6, 1.67), (0, .6, 2.12)],
-        [(0, 1, 2), (5, 4, 3), (0, 2, 5, 3), (2, 1, 4, 5), (1, 0, 3, 4)], mat('#2f4f9a', .3, coat=.6, var=.06), N, .02)
-    tube([(0, -.6, 2.13), (0, .64, 2.13)], .035, gd, N)
-    for s in (-1, 1):
-        tube([(s * .82, -.575, 1.67), (0, -.575, 2.13)], .028, gd, N)
-    star(N @ T((0, -.58, 1.83)) @ R(90, 'X'), .12, gd, .03)
-    box(N, (0, .02, .42), (.42, .42, .12), gd, .02)
-    cup(N @ T((0, .02, .48)) @ R(35), .5, '#e2b04a', metal=1)
-    box(N, (0, .4, .9), (1.0, .03, .9), em('#ffdf9a', .9), .005)
-    infinity(N @ T((0, 0, 2.38)), .36, em('#ffe08a', 4), .035)
-
-
 # ---- 抽出力（cups）
 def mobile(g):
     """モバイルオーダー端末。大きなスマホの画面と、受け取り棚の紙袋。"""
@@ -538,33 +512,6 @@ def beancrates(g):
         ball(B @ T((s * .07, 0, .37)) @ R(s * 25, 'Y'), .08, mat('#2f7f78', .6), 2, (1.2, .6, .6))
 
 
-def factory(g):
-    """焙煎ファクトリー。のこぎり屋根の小さな工場から、豆の袋が流れてくる。"""
-    N = at(*EVENT, 90)
-    br = mat('#b5583c', .85, var=.22, scale=18, bump=.4)
-    box(N, (0, 0, .04), (1.8, .95, .08), mat('#b9b2a6', .8), .02)
-    box(N, (0, .12, .5), (1.6, .62, .86), br, .015)
-    for i in range(3):
-        x = -.53 + i * .53
-        obj([(x - .265, -.2, .93), (x + .265, -.2, .93), (x - .265, -.2, 1.24), (x - .265, .44, .93), (x + .265, .44, .93), (x - .265, .44, 1.24)],
-            [(0, 1, 2), (5, 4, 3), (2, 1, 4, 5), (0, 2, 5, 3), (1, 0, 3, 4)], mat('#3f7f86', .5, .2), N, .01)
-        box(N, (x, -.2, .62), (.36, .03, .34), em('#ffd08a', .8 + .4 * g), .004)
-        boxes([((x, -.22, .62), (.02, .02, .34)), ((x, -.22, .62), (.36, .02, .02))], dark(), N, 0)
-    for x, h in ((-.6, 1.0), (-.28, .8)):
-        Q = N @ T((x, .34, .9))
-        lathe(Q, [(0, 0), (.12, 0), (.085, h), (.1, h + .03), (.1, h + .08), (0, h + .08)], br, 22)
-        ring(Q @ T((0, 0, h * .8)), .095, .02, mat('#fff2dc', .7), 22)
-        for i in range(3):
-            ball(Q @ T((.05 + i * .09, 0, h + .16 + i * .12)), .07 + i * .025, mat('#fffaf2', .9, var=0, emit=.15), 2)
-    box(N, (0, -.36, .24), (1.7, .22, .06), dark(), .01)
-    for x in (-.7, 0, .7):
-        box(N, (x, -.36, .14), (.05, .18, .16), steel(), .005)
-    for i in range(4):
-        P = N @ T((-.6 + i * .4, -.36, .27))
-        lathe(P, [(0, 0), (.085, 0), (.1, .06), (.08, .17), (.05, .2), (.08, .24), (0, .22)], mat('#d9b98a', .95), 18)
-        cyl(P @ T((0, -.09, .1)) @ R(90, 'X'), .04, 0, .01, mat('#6b3a1e', .6), 14)
-
-
 def catering(g):
     """ケータリングのビュッフェ台。銀のふたの料理と、花と、カップの塔。"""
     N = at(*FAIR, 70)
@@ -589,7 +536,7 @@ def catering(g):
 
 
 def ferris(g):
-    """EXPOのカップ観覧車。"""
+    """カップの観覧車。indoor.py が縮めて台に載せる。"""
     N = at(*EVENT, 90)
     w, rd = white(), mat('#c9543c', .3, coat=.5)
     box(N, (0, 0, .08), (1.5, .75, .16), wood('#8a5b3a', 'x'), .02)
@@ -611,26 +558,6 @@ def ferris(g):
     for i in range(8):
         a = i * .7854
         cup(C @ T((.84 * math.cos(a), 0, .84 * math.sin(a) - .2)) @ R(i * 40), .24, ('#d9604a', '#fbf4e6', '#4f9c94', '#ecb04f')[i % 4], saucer=False, seg=18)
-
-
-def stall(g):
-    """コーヒーフェスの屋台。奥の品を隠さないよう、少し低く作る。"""
-    N = at(5.05, 3.3, 90) @ kit.S(.82)
-    for x in (-.95, .95):
-        for y in (-.5, .5):
-            box(N, (x, y, 1.1), (.07, .07, 2.2), wood('#c79a68', 'z'))
-    boxes([((0, -.5, .5), (1.9, .06, .84))], wood('#c9543c', 'x'), N, .02)
-    box(N, (0, -.4, .95), (2.1, .6, .06), wood('#c08a58', 'x'))
-    awning(N, 0, 2.5, 2.3, .78, .34, '#c9543c', '#fdf1da')
-    awning(N @ R(180), 0, 2.5, 2.3, .78, .34, '#c9543c', '#fdf1da')
-    for i in range(5):
-        if i % 2:
-            cup(N @ T((-.75 + i * .36, -.45, .98)), .2, ('#d9604a', '#4f9c94')[i // 2], saucer=False, seg=16)
-        else:
-            dripper(N @ T((-.75 + i * .36, -.42, .98)), 1.0, '#fbf4e6')
-    staff(N @ T((.3, .2, 0)), '#d9604a', apron='#c9543c', hat='#c9543c')
-    for i in range(7):
-        ball(N @ T((-1.0 + i * .333, -.86, 1.98 - .06 * (i % 2))), .05, em(('#ffd48a', '#ff9a8a', '#9ae0ff')[i % 3], 3 + g), 1)
 
 
 def summit(g):
@@ -687,36 +614,8 @@ def roundtable(g):
     ring(C, .29, .01, em(AM, 4), 44)
 
 
-def galaxybar(g):
-    """銀河テイスティング屋台。星空の屋根の下に、光る飲み比べ。"""
-    N = at(*FEST, 90) @ kit.S(.86)
-    nv, gd = mat('#25225a', .3, coat=.6, var=.05), gold()
-    for x in (-.9, .9):
-        for y in (-.42, .42):
-            cyl(N @ T((x, y, 0)), .04, 0, 1.7, gd, 14)
-    box(N, (0, -.38, .46), (1.86, .1, .86), nv, .03)
-    box(N, (0, -.36, .93), (2.05, .56, .06), marble(), .02)
-    ring(N @ T((0, 0, 1.7)) @ Matrix.Diagonal((1.0, .56, 1, 1)), 1.0, .05, gd, 60)
-    D = N @ T((0, 0, 1.68)) @ Matrix.Diagonal((1.0, .56, .5, 1))
-    lathe(D, [(1.0, 0), (.97, .3), (.8, .64), (.5, .88), (0, 1.0)], nv, 48)
-    r = random.Random(8)
-    for i in range(40):
-        a, z = r.uniform(0, 6.283), r.uniform(.08, .92)
-        q = math.sqrt(1 - z * z) * 1.01
-        ball(N @ T((q * math.cos(a), .56 * q * math.sin(a), 1.68 + .5 * z)), r.choice((.014, .02, .028)), em(r.choice(('#fff', '#ffe9a8', '#bfe6ff', '#ffc0ee')), 5), 1)
-    star(N @ T((0, 0, 2.34)) @ R(45) @ R(90, 'X'), .17, em('#ffe08a', 3), .05)
-    for i in range(9):
-        x, z = -.72 + i * .18, .46 + .16 * math.sin(i * .9)
-        star(N @ T((x, -.44, z)) @ R(90, 'X'), .05 + .02 * (i % 2), em((AM, CY, PK)[i % 3], 3.5), .01)
-    for i, c in enumerate(('#ff8ad8', '#8ad8ff', '#ffd05a', '#a98bff', '#8af0b0')):
-        G = N @ T((-.66 + i * .33, -.4, .96))
-        lathe(G, [(0, 0), (.08, 0), (.02, .02), (.018, .12), (.1, .22), (.11, .34)], glass('#eef6ff'), 22)
-        lathe(G, [(0, .13), (.02, .13), (.09, .22), (.095, .28), (0, .28)], mat(c, .2, emit=1.4, var=0), 20)
-    staff(N @ T((.15, .12, 0)), '#6a5ac0', apron='#25225a', hat='#25225a')
-
-
 def carousel(g):
-    """星雲のカップメリーゴーランド。"""
+    """カップの回転木馬。indoor.py が縮めて台に載せる。"""
     N = at(*EVENT)
     gd = gold()
     cyl(N, .86, 0, .14, mat('#5a3f9a', .35, coat=.5), 48)
@@ -767,7 +666,7 @@ def portal(g):
 
 
 def genesis(g):
-    """創世の聖火台。虹色の炎が、祭りのあいだ燃え続ける。"""
+    """創世の灯火台。虹色の水晶の灯が、祭りのあいだ輝き続ける。"""
     N = at(*FEST, 45)
     P = dais(N, .98, PK)
     gd = gold()
@@ -797,7 +696,7 @@ def school(g):
     box(B, (0, -.035, 1.2), (1.18, .01, .55), mat('#2d4a40', .85, var=.12, scale=10), .003)
     text(B @ T((0, -.045, 1.33)), 'Lesson', .24, mat('#fff6e2', .85, var=0, ao=0), .002)
     dripper(P @ T((-.44, -.05, 0)), 1.2, '#d9604a')
-    C = P @ T((.08, -.08, 0)) @ R(-10)
+    C = P @ T((.08, -.08, 0)) @ R(-10) @ kit.S(.72)
     cup(C, .4, '#fbf4e6')
     k = mat('#23263a', .7)
     cyl(C @ T((0, 0, .3)), .16, 0, .12, k, 24)
@@ -1299,20 +1198,6 @@ def cloudcore(g):
         tube([(x - .07, -.42, z - d * .08), (x, -.42, z), (x + .07, -.42, z - d * .08)], .024, em((CY, AM)[i], 4), N)
 
 
-def dronepad(g):
-    """軌道配送ドローンの発着台。"""
-    N = at(*PAD, -30)
-    cyl(N, .62, 0, .12, dark(), 44)
-    ring(N @ T((0, 0, .12)), .56, .022, em(AM, 5), 48)
-    m = em('#fff6e2', 1.2)
-    boxes([((s * .13, 0, .122), (.05, .36, .01)) for s in (-1, 1)] + [((0, 0, .122), (.22, .05, .01))], m, N, 0)
-    for i in range(4):
-        cyl(N @ R(i * 90 + 45) @ T((.6, 0, 0)), .04, 0, .26, steel(), 12)
-        ball(N @ R(i * 90 + 45) @ T((.6, 0, .28)), .045, em(CY, 5), 2)
-    drone(N @ T((-.02, 0, 1.0)) @ R(15) @ R(5, 'X'), '#e8743b')
-    drone(N @ T((.5, .4, 1.62)) @ R(-20) @ R(8, 'Y') @ kit.S(.72), '#3fb0a6')
-
-
 def quantum(g):
     """量子オートパイロット。金の円盤を重ねた、量子計算機の心臓。"""
     N = at(*AUTO_A)
@@ -1370,13 +1255,13 @@ def eternalai(g):
 
 props.SETS.update(
     pos=(pos, GATE), flagroaster=(flagroaster, MACHINE), airboard=(airboard, GATE), holosign=(holosign, GATE),
-    cloudtower=(cloudtower, MACHINE), orrery=(orrery, GATE), hourglass=(hourglass, PLAZA), temple=(temple, MACHINE),
+    cloudtower=(cloudtower, MACHINE), orrery=(orrery, GATE), hourglass=(hourglass, PLAZA),
     mobile=(mobile, HOST), smartkitchen=(smartkitchen, COUNTER), lab=(lab, COUNTER), orbitroaster=(orbitroaster, CURB, 0), planetbrew=(planetbrew, COUNTER),
     cluster=(cluster, HOST), singularity=(singularity, CURB, 0), omega=(omega, COUNTER),
-    beancrates=(beancrates, FEST), factory=(factory, EVENT), catering=(catering, FAIR), stall=(stall, FEST), ferris=(ferris, EVENT), summit=(summit, FAIR),
-    roundtable=(roundtable, ROUND), galaxybar=(galaxybar, FEST), carousel=(carousel, EVENT), portal=(portal, FAIR), genesis=(genesis, FEST),
+    beancrates=(beancrates, FEST), catering=(catering, FAIR), summit=(summit, FAIR),
+    roundtable=(roundtable, ROUND), portal=(portal, FAIR), genesis=(genesis, FEST),
     school=(school, LOUNGE), concierge=(concierge, TIPS), champagne=(champagne, TIPS), chest=(chest, LOUNGE), oracle=(oracle, LOUNGE), starbar=(starbar, TIPS), wisdom=(wisdom, LOUNGE),
     journal=(journal, REVIEW), archive=(archive, REVIEW), library=(library, REVIEW), memroaster=(memroaster, REVIEW), neural=(neural, REVIEW_B), corridor=(corridor, REVIEW), immortal=(immortal, REVIEW),
     forecast=(forecast, AUTO_B), control=(control, AUTO_A), vending=(vending, AUTO_B), autocafe=(autocafe, AUTO_A), grid=(grid, AUTO_B), aicore=(aicore, AUTO_A), cloudcore=(cloudcore, AUTO_B),
-    dronepad=(dronepad, PAD), quantum=(quantum, AUTO_A), eternalai=(eternalai, AUTO_B),
+    quantum=(quantum, AUTO_A), eternalai=(eternalai, AUTO_B),
 )

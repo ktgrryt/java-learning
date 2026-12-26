@@ -2,9 +2,10 @@
 
 SETS の各項目 = 名前: (関数, 奥行きの基準点[, 影を受ける床の高さ])。
 web/cafe-scene.js の TRACKS・INTERIOR と名前を合わせること。
-設備はここに書いた座標のままではなく、render.py の stand() が系統ごとの置き場所（SPOTS）へ移し、
-大きさもそろえる。1系統に立つのは、いまのランクの1点だけ。店の外の飾り（内装）は書いた座標のまま置く。
-ランク6以降の設備は grand.py、スペシャルアイテムの品（店内には置かない）は specials.py にある。
+設備はここに書いた座標のままではなく、render.py の stand() が系統ごとの置き場所（SPOTS）へ移す。
+大きさは実寸（人の身長がおよそ1.65）で作る。1系統に立つのは、いまのランクの1点だけ。
+店の外の飾り（内装）は書いた座標のまま置く。
+ランク6以降の設備は grand.py、屋外の物を室内向けに作り直した設備は indoor.py、スペシャルアイテムの品（店内には置かない）は specials.py にある。
 通り道（|x+y| < 1.2 かつ x > 1.4）はお客さんが歩くので空けておく。
 """
 import math
@@ -40,34 +41,6 @@ def mat_(g):
     box(N, (0, 0, .025), (1.5, .85, .05), mat('#8a4a34', .95, var=.2, scale=22, bump=.6), .02)
     box(N, (0, 0, .045), (1.3, .66, .02), mat('#c98a5a', .95, var=.2, scale=22, bump=.6), .01)
     text(N @ T((0, 0, .06)) @ R(-90, 'X'), 'Welcome', .5, mat('#5a2f20', .9, var=0, ao=0), .002)
-
-
-def signboard(g):
-    aboard(at(5.0, -2.5, 58), 'Coffee')
-
-
-def banners(g):
-    for i, (c, y) in enumerate((('#c9543c', 1.0), ('#2f7f78', 2.5), ('#d9962f', 4.0))):
-        N = at(6.55, y, 90, 0)
-        k = mat('#e9e4da', .4, .3)
-        cyl(N, .2, 0, .1, mat('#5d5a57', .7), 20)
-        tube([(0, 0, 0), (0, 0, 2.5), (.62, 0, 2.5)], .022, k, N)
-        v = [(.03 + .56 * a, .03 * math.sin(b * 1.3 + i), 2.46 - b * .24) for b in range(9) for a in (0, .5, 1)]
-        f = [(b * 3 + a, b * 3 + a + 1, b * 3 + a + 4, b * 3 + a + 3) for b in range(8) for a in range(2)]
-        obj(v, f, mat(c, .85, var=.05), N, 0, True).modifiers.new('s', 'SOLIDIFY').thickness = .012
-        w = mat('#fff4dc', .8, var=0, ao=0)
-        cup(N @ T((.3, -.05, 1.95)), .16, saucer=False, seg=16)
-        text(N @ T((.31, -.05, 1.35)) @ R(-90, 'Y'), 'Coffee', .34, w, .002)
-
-
-def monument(g):
-    N = at(5.0, 5.25)
-    st = mat('#b9b2a6', .8, var=.08, bump=.2)
-    for r, z in ((.95, 0), (.75, .16), (.55, .32)):
-        cyl(N, r, z, z + .18, st, 40)
-    cup(N @ T((0, 0, .5)) @ R(35), 1.05, '#c9543c')
-    for i in range(8):
-        bush(N @ R(i * 45) @ T((.86, 0, .1)), .16, GREEN, ['#fff', '#ffd95e'])
 
 
 def globe_(g):
@@ -115,12 +88,12 @@ def mugs(g):
 
 
 def handmill(g):
-    """手挽きミル。大きめに作って、遠目にも取っ手が分かるようにする。"""
+    """手挽きミル。"""
     P = counter(at(*COUNTER), 1.9)
     gd, k = gold(), mat('#35302d', .4, .7)
     for i, (x, c) in enumerate(((-.78, '#fbf4e6'), (-.52, '#d9604a'), (-.64, '#4f9c94'))):
         cup(P @ T((x, -.14 + .22 * (i == 2), 0)) @ R(i * 60), .17, c, saucer=False, seg=18)
-    M = P @ T((.02, 0, 0))
+    M = P @ T((.02, 0, 0)) @ kit.S(.72)
     box(M, (0, 0, .03), (.5, .5, .06), wood('#6b3f26', 'x'), .015)
     box(M, (0, 0, .22), (.42, .42, .34), wood('#a5683c', 'z', .35), .02)
     box(M, (0, -.215, .16), (.28, .03, .14), wood('#7a4c30', 'x'), .01)
@@ -235,25 +208,6 @@ def roaster(g):
         ball(C @ T((r * math.cos(q), r * math.sin(q), .56)), .035, mat('#5a2f18', .5), 1, (1.2, .8, .7))
 
 
-def scooter(g):
-    N = at(-5.5, -6.75, 8, 0)
-    c, k = mat('#d9543c', .2, coat=.8), mat('#26231f', .6)
-    for x in (-.55, .55):
-        W = N @ T((x, 0, .24)) @ R(90, 'X')
-        ring(W, .17, .07, k, 28)
-        cyl(W, .11, -.06, .06, mat('#d9d6d0', .2, 1), 20)
-    kitp = [(-.85, .3), (-.8, .62), (-.45, .72), (-.1, .68), (-.05, .3)]
-    kit._profile(N, kitp, .4, c, .08)
-    box(N, (.15, 0, .27), (.6, .34, .07), c, .03)
-    kit._profile(N, [(.34, .28), (.5, .95), (.62, .95), (.56, .28)], .4, c, .05)
-    tube([(.5, 0, .9), (.46, 0, 1.12)], .03, k, N)
-    tube([(.4, -.28, 1.12), (.48, 0, 1.12), (.4, .28, 1.12)], .025, k, N)
-    ball(N @ T((.6, 0, .98)), .085, mat('#fff2cc', .2, emit=1.4), 2)
-    box(N, (-.32, 0, .77), (.6, .3, .1), k, .04)
-    box(N, (-.68, 0, 1.08), (.52, .5, .5), mat('#fff6e2', .4), .05)
-    cup(N @ T((-.68, -.28, .96)), .2, '#c9543c', saucer=False, seg=16)
-
-
 def robot(g, M=None):
     N = M or at(1.0, -3.4, 25)
     w, a = mat('#eef0f2', .25, coat=.6, var=.02), mat('#3fb0a6', .3, coat=.5)
@@ -292,10 +246,6 @@ def sunball(g):
 
 
 # ---- イベント（chapter）: 客席が増え、祭りになる
-def table1(g):
-    table(at(-2.75, -4.9, 15), None)
-
-
 def stampdesk(g):
     """スタンプ台。立てた大きなカードと、木の持ち手の大きなスタンプ。"""
     N = at(*EVENT, 90)
@@ -318,31 +268,6 @@ def stampdesk(g):
     lathe(M @ T((0, 0, .16)), [(0, 0), (.06, 0), (.05, .1), (.08, .2), (.1, .3), (.06, .38), (0, .39)], wood('#a5683c', 'z', .3), 26)
     box(P, (-.1, -.2, .02), (.34, .2, .04), mat('#26231f', .5), .01)
     box(P, (-.1, -.2, .04), (.28, .14, .02), red, .005)
-
-
-def dripcart(g):
-    """ドリップスタンド。車輪の付いた屋台で、注文のたびに淹れる。"""
-    N = at(*EVENT, 90)
-    k, gd = mat('#35302d', .4, .7), gold()
-    box(N, (0, 0, .62), (1.5, .66, .5), wood('#4f8a7e', 'x'), .025)
-    box(N, (0, 0, .9), (1.66, .8, .06), wood('#c08a58', 'x', .3), .02)
-    for y in (-.36, .36):
-        W = N @ T((-.42, y, .34)) @ R(90, 'X')
-        ring(W, .3, .035, k, 36)
-        cyl(W, .06, -.05, .05, gd, 16)
-        for a in range(4):
-            tube([(-.29, 0, 0), (.29, 0, 0)], .013, gd, W @ R(a * 45))
-    for y in (-.26, .26):
-        box(N, (.62, y, .19), (.07, .07, .38), wood('#7a4c30', 'z'), .01)
-    text(N @ T((.1, -.345, .62)), 'Drip', .34, mat('#fff2d0', .6, var=0, ao=0), .004)
-    P = N @ T((0, 0, .93))
-    for i, x in enumerate((-.52, -.12, .28)):
-        dripper(P @ T((x, -.1, 0)), 1.2, ('#d9604a', '#fbf4e6', '#e0a03e')[i])
-    lathe(P @ T((.62, -.05, 0)), [(0, 0), (.13, 0), (.14, .04), (.09, .24), (0, .26)], mat('#dcd8d1', .16, 1), 24)
-    for x in (-.78, .78):
-        for y in (-.32, .34):
-            tube([(x, y, .9), (x, y, 2.05)], .022, gd, N)
-    awning(N @ T((0, .36, 0)), 0, 2.32, 1.8, .84, .3, '#4f8a7e', '#fdf1da')
 
 
 def pastry(g):
@@ -373,22 +298,18 @@ def pastry(g):
     lamp((3.15 + .1, 1.6, 1.15), '#ffdca0', 10, .2)
 
 
-def parasol1(g):
-    table(at(-4.9, -4.85, 0), ('#c9543c', '#fdf1da', 1.2, 2.45))
-
-
 # ---- クイズ接客（tips）: もてなしの席
-def tipstable(r=.4, top='#9a683f', h=.78):
-    N = at(*TIPS, 45)
-    k = mat('#35302d', .5, .6)
-    cyl(N, .035, 0, h, k, 12)
-    cyl(N, .26, 0, .04, k, 24)
-    cyl(N, r, h, h + .045, wood(top, 'x'), 32)
-    return N @ T((0, 0, h + .045))
+def tipstable(top=None):
+    """小さな品を載せる、レジ脇の木の台。台ごと見えるので、品は実物の大きさのままでよい。"""
+    P = counter(at(*TIPS, 45), 1.15)
+    V = P @ T((-.46, .2, 0))
+    lathe(V, [(0, 0), (.045, 0), (.06, .06), (.03, .14), (.04, .17), (0, .16)], mat('#3f7f86', .25, coat=.5), 20)
+    bush(V @ T((0, 0, .24)), .1, GREEN, ['#fff', '#f2b8c6', '#ffd95e'])
+    return P
 
 
 def tipjar(g):
-    P = tipstable(.36)
+    P = tipstable()
     lathe(P, [(0, 0), (.19, 0), (.22, .07), (.22, .32), (.16, .41), (.18, .45)], glass('#e8f6f4'), 28)
     ring(P @ T((0, 0, .41)), .165, .014, gold(), 28)
     for i in range(30):
@@ -400,7 +321,7 @@ def tipjar(g):
 
 def cookies(g):
     """試食クッキープレート。小さなチップ瓶も隣に残す。"""
-    P = tipstable(.46)
+    P = tipstable()
     lathe(P @ T((-.08, -.04, 0)), [(0, 0), (.12, 0), (.14, .06), (.33, .1), (.34, .12), (0, .1)], mat('#fff', .2, coat=.5), 34)
     r = random.Random(4)
     for i, (x, y, z) in enumerate(((-.2, -.12, 0), (.04, -.16, 0), (.08, .06, 0), (-.16, .1, 0), (-.3, .0, 0), (-.08, -.03, .06), (-.12, .0, .12))):
@@ -417,8 +338,8 @@ def cookies(g):
 
 def latte(g):
     """ラテアート練習台。大きな一杯と、ミルクのピッチャーと、お手本の絵。"""
-    P = tipstable(.5, '#c08a58')
-    cup(P @ T((-.1, -.16, 0)) @ R(-150), .34, '#fbf4e6')
+    P = tipstable()
+    cup(P @ T((-.06, -.16, 0)) @ R(-150), .25, '#fbf4e6')
     st = mat('#dcd8d1', .14, 1)
     J = P @ T((.3, .02, 0)) @ R(200)
     lathe(J, [(0, 0), (.11, 0), (.12, .03), (.12, .12), (.085, .24), (.1, .3), (.09, .3), (.075, .24), (0, .2)], st, 26)
@@ -451,10 +372,7 @@ def flight(g):
 
 
 def cakes(g):
-    N = at(2.95, -.35, 90)
-    cyl(N, .03, 0, .78, mat('#35302d', .5, .6), 12)
-    cyl(N, .24, 0, .04, mat('#35302d', .5, .6), 20)
-    cyl(N, .4, .78, .82, wood('#9a683f', 'x'), 32)
+    N = tipstable() @ T((.08, -.02, -.84)) @ R(45)
     for z, r in ((.95, .3), (1.2, .21), (1.42, .13)):
         cyl(N @ T((0, 0, z - .1)), .02, -.12, .1, mat('#d9b06a', .25, 1), 10)
         cyl(N, r, z, z + .02, mat('#fff', .2), 28)
@@ -464,17 +382,6 @@ def cakes(g):
             c = ('#f49ab0', '#c98a45', '#fbf4e6', '#8a4a2a')[i % 4]
             cyl(P, .045, 0, .05, mat(c, .5), 12)
             ball(P @ T((0, 0, .06)), .025, mat('#d9384a', .3), 1)
-
-
-def viprope(g):
-    for i, q in enumerate((1.55, 2.6, 3.65, 4.7)):
-        for s in (-1, 1):
-            N = D45 @ T((s * 1.15, -q, 0))
-            lathe(N, [(0, 0), (.15, 0), (.15, .03), (.03, .06), (.025, .82), (.05, .86), (0, .92)], mat(GOLD_, .2, 1), 18)
-            if i:
-                tube([(0, 1.05 * (1 - t / 10), .74 - .2 * math.sin(math.pi * t / 10)) for t in range(11)], .03, mat('#a3283a', .8), N)
-    box(D45, (0, -3.35, .012), (1.75, 3.7, .024), mat('#b03040', .95, var=.1, scale=14), .005)
-    boxes([((s * .8, -3.35, .026), (.05, 3.7, .006)) for s in (-1, 1)], mat(GOLD_, .4, .8), D45, 0)
 
 
 def sofa(g):
@@ -533,7 +440,7 @@ def refill(g):
     N = at(*REVIEW, 90)
     P = counter(N, 1.3)
     en, k = mat('#c9402f', .16, coat=.9, var=.02), mat('#26231f', .4)
-    M = P @ T((-.2, .02, 0)) @ R(-20)
+    M = P @ T((-.2, .02, 0)) @ R(-20) @ kit.S(.7)
     lathe(M, [(0, 0), (.24, 0), (.26, .04), (.25, .12), (.17, .46), (.18, .5), (0, .5)], en, 36)
     ring(M @ T((0, 0, .5)), .18, .015, k, 30)
     lathe(M @ T((0, 0, .5)), [(.17, 0), (.12, .07), (0, .1)], en, 30)
@@ -626,19 +533,8 @@ def shelfcase(g):
             box(N, (x + bw / 2, -.02, z + bh / 2), (bw, .24, bh), mat(random.choice(['#c9543c', '#3f7f86', '#d9a24a', '#6a4a8a', '#e6d6b0', '#4f8a5a', '#2f4a6a']), .65), .006)
             x += bw + .008
     pot(N @ T((.5, 0, h)), .45, None)
-    awning(N, 0, h + .5, w + .3, .55, .2, '#3f7f86', '#fdf1da')
-
-
-def bell(g):
-    N = at(3.0, 5.35, 40)
-    k = wood('#7a4c30', 'z')
-    for s in (-1, 1):
-        box(N, (s * .5, 0, .95), (.12, .12, 1.9), k, .02)
-        box(N, (s * .5, 0, .05), (.2, .5, .1), k, .02)
-    box(N, (0, 0, 1.86), (1.35, .16, .12), wood('#7a4c30', 'x'), .02)
-    gd = mat('#d9a23c', .2, 1)
-    lathe(N @ T((0, 0, 1.05)), [(.36, 0), (.33, .06), (.26, .2), (.23, .45), (.14, .6), (.05, .64), (.05, .74), (0, .74)], gd, 36)
-    ball(N @ T((0, 0, 1.03)), .07, gd, 2)
+    lathe(N @ T((-.45, 0, h)), [(0, 0), (.07, 0), (.02, .02), (.02, .16), (0, .16)], gold(), 18)
+    lathe(N @ T((-.45, 0, h + .14)), [(.15, 0), (.08, .16), (0, .16)], mat('#fff0cf', .7, emit=1.2), 24)
 
 
 def clock(g):
@@ -658,26 +554,6 @@ def clock(g):
     box(N, (0, -.2, 1.05), (.4, .03, 1.1), mat('#3a2418', .2, coat=1), .005)
     tube([(0, -.225, 1.5), (.06, -.225, .8)], .012, mat(GOLD_, .22, 1), N)
     cyl(N @ T((.06, -.225, .75)) @ R(90, 'X'), .09, -.01, .02, mat(GOLD_, .22, 1), 24)
-
-
-def bookstack(g):
-    N = at(3.05, 5.4, 35)
-    z = 0
-    for i, (w, d, h, c) in enumerate(((1.25, .95, .3, '#3f7f86'), (1.1, .85, .26, '#c9543c'), (1.0, .8, .28, '#d9a24a'), (.85, .7, .24, '#6a4a8a'))):
-        P = N @ R((-1) ** i * 9) @ T((0, 0, z))
-        box(P, (0, 0, h / 2), (w - .05, d - .04, h - .07), mat('#f6ead2', .85, var=.1, scale=30), .01)
-        for q in (.03, h - .03):
-            box(P, (0, 0, q), (w, d, .055), mat(c, .5), .015)
-        box(P, (-w / 2 + .03, 0, h / 2), (.06, d, h), mat(c, .5), .02)
-        boxes([((-w / 2 - .005, s * d * .3, h / 2), (.012, .04, h * .9)) for s in (-1, 1)], mat(GOLD_, .25, 1), P, 0)
-        z += h
-    O = N @ T((0, 0, z + .32)) @ R(28, 'X')   # 開いて浮かぶ本
-    for s in (-1, 1):
-        for i in range(5):
-            box(O @ R(s * (8 + i * 5), 'Y'), (s * .3, 0, .012 * i), (.58, .72, .01), mat('#fff6e0', .8, emit=0), 0)
-        box(O @ R(s * 6, 'Y'), (s * .31, 0, -.02), (.62, .78, .025), mat('#2f4a6a', .5), .006)
-    for i in range(7):
-        ball(O @ T((random.uniform(-.4, .4), random.uniform(-.3, .3), .3 + i * .08)), .03, mat('#ffe9a8', .4, emit=7), 1)
 
 
 def memory(g):
@@ -874,20 +750,20 @@ def arch(g):
 
 SETS = dict(
     # 販売戦略
-    mat=(mat_, DOOR), signboard=(signboard, (5.0, -2.5)), grindstand=(grindstand, MACHINE), espressobar=(espressobar, MACHINE), roaster=(roaster, MACHINE),
-    monument=(monument, (5.0, 5.25)), globe=(globe_, (5.0, 5.25)), goldcup=(goldcup, (5.0, 5.25)),
+    mat=(mat_, DOOR), grindstand=(grindstand, MACHINE), espressobar=(espressobar, MACHINE), roaster=(roaster, MACHINE),
+    globe=(globe_, (5.0, 5.25)), goldcup=(goldcup, (5.0, 5.25)),
     # 抽出力
-    mugs=(mugs, COUNTER), handmill=(handmill, COUNTER), brew=(brew, COUNTER), table1=(table1, (-2.75, -4.9)), kitchen=(kitchen, COUNTER),
-    scooter=(scooter, (-5.5, -6.75), 0), robot=(robot, (1.0, -3.4)), sunball=(sunball, COUNTER),
+    mugs=(mugs, COUNTER), handmill=(handmill, COUNTER), brew=(brew, COUNTER), kitchen=(kitchen, COUNTER),
+    robot=(robot, (1.0, -3.4)), sunball=(sunball, COUNTER),
     # イベント
-    stampdesk=(stampdesk, EVENT), dripcart=(dripcart, EVENT), pastry=(pastry, EVENT), banners=(banners, (6.55, 2.5)),
-    parasol1=(parasol1, (-4.9, -4.85)),
+    stampdesk=(stampdesk, EVENT), pastry=(pastry, EVENT),
+
     # クイズ接客
     tipjar=(tipjar, TIPS), cookies=(cookies, TIPS), latte=(latte, TIPS), cakes=(cakes, TIPS), flight=(flight, TIPS),
-    viprope=(viprope, (2.2, -2.2)), sofa=(sofa, (4.85, -.55)), trophy=(trophy, TIPS), throne=(throne, TIPS),
+    sofa=(sofa, (4.85, -.55)), trophy=(trophy, TIPS), throne=(throne, TIPS),
     # 復習手当
     refill=(refill, REVIEW), memoboard=(memoboard, REVIEW_B), shelfcase=(shelfcase, REVIEW), herbs=(herbs, REVIEW_B), siphon=(siphon, REVIEW_B),
-    bell=(bell, (3.0, 5.35)), clock=(clock, (3.05, 5.4)), bookstack=(bookstack, (3.05, 5.4)), memory=(memory, (3.05, 5.4)),
+    clock=(clock, (3.05, 5.4)), memory=(memory, (3.05, 5.4)),
     # 自動営業
     warmpot=(warmpot, AUTO_A), selfbar=(selfbar, AUTO_A), kiosk=(kiosk, AUTO_B), brewline=(brewline, AUTO_A), checkout=(checkout, AUTO_B),
     server=(server, (-.8, -4.95)),

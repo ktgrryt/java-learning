@@ -11,6 +11,7 @@ sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 
 import grand  # noqa: E402,F401  props.SETS へランク6〜16の設備を足す
+import indoor  # noqa: E402,F401  屋外の物を室内向けに作り直した設備
 import kit  # noqa: E402
 import network  # noqa: E402
 import props  # noqa: E402
@@ -211,15 +212,24 @@ def pack(items, width):
 
 # 店内の設備。1系統に1か所あり、並びはランク1〜16。web/cafe-scene.js の TRACKS と同じ内容にする
 GEAR = {k: v.split() for k, v in dict(
-    sales='mat signboard grindstand espressobar roaster pos monument flagroaster airboard globe holosign goldcup cloudtower orrery hourglass temple',
-    cups='mugs handmill brew table1 kitchen mobile scooter robot smartkitchen lab orbitroaster planetbrew cluster sunball singularity omega',
-    chapter='stampdesk dripcart pastry banners parasol1 beancrates factory catering stall ferris summit roundtable galaxybar carousel portal genesis',
-    tips='tipjar cookies latte cakes flight school viprope concierge sofa champagne chest trophy oracle starbar wisdom throne',
-    review='refill memoboard shelfcase herbs siphon journal bell archive clock library bookstack memroaster neural corridor memory immortal',
-    auto='warmpot selfbar kiosk brewline checkout server forecast control vending autocafe grid aicore cloudcore dronepad quantum eternalai').items()}
+    sales='mat menuboard grindstand espressobar roaster pos cupstatue flagroaster airboard globe holosign goldcup cloudtower orrery hourglass altar',
+    cups='mugs handmill brew barseats kitchen mobile delivery robot smartkitchen lab orbitroaster planetbrew cluster sunball singularity omega',
+    chapter='stampdesk dripstand pastry livestage longtable beancrates packline catering festbar ferris summit roundtable galaxybar musicbox portal genesis',
+    tips='tipjar cookies latte cakes flight school vipseat concierge sofa champagne chest trophy oracle starbar wisdom throne',
+    review='refill memoboard shelfcase herbs siphon journal bell archive clock library bookcase memroaster neural corridor memory immortal',
+    auto='warmpot selfbar kiosk brewline checkout server forecast control vending autocafe grid aicore cloudcore dronedock quantum eternalai').items()}
 INTERIOR = 'pots planters hedge lights lamps topiary arch cats'.split()
 # 系統 → 店内の置き場所。rooms.py の家具はここを空けてある
 SPOTS = dict(review=(-4.3, 3.6), tips=(-3.95, -.1), sales=(-1.75, -3.7), cups=(.0, 2.9), auto=(4.2, 2.9), chapter=(3.7, -1.2))
+
+# 系統の置き場所に立てない品 → 置き場所と奥行きの基準点。入口の敷物は、来た人が上を歩くので奥の物として扱う
+AWAY = dict(mat=((3.97, -3.97), (3.2, -3.2)))
+
+
+def spot(k):
+    """その設備を置く場所と、奥行きの基準点。"""
+    p = SPOTS[next(t for t in GEAR if k in GEAR[t])]
+    return AWAY.get(k, (p, p))
 
 
 def points(o):
@@ -231,17 +241,17 @@ def points(o):
     return []
 
 
+# 人（身長およそ1.65）と並んで不自然にならない大きさ。品は実寸で作ってあるので、変えるものだけ書く
+SCALE = dict(mat=1.28, globe=.72, goldcup=.8, hourglass=.85, genesis=.88, orrery=1.25, airboard=1.15, holosign=1.2, pos=1.1, siphon=1.05)
+
+
 def stand(k, keep=()):
-    """設備を、その系統の置き場所の中央へ移し、見た目の大きさをランクに合わせる。
-    品ごとの寸法はばらばらなので、画面での幅と高さを測って決める。ランクが上がるほど大きい。"""
-    track = next(t for t in GEAR if k in GEAR[t])
-    grow = GEAR[track].index(k) / 15
+    """設備を、その系統の置き場所の中央へ移す。"""
     obs = [o for o in kit.bpy.context.scene.objects if o not in keep]
     pts = [q for o in obs for q in points(o)]
     x, y, z = ([f(q[i] for q in pts) for f in (min, max)] for i in range(3))
-    X, Y = zip(*(stage.project(*q) for q in pts))
-    size = min((165 + 75 * grow) / (max(X) - min(X)), (170 + 110 * grow) / (max(Y) - min(Y)), 2.6)
-    M = T((*SPOTS[track], rooms.Z)) @ kit.Matrix.Scale(size, 4) @ T((-sum(x) / 2, -sum(y) / 2, -z[0]))
+    size = SCALE.get(k, 1)
+    M = T((*spot(k)[0], rooms.Z)) @ kit.Matrix.Scale(size, 4) @ T((-sum(x) / 2, -sum(y) / 2, -z[0]))
     for o in obs:
         if o.parent is None and o.type != 'CAMERA' and not (o.type == 'LIGHT' and o.data.type == 'SUN'):
             o.matrix_world = M @ o.matrix_world
@@ -267,7 +277,7 @@ def one_prop(lt, a):
         kit.bpy.context.view_layer.update()
         if k in gear:
             stand(k)
-            base, floor = SPOTS[next(t for t in GEAR if k in GEAR[t])], [rooms.Z]
+            base, floor = spot(k)[1], [rooms.Z]
             rooms.lights(lt)
         xs, ys = [], []
         sx, sy = stage.shadow_dir(lt)

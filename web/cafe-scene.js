@@ -47,12 +47,12 @@
      全部を並べるとごちゃついて、1点ごとの違いが見えなくなるため。並びはランク1〜16で、
      置き場所と大きさは絵を描く側（tools/cafe-art/render.py の GEAR と SPOTS）が決める。 */
   var TRACKS = {
-    sales: 'mat signboard grindstand espressobar roaster pos monument flagroaster airboard globe holosign goldcup cloudtower orrery hourglass temple'.split(' '),
-    cups: 'mugs handmill brew table1 kitchen mobile scooter robot smartkitchen lab orbitroaster planetbrew cluster sunball singularity omega'.split(' '),
-    chapter: 'stampdesk dripcart pastry banners parasol1 beancrates factory catering stall ferris summit roundtable galaxybar carousel portal genesis'.split(' '),
-    tips: 'tipjar cookies latte cakes flight school viprope concierge sofa champagne chest trophy oracle starbar wisdom throne'.split(' '),
-    review: 'refill memoboard shelfcase herbs siphon journal bell archive clock library bookstack memroaster neural corridor memory immortal'.split(' '),
-    auto: 'warmpot selfbar kiosk brewline checkout server forecast control vending autocafe grid aicore cloudcore dronepad quantum eternalai'.split(' ')
+    sales: 'mat menuboard grindstand espressobar roaster pos cupstatue flagroaster airboard globe holosign goldcup cloudtower orrery hourglass altar'.split(' '),
+    cups: 'mugs handmill brew barseats kitchen mobile delivery robot smartkitchen lab orbitroaster planetbrew cluster sunball singularity omega'.split(' '),
+    chapter: 'stampdesk dripstand pastry livestage longtable beancrates packline catering festbar ferris summit roundtable galaxybar musicbox portal genesis'.split(' '),
+    tips: 'tipjar cookies latte cakes flight school vipseat concierge sofa champagne chest trophy oracle starbar wisdom throne'.split(' '),
+    review: 'refill memoboard shelfcase herbs siphon journal bell archive clock library bookcase memroaster neural corridor memory immortal'.split(' '),
+    auto: 'warmpot selfbar kiosk brewline checkout server forecast control vending autocafe grid aicore cloudcore dronedock quantum eternalai'.split(' ')
   };
   /* 店の外の飾り。設備が増えるごとに花や街灯が加わり、外の絵（トップページ）に出る。 */
   var INTERIOR = ['pots', 'planters', 'hedge', 'lights', 'lamps', 'topiary', 'arch', 'cats'];

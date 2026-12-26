@@ -75,7 +75,7 @@ LIGHTS.forEach(function (light) {
 /* 小物の絵は「足元の座標」を画像側（Python）が計算して持っている。
    画面側の式（project）とずれると、人だけが店からずれて歩くことになる。 */
 ok('画面側の投影が、絵を描いたカメラと一致する',
-  Math.abs(scene.project(-1.75, -3.7)[1] - index.props.day.signboard[6]) <= 1
+  Math.abs(scene.project(-1.75, -3.7)[1] - index.props.day.menuboard[6]) <= 1
   && Math.abs(scene.project(4.2, 2.9)[1] - index.props.day.kiosk[6]) <= 1);
 
 // ---- 買うたびに店内が変わり、店の外も育つこと
@@ -99,9 +99,10 @@ tracks.forEach(function (track) {
   var list = scene.tracks[track];
   ok(track + 'は16ランクすべてで1点だけが立ち、買うたびに入れ替わる',
     list.length === 16 && list.every(function (name, i) { return only(track, i + 1) === name; }));
-  // 置き場所は系統ごとに1つ。奥行きの基準点が全ランクで同じことで確かめる
+  // 置き場所は系統ごとに1つ。奥行きの基準点が全ランクで同じことで確かめる（入口に敷くマットだけは別）
   ok(track + 'は全ランクで同じ場所に立つ', LIGHTS.every(function (light) {
-    return new Set(list.map(function (name) { return index.props[light][name][6]; })).size === 1;
+    return new Set(list.filter(function (name) { return name !== 'mat'; })
+      .map(function (name) { return index.props[light][name][6]; })).size === 1;
   }));
   ok(track + 'は小さすぎず大きすぎない（昼の絵で長い辺が120〜420）', list.every(function (name) {
     var b = index.props.day[name];

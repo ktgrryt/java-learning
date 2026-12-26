@@ -21,7 +21,7 @@ GPU は使いません（4コアのCPUで、全部描き直すと1〜2時間ほ�
 ```bash
 # 下描き（数十秒）。まずこれで形と色を見る。/tmp/cafe-art へ書き出す
 $P render.py shop 4 --scale .4 --samples 8 --out /tmp/cafe-art
-$P render.py shop 4 --scale .8 --samples 12 --out /tmp/cafe-art --put roaster,parasol1,sofa   # 小物を置いた様子
+$P render.py shop 4 --scale .8 --samples 12 --out /tmp/cafe-art --put roaster,longtable,sofa   # 小物を置いた様子
 $P render.py shop 4 --crop .3 .3 .7 .7 --out /tmp/cafe-art                                     # 一部だけ
 
 # 本番（web/cafe へ書き出す）
@@ -57,6 +57,7 @@ $P render.py index                        # 最後に必ず。小物の位置と
 | `rooms.py` | ランク1〜16の店内。家具・照明と、設備を空けておく場所 |
 | `props.py` | 店内に立つ設備と、店の外の飾り |
 | `grand.py` | ランク6〜16の設備（`props.py` の続き） |
+| `indoor.py` | 屋外の物や建物になりがちな設備を、室内の家具や什器として作ったもの |
 | `specials.py` | コレクション棚に並ぶスペシャルアイテムの品（店内には置かない） |
 | `network.py` | 店舗網の星 |
 | `render.py` | 書き出しの入口 |
@@ -68,10 +69,13 @@ $P render.py index                        # 最後に必ず。小物の位置と
   `project()` がすべてこの値を共有します。変えるなら全部を描き直します。
 - 敷地は一辺12（-6..6）で、店は奥へ寄せ、手前のL字を小物のために空けます。
   入口は全ランクで同じ位置（`shops.DOOR`）です。
+- **品は実寸で作ります。** 人の身長がおよそ1.65、カウンターの天板が0.93です。小さな品は大きくせず、台ごと作ると目に入ります。
+  少しだけ直したいときは `render.SCALE` に倍率を書きます。
+- **店内に置いて自然な物だけにします。** 旗・日よけ・車輪・建物は屋外に見えます。実物が店へ入らない物は、台に載せた卓上の飾りにします。
 - ランクと光の対応は `render.LIGHT` と `cafe-scene.js` の `lightOf()` の2か所にあります。
 - **設備は1系統1か所**です。`render.GEAR` に系統ごとのランク1〜16を並べ、`cafe-scene.js` の `TRACKS` と同じ内容にします。
-  置き場所は `render.SPOTS` で、`stand()` が品の中心と大きさをそこへ自動でそろえます（ランクが上がるほど大きい）。
-  作る側は、品の座標や寸法を気にしなくて構いません。店の外の飾り（`render.INTERIOR`）だけは `props.py` に書いた座標のまま置きます。
+  置き場所は `render.SPOTS` で、`stand()` が品の中心をそこへ移します。作る側は、品の座標を気にしなくて構いません
+  （入口の敷物のように別の場所へ置く品だけ、`render.AWAY` に書きます）。店の外の飾り（`render.INTERIOR`）だけは `props.py` に書いた座標のまま置きます。
   `rooms.py` の家具を動かすときは、`SPOTS` に重ねないでください。設備は後から重ねるので、真上に照明を吊るのも避けます。
 - 品を足すときは `props.SETS`（ランク6以降は `grand.py` の末尾）に加えます。
   スペシャルアイテムの品は `specials.ITEMS` と `ITEM_PROPS` で、店内には置かず `icons` だけに描きます。
