@@ -3,11 +3,13 @@
 外の絵（shops.py）と街並みごと重なるので、画面では外から中へそのまま入っていける。
 奥の右の壁（y=+A）がカウンター、奥の左の壁（x=-A）が窓と本棚とソファ席、手前が客席、角が入口。
 設備の置き場所（render.SPOTS）は空けておき、家具はその間を埋める。
+いす・テーブル・照明などの家具は furniture.py にあり、ランクごとに格が上がる。
 """
 import math
 import random
 
 import kit
+from furniture import bench_, chair_, glow, gold, marble, pendant_, plant_, rug_, table_
 from kit import *  # noqa: F401,F403
 
 A = 5.65          # 部屋の半分の幅
@@ -88,37 +90,32 @@ def blend(a, b, k):
     return '#%02x%02x%02x' % tuple(round(x + (y - x) * k) for x, y in zip(p, q))
 
 
-def pendant(x, y, z, t, g, r=.24):
-    N = T((x, y, z))
-    tube([(0, 0, .2), (0, 0, WALL + .1 - z)], .014, mat('#2b2522', .5), N)
-    lathe(N, [(r, 0), (r * .9, .1), (r * .3, .26), (0, .28)], mat(t['lamp'], .4, coat=.4), 24)
-    ball(N @ T((0, 0, .02)), r * .45, mat('#ffe0b0', .4, emit=4 + 2 * g), 2)
-
-
 def frame(F, x, z, w, h, t, draw):
     box(F, (x, -.03, z), (w, .06, h), wood(t['trim'], 'x'), .012)
     box(F, (x, -.065, z), (w - .12, .02, h - .12), mat(draw, .8, var=.25), 0)
 
 
-def seat(M, t, w=1.5):
-    """壁ぎわの長いす。"""
-    box(M, (0, 0, .2), (w, .62, .36), wood(t['trim'], 'x'), .02)
-    box(M, (0, -.02, .44), (w - .04, .6, .16), mat(t['seat'], .9, var=.08), .05)
-    box(M, (0, .27, .82), (w - .04, .16, .62), mat(t['seat'], .9, var=.08), .06)
+def sitter(M, *a, **k):
+    """座る人。腰がいすの座面に載る高さへ下げる。"""
+    person(M @ T((0, 0, -.22)), *a, sit=True, **k)
 
 
-def guests(P, t, looks, angle=100):
+def guests(P, n, t, looks, angle=100):
     """丸テーブルと、向かい合って座るお客さん。"""
-    table(P @ R(angle - 100), None, 2, t['top'] if t['floor'] == 'plank' else '#9a683f')
+    table_(P @ R(angle - 60), n, t)
+    for i in range(2):
+        chair_(P @ R(angle + i * 180) @ T((0, .74, 0)), n, t)
     for i, (c, hr, st) in enumerate(looks):
-        person(P @ R(angle + i * 180) @ T((0, .72, .0)), c, hair=hr, style=st, sit=True)
+        sitter(P @ R(angle + i * 180) @ T((0, .72, 0)), c, hair=hr, style=st)
 
 
 def room(n, g):
     t = THEMES[n]
     floor(t)
     tr, trz, lo, wl = wood(t['trim'], 'x'), wood(t['trim'], 'z'), mat(t['low'], .6, var=.05), mat(t['wall'], .85, var=.05)
-    body, top = mat(t['body'], .5, var=.06), mat(t['top'], .25, coat=.4, var=.08)
+    body, gd = mat(t['body'], .5, var=.06), gold()
+    top = mat(t['top'], .25, coat=.4, var=.08) if n < 6 else marble(t['top'])
+    lit = n in (8, 11, 12, 13)          # 光る縁取りの店。ほかの上位の店は金
     base = T((0, 0, Z))
     BACK, SIDE = base @ T((0, A, 0)), base @ T((-A, 0, 0)) @ R(90)      # 右奥の壁（-y 向き）・左奥の壁（+x 向き）
     wins = {0: [(-4.55, 1.15, 1.3, 1.75)], 1: [(-3.9, 1.0, 1.75, 1.95), (-1.35, 1.0, 1.75, 1.95), (1.15, 1.0, 1.75, 1.95)]}
@@ -142,7 +139,7 @@ def room(n, g):
         ball(T((x, y, 1.36)), .13, mat('#ffe0b0', .4, emit=2 + g), 2)
     E = T((A - CUT / 2, -A + CUT / 2, Z)) @ R(45)
     box(E, (0, -.03, -.03), (CUT * 1.414 - .2, .22, .08), tr, .015)      # 敷居
-    box(E, (0, .75, .01), (1.9, .95, .03), mat(t['rug'], .95, scale=26, bump=.5), .01)
+    rug_(E @ T((0, .75, 0)), n, t, size=(1.9, .95))
 
     # ---- カウンター: 奥の作業台と棚、黒板、手前の注文台
     x0, x1 = -3.0, A - .1
@@ -151,14 +148,27 @@ def room(n, g):
     box(C, (0, -.36, .44), (W, .6, .86), body, .02)
     boxes([((-W / 2 + .4 + i * .8, -.67, .44), (.7, .03, .66)) for i in range(int(W / .8))], mat(blend(t['body'], '#ffffff', .12), .5), C, .012)
     box(C, (0, -.37, .9), (W + .04, .68, .07), top, .015)
-    shelf_goods(C @ T((-W * .33, -.17, 1.5)), W * .3, 4, .28, .42)
-    shelf_goods(C @ T((W * .35, -.17, 1.5)), W * .26, 4, .28, .42)
+    trim(C @ T((0, -.71, 0)), W + .04, n, t)
+    for x, w in ((-W * .33, W * .3), (W * .35, W * .26)):
+        S_ = C @ T((x, 0, 0))
+        if n >= 6:           # 裏から照らす飾り棚と、枠
+            box(S_, (0, -.02, 2.2), (w + .1, .02, 1.72), mat('#ffd9a0' if not lit else t['lamp'], .5, emit=.55 if n < 12 else .4), .003)
+            fr = gd if n >= 9 and not lit else trz
+            boxes([((q * (w / 2 + .06), -.17, 2.2), (.07, .32, 1.8)) for q in (-1, 1)], fr, S_, .012)
+            box(S_, (0, -.17, 3.1), (w + .26, .36, .08), fr if fr is gd else tr, .015)
+        shelf_goods(S_ @ T((0, -.17, 1.5)), w, 4, .28, .42, '#8a5b3a' if n < 5 else t['trim'])
     for i in range(3):       # 黒板のお品書き
         x = -.62 + i * 1.02
-        box(C, (x, -.05, 2.35), (.96, .06, 1.2), trz, .015)
-        box(C, (x, -.085, 2.35), (.84, .02, 1.08), mat('#2d3a36', .85), .003)
-        boxes([((x - .06 * (j % 2), -.1, 2.68 - .15 * j), (.5 - .12 * (j % 3), .006, .03)) for j in range(6)], mat('#fbf0d8', .8, emit=.4), C, 0)
-    espresso(C @ T((-.15, -.36, .94)), .95, t['seat'])
+        box(C, (x, -.05, 2.35), (.96, .06, 1.2), gd if n >= 9 and not lit else trz, .015)
+        if lit:              # 光るお品書き
+            box(C, (x, -.085, 2.35), (.86, .02, 1.1), mat('#1d2a3a', .3, coat=.5), .003)
+            box(C, (x, -.1, 2.72), (.7, .006, .16), glow(t, 1.6), .002)
+        else:
+            box(C, (x, -.085, 2.35), (.84, .02, 1.08), mat('#2d3a36', .85), .003)
+        boxes([((x - .06 * (j % 2), -.1, 2.68 - .15 * j), (.5 - .12 * (j % 3), .006, .03)) for j in range(1 if lit else 0, 6)], mat('#fbf0d8', .8, emit=.4), C, 0)
+    espresso(C @ T((-.15, -.36, .94)), .95, t['seat'] if n < 14 else '#e2b04a')
+    if n >= 5:               # 繁盛店は2台並べる
+        espresso(C @ T((.85, -.36, .94)), .95, t['seat'] if n < 14 else '#e2b04a')
     for i in range(5):
         cup(C @ T((-W * .43 + i * .3, -.4, .94)) @ R(i * 50), .15, seg=16)
     for i in range(3):
@@ -168,6 +178,7 @@ def room(n, g):
     box(D, (0, 0, .44), (1.75, .62, .88), body, .02)
     boxes([((-.72 + i * .36, -.33, .44), (.31, .03, .7)) for i in range(5)], mat(blend(t['body'], '#ffffff', .12), .5), D, .012)
     box(D, (0, -.02, .92), (1.92, .8, .08), top, .02)
+    trim(D @ T((0, -.42, 0)), 1.92, n, t)
     lathe(D @ T((-.5, 0, .96)), [(0, 0), (.27, 0), (.29, .02), (0, .03)], mat('#fff', .3), 28)     # ケーキとガラスのふた
     for i in range(5):
         ball(D @ T((-.5 + .13 * math.cos(i * 1.26), .13 * math.sin(i * 1.26), 1.04)), .075, mat(('#c98a45', '#e6b56a', '#8a4a2a')[i % 3], .6), 2, (1.2, 1, .8))
@@ -181,21 +192,29 @@ def room(n, g):
 
     # ---- 客席
     frame(SIDE, 2.62, 1.95, .62, .8, t, t['seat'])
-    seat(SIDE @ T((-3.9, -.42, 0)), t, 2.3)
+    bench_(SIDE @ T((-3.9, -.42, 0)), n, t, 2.3)
     Q = base @ T((-A + 1.28, -3.9, 0))
-    table(Q, None, 0)
-    person(base @ T((-A + .5, -3.6, 0)) @ R(90), '#d9694f', hair='#5a3a28', style='bun', sit=True)
-    chair(Q @ R(-90) @ T((0, .72, 0)))
-    guests(base @ T((-1.15, .2, 0)), t, (('#e4b04c', '#3a2720', 'short'), ('#8a6db0', '#a5672f', 'bob')), 60)
-    guests(base @ T((.95, -3.75, 0)), t, (('#5f9a72', '#201a1c', 'short'),), 100)
+    table_(Q, n, t)
+    sitter(base @ T((-A + .5, -3.6, 0)) @ R(90), '#d9694f', hair='#5a3a28', style='bun')
+    chair_(Q @ R(-90) @ T((0, .74, 0)), n, t)
+    guests(base @ T((-1.15, .2, 0)), n, t, (('#e4b04c', '#3a2720', 'short'), ('#8a6db0', '#a5672f', 'bob')), 60)
+    guests(base @ T((.95, -3.75, 0)), n, t, (('#5f9a72', '#201a1c', 'short'),), 100)
     for x, y, s in ((-A + .5, -A + .55, 1.25), (-A + .5, A - .55, 1.25), (A - .5, .55, 1.1)):
-        pot(T((x, y, Z)), s)
-    lathe(base @ T((3.7, -1.2, 0)), [(0, 0), (1.5, 0), (1.5, .02), (1.36, .028), (1.32, .02), (0, .02)], mat(t['rug'], .95, scale=26, bump=.5), 64)
-    box(base @ T((-3.95, -.1, 0)), (0, 0, .012), (2.3, 2.5, .024), mat(t['rug'], .95, scale=26, bump=.5), .01)
+        plant_(T((x, y, Z)), s, n)
+    rug_(base @ T((3.7, -1.2, 0)), n, t, r=1.5)
+    rug_(base @ T((-3.95, -.1, 0)), n, t, size=(2.3, 2.5))
 
-    for p in ((2.05, 3.0), (-1.15, .2), (-4.3, -3.9)):      # 設備は後から重ねるので、その真上には吊らない
-        pendant(p[0], p[1], 2.75, t, g)
+    for p in ((2.05, 3.0), (-4.3, -3.9)):      # 設備は後から重ねるので、画面で設備と重なる所には吊らない
+        pendant_(p[0], p[1], 2.75, WALL + .1, n, t, g)
     luxury(n, t, g, BACK, SIDE, base)
+
+
+def trim(M, w, n, t):
+    """カウンターの前の縁取りと足かけ。M は天板の前の縁の真下。"""
+    if n >= 5:
+        box(M, (0, -.004, .9), (w, .014, .03), glow(t, 3.5) if n in (8, 11, 12, 13) else gold(), .003)
+    if n >= 7:
+        box(M, (0, .06, .06), (w - .1, .03, .08), glow(t, 2) if n in (8, 11, 12, 13) else gold(), .004)
 
 
 def luxury(n, t, g, BACK, SIDE, base):
