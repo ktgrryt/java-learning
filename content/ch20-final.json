@@ -191,6 +191,52 @@
           "minimum": 1,
           "message": "`import static` を書いて、`Math.` を付けずに呼んでください（`Math.abs(a)` のままでは出力は同じでも練習になりません）。"
         }
+      ],
+      "quiz": [
+        {
+          "question": "`import java.util.*;` と書いたとき、短い名前で使えるようになるのはどれでしょう。",
+          "choices": [
+            "何も変わらない（`*` は使えない）",
+            "`java.util.List` だけ（サブパッケージは含まない）",
+            "`java.util.List` と `java.util.function.Predicate` の両方",
+            "`java.util` 以下のすべてのクラスとサブパッケージ"
+          ],
+          "answer": 1,
+          "explanation": "`*` はそのパッケージの **クラス** だけを対象にし、**サブパッケージは含みません**。`java.util.function.Predicate` を短く書くには `import java.util.function.*;` が別に必要です。"
+        },
+        {
+          "question": "`Math.abs(-5)` を `abs(-5)` と書けるようにするには、どう書けばよいでしょう。",
+          "choices": [
+            "何も書かなくても `abs(-5)` と書ける",
+            "`import static java.lang.Math.abs;`",
+            "`import java.lang.Math.*;`",
+            "`import java.lang.Math;`"
+          ],
+          "answer": 1,
+          "explanation": "`static` メンバーをクラス名なしで使うには **`import static`** が必要です。`java.lang` は自動 import されますが、それは `Math.abs(...)` と書けるようになるだけです。"
+        },
+        {
+          "question": "`module-info.java` に書く `exports` の意味はどれでしょう。",
+          "choices": [
+            "このモジュールが外部に公開するパッケージを指定する",
+            "実行時のクラスパスを指定する",
+            "このモジュールが依存する他のモジュールを指定する",
+            "コンパイル対象のファイルを列挙する"
+          ],
+          "answer": 0,
+          "explanation": "`exports` は **公開するパッケージ**、`requires` は **依存するモジュール** です。`exports` していないパッケージのクラスは、たとえ `public` でも他のモジュールから使えません。"
+        },
+        {
+          "question": "`module-info.java` を置かない場合、そのコードはどうなるでしょう。",
+          "choices": [
+            "すべてのパッケージが自動的に exports される専用モジュールになる",
+            "実行時に例外になる",
+            "コンパイルできない",
+            "「名前のないモジュール」として、従来どおりクラスパスで動く"
+          ],
+          "answer": 3,
+          "explanation": "モジュールは必須ではありません。`module-info.java` がなければ **unnamed module** として扱われ、これまでどおり動きます（このアプリもそうです）。なお `java.base` はどのモジュールからも暗黙的に `requires` されるので、`String` や `List` はいつでも使えます。"
+        }
       ]
     },
     {
@@ -575,52 +621,6 @@
           ]
         }
       ],
-      "quiz": [
-        {
-          "question": "`import java.util.*;` と書いたとき、短い名前で使えるようになるのはどれでしょう。",
-          "choices": [
-            "何も変わらない（`*` は使えない）",
-            "`java.util.List` だけ（サブパッケージは含まない）",
-            "`java.util.List` と `java.util.function.Predicate` の両方",
-            "`java.util` 以下のすべてのクラスとサブパッケージ"
-          ],
-          "answer": 1,
-          "explanation": "`*` はそのパッケージの **クラス** だけを対象にし、**サブパッケージは含みません**。`java.util.function.Predicate` を短く書くには `import java.util.function.*;` が別に必要です。"
-        },
-        {
-          "question": "`Math.abs(-5)` を `abs(-5)` と書けるようにするには、どう書けばよいでしょう。",
-          "choices": [
-            "何も書かなくても `abs(-5)` と書ける",
-            "`import static java.lang.Math.abs;`",
-            "`import java.lang.Math.*;`",
-            "`import java.lang.Math;`"
-          ],
-          "answer": 1,
-          "explanation": "`static` メンバーをクラス名なしで使うには **`import static`** が必要です。`java.lang` は自動 import されますが、それは `Math.abs(...)` と書けるようになるだけです。"
-        },
-        {
-          "question": "`module-info.java` に書く `exports` の意味はどれでしょう。",
-          "choices": [
-            "このモジュールが外部に公開するパッケージを指定する",
-            "実行時のクラスパスを指定する",
-            "このモジュールが依存する他のモジュールを指定する",
-            "コンパイル対象のファイルを列挙する"
-          ],
-          "answer": 0,
-          "explanation": "`exports` は **公開するパッケージ**、`requires` は **依存するモジュール** です。`exports` していないパッケージのクラスは、たとえ `public` でも他のモジュールから使えません。"
-        },
-        {
-          "question": "`module-info.java` を置かない場合、そのコードはどうなるでしょう。",
-          "choices": [
-            "すべてのパッケージが自動的に exports される専用モジュールになる",
-            "実行時に例外になる",
-            "コンパイルできない",
-            "「名前のないモジュール」として、従来どおりクラスパスで動く"
-          ],
-          "answer": 3,
-          "explanation": "モジュールは必須ではありません。`module-info.java` がなければ **unnamed module** として扱われ、これまでどおり動きます（このアプリもそうです）。なお `java.base` はどのモジュールからも暗黙的に `requires` されるので、`String` や `List` はいつでも使えます。"
-        }
-      ],
       "sourceChecks": [
         {
           "pattern": "\\bthrows\\s+InvalidScoreException",
@@ -641,15 +641,15 @@
         "ch20-o2",
         "ch20-o3"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**入力・クラス・コレクション・ラムダ・日付を横断した設計**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\nここまでの章で習ったことを、1つのプログラムにまとめます。新しい文法は出てきません。\n\n| やりたいこと | 習った書き方 |\n|---|---|\n| 入力を1件ずつ読んでリストにする | `for` の中で `list.add(new Item(sc.next(), sc.nextInt()));` |\n| データのまとまりを作る | `record Item(String name, int price) { }` |\n| 名前ごとに合計する | `map.put(k, map.getOrDefault(k, 0) + v);` |\n| 条件に合わないものを消す | `list.removeIf(x -> x.price() == 0);` |\n| 2つの基準で並べる | `list.sort(Comparator.comparingInt(Item::price).thenComparing(Item::name));` |\n| 日付を計算する | `date.plusDays(n)` |\n\n### 間違えやすいところ\n\n- 先に「読む → 計算する → 表示する」の3つに分けて、上から1つずつ動かす\n- 途中の結果を `System.out.println` で1回表示してみると、どの段階で違ったかが分かる（提出の前に消す）\n- 0件の入力で落ちないかを確かめる",
       "samples": [
         {
           "caption": "復習用サンプル：検査例外と switch 式を組み合わせる",
           "code": "class InvalidScoreException extends Exception {\n    InvalidScoreException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n    static int check(int score) throws InvalidScoreException {\n        if (score < 0 || score > 100) {\n            throw new InvalidScoreException(\"範囲外: \" + score);\n        }\n        return score;\n    }\n\n    static String grade(int score) {\n        return switch (score / 10) {\n            case 10, 9 -> \"A\";\n            case 8, 7 -> \"B\";\n            case 6 -> \"C\";\n            default -> \"D\";\n        };\n    }\n\n    public static void main(String[] args) {\n        int[] scores = {100, 95, 89, 70, 69, 60, 59, 0, -1, 101};\n\n        for (int s : scores) {\n            try {\n                int valid = check(s);\n                System.out.println(valid + \" → \" + grade(valid));\n            } catch (InvalidScoreException e) {\n                System.out.println(e.getMessage());\n            }\n        }\n    }\n}\n"
         }
       ],
-      "task": "【基本】n個の `商品名 個数` を読み、TreeMapで商品ごとの合計個数を集計してキー順に表示してください。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Integer> stock = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int count = sc.nextInt();\n            /* TODO */\n        }\n        stock.forEach((k, v) -> System.out.println(k + \"=\" + v));\n    }\n}\n",
+      "task": "【基本】入荷した商品の個数を、**商品ごとに合計**します。`TreeMap` に入れるので、商品名の辞書順に並びます。表示するところは、ひな形にあります。\n\n入力は1行で、件数 `n`（`0` 以上）、続けて `n` 件ぶんの「商品名 個数」です。同じ商品が何度も出てきます。\n`4 pen 2 book 1 pen 3 note 4` なら、出力はこうです。\n\n```\nbook=1\nnote=4\npen=5\n```",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Integer> stock = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int count = sc.nextInt();\n            // TODO: name の個数を count だけ増やす\n        }\n        stock.forEach((k, v) -> System.out.println(k + \"=\" + v));\n    }\n}\n",
       "visibleCases": [
         {
           "label": "重複商品",
@@ -682,8 +682,8 @@
       "extraTasks": [
         {
           "kind": "drill",
-          "task": "【組み合わせ】1行に、人数 `n`（`0` 以上）、続けて `n` 人ぶんの `name score`（`name` は空白を含まない1語、`score` は `0` 以上の整数）が入力されます。\n\n`record Result(String name,int score)` を作り、60点以上だけを点数の高い順、同点なら名前順に並べ、`name:score` を表示してください。Streamで書きます。",
-          "starterCode": "import java.util.*;\n\nrecord Result(String name, int score) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Result> list = new ArrayList<>();\n        for (int i = 0; i < n; i++) list.add(new Result(sc.next(), sc.nextInt()));\n        /* TODO */\n    }\n}\n",
+          "task": "【組み合わせ】試験の合格者を、成績順に表示します。`record Result(String name, int score)` のリストは、ひな形で作ってあります。\n\n1. `removeIf` で、`60` 点より低い人を消す\n2. 点数の**高い順**、同じ点数なら**名前の辞書順**に並べ替える\n3. 1人ずつ `名前:点数` と表示する\n\n入力は1行で、人数 `n`（`0` 以上）、続けて `n` 人ぶんの「名前 点数」です。\n`4 Aki 80 Ren 55 Mio 90 Ken 80` なら、出力はこうです。\n\n```\nMio:90\nAki:80\nKen:80\n```",
+          "starterCode": "import java.util.*;\n\nrecord Result(String name, int score) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Result> list = new ArrayList<>();\n        for (int i = 0; i < n; i++) list.add(new Result(sc.next(), sc.nextInt()));\n        // TODO: ① 60点より低い人を消す\n        //    ② 点数の高い順（同じ点なら名前順）に並べ替える\n        //    ③ 1人ずつ「名前:点数」と表示する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "合格者",
@@ -709,21 +709,15 @@
             }
           ],
           "hints": [
-            "まずscoreが60以上のResultだけfilterします。",
-            "点数はreversed、続けて名前の自然順を指定します。",
-            "Streamのまま並べるときは `sorted(比較方法)` を使います。`filter` のあと `toList()` で受け取るなら、`new ArrayList<>(...)` に入れ直してから第17章の `sort` で並べ替えます（`toList()` の結果は変更できません）。"
+            "消すのは `list.removeIf(r -> r.score() < 60);` です。残したい条件ではなく、**消したい条件**を書きます。",
+            "点数の高い順は `Comparator.comparingInt(Result::score).reversed()`、同じ点のときの基準は、そのうしろに `.thenComparing(Result::name)` を足します。"
           ],
-          "solution": "import java.util.*;\n\nrecord Result(String name, int score) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Result> list = new ArrayList<>();\n        for (int i = 0; i < n; i++) list.add(new Result(sc.next(), sc.nextInt()));\n        list.stream().filter(r -> r.score() >= 60).sorted(Comparator.comparingInt(Result::score).reversed().thenComparing(Result::name)).forEach(r -> System.out.println(r.name() + \":\" + r.score()));\n    }\n}\n",
+          "solution": "import java.util.*;\n\nrecord Result(String name, int score) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Result> list = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            list.add(new Result(sc.next(), sc.nextInt()));\n        }\n\n        list.removeIf(r -> r.score() < 60);\n        list.sort(Comparator.comparingInt(Result::score).reversed()\n                .thenComparing(Result::name));\n        for (Result r : list) {\n            System.out.println(r.name() + \":\" + r.score());\n        }\n    }\n}\n",
           "sourceChecks": [
             {
-              "pattern": "\\brecord\\s+Result\\s*\\(",
+              "pattern": "\\.\\s*removeIf\\s*\\(",
               "minimum": 1,
-              "message": "`record Result(String name, int score)` として宣言してください。"
-            },
-            {
-              "pattern": "\\.filter\\s*\\(",
-              "minimum": 1,
-              "message": "60点以上だけを残すので `filter` を使ってください。"
+              "message": "`60` 点より低い人を消すところは `removeIf` で書いてください。"
             },
             {
               "pattern": "\\.reversed\\s*\\(\\s*\\)",
@@ -742,8 +736,8 @@
             "ch20-o2"
           ],
           "kind": "applied",
-          "task": "【実践】注文日（`yyyy-MM-dd` の形）、発送までの日数（`0` 以上の整数）、商品名（空白を含まない1語）が、この順で1行に入力されます。`record Shipment(String item, LocalDate shipDate)` を作り、`商品名 ships yyyy-MM-dd` と表示してください。",
-          "starterCode": "import java.time.*;\nimport java.util.*;\n\nrecord Shipment(String item, LocalDate shipDate) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate ordered = LocalDate.parse(sc.next());\n        long days = sc.nextLong();\n        String item = sc.next();\n        /* TODO */\n    }\n}\n",
+          "task": "【実践】注文日から**発送日**を計算して、`record Shipment(String item, LocalDate shipDate)` にまとめます。`record` は、ひな形にあります。\n\n1. 注文日に、発送までの日数を足して、発送日を求める\n2. 商品名と発送日で `Shipment` を作る\n3. 作った `Shipment` から読んで、`商品名 ships 発送日` と表示する\n\n入力は1行で「注文日 日数 商品名」です（注文日は `yyyy-MM-dd` の形、日数は `0` 以上）。\n`2026-08-09 1 book` なら `book ships 2026-08-10` と表示します。",
+          "starterCode": "import java.time.*;\nimport java.util.*;\n\nrecord Shipment(String item, LocalDate shipDate) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate ordered = LocalDate.parse(sc.next());\n        long days = sc.nextLong();\n        String item = sc.next();\n        // TODO: 発送日を計算して Shipment を作り、表示する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "翌日発送",

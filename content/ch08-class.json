@@ -753,15 +753,15 @@
         "ch08-o1",
         "ch08-o5"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**クラス・コンストラクタ・this・static**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| クラスを作る | `class Book { String title; int price; }` |\n| 作るときに値を受け取る | `Book(String title) { this.title = title; }` |\n| インスタンスを作る | `Book b = new Book(\"Java\");` |\n| フィールド・メソッドを使う | `b.title` / `b.show()` |\n| クラスの中のメソッド | `int half() { return price / 2; }`（自分のフィールドをそのまま使える） |\n| 全員で1つだけ共有する | `static int count = 0;` |\n\n### 間違えやすいところ\n\n- コンストラクタには戻り値の型を書かない。`void Book(…)` はただのメソッドになる\n- 引数とフィールドが同じ名前のときは `this.title = title;`。`title = title;` では保存されない\n- インスタンスごとに違う値を `static` にすると、最後に入れた値に全部がそろってしまう",
       "samples": [
         {
           "caption": "復習用サンプル：共有される total と、別々の count",
           "code": "class Counter {\n    static int total;\n    int count;\n\n    void add() {\n        total++;\n        count++;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Counter c1 = new Counter();\n        Counter c2 = new Counter();\n\n        c1.add();\n        c1.add();\n        c2.add();\n\n        System.out.println(\"c1.count = \" + c1.count);\n        System.out.println(\"c2.count = \" + c2.count);\n        System.out.println(\"Counter.total = \" + Counter.total);\n    }\n}\n"
         }
       ],
-      "task": "【基本】商品名 `name`（空白を含まない1語）、価格 `price`、個数 `count` の3つが、この順で1行に入力されます（`price` と `count` は `0` 以上の整数）。\n\n`name` と `price` を持ち、個数を受け取って合計を返す `total(int count)` を持つ `Product` クラスを作り、`商品名=合計` と表示してください。",
-      "starterCode": "import java.util.*;\n\nclass Product {\n    String name;\n    int price;\n\n    Product(String name, int price) {\n        /* TODO */\n    }\n\n    int total(int count) {\n        // TODO: price × count を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product p = new Product(sc.next(), sc.nextInt());\n        System.out.println(p.name + \"=\" + p.total(sc.nextInt()));\n    }\n}\n",
+      "task": "【基本】商品を表す `Product` クラスを完成させます。フィールド `name` と `price` は、ひな形にあります。\n\n1. コンストラクタで、受け取った `name` と `price` をフィールドに保存する\n2. `total(int count)` で、価格 × 個数を返す\n\n使う側（`main`）は、ひな形にあります。入力は1行で「商品名 価格 個数」です。`apple 120 3` なら `apple=360` と表示されます。",
+      "starterCode": "import java.util.*;\n\nclass Product {\n    String name;\n    int price;\n\n    Product(String name, int price) {\n        // TODO: 引数の name と price を、フィールドに保存する\n    }\n\n    int total(int count) {\n        // TODO: price × count を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product p = new Product(sc.next(), sc.nextInt());\n        System.out.println(p.name + \"=\" + p.total(sc.nextInt()));\n    }\n}\n",
       "visibleCases": [
         {
           "label": "りんご",
@@ -794,7 +794,7 @@
       "extraTasks": [
         {
           "kind": "drill",
-          "task": "【組み合わせ】`0` 以上の整数が2つ、幅 `width`、高さ `height` の順で1行に入力されます。\n\n`width` と `height` を持つ `Rectangle` を作り、面積を返す `area()` と周の長さを返す `perimeter()` を実装して、`area=... perimeter=...` と表示してください。",
+          "task": "【組み合わせ】長方形を表す `Rectangle` に、**自分のフィールドを使って計算する**メソッドを2つ書きます。\n\n- `area()` … 面積（幅 × 高さ）を返す\n- `perimeter()` … 周の長さ（幅と高さを足して2倍）を返す\n\n入力は1行で「幅 高さ」です（どちらも `0` 以上の整数）。`3 5` なら `area=15 perimeter=16` と表示されます。",
           "starterCode": "import java.util.*;\n\nclass Rectangle {\n    int width, height;\n\n    Rectangle(int width, int height) {\n        this.width = width;\n        this.height = height;\n    }\n\n    int area() {\n        // TODO: 面積（幅 × 高さ）を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    int perimeter() {\n        // TODO: 周の長さ（(幅 + 高さ) × 2）を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Rectangle r = new Rectangle(sc.nextInt(), sc.nextInt());\n        System.out.println(\"area=\" + r.area() + \" perimeter=\" + r.perimeter());\n    }\n}\n",
           "visibleCases": [
             {
@@ -824,29 +824,12 @@
             "面積はwidth×heightです。",
             "周の長さは `(width + height) * 2` です。"
           ],
-          "solution": "import java.util.*;\n\nclass Rectangle {\n    int width, height;\n\n    Rectangle(int width, int height) {\n        this.width = width;\n        this.height = height;\n    }\n\n    int area() {\n        return width * height;\n    }\n\n    int perimeter() {\n        return (width + height) * 2;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Rectangle r = new Rectangle(sc.nextInt(), sc.nextInt());\n        System.out.println(\"area=\" + r.area() + \" perimeter=\" + r.perimeter());\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "\\bclass\\s+Rectangle\\b",
-              "minimum": 1,
-              "message": "`Rectangle` クラスを作ってください。"
-            },
-            {
-              "pattern": "\\bint\\s+area\\s*\\(\\s*\\)",
-              "minimum": 1,
-              "message": "面積は `int area()` として、クラスの中のメソッドにしてください。"
-            },
-            {
-              "pattern": "\\bint\\s+perimeter\\s*\\(\\s*\\)",
-              "minimum": 1,
-              "message": "周の長さは `int perimeter()` として、クラスの中のメソッドにしてください。"
-            }
-          ]
+          "solution": "import java.util.*;\n\nclass Rectangle {\n    int width, height;\n\n    Rectangle(int width, int height) {\n        this.width = width;\n        this.height = height;\n    }\n\n    int area() {\n        return width * height;\n    }\n\n    int perimeter() {\n        return (width + height) * 2;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Rectangle r = new Rectangle(sc.nextInt(), sc.nextInt());\n        System.out.println(\"area=\" + r.area() + \" perimeter=\" + r.perimeter());\n    }\n}\n"
         },
         {
           "kind": "applied",
-          "task": "【実践】作るたびに1、2、3…と番号が増えるTicketクラスを作ってください。個数nを読み、各Ticketの `T番号` を1行ずつ表示します。次の番号はstaticフィールドで共有します。",
-          "starterCode": "import java.util.*;\n\nclass Ticket {\n    static int next = 1;\n    int number;\n\n    Ticket() {\n        /* TODO */\n    }\n\n    String label() {\n        // TODO: T のあとに自分の番号を付けた文字列を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        int n = new Scanner(System.in).nextInt();\n        for (int i = 0; i < n; i++) System.out.println(new Ticket().label());\n    }\n}\n",
+          "task": "【実践】作るたびに番号が `1`、`2`、`3` … と増えるチケット、`Ticket` クラスを完成させます。\n\n- `static int next` … 次に渡す番号。**クラスに1つ**なので、すべてのチケットで共有する（ひな形にあります）\n- `int number` … 自分の番号。チケットごとに持つ\n\n1. コンストラクタで、`next` を自分の番号にして、`next` を1つ進める\n2. `label()` で、`T` のうしろに自分の番号を付けた文字列を返す\n\n入力は、作る枚数 `n` です。`3` なら、出力はこうです。\n\n```\nT1\nT2\nT3\n```",
+          "starterCode": "import java.util.*;\n\nclass Ticket {\n    static int next = 1;\n    int number;\n\n    Ticket() {\n        // TODO: next の番号を number に入れて、next を1つ進める\n    }\n\n    String label() {\n        // TODO: T のあとに自分の番号を付けた文字列を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        int n = new Scanner(System.in).nextInt();\n        for (int i = 0; i < n; i++) System.out.println(new Ticket().label());\n    }\n}\n",
           "visibleCases": [
             {
               "label": "3枚",

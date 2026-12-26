@@ -895,15 +895,15 @@
         "ch16-o4",
         "ch16-o5"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**List・Map・Set・ジェネリクス**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 順番に並べて持つ | `List<String> list = new ArrayList<>();` |\n| 足す・読む・数える | `list.add(\"a\")` / `list.get(0)` / `list.size()` |\n| 重なりなしで持つ | `Set<Integer> set = new HashSet<>();`（並べたいなら `TreeSet`） |\n| 名前で引けるように持つ | `Map<String, Integer> map = new HashMap<>();`（並べたいなら `TreeMap`） |\n| 入れる・引く | `map.put(\"a\", 1)` / `map.getOrDefault(\"a\", 0)` |\n| 全部見る | `for (Map.Entry<String, Integer> e : map.entrySet()) { … }` |\n\n### 間違えやすいところ\n\n- `<>` の中には `int` ではなく `Integer` を書く\n- `map.get(キー)` は、無いキーだと `null`。数えるときは `getOrDefault` を使う\n- `List<Integer>` の `remove(1)` は**位置**で消す。値で消すなら `remove(Integer.valueOf(1))`\n- 拡張for で回している間に、そのコレクションへ足したり消したりしない",
       "samples": [
         {
           "caption": "復習用サンプル：3種類の Set で並び順を比べる",
           "code": "import java.util.HashSet;\nimport java.util.LinkedHashSet;\nimport java.util.Set;\nimport java.util.TreeSet;\n\npublic class Main {\n    public static void main(String[] args) {\n        String[] words = {\"java\", \"go\", \"rust\", \"go\", \"java\"};\n\n        Set<String> hash = new HashSet<>();\n        Set<String> linked = new LinkedHashSet<>();\n        Set<String> tree = new TreeSet<>();\n\n        for (String w : words) {\n            hash.add(w);\n            linked.add(w);\n            tree.add(w);\n        }\n\n        System.out.println(\"個数        : \" + linked.size());\n        System.out.println(\"LinkedHash  : \" + linked);      // 追加した順\n        System.out.println(\"TreeSet     : \" + tree);        // 辞書順\n        System.out.println(\"HashSet     : \" + hash);        // 順番は保証なし（どちらとも違う）\n\n        System.out.println(\"add の戻り値: \" + linked.add(\"go\") + \" / \" + linked.add(\"kotlin\"));\n    }\n}"
         }
       ],
-      "task": "【基本】n個の単語を読み、出現回数をTreeMapで集計して `単語=回数` をキー順に1行ずつ表示してください。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Integer> counts = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String word = sc.next();\n            /* TODO */\n        }\n        for (Map.Entry<String, Integer> e : counts.entrySet()) {\n            System.out.println(e.getKey() + \"=\" + e.getValue());\n        }\n    }\n}\n",
+      "task": "【基本】単語が**それぞれ何回出てきたか**を数えます。`TreeMap` を使うと、キー（単語）の辞書順に並びます。表示するところは、ひな形にあります。\n\n- まだ無い単語なら `1` 回、もうある単語なら今の回数に `1` を足す\n\n入力は1行で、個数 `n`、続けて `n` 個の単語です。`5 java api java jvm api` なら、出力はこうです。\n\n```\napi=2\njava=2\njvm=1\n```",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Integer> counts = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String word = sc.next();\n            // TODO: word の回数を1つ増やす\n        }\n        for (Map.Entry<String, Integer> e : counts.entrySet()) {\n            System.out.println(e.getKey() + \"=\" + e.getValue());\n        }\n    }\n}\n",
       "visibleCases": [
         {
           "label": "重複あり",
@@ -936,8 +936,8 @@
       "extraTasks": [
         {
           "kind": "drill",
-          "task": "【組み合わせ】n個の整数を読み、重複を除いて小さい順に半角スペースで表示してください。TreeSetを使います。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<Integer> values = new TreeSet<>();\n        /* TODO */\n    }\n}\n",
+          "task": "【組み合わせ】重なりを除いて、小さい順に並べます。`TreeSet` に入れると、どちらも自動でやってくれます。\n\n- 数の間は半角スペース1つで区切り、行の終わりに余分なスペースを付けない\n\n入力は1行で、個数 `n`、続けて `n` 個の整数です。`6 3 1 3 2 1 5` なら `1 2 3 5` と表示します。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<Integer> values = new TreeSet<>();\n        // TODO: n 個を values に入れて、スペース区切りで1行に表示する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "重複",
@@ -966,13 +966,8 @@
             "入力値をTreeSetへaddします。",
             "拡張forで順番に表示し、2個目から空白を付けます。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<Integer> values = new TreeSet<>();\n        for (int i = 0; i < n; i++) values.add(sc.nextInt());\n        int i = 0;\n        for (int v : values) {\n            if (i++ > 0) System.out.print(\" \");\n            System.out.print(v);\n        }\n        System.out.println();\n    }\n}\n",
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<Integer> values = new TreeSet<>();\n        for (int i = 0; i < n; i++) {\n            values.add(sc.nextInt());\n        }\n        boolean first = true;\n        for (int v : values) {\n            if (!first) {\n                System.out.print(\" \");\n            }\n            System.out.print(v);\n            first = false;\n        }\n        System.out.println();\n    }\n}\n",
           "sourceChecks": [
-            {
-              "pattern": "\\bnew\\s+TreeSet\\s*<",
-              "minimum": 1,
-              "message": "重複を除きつつ小さい順に並べるので `TreeSet` を使ってください。"
-            },
             {
               "pattern": "\\.sort\\s*\\(|Collections\\s*\\.\\s*sort",
               "minimum": 0,

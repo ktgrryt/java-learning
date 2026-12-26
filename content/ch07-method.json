@@ -762,14 +762,14 @@
         "ch07-o1",
         "ch07-o5"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**引数・戻り値・オーバーロード・可変長引数**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 値を返すメソッドを作る | `static int add(int a, int b) { return a + b; }` |\n| 値を返さないメソッドを作る | `static void hello(String name) { … }` |\n| 呼んで、結果を受け取る | `int r = add(3, 4);` |\n| 途中で終わる | `return 値;`（`void` なら `return;`） |\n| 同じ名前で、引数の違うものを足す | `static int add(int a, int b, int c) { … }` |\n| 個数を決めずに受け取る | `static int sum(int... values) { … }`（中では配列） |\n\n### 間違えやすいところ\n\n- 戻り値の型を書いたら、**どの道を通っても** `return` が要る。`if` の中だけに書くとコンパイルエラーになる\n- `return` した時点でメソッドは終わる。くり返しの中で「見つかったら `return`」と書ける\n- メソッドの中で引数の変数を書き換えても、呼び出し元の変数は変わらない（配列の**中身**は変わる）",
       "samples": [
         {
           "caption": "復習用サンプル：個数を変えて呼んでみる",
           "code": "public class Main {\n    static int sum(int... nums) {\n        System.out.println(\"  受け取った個数: \" + nums.length);\n        int total = 0;\n        for (int n : nums) {\n            total += n;\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(sum(1, 2, 3));\n        System.out.println(sum(10));\n        System.out.println(sum());\n\n        int[] a = {5, 5, 5};\n        System.out.println(sum(a));      // 配列をそのまま渡せる\n    }\n}\n"
         }
       ],
-      "task": "【基本】整数が3つ、`value` `min` `max` の順で1行に入力されます（`value` はマイナスも来ます。`min` は `max` 以下です）。\n\n`value` を `min` 以上 `max` 以下に収めて返す `static int clamp(int value, int min, int max)` を作って呼び出し、結果だけを表示してください。",
+      "task": "【基本】値を、決めた範囲に**収めて返す**メソッドを作ります。\n\n- `static int clamp(int value, int min, int max)`\n  - `value` が `min` より小さければ `min` を返す\n  - `value` が `max` より大きければ `max` を返す\n  - 範囲の中なら `value` をそのまま返す\n\n呼び出すところは、ひな形にあります。入力は1行に整数が3つ、`value` `min` `max` の順です（`min` は `max` 以下）。\n`15 0 10` なら `10`、`5 0 10` なら `5` と表示されます。",
       "starterCode": "import java.util.*;\n\npublic class Main {\n    static int clamp(int value, int min, int max) {\n        // TODO: value を min 以上 max 以下に収めて返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(clamp(sc.nextInt(), sc.nextInt(), sc.nextInt()));\n    }\n}\n",
       "visibleCases": [
         {
@@ -806,7 +806,7 @@
             "ch07-o1"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】`2` 以上の整数 `n` が1つ入力されます。`n` が素数なら `prime`、そうでなければ `composite` を返す `static String classify(int n)` を作り、結果を表示してください。",
+          "task": "【組み合わせ】**素数**（`1` とその数自身でしか割り切れない数）かどうかを調べるメソッドを作ります。\n\n- `static String classify(int n)` … 素数なら `\"prime\"`、そうでなければ `\"composite\"` を返す\n\n`2` から順に割ってみて、割り切れる数が**1つでも見つかったら**、そこで `return` します。最後まで見つからなければ素数です。\n\n呼び出すところは、ひな形にあります。入力は `2` 以上の整数が1つです。`13` なら `prime` と表示されます。",
           "starterCode": "import java.util.*;\n\npublic class Main {\n    static String classify(int n) {\n        // TODO: n が素数なら \"prime\"、そうでなければ \"composite\" を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        System.out.println(classify(new Scanner(System.in).nextInt()));\n    }\n}\n",
           "visibleCases": [
             {
@@ -838,22 +838,15 @@
             }
           ],
           "hints": [
-            "2から順に割り切れる数がないか調べます。",
-            "`i * i <= n` まで調べれば十分です。"
+            "`for` の中で `n % i == 0` になったら、その場で `return \"composite\";` します。`for` を抜けたら、割り切れる数は無かったということです。",
+            "条件は `i < n` で十分です。`i * i <= n` と書くと、調べる回数を減らせます（割り切れる組の小さいほうは、必ずこの範囲にあります）。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    static String classify(int n) {\n        for (int i = 2; i * i <= n; i++) if (n % i == 0) return \"composite\";\n        return \"prime\";\n    }\n\n    public static void main(String[] args) {\n        System.out.println(classify(new Scanner(System.in).nextInt()));\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "\\bstatic\\s+String\\s+classify\\s*\\(\\s*int\\b",
-              "minimum": 1,
-              "message": "`static String classify(int n)` という形で作ってください。"
-            }
-          ]
+          "solution": "import java.util.*;\n\npublic class Main {\n    static String classify(int n) {\n        for (int i = 2; i * i <= n; i++) {\n            if (n % i == 0) {\n                return \"composite\";\n            }\n        }\n        return \"prime\";\n    }\n\n    public static void main(String[] args) {\n        System.out.println(classify(new Scanner(System.in).nextInt()));\n    }\n}\n"
         },
         {
           "kind": "applied",
-          "task": "【実践】可変長引数を受け取る `static int sum(int... values)` を作ります。1行に、個数 `n`（`0` 以上）、続けて `n` 個の整数（マイナスも来ます）が入力されます。配列をそのまま `sum` へ渡して合計を表示してください。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    static int sum(int...values) {\n        // TODO: values を合計して返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] a = new int[n];\n        for (int i = 0; i < n; i++) a[i] = sc.nextInt();\n        System.out.println(sum(a));\n    }\n}\n",
+          "task": "【実践】個数がいくつでも合計できるメソッドを作ります。\n\n- `static int sum(int... values)` … 受け取った数を全部足して返す（1つも無ければ `0`）\n\n読み込んだ配列 `a` を、そのまま `sum(a)` と渡すところは、ひな形にあります。\n\n入力は1行で、個数 `n`（`0` 以上）、続けて `n` 個の整数です。`3 10 20 30` なら `60` と表示されます。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    static int sum(int... values) {\n        // TODO: values を合計して返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] a = new int[n];\n        for (int i = 0; i < n; i++) a[i] = sc.nextInt();\n        System.out.println(sum(a));\n    }\n}\n",
           "visibleCases": [
             {
               "label": "3個",
@@ -882,7 +875,7 @@
             "可変長引数はメソッド内では配列として扱えます。",
             "配列aは `sum(a)` のようにそのまま渡せます。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    static int sum(int...values) {\n        int total = 0;\n        for (int v : values) total += v;\n        return total;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] a = new int[n];\n        for (int i = 0; i < n; i++) a[i] = sc.nextInt();\n        System.out.println(sum(a));\n    }\n}\n",
+          "solution": "import java.util.*;\n\npublic class Main {\n    static int sum(int... values) {\n        int total = 0;\n        for (int v : values) {\n            total += v;\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] a = new int[n];\n        for (int i = 0; i < n; i++) a[i] = sc.nextInt();\n        System.out.println(sum(a));\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "\\bfor\\s*\\(|\\bwhile\\s*\\(",

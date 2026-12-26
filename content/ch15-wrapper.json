@@ -521,15 +521,15 @@
         "ch15-o3",
         "ch15-o4"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**文字列変換・ボクシング・null・equals**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 文字列を整数・小数にする | `Integer.parseInt(\"12\")` / `Double.parseDouble(\"1.5\")` |\n| 数を文字列にする | `String.valueOf(12)` |\n| 包む・取り出す | `Integer x = 5;` / `int n = x;`（自動で変わる） |\n| 「値が無い」を表す | `Integer x = null;` |\n| 値が同じかを比べる | `a.equals(b)` |\n\n### 間違えやすいところ\n\n- 数に変えられない文字列は `NumberFormatException`。小数や、前後に空白のある文字列も変えられない\n- `null` の `Integer` を `int` として使うと `NullPointerException`。先に `x != null` を確かめる\n- `Integer` を `==` で比べると、小さい値（`-128`〜`127`）では偶然うまくいき、大きい値で失敗する",
       "samples": [
         {
           "caption": "復習用サンプル：この実行環境でキャッシュの挙動を確かめる（範囲外は仕様上未保証）",
           "code": "public class Main {\n    static void check(int value) {\n        Integer a = value;\n        Integer b = value;\n        System.out.println(value + \" : == は \" + (a == b) + \" / equals は \" + a.equals(b));\n    }\n\n    public static void main(String[] args) {\n        check(100);\n        check(127);      // 境界の内側\n        check(128);      // 境界の外側\n        check(-128);\n        check(-129);\n        check(0);\n    }\n}\n"
         }
       ],
-      "task": "【基本】個数nとn個の文字列を読みます。整数へ変換できるものだけ合計し、`sum=... invalid=...` と表示してください。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), sum = 0, invalid = 0;\n        for (int i = 0; i < n; i++) {\n            String text = sc.next();\n            /* TODO */\n        }\n        System.out.println(\"sum=\" + sum + \" invalid=\" + invalid);\n    }\n}\n",
+      "task": "【基本】並んだ文字列のうち、**整数に変えられるものだけ**を合計します。変えられなかったものは、数だけ数えます。\n\n入力は1行で、個数 `n`、続けて `n` 個の文字列です。`5 10 x -3 8 y` なら、出力はこうです。\n\n```\nsum=15 invalid=2\n```",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), sum = 0, invalid = 0;\n        for (int i = 0; i < n; i++) {\n            String text = sc.next();\n            // TODO: 整数に変えられたら sum に足し、変えられなければ invalid を1つ増やす\n        }\n        System.out.println(\"sum=\" + sum + \" invalid=\" + invalid);\n    }\n}\n",
       "visibleCases": [
         {
           "label": "混在",
@@ -562,8 +562,8 @@
       "extraTasks": [
         {
           "kind": "drill",
-          "task": "【組み合わせ】n個のトークンを読み、`_` はnull、それ以外はIntegerへ変換して配列へ入れます。nullでない値の個数と合計を `count=... sum=...` と表示してください。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Integer[] values = new Integer[n];\n        for (int i = 0; i < n; i++) {\n            String t = sc.next();\n            values[i] = null;\n            /* TODO: _ と数を分ける */\n        }\n        /* TODO: 集計 */\n    }\n}\n",
+          "task": "【組み合わせ】「値が無い」ことを `null` で表します。入力の `_` は `null` にして、`Integer[]` の配列に入れてください。\n\n1. `_` なら `null`、それ以外なら整数に変えて、`values[i]` に入れる\n2. `null` **ではない**ものの個数と合計を数えて、表示する\n\n入力は1行で、個数 `n`、続けて `n` 個の「整数か `_`」です。`5 1 _ 3 _ 5` なら `count=3 sum=9` と表示します。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Integer[] values = new Integer[n];\n        for (int i = 0; i < n; i++) {\n            String t = sc.next();\n            values[i] = null;\n            // TODO: ① _ でなければ、整数に変えて入れる\n        }\n        // TODO: ② null を飛ばして、個数と合計を数える\n    }\n}\n",
           "visibleCases": [
             {
               "label": "null混在",
@@ -592,13 +592,8 @@
             "`_` ならnull、そうでなければ `Integer.valueOf(t)` です。",
             "アンボクシング前に `v != null` を確認します。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Integer[] values = new Integer[n];\n        for (int i = 0; i < n; i++) {\n            String t = sc.next();\n            values[i] = t.equals(\"_\") ? null : Integer.valueOf(t);\n        }\n        int count = 0, sum = 0;\n        for (Integer v : values) if (v != null) {\n            count++;\n            sum += v;\n        }\n        System.out.println(\"count=\" + count + \" sum=\" + sum);\n    }\n}\n",
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Integer[] values = new Integer[n];\n        for (int i = 0; i < n; i++) {\n            String t = sc.next();\n            values[i] = t.equals(\"_\") ? null : Integer.valueOf(t);\n        }\n        int count = 0, sum = 0;\n        for (Integer v : values) {\n            if (v != null) {\n                count++;\n                sum += v;\n            }\n        }\n        System.out.println(\"count=\" + count + \" sum=\" + sum);\n    }\n}\n",
           "sourceChecks": [
-            {
-              "pattern": "\\bInteger\\s*\\[\\s*\\]",
-              "minimum": 1,
-              "message": "`int` には `null` を入れられません。`Integer` の配列にしてください。"
-            },
             {
               "pattern": "!=\\s*null",
               "minimum": 1,
@@ -611,8 +606,8 @@
             "ch15-o4"
           ],
           "kind": "applied",
-          "task": "【実践】2整数を読み、それぞれ `Integer.valueOf` でIntegerにします。値が同じなら `same`、違えば `different` と表示してください。参照ではなく値を比較します。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Integer a = Integer.valueOf(sc.nextInt());\n        Integer b = Integer.valueOf(sc.nextInt());\n        /* TODO */\n    }\n}\n",
+          "task": "【実践】`Integer` どうしで、**値が同じか**を比べます。`100` でも `1000` でも正しく動くように書いてください。\n\n入力は1行で、整数が2つです。同じなら `same`、違えば `different` と表示します。`100 100` も `1000 1000` も `same` です。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Integer a = Integer.valueOf(sc.nextInt());\n        Integer b = Integer.valueOf(sc.nextInt());\n        // TODO: 値が同じなら same、違えば different と表示する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "小さい同値",

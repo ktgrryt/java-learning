@@ -566,15 +566,15 @@
         "ch10-o3",
         "ch10-o4"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**extends・オーバーライド・super・Objectメソッド**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 受け継ぐ | `class Dog extends Animal { … }` |\n| 親のメソッドを書き換える | `@Override` を付けて、同じ名前・同じ引数で書く |\n| 親のコンストラクタへ渡す | 子のコンストラクタの**1行目**に `super(name);` |\n| 親の処理も使う | `super.cry()` |\n| 子から見えるフィールド | `protected String name;` |\n| `println` で読める形にする | `@Override public String toString() { … }` |\n\n### 間違えやすいところ\n\n- 親に引数なしのコンストラクタが無いとき、`super(…)` を書かないとコンパイルエラーになる\n- `toString` と `equals` は `public` が要る（親より見える範囲を狭くできない）\n- 名前や引数を打ち間違えると、上書きではなく別のメソッドになる。`@Override` があれば、その場で気づける",
       "samples": [
         {
           "caption": "復習用サンプル：上書きする前と、した後",
           "code": "class Plain {\n    int x = 1;\n}\n\nclass Nice {\n    int x = 1;\n\n    @Override\n    public String toString() {\n        return \"Nice(x=\" + x + \")\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(new Plain());     // クラス名@ハッシュ値\n        System.out.println(new Nice());      // 読める形\n\n        // 文字列と + でつないでも toString() が呼ばれる\n        System.out.println(\"中身は \" + new Nice());\n    }\n}\n"
         }
       ],
-      "task": "【基本】Vehicleの `run()` は `移動` を返します。Vehicleを継承したBicycleで `自転車で移動` にオーバーライドし、表示してください。",
-      "starterCode": "class Vehicle {\n    String run() {\n        return \"移動\";\n    }\n}\n\nclass Bicycle extends Vehicle {\n    /* TODO */\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(new Bicycle().run());\n    }\n}\n",
+      "task": "【基本】親の `Vehicle` は、`run()` で `移動` を返します。これを継承した `Bicycle` で、`run()` を**上書き**して `自転車で移動` を返してください。\n\n表示するところは、ひな形にあります。",
+      "starterCode": "class Vehicle {\n    String run() {\n        return \"移動\";\n    }\n}\n\nclass Bicycle extends Vehicle {\n    // TODO: run() を上書きして「自転車で移動」を返す\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(new Bicycle().run());\n    }\n}\n",
       "visibleCases": [
         {
           "label": "オーバーライド",
@@ -589,11 +589,6 @@
       ],
       "sourceChecks": [
         {
-          "pattern": "class\\s+Bicycle\\s+extends\\s+Vehicle",
-          "minimum": 1,
-          "message": "`自転車で移動` を直接書かず、`class Bicycle extends Vehicle` として継承してください。"
-        },
-        {
           "pattern": "@Override",
           "minimum": 1,
           "message": "Bicycleの `run()` に `@Override` を付けて、オーバーライドしていることを示してください。"
@@ -603,8 +598,8 @@
       "extraTasks": [
         {
           "kind": "drill",
-          "task": "【組み合わせ】名前（空白を含まない1語）と学年（`1` 以上の整数）が、この順で1行に入力されます。Personはnameをコンストラクタで受け取ります。Studentはsuperでnameを渡し、さらにgradeを持ちます。`name(grade年)` と返す `profile()` を作ってください。",
-          "starterCode": "import java.util.*;\n\nclass Person {\n    protected String name;\n\n    Person(String name) {\n        this.name = name;\n    }\n}\n\nclass Student extends Person {\n    private int grade;\n\n    Student(String name, int grade) {\n        super(name);\n        /* TODO */\n    }\n\n    String profile() {\n        // TODO: name(grade年) の形の文字列を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new Student(sc.next(), sc.nextInt()).profile());\n    }\n}\n",
+          "task": "【組み合わせ】`Person`（名前を持つ）を継承して、`Student`（名前と学年を持つ）を完成させます。名前は `super(name)` で親に渡してあります。\n\n1. コンストラクタで、`grade` を自分のフィールドに保存する\n2. `profile()` で、`名前(学年年)` の形の文字列を返す。名前は、親から受け継いだフィールドを使う\n\n入力は1行で「名前 学年」です。`Aki 1` なら `Aki(1年)` と表示されます。",
+          "starterCode": "import java.util.*;\n\nclass Person {\n    protected String name;\n\n    Person(String name) {\n        this.name = name;\n    }\n}\n\nclass Student extends Person {\n    private int grade;\n\n    Student(String name, int grade) {\n        super(name);\n        // TODO: grade を自分のフィールドに保存する\n    }\n\n    String profile() {\n        // TODO: name(grade年) の形の文字列を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new Student(sc.next(), sc.nextInt()).profile());\n    }\n}\n",
           "visibleCases": [
             {
               "label": "1年生",
@@ -628,24 +623,12 @@
             "子のコンストラクタの先頭で `super(name)` を呼びます。",
             "gradeは `this.grade = grade` で保存します。"
           ],
-          "solution": "import java.util.*;\n\nclass Person {\n    protected String name;\n\n    Person(String name) {\n        this.name = name;\n    }\n}\n\nclass Student extends Person {\n    private int grade;\n\n    Student(String name, int grade) {\n        super(name);\n        this.grade = grade;\n    }\n\n    String profile() {\n        return name + \"(\" + grade + \"年)\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new Student(sc.next(), sc.nextInt()).profile());\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "\\bextends\\s+Person\\b",
-              "minimum": 1,
-              "message": "`Student` は `Person` を継承してください。"
-            },
-            {
-              "pattern": "\\bsuper\\s*\\(",
-              "minimum": 1,
-              "message": "名前は親が持っているので、`super(name)` で親のコンストラクタへ渡してください。"
-            }
-          ]
+          "solution": "import java.util.*;\n\nclass Person {\n    protected String name;\n\n    Person(String name) {\n        this.name = name;\n    }\n}\n\nclass Student extends Person {\n    private int grade;\n\n    Student(String name, int grade) {\n        super(name);\n        this.grade = grade;\n    }\n\n    String profile() {\n        return name + \"(\" + grade + \"年)\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new Student(sc.next(), sc.nextInt()).profile());\n    }\n}\n"
         },
         {
           "kind": "applied",
-          "task": "【実践】整数が3つ、`x` `y` `z` の順で1行に入力されます（マイナスも来ます）。Pointを継承するPoint3Dを作り、`toString()` を `(x,y,z)` の形にオーバーライドしてください。Point型の変数へPoint3Dを入れて表示します。",
-          "starterCode": "import java.util.*;\n\nclass Point {\n    protected int x, y;\n\n    Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n}\n\nclass Point3D extends Point {\n    private int z;\n\n    Point3D(int x, int y, int z) {\n        super(x, y);\n        this.z = z;\n    }\n\n    /* TODO */\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Point p = new Point3D(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        System.out.println(p);\n    }\n}\n",
+          "task": "【実践】平面の点 `Point`（`x` と `y`）を継承して、高さ `z` を足した `Point3D` を完成させます。\n\n- `toString()` を上書きして、`(x,y,z)` の形の文字列を返す（間にスペースは入れない）\n\n`main` では、`Point` 型の変数に `Point3D` を入れて `println` に渡しています。それでも、動くのは**実体のほう**の `toString()` です。\n\n入力は1行で、整数が3つです（マイナスも来ます）。`1 2 3` なら `(1,2,3)` と表示されます。",
+          "starterCode": "import java.util.*;\n\nclass Point {\n    protected int x, y;\n\n    Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n}\n\nclass Point3D extends Point {\n    private int z;\n\n    Point3D(int x, int y, int z) {\n        super(x, y);\n        this.z = z;\n    }\n\n    // TODO: toString() を上書きして (x,y,z) の形の文字列を返す\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Point p = new Point3D(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        System.out.println(p);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "正の座標",

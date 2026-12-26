@@ -572,7 +572,7 @@
         "ch12-o2",
         "ch12-o3"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**implements・複数実装・defaultメソッド**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| できることだけを決める | `interface Greeter { String greet(); }` |\n| 中身を書く | `class Cat implements Greeter { public String greet() { … } }` |\n| 2つ以上を実装する | `class A implements Named, Priced { … }` |\n| 継承と両方 | `class A extends Base implements Named { … }` |\n| 共通の中身を用意しておく | `default String hello() { return \"hi\"; }` |\n| 使う側 | `Greeter g = new Cat();`（実装クラスを差し替えられる） |\n\n### 間違えやすいところ\n\n- 実装するメソッドには `public` が要る。省くとコンパイルエラーになる\n- `default` メソッドの中から、まだ中身の決まっていないメソッドを呼べる。実際に動くのは実装クラスのもの\n- インターフェースは値を覚えておけない。値を持たせたいときは抽象クラスを使う",
       "samples": [
         {
           "caption": "復習用サンプル：抽象クラス + インターフェースの組み合わせ",
@@ -613,8 +613,8 @@
       "extraTasks": [
         {
           "kind": "drill",
-          "task": "【組み合わせ】`Named` と `Priced` の2つのインターフェースをProductに実装します。商品名と価格を読み、それぞれのメソッド経由で `name:price円` と表示してください。",
-          "starterCode": "import java.util.*;\n\ninterface Named {\n    String name();\n}\n\ninterface Priced {\n    int price();\n}\n\nclass Product implements Named, Priced {\n    private String name;\n    private int price;\n\n    Product(String n, int p) {\n        name = n;\n        price = p;\n    }\n\n    public String name() {\n        // TODO: フィールドの name を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public int price() {\n        // TODO: フィールドの price を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    /* TODO: 2つのメソッドを完成させる */\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product p = new Product(sc.next(), sc.nextInt());\n        System.out.println(p.name() + \":\" + p.price() + \"円\");\n    }\n}\n",
+          "task": "【組み合わせ】1つのクラスで、インターフェースを**2つ同時に**実装します。`Product` は `Named`（名前を返す）と `Priced`（価格を返す）の両方です。\n\n- `name()` … フィールドの `name` を返す\n- `price()` … フィールドの `price` を返す\n\n入力は1行で「商品名 価格」です。`coffee 450` なら `coffee:450円` と表示されます。",
+          "starterCode": "import java.util.*;\n\ninterface Named {\n    String name();\n}\n\ninterface Priced {\n    int price();\n}\n\nclass Product implements Named, Priced {\n    private String name;\n    private int price;\n\n    Product(String n, int p) {\n        name = n;\n        price = p;\n    }\n\n    public String name() {\n        // TODO: フィールドの name を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public int price() {\n        // TODO: フィールドの price を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product p = new Product(sc.next(), sc.nextInt());\n        System.out.println(p.name() + \":\" + p.price() + \"円\");\n    }\n}\n",
           "visibleCases": [
             {
               "label": "商品",
@@ -638,24 +638,12 @@
             "implementsの後ろへ2つのインターフェースをカンマ区切りで書きます。",
             "両方のメソッドをpublicで実装します。"
           ],
-          "solution": "import java.util.*;\n\ninterface Named {\n    String name();\n}\n\ninterface Priced {\n    int price();\n}\n\nclass Product implements Named, Priced {\n    private String name;\n    private int price;\n\n    Product(String n, int p) {\n        name = n;\n        price = p;\n    }\n\n    public String name() {\n        return name;\n    }\n\n    public int price() {\n        return price;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product p = new Product(sc.next(), sc.nextInt());\n        System.out.println(p.name() + \":\" + p.price() + \"円\");\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "\\binterface\\s+(Named|Priced)\\b",
-              "minimum": 2,
-              "message": "`Named` と `Priced` の2つを `interface` として宣言してください。"
-            },
-            {
-              "pattern": "\\bimplements\\s+\\w+\\s*,\\s*\\w+",
-              "minimum": 1,
-              "message": "2つ同時に実装します。`implements Named, Priced` のようにカンマで並べてください。"
-            }
-          ]
+          "solution": "import java.util.*;\n\ninterface Named {\n    String name();\n}\n\ninterface Priced {\n    int price();\n}\n\nclass Product implements Named, Priced {\n    private String name;\n    private int price;\n\n    Product(String n, int p) {\n        name = n;\n        price = p;\n    }\n\n    public String name() {\n        return name;\n    }\n\n    public int price() {\n        return price;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product p = new Product(sc.next(), sc.nextInt());\n        System.out.println(p.name() + \":\" + p.price() + \"円\");\n    }\n}\n"
         },
         {
           "kind": "applied",
-          "task": "【実践】Shippingインターフェースに `int baseFee()` と、購入額が5000円以上なら0、それ以外ならbaseFeeを返すdefaultメソッド `fee(int amount)` を作ります。通常配送の基本送料600円として購入額を読み、送料を表示してください。",
-          "starterCode": "import java.util.*;\n\ninterface Shipping {\n    int baseFee();\n\n    default int fee(int amount) {\n        return - 1;\n    }\n}\n\nclass StandardShipping implements Shipping {\n    public int baseFee() {\n        return 600;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Shipping s = new StandardShipping();\n        System.out.println(s.fee(new Scanner(System.in).nextInt()));\n    }\n}\n",
+          "task": "【実践】どの配送方法にも共通する「5000円以上なら送料無料」を、`Shipping` の `default` メソッドに**1回だけ**書きます。\n\n- `fee(int amount)` … 購入額が `5000` 以上なら `0`、それより少なければ `baseFee()` の値を返す\n\n`baseFee()` は配送方法ごとに違うので、`StandardShipping` が `600` と決めています（ひな形にあります）。\n\n入力は、購入額（`0` 以上の整数）が1つです。`5000` なら `0`、`4999` なら `600` と表示されます。",
+          "starterCode": "import java.util.*;\n\ninterface Shipping {\n    int baseFee();\n\n    default int fee(int amount) {\n        // TODO: 5000 以上なら 0、それ以外は baseFee() を返す\n        return -1;   // 仮の値。書けたら消す\n    }\n}\n\nclass StandardShipping implements Shipping {\n    public int baseFee() {\n        return 600;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Shipping s = new StandardShipping();\n        System.out.println(s.fee(new Scanner(System.in).nextInt()));\n    }\n}\n",
           "visibleCases": [
             {
               "label": "送料無料",

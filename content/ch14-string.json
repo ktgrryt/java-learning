@@ -149,6 +149,19 @@
             }
           ]
         }
+      ],
+      "quiz": [
+        {
+          "question": "次のコードの出力はどれでしょう。\n\n```java\nString s = \"abc\";\ns.toUpperCase();\nSystem.out.println(s);\n```",
+          "choices": [
+            "空行",
+            "コンパイルエラー",
+            "`abc`",
+            "`ABC`"
+          ],
+          "answer": 2,
+          "explanation": "`String` は不変です。`toUpperCase()` は元の `s` を変更せず変換結果を返すため、戻り値を捨てると `s` は変わりません。必要なら `s = s.toUpperCase();` と結果を代入します。"
+        }
       ]
     },
     {
@@ -310,6 +323,17 @@
           ],
           "answer": 1,
           "explanation": "`charAt` が返すのは `char` で、`char` に `int` を足すと数の足し算になります。次の文字を得たいときは `(char) (s.charAt(0) + 1)` とキャストします。"
+        },
+        {
+          "question": "`\"banana\".substring(6)` はどうなるでしょう（`banana` は6文字）。",
+          "choices": [
+            "`a` が返る",
+            "`StringIndexOutOfBoundsException` になる",
+            "空文字が返る",
+            "コンパイルエラーになる"
+          ],
+          "answer": 2,
+          "explanation": "**長さと同じ位置はセーフ** で、空文字が返ります。`substring(7)` や `charAt(6)` は例外です。この境界を1つずれると、実行時に例外で止まります。"
         }
       ]
     },
@@ -626,6 +650,30 @@
             }
           ]
         }
+      ],
+      "quiz": [
+        {
+          "question": "`StringBuilder` について正しいのはどれでしょう。",
+          "choices": [
+            "内容が同じ2つの `StringBuilder` は `equals` で `true` になる",
+            "連結のたびに新しいインスタンスができる",
+            "`sb.reverse()` は新しい `StringBuilder` を返し、`sb` は変わらない",
+            "`sb.append(\"a\")` は `sb` 自身を書き換える"
+          ],
+          "answer": 3,
+          "explanation": "`StringBuilder` は可変で、`append` や `reverse` は **自分自身を書き換えます**。`equals` は上書きされていないので、内容が同じでも `false` です（比べるなら `toString()` してから）。"
+        },
+        {
+          "question": "長い文章を、ループで1文字ずつ組み立てます。`s += c;` ではなく `StringBuilder` を使うのはなぜでしょう。",
+          "choices": [
+            "`String` は長さの上限が短く、途中で例外になるから",
+            "`+=` は1回ごとに、そこまでの全文を写した新しい文字列を作るから",
+            "`+=` で足した文字は、`equals` で正しく比べられなくなるから",
+            "`StringBuilder` で作ったほうが、できあがる文字列が短くなるから"
+          ],
+          "answer": 1,
+          "explanation": "`String` は変えられないので、`+=` のたびに「そこまでの全文＋1文字」を新しく作り直します。長くなるほど写す量が増えて遅くなります。`StringBuilder` は同じ入れ物に書き足すだけです。長さの上限や比較の正しさは変わらず、できあがる文字列も同じです。数回つなぐだけなら `+` で構いません。"
+        }
       ]
     },
     {
@@ -756,52 +804,6 @@
             }
           ]
         }
-      ],
-      "quiz": [
-        {
-          "question": "次のコードの出力はどれでしょう。\n\n```java\nString s = \"abc\";\ns.toUpperCase();\nSystem.out.println(s);\n```",
-          "choices": [
-            "空行",
-            "コンパイルエラー",
-            "`abc`",
-            "`ABC`"
-          ],
-          "answer": 2,
-          "explanation": "`String` は不変です。`toUpperCase()` は元の `s` を変更せず変換結果を返すため、戻り値を捨てると `s` は変わりません。必要なら `s = s.toUpperCase();` と結果を代入します。"
-        },
-        {
-          "question": "`\"banana\".substring(6)` はどうなるでしょう（`banana` は6文字）。",
-          "choices": [
-            "`a` が返る",
-            "`StringIndexOutOfBoundsException` になる",
-            "空文字が返る",
-            "コンパイルエラーになる"
-          ],
-          "answer": 2,
-          "explanation": "**長さと同じ位置はセーフ** で、空文字が返ります。`substring(7)` や `charAt(6)` は例外です。この境界を1つずれると、実行時に例外で止まります。"
-        },
-        {
-          "question": "次のコードの出力はどれでしょう。\n\n```java\nString a = \"abc\";\nString b = \"ab\" + \"c\";\nString c = new String(\"abc\");\nSystem.out.println((a == b) + \" \" + (a == c));\n```",
-          "choices": [
-            "`true false`",
-            "`false true`",
-            "`false false`",
-            "`true true`"
-          ],
-          "answer": 0,
-          "explanation": "`\"ab\" + \"c\"` は **コンパイル時に** `\"abc\"` になるのでプールを共有し、`a == b` は `true`。`new String(...)` は必ず新しい本体を作るので `a == c` は `false` です。内容を比べるなら常に `equals` を使います。"
-        },
-        {
-          "question": "`StringBuilder` について正しいのはどれでしょう。",
-          "choices": [
-            "内容が同じ2つの `StringBuilder` は `equals` で `true` になる",
-            "連結のたびに新しいインスタンスができる",
-            "`sb.reverse()` は新しい `StringBuilder` を返し、`sb` は変わらない",
-            "`sb.append(\"a\")` は `sb` 自身を書き換える"
-          ],
-          "answer": 3,
-          "explanation": "`StringBuilder` は可変で、`append` や `reverse` は **自分自身を書き換えます**。`equals` は上書きされていないので、内容が同じでも `false` です（比べるなら `toString()` してから）。"
-        }
       ]
     },
     {
@@ -811,15 +813,15 @@
         "ch14-o2",
         "ch14-o4"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**Stringの不変性・検索加工・equals・StringBuilder**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 長さ・1文字・一部を取り出す | `s.length()` / `s.charAt(0)` / `s.substring(1, 3)` |\n| 探す | `s.indexOf(\"a\")`（無ければ `-1`）/ `s.contains(\"a\")` |\n| 変えた文字列をもらう | `s.toLowerCase()` / `s.strip()` / `s.replace(\"a\", \"b\")` |\n| 分ける・つなぐ | `s.split(\",\")` / `String.join(\"-\", parts)` |\n| 同じ中身か | `a.equals(b)` |\n| 何度も足して組み立てる | `StringBuilder sb = new StringBuilder(); sb.append(\"a\");` |\n| 逆にする | `new StringBuilder(s).reverse().toString()` |\n\n### 間違えやすいところ\n\n- `String` は変わらない。`s.toLowerCase();` と書くだけでは何も起きないので、結果を変数で受け取る\n- `substring(1, 3)` の `3` は含まない（1番目と2番目だけ）\n- `StringBuilder` を `equals` で比べても中身の比較にならない。`toString()` してから比べる",
       "samples": [
         {
           "caption": "復習用サンプル：先頭だけ大文字にする",
           "code": "public class Main {\n    static String capitalize(String s) {\n        return s.substring(0, 1).toUpperCase() + s.substring(1);\n    }\n\n    public static void main(String[] args) {\n        System.out.println(capitalize(\"java\"));\n        System.out.println(capitalize(\"silver\"));\n        System.out.println(capitalize(\"a\"));        // 1文字でも動く\n        System.out.println(capitalize(\"Java\"));     // すでに大文字でもそのまま\n    }\n}\n"
         }
       ],
-      "task": "【基本】英単語を1つ読み、大文字小文字を無視して回文なら `palindrome`、そうでなければ `not palindrome` と表示してください。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String text = new Scanner(System.in).next();\n        /* TODO */\n    }\n}\n",
+      "task": "【基本】逆から読んでも同じ単語（**回文**）かどうかを調べます。大文字と小文字の違いは無視します。\n\n- 同じなら `palindrome`、違えば `not palindrome` と表示する\n\n入力は、英単語が1つです。`Level` なら `palindrome` です。",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String text = new Scanner(System.in).next();\n        // TODO: 逆から読んでも同じかを調べて表示する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "回文",
@@ -852,8 +854,8 @@
       "extraTasks": [
         {
           "kind": "drill",
-          "task": "【組み合わせ】空白を含む1行が入力されます（前後に空白が付いた行、空行も来ます）。前後の空白を除いてから、1個以上の空白で単語へ分割し、`words=個数` と表示してください。空行は0語です。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String line = sc.hasNextLine() ? sc.nextLine() : \"\";\n        /* TODO */\n    }\n}\n",
+          "task": "【組み合わせ】1行の中に、**単語がいくつあるか**を数えます。\n\n- 行の前後にある空白は、先に取り除く\n- 単語と単語の間の空白は、1つとは限らない（2つ以上続くことがある）\n- 空行は `0` 語\n\n入力は1行です。`Java is fun` なら `words=3` と表示します。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String line = sc.hasNextLine() ? sc.nextLine() : \"\";\n        // TODO: 前後の空白を除いてから、単語の数を数えて表示する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "3語",
@@ -879,10 +881,10 @@
             }
           ],
           "hints": [
-            "`strip()` で前後の空白を除きます。",
-            "空でなければ `split(\"\\\\s+\")` で分割します。"
+            "`strip()` で前後の空白を除きます。空の文字列になったら `0` 語です。",
+            "空白の区切りは `split(\"\\\\s+\")` です。`\\\\s+` は「空白が1つ以上続くところ」を表します。分けた配列の `length` が単語の数です。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String line = (sc.hasNextLine() ? sc.nextLine() : \"\").strip();\n        int count = line.isEmpty() ? 0 : line.split(\"\\s+\").length;\n        System.out.println(\"words=\" + count);\n    }\n}\n",
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String line = (sc.hasNextLine() ? sc.nextLine() : \"\").strip();\n        int count = line.isEmpty() ? 0 : line.split(\"\\\\s+\").length;\n        System.out.println(\"words=\" + count);\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "\\.strip\\s*\\(|\\.trim\\s*\\(",
@@ -903,8 +905,8 @@
         },
         {
           "kind": "applied",
-          "task": "【実践】単語 `word`（空白を含まない1語）と正の整数 `n` が、この順で1行に入力されます。`word-word-...` と `n` 回つないで表示してください。StringBuilderを使い、末尾にハイフンを付けません。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String word = sc.next();\n        int n = sc.nextInt();\n        StringBuilder b = new StringBuilder();\n        /* TODO */ System.out.println(b);\n    }\n}\n",
+          "task": "【実践】単語を、`-` をはさんで `n` 回つなげます。`StringBuilder` を使い、**終わりに `-` を付けません**。\n\n入力は1行で「単語 回数」です（回数は `1` 以上）。`java 3` なら `java-java-java` と表示します。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String word = sc.next();\n        int n = sc.nextInt();\n        StringBuilder b = new StringBuilder();\n        // TODO: word を n 回つなぐ。区切りの - は2回目から先に足す\n\n        System.out.println(b);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "3回",
@@ -928,7 +930,7 @@
             "2回目以降だけ先にハイフンを追加します。",
             "文字は `append` で順番に追加します。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String word = sc.next();\n        int n = sc.nextInt();\n        StringBuilder b = new StringBuilder();\n        for (int i = 0; i < n; i++) {\n            if (i > 0) b.append(\"-\");\n            b.append(word);\n        }\n        System.out.println(b);\n    }\n}\n",
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String word = sc.next();\n        int n = sc.nextInt();\n        StringBuilder b = new StringBuilder();\n        for (int i = 0; i < n; i++) {\n            if (i > 0) {\n                b.append(\"-\");\n            }\n            b.append(word);\n        }\n        System.out.println(b);\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "\\.append\\s*\\(",

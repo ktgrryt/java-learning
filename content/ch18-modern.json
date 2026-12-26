@@ -718,15 +718,15 @@
           "explanation": "定数は1つずつしか存在しないので `==` で比較できます。`ordinal()` は **`0` から** 始まるので `SPRING` は `0`、`valueOf` は大文字小文字を区別するので `\"spring\"` は `IllegalArgumentException`、`enum` は `new` できません。"
         },
         {
-          "question": "`enum` の定数を比べるときに使えるのはどれでしょう。",
+          "question": "`enum Season` の4つの定数を `switch` 式の `case` に全部書き、`default` は書きませんでした。あとで定数を1つ増やすと、この `switch` 式はどうなるでしょう。",
           "choices": [
-            "`==` でも `equals` でも比べられる",
-            "`equals` だけ（`==` は必ず `false`）",
-            "`compareTo` だけ",
-            "`name()` で文字列にしてから比べる"
+            "増えた定数のときだけ `null` になる",
+            "増えた定数は、最後の `case` と同じ結果になる",
+            "コンパイルは通り、増えた定数が来たときに何もしない",
+            "足りない `case` があるとしてコンパイルエラーになる"
           ],
-          "answer": 0,
-          "explanation": "定数は1つずつしか存在しないので `==` で比べられます（`equals` でも同じ結果です）。`switch` の `case` にもそのまま書けます。"
+          "answer": 3,
+          "explanation": "`switch` 式は、どの値が来ても結果が決まらなければいけません。定数が増えると決まらない場合が出るので、**コンパイルエラーで書き忘れを教えてくれます**。`default` を書いておくと、増えた定数もそこへ入ってしまい、書き忘れに気づけません。`null` や最後の `case` になることはありません。"
         }
       ],
       "sourceChecks": [
@@ -745,15 +745,15 @@
         "ch18-o4",
         "ch18-o5"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**var・switch式・record・enum・テキストブロック**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 型を書かずに変数を作る | `var count = 10;`（右側から型が決まる） |\n| 値で分けて、結果を受け取る | `var s = switch (n) { case 1, 2 -> \"A\"; default -> \"B\"; };` |\n| 何行もある文字列 | `\"\"\"` で始めて改行し、`\"\"\"` で閉じる |\n| 値をまとめて運ぶ型 | `record Point(int x, int y) { }` → `p.x()` |\n| 決まった選択肢 | `enum Size { S, M, L }` → `Size.M` |\n| 文字列から選ぶ | `Size.valueOf(\"M\")`（無い名前だと例外） |\n\n### 間違えやすいところ\n\n- `switch` 式は**値になる**ので、終わりの `}` のうしろに `;` が要る。どの値が来ても結果が決まるように書く\n- `record` の値を読むのは `p.x()`。`p.getX()` ではない。あとから書き換えることはできない\n- `enum` は `==` で比べてよい（選択肢は1つずつしか無いため）",
       "samples": [
         {
           "caption": "復習用サンプル：enum に日本語を持たせる",
           "code": "enum Season {\n    SPRING(\"春\"), SUMMER(\"夏\"), AUTUMN(\"秋\"), WINTER(\"冬\");\n\n    private final String japanese;\n\n    Season(String japanese) {\n        this.japanese = japanese;\n    }\n\n    String japanese() {\n        return japanese;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        for (Season s : Season.values()) {\n            System.out.println(s.ordinal() + \" \" + s.name() + \" \" + s.japanese());\n        }\n\n        System.out.println(\"個数: \" + Season.values().length);\n\n        Season s = Season.valueOf(\"SUMMER\");\n        System.out.println(\"valueOf: \" + s.japanese());\n        System.out.println(\"== で比較: \" + (s == Season.SUMMER));\n    }\n}\n"
         }
       ],
-      "task": "【基本】曜日を表す `MON`〜`SUN` を読み、switch式で平日は `weekday`、土日は `weekend` と表示してください。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        var day = new Scanner(System.in).next();\n        var type = \"\";\n        /* TODO: switch式で求める */ System.out.println(type);\n    }\n}\n",
+      "task": "【基本】曜日から、平日か週末かを決めます。`switch` を**式**として使い、結果を `type` に入れてください。\n\n- `SAT` と `SUN` … `weekend`\n- それ以外 … `weekday`\n\n入力は `MON` から `SUN` までのどれかです。`MON` なら `weekday` と表示されます。",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        var day = new Scanner(System.in).next();\n        // TODO: \"\" の代わりに switch 式を書いて、weekday か weekend を入れる\n        var type = \"\";\n\n        System.out.println(type);\n    }\n}\n",
       "visibleCases": [
         {
           "label": "平日",
@@ -789,8 +789,8 @@
             "ch18-o4"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】1行に、商品数 `n`（`1` 以上）、続けて `n` 商品ぶんの `name price`（`name` は空白を含まない1語、`price` は整数でマイナスも来ます）が入力されます。\n\n`record Product(String name, int price)` を作り、最も高い商品を `name=price` と表示してください。同額なら先に入力された商品を選びます。",
-          "starterCode": "import java.util.*;\n\nrecord Product(String name, int price) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        var sc = new Scanner(System.in);\n        var n = sc.nextInt();\n        Product best = null;\n        for (var i = 0; i < n; i++) {\n            var p = new Product(sc.next(), sc.nextInt());\n            /* TODO */\n        }\n        System.out.println(best.name() + \"=\" + best.price());\n    }\n}\n",
+          "task": "【組み合わせ】いちばん高い商品を探します。`record Product(String name, int price)` は、ひな形にあります。\n\n- 読み込んだ商品 `p` が、いまの `best` より高ければ入れ替える\n- 値段が同じなら、**先に**入力されたほうを残す\n\n`best` ははじめ `null` です（まだ1つも見ていない）。1つ目の商品は、必ず `best` に入れます。\n\n入力は1行で、個数 `n`（`1` 以上）、続けて `n` 個ぶんの「名前 価格」です（価格はマイナスも来ます）。\n`3 pen 100 book 500 note 200` なら `book=500` と表示されます。",
+          "starterCode": "import java.util.*;\n\nrecord Product(String name, int price) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        var sc = new Scanner(System.in);\n        var n = sc.nextInt();\n        Product best = null;\n        for (var i = 0; i < n; i++) {\n            var p = new Product(sc.next(), sc.nextInt());\n            // TODO: p のほうが高ければ、best を p に入れ替える\n        }\n        System.out.println(best.name() + \"=\" + best.price());\n    }\n}\n",
           "visibleCases": [
             {
               "label": "3商品",
@@ -819,24 +819,19 @@
             "bestがnull、またはpの価格がより高いときだけ更新します。",
             "recordの値は `p.price()` のようなアクセサで読みます。"
           ],
-          "solution": "import java.util.*;\n\nrecord Product(String name, int price) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        var sc = new Scanner(System.in);\n        var n = sc.nextInt();\n        Product best = null;\n        for (var i = 0; i < n; i++) {\n            var p = new Product(sc.next(), sc.nextInt());\n            if (best == null || p.price() > best.price()) best = p;\n        }\n        System.out.println(best.name() + \"=\" + best.price());\n    }\n}\n",
+          "solution": "import java.util.*;\n\nrecord Product(String name, int price) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        var sc = new Scanner(System.in);\n        var n = sc.nextInt();\n        Product best = null;\n        for (var i = 0; i < n; i++) {\n            var p = new Product(sc.next(), sc.nextInt());\n            if (best == null || p.price() > best.price()) {\n                best = p;\n            }\n        }\n        System.out.println(best.name() + \"=\" + best.price());\n    }\n}\n",
           "sourceChecks": [
             {
-              "pattern": "\\brecord\\s+Product\\s*\\(",
-              "minimum": 1,
-              "message": "`record Product(String name, int price)` として宣言してください。"
-            },
-            {
               "pattern": "\\.price\\s*\\(\\s*\\)",
-              "minimum": 1,
+              "minimum": 2,
               "message": "recordの値は `p.price()` のようにアクセサで読みます（フィールドを直接触る書き方はできません）。"
             }
           ]
         },
         {
           "kind": "applied",
-          "task": "【実践】`enum Level { LOW, MEDIUM, HIGH }` を作ります。入力を `Level.valueOf` で変換し、switch式でLOW=1、MEDIUM=2、HIGH=3として `priority=数値` を表示してください。",
-          "starterCode": "import java.util.*;\n\nenum Level {\n    LOW, MEDIUM, HIGH\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        var level = Level.valueOf(new Scanner(System.in).next());\n        var priority = 0;\n        /* TODO: switch式で求める */ System.out.println(\"priority=\" + priority);\n    }\n}\n",
+          "task": "【実践】優先度を、文字列ではなく `enum Level` で扱います。入力を `Level.valueOf` で `enum` に変えるところは、ひな形にあります。\n\n- `switch` 式で、`LOW` は `1`、`MEDIUM` は `2`、`HIGH` は `3` にして、`priority` に入れる\n- 3つとも書けば、`default` は要りません\n\n入力は `LOW` `MEDIUM` `HIGH` のどれかです。`LOW` なら `priority=1` と表示されます。",
+          "starterCode": "import java.util.*;\n\nenum Level {\n    LOW, MEDIUM, HIGH\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        var level = Level.valueOf(new Scanner(System.in).next());\n        // TODO: 0 の代わりに switch 式を書いて、LOW=1、MEDIUM=2、HIGH=3 を入れる\n        var priority = 0;\n\n        System.out.println(\"priority=\" + priority);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "低",

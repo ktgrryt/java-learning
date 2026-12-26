@@ -634,15 +634,15 @@
       "objectiveIds": [
         "ch19-o2"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**LocalDate・Period・ChronoUnit・DateTimeFormatter**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 日付を作る | `LocalDate.of(2026, 8, 9)` / `LocalDate.parse(\"2026-08-09\")` |\n| 進める・戻す | `date.plusDays(3)` / `date.minusMonths(1)` |\n| どちらが先か | `a.isBefore(b)` / `a.isAfter(b)` |\n| 全部で何日か | `ChronoUnit.DAYS.between(a, b)`（結果は `long`） |\n| 何年何か月何日か | `Period.between(a, b)` → `p.getYears()` など |\n| 決めた形で表示する | `date.format(DateTimeFormatter.ofPattern(\"yyyy/MM/dd\"))` |\n\n### 間違えやすいところ\n\n- 日付は変わらない。`date.plusDays(3);` と書くだけでは何も起きないので、結果を受け取る\n- `Period` の `getDays()` は「何か月と**何日**」の日の部分。全部の日数ではない\n- `MM` は月、`mm` は分。`MM` は2桁にそろえ、`M` はそろえない",
       "samples": [
         {
           "caption": "復習用サンプル：いろいろな書式で出力する",
           "code": "import java.time.LocalDateTime;\nimport java.time.format.DateTimeFormatter;\n\npublic class Main {\n    public static void main(String[] args) {\n        LocalDateTime dt = LocalDateTime.of(2024, 5, 3, 9, 5);\n\n        System.out.println(\"そのまま  : \" + dt);\n        System.out.println(\"yyyy/MM/dd: \" + dt.format(DateTimeFormatter.ofPattern(\"yyyy/MM/dd\")));\n        System.out.println(\"yyyy年M月d日: \" + dt.format(DateTimeFormatter.ofPattern(\"yyyy年M月d日\")));\n        System.out.println(\"HH:mm     : \" + dt.format(DateTimeFormatter.ofPattern(\"HH:mm\")));\n        System.out.println(\"HH:mm:ss  : \" + dt.format(DateTimeFormatter.ofPattern(\"HH:mm:ss\")));\n        System.out.println(\"曜日      : \" + dt.format(DateTimeFormatter.ofPattern(\"E\")));\n    }\n}\n"
         }
       ],
-      "task": "【基本】`yyyy-MM-dd` の形の日付と加算日数（整数。マイナスも来ます）が、この順で1行に入力されます。加算後の日付を同じ形式で表示してください。",
-      "starterCode": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate date = LocalDate.parse(sc.next());\n        long days = sc.nextLong();\n        /* TODO */\n    }\n}\n",
+      "task": "【基本】ある日の、**何日後か**の日付を求めます。\n\n入力は1行で「日付 日数」です。日付は `yyyy-MM-dd` の形、日数は整数です（マイナスなら前の日付になります）。\n`2026-08-09 1` なら `2026-08-10` と表示します。",
+      "starterCode": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate date = LocalDate.parse(sc.next());\n        long days = sc.nextLong();\n        // TODO: days 日後の日付を表示する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "翌日",
@@ -678,8 +678,8 @@
             "ch19-o3"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】開始日と終了日（どちらも `yyyy-MM-dd` の形）が、この順で1行に入力されます。開始日が終了日より後になることもあります。開始日を含まず終了日までの日数を `days=...` と表示してください。",
-          "starterCode": "import java.time.*;\nimport java.time.temporal.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate start = LocalDate.parse(sc.next());\n        LocalDate end = LocalDate.parse(sc.next());\n        /* TODO */\n    }\n}\n",
+          "task": "【組み合わせ】2つの日付の間が、**全部で何日か**を求めます。\n\n入力は1行で「開始日 終了日」です（どちらも `yyyy-MM-dd` の形）。`2025-01-01 2025-01-11` なら `days=10` と表示します。\n開始日のほうが後のときは、`days=-10` のようにマイナスになります。",
+          "starterCode": "import java.time.*;\nimport java.time.temporal.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate start = LocalDate.parse(sc.next());\n        LocalDate end = LocalDate.parse(sc.next());\n        // TODO: start から end までの日数を「days=…」と表示する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "10日",
@@ -711,11 +711,6 @@
           "solution": "import java.time.*;\nimport java.time.temporal.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate start = LocalDate.parse(sc.next());\n        LocalDate end = LocalDate.parse(sc.next());\n        System.out.println(\"days=\" + ChronoUnit.DAYS.between(start, end));\n    }\n}\n",
           "sourceChecks": [
             {
-              "pattern": "LocalDate\\s*\\.\\s*parse",
-              "minimum": 1,
-              "message": "`2025-06-01` のような文字列は `LocalDate.parse` で日付にしてください。"
-            },
-            {
               "pattern": "ChronoUnit\\s*\\.\\s*DAYS\\s*\\.\\s*between|\\.until\\s*\\(",
               "minimum": 1,
               "message": "日数の差は `ChronoUnit.DAYS.between(start, end)` で求めてください（月末や閏年を自分で計算しないため）。"
@@ -727,8 +722,8 @@
             "ch19-o4"
           ],
           "kind": "applied",
-          "task": "【実践】`yyyy-MM-dd` の日付を読み、日本語の `yyyy年M月d日(E)` 形式で表示してください。曜日は環境まかせにせず、`ofPattern` の第2引数へ `Locale` を渡して日本語に決めます。",
-          "starterCode": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        LocalDate date = LocalDate.parse(new Scanner(System.in).next());\n        DateTimeFormatter f = DateTimeFormatter.ISO_LOCAL_DATE;\n        /* TODO */ System.out.println(date.format(f));\n    }\n}\n",
+          "task": "【実践】日付を、**日本語の曜日つき**で表示します。ひな形の `f` を書き直してください。\n\n- 形は `yyyy年M月d日(E)`。`E` が曜日です\n- 曜日を何語で出すかは、動かすパソコンの設定で変わってしまう。`ofPattern` の2つ目の引数に `Locale.JAPANESE` を渡して、日本語に決める\n\n入力は、`yyyy-MM-dd` の形の日付が1つです。`2026-08-09` なら `2026年8月9日(日)` と表示されます。",
+          "starterCode": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        LocalDate date = LocalDate.parse(new Scanner(System.in).next());\n        // TODO: 「2026年8月9日(日)」の形になる f に書き直す\n        DateTimeFormatter f = DateTimeFormatter.ISO_LOCAL_DATE;\n\n        System.out.println(date.format(f));\n    }\n}\n",
           "visibleCases": [
             {
               "label": "日曜",

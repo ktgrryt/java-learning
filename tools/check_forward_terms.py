@@ -224,7 +224,7 @@ def main():
 def points_at(chapter, number, index, part):
     """その章のどこかに、`number` 番目以降の章へ学習者を送る案内があるか。
 
-    `第NN章` のほか、**編の名前**も案内として認める（`17-5` は Stream API の
+    `第NN章` のほか、**編の名前**も案内として認める（`57-5` は Stream API の
     続きを「後続のJava実践・開発基盤編で学びます」と、章ではなく編で案内している）。
     """
     for _, text in fields(chapter):
