@@ -2891,9 +2891,8 @@
   /**
    * この問題で読み直したい単元。<b>同じ到達目標を掲げる、それより前のレッスン</b>を集める。
    *
-   * <p>章末演習や総合問題の解説は「この章の知識を、自分の手で組み合わせよう」で、読み直しても
-   * 中身がない（2026-08-26に利用者から指摘）。実際に読みたいのは、その問題が使う文法を
-   * 教えたレッスンの解説である。</p>
+   * <p>章末演習や総合問題の解説は、章の要点をまとめた早見表か、その回だけの短い説明である。
+   * 忘れた文法を思い出すには足りないので、それを教えたレッスンの解説も並べる。</p>
    *
    * <p>紐づけは教材の `objectiveIds` から引く（章末演習は自分が測る目標を並べていて、
    * その目標を教えたレッスンが前にある）。**前のレッスンだけ**を見るのが要点で、後ろも
@@ -2947,14 +2946,8 @@
         '    <div class="review-explain-body">' + renderMarkdown(lesson.explanation) + '</div>' +
         '  </details>';
     }
-    var shown = [];
-    // 章末演習の解説が「この章の知識を、自分の手で組み合わせよう」だけの回は並べない
-    // （読み直しても中身が無い ―― これが今回の指摘）。後半の章のように自前の説明を
-    // 持つ回は先頭へ残す
-    if ((lesson.explanation || '').indexOf('自分の手で組み合わせ') < 0) {
-      shown.push(lesson);
-    }
-    sources.forEach(function (source) { shown.push(source); });
+    // 章末演習の解説（早見表など）を先頭に、元の単元の解説をその後ろに並べる
+    var shown = [lesson].concat(sources);
     return '  <details class="card review-explain">' +
       '    <summary>📖 この問題で使う単元の解説をもう一度読む</summary>' +
       '    <div class="review-explain-body">' +
@@ -5073,7 +5066,7 @@
 
   /** 提出ボタンの文字。問題の型で変わる（組み立てと実行中の戻しで同じものを使う）。 */
   function submitButtonLabel(task) {
-    if (task && task.type === 'runtime-lab') { return '▶ runtime labを実行'; }
+    if (task && task.type === 'runtime-lab') { return '▶ 実環境で実行'; }
     if (task && task.type === 'project') { return '▶ テストを実行'; }
     if (task && task.type === 'artifact') { return '✓ 構成を検証'; }
     return SUBMIT_BUTTON_LABEL;
@@ -5122,7 +5115,7 @@
     var sql = task.type === 'sql';
     var multiFile = project || runtimeLab;
     var workspace = runtimeLab ? task.runtimeLab : task.project;
-    var editTitle = runtimeLab ? '実行環境を使うlabを編集'
+    var editTitle = runtimeLab ? '実環境で動かす演習を編集'
       : (project ? 'プロジェクトを編集' : (artifact ? 'ファイルを編集' : (sql ? 'SQLを書く' : 'コードを書く')));
     var submitLabel = submitButtonLabel(task);
     // 採点せずに走らせられるのは単一ファイルのJavaとSQLだけ。artifactは設定ファイルの検証、
@@ -5658,7 +5651,7 @@
           : '<code>' + esc(tool) + '</code>';
       }).join('、');
       if ((lab.requiredImages || []).length) {
-        requirements += '、container image ' + lab.requiredImages.map(function (image) {
+        requirements += '、コンテナイメージ ' + lab.requiredImages.map(function (image) {
           return '<code>' + esc(image) + '</code>';
         }).join('、');
       }
@@ -5668,7 +5661,7 @@
         return portless.indexOf(name) < 0;
       });
       var runNote = needsPort
-        ? '提出すると動的なlocalhostポートを使い、<code>' + esc(lab.command) +
+        ? '提出すると、このパソコンの中だけで使う空きポートを選び、<code>' + esc(lab.command) +
           '</code>で起動・観測・停止まで実行します。'
         : '提出すると一時コピーの中で<code>' + esc(lab.command) +
           '</code>を実行し、生成物とツールの出力を検査します。';
@@ -5676,14 +5669,14 @@
         '<div class="cases-title">実環境で検証すること（全' + lab.checkCount + '件）</div>' +
         '<ul>' + runtimeChecks + '</ul>' +
         '<p class="case-hidden-note">必要環境: ' + requirements + '。' + runNote +
-        '元のlabは変更しません。</p></div>';
+        '元のファイルは変更しません。</p></div>';
     }
     if (task.type === 'project') {
       return '<div class="cases project-verification">' +
         '<div class="cases-title">完了条件</div>' +
         '<ul><li>' + esc(task.project.verification) + '</li></ul>' +
         '<p class="case-hidden-note">提出すると、一時コピーしたプロジェクトで <code>' +
-        esc(task.project.command) + '</code> を実行します。元のlabは変更しません。</p></div>';
+        esc(task.project.command) + '</code> を実行します。元のファイルは変更しません。</p></div>';
     }
     if (task.type === 'artifact') {
       var requirements = (task.artifact.requirements || []).map(function (message) {
@@ -6011,15 +6004,15 @@
 
     if (res.runtimeLab) {
       if (!res.available || !res.started) {
-        html += '<h2 class="card-h"><span class="card-h-icon">🧰</span>runtime labを開始できませんでした</h2>' +
-          '<p class="result-lead">コードの不正解ではありません。必要なローカル環境を準備してから再実行してください。</p>' +
+        html += '<h2 class="card-h"><span class="card-h-icon">🧰</span>実環境での実行を始められませんでした</h2>' +
+          '<p class="result-lead">コードの不正解ではありません。必要なツールをこのパソコンに用意してから、もう一度実行してください。</p>' +
           '<div class="hint-box">' + esc(res.error || '実行環境を起動できませんでした。') + '</div>';
         result.innerHTML = html + '</div>';
         return;
       }
       html += '<h2 class="card-h"><span class="card-h-icon">' + (res.allPass ? '🎉' : '🔬') + '</span>' +
         (res.allPass ? 'クリア！実環境の検証に合格' :
-          (res.timedOut ? '制限時間を超えたため、labを停止しました' :
+          (res.timedOut ? '制限時間を超えたため、実行を止めました' :
             '実環境の結果: ' + res.passedCount + ' / ' + res.checks.length + ' 通過')) + '</h2>' +
         '<p class="result-lead">終了コード: ' + res.exitCode + '　·　' + res.durationMs + 'ms</p>' +
         '<ul class="case-results runtime-check-results">';
@@ -6028,7 +6021,7 @@
           '<div class="case-result-head"><span class="case-mark">' + (check.pass ? '✅' : '❌') + '</span>' +
           '<span class="case-label">' + mdInline(check.message) + '</span></div></li>';
       });
-      html += '</ul><div class="out-label">runtime lab出力</div><pre class="out-pre project-output">' +
+      html += '</ul><div class="out-label">実行したときの出力</div><pre class="out-pre project-output">' +
         (res.output ? esc(res.output) : '<em>（出力はありません）</em>') + '</pre>';
       if (res.truncated) html += '<div class="out-note">出力が長いため、途中で表示を打ち切りました。</div>';
       result.innerHTML = html + '</div>';

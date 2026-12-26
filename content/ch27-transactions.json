@@ -449,12 +449,7 @@
         "ch27-o1"
       ],
       "explanation": "## 章末では、確定の境界と再実行の安全性を組み合わせる\n\nこの章では、複数のDB更新をまとめるトランザクション、呼び出し先の参加方法を決める伝播、同じ要求を安全に扱う冪等性を学びました。\n\n判断は次の順に行います。\n\n1. どの更新を「全部成功か全部取り消し」にするか決める\n2. Serviceの業務操作へ `@Transactional` の境界を置く\n3. 例外がインターセプターへ届くか、どの例外でロールバックするか確認する\n4. 呼び出し先を同じ境界へ含めるか、`REQUIRES_NEW` で分離するか決める\n5. 外部通信を含む処理では、重複と結果不明を前提に冪等性を設計する\n\nトランザクションを付ければ、DBと外部サービスのすべてが自動的に1つになるわけではありません。また、再試行を付ければ安全になるわけでもありません。守れる資源の範囲と、失敗後に何が確定済みかを明らかにします。\n\n章末演習では、注釈の伝播種別、確定・取り消しの集計、冪等性キーを組み合わせます。出力を追うときは「今どのトランザクションの中か」「この結果は再送されても増えないか」を書き添えてください。",
-      "samples": [
-        {
-          "caption": "復習用サンプル：冪等性キーで重複を防ぐ",
-          "code": "import java.util.*;\n\npublic class IdempotencySample {\n    public static void main(String[] a) {\n        Set<String> done = new HashSet<>();\n        for (String k : List.of(\"req-1\", \"req-1\")) System.out.println(done.add(k) ? \"created\" : \"same result\");\n    }\n}\n"
-        }
-      ],
+      "samples": [],
       "task": "【基本】注文の保存の途中で、監査の記録を呼びます。それぞれが失敗したとき、最後に何が確定するかを答えるプログラムです。結果の表示は、ひな形にあります。\n\n| 監査の伝播 | 決まり |\n|---|---|\n| `REQUIRES_NEW` | 別々に決まる。注文も監査も、自分が失敗したときだけ `rollback`、成功なら `commit` |\n| `REQUIRED` | 同じトランザクション。**どちらか1つでも** 失敗すれば、2つとも `rollback`。両方成功なら、2つとも `commit` |\n\n`order` と `audit` に、`commit` か `rollback` を入れてください。\n\n入力は、監査の伝播、注文が失敗するか、監査が失敗するか、の順です。失敗は `1`、成功は `0` です。`REQUIRES_NEW 1 0` なら、出力はこうです。\n\n```\n注文 rollback\n監査 commit\n```",
       "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String auditPropagation = sc.next();\n        boolean orderFails = sc.nextInt() == 1;\n        boolean auditFails = sc.nextInt() == 1;\n\n        String order = \"commit\";\n        String audit = \"commit\";\n\n        // TODO 伝播の種類で分けて、order と audit を決める\n\n        System.out.println(\"注文 \" + order);\n        System.out.println(\"監査 \" + audit);\n    }\n}\n",
       "visibleCases": [

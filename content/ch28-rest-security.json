@@ -70,7 +70,7 @@
       "samples": [
         {
           "caption": "PathとGETを付ける",
-          "code": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@Path(\"/hello\")\nclass HelloResource {\n    @GET\n    @Produces(MediaType.TEXT_PLAIN)\n    String hello() {\n        return \"hello\";\n    }\n}\n\npublic class RestSample {\n    public static void main(String[] a) {\n        // この教材では注釈は働かないので、メソッドを直接呼んで確かめる\n        System.out.println(new HelloResource().hello());\n    }\n}\n"
+          "code": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@Path(\"/hello\")   // このURLを受け持つ\nclass HelloResource {\n    @GET   // GETの要求に答える\n    @Produces(MediaType.TEXT_PLAIN)\n    String hello() {\n        return \"hello\";\n    }\n}\n\npublic class RestSample {\n    public static void main(String[] a) {\n        // この教材では注釈は働かないので、メソッドを直接呼んで確かめる\n        System.out.println(new HelloResource().hello());\n    }\n}\n"
         }
       ],
       "task": "商品を1件返すAPIのクラスに、注釈を付けて完成させます。メソッドの中身は書いてあります。\n\n| 付ける所 | 決めること |\n|---|---|\n| クラス | URLは `/products`、返す形式はJSON |\n| `find` メソッド | GETで呼ばれる。URLの続きは `/{id}` |\n| `find` の引数 `id` | URLの `{id}` の部分を受け取る |\n\nJSONの形式は `MediaType.APPLICATION_JSON` と書きます。\n\n入力は、IDの整数が1つです（登録の無い番号も来ます）。`1` なら `1:book:1200`、`9` なら `not found` と出力されます。",
@@ -180,7 +180,7 @@
       "samples": [
         {
           "caption": "ExceptionMapperで404へ変換",
-          "code": "import jakarta.ws.rs.core.*;\nimport jakarta.ws.rs.ext.*;\n\nclass Missing extends RuntimeException {\n    Missing(String m) {\n        super(m);\n    }\n}\n\nrecord ApiError(String code, String message) { }\n\n@Provider\nclass MissingMapper implements ExceptionMapper<Missing> {\n    public Response toResponse(Missing e) {\n        return Response.status(404).entity(new ApiError(\"NOT_FOUND\", e.getMessage())).build();\n    }\n}\n\npublic class MapperSample {\n    public static void main(String[] a) {\n        Response r = new MissingMapper().toResponse(new Missing(\"ありません\"));\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n"
+          "code": "import jakarta.ws.rs.core.*;\nimport jakarta.ws.rs.ext.*;\n\nclass Missing extends RuntimeException {\n    Missing(String m) {\n        super(m);\n    }\n}\n\nrecord ApiError(String code, String message) { }\n\n@Provider\n// Missing が投げられたら、ここで応答に変える\nclass MissingMapper implements ExceptionMapper<Missing> {\n    public Response toResponse(Missing e) {\n        return Response.status(404).entity(new ApiError(\"NOT_FOUND\", e.getMessage())).build();\n    }\n}\n\npublic class MapperSample {\n    public static void main(String[] a) {\n        Response r = new MissingMapper().toResponse(new Missing(\"ありません\"));\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n"
         }
       ],
       "task": "商品を探した結果を、`Response` にして返します。商品は、IDが `1` の `book` だけです。\n\n| 結果 | 状態コード | 本文 |\n|---|---|---|\n| `id` が `1` | `200` | `new ProductDto(1, \"book\")` |\n| それ以外 | `404` | `new ApiError(\"NOT_FOUND\", \"商品が見つかりません\")` |\n\n`200` は、`Response.ok(本文).build()` と短く書けます。\n\n入力は、IDの整数が1つです（`0` や、登録の無い番号も来ます）。`1` なら、出力はこうです。\n\n```\n200 ProductDto[id=1, name=book]\n```",

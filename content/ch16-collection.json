@@ -36,7 +36,7 @@
       "samples": [
         {
           "caption": "追加して、取り出して、回す",
-          "code": "import java.util.ArrayList;\nimport java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> names = new ArrayList<>();\n\n        names.add(\"田中\");\n        names.add(\"佐藤\");\n        names.add(\"鈴木\");\n\n        System.out.println(\"個数     : \" + names.size());\n        System.out.println(\"1番目    : \" + names.get(0));\n        System.out.println(\"そのまま : \" + names);\n\n        names.set(1, \"高橋\");\n        System.out.println(\"差し替え : \" + names);\n\n        names.remove(0);\n        System.out.println(\"削除後   : \" + names);\n\n        for (String name : names) {\n            System.out.println(\"→ \" + name);\n        }\n    }\n}\n"
+          "code": "import java.util.ArrayList;\nimport java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> names = new ArrayList<>();\n\n        names.add(\"田中\");\n        names.add(\"佐藤\");\n        names.add(\"鈴木\");\n\n        System.out.println(\"個数     : \" + names.size());\n        System.out.println(\"1番目    : \" + names.get(0));\n        System.out.println(\"そのまま : \" + names);\n\n        names.set(1, \"高橋\");   // 2番目を差し替える\n        System.out.println(\"差し替え : \" + names);\n\n        names.remove(0);   // 先頭を消すと、後ろが前に詰まる\n        System.out.println(\"削除後   : \" + names);\n\n        for (String name : names) {\n            System.out.println(\"→ \" + name);\n        }\n    }\n}\n"
         },
         {
           "caption": "配列とくらべる",
@@ -505,7 +505,7 @@
       "samples": [
         {
           "caption": "getOrDefault で数える",
-          "code": "import java.util.HashMap;\nimport java.util.Map;\n\npublic class Main {\n    public static void main(String[] args) {\n        String[] words = {\"a\", \"b\", \"a\", \"c\", \"a\"};\n\n        Map<String, Integer> counts = new HashMap<>();\n        for (String w : words) {\n            counts.put(w, counts.getOrDefault(w, 0) + 1);\n        }\n\n        System.out.println(\"a の回数    : \" + counts.getOrDefault(\"a\", 0));\n        System.out.println(\"b の回数    : \" + counts.getOrDefault(\"b\", 0));\n        System.out.println(\"z の回数    : \" + counts.getOrDefault(\"z\", 0));\n        System.out.println(\"異なる単語数: \" + counts.size());\n        System.out.println(\"z はあるか  : \" + counts.containsKey(\"z\"));\n    }\n}\n"
+          "code": "import java.util.HashMap;\nimport java.util.Map;\n\npublic class Main {\n    public static void main(String[] args) {\n        String[] words = {\"a\", \"b\", \"a\", \"c\", \"a\"};\n\n        Map<String, Integer> counts = new HashMap<>();\n        for (String w : words) {\n            // いまの回数（無ければ0）に1を足す\n            counts.put(w, counts.getOrDefault(w, 0) + 1);\n        }\n\n        System.out.println(\"a の回数    : \" + counts.getOrDefault(\"a\", 0));\n        System.out.println(\"b の回数    : \" + counts.getOrDefault(\"b\", 0));\n        // 無いキーなので 0\n        System.out.println(\"z の回数    : \" + counts.getOrDefault(\"z\", 0));\n        System.out.println(\"異なる単語数: \" + counts.size());\n        System.out.println(\"z はあるか  : \" + counts.containsKey(\"z\"));\n    }\n}\n"
         },
         {
           "caption": "上書きと、get が返す null",
@@ -690,7 +690,7 @@
         },
         {
           "caption": "変更できないリストに add すると",
-          "code": "import java.util.ArrayList;\nimport java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> fixed = List.of(\"a\", \"b\");\n        System.out.println(\"読むのは自由: \" + fixed.get(0) + \" / \" + fixed.size());\n\n        try {\n            fixed.add(\"c\");\n        } catch (UnsupportedOperationException e) {\n            System.out.println(\"変更できません\");\n        }\n\n        // 詰め替えれば変更できる\n        List<String> mutable = new ArrayList<>(List.of(\"a\", \"b\"));\n        mutable.add(\"c\");\n        System.out.println(\"詰め替えた後: \" + mutable);\n    }\n}\n"
+          "code": "import java.util.ArrayList;\nimport java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> fixed = List.of(\"a\", \"b\");\n        System.out.println(\"読むのは自由: \" + fixed.get(0) + \" / \" + fixed.size());\n\n        try {\n            fixed.add(\"c\");   // 変更できないので例外になる\n        } catch (UnsupportedOperationException e) {\n            System.out.println(\"変更できません\");\n        }\n\n        // 詰め替えれば変更できる\n        List<String> mutable = new ArrayList<>(List.of(\"a\", \"b\"));\n        mutable.add(\"c\");\n        System.out.println(\"詰め替えた後: \" + mutable);\n    }\n}\n"
         }
       ],
       "task": "重複を除いた単語を、2種類の並び順で出力します。`import` と、2つの `Set` の作成も書いてください。\n\n1. 重複を除いた個数\n2. **入力された順** に並べたもの（`LinkedHashSet` をそのまま出力）\n3. **辞書順** に並べたもの（`TreeSet` をそのまま出力）\n\n4行目の「変更できないリスト」に足そうとする部分は、ひな形にあります。\n\n入力は、1行目に個数 `k`（`0` もあります）、2行目に `k` 個の単語です（`0` のとき2行目はありません）。`5` / `c a b a c` なら、出力はこうです。\n\n```\n3\n[c, a, b]\n[a, b, c]\n変更できません\n```",
@@ -896,12 +896,7 @@
         "ch16-o5"
       ],
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 順番に並べて持つ | `List<String> list = new ArrayList<>();` |\n| 足す・読む・数える | `list.add(\"a\")` / `list.get(0)` / `list.size()` |\n| 重なりなしで持つ | `Set<Integer> set = new HashSet<>();`（並べたいなら `TreeSet`） |\n| 名前で引けるように持つ | `Map<String, Integer> map = new HashMap<>();`（並べたいなら `TreeMap`） |\n| 入れる・引く | `map.put(\"a\", 1)` / `map.getOrDefault(\"a\", 0)` |\n| 全部見る | `for (Map.Entry<String, Integer> e : map.entrySet()) { … }` |\n\n### 間違えやすいところ\n\n- `<>` の中には `int` ではなく `Integer` を書く\n- `map.get(キー)` は、無いキーだと `null`。数えるときは `getOrDefault` を使う\n- `List<Integer>` の `remove(1)` は**位置**で消す。値で消すなら `remove(Integer.valueOf(1))`\n- 拡張for で回している間に、そのコレクションへ足したり消したりしない",
-      "samples": [
-        {
-          "caption": "復習用サンプル：3種類の Set で並び順を比べる",
-          "code": "import java.util.HashSet;\nimport java.util.LinkedHashSet;\nimport java.util.Set;\nimport java.util.TreeSet;\n\npublic class Main {\n    public static void main(String[] args) {\n        String[] words = {\"java\", \"go\", \"rust\", \"go\", \"java\"};\n\n        Set<String> hash = new HashSet<>();\n        Set<String> linked = new LinkedHashSet<>();\n        Set<String> tree = new TreeSet<>();\n\n        for (String w : words) {\n            hash.add(w);\n            linked.add(w);\n            tree.add(w);\n        }\n\n        System.out.println(\"個数        : \" + linked.size());\n        System.out.println(\"LinkedHash  : \" + linked);      // 追加した順\n        System.out.println(\"TreeSet     : \" + tree);        // 辞書順\n        System.out.println(\"HashSet     : \" + hash);        // 順番は保証なし（どちらとも違う）\n\n        System.out.println(\"add の戻り値: \" + linked.add(\"go\") + \" / \" + linked.add(\"kotlin\"));\n    }\n}"
-        }
-      ],
+      "samples": [],
       "task": "【基本】単語が**それぞれ何回出てきたか**を数えます。`TreeMap` を使うと、キー（単語）の辞書順に並びます。表示するところは、ひな形にあります。\n\n- まだ無い単語なら `1` 回、もうある単語なら今の回数に `1` を足す\n\n入力は1行で、個数 `n`、続けて `n` 個の単語です。`5 java api java jvm api` なら、出力はこうです。\n\n```\napi=2\njava=2\njvm=1\n```",
       "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Integer> counts = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String word = sc.next();\n            // TODO: word の回数を1つ増やす\n        }\n        for (Map.Entry<String, Integer> e : counts.entrySet()) {\n            System.out.println(e.getKey() + \"=\" + e.getValue());\n        }\n    }\n}\n",
       "visibleCases": [

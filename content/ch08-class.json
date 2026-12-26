@@ -36,7 +36,7 @@
       "samples": [
         {
           "caption": "Book クラスを作って2冊分の実体を作る",
-          "code": "class Book {\n    String title;\n    int price;\n\n    void show() {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Book b1 = new Book();\n        b1.title = \"Java入門\";\n        b1.price = 2500;\n\n        Book b2 = new Book();\n        b2.title = \"Python入門\";\n        b2.price = 3000;\n\n        b1.show();\n        b2.show();\n\n        // それぞれ独立している\n        b1.price = 1980;\n        b1.show();\n        b2.show();\n    }\n}\n"
+          "code": "class Book {   // 本の設計図\n    String title;   // 1冊ごとに持つ値（フィールド）\n    int price;\n\n    void show() {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Book b1 = new Book();   // 設計図から、1冊目の実体を作る\n        b1.title = \"Java入門\";\n        b1.price = 2500;\n\n        Book b2 = new Book();   // 2冊目。b1 とは別のもの\n        b2.title = \"Python入門\";\n        b2.price = 3000;\n\n        b1.show();\n        b2.show();\n\n        // それぞれ独立している\n        b1.price = 1980;\n        b1.show();\n        b2.show();\n    }\n}\n"
         },
         {
           "caption": "同じ表示を static あり／なしの両方で書いて比べる",
@@ -178,7 +178,7 @@
       "samples": [
         {
           "caption": "コンストラクタ2つと this(...)",
-          "code": "class Book {\n    String title;\n    int price;\n\n    Book(String title, int price) {\n        System.out.println(\"  [2引数のコンストラクタ]\");\n        this.title = title;\n        this.price = price;\n    }\n\n    Book(String title) {\n        this(title, 0);        // 先頭で別のコンストラクタに任せる\n        System.out.println(\"  [1引数のコンストラクタ]\");\n    }\n\n    void show() {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Book a = new Book(\"Java入門\", 2500);\n        a.show();\n\n        Book b = new Book(\"メモ帳\");\n        b.show();\n    }\n}\n"
+          "code": "class Book {\n    String title;\n    int price;\n\n    Book(String title, int price) {\n        System.out.println(\"  [2引数のコンストラクタ]\");\n        this.title = title;\n        this.price = price;\n    }\n\n    Book(String title) {\n        this(title, 0);        // 先頭で別のコンストラクタに任せる\n        System.out.println(\"  [1引数のコンストラクタ]\");\n    }\n\n    void show() {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Book a = new Book(\"Java入門\", 2500);\n        a.show();\n\n        Book b = new Book(\"メモ帳\");   // 値段を渡さないと、1引数のほうが呼ばれる\n        b.show();\n    }\n}\n"
         },
         {
           "caption": "this を忘れるとどうなるか",
@@ -316,7 +316,7 @@
       "samples": [
         {
           "caption": "new した直後のフィールドを覗く",
-          "code": "class Data {\n    int num;\n    double rate;\n    boolean flag;\n    char letter;\n    String name;\n    int[] values;\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Data d = new Data();\n\n        System.out.println(\"int     \" + d.num);\n        System.out.println(\"double  \" + d.rate);\n        System.out.println(\"boolean \" + d.flag);\n        System.out.println(\"char    \" + (int) d.letter);   // 数にして見る\n        System.out.println(\"String  \" + d.name);\n        System.out.println(\"配列    \" + d.values);\n    }\n}\n"
+          "code": "class Data {\n    int num;\n    double rate;\n    boolean flag;\n    char letter;\n    String name;\n    int[] values;\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Data d = new Data();   // 何も入れていないのに、値がある\n\n        System.out.println(\"int     \" + d.num);\n        System.out.println(\"double  \" + d.rate);\n        System.out.println(\"boolean \" + d.flag);\n        System.out.println(\"char    \" + (int) d.letter);   // 数にして見る\n        System.out.println(\"String  \" + d.name);\n        System.out.println(\"配列    \" + d.values);\n    }\n}\n"
         },
         {
           "caption": "配列の要素も既定値で埋まる",
@@ -458,7 +458,7 @@
       "samples": [
         {
           "caption": "同じ本体か、別の本体か",
-          "code": "class Point {\n    int x;\n    int y;\n\n    Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Point a = new Point(1, 2);\n        Point b = new Point(1, 2);\n        Point c = a;\n\n        System.out.println(\"a == b : \" + (a == b));\n        System.out.println(\"a == c : \" + (a == c));\n\n        c.x = 99;                     // c 経由で書き換える\n        System.out.println(\"a.x = \" + a.x);\n        System.out.println(\"b.x = \" + b.x);\n    }\n}\n"
+          "code": "class Point {\n    int x;\n    int y;\n\n    Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Point a = new Point(1, 2);\n        Point b = new Point(1, 2);\n        Point c = a;   // 同じ実体を、もう1つの名前で指す\n\n        System.out.println(\"a == b : \" + (a == b));\n        System.out.println(\"a == c : \" + (a == c));\n\n        c.x = 99;                     // c 経由で書き換える\n        System.out.println(\"a.x = \" + a.x);\n        System.out.println(\"b.x = \" + b.x);\n    }\n}\n"
         },
         {
           "caption": "null かどうか確かめてから使う",
@@ -611,7 +611,7 @@
       "samples": [
         {
           "caption": "共有される total と、別々の count",
-          "code": "class Counter {\n    static int total;\n    int count;\n\n    void add() {\n        total++;\n        count++;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Counter c1 = new Counter();\n        Counter c2 = new Counter();\n\n        c1.add();\n        c1.add();\n        c2.add();\n\n        System.out.println(\"c1.count = \" + c1.count);\n        System.out.println(\"c2.count = \" + c2.count);\n        System.out.println(\"Counter.total = \" + Counter.total);\n    }\n}\n"
+          "code": "class Counter {\n    static int total;   // クラスに1つだけ。全員で共有する\n    int count;   // 実体ごとに1つずつ\n\n    void add() {\n        total++;\n        count++;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Counter c1 = new Counter();\n        Counter c2 = new Counter();\n\n        c1.add();\n        c1.add();\n        c2.add();\n\n        System.out.println(\"c1.count = \" + c1.count);\n        System.out.println(\"c2.count = \" + c2.count);\n        System.out.println(\"Counter.total = \" + Counter.total);\n    }\n}\n"
         },
         {
           "caption": "static メソッドはインスタンスなしで呼べる",
@@ -754,12 +754,7 @@
         "ch08-o5"
       ],
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| クラスを作る | `class Book { String title; int price; }` |\n| 作るときに値を受け取る | `Book(String title) { this.title = title; }` |\n| インスタンスを作る | `Book b = new Book(\"Java\");` |\n| フィールド・メソッドを使う | `b.title` / `b.show()` |\n| クラスの中のメソッド | `int half() { return price / 2; }`（自分のフィールドをそのまま使える） |\n| 全員で1つだけ共有する | `static int count = 0;` |\n\n### 間違えやすいところ\n\n- コンストラクタには戻り値の型を書かない。`void Book(…)` はただのメソッドになる\n- 引数とフィールドが同じ名前のときは `this.title = title;`。`title = title;` では保存されない\n- インスタンスごとに違う値を `static` にすると、最後に入れた値に全部がそろってしまう",
-      "samples": [
-        {
-          "caption": "復習用サンプル：共有される total と、別々の count",
-          "code": "class Counter {\n    static int total;\n    int count;\n\n    void add() {\n        total++;\n        count++;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Counter c1 = new Counter();\n        Counter c2 = new Counter();\n\n        c1.add();\n        c1.add();\n        c2.add();\n\n        System.out.println(\"c1.count = \" + c1.count);\n        System.out.println(\"c2.count = \" + c2.count);\n        System.out.println(\"Counter.total = \" + Counter.total);\n    }\n}\n"
-        }
-      ],
+      "samples": [],
       "task": "【基本】商品を表す `Product` クラスを完成させます。フィールド `name` と `price` は、ひな形にあります。\n\n1. コンストラクタで、受け取った `name` と `price` をフィールドに保存する\n2. `total(int count)` で、価格 × 個数を返す\n\n使う側（`main`）は、ひな形にあります。入力は1行で「商品名 価格 個数」です。`apple 120 3` なら `apple=360` と表示されます。",
       "starterCode": "import java.util.*;\n\nclass Product {\n    String name;\n    int price;\n\n    Product(String name, int price) {\n        // TODO: 引数の name と price を、フィールドに保存する\n    }\n\n    int total(int count) {\n        // TODO: price × count を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product p = new Product(sc.next(), sc.nextInt());\n        System.out.println(p.name + \"=\" + p.total(sc.nextInt()));\n    }\n}\n",
       "visibleCases": [

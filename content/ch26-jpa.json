@@ -77,7 +77,7 @@
       "samples": [
         {
           "caption": "MiniJpaでEntity注釈とpersistの形を試す（実DB・トランザクションは模擬しない）",
-          "code": "import jakarta.persistence.*;\n\n@Entity\nclass JpaUser {\n    @Id\n    @GeneratedValue\n    Long id;\n    @Column(nullable = false)\n    String name;\n\n    protected JpaUser() { }\n\n    JpaUser(String n) {\n        name = n;\n    }\n}\n\npublic class EntitySample {\n    public static void main(String[] a) {\n        EntityManager em = MiniJpa.open();\n        JpaUser u = new JpaUser(\"山田\");\n        em.persist(u);\n        System.out.println(u.id + \":\" + u.name);\n    }\n}\n"
+          "code": "import jakarta.persistence.*;\n\n@Entity   // このクラスを、表の1行に対応させる\nclass JpaUser {\n    @Id   // 主キー\n    @GeneratedValue   // 番号は自動で振る\n    Long id;\n    @Column(nullable = false)\n    String name;\n\n    protected JpaUser() { }   // JPAが実体を作るときに使う\n\n    JpaUser(String n) {\n        name = n;\n    }\n}\n\npublic class EntitySample {\n    public static void main(String[] a) {\n        EntityManager em = MiniJpa.open();\n        JpaUser u = new JpaUser(\"山田\");\n        em.persist(u);   // 保存する。ここで番号が決まる\n        System.out.println(u.id + \":\" + u.name);\n    }\n}\n"
         }
       ],
       "task": "商品を表す `Product` を、表 `products` の1行に対応させて、保存します。\n\n1. クラスに `@Entity` と `@Table` を付ける。表の名前は `products`\n2. `id` に、主キーで、自動で番号を付ける注釈を付ける\n3. `name` に `@Column` を付ける。空にできず、長さは80まで\n4. `main` で、`p` を保存する\n\n`price` には、何も付けなくてもそのまま列になります。\n\n入力は、商品名（空白を含まない1語）と値段（`0` 以上の整数）です。`book 1200` なら、出力はこうです。\n\n```\nid=1 name=book price=1200\n```",
@@ -172,7 +172,7 @@
       "samples": [
         {
           "caption": "MiniJpaでCRUDの形を確認する（実JPAでは変更をトランザクション内で行う）",
-          "code": "import jakarta.persistence.*;\n\n@Entity\nclass Note {\n    @Id\n    @GeneratedValue\n    Long id;\n    String text;\n\n    protected Note() { }\n\n    Note(String t) {\n        text = t;\n    }\n}\n\npublic class EntityManagerSample {\n    public static void main(String[] a) {\n        EntityManager em = MiniJpa.open();\n        Note n = new Note(\"before\");\n        em.persist(n);\n        Note found = em.find(Note.class, n.id);\n        found.text = \"after\";\n        System.out.println(em.find(Note.class, n.id).text);\n        em.remove(found);\n        System.out.println(em.find(Note.class, n.id));\n    }\n}\n"
+          "code": "import jakarta.persistence.*;\n\n@Entity\nclass Note {\n    @Id\n    @GeneratedValue\n    Long id;\n    String text;\n\n    protected Note() { }\n\n    Note(String t) {\n        text = t;\n    }\n}\n\npublic class EntityManagerSample {\n    public static void main(String[] a) {\n        EntityManager em = MiniJpa.open();\n        Note n = new Note(\"before\");\n        em.persist(n);\n        Note found = em.find(Note.class, n.id);\n        found.text = \"after\";   // 書き換えるだけでよい。更新の命令は要らない\n        System.out.println(em.find(Note.class, n.id).text);\n        em.remove(found);\n        System.out.println(em.find(Note.class, n.id));   // 消したあとは null\n    }\n}\n"
         }
       ],
       "task": "やることを3件保存し、IDで1件探します。\n\n1. 繰り返しの中で、`t` から `Task` を作って保存する\n2. 入力されたIDで探し、`2:実装` の形で出力する。無ければ `not found` と出力する\n\n入力は、IDの整数が1つです（登録の無い番号も来ます）。`2` なら、出力は `2:実装` です。",
@@ -480,12 +480,7 @@
         "ch26-o2"
       ],
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| クラスを表に対応させる | クラスに `@Entity` |\n| 主キーを決め、番号を自動で振る | `@Id @GeneratedValue Long id;` |\n| 新しく保存する | `em.persist(book);` |\n| 主キーで1件探す | `Book b = em.find(Book.class, id);` |\n| 条件で探す | `em.createQuery(\"SELECT c FROM Customer c WHERE c.name = :name\", Customer.class)` |\n| `:name` に値を入れて受け取る | `.setParameter(\"name\", name).getResultList()` |\n\n### 間違えやすいところ\n\n- `find` で見つからないときは、例外ではなく **`null`** が返ります。\n- JPQLに書くのは表や列の名前ではなく、**クラス名とフィールド名**です。大文字と小文字も区別されます。\n- `setParameter` の名前には、`:` を付けません。\n- Entityには、引数なしのコンストラクタも必要です。",
-      "samples": [
-        {
-          "caption": "復習用サンプル：MiniJpaで名前付きパラメータの形を確認する",
-          "code": "import jakarta.persistence.*;\n\n@Entity\nclass Person {\n    @Id\n    @GeneratedValue\n    Long id;\n    String name;\n\n    protected Person() { }\n\n    Person(String n) {\n        name = n;\n    }\n}\n\npublic class JpqlSample {\n    public static void main(String[] a) {\n        EntityManager em = MiniJpa.open();\n        em.persist(new Person(\"A\"));\n        em.persist(new Person(\"B\"));\n        System.out.println(em.createQuery(\"SELECT p FROM Person p WHERE p.name = :name\", Person.class).setParameter(\"name\", \"B\").getResultList().size());\n    }\n}\n"
-        }
-      ],
+      "samples": [],
       "task": "【基本】本を表す `Book` をEntityにして、保存します。\n\n1. クラスと `id` に、Entityと、自動で番号が付く主キーの注釈を付ける\n2. `main` で、`book` を保存する\n\n入力は、題名（1語）と値段（`0` 以上の整数）です。`Java 3000` なら、出力はこうです。\n\n```\nid=1 title=Java price=3000\n```",
       "starterCode": "import jakarta.persistence.*;\nimport java.util.*;\n\n// ① Entity にする\nclass Book {\n    // ① 主キーにして、番号を自動で付ける\n    Long id;\n    String title;\n    int price;\n\n    protected Book() { }\n\n    Book(String title, int price) {\n        this.title = title;\n        this.price = price;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Book book = new Book(sc.next(), sc.nextInt());\n        EntityManager em = MiniJpa.open();\n        // ② 保存する\n        System.out.println(\"id=\" + book.id + \" title=\" + book.title + \" price=\" + book.price);\n    }\n}\n",
       "visibleCases": [

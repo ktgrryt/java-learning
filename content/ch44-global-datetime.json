@@ -267,7 +267,7 @@
       "samples": [
         {
           "caption": "固定時計で期限判定",
-          "code": "import java.time.*;\n\nclass Service {\n    Clock clock;\n\n    Service(Clock c) {\n        clock = c;\n    }\n\n    boolean expired(Instant limit) {\n        return !Instant.now(clock).isBefore(limit);\n    }\n}\n\npublic class Main {\n    public static void main(String[] a) {\n        Clock c = Clock.fixed(Instant.parse(\"2026-01-01T00:00:00Z\"), ZoneOffset.UTC);\n        System.out.println(new Service(c).expired(Instant.parse(\"2026-01-01T00:00:00Z\")));\n    }\n}\n"
+          "code": "import java.time.*;\n\nclass Service {\n    Clock clock;   // 時計を、外から受け取る\n\n    Service(Clock c) {\n        clock = c;\n    }\n\n    boolean expired(Instant limit) {\n        return !Instant.now(clock).isBefore(limit);   // 「前ではない」＝同じか後\n    }\n}\n\npublic class Main {\n    public static void main(String[] a) {\n        Clock c = Clock.fixed(Instant.parse(\"2026-01-01T00:00:00Z\"), ZoneOffset.UTC);\n        System.out.println(new Service(c).expired(Instant.parse(\"2026-01-01T00:00:00Z\")));\n    }\n}\n"
         }
       ],
       "task": "期限切れを調べる `status` を書いてください。現在時刻は `Instant.now(clock)` で取ります。引数なしの `Instant.now()` は使いません。\n\n- 現在時刻が期限 `limit` **以上** なら `expired`\n- `limit` より前なら `active`\n\n入力は、現在時刻、期限の順です（どちらも `2026-01-01T00:00:00Z` の形）。`main` が、現在時刻で止めた時計を渡します。2つがちょうど同じ時刻のときは `expired` です。",

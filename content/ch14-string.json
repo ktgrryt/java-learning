@@ -347,7 +347,7 @@
       "samples": [
         {
           "caption": "書き方によって == の結果が変わる",
-          "code": "public class Main {\n    public static void main(String[] args) {\n        String literal1 = \"abc\";\n        String literal2 = \"abc\";\n        String created = new String(\"abc\");\n        String compileTime = \"ab\" + \"c\";\n\n        String part = \"ab\";\n        String runTime = part + \"c\";\n\n        System.out.println(\"literal == literal    : \" + (literal1 == literal2));\n        System.out.println(\"literal == new String : \" + (literal1 == created));\n        System.out.println(\"literal == \\\"ab\\\"+\\\"c\\\"   : \" + (literal1 == compileTime));\n        System.out.println(\"literal == part+\\\"c\\\"   : \" + (literal1 == runTime));\n        System.out.println(\"--- equals はすべて true ---\");\n        System.out.println(literal1.equals(created));\n        System.out.println(literal1.equals(runTime));\n    }\n}\n"
+          "code": "public class Main {\n    public static void main(String[] args) {\n        String literal1 = \"abc\";\n        String literal2 = \"abc\";   // 同じ文字列リテラルは、1つを共有する\n        String created = new String(\"abc\");   // new は、いつも別の実体を作る\n        String compileTime = \"ab\" + \"c\";\n\n        String part = \"ab\";\n        String runTime = part + \"c\";   // 実行中につないだものも、別の実体\n\n        System.out.println(\"literal == literal    : \" + (literal1 == literal2));\n        System.out.println(\"literal == new String : \" + (literal1 == created));\n        System.out.println(\"literal == \\\"ab\\\"+\\\"c\\\"   : \" + (literal1 == compileTime));\n        System.out.println(\"literal == part+\\\"c\\\"   : \" + (literal1 == runTime));\n        System.out.println(\"--- equals はすべて true ---\");\n        System.out.println(literal1.equals(created));\n        System.out.println(literal1.equals(runTime));\n    }\n}\n"
         },
         {
           "caption": "compareTo の符号を見る",
@@ -691,7 +691,7 @@
         },
         {
           "caption": "長さを集計して最長を探す",
-          "code": "public class Main {\n    public static void main(String[] args) {\n        String[] words = {\"java\", \"silver\", \"go\"};\n\n        int total = 0;\n        String longest = words[0];\n\n        for (String w : words) {\n            System.out.println(w + \" \" + w.length());\n            total += w.length();\n            if (w.length() > longest.length()) {\n                longest = w;\n            }\n        }\n\n        System.out.println(\"合計 \" + total);\n        System.out.println(\"最長 \" + longest);\n    }\n}\n"
+          "code": "public class Main {\n    public static void main(String[] args) {\n        String[] words = {\"java\", \"silver\", \"go\"};\n\n        int total = 0;\n        String longest = words[0];   // はじめは、先頭を最長とみなす\n\n        for (String w : words) {\n            System.out.println(w + \" \" + w.length());\n            total += w.length();\n            // 同じ長さなら、先に見つけたほうを残す\n            if (w.length() > longest.length()) {\n                longest = w;\n            }\n        }\n\n        System.out.println(\"合計 \" + total);\n        System.out.println(\"最長 \" + longest);\n    }\n}\n"
         }
       ],
       "task": "単語を1つずつ加工しながら、合計と最長を求めます。\n\n1. `static String capitalize(String s)` を作る … 先頭だけ大文字にした文字列を返す（`java` → `Java`）\n2. ループの中で、`単語 長さ 先頭を大文字にした形` を1行出力し、長さを `total` に足し、`longest` より長ければ入れ替える\n\n長さが同じなら、**先に入力された方** を残します。「合計」と「最長」の出力はひな形にあります。\n\n入力は、1行目に個数 `k`（1以上）、2行目に `k` 個の単語です。`2` / `java stream` なら、出力はこうです。\n\n```\njava 4 Java\nstream 6 Stream\n合計 10\n最長 stream\n```",
@@ -814,12 +814,7 @@
         "ch14-o4"
       ],
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 長さ・1文字・一部を取り出す | `s.length()` / `s.charAt(0)` / `s.substring(1, 3)` |\n| 探す | `s.indexOf(\"a\")`（無ければ `-1`）/ `s.contains(\"a\")` |\n| 変えた文字列をもらう | `s.toLowerCase()` / `s.strip()` / `s.replace(\"a\", \"b\")` |\n| 分ける・つなぐ | `s.split(\",\")` / `String.join(\"-\", parts)` |\n| 同じ中身か | `a.equals(b)` |\n| 何度も足して組み立てる | `StringBuilder sb = new StringBuilder(); sb.append(\"a\");` |\n| 逆にする | `new StringBuilder(s).reverse().toString()` |\n\n### 間違えやすいところ\n\n- `String` は変わらない。`s.toLowerCase();` と書くだけでは何も起きないので、結果を変数で受け取る\n- `substring(1, 3)` の `3` は含まない（1番目と2番目だけ）\n- `StringBuilder` を `equals` で比べても中身の比較にならない。`toString()` してから比べる",
-      "samples": [
-        {
-          "caption": "復習用サンプル：先頭だけ大文字にする",
-          "code": "public class Main {\n    static String capitalize(String s) {\n        return s.substring(0, 1).toUpperCase() + s.substring(1);\n    }\n\n    public static void main(String[] args) {\n        System.out.println(capitalize(\"java\"));\n        System.out.println(capitalize(\"silver\"));\n        System.out.println(capitalize(\"a\"));        // 1文字でも動く\n        System.out.println(capitalize(\"Java\"));     // すでに大文字でもそのまま\n    }\n}\n"
-        }
-      ],
+      "samples": [],
       "task": "【基本】逆から読んでも同じ単語（**回文**）かどうかを調べます。大文字と小文字の違いは無視します。\n\n- 同じなら `palindrome`、違えば `not palindrome` と表示する\n\n入力は、英単語が1つです。`Level` なら `palindrome` です。",
       "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String text = new Scanner(System.in).next();\n        // TODO: 逆から読んでも同じかを調べて表示する\n    }\n}\n",
       "visibleCases": [

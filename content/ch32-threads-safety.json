@@ -33,7 +33,7 @@
       "samples": [
         {
           "caption": "AtomicIntegerで安全に数える",
-          "code": "import java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        AtomicInteger n = new AtomicInteger();\n        Thread a = new Thread(() -> {\n            for (int i = 0; i < 1000; i++) n.incrementAndGet();\n        });\n        Thread b = new Thread(() -> {\n            for (int i = 0; i < 1000; i++) n.incrementAndGet();\n        });\n        a.start();\n        b.start();\n        a.join();\n        b.join();\n        System.out.println(n.get());\n    }\n}\n"
+          "code": "import java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        AtomicInteger n = new AtomicInteger();\n        Thread a = new Thread(() -> {\n            // 読む・足す・書くを、割り込まれずに行う\n            for (int i = 0; i < 1000; i++) n.incrementAndGet();\n        });\n        Thread b = new Thread(() -> {\n            for (int i = 0; i < 1000; i++) n.incrementAndGet();\n        });\n        a.start();\n        b.start();\n        a.join();   // 終わるまで待ってから、結果を読む\n        b.join();\n        System.out.println(n.get());\n    }\n}\n"
         },
         {
           "caption": "2つの作業をLatchで待つ",

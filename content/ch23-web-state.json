@@ -71,7 +71,7 @@
       "samples": [
         {
           "caption": "forwardではrequest属性が残る",
-          "code": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/start\")\npublic class ForwardSample extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {\n        req.setAttribute(\"message\", \"同じリクエスト\");\n        req.getRequestDispatcher(\"/view\").forward(req, res);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(ForwardSample.class).register(View.class).serve();\n    }\n}\n\n@WebServlet(\"/view\")\nclass View extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        res.getWriter().println(req.getAttribute(\"message\"));\n    }\n}\n",
+          "code": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/start\")\npublic class ForwardSample extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {\n        req.setAttribute(\"message\", \"同じリクエスト\");   // このリクエストの間だけ残る\n        // 続きを /view に任せる\n        req.getRequestDispatcher(\"/view\").forward(req, res);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(ForwardSample.class).register(View.class).serve();\n    }\n}\n\n@WebServlet(\"/view\")\nclass View extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        res.getWriter().println(req.getAttribute(\"message\"));\n    }\n}\n",
           "stdin": "GET /start"
         }
       ],
@@ -185,7 +185,7 @@
       "samples": [
         {
           "caption": "利用者ごとに別のカウンタ",
-          "code": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/count\")\npublic class CountSample extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        HttpSession s = req.getSession();\n        Integer n = (Integer) s.getAttribute(\"count\");\n        n = n == null ? 1 : n + 1;\n        s.setAttribute(\"count\", n);\n        res.getWriter().println(n);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(CountSample.class).serve();\n    }\n}\n",
+          "code": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/count\")\npublic class CountSample extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        HttpSession s = req.getSession();   // 利用者ごとの入れ物。無ければ作る\n        Integer n = (Integer) s.getAttribute(\"count\");   // はじめては null\n        n = n == null ? 1 : n + 1;\n        s.setAttribute(\"count\", n);   // 入れ直さないと、次の回に残らない\n        res.getWriter().println(n);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(CountSample.class).serve();\n    }\n}\n",
           "stdin": "GET /count alice\nGET /count alice\nGET /count bob"
         }
       ],
@@ -290,7 +290,7 @@
       "samples": [
         {
           "caption": "Cookieを設定して次回読む",
-          "code": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/theme\")\npublic class CookieSample extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String value = req.getParameter(\"set\");\n        if (value != null) {\n            Cookie c = new Cookie(\"theme\", value);\n            c.setPath(\"/\");\n            res.addCookie(c);\n        }\n        String found = \"light\";\n        Cookie[] cs = req.getCookies();\n        if (cs != null) for (Cookie c : cs) if (c.getName().equals(\"theme\")) found = c.getValue();\n        res.getWriter().println(\"theme=\" + (value != null ? value : found));\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().register(CookieSample.class).showCookies().serve();\n    }\n}\n",
+          "code": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/theme\")\npublic class CookieSample extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String value = req.getParameter(\"set\");\n        if (value != null) {\n            Cookie c = new Cookie(\"theme\", value);\n            c.setPath(\"/\");\n            res.addCookie(c);   // ブラウザに「覚えておいて」と頼む\n        }\n        String found = \"light\";\n        Cookie[] cs = req.getCookies();   // 1つも届いていないと null\n        if (cs != null) for (Cookie c : cs) if (c.getName().equals(\"theme\")) found = c.getValue();\n        res.getWriter().println(\"theme=\" + (value != null ? value : found));\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().register(CookieSample.class).showCookies().serve();\n    }\n}\n",
           "stdin": "GET /theme?set=dark alice\nGET /theme alice"
         }
       ],

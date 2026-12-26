@@ -150,7 +150,7 @@
       "samples": [
         {
           "caption": "型switch",
-          "code": "public class Main {\n    static String describe(Object x) {\n        return switch (x) {\n            case null -> \"null\";\n            case Integer n when n > 0 -> \"positive\";\n            case Integer n -> \"integer\";\n            case String s -> \"text\";\n            default -> \"other\";\n        };\n    }\n\n    public static void main(String[] a) {\n        for (Object x : new Object[] {3, -1, \"abc\", 2.5, null}) {\n            System.out.println(x + \" -> \" + describe(x));\n        }\n    }\n}"
+          "code": "public class Main {\n    static String describe(Object x) {\n        return switch (x) {\n            case null -> \"null\";   // 書いておかないと、null で例外になる\n            case Integer n when n > 0 -> \"positive\";   // 型が合い、条件も満たすとき\n            case Integer n -> \"integer\";   // 残りの整数\n            case String s -> \"text\";\n            default -> \"other\";\n        };\n    }\n\n    public static void main(String[] a) {\n        for (Object x : new Object[] {3, -1, \"abc\", 2.5, null}) {\n            System.out.println(x + \" -> \" + describe(x));\n        }\n    }\n}"
         }
       ],
       "task": "`Command` は、`Add`（足す）と `Reset`（0に戻す）の2種類だけです。`switch` で分けて、結果を返す `apply` を書いてください。\n\n| 命令 | 返す値 |\n|---|---|\n| `Add(int value)` | `start` に `value` を足した値 |\n| `Reset()` | `0` |\n\n`sealed` なので、2つの `case` で全部です。**`default` は書きません**。\n\n入力は、初期値 `start`、続けて `add n` か `reset` です（数はマイナスも来ます）。`10 add -3` なら `7`、`10 reset` なら `0` です。",
@@ -396,7 +396,7 @@
       "samples": [
         {
           "caption": "注釈を読み取る",
-          "code": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.METHOD)\n@interface Label {\n    String value();\n}\n\nclass Job {\n    @Label(\"daily\")\n    void run() { }\n}\n\npublic class Main {\n    public static void main(String[] a) throws Exception {\n        Method m = Job.class.getDeclaredMethod(\"run\");\n        System.out.println(m.getAnnotation(Label.class).value());\n    }\n}\n"
+          "code": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\n\n@Retention(RetentionPolicy.RUNTIME)   // 実行中も読めるように残す\n@Target(ElementType.METHOD)\n@interface Label {\n    String value();\n}\n\nclass Job {\n    @Label(\"daily\")\n    void run() { }\n}\n\npublic class Main {\n    public static void main(String[] a) throws Exception {\n        Method m = Job.class.getDeclaredMethod(\"run\");   // 名前からメソッドを探す\n        System.out.println(m.getAnnotation(Label.class).value());\n    }\n}\n"
         }
       ],
       "task": "目印になるアノテーション `@Command` を作り、それが付いたメソッドを実行時に探します。\n\n1. `@interface Command` を書く。文字列 `value()` を1つ持ち、**メソッドにだけ付けられて**（`ElementType.METHOD`）、**実行時まで残る**（`RetentionPolicy.RUNTIME`）ようにする\n2. `methods`（メソッドの一覧）を回し、`@Command` が付いていれば `値->メソッド名` を出力する\n\n`Handler` には、付いているメソッドが2つと、付いていないメソッドが1つあります。入力はありません。出力はこうです。\n\n```\ncreate->add\nlist->show\n```",

@@ -146,7 +146,7 @@
       "samples": [
         {
           "caption": "同じ cry() が、実体によって変わる",
-          "code": "class Animal {\n    String name;\n\n    void cry() {\n        System.out.println(name + \"「…」\");\n    }\n}\n\nclass Dog extends Animal {\n    @Override\n    void cry() {\n        System.out.println(name + \"「ワン」\");\n    }\n}\n\nclass Cat extends Animal {\n    @Override\n    void cry() {\n        System.out.println(name + \"「ニャー」\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Dog d = new Dog();\n        d.name = \"ポチ\";\n        d.cry();\n\n        Cat c = new Cat();\n        c.name = \"タマ\";\n        c.cry();\n\n        Animal a = new Animal();\n        a.name = \"なぞの生き物\";\n        a.cry();\n    }\n}\n"
+          "code": "class Animal {\n    String name;\n\n    void cry() {\n        System.out.println(name + \"「…」\");\n    }\n}\n\nclass Dog extends Animal {\n    @Override   // 親の cry() を、自分用に書き直す\n    void cry() {\n        System.out.println(name + \"「ワン」\");\n    }\n}\n\nclass Cat extends Animal {\n    @Override\n    void cry() {\n        System.out.println(name + \"「ニャー」\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Dog d = new Dog();\n        d.name = \"ポチ\";\n        d.cry();\n\n        Cat c = new Cat();\n        c.name = \"タマ\";\n        c.cry();\n\n        Animal a = new Animal();\n        a.name = \"なぞの生き物\";\n        a.cry();\n    }\n}\n"
         },
         {
           "caption": "引数を変えると上書きにならない",
@@ -283,7 +283,7 @@
       "samples": [
         {
           "caption": "親→子の順で初期化される",
-          "code": "class Animal {\n    protected String name;\n\n    Animal(String name) {\n        System.out.println(\"Animal のコンストラクタ\");\n        this.name = name;\n    }\n}\n\nclass Dog extends Animal {\n    private String trick;\n\n    Dog(String name, String trick) {\n        super(name);\n        System.out.println(\"Dog のコンストラクタ\");\n        this.trick = trick;\n    }\n\n    void intro() {\n        System.out.println(\"私は\" + name + \"、得意技は\" + trick);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Dog d = new Dog(\"ポチ\", \"おすわり\");\n        d.intro();\n    }\n}\n"
+          "code": "class Animal {\n    protected String name;\n\n    Animal(String name) {\n        System.out.println(\"Animal のコンストラクタ\");\n        this.name = name;\n    }\n}\n\nclass Dog extends Animal {\n    private String trick;\n\n    Dog(String name, String trick) {\n        super(name);   // 先に、親のコンストラクタを動かす\n        System.out.println(\"Dog のコンストラクタ\");\n        this.trick = trick;   // 自分だけが持つ値は、自分で入れる\n    }\n\n    void intro() {\n        System.out.println(\"私は\" + name + \"、得意技は\" + trick);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Dog d = new Dog(\"ポチ\", \"おすわり\");\n        d.intro();\n    }\n}\n"
         },
         {
           "caption": "super. で親の実装に足す",
@@ -567,12 +567,7 @@
         "ch10-o4"
       ],
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 受け継ぐ | `class Dog extends Animal { … }` |\n| 親のメソッドを書き換える | `@Override` を付けて、同じ名前・同じ引数で書く |\n| 親のコンストラクタへ渡す | 子のコンストラクタの**1行目**に `super(name);` |\n| 親の処理も使う | `super.cry()` |\n| 子から見えるフィールド | `protected String name;` |\n| `println` で読める形にする | `@Override public String toString() { … }` |\n\n### 間違えやすいところ\n\n- 親に引数なしのコンストラクタが無いとき、`super(…)` を書かないとコンパイルエラーになる\n- `toString` と `equals` は `public` が要る（親より見える範囲を狭くできない）\n- 名前や引数を打ち間違えると、上書きではなく別のメソッドになる。`@Override` があれば、その場で気づける",
-      "samples": [
-        {
-          "caption": "復習用サンプル：上書きする前と、した後",
-          "code": "class Plain {\n    int x = 1;\n}\n\nclass Nice {\n    int x = 1;\n\n    @Override\n    public String toString() {\n        return \"Nice(x=\" + x + \")\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(new Plain());     // クラス名@ハッシュ値\n        System.out.println(new Nice());      // 読める形\n\n        // 文字列と + でつないでも toString() が呼ばれる\n        System.out.println(\"中身は \" + new Nice());\n    }\n}\n"
-        }
-      ],
+      "samples": [],
       "task": "【基本】親の `Vehicle` は、`run()` で `移動` を返します。これを継承した `Bicycle` で、`run()` を**上書き**して `自転車で移動` を返してください。\n\n表示するところは、ひな形にあります。",
       "starterCode": "class Vehicle {\n    String run() {\n        return \"移動\";\n    }\n}\n\nclass Bicycle extends Vehicle {\n    // TODO: run() を上書きして「自転車で移動」を返す\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(new Bicycle().run());\n    }\n}\n",
       "visibleCases": [

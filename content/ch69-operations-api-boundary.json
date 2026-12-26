@@ -31,7 +31,7 @@
       "samples": [
         {
           "caption": "stubで境界値を単体テスト",
-          "code": "interface Stock {\n    int get();\n}\n\nclass StubStock implements Stock {\n    public int get() {\n        return 0;\n    }\n}\n\nclass Service {\n    Stock s;\n\n    Service(Stock s) {\n        this.s = s;\n    }\n\n    boolean canBuy() {\n        return s.get() > 0;\n    }\n}\n\npublic class TestDesignSample {\n    public static void main(String[] a) {\n        System.out.println(new Service(new StubStock()).canBuy() ? \"FAIL\" : \"PASS\");\n    }\n}\n"
+          "code": "interface Stock {\n    int get();\n}\n\nclass StubStock implements Stock {   // テスト用の代役。いつも0を返す\n    public int get() {\n        return 0;\n    }\n}\n\nclass Service {\n    Stock s;\n\n    Service(Stock s) {   // 外から受け取るので、代役に差し替えられる\n        this.s = s;\n    }\n\n    boolean canBuy() {\n        return s.get() > 0;\n    }\n}\n\npublic class TestDesignSample {\n    public static void main(String[] a) {\n        System.out.println(new Service(new StubStock()).canBuy() ? \"FAIL\" : \"PASS\");\n    }\n}\n"
         }
       ],
       "task": "ログに、見せてはいけない値を出さないようにします。\n\n1. `maskEmail` … メールアドレスを、`先頭の1文字` + `***` + `@から後ろ` にして返す。`@` が無いか、先頭にあれば `***` を返す\n2. `main` … ログの `token` を、いつも `[REDACTED]`（「消しました」の意味）にする\n\n入力は、メールアドレスとトークンです（メールアドレスの形になっていない語も来ます）。`yamada@example.com secret-token` なら、出力はこうです。\n\n```\nINFO login email=y***@example.com token=[REDACTED]\n```",

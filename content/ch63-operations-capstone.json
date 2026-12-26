@@ -36,7 +36,7 @@
       "samples": [
         {
           "caption": "条件を満たすもののうち最大を選ぶ",
-          "code": "import java.time.*;\n\npublic class DeploySample {\n    public static void main(String[] args) {\n        Instant target = Instant.parse(\"2026-08-12T09:14:07Z\");\n        String[] times = {\"2026-08-12T09:30:00Z\", \"2026-08-12T09:12:58Z\", \"2026-08-10T14:40:00Z\"};\n\n        Instant best = null;\n        for (String text : times) {\n            Instant at = Instant.parse(text);\n            if (!at.isAfter(target) && (best == null || at.isAfter(best))) {\n                best = at;\n            }\n        }\n        System.out.println(best);\n        System.out.println(Duration.between(best, target).toSeconds());\n    }\n}\n"
+          "code": "import java.time.*;\n\npublic class DeploySample {\n    public static void main(String[] args) {\n        Instant target = Instant.parse(\"2026-08-12T09:14:07Z\");\n        String[] times = {\"2026-08-12T09:30:00Z\", \"2026-08-12T09:12:58Z\", \"2026-08-10T14:40:00Z\"};\n\n        Instant best = null;\n        for (String text : times) {\n            Instant at = Instant.parse(text);\n            // 障害より前で、いちばん新しいもの\n            if (!at.isAfter(target) && (best == null || at.isAfter(best))) {\n                best = at;\n            }\n        }\n        System.out.println(best);\n        System.out.println(Duration.between(best, target).toSeconds());\n    }\n}\n"
         }
       ],
       "kind": "practice",
@@ -413,7 +413,7 @@
       "samples": [
         {
           "caption": "例外を投げる確認も「落ちている」として扱う",
-          "code": "public class ReadinessSample {\n    public static void main(String[] args) {\n        System.out.println(state(\"up\"));\n        System.out.println(state(\"error\"));\n    }\n\n    static String state(String raw) {\n        try {\n            if (raw.equals(\"error\")) {\n                throw new IllegalStateException(\"connection refused\");\n            }\n            return raw.equals(\"up\") ? \"up\" : \"down\";\n        } catch (RuntimeException e) {\n            return \"down\";\n        }\n    }\n}\n"
+          "code": "public class ReadinessSample {\n    public static void main(String[] args) {\n        System.out.println(state(\"up\"));\n        System.out.println(state(\"error\"));\n    }\n\n    static String state(String raw) {\n        try {\n            if (raw.equals(\"error\")) {\n                throw new IllegalStateException(\"connection refused\");\n            }\n            return raw.equals(\"up\") ? \"up\" : \"down\";\n        } catch (RuntimeException e) {   // 確かめられないなら、動いているとは言えない\n            return \"down\";\n        }\n    }\n}\n"
         }
       ],
       "kind": "practice",

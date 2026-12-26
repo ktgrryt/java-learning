@@ -75,7 +75,7 @@
       "samples": [
         {
           "caption": "はじめてのサーブレット",
-          "code": "import jakarta.servlet.ServletException;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.HttpServlet;\nimport jakarta.servlet.http.HttpServletRequest;\nimport jakarta.servlet.http.HttpServletResponse;\n\nimport java.io.IOException;\n\n@WebServlet(\"/hello\")\npublic class HelloServlet extends HttpServlet {\n\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse res)\n            throws ServletException, IOException {\n        res.getWriter().println(\"Hello, Java!\");\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(HelloServlet.class).serve();\n    }\n}\n",
+          "code": "import jakarta.servlet.ServletException;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.HttpServlet;\nimport jakarta.servlet.http.HttpServletRequest;\nimport jakarta.servlet.http.HttpServletResponse;\n\nimport java.io.IOException;\n\n@WebServlet(\"/hello\")   // このURLを受け持つ\npublic class HelloServlet extends HttpServlet {\n\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse res)\n            throws ServletException, IOException {\n        res.getWriter().println(\"Hello, Java!\");   // 応答の本文に書く\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(HelloServlet.class).serve();\n    }\n}\n",
           "stdin": "GET /hello"
         },
         {
@@ -297,7 +297,7 @@
       "samples": [
         {
           "caption": "メソッドごとに応答を変える",
-          "code": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/items\")\npublic class MethodSample extends HttpServlet {\n    protected void doGet(HttpServletRequest q, HttpServletResponse s) throws IOException {\n        s.getWriter().println(\"一覧\");\n    }\n\n    protected void doPost(HttpServletRequest q, HttpServletResponse s) throws IOException {\n        s.setStatus(201);\n        s.getWriter().println(\"作成\");\n    }\n\n    protected void doDelete(HttpServletRequest q, HttpServletResponse s) {\n        s.setStatus(204);\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().register(MethodSample.class).serve();\n    }\n}\n",
+          "code": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/items\")\npublic class MethodSample extends HttpServlet {\n    protected void doGet(HttpServletRequest q, HttpServletResponse s) throws IOException {\n        s.getWriter().println(\"一覧\");\n    }\n\n    protected void doPost(HttpServletRequest q, HttpServletResponse s) throws IOException {\n        s.setStatus(201);   // 作った\n        s.getWriter().println(\"作成\");\n    }\n\n    protected void doDelete(HttpServletRequest q, HttpServletResponse s) {\n        s.setStatus(204);   // 成功。返す本文は無い\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().register(MethodSample.class).serve();\n    }\n}\n",
           "stdin": "GET /items\nPOST /items\nDELETE /items\nPUT /items"
         }
       ],
@@ -408,7 +408,7 @@
       "samples": [
         {
           "caption": "initとdestroyは1回",
-          "code": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/life\")\npublic class LifeSample extends HttpServlet {\n    public void init() {\n        System.out.println(\"init\");\n    }\n\n    protected void doGet(HttpServletRequest q, HttpServletResponse s) throws IOException {\n        s.getWriter().println(\"request\");\n    }\n\n    public void destroy() {\n        System.out.println(\"destroy\");\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().register(LifeSample.class).serve();\n    }\n}\n",
+          "code": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/life\")\npublic class LifeSample extends HttpServlet {\n    public void init() {   // 最初に1回だけ\n        System.out.println(\"init\");\n    }\n\n    protected void doGet(HttpServletRequest q, HttpServletResponse s) throws IOException {\n        s.getWriter().println(\"request\");\n    }\n\n    public void destroy() {   // 終わるときに1回だけ\n        System.out.println(\"destroy\");\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().register(LifeSample.class).serve();\n    }\n}\n",
           "stdin": "GET /life\nGET /life"
         }
       ],
@@ -627,13 +627,7 @@
         "ch22-o3"
       ],
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| GET・POSTを受け取る | `protected void doGet(…)`、`protected void doPost(…)` |\n| パラメータを読む | `String name = req.getParameter(\"name\");` |\n| 無いか、空かを調べる | `name == null \\|\\| name.isBlank()` |\n| エラーを返して終わる | `res.sendError(400, \"nameは必須です\"); return;` |\n| 状態コードを変える | `res.setStatus(201);` |\n| HTMLとして返す | `res.setContentType(\"text/html; charset=UTF-8\");` |\n| 本文を出力する | `res.getWriter().println(…);` |\n| 危ない文字を置き換える | `s.replace(\"&\", \"&amp;\").replace(\"<\", \"&lt;\")` |\n\n### 間違えやすいところ\n\n- `sendError` のあとも、メソッドは続きます。`return` を忘れると、エラーのあとの処理まで動きます。\n- `null` を先に調べます。`name.isBlank()` を先に書くと、パラメータが無いときに `NullPointerException` になります。\n- 置き換えは `&` が**最初**です。あとにすると、`&lt;` の `&` まで置き換わります。\n- `setStatus` と `setContentType` は、本文を出力する**前**に呼びます。",
-      "samples": [
-        {
-          "caption": "復習用サンプル：Content-Typeと独自ヘッダ",
-          "code": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/api\")\npublic class ResponseSample extends HttpServlet {\n    protected void doGet(HttpServletRequest q, HttpServletResponse s) throws IOException {\n        s.setContentType(\"application/json; charset=UTF-8\");\n        s.setHeader(\"X-Request-Id\", \"req-1\");\n        s.getWriter().println(\"{\\\"status\\\":\\\"ok\\\"}\");\n    }\n\n    public static void main(String[] a) {\n        MiniWeb.app().register(ResponseSample.class).showHeaders().serve();\n    }\n}\n",
-          "stdin": "GET /api"
-        }
-      ],
+      "samples": [],
       "task": "【基本】`GET /greet?name=…` に答えるサーブレットを書きます。\n\n- `name` が無いか、空なら `400`。メッセージは `nameは必須です`\n- あれば `Hello, 名前!` と出力する\n\n入力は、リクエストの1行です。`GET /greet?name=Java` なら、出力はこうです。\n\n```\n200 OK\nHello, Java!\n```",
       "starterCode": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/greet\")\npublic class Main extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        // TODO name を調べて、エラーか挨拶を返す\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).serve();\n    }\n}\n",
       "visibleCases": [

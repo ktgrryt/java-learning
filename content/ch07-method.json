@@ -36,7 +36,7 @@
       "samples": [
         {
           "caption": "メソッドを2つ作って呼んでみる",
-          "code": "public class Main {\n    static int max2(int x, int y) {\n        if (x > y) {\n            return x;\n        }\n        return y;\n    }\n\n    static int sum2(int x, int y) {\n        return x + y;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(max2(3, 8));\n        System.out.println(sum2(3, 8));\n\n        // 戻ってきた値をそのまま別のメソッドに渡せる\n        System.out.println(max2(sum2(1, 2), 4));\n    }\n}\n"
+          "code": "public class Main {\n    static int max2(int x, int y) {   // int を2つ受け取り、int を返す\n        if (x > y) {\n            return x;   // ここで終わる。下の return y; へは進まない\n        }\n        return y;\n    }\n\n    static int sum2(int x, int y) {\n        return x + y;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(max2(3, 8));\n        System.out.println(sum2(3, 8));\n\n        // 戻ってきた値をそのまま別のメソッドに渡せる\n        System.out.println(max2(sum2(1, 2), 4));\n    }\n}\n"
         },
         {
           "caption": "return はそこで終わる",
@@ -324,7 +324,7 @@
       "samples": [
         {
           "caption": "3つの add を呼び分ける",
-          "code": "public class Main {\n    static int add(int a, int b) {\n        System.out.println(\"  [引数が int 2つ]\");\n        return a + b;\n    }\n\n    static int add(int a, int b, int c) {\n        System.out.println(\"  [引数が int 3つ]\");\n        return a + b + c;\n    }\n\n    static double add(double a, double b) {\n        System.out.println(\"  [引数が double 2つ]\");\n        return a + b;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(add(1, 2));\n        System.out.println(add(1, 2, 3));\n        System.out.println(add(1.5, 2.5));\n\n        // double を受け取るほうへ int を渡すこともできる（int → double の拡張変換）\n        System.out.println(add(1, 2.5));\n    }\n}\n"
+          "code": "public class Main {\n    static int add(int a, int b) {\n        System.out.println(\"  [引数が int 2つ]\");\n        return a + b;\n    }\n\n    static int add(int a, int b, int c) {   // 名前は同じでも、引数の数が違う\n        System.out.println(\"  [引数が int 3つ]\");\n        return a + b + c;\n    }\n\n    static double add(double a, double b) {   // こちらは、引数の型が違う\n        System.out.println(\"  [引数が double 2つ]\");\n        return a + b;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(add(1, 2));\n        System.out.println(add(1, 2, 3));\n        System.out.println(add(1.5, 2.5));\n\n        // double を受け取るほうへ int を渡すこともできる（int → double の拡張変換）\n        System.out.println(add(1, 2.5));\n    }\n}\n"
         },
         {
           "caption": "char を渡すとどちらが呼ばれるか",
@@ -467,7 +467,7 @@
       "samples": [
         {
           "caption": "int と 配列で挙動を見比べる",
-          "code": "public class Main {\n    static void addTen(int value) {\n        value += 10;\n        System.out.println(\"  [int の addTen] 中では \" + value);\n    }\n\n    static void addTen(int[] a) {\n        a[0] += 10;\n        System.out.println(\"  [配列の addTen] 中では \" + a[0]);\n    }\n\n    static void replace(int[] a) {\n        a = new int[]{999};\n        System.out.println(\"  [置き換え] 中では \" + a[0]);\n    }\n\n    public static void main(String[] args) {\n        int x = 5;\n        addTen(x);\n        System.out.println(\"x は \" + x);\n\n        int[] arr = {5};\n        addTen(arr);\n        System.out.println(\"arr[0] は \" + arr[0]);\n\n        int[] arr2 = {5};\n        replace(arr2);\n        System.out.println(\"arr2[0] は \" + arr2[0]);\n    }\n}\n"
+          "code": "public class Main {\n    static void addTen(int value) {\n        value += 10;   // 渡されたのは値のコピー。呼んだ側の x は変わらない\n        System.out.println(\"  [int の addTen] 中では \" + value);\n    }\n\n    static void addTen(int[] a) {\n        a[0] += 10;   // 同じ配列の中身を書き換える。呼んだ側にも見える\n        System.out.println(\"  [配列の addTen] 中では \" + a[0]);\n    }\n\n    static void replace(int[] a) {\n        // 自分の変数を別の配列に向けただけ。呼んだ側は変わらない\n        a = new int[]{999};\n        System.out.println(\"  [置き換え] 中では \" + a[0]);\n    }\n\n    public static void main(String[] args) {\n        int x = 5;\n        addTen(x);\n        System.out.println(\"x は \" + x);\n\n        int[] arr = {5};\n        addTen(arr);\n        System.out.println(\"arr[0] は \" + arr[0]);\n\n        int[] arr2 = {5};\n        replace(arr2);\n        System.out.println(\"arr2[0] は \" + arr2[0]);\n    }\n}\n"
         },
         {
           "caption": "同じ配列を2つの変数で指す",
@@ -616,7 +616,7 @@
       "samples": [
         {
           "caption": "個数を変えて呼んでみる",
-          "code": "public class Main {\n    static int sum(int... nums) {\n        System.out.println(\"  受け取った個数: \" + nums.length);\n        int total = 0;\n        for (int n : nums) {\n            total += n;\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(sum(1, 2, 3));\n        System.out.println(sum(10));\n        System.out.println(sum());\n\n        int[] a = {5, 5, 5};\n        System.out.println(sum(a));      // 配列をそのまま渡せる\n    }\n}\n"
+          "code": "public class Main {\n    static int sum(int... nums) {\n        // nums は配列として使える\n        System.out.println(\"  受け取った個数: \" + nums.length);\n        int total = 0;\n        for (int n : nums) {\n            total += n;\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(sum(1, 2, 3));\n        System.out.println(sum(10));\n        System.out.println(sum());   // 0個でもよい\n\n        int[] a = {5, 5, 5};\n        System.out.println(sum(a));      // 配列をそのまま渡せる\n    }\n}\n"
         },
         {
           "caption": "固定引数と可変長引数、どちらが選ばれるか",
@@ -763,12 +763,7 @@
         "ch07-o5"
       ],
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 値を返すメソッドを作る | `static int add(int a, int b) { return a + b; }` |\n| 値を返さないメソッドを作る | `static void hello(String name) { … }` |\n| 呼んで、結果を受け取る | `int r = add(3, 4);` |\n| 途中で終わる | `return 値;`（`void` なら `return;`） |\n| 同じ名前で、引数の違うものを足す | `static int add(int a, int b, int c) { … }` |\n| 個数を決めずに受け取る | `static int sum(int... values) { … }`（中では配列） |\n\n### 間違えやすいところ\n\n- 戻り値の型を書いたら、**どの道を通っても** `return` が要る。`if` の中だけに書くとコンパイルエラーになる\n- `return` した時点でメソッドは終わる。くり返しの中で「見つかったら `return`」と書ける\n- メソッドの中で引数の変数を書き換えても、呼び出し元の変数は変わらない（配列の**中身**は変わる）",
-      "samples": [
-        {
-          "caption": "復習用サンプル：個数を変えて呼んでみる",
-          "code": "public class Main {\n    static int sum(int... nums) {\n        System.out.println(\"  受け取った個数: \" + nums.length);\n        int total = 0;\n        for (int n : nums) {\n            total += n;\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(sum(1, 2, 3));\n        System.out.println(sum(10));\n        System.out.println(sum());\n\n        int[] a = {5, 5, 5};\n        System.out.println(sum(a));      // 配列をそのまま渡せる\n    }\n}\n"
-        }
-      ],
+      "samples": [],
       "task": "【基本】値を、決めた範囲に**収めて返す**メソッドを作ります。\n\n- `static int clamp(int value, int min, int max)`\n  - `value` が `min` より小さければ `min` を返す\n  - `value` が `max` より大きければ `max` を返す\n  - 範囲の中なら `value` をそのまま返す\n\n呼び出すところは、ひな形にあります。入力は1行に整数が3つ、`value` `min` `max` の順です（`min` は `max` 以下）。\n`15 0 10` なら `10`、`5 0 10` なら `5` と表示されます。",
       "starterCode": "import java.util.*;\n\npublic class Main {\n    static int clamp(int value, int min, int max) {\n        // TODO: value を min 以上 max 以下に収めて返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(clamp(sc.nextInt(), sc.nextInt(), sc.nextInt()));\n    }\n}\n",
       "visibleCases": [

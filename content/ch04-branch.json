@@ -153,7 +153,7 @@
       "samples": [
         {
           "caption": "気温で服装を決める（入力は 22）",
-          "code": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int temp = sc.nextInt();\n\n        if (temp >= 28) {\n            System.out.println(\"半袖\");\n        } else if (temp >= 18) {\n            System.out.println(\"長袖\");\n        } else if (temp >= 10) {\n            System.out.println(\"上着\");\n        } else {\n            System.out.println(\"コート\");\n        }\n    }\n}\n",
+          "code": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int temp = sc.nextInt();\n\n        if (temp >= 28) {   // 上から順に調べる\n            System.out.println(\"半袖\");\n        } else if (temp >= 18) {   // ここへ来るのは、28 未満のときだけ\n            System.out.println(\"長袖\");\n        } else if (temp >= 10) {\n            System.out.println(\"上着\");\n        } else {   // どれにも当てはまらなかったとき\n            System.out.println(\"コート\");\n        }\n    }\n}\n",
           "stdin": "22"
         }
       ],
@@ -576,7 +576,7 @@
         },
         {
           "caption": "同じものを古い書き方で（`break` を消すと下へ流れます）",
-          "code": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n\n        switch (n) {\n            case 1:\n                System.out.println(\"一\");\n                break;\n            case 2:\n                System.out.println(\"二\");\n                break;\n            case 3:\n                System.out.println(\"三\");\n                break;\n            default:\n                System.out.println(\"わかりません\");\n        }\n    }\n}\n",
+          "code": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n\n        switch (n) {\n            case 1:\n                System.out.println(\"一\");\n                break;   // ここで switch を出る\n            case 2:\n                System.out.println(\"二\");\n                break;\n            case 3:\n                System.out.println(\"三\");\n                break;\n            default:   // どの case にも合わないとき\n                System.out.println(\"わかりません\");\n        }\n    }\n}\n",
           "stdin": "2"
         }
       ],
@@ -923,12 +923,7 @@
         "ch04-o2"
       ],
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 条件に合うときだけ | `if (n > 0) { … }` |\n| どちらか一方 | `if (…) { … } else { … }` |\n| 3つ以上に分ける | `if (…) { … } else if (…) { … } else { … }` |\n| かつ・または・ではない | `a && b` / `a \\|\\| b` / `!a` |\n| 範囲に入っているか | `n >= 10 && n < 20` |\n| 文字列が同じか | `s.equals(\"ok\")` |\n| 1つの値で分ける | `switch (n) { case 1 -> …; default -> …; }` |\n| 条件で値を選ぶ | `条件 ? 真のときの値 : 偽のときの値` |\n\n### 間違えやすいところ\n\n- 「以上・以下」は `>=` `<=`。ちょうどの値がどちらへ入るかを、入力例で確かめる\n- `else if` は上から順に見て、最初に当たった1つだけを実行する。きびしい条件を先に書く\n- `&&` と `||` を混ぜるときは、先に決まるまとまりを `( )` で囲むと読み違えない",
-      "samples": [
-        {
-          "caption": "復習用サンプル：短絡評価で右側が評価されないことを確かめる",
-          "code": "public class Main {\n    public static void main(String[] args) {\n        boolean no = false;\n        boolean yes = true;\n        int count = 0;\n\n        // && は左が false なら右を評価しない（count は増えない）\n        boolean a = no && (++count > 0);\n        System.out.println(\"false && ... の結果 \" + a + \" / 右側を評価した回数 \" + count);\n\n        // & は左に関係なく右も評価する（count が増える）\n        boolean b = no & (++count > 0);\n        System.out.println(\"false & ... の結果 \" + b + \" / 右側を評価した回数 \" + count);\n\n        // || は左が true なら右を評価しない（count は増えない）\n        boolean c = yes || (++count > 0);\n        System.out.println(\"true || ... の結果 \" + c + \" / 右側を評価した回数 \" + count);\n    }\n}"
-        }
-      ],
+      "samples": [],
       "task": "【基本】点数で、3つのランクに分けます。\n\n- `80` 以上 … `A`\n- `60` 以上 `80` 未満 … `B`\n- `60` 未満 … `C`\n\n入力は、`0` 以上 `100` 以下の整数が1つです。`80` なら `A` と表示します。",
       "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int score = new Scanner(System.in).nextInt();\n        // TODO: score で A / B / C に分けて表示する\n    }\n}\n",
       "visibleCases": [

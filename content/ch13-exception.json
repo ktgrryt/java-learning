@@ -36,11 +36,11 @@
       "samples": [
         {
           "caption": "catch で受け止める／小数の割り算は例外にならない",
-          "code": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"--- catch で受け止める ---\");\n        try {\n            System.out.println(\"前\");\n            System.out.println(10 / 0);\n            System.out.println(\"後\");        // 実行されない\n        } catch (ArithmeticException e) {\n            System.out.println(\"catch: \" + e.getMessage());\n        }\n\n        System.out.println(\"--- 小数なら例外にならない ---\");\n        System.out.println(1.0 / 0);\n        System.out.println(0.0 / 0.0);\n\n        System.out.println(\"最後まで到達しました\");\n    }\n}\n"
+          "code": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"--- catch で受け止める ---\");\n        try {\n            System.out.println(\"前\");\n            System.out.println(10 / 0);   // ここで例外。残りを飛ばして catch へ\n            System.out.println(\"後\");        // 実行されない\n        } catch (ArithmeticException e) {\n            System.out.println(\"catch: \" + e.getMessage());\n        }\n\n        System.out.println(\"--- 小数なら例外にならない ---\");\n        System.out.println(1.0 / 0);   // Infinity（無限大）になる\n        System.out.println(0.0 / 0.0);   // NaN（数ではない）になる\n\n        System.out.println(\"最後まで到達しました\");\n    }\n}\n"
         },
         {
           "caption": "いろいろな例外を受け止める",
-          "code": "public class Main {\n    public static void main(String[] args) {\n        int[] arr = {1, 2, 3};\n\n        try {\n            System.out.println(arr[5]);\n        } catch (ArrayIndexOutOfBoundsException e) {\n            System.out.println(\"範囲外: \" + e.getMessage());\n        }\n\n        try {\n            String s = null;\n            System.out.println(s.length());\n        } catch (NullPointerException e) {\n            System.out.println(\"null だった\");\n        }\n\n        try {\n            System.out.println(Integer.parseInt(\"abc\"));\n        } catch (NumberFormatException e) {\n            System.out.println(\"数にできない: \" + e.getMessage());\n        }\n    }\n}\n"
+          "code": "public class Main {\n    public static void main(String[] args) {\n        int[] arr = {1, 2, 3};\n\n        try {\n            System.out.println(arr[5]);   // 番号は 0〜2 しか無い\n        } catch (ArrayIndexOutOfBoundsException e) {\n            System.out.println(\"範囲外: \" + e.getMessage());\n        }\n\n        try {\n            String s = null;\n            System.out.println(s.length());\n        } catch (NullPointerException e) {\n            System.out.println(\"null だった\");\n        }\n\n        try {\n            System.out.println(Integer.parseInt(\"abc\"));\n        } catch (NumberFormatException e) {\n            System.out.println(\"数にできない: \" + e.getMessage());\n        }\n    }\n}\n"
         }
       ],
       "task": "整数が2つ、`a` `b` の順で入力されます。\n\n`a / b` の結果を1行出力してください。ただし `b` が `0` のときは\n`ArithmeticException` を **try-catch で受け止めて** `0では割れません` と出力します。\n\n`6 3` なら `2`、`5 0` なら `0では割れません` です。\n\n- `if (b == 0)` で先に調べるのではなく、**`try-catch` を使って** 書いてください（どちらでも同じ結果になりますが、このレッスンは例外を受け止める練習です）\n- マイナスの数も入力されます",
@@ -328,7 +328,7 @@
       "samples": [
         {
           "caption": "return しても finally が先に走る",
-          "code": "public class Main {\n    static String check(int n) {\n        try {\n            if (n < 0) {\n                throw new IllegalArgumentException(\"マイナス\");\n            }\n            return \"正常\";\n        } catch (IllegalArgumentException e) {\n            return \"異常\";\n        } finally {\n            System.out.println(\"finally\");\n        }\n    }\n\n    public static void main(String[] args) {\n        System.out.println(check(5));\n        System.out.println(\"---\");\n        System.out.println(check(-1));\n    }\n}\n"
+          "code": "public class Main {\n    static String check(int n) {\n        try {\n            if (n < 0) {\n                throw new IllegalArgumentException(\"マイナス\");\n            }\n            return \"正常\";   // 戻る前に finally が動く\n        } catch (IllegalArgumentException e) {\n            return \"異常\";\n        } finally {   // 正常でも異常でも、必ずここを通る\n            System.out.println(\"finally\");\n        }\n    }\n\n    public static void main(String[] args) {\n        System.out.println(check(5));\n        System.out.println(\"---\");\n        System.out.println(check(-1));\n    }\n}\n"
         },
         {
           "caption": "3つのブロックの通り方を見る",
@@ -472,7 +472,7 @@
       "samples": [
         {
           "caption": "検査例外を投げて受け止める",
-          "code": "class TooSmallException extends Exception {\n    TooSmallException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n    static int check(int n) throws TooSmallException {\n        if (n < 10) {\n            throw new TooSmallException(\"小さすぎます: \" + n);\n        }\n        return n;\n    }\n\n    public static void main(String[] args) {\n        int[] values = {15, 10, 9, 0};\n\n        for (int v : values) {\n            try {\n                System.out.println(\"OK \" + check(v));\n            } catch (TooSmallException e) {\n                System.out.println(\"NG \" + e.getMessage());\n            }\n        }\n    }\n}\n"
+          "code": "class TooSmallException extends Exception {   // Exception の子なので検査例外\n    TooSmallException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n    // 投げるかもしれない、と宣言する\n    static int check(int n) throws TooSmallException {\n        if (n < 10) {\n            throw new TooSmallException(\"小さすぎます: \" + n);\n        }\n        return n;\n    }\n\n    public static void main(String[] args) {\n        int[] values = {15, 10, 9, 0};\n\n        for (int v : values) {\n            try {\n                System.out.println(\"OK \" + check(v));\n            // 呼ぶ側は、受け止めないとコンパイルできない\n            } catch (TooSmallException e) {\n                System.out.println(\"NG \" + e.getMessage());\n            }\n        }\n    }\n}\n"
         },
         {
           "caption": "検査例外と非検査例外のちがい",
@@ -609,7 +609,7 @@
       "samples": [
         {
           "caption": "閉じる順番と、例外が起きたときの順番",
-          "code": "class Resource implements AutoCloseable {\n    private final String label;\n\n    Resource(String label) {\n        this.label = label;\n        System.out.println(\"open \" + label);\n    }\n\n    void use(int n) {\n        if (n == 0) {\n            throw new IllegalStateException(\"使えません\");\n        }\n        System.out.println(\"処理 \" + n);\n    }\n\n    @Override\n    public void close() {\n        System.out.println(\"close \" + label);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"=== 正常なとき ===\");\n        try (Resource a = new Resource(\"A\");\n             Resource b = new Resource(\"B\")) {\n            a.use(1);\n            b.use(1);\n        }\n\n        System.out.println(\"=== 例外が起きたとき ===\");\n        try (Resource a = new Resource(\"A\");\n             Resource b = new Resource(\"B\")) {\n            a.use(0);\n            b.use(1);                 // 実行されない\n        } catch (IllegalStateException e) {\n            System.out.println(\"エラー\");\n        }\n    }\n}\n"
+          "code": "class Resource implements AutoCloseable {   // try ( … ) に書けるようにする\n    private final String label;\n\n    Resource(String label) {\n        this.label = label;\n        System.out.println(\"open \" + label);\n    }\n\n    void use(int n) {\n        if (n == 0) {\n            throw new IllegalStateException(\"使えません\");\n        }\n        System.out.println(\"処理 \" + n);\n    }\n\n    @Override\n    public void close() {   // 自動で呼ばれる\n        System.out.println(\"close \" + label);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"=== 正常なとき ===\");\n        try (Resource a = new Resource(\"A\");\n             Resource b = new Resource(\"B\")) {   // あとから開いた B が、先に閉じる\n            a.use(1);\n            b.use(1);\n        }\n\n        System.out.println(\"=== 例外が起きたとき ===\");\n        try (Resource a = new Resource(\"A\");\n             Resource b = new Resource(\"B\")) {\n            a.use(0);\n            b.use(1);                 // 実行されない\n        } catch (IllegalStateException e) {\n            System.out.println(\"エラー\");\n        }\n    }\n}\n"
         },
         {
           "caption": "finally で書くのと比べる",
@@ -763,12 +763,7 @@
         "ch13-o5"
       ],
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 起きた例外を受け止める | `try { … } catch (NumberFormatException e) { … }` |\n| 例外ごとに分ける | `catch` を続けて書く。せまい例外を先に |\n| 必ず最後にする | `finally { … }` |\n| 自分で例外を起こす | `throw new IllegalArgumentException(\"理由\");` |\n| 自分の例外を作る | `class StockException extends Exception { … super(message); }` |\n| 呼び出し元に任せる | `static void check(int n) throws StockException { … }` |\n| 使い終わったら閉じる | `try (Resource r = new Resource()) { … }` |\n\n### 間違えやすいところ\n\n- `try` の中で例外が起きると、残りの行は飛ばして `catch` へ行く\n- `throw` は「投げる」命令、`throws` は「投げるかもしれない」という宣言\n- `catch` の中を空にしない。何が起きたかが、どこにも残らなくなる",
-      "samples": [
-        {
-          "caption": "復習用サンプル：閉じる順番と、例外が起きたときの順番",
-          "code": "class Resource implements AutoCloseable {\n    private final String label;\n\n    Resource(String label) {\n        this.label = label;\n        System.out.println(\"open \" + label);\n    }\n\n    void use(int n) {\n        if (n == 0) {\n            throw new IllegalStateException(\"使えません\");\n        }\n        System.out.println(\"処理 \" + n);\n    }\n\n    @Override\n    public void close() {\n        System.out.println(\"close \" + label);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"=== 正常なとき ===\");\n        try (Resource a = new Resource(\"A\");\n             Resource b = new Resource(\"B\")) {\n            a.use(1);\n            b.use(1);\n        }\n\n        System.out.println(\"=== 例外が起きたとき ===\");\n        try (Resource a = new Resource(\"A\");\n             Resource b = new Resource(\"B\")) {\n            a.use(0);\n            b.use(1);                 // 実行されない\n        } catch (IllegalStateException e) {\n            System.out.println(\"エラー\");\n        }\n    }\n}\n"
-        }
-      ],
+      "samples": [],
       "task": "【基本】文字列を整数に変えて、2倍を表示します。変えられない文字列だったときは、`NumberFormatException` を受け止めて `invalid` と表示してください。\n\n入力は1行です。`21` なら `42`、`abc` なら `invalid` です。",
       "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String text = sc.hasNextLine() ? sc.nextLine() : \"\";\n        // TODO: 整数に変えて2倍を表示する。変えられなければ invalid を表示する\n    }\n}\n",
       "visibleCases": [

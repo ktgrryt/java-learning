@@ -36,7 +36,7 @@
       "samples": [
         {
           "caption": "実装を外から選んで注入",
-          "code": "import jakarta.inject.Inject;\n\ninterface Greeting {\n    String text();\n}\n\nclass Japanese implements Greeting {\n    public String text() {\n        return \"こんにちは\";\n    }\n}\n\nclass Greeter {\n    private final Greeting greeting;\n\n    @Inject\n    Greeter(Greeting greeting) {\n        this.greeting = greeting;\n    }\n\n    String run() {\n        return greeting.text();\n    }\n}\n\npublic class DiSample {\n    public static void main(String[] a) {\n        MiniDi di = MiniDi.container().bind(Greeting.class, Japanese.class);\n        System.out.println(di.get(Greeter.class).run());\n    }\n}\n"
+          "code": "import jakarta.inject.Inject;\n\ninterface Greeting {\n    String text();\n}\n\nclass Japanese implements Greeting {\n    public String text() {\n        return \"こんにちは\";\n    }\n}\n\nclass Greeter {\n    private final Greeting greeting;\n\n    @Inject   // 使う部品を、ここに渡してもらう\n    Greeter(Greeting greeting) {\n        this.greeting = greeting;\n    }\n\n    String run() {\n        return greeting.text();\n    }\n}\n\npublic class DiSample {\n    public static void main(String[] a) {\n        // Greeting と言われたら Japanese を渡す\n        MiniDi di = MiniDi.container().bind(Greeting.class, Japanese.class);\n        System.out.println(di.get(Greeter.class).run());\n    }\n}\n"
         }
       ],
       "task": "商品の値段を調べる `PriceService` に、`PriceRepository` を **外から渡して** もらいます。\n\n1. `PriceService` のコンストラクタに `@Inject` を付ける\n2. `main` で、`PriceRepository` には `InMemoryPriceRepository` を渡す、とMiniDiに決める\n\n`PriceService` の中では、`new InMemoryPriceRepository()` と書きません。\n\n入力は、商品名の1行です。`book` なら `price=1200`、無い商品なら `not found` と出力されます。",
@@ -136,7 +136,7 @@
       "samples": [
         {
           "caption": "ApplicationScopedは同じ実体、注釈なしは毎回別の実体",
-          "code": "import jakarta.enterprise.context.ApplicationScoped;\n\n@ApplicationScoped\nclass AppCounter {\n    int n;\n\n    int next() {\n        return ++n;\n    }\n}\n\nclass PlainCounter {             // スコープの注釈が無い\n    int n;\n\n    int next() {\n        return ++n;\n    }\n}\n\npublic class ScopeSample {\n    public static void main(String[] a) {\n        MiniDi d = MiniDi.container();\n        System.out.println(\"ApplicationScoped: \" + (d.get(AppCounter.class) == d.get(AppCounter.class)));\n        System.out.println(\"注釈なし: \" + (d.get(PlainCounter.class) == d.get(PlainCounter.class)));\n    }\n}"
+          "code": "import jakarta.enterprise.context.ApplicationScoped;\n\n@ApplicationScoped   // アプリ全体で1つだけ\nclass AppCounter {\n    int n;\n\n    int next() {\n        return ++n;\n    }\n}\n\nclass PlainCounter {             // スコープの注釈が無い\n    int n;\n\n    int next() {\n        return ++n;\n    }\n}\n\npublic class ScopeSample {\n    public static void main(String[] a) {\n        MiniDi d = MiniDi.container();\n        System.out.println(\"ApplicationScoped: \" + (d.get(AppCounter.class) == d.get(AppCounter.class)));\n        System.out.println(\"注釈なし: \" + (d.get(PlainCounter.class) == d.get(PlainCounter.class)));\n    }\n}"
         }
       ],
       "task": "注文番号が、注文のたびに1ずつ増えるようにします。今は、`OrderService` ごとに別々の `Sequence` が渡されるので、どちらも `ORD-1` になってしまいます。\n\n- `Sequence` に、**アプリ全体で1つだけ作って共有する** スコープの注釈を付ける\n\n入力はありません。出力はこうです。\n\n```\nORD-1\nORD-2\n```",

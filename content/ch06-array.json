@@ -275,7 +275,7 @@
       "samples": [
         {
           "caption": "合計と平均を出す（入力は 4個: 10 20 30 41）",
-          "code": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            nums[i] = sc.nextInt();\n        }\n\n        int sum = 0;\n        for (int num : nums) {\n            sum += num;\n        }\n\n        System.out.println(\"合計: \" + sum);\n        System.out.println(\"整数の割り算: \" + sum / nums.length);\n        System.out.println(\"小数の割り算: \" + (double) sum / nums.length);\n    }\n}\n",
+          "code": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            nums[i] = sc.nextInt();\n        }\n\n        int sum = 0;\n        for (int num : nums) {   // 先頭から1つずつ num に入る\n            sum += num;\n        }\n\n        System.out.println(\"合計: \" + sum);\n        // int どうしなので小数は消える\n        System.out.println(\"整数の割り算: \" + sum / nums.length);\n        System.out.println(\"小数の割り算: \" + (double) sum / nums.length);\n    }\n}\n",
           "stdin": "4\n10\n20\n30\n41"
         }
       ],
@@ -393,7 +393,7 @@
       "samples": [
         {
           "caption": "最大値の探し方を追う（入力は 4個: 3 9 1 7）",
-          "code": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            nums[i] = sc.nextInt();\n        }\n\n        int max = nums[0];\n        for (int num : nums) {\n            if (num > max) {\n                max = num;\n            }\n            System.out.println(\"見た値=\" + num + \" → いまの最大=\" + max);\n        }\n        System.out.println(\"答え: \" + max);\n    }\n}\n",
+          "code": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            nums[i] = sc.nextInt();\n        }\n\n        int max = nums[0];   // はじめは、先頭を最大とみなす\n        for (int num : nums) {\n            if (num > max) {   // もっと大きい値が見つかったら入れ替える\n                max = num;\n            }\n            System.out.println(\"見た値=\" + num + \" → いまの最大=\" + max);\n        }\n        System.out.println(\"答え: \" + max);\n    }\n}\n",
           "stdin": "4\n3\n9\n1\n7"
         }
       ],
@@ -510,7 +510,7 @@
       "samples": [
         {
           "caption": "行数と列数、そして中身の並べ方",
-          "code": "import java.util.Arrays;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[][] table = {\n            {1, 2, 3},\n            {4, 5, 6}\n        };\n\n        System.out.println(\"行数 \" + table.length);\n        System.out.println(\"1行目の列数 \" + table[0].length);\n\n        for (int[] row : table) {\n            System.out.println(Arrays.toString(row));\n        }\n\n        System.out.println(Arrays.deepToString(table));\n        System.out.println(table);              // 中身は出ない\n    }\n}\n"
+          "code": "import java.util.Arrays;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[][] table = {\n            {1, 2, 3},\n            {4, 5, 6}\n        };\n\n        System.out.println(\"行数 \" + table.length);   // いちばん外側の個数\n        System.out.println(\"1行目の列数 \" + table[0].length);\n\n        for (int[] row : table) {   // 1行ぶんの配列を取り出す\n            System.out.println(Arrays.toString(row));\n        }\n\n        System.out.println(Arrays.deepToString(table));\n        System.out.println(table);              // 中身は出ない\n    }\n}\n"
         },
         {
           "caption": "行ごとに長さが違う配列（ジャグ配列）を回す",
@@ -643,12 +643,7 @@
         "ch06-o3"
       ],
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 中身を決めて作る | `int[] a = {3, 1, 2};` |\n| 個数だけ決めて作る | `int[] a = new int[n];`（中身は全部 `0`） |\n| 入力を n 個読む | `for (int i = 0; i < n; i++) { a[i] = sc.nextInt(); }` |\n| 全部の値を見る | `for (int v : a) { … }` |\n| 位置も使う・逆に回る | `for (int i = a.length - 1; i >= 0; i--) { … }` |\n| 最大を探す | `int max = a[0];` から始めて、大きければ入れ替える |\n| 行ごとに長さを変えて作る | `int[][] t = new int[r][];` → `t[i] = new int[k];` |\n| 行数・その行の個数 | `t.length` / `t[i].length` |\n\n### 間違えやすいところ\n\n- 添字は `0` から `length - 1` まで。`a[a.length]` は範囲外で落ちる\n- 最大・最小の初期値を `0` にすると、マイナスだけの入力で間違える\n- 2次元の内側は `t[0].length` ではなく `t[i].length`（行ごとに長さが違うことがある）",
-      "samples": [
-        {
-          "caption": "復習用サンプル：行数と列数、そして中身の並べ方",
-          "code": "import java.util.Arrays;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[][] table = {\n            {1, 2, 3},\n            {4, 5, 6}\n        };\n\n        System.out.println(\"行数 \" + table.length);\n        System.out.println(\"1行目の列数 \" + table[0].length);\n\n        for (int[] row : table) {\n            System.out.println(Arrays.toString(row));\n        }\n\n        System.out.println(Arrays.deepToString(table));\n        System.out.println(table);              // 中身は出ない\n    }\n}\n"
-        }
-      ],
+      "samples": [],
       "task": "【基本】配列の中の、**正の数・0・負の数の個数**を数えます。配列に読み込むところは、ひな形にあります。\n\n入力は1行で、個数 `n`、続けて `n` 個の整数です。`5 -2 0 3 4 -1` なら、出力はこうです。\n\n```\npositive=2 zero=1 negative=2\n```",
       "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] values = new int[n];\n        for (int i = 0; i < n; i++) values[i] = sc.nextInt();\n        // TODO: 正・0・負の個数を数えて、1行で表示する\n    }\n}\n",
       "visibleCases": [
