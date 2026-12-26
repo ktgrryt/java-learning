@@ -124,6 +124,15 @@ def net(level, a):
     network.globe(2 ** level, a, level)
 
 
+def save_layer(im, path):
+    """透明な絵の保存。見えないほど薄い画素を捨てると、大きさが半分以下になる。"""
+    import numpy as np
+    from PIL import Image
+    p = np.asarray(im.convert('RGBA')).copy()
+    p[p[:, :, 3] < 7] = 0
+    Image.fromarray(p).save(path, quality=82, method=6, alpha_quality=75)
+
+
 def pack(items, width):
     """棚に詰める簡単な並べ方。items: [(名前, 画像)] → (シート, {名前: (x, y)})"""
     from PIL import Image
@@ -181,7 +190,7 @@ def one_prop(lt, a):
         X, Y = stage.project(base[0], base[1], 0)
         at[k] = [round(math.floor(b[0]) + n[0] / a.scale), round(math.floor(b[1]) + n[1] / a.scale), im.width, im.height, round(Y)]
     sheet, pos = pack(ims, 2048)
-    sheet.save(os.path.join(a.out, 'props-%s.webp' % lt), quality=86, method=6, alpha_quality=90)
+    save_layer(sheet, os.path.join(a.out, 'props-%s.webp' % lt))
     json.dump({k: [*pos[k], *v] for k, v in at.items()}, open(os.path.join(a.work, 'props-%s.json' % lt), 'w'))
 
 
@@ -266,7 +275,7 @@ def actors(lt, a):
                 x, y = (i + .5) * gw - FOOT[0], (j + .78) * gh - FOOT[1]
                 c = im.crop((round(x * z), round(y * z), round(x * z) + cw, round(y * z) + ch))
                 out.paste(fade(c), (i * cw, (k0 // 2 * 6 + j) * ch))
-    out.save(os.path.join(a.out, 'people-%s.webp' % lt), quality=84, method=6, alpha_quality=88)
+    save_layer(out, os.path.join(a.out, 'people-%s.webp' % lt))
     kit.reset(1)
 
     def putc(M, i, j, g):
@@ -282,7 +291,7 @@ def actors(lt, a):
         for i in range(4):
             x, y = (i + .5) * cg - CFOOT[0], (j + .6) * 400 - CFOOT[1]
             out.paste(fade(im.crop((round(x * z), round(y * z), round((x + CCELL[0]) * z), round((y + CCELL[1]) * z)))), (int(i * CCELL[0] * z), int(j * CCELL[1] * z)))
-    out.save(os.path.join(a.out, 'cars-%s.webp' % lt), quality=86, method=6, alpha_quality=90)
+    save_layer(out, os.path.join(a.out, 'cars-%s.webp' % lt))
 
 
 def coin(a):
