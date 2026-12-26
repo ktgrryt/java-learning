@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* カフェの絵の素材と、買った設備の並び方を外部ライブラリなしで検査する。
    絵そのものは tools/cafe-art で描いた画像なので、ここでは「欠けていないか」
-   「買うたびに店先が変わるか」「重ねる位置が画像と合っているか」を見る。
+   「買うたびに店内が変わるか」「重ねる位置が画像と合っているか」を見る。
    ブラウザでの見え方は check-cafe-ui.sh が受け持つ。 */
 'use strict';
 
@@ -44,8 +44,8 @@ function is(name, w, h) {
 
 // ---- 素材がそろっていること
 for (var level = 1; level <= scene.maxLevel; level++) {
-  ok('ランク' + level + 'の店（1920×1080）と一覧用の小さな絵がある',
-    is('shop-' + two(level), 1920, 1080) && is('thumb-' + two(level), 480, 440));
+  ok('ランク' + level + 'の外観と店内（1920×1080）と一覧用の小さな絵がある',
+    is('shop-' + two(level), 1920, 1080) && is('room-' + two(level), 1920, 1080) && is('thumb-' + two(level), 480, 440));
 }
 for (var step = 0; step < 12; step++) {
   ok('店舗網 ' + Math.pow(2, step) + '店の絵がある', is('network-' + two(step), 960, 600));
@@ -75,16 +75,19 @@ LIGHTS.forEach(function (light) {
 /* 小物の絵は「足元の座標」を画像側（Python）が計算して持っている。
    画面側の式（project）とずれると、人だけが店からずれて歩くことになる。 */
 ok('画面側の投影が、絵を描いたカメラと一致する',
-  Math.abs(scene.project(5.25, -1.15)[1] - index.props.day.signboard[6]) <= 1
-  && Math.abs(scene.project(-5.05, -5.25)[1] - index.props.day.kiosk[6]) <= 1);
+  Math.abs(scene.project(-1.75, -3.7)[1] - index.props.day.signboard[6]) <= 1
+  && Math.abs(scene.project(4.2, 2.9)[1] - index.props.day.kiosk[6]) <= 1);
 
-// ---- 買うたびに店先が変わること
-function shown(tiers, interior) {
-  return scene.propsFor({ level: 8, interior: interior || 0, tiers: tiers }).slice().sort().join(',');
+// ---- 買うたびに店内が変わり、店の外も育つこと
+function shown(tiers) {   // 店内に立つ設備
+  return scene.propsFor({ level: 8, inside: true, interior: 8, tiers: tiers }).slice().sort().join(',');
 }
-ok('何も買っていなければ小物は無い', shown({}) === '');
+function facade(interior) {   // 店の外の飾り
+  return scene.propsFor({ level: 8, interior: interior, tiers: { sales: 16, cups: 16 } }).join(',');
+}
+ok('何も買っていなければ、店内の設備も外の飾りも無い', shown({}) === '' && facade(0) === '');
 scene.interior.forEach(function (name, i) {
-  ok('内装 ' + (i + 1) + '段目で店先が変わる（' + name + '）', shown({}, i) !== shown({}, i + 1));
+  ok('内装 ' + (i + 1) + '段目で店の外に' + name + 'が加わり、設備は外に出ない', facade(i + 1) === scene.interior.slice(0, i + 1).join(','));
 });
 /* 全部を並べるとごちゃつくので、1系統に出すのはいまのランクの1点だけ。前の品と入れ替わる。 */
 function only(track, tier) {
@@ -108,7 +111,7 @@ tracks.forEach(function (track) {
 var full = shown({ sales: 16, cups: 16, chapter: 16, tips: 16, review: 16, auto: 16 }).split(',');
 ok('最後まで買っても、設備は1系統1点の計6点', full.length === 6 && tracks.length === 6);
 
-// ---- 買った設備そのものが店に出ること。スペシャルアイテムは棚に並べる絵だけを持つ
+// ---- 買った設備そのものが店内に出ること。スペシャルアイテムは棚に並べる絵だけを持つ
 var catalog = fs.readFileSync(path.join(root, 'src/main/java/jq/progress/CafeCatalog.java'), 'utf8');
 function listed(pattern) {
   var found = [];
@@ -126,7 +129,7 @@ gear.forEach(function (each) {
   var prop = scene.propOf(each.track, { tier: each.tier });
   var tiers = {};
   tiers[each.track] = each.tier;
-  ok('「' + each.name + '」を買うと、その物が店先に出て、買い物の画面にも同じ絵が出る（' + prop + '）',
+  ok('「' + each.name + '」を買うと、その物が店内に出て、買い物の画面にも同じ絵が出る（' + prop + '）',
     !!prop && !used[prop] && shown(tiers).split(',').indexOf(prop) >= 0 && /^<i class="cafe-icon"/.test(scene.icon(prop)));
   used[prop] = true;
 });

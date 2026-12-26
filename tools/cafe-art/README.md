@@ -26,6 +26,7 @@ $P render.py shop 4 --crop .3 .3 .7 .7 --out /tmp/cafe-art                      
 
 # 本番（web/cafe へ書き出す）
 $P render.py shop 4 --samples 56          # 店（1〜16）
+$P render.py room 4 --samples 56          # 店内（1〜16）。外観と同じ場所で、屋根と手前の壁を外した姿
 $P render.py thumb 4 --samples 64         # 「カフェの歩み」用の小さな絵（1〜16）
 $P render.py network 0 11 --samples 48    # 店舗網（0〜11 = 1, 2, 4, … 2048店）
 $P render.py props day --samples 40       # 小物（day / dusk / night / space）
@@ -53,9 +54,10 @@ $P render.py index                        # 最後に必ず。小物の位置と
 | `stage.py` | カメラ・光・道路・まわりの街・宇宙の足場と背景・仕上げ（にじみ・ぼけ・色） |
 | `building.py` | 角を落とした建物の壁と階、看板、屋上の部品 |
 | `shops.py` | ランク1〜16の店 |
-| `props.py` | 設備を買うと店先に増える小物 |
+| `rooms.py` | ランク1〜16の店内。家具・照明と、設備を空けておく場所 |
+| `props.py` | 店内に立つ設備と、店の外の飾り |
 | `grand.py` | ランク6〜16の設備（`props.py` の続き） |
-| `specials.py` | コレクション棚に並ぶスペシャルアイテムの品（店先には置かない） |
+| `specials.py` | コレクション棚に並ぶスペシャルアイテムの品（店内には置かない） |
 | `network.py` | 店舗網の星 |
 | `render.py` | 書き出しの入口 |
 | `fonts/` | 看板の書体 Pacifico（SIL Open Font License、`OFL.txt`） |
@@ -69,7 +71,8 @@ $P render.py index                        # 最後に必ず。小物の位置と
 - ランクと光の対応は `render.LIGHT` と `cafe-scene.js` の `lightOf()` の2か所にあります。
 - **設備は1系統1か所**です。`render.GEAR` に系統ごとのランク1〜16を並べ、`cafe-scene.js` の `TRACKS` と同じ内容にします。
   置き場所は `render.SPOTS` で、`stand()` が品の中心と大きさをそこへ自動でそろえます（ランクが上がるほど大きい）。
-  作る側は、品の座標や寸法を気にしなくて構いません。内装だけは `props.py` に書いた座標のまま置きます。
+  作る側は、品の座標や寸法を気にしなくて構いません。店の外の飾り（`render.INTERIOR`）だけは `props.py` に書いた座標のまま置きます。
+  `rooms.py` の家具を動かすときは、`SPOTS` に重ねないでください。設備は後から重ねるので、真上に照明を吊るのも避けます。
 - 品を足すときは `props.SETS`（ランク6以降は `grand.py` の末尾）に加えます。
-  スペシャルアイテムの品は `specials.ITEMS` と `ITEM_PROPS` で、店先には置かず `icons` だけに描きます。
+  スペシャルアイテムの品は `specials.ITEMS` と `ITEM_PROPS` で、店内には置かず `icons` だけに描きます。
 - 水平な面に使う金は `props.gold()` です。鏡のような金（`metal=1`）は、上から見ると黒く沈みます。

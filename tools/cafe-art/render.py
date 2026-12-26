@@ -14,6 +14,7 @@ import grand  # noqa: E402,F401  props.SETS へランク6〜16の設備を足す
 import kit  # noqa: E402
 import network  # noqa: E402
 import props  # noqa: E402
+import rooms  # noqa: E402
 import shops  # noqa: E402
 import specials  # noqa: E402
 import stage  # noqa: E402
@@ -108,6 +109,30 @@ def one_shop(n, a):
     stage.finish(p, os.path.join(a.out, 'shop-%02d.webp' % n), back, tilt=n <= 11, light=lt)
 
 
+def one_room(n, a):
+    """店内。外観と同じ街並み・光の中に、屋根を外した部屋を置く。"""
+    kit.reset(n * 11)
+    lt = LIGHT[n]
+    stage.config(a.samples, a.scale, transparent=n >= 12)
+    stage.camera()
+    g = stage.lights(lt)['glow']
+    back = surroundings(n, g)
+    rooms.room(n, g)
+    rooms.lights(lt)
+    stage.spill(lt)
+    props.LIGHT = lt
+    for k in a.put.split(','):   # 確認用: 設備をその場に置いて一緒に描く
+        if k:
+            old = set(kit.bpy.context.scene.objects)
+            props.SETS[k][0](g)
+            kit.bpy.context.view_layer.update()
+            stand(k, old)
+    crop(a)
+    p = os.path.join(a.work, 'room-%02d.png' % n)
+    stage.render(p)
+    stage.finish(p, os.path.join(a.out, 'room-%02d.webp' % n), back, tilt=n <= 11, light=lt)
+
+
 def thumb(n, a):
     """歩みの一覧に並べる、店だけを切り抜いた小さな絵。"""
     from PIL import Image
@@ -184,7 +209,7 @@ def pack(items, width):
     return out, pos
 
 
-# 店先の設備。1系統に1か所あり、並びはランク1〜16。web/cafe-scene.js の TRACKS と同じ内容にする
+# 店内の設備。1系統に1か所あり、並びはランク1〜16。web/cafe-scene.js の TRACKS と同じ内容にする
 GEAR = {k: v.split() for k, v in dict(
     sales='mat signboard grindstand espressobar roaster pos monument flagroaster airboard globe holosign goldcup cloudtower orrery hourglass temple',
     cups='mugs handmill brew table1 kitchen mobile scooter robot smartkitchen lab orbitroaster planetbrew cluster sunball singularity omega',
@@ -193,8 +218,8 @@ GEAR = {k: v.split() for k, v in dict(
     review='refill memoboard shelfcase herbs siphon journal bell archive clock library bookstack memroaster neural corridor memory immortal',
     auto='warmpot selfbar kiosk brewline checkout server forecast control vending autocafe grid aicore cloudcore dronepad quantum eternalai').items()}
 INTERIOR = 'pots planters hedge lights lamps topiary arch cats'.split()
-# 系統 → 置き場所。店の左の面に3つ、右の面に3つ
-SPOTS = dict(auto=(-5.05, -5.25), review=(-1.95, -5.25), cups=(1.15, -5.25), sales=(5.25, -1.15), tips=(5.25, 1.95), chapter=(5.25, 5.05))
+# 系統 → 店内の置き場所。rooms.py の家具はここを空けてある
+SPOTS = dict(review=(-4.3, 3.6), tips=(-3.95, -.1), sales=(-1.75, -3.7), cups=(.0, 2.9), auto=(4.2, 2.9), chapter=(3.7, -1.2))
 
 
 def points(o):
@@ -206,17 +231,17 @@ def points(o):
     return []
 
 
-def stand(k):
+def stand(k, keep=()):
     """設備を、その系統の置き場所の中央へ移し、見た目の大きさをランクに合わせる。
     品ごとの寸法はばらばらなので、画面での幅と高さを測って決める。ランクが上がるほど大きい。"""
     track = next(t for t in GEAR if k in GEAR[t])
     grow = GEAR[track].index(k) / 15
-    obs = list(kit.bpy.context.scene.objects)
+    obs = [o for o in kit.bpy.context.scene.objects if o not in keep]
     pts = [q for o in obs for q in points(o)]
     x, y, z = ([f(q[i] for q in pts) for f in (min, max)] for i in range(3))
     X, Y = zip(*(stage.project(*q) for q in pts))
     size = min((165 + 75 * grow) / (max(X) - min(X)), (170 + 110 * grow) / (max(Y) - min(Y)), 2.6)
-    M = T((*SPOTS[track], .075)) @ kit.Matrix.Scale(size, 4) @ T((-sum(x) / 2, -sum(y) / 2, -z[0]))
+    M = T((*SPOTS[track], rooms.Z)) @ kit.Matrix.Scale(size, 4) @ T((-sum(x) / 2, -sum(y) / 2, -z[0]))
     for o in obs:
         if o.parent is None and o.type != 'CAMERA' and not (o.type == 'LIGHT' and o.data.type == 'SUN'):
             o.matrix_world = M @ o.matrix_world
@@ -242,7 +267,8 @@ def one_prop(lt, a):
         kit.bpy.context.view_layer.update()
         if k in gear:
             stand(k)
-            base, floor = SPOTS[next(t for t in GEAR if k in GEAR[t])], []
+            base, floor = SPOTS[next(t for t in GEAR if k in GEAR[t])], [rooms.Z]
+            rooms.lights(lt)
         xs, ys = [], []
         sx, sy = stage.shadow_dir(lt)
         for o in kit.bpy.context.scene.objects:
@@ -282,7 +308,7 @@ ICONS = [k for t in GEAR.values() for k in t] + (
 
 
 def icons(a):
-    """買い物の画面に出す品の絵。店先に置く物と同じ形を、1つずつ枠いっぱいに描く。"""
+    """買い物の画面に出す品の絵。店内に置く物と同じ形を、1つずつ枠いっぱいに描く。"""
     import numpy as np
     from PIL import Image
     rows = -(-len(ICONS) // ICON_COLS)
@@ -462,7 +488,7 @@ def index(a):
 
 if __name__ == '__main__':
     q = argparse.ArgumentParser()
-    q.add_argument('what', choices=['shop', 'thumb', 'network', 'props', 'actors', 'coin', 'icons', 'index'])
+    q.add_argument('what', choices=['shop', 'room', 'thumb', 'network', 'props', 'actors', 'coin', 'icons', 'index'])
     q.add_argument('ids', nargs='*', help='shop/thumb はランク、props/actors は day dusk night space')
     q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
     q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
@@ -481,4 +507,4 @@ if __name__ == '__main__':
     if a.what == 'index':
         index(a)
     for i in a.ids:
-        dict(shop=one_shop, thumb=thumb, network=net, props=one_prop, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
+        dict(shop=one_shop, room=one_room, thumb=thumb, network=net, props=one_prop, actors=actors)[a.what](int(i) if i.isdigit() else i, a)

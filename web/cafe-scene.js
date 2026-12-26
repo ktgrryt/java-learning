@@ -3,7 +3,7 @@
  * 絵そのものは tools/cafe-art（Blender）で描いて web/cafe/ に置いた画像で、
  * ここは「どれを、どこへ、どの順で重ねるか」と「動き」だけを受け持つ。
  *
- *   店の絵（shop-NN）＋ 買った設備（props-光）＋ 人（people-光）＋ 車（cars-光）＋ 湯気・花火・コイン
+ *   店の絵（外 shop-NN・中 room-NN）＋ 買った設備（props-光）＋ 人（people-光）＋ 車（cars-光）＋ 湯気・花火・コイン
  *
  * すべて同じカメラ（等角の正投影）で描いてあるので、地面の座標 (x, y) から
  * 画面の位置を project() で求めれば、店の絵の上へずれずに重なる。
@@ -43,7 +43,7 @@
 
   // ------------------------------------------------------------ 設備 → 小物
 
-  /* 店先の設備。1系統に1か所だけ置き場所があり、いまのランクの1点が前の品に代わって立つ。
+  /* 店内の設備。1系統に1か所だけ置き場所があり、いまのランクの1点が前の品に代わって立つ。
      全部を並べるとごちゃついて、1点ごとの違いが見えなくなるため。並びはランク1〜16で、
      置き場所と大きさは絵を描く側（tools/cafe-art/render.py の GEAR と SPOTS）が決める。 */
   var TRACKS = {
@@ -54,9 +54,9 @@
     review: 'refill memoboard shelfcase herbs siphon journal bell archive clock library bookstack memroaster neural corridor memory immortal'.split(' '),
     auto: 'warmpot selfbar kiosk brewline checkout server forecast control vending autocafe grid aicore cloudcore dronepad quantum eternalai'.split(' ')
   };
-  /* 内装は店そのものの飾り付けなので、段階を上げるたびに足していく。 */
+  /* 店の外の飾り。設備が増えるごとに花や街灯が加わり、外の絵（トップページ）に出る。 */
   var INTERIOR = ['pots', 'planters', 'hedge', 'lights', 'lamps', 'topiary', 'arch', 'cats'];
-  /* スペシャルアイテムのid → 品の絵。店先には置かず、アイテム画面のコレクション棚に並べる
+  /* スペシャルアイテムのid → 品の絵。店内には置かず、アイテム画面のコレクション棚に並べる
      （全25種を店の絵へ足すとごちゃついて、設備で店が育つ様子が見えなくなるため）。 */
   var ITEM_PROPS = {
     persistence_dripper: 'drip_statue', first_try_tamper: 'tamper', golden_bean: 'stampbook', lucky_coin: 'luckycoin',
@@ -76,22 +76,26 @@
     };
   }
 
-  /** いま店先に並ぶ小物の名前。 */
+  /** いま並ぶ物の名前。店の中には設備、外には花や街灯が出る。 */
   function propsFor(view) {
     var tiers = tiersOf(view);
-    return INTERIOR.slice(0, tiers.interior).concat(Object.keys(TRACKS).map(function (track) {
+    if (!view.inside) { return INTERIOR.slice(0, tiers.interior); }
+    return Object.keys(TRACKS).map(function (track) {
       return TRACKS[track][Math.min(tiers[track], MAX_LEVEL) - 1];
-    }).filter(Boolean));
+    }).filter(Boolean);
   }
 
-  /** その品の絵の名前。track は設備の系統（店先に置かれる物と同じ）か 'item'。まだ絵が無ければ null。 */
+  /** 背景の絵。外は店構え、中は同じ場所で屋根と手前の壁を外した店内。 */
+  function backdrop(view) { return (view.inside ? 'room-' : 'shop-') + two(view.level); }
+
+  /** その品の絵の名前。track は設備の系統（店内に置かれる物と同じ）か 'item'。まだ絵が無ければ null。 */
   function propOf(track, item) {
     if (track === 'item') { return ITEM_PROPS[item.id] || null; }
     return (TRACKS[track] || [])[item.tier - 1] || null;
   }
 
   var ICON_COLS = 8;
-  /** 買い物の画面に出す品の絵（店先に置かれる物と同じ形）。絵が無ければ空文字を返す。 */
+  /** 買い物の画面に出す品の絵（店内に置かれる物と同じ形）。絵が無ければ空文字を返す。 */
   function icon(name) {
     var icons = ART.icons || [];
     var at = icons.indexOf(name);
@@ -155,7 +159,7 @@
     16: [[-1.3, 1.3, 9.0, 1.4]]
   };
 
-  var TALL = { 5: 1, 6: 1, 7: 1, 9: 1, 10: 1, 11: 1, 13: 1, 14: 1, 15: 1, 16: 1 };
+  var STEAM_INSIDE = [[1.1, 5.2, 1.95, 0.6]];   // カウンターのエスプレッソマシン
 
   function newStage(node) {
     var canvas = document.createElement('canvas');
@@ -272,12 +276,12 @@
     return lane ? path.reverse() : path;
   }
 
-  /** 店へ入るお客さん（帰りは同じ道を戻る）。 */
-  function guestPath(space, back) {
+  /** 店へ入るお客さん（帰りは同じ道を戻る）。店内では、入口から注文台の前まで歩く。 */
+  function guestPath(space, back, inside) {
     var r = space ? 6.6 : 7.3;
     var start = space ? 6.6 : 14.5;
     var left = Math.random() < 0.5;
-    var path = [left ? [-start, -r] : [r, start], [r, -r], [DOOR[0] + 0.55, DOOR[1] - 0.55]];
+    var path = [left ? [-start, -r] : [r, start], [r, -r]].concat(inside ? [[1.6, -1.6], [1.6, 1.8]] : [[DOOR[0] + 0.55, DOOR[1] - 0.55]]);
     return back ? path.reverse() : path;
   }
 
@@ -291,7 +295,7 @@
     var space = lightOf(s.view.level) === 'space';
     var guest = Math.random() < 0.4;
     var back = guest && Math.random() < 0.5;
-    var m = mover(guest ? guestPath(space, back) : streetPath(space, Math.random() < 0.5 ? 0 : 1), rnd(0.95, 1.3));
+    var m = mover(guest ? guestPath(space, back, s.view.inside) : streetPath(space, Math.random() < 0.5 ? 0 : 1), rnd(0.95, 1.3));
     m.kind = Math.floor(Math.random() * (space ? 4 : 8));
     m.total = lengthOf(m.path);
     m.fadeIn = space || back;
@@ -359,7 +363,7 @@
     s.puff -= dt;
     if (s.puff <= 0) {
       s.puff = 0.28;
-      (STEAM[view.level] || []).forEach(function (p) {
+      (view.inside ? STEAM_INSIDE : STEAM[view.level] || []).forEach(function (p) {
         var at = project(p[0], p[1], p[2]);
         s.fx.push({
           kind: 'puff', x: at[0] + rnd(-6, 6) * p[3], y: at[1], vx: rnd(3, 11), vy: -rnd(20, 30) * p[3],
@@ -367,14 +371,14 @@
         });
       });
       // 花びら（春の村と、桜の街）
-      if ((view.level <= 3 || view.level === 10) && Math.random() < 0.3) {
+      if (!view.inside && (view.level <= 3 || view.level === 10) && Math.random() < 0.3) {
         s.fx.push({
           kind: 'petal', x: rnd(200, W), y: rnd(-20, 300), vx: -rnd(18, 42), vy: rnd(24, 44),
           size: rnd(4, 7), spin: rnd(0, 6), life: 0, max: 11, alpha: view.level === 10 ? 0.6 : 0.85
         });
       }
       // 宇宙と殿堂のきらめき
-      if (space && Math.random() < 0.4) {
+      if (space && !view.inside && Math.random() < 0.4) {
         s.fx.push({
           kind: 'glint', x: rnd(60, W - 60), y: rnd(30, 460), vx: 0, vy: 0, size: rnd(5, 13),
           life: 0, max: rnd(0.8, 1.6), alpha: 0.8, color: view.level === 16 ? '255,226,150' : '215,232,255'
@@ -382,7 +386,7 @@
       }
     }
     // 流れ星
-    if (space) {
+    if (space && !view.inside) {
       s.nextStar -= dt;
       if (s.nextStar <= 0) {
         s.nextStar = rnd(5, 12);
@@ -390,7 +394,7 @@
       }
     }
     // 花火（イベント設備の後半）
-    if (tiersOf(view).chapter >= FIREWORK_TIER) {
+    if (!view.inside && tiersOf(view).chapter >= FIREWORK_TIER) {
       s.nextFirework -= dt;
       if (s.nextFirework <= 0) {
         s.nextFirework = rnd(1.6, 3.6);
@@ -593,7 +597,7 @@
     s.fx.forEach(function (p) { if (p.kind !== 'petal') { drawFx(ctx, p); } });
     ctx.globalCompositeOperation = 'source-over';
     s.fx.forEach(function (p) { if (p.kind === 'petal') { drawFx(ctx, p); } });
-    if (old) {   // 新しい店が建つ瞬間の光
+    if (old && s.opening) {   // 新しい店が建つ瞬間の光
       ctx.globalAlpha = Math.sin(Math.PI * s.fade) * 0.75;
       ctx.drawImage(dot('255,240,200'), -200, -500, W + 400, H + 900);
       ctx.globalAlpha = 1;
@@ -631,7 +635,7 @@
     s.node.classList.remove('zooming');
   }
 
-  /** 店の絵がスクロールで画面の外にあるとき、片隅の小窓に店先を映す。 */
+  /** 店の絵がスクロールで画面の外にあるとき、片隅の小窓に店内を映す。 */
   var PIP = [560, 350];
   function openPip(s, focus, caption, still) {
     closePip(s);
@@ -686,7 +690,7 @@
   /**
    * 買ったばかりの物を見せる。render のすぐ後に呼ぶ。
    * 店の絵が見えていればそこへ寄り、見えていなければ小窓を出す（勝手にスクロールはしない）。
-   * 見せる物が店先に無いとき（まだ絵が無い設備など）は何もせず false を返す。
+   * 見せる物が店内に無いとき（まだ絵が無い設備など）は何もせず false を返す。
    */
   function spotlight(name, caption) {
     var s = stage;
@@ -741,16 +745,17 @@
   // ------------------------------------------------------------ 外から使う口
 
   function signature(view) {
-    return JSON.stringify([view.level, view.interior || 0, propsFor(view).sort(), tiersOf(view).chapter >= FIREWORK_TIER]);
+    return JSON.stringify([!!view.inside, view.level, view.interior || 0, propsFor(view).sort(), tiersOf(view).chapter >= FIREWORK_TIER]);
   }
 
   /**
    * 店の絵を更新する。見た目が変わったときだけ true を返す。
+   * view.inside なら店内、無ければ外観。同じ node を渡し続ければ、外から中へ重なりながら移る。
    * 自動売上のたびに呼ばれるので、同じ店なら動いている人や車をそのまま続ける。
    */
   function render(node, view) {
     var level = clamp(Math.round(view.level) || 1, 1, MAX_LEVEL);
-    view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), from: view.from };
+    view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), from: view.from, inside: !!view.inside };
     if (!stage || stage.node !== node) {
       if (stage && stage.watch) { stage.watch.disconnect(); }
       stage = newStage(node);
@@ -759,19 +764,27 @@
     var sig = signature(view);
     if (s.sig === sig) { wake(); return false; }
     var first = !s.view;
-    var before = first ? (view.from && view.from < level ? { level: view.from } : null) : s.view;
+    var before = first ? (view.from && view.from < level ? { level: view.from, inside: view.inside } : null) : s.view;
     var light = lightOf(level);
+    var moved = !!before && backdrop(before) !== backdrop(view);
+    s.opening = !!before && before.level !== level;
     s.sig = sig;
 
     var names = propsFor(view);
-    var fresh = first ? [] : names.filter(function (n) { return s.props.indexOf(n) < 0; });
+    // 外から中へ移ったときの設備は、買ったばかりではないので弾ませない
+    var fresh = first || before.inside !== view.inside ? [] : names.filter(function (n) { return s.props.indexOf(n) < 0; });
     s.props = names;
     s.view = view;
-    s.shop = 'shop-' + two(level);
-    // 器が絵より横長だと上下が切れる。背の高い店は塔やドームの先を残し、下の車道から切る
-    s.canvas.style.objectPosition = '50% ' + (TALL[level] ? 6 : 42) + '%';
-    if (before && before.level !== level) {
-      s.old = 'shop-' + two(before.level);
+    s.shop = backdrop(view);
+    if (before && before.inside !== view.inside) {
+      endZoom(s);
+      closePip(s);
+      s.fx = [];
+    }
+    // 器が絵より横長だと上下が切れる。店内は部屋の中央、外は店の正面が入るようにする
+    s.canvas.style.objectPosition = '50% ' + (view.inside ? 47 : 45) + '%';
+    if (moved) {
+      s.old = backdrop(before);
       s.fade = 0;
       if (first) { load(s.old); }
     }
@@ -785,11 +798,12 @@
     load(s.shop, function () {
       if (stage !== s) { return; }
       node.classList.add('ready');
-      if (before && before.level !== level) {
+      if (moved) {
         s.fade = 0;
-        if (!reducedMotion()) {
+        if (s.opening && !reducedMotion()) {
           for (var b = 0; b < 5; b++) { burst(s, rnd(400, W - 400), rnd(160, 460), rnd(160, 300), 40); }
-        } else { s.fade = 1; }
+        }
+        if (reducedMotion()) { s.fade = 1; }
       }
       wake();
     });
@@ -809,11 +823,11 @@
     return true;
   }
 
-  /** 自動売上が入ったときだけ呼ばれる。店先からコインが浮かぶ。 */
+  /** 自動売上が入ったときだけ呼ばれる。店内ではレジから、外では入口からコインが浮かぶ。 */
   function earn(label) {
     var s = stage;
     if (!s || !s.view || reducedMotion()) { return; }
-    var at = project(DOOR[0], DOOR[1], 2.6);
+    var at = s.view.inside ? project(2.5, 3.1, 1.6) : project(DOOR[0], DOOR[1], 2.6);
     var n = clamp(3 + Math.floor(s.view.level / 3), 3, 8);
     for (var i = 0; i < n; i++) {
       s.coins.push({ x: at[0] + rnd(-150, 150), y: at[1] + rnd(-20, 60), size: rnd(46, 66), turn: rnd(0, 8), life: 0, wait: i * 0.07 });

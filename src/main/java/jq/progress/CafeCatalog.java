@@ -85,7 +85,7 @@ final class CafeCatalog {
      * 終盤Rank 16（+2,400%＝25倍）まで段ごとにしっかり伸びる。
      * 復習手当系統だけは初クリアを超えない構造上限（50% × 1.88 = 94% ≤ 96%）を守る。</p>
      *
-     * <p>買うと店先のその系統の場所に、前の品に代わってその物が立つ。名前は「置いてある姿が浮かぶ物」にする
+     * <p>買うと店内のその系統の場所に、前の品に代わってその物が立つ。名前は「置いてある姿が浮かぶ物」にする
      * （全Rankが {@code web/cafe-scene.js} の {@code TRACKS} と1対1で対応している）。</p>
      */
     static final List<CafeUpgrade> UPGRADES = List.of(
@@ -142,7 +142,7 @@ final class CafeCatalog {
                     "自家焙煎でブランド化 · 注文売上 +185%", 11_000_000L, 5, "sales", 185),
             new CafeUpgrade("kitchen", "増設キッチン", "🍳",
                     "大量の注文へ対応 · 毎注文 +16杯", 22_000_000L, 5, "cups", 16),
-            new CafeUpgrade("terrace", "テラスのパラソル席", "⛱️",
+            new CafeUpgrade("terrace", "パラソルの特等席", "⛱️",
                     "章末に団体客を呼ぶ · 章ボーナス +260%", 7_600_000L, 5, "chapter", 260),
             new CafeUpgrade("tasting_flight", "飲み比べの樽カウンター", "🥃",
                     "正解後の体験価値を上げる · 正解チップ +420%", 3_800_000L, 5, "tips", 420),
@@ -164,7 +164,7 @@ final class CafeCatalog {
             // Rank 7
             new CafeUpgrade("second_store", "フランチャイズ記念像", "🗽",
                     "全店の販売戦略を統一する · 注文売上 +355%", 700_000_000L, 7, "sales", 355),
-            new CafeUpgrade("delivery", "デリバリー車両", "🛵",
+            new CafeUpgrade("delivery", "デリバリースクーター", "🛵",
                     "広い地域の注文へ対応 · 毎注文 +52杯", 1_400_000_000L, 7, "cups", 52),
             new CafeUpgrade("factory", "焙煎ファクトリー", "🏭",
                     "章末に全店へ豆を出荷 · 章ボーナス +510%", 480_000_000L, 7, "chapter", 510),
