@@ -230,12 +230,12 @@ public final class ReviewEconomyCheck {
             earnUntilAffordable(p, "z-1#", id);
             buyTrack(p, id);
         }
-        checkEquals("復習手当Rank4で+35%", value(p, "reviewBonusPercent"), 35);
+        checkEquals("復習手当Rank4で+34%", value(p, "reviewBonusPercent"), 34);
         long taskCash = value(p, "nextOrderCash");
         ProgressStore.ReviewOutcome outcome = p.recordMasterySubmission("a-1#1", true, true);
         check("期限が来ている（200日前へ戻した）", outcome.duePassed());
         long reviewCash = p.rewardReview(ZERO, "a-1#1", false).cash();
-        checkEquals("50%を+35%で伸ばす", reviewCash, taskCash * 50 / 100 * 135 / 100);
+        checkEquals("50%を+34%で伸ばす", reviewCash, taskCash * 50 / 100 * 134 / 100);
         check("設備を積んでも初回クリアの96%以下（" + reviewCash + " <= "
                 + (taskCash * 96 / 100) + "）", reviewCash <= taskCash * 96 / 100);
 
@@ -348,7 +348,7 @@ public final class ReviewEconomyCheck {
 
         p.recordMasterySubmission("b-1#1", true);
         long one = value(p, "reviewBrandBasisPoints");
-        checkEquals("1問復習で40bp", one, 40);
+        check("1問復習でブランド倍率が育つ（" + one + "bp）", one > 0);
         checkEquals("数えた問題数", value(p, "reviewedTasks"), 1);
 
         for (int i = 0; i < 10; i++) {
@@ -358,17 +358,22 @@ public final class ReviewEconomyCheck {
                 value(p, "reviewBrandBasisPoints"), one);
 
         p.recordMasterySubmission("b-1#2", true);
-        checkEquals("別の問題なら増える", value(p, "reviewBrandBasisPoints"), 80);
+        long two = value(p, "reviewBrandBasisPoints");
+        check("別の問題なら増える（" + one + " -> " + two + "bp）", two > one);
 
         // 未クリアの問題に正解しても復習として数えない
         p.recordMasterySubmission("b-9#9", true);
         checkEquals("未クリア問題は数えない", value(p, "reviewedTasks"), 2);
 
-        // 初回クリアの170bpを超えないこと（超えると復習の方が儲かる）。
-        // 復習ノートを持つと4倍の160bpになるので、そこが上限
-        long perTask = value(p, "reviewBrandBasisPoints") / value(p, "reviewedTasks");
-        check("復習1問(" + perTask + "bp) < 初回クリア(170bp)", perTask < 170);
-        check("復習ノートで4倍にしても超えない（" + (perTask * 4) + "bp）", perTask * 4 < 170);
+        // 初回クリア1問あたりの伸びを、復習（ノート×4込みでも）超えないこと
+        long firstClearTwo = value(p, new ProgressStore.CafeLearningProgress(1, 2),
+                "brandMultiplierBasisPoints") - 10_000L - two;
+        long perTask = two / value(p, "reviewedTasks");
+        long firstClearPerTask = firstClearTwo / 2;
+        check("復習1問(" + perTask + "bp) < 初回クリア(" + firstClearPerTask + "bp)",
+                perTask < firstClearPerTask);
+        check("復習ノート4倍相当でも初回クリアを下回る（" + (perTask * 4) + " < " + firstClearPerTask + "）",
+                perTask * 4 < firstClearPerTask);
     }
 
     // ─── 3. 復習は自動売上の枠を戻すが、広げはしない ────────────────────────

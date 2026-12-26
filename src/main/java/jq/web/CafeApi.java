@@ -2,9 +2,11 @@ package jq.web;
 
 import jq.content.Chapter;
 import jq.content.Curriculum;
+import jq.content.CurriculumPart;
 import jq.progress.ProgressStore;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -35,10 +37,10 @@ final class CafeApi {
     }
 
     /**
-     * 制覇した章数と、その章に含まれる問題数。
+     * 制覇した章数・問題数・編IDを集計する。
      *
-     * 短い章だけの先取りを有利にしないため、章数と問題数の両方をカフェへ渡す。
-     * 章にどの問題が属するかは教材側しか知らないので、ここで数える。
+     * 短い章だけの先取りを有利にしないため、章数と問題数の両方をカフェへ渡し、
+     * 編制覇レリックの解放判定のため制覇済みの編IDも併せて渡す。
      */
     static ProgressStore.CafeLearningProgress learningProgress(
             Curriculum c, Set<String> cleared) {
@@ -50,13 +52,21 @@ final class CafeApi {
                 masteredChapterTasks += c.taskCount(chapter);
             }
         }
-        return new ProgressStore.CafeLearningProgress(chapterCount, masteredChapterTasks);
+        Set<String> clearedParts = new LinkedHashSet<>();
+        for (CurriculumPart part : c.parts()) {
+            if (!part.chapters().isEmpty()
+                    && part.chapters().stream().allMatch(ch -> c.isChapterCleared(ch, cleared))) {
+                clearedParts.add(part.id());
+            }
+        }
+        return new ProgressStore.CafeLearningProgress(chapterCount, masteredChapterTasks, clearedParts);
     }
 
-    /** 報酬（コインと杯数、アイテムの発動）を画面へ渡す形にする。 */
+    /** 報酬（コインと杯数、元の基本額、アイテムの発動）を画面へ渡す形にする。 */
     static Object awardJson(ProgressStore.CafeAward award) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("cash", award.cash());
+        m.put("baseCash", award.baseCash());
         m.put("cups", award.cups());
         m.put("itemEvents", award.itemEvents());
         return m;

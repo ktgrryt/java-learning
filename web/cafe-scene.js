@@ -220,11 +220,16 @@
        tips   … ショーケース・ロープ・ラウンジ
        streak … 音符・ラウンジ・立て看板
      ========================================================================= */
-  var SALES_TOP = ['airport_store', 'global_brand', 'quantum_campaign', 'java_legacy'];
-  var CUPS_TOP = ['smart_kitchen', 'coffee_lab', 'orbital_roastery', 'planetary_brew'];
-  var CHAPTER_TOP = ['coffee_festival', 'world_expo', 'developer_summit', 'mastery_congress'];
-  var TIPS_TOP = ['members_lounge', 'founders_club', 'knowledge_vault', 'hall_of_fame_counter'];
-  var STREAK_TOP = ['mentor_club', 'learning_retreat', 'learning_guild', 'lifelong_academy'];
+  var SALES_TOP = ['airport_store', 'global_brand', 'quantum_campaign', 'java_legacy',
+    'cloud_brand_mesh', 'stellar_franchise', 'chrono_brand', 'infinite_java_brand'];
+  var CUPS_TOP = ['smart_kitchen', 'coffee_lab', 'orbital_roastery', 'planetary_brew',
+    'hyper_extractor', 'dyson_roaster', 'singularity_brewer', 'omega_brew_engine'];
+  var CHAPTER_TOP = ['coffee_festival', 'world_expo', 'developer_summit', 'mastery_congress',
+    'galactic_tasting', 'nebula_carnival', 'multiverse_expo', 'grand_genesis_fest'];
+  var TIPS_TOP = ['members_lounge', 'founders_club', 'knowledge_vault', 'hall_of_fame_counter',
+    'oracle_salon', 'celestial_bar', 'transcendent_counter', 'zenith_quiz_throne'];
+  var STREAK_TOP = ['mentor_club', 'learning_retreat', 'learning_guild', 'lifelong_academy',
+    'neural_recall_bar', 'eternal_study_hall', 'akashic_roast', 'immortal_memory_vault'];
 
   var FEATURES = {
     plane:      SALES_TOP,

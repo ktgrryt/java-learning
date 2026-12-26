@@ -348,13 +348,29 @@ public final class ProgressStore {
             int effectValue) {
     }
 
-    public record CafeAward(long cash, long cups, List<String> itemEvents) {
-        public static final CafeAward NONE = new CafeAward(0, 0, List.of());
+    public record CafeAward(long cash, long cups, long baseCash, List<String> itemEvents) {
+        public static final CafeAward NONE = new CafeAward(0, 0, 0, List.of());
+
+        public CafeAward(long cash, long cups, List<String> itemEvents) {
+            this(cash, cups, cash, itemEvents);
+        }
 
         public CafeAward plus(CafeAward other) {
             List<String> events = new ArrayList<>(itemEvents);
             events.addAll(other.itemEvents);
-            return new CafeAward(cash + other.cash, cups + other.cups, List.copyOf(events));
+            return new CafeAward(
+                    saturatedAdd(cash, other.cash),
+                    saturatedAdd(cups, other.cups),
+                    saturatedAdd(baseCash, other.baseCash),
+                    List.copyOf(events));
+        }
+
+        private static long saturatedAdd(long a, long b) {
+            try {
+                return Math.addExact(a, b);
+            } catch (ArithmeticException e) {
+                return Long.MAX_VALUE;
+            }
         }
     }
 
@@ -374,7 +390,7 @@ public final class ProgressStore {
             long cost) {
     }
 
-    /** 売上倍率を増やさず、称号と終盤のコイン使途を増やす任意投資。 */
+    /** 終盤の大型プロジェクト。完了するたびに全報酬への記念ボーナスが積み上がる。 */
     public record CafeInvestment(
             int level,
             String name,
@@ -428,10 +444,6 @@ public final class ProgressStore {
 
     /**
      * アイテム1つが持つ効果。
-     *
-     * <p>1つのアイテムが複数の効果を持てる。アイテムは1種類ずつしか持てないので
-     * （{@code cafeItems} が集合で、購入時に重複を弾く）、近い効果を1枚に束ねるほど
-     * 1枚あたりの特別感が上がる。効果の合計は束ねる前と変えない。</p>
      */
     public record CafeItemEffect(String type, int value) {
     }
@@ -462,9 +474,20 @@ public final class ProgressStore {
     /**
      * カフェ計算に必要な、教材側で算出した学習進捗。
      *
-     * 章にどの問題が属するかは教材側しか知らないので、章単位の集計はここで受け取る。
+     * 章や編にどの問題が属するかは教材側しか知らないので、集計はここで受け取る。
      */
-    public record CafeLearningProgress(int clearedChapters, int masteredChapterTasks) {
+    public record CafeLearningProgress(
+            int clearedChapters,
+            int masteredChapterTasks,
+            Set<String> clearedParts) {
+
+        public CafeLearningProgress(int clearedChapters, int masteredChapterTasks) {
+            this(clearedChapters, masteredChapterTasks, Set.of());
+        }
+
+        public CafeLearningProgress {
+            clearedParts = clearedParts == null ? Set.of() : Set.copyOf(clearedParts);
+        }
     }
 
     public record Cleared(String clearedAt, int hintsUsed, int attempts) {
