@@ -46,7 +46,10 @@
   var paintedScreenKey = null;
   var cafeReturnReview = null;   // カフェの「📚 学習」で帰る復習（寄り道でなければ null）
   var editors = {};        // 問題ID -> エディタ（1レッスンに複数問あるので複数持つ）
-  var saveTimers = {};     // 問題ID -> 自動保存のタイマー
+  // 自動保存を待っている下書き。キーは「レッスンID#問題番号」。問題番号だけにすると、
+  // 隣のレッスンの1問目を打ち始めたときに、前のレッスンの1問目の保存を取り消してしまう。
+  var pendingSaves = {};
+  var saveProblem = '';    // 下書きをサーバへ渡せていない理由（渡せていれば空）
   var busyTask = null;     // 実行・採点中の問題ID（同時に走らせない）
   var sideExpanded = {};   // サイドバーで開いている章のID（既定は全部たたむ）
   var sideScrolledFor = null; // サイドバーのスクロールを合わせた単元のID（同じ単元なら動かさない）
@@ -179,7 +182,7 @@
         try { data = body ? JSON.parse(body) : null; } catch (e) { data = null; }
         if (!res.ok) {
           throw new Error((data && data.error)
-            || ('通信に失敗しました (' + res.status + ')'));
+            || ('通信に失敗しました (' + res.status + ')'), { cause: res.status });
         }
         if (data === null) {
           throw new Error('サーバの応答を読めませんでした (' + res.status + ')');
@@ -201,6 +204,7 @@
    */
   function setState(data) {
     state = data;
+    renderSaveAlert();
     lessonIndex = {};
     chapterOfLesson = {};
     chapterIndex = {};
@@ -457,7 +461,7 @@
    */
   function applyDelta(delta) {
     if (!delta) { return; }
-    if (delta.progress) { state.progress = delta.progress; }
+    if (delta.progress) { state.progress = delta.progress; renderSaveAlert(); }
     if (typeof delta.quizCorrect === 'number') { state.quizCorrect = delta.quizCorrect; }
 
     var chapterUpdates = {};
@@ -6073,7 +6077,6 @@
     // 上書きしてしまわないため（提出のときもサーバ側で保存しないようにしている）。
     // ここで止めれば、自動保存・ひな形に戻す・模範解答を入れる、のどれからでも守れる。
     if (isReviewing()) { return; }
-    clearTimeout(saveTimers[taskId]);
     var id = currentId;
     var lesson = findLesson(id);
     var task = lesson && findTask(lesson, taskId);
@@ -6085,13 +6088,71 @@
     // 古いひな形を描かないよう手元の状態も更新する。
     if (multiFile) { task.savedFiles = value.files; }
     else if (task) { task.savedCode = value.code; }
-    saveTimers[taskId] = setTimeout(function () {
-      var payload = { lessonId: id, taskId: taskId };
-      Object.keys(value).forEach(function (key) { payload[key] = value[key]; });
-      api('save', payload).catch(function () {
-        // 保存に失敗しても学習は続けられるので黙って見送る（次の入力で再試行される）
+    var payload = { lessonId: id, taskId: taskId };
+    Object.keys(value).forEach(function (key) { payload[key] = value[key]; });
+    queueSave(payload, SAVE_DELAY_MS);
+  }
+
+  var SAVE_DELAY_MS = 800;
+  var SAVE_RETRY_MS = 5000;
+
+  function queueSave(payload, delay) {
+    var key = payload.lessonId + '#' + payload.taskId;
+    if (pendingSaves[key]) { clearTimeout(pendingSaves[key].timer); }
+    pendingSaves[key] = {
+      payload: payload,
+      timer: setTimeout(function () { sendSave(key); }, delay)
+    };
+  }
+
+  function sendSave(key) {
+    var payload = pendingSaves[key].payload;
+    delete pendingSaves[key];
+    api('save', payload)
+      .then(function (res) {
+        saveProblem = '';
+        state.progress.saveFailed = res.saveFailed;
+        renderSaveAlert();
+      })
+      .catch(function (e) {
+        // 4xx は中身が受け付けられなかったとき（長すぎる、など）。同じものを送り直しても通らない
+        var rejected = e.cause >= 400 && e.cause < 500;
+        saveProblem = rejected ? e.message
+          : 'アプリにつながりません。アプリが動いているか確かめてください（つながりしだい保存します）。';
+        renderSaveAlert();
+        // 待っているあいだに新しい入力があれば、そちらが送られるので積み直さない
+        if (!rejected && !pendingSaves[key]) { queueSave(payload, SAVE_RETRY_MS); }
       });
-    }, 800);
+  }
+
+  /**
+   * 待っている下書きを、いますぐ送る。画面を離れるときに呼ぶ。
+   * ふつうの fetch は画面が消えると取り消されることがあるので、sendBeacon を使う。
+   */
+  function flushSaves() {
+    Object.keys(pendingSaves).forEach(function (key) {
+      var pending = pendingSaves[key];
+      var body = new Blob([JSON.stringify(pending.payload)], { type: 'application/json' });
+      if (navigator.sendBeacon && navigator.sendBeacon('/api/save', body)) {
+        // 届いたかどうかは分からない。画面が残っていれば、待ち時間のあとにもう一度送って確かめる
+        return;
+      }
+      // 約64KBを超えるとsendBeaconは断る。間に合わないこともあるが、何もしないよりよい
+      clearTimeout(pending.timer);
+      sendSave(key);
+    });
+  }
+
+  /** 保存できていないあいだ、画面の下に出し続ける。書けたら自然に消える。 */
+  function renderSaveAlert() {
+    var el = document.getElementById('saveAlert');
+    var message = saveProblem
+      || (state && state.progress.saveFailed
+        ? '進捗のファイルに書き込めません。ディスクの空き容量と、フォルダの権限を確かめてください。' : '');
+    el.hidden = !message;
+    // 同じ文を入れ直すと、読み上げが保存のたびに繰り返される
+    var text = message ? '⚠ 保存できていません。' + message : '';
+    if (el.textContent !== text) { el.textContent = text; }
   }
 
   /** 実行（採点）は1問ずつ。走っている問題のボタンだけを止める。 */
@@ -8070,6 +8131,9 @@
         + '戻したいときは、アプリを終了してから progress.json へ戻してください'
         + '（動かしたまま戻すと、終了時に消えたほうで上書きされます）。\n\n'
         + '本当にリセットしますか？')) { return; }
+    // 待っている下書きが、リセットしたあとに書き戻されないようにする
+    Object.keys(pendingSaves).forEach(function (key) { clearTimeout(pendingSaves[key].timer); });
+    pendingSaves = {};
     api('reset', {})
       .then(function (data) {
         // 設定パネルの中から呼ばれるので、先に閉じる。開いたままだと、下で描き直した
@@ -8126,12 +8190,16 @@
 
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
+      flushSaves();
       beaconCafePassiveStop();
     } else {
       syncCafePassiveMode();
     }
   });
-  window.addEventListener('pagehide', beaconCafePassiveStop);
+  window.addEventListener('pagehide', function () {
+    flushSaves();
+    beaconCafePassiveStop();
+  });
 
   boot();
 })();

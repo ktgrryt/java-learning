@@ -53,6 +53,7 @@ public final class ProgressLoadCheck {
             emptyFileIsLeftAlone(dir);
             resetKeepsABackup(dir);
             writesLandOnDiskBeforeTheSwap(dir);
+            failedWritesAreReported(dir);
             reorderedTasksKeepTheirOwnProgress(dir);
             shuffledChoicesKeepPointingAtTheSameAnswer(dir);
             rewrittenQuizzesForgetTheOldAnswer(dir);
@@ -66,6 +67,21 @@ public final class ProgressLoadCheck {
         } finally {
             deleteTree(dir);
         }
+    }
+
+    /** 書けなかったことを覚えて画面へ伝え、書けるようになったら取り消す。 */
+    private static void failedWritesAreReported(Path dir) throws Exception {
+        Path file = dir.resolve("unwritable.json");
+        ProgressStore store = new ProgressStore(file);
+        Path blocker = Files.createDirectory(dir.resolve("unwritable.json.tmp"));   // 一時ファイルを作れなくする
+        store.saveCode("1-1#1", "// 書けない間の下書き");
+        store.flushNow();
+        ok("書けなかったら saveFailed になる", store.saveFailed() && !Files.exists(file));
+
+        Files.delete(blocker);
+        store.flushNow();
+        ok("書けるようになったら下書きが残り、saveFailed も戻る",
+                !store.saveFailed() && read(file).contains("書けない間の下書き"));
     }
 
     /** JSONとして読めないファイルは、退避して作り直す（起動できないままにはしない）。 */
