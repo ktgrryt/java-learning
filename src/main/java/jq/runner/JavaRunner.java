@@ -206,6 +206,17 @@ public final class JavaRunner {
         if (!compiled.success()) {
             throw new IllegalStateException("コンパイルできていないコードは実行できません");
         }
+        return execute(compiled.workDir.toString(), compiled.mainClass(), compiled.workDir,
+                stdin, compiled.libFileNames);
+    }
+
+    /**
+     * 別JVMで1回実行する。{@link SqlRunner} も同じ上限と止め方を使う。
+     *
+     * @param libFileNames スタックトレースから行を落とす同梱ライブラリのファイル名
+     */
+    static RunResult execute(String classPath, String mainClass, Path workDir, String stdin,
+                             Set<String> libFileNames) {
         String javaBin = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         List<String> command = List.of(
                 javaBin,
@@ -220,10 +231,10 @@ public final class JavaRunner {
                 // OSの地域設定やLANGでロケールが決まるので、固定しないと同じ解答が環境によって落ちる。
                 "-Duser.language=ja",
                 "-Duser.country=JP",
-                "-cp", compiled.workDir.toString(),
-                compiled.mainClass());
+                "-cp", classPath,
+                mainClass);
         ProcessBuilder pb = new ProcessBuilder(ProcessGroupCommand.wrap(command));
-        pb.directory(compiled.workDir.toFile());
+        pb.directory(workDir.toFile());
         pb.environment().remove("BASH_ENV");
         pb.environment().remove("ENV");
 
@@ -274,7 +285,7 @@ public final class JavaRunner {
         err.finish();
         return new RunResult(
                 out.text(),
-                trimStackTrace(err.text(), compiled.libFileNames),
+                trimStackTrace(err.text(), libFileNames),
                 exitCode,
                 timedOut,
                 out.truncated() || err.truncated());
@@ -491,7 +502,7 @@ public final class JavaRunner {
         return libFileNames.contains(frame.substring(open + 1, dot + ".java".length()));
     }
 
-    private static void deleteRecursively(Path dir) {
+    static void deleteRecursively(Path dir) {
         if (!Files.exists(dir)) {
             return;
         }

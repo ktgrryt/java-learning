@@ -97,6 +97,50 @@
     return out;
   }
 
+  var SQL_KEYWORDS = [
+    'select', 'from', 'where', 'join', 'left', 'right', 'inner', 'outer', 'on', 'group', 'by',
+    'having', 'order', 'asc', 'desc', 'limit', 'offset', 'distinct', 'as', 'and', 'or', 'not',
+    'in', 'is', 'between', 'like', 'exists', 'case', 'when', 'then', 'else', 'end', 'union', 'all',
+    'insert', 'into', 'values', 'update', 'set', 'delete', 'create', 'alter', 'drop', 'table',
+    'index', 'column', 'add', 'constraint', 'primary', 'key', 'foreign', 'references', 'unique',
+    'check', 'default', 'begin', 'commit', 'rollback', 'explain', 'analyze', 'for', 'with', 'if'
+  ];
+  var SQL_TYPES = ['bigint', 'integer', 'int', 'varchar', 'text', 'decimal', 'numeric', 'boolean',
+    'date', 'timestamp', 'time', 'zone'];
+
+  // 書きかけ（閉じていない文字列やコメント）でも壊れないようにするのは、Java側と同じ
+  var SQL_TOKEN = new RegExp([
+    '(\\/\\*[\\s\\S]*?(?:\\*\\/|$)|--[^\\n]*)',   // 1: コメント
+    "('[^']*(?:'|$))",                           // 2: 文字列
+    '(' + word(['null', 'true', 'false']) + ')', // 3: 決まった値
+    '(' + word(SQL_KEYWORDS) + ')',              // 4: キーワード
+    '(' + word(SQL_TYPES) + ')',                 // 5: 列の型
+    '(\\b\\d+(?:\\.\\d+)?\\b)',                 // 6: 数値
+    '(\\b[a-zA-Z_]\\w*(?=\\())'                 // 7: SUM( などの関数
+  ].join('|'), 'gi');
+
+  var SQL_CLASSES = ['', 'tok-comment', 'tok-string', 'tok-literal', 'tok-keyword', 'tok-type',
+    'tok-number', 'tok-fn'];
+
+  /** SQLを、色付け用の <span> を含むHTMLにする。 */
+  function highlightSql(code) {
+    var out = '';
+    var last = 0;
+    code.replace(SQL_TOKEN, function (match) {
+      var offset = arguments[arguments.length - 2];
+      for (var g = 1; g < SQL_CLASSES.length; g++) {
+        if (arguments[g] !== undefined) {
+          out += escapeHtml(code.slice(last, offset)) +
+            '<span class="' + SQL_CLASSES[g] + '">' + escapeHtml(match) + '</span>';
+          last = offset + match.length;
+          break;
+        }
+      }
+      return match;
+    });
+    return out + escapeHtml(code.slice(last));
+  }
+
   /** 出力例などJava以外のテキスト。色は付けずエスケープだけする。 */
   function highlightPlain(text) {
     return escapeHtml(text);
@@ -104,6 +148,7 @@
 
   global.JQHighlight = {
     java: highlightJava,
+    sql: highlightSql,
     plain: highlightPlain,
     escapeHtml: escapeHtml
   };

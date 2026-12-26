@@ -29,6 +29,18 @@ public final class Judge {
     }
 
     public static CaseResult judge(TestCase testCase, RunResult run) {
+        String hint;
+        if (run.timedOut()) {
+            hint = "5秒以内に終わりませんでした。ループが終わらなくなっていないか、"
+                    + "条件やカウンタの増やし忘れを確かめましょう。";
+        } else {
+            hint = ErrorTranslator.forRuntimeError(run.stderr());
+        }
+        return judge(testCase, run, hint);
+    }
+
+    /** @param hint エラーの直し方。Java以外（SQL）は、実行した側が決めて渡す */
+    public static CaseResult judge(TestCase testCase, RunResult run, String hint) {
         String expected = normalize(testCase.expected());
         String actual = normalize(run.stdout());
 
@@ -38,14 +50,6 @@ public final class Judge {
         List<CaseResult.DiffLine> diff = diffTruncated
                 ? List.copyOf(allDiff.subList(0, MAX_DIFF_LINES))
                 : allDiff;
-
-        String hint;
-        if (run.timedOut()) {
-            hint = "5秒以内に終わりませんでした。ループが終わらなくなっていないか、"
-                    + "条件やカウンタの増やし忘れを確かめましょう。";
-        } else {
-            hint = ErrorTranslator.forRuntimeError(run.stderr());
-        }
 
         return new CaseResult(
                 testCase.label(),

@@ -78,7 +78,8 @@
   function codeBlock(lang, lines) {
     var code = lines.join('\n');
     var isJava = lang === 'java';
-    var html = isJava ? global.JQHighlight.java(code) : global.JQHighlight.plain(code);
+    var html = isJava ? global.JQHighlight.java(code)
+      : lang === 'sql' ? global.JQHighlight.sql(code) : global.JQHighlight.plain(code);
     var label = lang === '' ? '' : '<div class="code-lang">' + esc(lang) + '</div>';
     return '<div class="code-block">' + label
       + '<pre class="code' + (isJava ? '' : ' code-plain') + '"><code>' + html

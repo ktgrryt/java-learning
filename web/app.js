@@ -20,6 +20,7 @@
   var md = window.JQMarkdown.render;
   var esc = window.JQHighlight.escapeHtml;
   var hlJava = window.JQHighlight.java;
+  var hlSql = window.JQHighlight.sql;
 
   var state = null;        // サーバから受け取った最新の state
   var lessonIndex = {};    // レッスンID -> レッスン（setState で作る）
@@ -5117,19 +5118,23 @@
     var artifact = task.type === 'artifact';
     var project = task.type === 'project';
     var runtimeLab = task.type === 'runtime-lab';
+    var sql = task.type === 'sql';
     var multiFile = project || runtimeLab;
     var workspace = runtimeLab ? task.runtimeLab : task.project;
     var editTitle = runtimeLab ? '実行環境を使うlabを編集'
-      : (project ? 'プロジェクトを編集' : (artifact ? 'ファイルを編集' : 'コードを書く'));
+      : (project ? 'プロジェクトを編集' : (artifact ? 'ファイルを編集' : (sql ? 'SQLを書く' : 'コードを書く')));
     var submitLabel = submitButtonLabel(task);
-    // 採点せずに走らせられるのは単一ファイルのJavaだけ。artifactは設定ファイルの検証、
+    // 採点せずに走らせられるのは単一ファイルのJavaとSQLだけ。artifactは設定ファイルの検証、
     // project / runtime-lab は外の道具を動かすので、1回走らせる意味がない
     var tryable = !artifact && !multiFile;
-    var tryInput = tryable ? tryInputHtml(task) : '';
+    // SQLは入力を読まない。用意した表に対して流す
+    var tryInput = tryable && !sql ? tryInputHtml(task) : '';
     var shortcut = multiFile
       ? 'ファイルを切り替えて編集　·　⌘/Ctrl + Enter で実行'
       : artifact
       ? 'Tab で字下げ　·　⌘/Ctrl + Enter で検証'
+      : sql
+      ? 'Tab で字下げ　·　⌘/Ctrl + Enter で提出　·　⇧ を足すと試しに実行'
       : 'Tab で補完（候補は ' + completionMoveKeysText() + ' で選ぶ）　·　'
         + '⌘/Ctrl + Enter で提出　·　⇧ を足すと試しに実行';
 
@@ -5202,8 +5207,8 @@
       editor.onChange(function () { scheduleSave(n); });
     } else {
       editor = new window.JQEditor(block.querySelector('#editorHost-' + n), {
-        language: artifact ? task.artifact.format : 'java',
-        ariaLabel: artifact ? task.artifact.path + 'を編集する欄' : 'コードを書く欄'
+        language: artifact ? task.artifact.format : (sql ? 'sql' : 'java'),
+        ariaLabel: artifact ? task.artifact.path + 'を編集する欄' : (sql ? 'SQLを書く欄' : 'コードを書く欄')
       });
       // 復習は解き直しなので、通した解答が最初から入っていては意味がない。ひな形から始める
       editor.setValue(!review && task.savedCode != null && task.savedCode !== ''
@@ -5220,7 +5225,7 @@
       block.querySelector('#tryBtn-' + n).addEventListener('click', function () { tryRun(n); });
     }
     block.querySelector('[data-role="restore"]').addEventListener('click', function () {
-      if (window.confirm((multiFile ? '編集した複数ファイル' : (artifact ? '編集した内容' : '書いたコード'))
+      if (window.confirm((multiFile ? '編集した複数ファイル' : (artifact ? '編集した内容' : (sql ? '書いたSQL' : '書いたコード')))
           + 'を消して、最初のひな形に戻します。よろしいですか？')) {
         if (multiFile) { editor.restore(); } else { editor.setValue(task.starterCode); }
         editor.focus();
@@ -5701,16 +5706,23 @@
     var hiddenNote = task.hiddenCaseCount
       ? '<p class="case-hidden-note">🔒 このほかに <b>' + task.hiddenCaseCount
         + '件</b> の隠しテストがあります（提出すると結果が見えます）。'
-        + 'たまたま通るコードではなく、どんな入力でも正しく動くコードを書きましょう。</p>'
+        + (task.type === 'sql'
+          ? 'データを変えても正しい結果になるSQLを書きましょう。</p>'
+          : 'たまたま通るコードではなく、どんな入力でも正しく動くコードを書きましょう。</p>')
       : '';
 
     return '<div class="cases">' +
       '<div class="cases-title">試されること（全' + task.totalCaseCount + '件）</div>' +
       '<table class="case-table">' +
-      '<thead><tr>' + (usesStdin ? '<th>入力</th>' : '') + '<th>期待する出力</th></tr></thead>' +
+      '<thead><tr>' + (usesStdin ? '<th>' + caseInputLabel(task) + '</th>' : '') + '<th>期待する出力</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table>' +
       hiddenNote +
       '</div>';
+  }
+
+  /** ケースの左の列の見出し。SQLの問題では、確かめるために流すSQLが入っている。 */
+  function caseInputLabel(task) {
+    return task && task.type === 'sql' ? '確かめるSQL' : '入力';
   }
 
   function renderHintButton(task) {
@@ -5733,7 +5745,7 @@
         '  <span class="sample-caption">🧪 ' + esc(sample.caption) + '</span>' +
         '  <button class="run-btn small" data-i="' + index + '">▶ サンプルを実行</button>' +
         '</div>' +
-        '<pre class="code"><code>' + hlJava(sample.code) + '</code></pre>' +
+        '<pre class="code"><code>' + (sample.language === 'sql' ? hlSql : hlJava)(sample.code) + '</code></pre>' +
         '<div class="sample-out" hidden></div>';
 
       var out = box.querySelector('.sample-out');
@@ -5746,7 +5758,9 @@
         out.textContent = '';
         // libLessonId は「同梱ライブラリの引き当て」専用。lessonId を送ると
         // サンプルのコードが1問目の書きかけとして保存されてしまう
-        api('run', { code: sample.code, stdin: sample.stdin || '', libLessonId: currentId })
+        api('run', sample.language === 'sql'
+          ? { code: sample.code, language: 'sql', libLessonId: currentId, sampleIndex: index }
+          : { code: sample.code, stdin: sample.stdin || '', libLessonId: currentId })
           .then(function (res) {
             out.innerHTML = renderRunOutput(res);
           })
@@ -5873,7 +5887,11 @@
     setBusy(taskId, true, '実行中…', 'try');
     result.innerHTML = '<div class="card card-result"><div class="spinner">実行中…</div></div>';
     var stdinBox = document.getElementById('tryStdin-' + taskId);
+    var lesson = findLesson(currentId);
+    var task = lesson && findTask(lesson, taskId);
     api('run', {
+      language: task && task.type === 'sql' ? 'sql' : 'java',
+      taskId: taskId,
       code: editors[taskId].getValue(),
       stdin: stdinBox ? stdinBox.value : '',
       // libLessonId は同梱ライブラリの引き当て専用の参照ID（採点も保存もしない口）
@@ -5985,6 +6003,9 @@
 
   function renderJudgement(res, taskId) {
     var result = document.getElementById('result-' + taskId);
+    var judgedLesson = findLesson(currentId);
+    var judgedTask = judgedLesson && findTask(judgedLesson, taskId);
+    var sqlTask = !!judgedTask && judgedTask.type === 'sql';
     var html = '<div class="card card-result ' + (res.allPass ? 'ok' : 'ng') + '">';
 
     if (res.runtimeLab) {
@@ -6086,7 +6107,9 @@
     }
 
     if (!res.allPass && !outputAllPass) {
-      html += '<p class="result-lead">通らなかったケースを見て、どんな入力で答えがずれるか確かめましょう。</p>';
+      html += '<p class="result-lead">' + (sqlTask
+        ? '通らなかったケースを見て、どの行や列がずれているか確かめましょう。'
+        : '通らなかったケースを見て、どんな入力で答えがずれるか確かめましょう。') + '</p>';
     }
 
     html += '<ul class="case-results">';
@@ -6107,7 +6130,7 @@
             + '<div class="out-label out-label-err">実行中にエラーが出ました</div>'
             + '<pre class="out-pre out-pre-err">' + esc(c.stderr) + '</pre></div>';
         } else {
-          html += '<div class="case-detail">' + renderDiff(c) + '</div>';
+          html += '<div class="case-detail">' + renderDiff(c, sqlTask ? '確かめるSQL' : '入力') + '</div>';
         }
         if (c.hint) {
           html += '<div class="hint-box">💡 ' + esc(c.hint) + '</div>';
@@ -6142,7 +6165,7 @@
   }
 
   /** 期待と実際を行単位で並べる。ずれた行だけ色を付ける。 */
-  function renderDiff(c) {
+  function renderDiff(c, inputLabel) {
     var rows = c.diff.map(function (d) {
       var show = function (v) {
         return v === null
@@ -6164,8 +6187,8 @@
     var stdin = String(c.stdin || '').replace(/\n$/, '');
     var inputRow = !stdin ? ''
       : stdin.indexOf('\n') >= 0
-        ? '<div class="diff-input">入力<pre class="diff-stdin">' + esc(stdin) + '</pre></div>'
-        : '<div class="diff-input">入力: <code>' + esc(stdin) + '</code></div>';
+        ? '<div class="diff-input">' + inputLabel + '<pre class="diff-stdin">' + esc(stdin) + '</pre></div>'
+        : '<div class="diff-input">' + inputLabel + ': <code>' + esc(stdin) + '</code></div>';
 
     // 出力が長すぎるときはサーバ側で行を切っている。黙って隠すと
     // 「ここから先は合っている」と誤解させるので、切ったことを書いておく
@@ -6280,7 +6303,8 @@
             }).join('');
           } else {
             solutionBody = '<pre class="code"><code>' +
-              (task.type === 'artifact' ? esc(res.solution) : hlJava(res.solution)) + '</code></pre>';
+              (task.type === 'artifact' ? esc(res.solution)
+                : (task.type === 'sql' ? hlSql : hlJava)(res.solution)) + '</code></pre>';
           }
           row.innerHTML = '<div class="card card-solution">'
             + '<div class="solution-head">📖 模範解答'

@@ -23,6 +23,7 @@ import jq.runner.JavaRunner;
 import jq.runner.PreflightRunner;
 import jq.runner.ProjectRunner;
 import jq.runner.RuntimeLabRunner;
+import jq.runner.SqlRunner;
 import jq.runner.RunResult;
 
 import java.io.IOException;
@@ -99,6 +100,7 @@ public final class ApiHandler implements HttpHandler {
     private final ContentLoader loader;
     private final ProgressStore progress;
     private final JavaRunner runner = new JavaRunner();
+    private final SqlRunner sqlRunner;
     private final ProjectRunner projectRunner = new ProjectRunner();
     private final RuntimeLabRunner runtimeLabRunner = new RuntimeLabRunner();
     private final PreflightRunner preflightRunner = new PreflightRunner();
@@ -113,6 +115,7 @@ public final class ApiHandler implements HttpHandler {
 
     public ApiHandler(ContentLoader loader, ProgressStore progress) {
         this.loader = loader;
+        this.sqlRunner = new SqlRunner(loader.contentDir());
         this.progress = progress;
         this.cafeApi = new CafeApi(progress, curriculum::get);
         this.curriculum.set(loader.load());
@@ -609,6 +612,14 @@ public final class ApiHandler implements HttpHandler {
         String libLessonId = MiniJson.str(body, "libLessonId", "");
 
         Map<String, Object> result = new LinkedHashMap<>();
+        if (MiniJson.str(body, "language", "java").equals("sql")) {
+            SqlRunner.Outcome outcome = tryRunSql(body, libLessonId, code);
+            result.put("compiled", true);
+            result.put("diagnostics", List.of());
+            result.put("run", outcome.run().toJson());
+            result.put("hint", outcome.hint());
+            return result;
+        }
         try (JavaRunner.Compiled compiled = runner.compile(code, libSourcesOf(libLessonId))) {
             result.put("compiled", compiled.success());
             result.put("diagnostics", diagnosticsJson(compiled.diagnostics()));
@@ -622,6 +633,27 @@ public final class ApiHandler implements HttpHandler {
                     : jq.runner.ErrorTranslator.forRuntimeError(run.stderr()));
         }
         return result;
+    }
+
+    /**
+     * SQLを試しに1回流す。用意しておく表は、解説のサンプル（{@code sampleIndex}）か
+     * 問題（{@code taskId}）の設定から引く。問題なら、見えている最初のケースのデータも足す。
+     */
+    private SqlRunner.Outcome tryRunSql(Map<String, Object> body, String lessonId, String code) {
+        Lesson lesson = curriculum.get().lesson(lessonId)
+                .orElseThrow(() -> new BadRequest("知らないレッスンです: " + lessonId));
+        int sampleIndex = MiniJson.intOf(body, "sampleIndex", -1);
+        if (sampleIndex >= 0) {
+            if (sampleIndex >= lesson.samples().size() || !lesson.samples().get(sampleIndex).isSql()) {
+                throw new BadRequest("知らないサンプルです: " + lessonId);
+            }
+            return sqlRunner.tryRun(lesson.samples().get(sampleIndex).setup(), "", code);
+        }
+        Task task = requireTask(lessonId, taskId(body));
+        if (!task.isSql()) {
+            throw new BadRequest("SQLの問題ではありません: " + lessonId + "#" + task.id());
+        }
+        return sqlRunner.tryRun(task.sql().setup(), task.sql().cases().get(0).data(), code);
     }
 
     /**
@@ -696,6 +728,37 @@ public final class ApiHandler implements HttpHandler {
             ProgressStore.ReviewOutcome outcome =
                     progress.recordMasterySubmission(key, validation.allPass(), review);
             if (validation.allPass()) {
+                addClearRewards(result, c, lesson, task, lessonId, taskId, key, outcome);
+            }
+            result.put("delta", delta(lessonId));
+            return result;
+        }
+
+        if (task.isSql()) {
+            List<String> sourceFailures = SourceChecker.failures(task.sourceChecks(), code, true);
+            List<Object> cases = new ArrayList<>();
+            int passed = 0;
+            for (int i = 0; i < task.cases().size(); i++) {
+                jq.content.SqlSpec.CaseSql sql = task.sql().cases().get(i);
+                SqlRunner.Outcome outcome =
+                        sqlRunner.run(task.sql().setup(), sql.data(), code, sql.after());
+                CaseResult cr = Judge.judge(task.cases().get(i), outcome.run(), outcome.hint());
+                if (cr.pass()) {
+                    passed++;
+                }
+                cases.add(cr.toJson());
+            }
+            boolean allPass = sourceFailures.isEmpty() && passed == task.cases().size();
+            result.put("compiled", true);
+            result.put("diagnostics", List.of());
+            result.put("sourceFailures", sourceFailures);
+            result.put("cases", cases);
+            result.put("passedCount", passed);
+            result.put("allPass", allPass);
+            progress.recordPassed(key, passed);
+            ProgressStore.ReviewOutcome outcome =
+                    progress.recordMasterySubmission(key, allPass, review);
+            if (allPass) {
                 addClearRewards(result, c, lesson, task, lessonId, taskId, key, outcome);
             }
             result.put("delta", delta(lessonId));
@@ -1140,7 +1203,7 @@ public final class ApiHandler implements HttpHandler {
             m.put("files", task.isProject()
                     ? task.project().solutionFilesJson() : task.runtimeLab().solutionFilesJson());
         } else {
-            m.put("solution", task.isArtifact()
+            m.put("solution", task.isArtifact() || task.isSql()
                     ? task.solution()
                     : JavaSnippetFormatter.formatIfCompact(task.solution()));
         }

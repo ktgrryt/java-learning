@@ -207,8 +207,8 @@
     this._shiftAutoClosed(this._lastValue === null ? text : this._lastValue, text);
     this._lastValue = text;
     // 末尾が改行だと <pre> の最終行が潰れるので、見えない1文字を足して高さを保つ
-    var highlighter = this.language === 'java'
-      ? global.JQHighlight.java
+    var highlighter = this.language === 'java' ? global.JQHighlight.java
+      : this.language === 'sql' ? global.JQHighlight.sql
       : global.JQHighlight.plain;
     this.code.innerHTML = highlighter(text + '\n');
 

@@ -111,7 +111,8 @@ public record Lesson(
         for (Sample s : samples) {
             Map<String, Object> sm = new LinkedHashMap<>();
             sm.put("caption", s.caption());
-            sm.put("code", JavaSnippetFormatter.formatIfCompact(s.code()));
+            sm.put("code", s.isSql() ? s.code() : JavaSnippetFormatter.formatIfCompact(s.code()));
+            sm.put("language", s.isSql() ? "sql" : "java");
             sm.put("stdin", s.stdin());
             if (s.expected() != null) {
                 sm.put("expected", s.expected());

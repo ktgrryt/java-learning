@@ -99,6 +99,15 @@ def verify_task(lid, task, problems, warnings):
         if not starter.get("syntaxValid"):
             problems.append(f"{where}のひな形を{task['artifact']['format']}として読めない")
             print(f"      {RED}{starter.get('syntaxError', '')}{RESET}")
+    elif task.get("type") == "sql":
+        # ひな形はメモだけのことが多く、流すと「まだ書かれていません」になる。それは正しい。
+        # ここでは採点の口が動くことと、書く前から合格にならないことだけを見る
+        starter = post("submit", {
+            "lessonId": lid, "taskId": tid,
+            "code": task["starterCode"], "review": True
+        })
+        if "cases" not in starter:
+            problems.append(f"{where}のSQLを採点できない: {starter.get('error')}")
     elif STRICT_STARTERS:
         # ひな形も全ケースで採点する（review=True なので書いたコードは保存されない）。
         starter = post("submit", {
@@ -263,8 +272,12 @@ def main():
 
             # ── サンプルコードが実行できるか ──────────────────────────
             for i, sample in enumerate(lesson["samples"]):
-                res = post("run", {"code": sample["code"], "stdin": sample.get("stdin", ""),
-                                   "libLessonId": lid})
+                if sample.get("language") == "sql":
+                    res = post("run", {"code": sample["code"], "language": "sql",
+                                       "libLessonId": lid, "sampleIndex": i})
+                else:
+                    res = post("run", {"code": sample["code"], "stdin": sample.get("stdin", ""),
+                                       "libLessonId": lid})
                 if not res.get("compiled"):
                     problems.append(f"サンプル{i + 1}がコンパイルできない")
                     show_diagnostics(res.get("diagnostics", []))

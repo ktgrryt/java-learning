@@ -2,6 +2,7 @@ package jq.judge;
 
 import jq.content.SourceCheck;
 import jq.format.JavaText;
+import jq.format.SqlText;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,12 +15,18 @@ public final class SourceChecker {
     }
 
     public static List<String> failures(List<SourceCheck> checks, String source) {
+        return failures(checks, source, false);
+    }
+
+    /** @param sql Javaではなく、SQLを検査するなら true（コメントと文字列の書き方が違う） */
+    public static List<String> failures(List<SourceCheck> checks, String source, boolean sql) {
         if (checks.isEmpty()) {
             return List.of();
         }
         List<String> failures = new ArrayList<>();
         for (SourceCheck check : checks) {
-            int count = count(check, source);
+            int count = sql ? matches(check, SqlText.blankOutCommentsAndStrings(source))
+                    : count(check, source);
             if (count < check.minimum()
                     || (check.maximum() >= 0 && count > check.maximum())) {
                 failures.add(check.message());
@@ -58,7 +65,11 @@ public final class SourceChecker {
                 throw new IllegalStateException("提出ソースの構文を確認できません", e);
             }
         }
-        Matcher matcher = check.pattern().matcher(codeOnly(source));
+        return matches(check, codeOnly(source));
+    }
+
+    private static int matches(SourceCheck check, String code) {
+        Matcher matcher = check.pattern().matcher(code);
         int count = 0;
         while (matcher.find()) count++;
         return count;

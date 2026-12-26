@@ -59,6 +59,11 @@ public final class ContentLoader {
         this.contentDir = contentDir;
     }
 
+    /** 教材のフォルダ。同梱のデータベース（{@code lib/h2/}）の場所を引くために使う。 */
+    public Path contentDir() {
+        return contentDir;
+    }
+
     /**
      * content/ の中身が変わったかを見分けるための印。
      *
@@ -259,7 +264,8 @@ public final class ContentLoader {
                     MiniJson.str(s, "caption", "サンプル"),
                     MiniJson.requireStr(s, "code"),
                     MiniJson.str(s, "stdin", ""),
-                    s.containsKey("expected") ? MiniJson.str(s, "expected", "") : null));
+                    s.containsKey("expected") ? MiniJson.str(s, "expected", "") : null,
+                    MiniJson.str(s, "language", "java").equals("sql") ? MiniJson.str(s, "setup", "") : null));
         }
 
         return new Lesson(
@@ -457,18 +463,19 @@ public final class ContentLoader {
 
         String type = MiniJson.str(raw, "type", "single-file");
         if (!type.equals("single-file") && !type.equals("artifact") && !type.equals("project")
-                && !type.equals("runtime-lab")) {
-            throw new IllegalStateException(where + " の type は single-file / artifact / project / runtime-lab "
+                && !type.equals("runtime-lab") && !type.equals("sql")) {
+            throw new IllegalStateException(where + " の type は single-file / sql / artifact / project / runtime-lab "
                     + "のいずれかにしてください: " + type);
         }
 
         List<TestCase> cases = new ArrayList<>();
         collectCases(cases, MiniJson.list(raw, "visibleCases"), false);
         collectCases(cases, MiniJson.list(raw, "hiddenCases"), true);
-        if (type.equals("single-file") && cases.isEmpty()) {
+        boolean graded = type.equals("single-file") || type.equals("sql");
+        if (graded && cases.isEmpty()) {
             throw new IllegalStateException(where + " にテストケースがありません");
         }
-        if (!type.equals("single-file") && !cases.isEmpty()) {
+        if (!graded && !cases.isEmpty()) {
             throw new IllegalStateException(where + " の " + type + " 問題には "
                     + "visibleCases / hiddenCases を使えません");
         }
@@ -497,19 +504,21 @@ public final class ContentLoader {
         for (Object o : MiniJson.list(raw, "sourceChecks")) {
             Map<String, Object> check = MiniJson.asObj(o);
             sourceChecks.add(SourceCheck.of(
-                    MiniJson.requireStr(check, "pattern"),
+                    // SQLは大文字でも小文字でも同じ意味なので、どちらで書いても数える
+                    (type.equals("sql") ? "(?i)" : "") + MiniJson.requireStr(check, "pattern"),
                     MiniJson.intOf(check, "minimum", 1),
                     MiniJson.intOf(check, "maximum", -1),
                     MiniJson.requireStr(check, "message"),
                     MiniJson.str(check, "type", "regex")));
         }
-        if (!type.equals("single-file") && !sourceChecks.isEmpty()) {
+        if (!graded && !sourceChecks.isEmpty()) {
             throw new IllegalStateException(where + " の " + type + " 問題には sourceChecks を使えません");
         }
 
         ArtifactSpec artifact = type.equals("artifact") ? parseArtifact(raw, where) : null;
         ProjectSpec project = type.equals("project") ? parseProject(raw, where) : null;
         RuntimeLabSpec runtimeLab = type.equals("runtime-lab") ? parseRuntimeLab(raw, where) : null;
+        SqlSpec sql = type.equals("sql") ? parseSql(raw, where) : null;
 
         String kind = MiniJson.str(raw, "kind", defaultKind);
         if (!kind.equals("practice") && !kind.equals("drill") && !kind.equals("applied")) {
@@ -537,8 +546,25 @@ public final class ContentLoader {
                 artifact,
                 project,
                 runtimeLab,
+                sql,
                 List.copyOf(rubric),
                 List.copyOf(parseObjectiveIds(raw, where, objectiveIds)));
+    }
+
+    /** SQL問題の、先に流すSQLと、ケースごとのSQLを読む。 */
+    private static SqlSpec parseSql(Map<String, Object> raw, String where) {
+        List<SqlSpec.CaseSql> cases = new ArrayList<>();
+        for (String key : List.of("visibleCases", "hiddenCases")) {
+            for (Object o : MiniJson.list(raw, key)) {
+                Map<String, Object> c = MiniJson.asObj(o);
+                if (c.containsKey("stdin")) {
+                    throw new IllegalStateException(where + " のケースに stdin は書けません"
+                            + "（データは data、確かめるSQLは after に書きます）");
+                }
+                cases.add(new SqlSpec.CaseSql(MiniJson.str(c, "data", ""), MiniJson.str(c, "after", "")));
+            }
+        }
+        return new SqlSpec(MiniJson.str(raw, "setup", ""), List.copyOf(cases));
     }
 
     private RuntimeLabSpec parseRuntimeLab(Map<String, Object> raw, String where) {
@@ -897,10 +923,18 @@ public final class ContentLoader {
             String fallbackLabel = (hidden ? "隠しケース" : "ケース") + index++;
             out.add(new TestCase(
                     MiniJson.str(c, "label", fallbackLabel),
-                    MiniJson.str(c, "stdin", ""),
+                    c.containsKey("data") || c.containsKey("after")
+                            ? sqlCaseText(MiniJson.str(c, "data", ""), MiniJson.str(c, "after", ""))
+                            : MiniJson.str(c, "stdin", ""),
                     MiniJson.str(c, "expected", ""),
                     hidden));
         }
+    }
+
+    /** SQL問題のケースで、画面の「確かめるSQL」に出す文。実行には {@link SqlSpec.CaseSql} を使う。 */
+    private static String sqlCaseText(String data, String after) {
+        String added = data.isBlank() ? "" : "-- このテストだけで足すデータ\n" + data.strip();
+        return added + (added.isEmpty() || after.isBlank() ? "" : "\n\n") + after.strip();
     }
 
     private static String defaultStarter() {

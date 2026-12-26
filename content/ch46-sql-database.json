@@ -1,32 +1,32 @@
 {
   "id": "ch46",
   "title": "SQLとリレーショナルデータベース",
-  "subtitle": "表の設計・問い合わせ・トランザクションをコードにつなぐ",
+  "subtitle": "実際のデータベースでSQLを書いて、表の設計から集計・更新までを身につける",
   "emoji": "🗄️",
   "objectives": [
     {
       "id": "ch46-o1",
-      "text": "DDLの制約を読み、アプリ側の検証とDB側の制約を両方置く理由を説明できる"
+      "text": "主キー・外部キー・CHECKなどの制約を付けて表を作り、アプリ側の検証とDB側の制約を両方置く理由を説明できる"
     },
     {
       "id": "ch46-o2",
-      "text": "JOINと集約を使って、対応する行が無い場合も落とさずに集計できる"
+      "text": "SELECT・JOIN・GROUP BYを書いて、対応する行が無い場合も落とさずに集計できる"
     },
     {
       "id": "ch46-o3",
-      "text": "実行計画を読んで、インデックスを検討すべき問い合わせを見つけられる"
+      "text": "実行計画を読んで、問い合わせに合うインデックスを作れる"
     },
     {
       "id": "ch46-o4",
-      "text": "ロックの順序をそろえてデッドロックを防ぎ、適用済みマイグレーションを直さずに進められる"
+      "text": "トランザクションとロックで同時の更新から守り、表の変更を段階に分けて進められる"
     }
   ],
   "lessons": [
     {
       "id": "46-0",
       "lessonType": "preflight",
-      "title": "事前確認：実PostgreSQLでSQL labを動かす準備",
-      "explanation": "## ここが最初のコンテナ演習です\n\nこの章の章末演習は`runtime-lab`です。提出すると、コンテナ上で一時的なPostgreSQL 16へあなたが書いたDDLとSQLを適用し、制約・JOIN・集約・HAVING・実行計画（`EXPLAIN`）を本物のDBで確認します。書いたSQLが**実際に通るか**を見るので、想像で答えが決まりません。\n\n推奨順で進めている場合、コンテナを使う演習はこの章が最初です。ここで一度そろえておけば、このあとの実DB・実サーバを使うlab（第24章・第27章・第54章・第55章など）でも同じ準備がそのまま使えます。\n\nDockerまたはPodmanのどちらかが必須で、接続できて必要イメージがある方を採点側が選びます。提出時に`postgres:16-alpine`イメージがローカルに無ければ、自動で大きなダウンロードを始めず、先に実行するpullコマンドを表示します。\n\n```bash\ndocker pull postgres:16-alpine\ndocker image inspect postgres:16-alpine\n```\n\nlabは動的なlocalhostポートと一意なコンテナ名を使い、成功・失敗・タイムアウトのいずれでもコンテナを削除します。ただしDocker自体の強制終了などで残った場合は、表示された`jq-`で始まるコンテナを確認してから削除してください。\n\nSQLを手元で書き試すだけなら、H2やローカルのPostgreSQLでも練習できます（`labs/sql/README.md`に手順があります）。ただし採点はコンテナのPostgreSQLで行います。この事前確認は★対象外です。",
+      "title": "事前確認：任意のPostgreSQL演習を動かす準備",
+      "explanation": "## 章末の、任意の演習で使う準備です\n\n章末演習の最後にある任意の演習では、コンテナで本物のPostgreSQL 16を動かします。**やらない人は、ここを飛ばしてください。** 章のほかの問題は、何も用意しなくても動きます。\n\nDockerまたはPodmanのどちらかと、`postgres:16-alpine`イメージを使います。イメージが無いときに自動で大きなダウンロードを始めることはなく、先に実行するコマンドを表示します。\n\n```bash\ndocker pull postgres:16-alpine\ndocker image inspect postgres:16-alpine\n```\n\nここでそろえておけば、このあとの実DB・実サーバを使う演習（第24章・第27章・第54章・第55章など）でも同じ準備がそのまま使えます。\n\n演習は、動的なlocalhostポートと一意なコンテナ名を使い、成功・失敗・タイムアウトのいずれでもコンテナを削除します。ただしDocker自体の強制終了などで残った場合は、表示された`jq-`で始まるコンテナを確認してから削除してください。\n\nSQLを手元で書き試す方法は、`labs/sql/README.md`にもあります。この事前確認は★対象外です。",
       "preflight": {
         "buttonLabel": "SQL labの準備を確認する",
         "checks": [
@@ -46,8 +46,105 @@
       "objectiveIds": [
         "ch46-o1"
       ],
-      "explanation": "## データのルールをDBにも持たせる\n\n**データベース**（DB）は、たくさんのデータを安全に保存し、条件で探せるようにする専用のソフトです。データは **テーブル**（表）に入れます。1件が1行、項目が1列です。\n\nDBへの命令は **SQL** という言葉で書きます。まず、テーブルを作るのが `CREATE TABLE` です。列ごとに、名前・型・守らせたい決まりを書きます。\n\n```sql\nCREATE TABLE orders (\n  id BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  total DECIMAL(12,2) NOT NULL CHECK (total >= 0)\n);\n```\n\n- `BIGINT` は `long` にあたる整数、`DECIMAL(12,2)` は小数2桁までの数です\n- `PRIMARY KEY`（主キー）は、行を1つに決める番号です。同じ値は2つ入りません\n- `REFERENCES customers(id)`（外部キー）は、「`customers` に実在するIDだけ」という決まりです\n\n注文の行には、顧客の名前を書き写さず、**顧客のIDだけ** を入れます。名前が変わっても、`customers` の1か所を直すだけで済むからです。このように同じデータを1か所にまとめることを **正規化** と呼びます。\n\n### 制約は「入口で拒む」ための仕組み\n\n`labs/sql/schema.sql` はこう書いてあります。\n\n```sql\nCREATE TABLE customers (\n    id    BIGINT PRIMARY KEY,\n    name  VARCHAR(100) NOT NULL,\n    email VARCHAR(255) NOT NULL UNIQUE\n);\n\nCREATE TABLE orders (\n    id          BIGINT PRIMARY KEY,\n    customer_id BIGINT NOT NULL,\n    status      VARCHAR(20) NOT NULL CHECK (status IN ('NEW', 'PAID', 'CANCELLED')),\n    total       DECIMAL(12, 2) NOT NULL CHECK (total >= 0),\n    created_at  TIMESTAMP WITH TIME ZONE NOT NULL,\n    CONSTRAINT fk_orders_customer FOREIGN KEY (customer_id) REFERENCES customers(id)\n);\n```\n\nそれぞれが防いでいるものが違います。\n\n| 制約 | 防ぐもの |\n|---|---|\n| `PRIMARY KEY` | 同じ行の二重登録、行を特定できない状態 |\n| `NOT NULL` | 「未入力」が混ざって集計や比較が崩れること |\n| `UNIQUE` | 同じメールで2人登録されること |\n| `CHECK` | ありえない値（負の金額、未定義のステータス） |\n| `FOREIGN KEY` | 存在しない顧客の注文（孤児行） |\n\n金額は `DECIMAL` にします。`DOUBLE` では、第42章の `0.1 + 0.2` と同じ誤差が出ます。\n\n:::more 日時の列の型（TIMESTAMP WITH TIME ZONE）\n日時は、何を保存したいかで型を選びます。PostgreSQLの `TIMESTAMP WITH TIME ZONE`（`timestamptz`）は、入力された日時をUTC基準の同じ瞬間へ変換して保存します。そのため別のタイムゾーンでも同じ瞬間を表せますが、入力時の `Asia/Tokyo` のような地域名や元のオフセット自体は保持しません。元の地域も必要なら、タイムゾーンIDを別の列へ保存します。\n:::\n\n> ⚠️ 間違えやすい点 … 「アプリで検証しているからDBは緩くていい」は成り立ちません。\n> データが入る経路はアプリだけではなく、移行スクリプト、運用の手作業、別のサービス、\n> 障害時の直接投入があります。**DBを最後の防波堤** にしておけば、どの経路から来ても\n> 不正なデータは入りません。制約は後から足すほうが（既存データが違反しているため）\n> ずっと大変です。\n\n制約を実際に定義し、不正なINSERTが拒否されることは章末のPostgreSQL演習で確かめます。",
-      "samples": [],
+      "explanation": "## データのルールをDBにも持たせる\n\n**データベース**（DB）は、たくさんのデータを安全に保存し、条件で探せるようにする専用のソフトです。データは **テーブル**（表）に入れます。1件が1行、項目が1列です。\n\nDBへの命令は **SQL** という言葉で書きます。1つの命令の終わりには `;` を付けます。`--` から行の終わりまではメモで、実行されません。\n\n### CREATE TABLE … 表を作る\n\n列ごとに、名前・型・守らせたい決まりを書き、カンマで区切ります。\n\n```sql\nCREATE TABLE orders (\n  id BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status VARCHAR(20) NOT NULL CHECK (status IN ('NEW', 'PAID', 'CANCELLED')),\n  total INTEGER NOT NULL CHECK (total >= 0)\n);\n```\n\n| 型 | 入るもの |\n|---|---|\n| `INTEGER` / `BIGINT` | 整数。Javaの `int` / `long` にあたる |\n| `VARCHAR(20)` | 20文字までの文字列 |\n| `DECIMAL(12,2)` | 小数2桁までの正確な数。小数の出る金額に使う |\n| `DATE` | 日付 |\n\n`DOUBLE` は、第42章の `0.1 + 0.2` と同じ誤差が出るので、金額には使いません。\n\n### 制約 … 決まりに合わないデータを断る\n\n型の後ろに書いた決まりを **制約** と呼びます。合わない行を入れようとすると、DBが断ります。\n\n| 制約 | 防ぐもの |\n|---|---|\n| `PRIMARY KEY`（主キー） | 同じ番号の行が2つできること。行を1つに決める番号に付ける |\n| `NOT NULL` | 値の入っていない行 |\n| `UNIQUE` | 同じ値の行が2つできること（同じメールで2人登録、など） |\n| `CHECK (条件)` | 条件に合わない値（負の金額、決めていない状態） |\n| `REFERENCES 表(列)`（外部キー） | 相手の表に無い番号（存在しない顧客の注文） |\n\n### INSERT … 行を入れる\n\n```sql\nINSERT INTO customers (id, name) VALUES (1, '山田');\n```\n\n列の名前と値を、同じ順に並べます。文字列と日付は `'山田'` `'2026-04-01'` のように **一重引用符** で囲みます。\n\n:::more 注文の表に、顧客の名前を書かない理由（正規化）\n注文の行には、顧客の名前を書き写さず、**顧客のIDだけ** を入れます。名前が変わっても、`customers` の1か所を直すだけで済むからです。このように同じデータを1か所にまとめることを **正規化** と呼びます。\n:::\n\n:::more 日時の列の型（TIMESTAMP WITH TIME ZONE）\n日時は、何を保存したいかで型を選びます。PostgreSQLの `TIMESTAMP WITH TIME ZONE`（`timestamptz`）は、入力された日時をUTC基準の同じ瞬間へ変換して保存します。そのため別のタイムゾーンでも同じ瞬間を表せますが、入力時の `Asia/Tokyo` のような地域名や元のオフセット自体は保持しません。元の地域も必要なら、タイムゾーンIDを別の列へ保存します。\n:::\n\n> ⚠️ 間違えやすい点 … 「アプリで検証しているからDBは緩くていい」は成り立ちません。\n> データが入る経路はアプリだけではなく、移行スクリプト、運用の手作業、別のサービス、\n> 障害時の直接投入があります。**DBを最後の防波堤** にしておけば、どの経路から来ても\n> 不正なデータは入りません。制約は後から足すほうが（既存データが違反しているため）\n> ずっと大変です。\n\n:::more 練習で使うデータベースについて\nこの章の「▶ 試しに実行」と採点では、アプリに入っている **H2** という本物のデータベースを動かします。何も用意しなくても、書いたSQLがその場で動きます。実行のたびに新しいDBを作るので、壊れる心配はありません。基本のSQLは、仕事でよく使うPostgreSQLなどでも同じです。違うところは、その場で書き添えます。\n:::",
+      "samples": [
+        {
+          "caption": "顧客を2人入れて、表の中身を見る（SELECT は次の回）",
+          "language": "sql",
+          "setup": "CREATE TABLE customers (\n  id BIGINT PRIMARY KEY,\n  name VARCHAR(100) NOT NULL\n);",
+          "code": "INSERT INTO customers (id, name) VALUES (1, '山田');\nINSERT INTO customers (id, name) VALUES (2, '佐藤');\n\nSELECT id, name FROM customers;\n",
+          "expected": "INSERT: 1行を追加しました\nINSERT: 1行を追加しました\n\nid | name\n1 | 山田\n2 | 佐藤"
+        }
+      ],
+      "kind": "practice",
+      "type": "sql",
+      "task": "顧客の表 `customers` を作ってください。\n\n| 列 | 型 | 決まり |\n|---|---|---|\n| `id` | `BIGINT` | 主キー |\n| `name` | `VARCHAR(100)` | 必ず入れる |\n| `email` | `VARCHAR(255)` | 必ず入れる。同じ値は2つ登録できない |\n\n採点では、あなたが作った表に、正しい行と決まりに反する行を入れて、断られるかを確かめます。",
+      "setup": "",
+      "starterCode": "CREATE TABLE customers (\n  -- ここに、列を3つ書く\n);\n",
+      "solution": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  email VARCHAR(255) NOT NULL UNIQUE\n);\n",
+      "visibleCases": [
+        {
+          "label": "決まりを1つずつ試す",
+          "after": "-- 正しい行\nINSERT INTO customers (id, name, email) VALUES (1, '山田', 'yamada@example.com');\n-- 同じ番号\nINSERT INTO customers (id, name, email) VALUES (1, '佐藤', 'sato@example.com');\n-- 名前なし\nINSERT INTO customers (id, name, email) VALUES (2, NULL, 'sato@example.com');\n-- 同じメール\nINSERT INTO customers (id, name, email) VALUES (3, '佐藤', 'yamada@example.com');",
+          "expected": "正しい行 → 受け付けた\n同じ番号 → 拒否（PRIMARY KEY）\n名前なし → 拒否（NOT NULL）\n同じメール → 拒否（UNIQUE）"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "メールなし",
+          "after": "-- メールなし\nINSERT INTO customers (id, name, email) VALUES (1, '山田', NULL);\n-- 番号なし\nINSERT INTO customers (id, name, email) VALUES (NULL, '山田', 'yamada@example.com');",
+          "expected": "メールなし → 拒否（NOT NULL）\n番号なし → 拒否（NOT NULL）"
+        },
+        {
+          "label": "正しい行は2つとも入る",
+          "after": "-- 1人目\nINSERT INTO customers (id, name, email) VALUES (1, '山田', 'yamada@example.com');\n-- 同じ名前の2人目\nINSERT INTO customers (id, name, email) VALUES (2, '山田', 'taro@example.com');\n-- 入った行\nSELECT id, name, email FROM customers ORDER BY id;",
+          "expected": "1人目 → 受け付けた\n同じ名前の2人目 → 受け付けた\n【入った行】\nid | name | email\n1 | 山田 | yamada@example.com\n2 | 山田 | taro@example.com"
+        }
+      ],
+      "hints": [
+        "1列目は `id BIGINT PRIMARY KEY,` です。列と列の間はカンマで区切り、最後の列の後ろには付けません。",
+        "`email` には決まりが2つ要ります。`email VARCHAR(255) NOT NULL UNIQUE` のように、続けて並べます。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "注文の表 `orders` を作ってください。顧客の表 `customers` は、もうあります（`id` が `1` の山田さんだけが入っています）。\n\n| 列 | 型 | 決まり |\n|---|---|---|\n| `id` | `BIGINT` | 主キー |\n| `customer_id` | `BIGINT` | 必ず入れる。`customers` の `id` にある番号だけ |\n| `status` | `VARCHAR(20)` | 必ず入れる。`NEW`・`PAID`・`CANCELLED` のどれか |\n| `total` | `INTEGER` | 必ず入れる。`0` 以上 |",
+          "setup": "CREATE TABLE customers (id BIGINT PRIMARY KEY, name VARCHAR(100) NOT NULL);\nINSERT INTO customers (id, name) VALUES (1, '山田');",
+          "starterCode": "-- ここに、orders を作る CREATE TABLE を書く\n",
+          "solution": "CREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL CHECK (status IN ('NEW', 'PAID', 'CANCELLED')),\n  total       INTEGER NOT NULL CHECK (total >= 0)\n);\n",
+          "visibleCases": [
+            {
+              "label": "決まりを1つずつ試す",
+              "after": "-- 正しい注文\nINSERT INTO orders (id, customer_id, status, total) VALUES (1, 1, 'NEW', 1200);\n-- 居ない顧客の注文\nINSERT INTO orders (id, customer_id, status, total) VALUES (2, 99, 'NEW', 1200);\n-- 決めていない状態\nINSERT INTO orders (id, customer_id, status, total) VALUES (3, 1, 'DONE', 1200);\n-- マイナスの金額\nINSERT INTO orders (id, customer_id, status, total) VALUES (4, 1, 'NEW', -1);",
+              "expected": "正しい注文 → 受け付けた\n居ない顧客の注文 → 拒否（FOREIGN KEY）\n決めていない状態 → 拒否（CHECK）\nマイナスの金額 → 拒否（CHECK）"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "値が入っていない行",
+              "after": "-- 顧客なし\nINSERT INTO orders (id, customer_id, status, total) VALUES (1, NULL, 'NEW', 1200);\n-- 状態なし\nINSERT INTO orders (id, customer_id, status, total) VALUES (2, 1, NULL, 1200);\n-- 金額なし\nINSERT INTO orders (id, customer_id, status, total) VALUES (3, 1, 'NEW', NULL);",
+              "expected": "顧客なし → 拒否（NOT NULL）\n状態なし → 拒否（NOT NULL）\n金額なし → 拒否（NOT NULL）"
+            },
+            {
+              "label": "境目の値と、ほかの状態",
+              "after": "-- 0円\nINSERT INTO orders (id, customer_id, status, total) VALUES (1, 1, 'PAID', 0);\n-- 取り消し\nINSERT INTO orders (id, customer_id, status, total) VALUES (2, 1, 'CANCELLED', 500);\n-- 同じ番号\nINSERT INTO orders (id, customer_id, status, total) VALUES (2, 1, 'NEW', 500);",
+              "expected": "0円 → 受け付けた\n取り消し → 受け付けた\n同じ番号 → 拒否（PRIMARY KEY）"
+            }
+          ],
+          "hints": [
+            "外部キーは、列の型と `NOT NULL` の後ろに `REFERENCES customers(id)` と書きます。",
+            "状態は `CHECK (status IN ('NEW', 'PAID', 'CANCELLED'))`、金額は `CHECK (total >= 0)` です。",
+            "`NOT NULL` を忘れると、値の入っていない行は `CHECK` を通り抜けます。4つの列すべてで「必ず入れる」が守られているか見直します。"
+          ]
+        },
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "今度は、作ってある表に行を入れます。`customers` と `orders` は空です。\n\n1. 顧客を2人入れる … `1` 番の `山田`、`2` 番の `佐藤`\n2. 佐藤さんの注文を1件入れる … 番号 `10`、状態 `NEW`、金額 `1500`\n\n`orders` の列は `id`・`customer_id`・`status`・`total` です。`customer_id` には外部キーが付いているので、**顧客を先に** 入れます。",
+          "setup": "CREATE TABLE customers (id BIGINT PRIMARY KEY, name VARCHAR(100) NOT NULL);\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL\n);",
+          "starterCode": "-- ① 顧客を2人入れる\n\n-- ② 佐藤さんの注文を1件入れる\n",
+          "solution": "INSERT INTO customers (id, name) VALUES (1, '山田');\nINSERT INTO customers (id, name) VALUES (2, '佐藤');\nINSERT INTO orders (id, customer_id, status, total) VALUES (10, 2, 'NEW', 1500);\n",
+          "visibleCases": [
+            {
+              "label": "入った行",
+              "after": "-- 顧客\nSELECT id, name FROM customers ORDER BY id;\n-- 注文\nSELECT id, customer_id, status, total FROM orders ORDER BY id;",
+              "expected": "【顧客】\nid | name\n1 | 山田\n2 | 佐藤\n【注文】\nid | customer_id | status | total\n10 | 2 | NEW | 1500"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "番号が重なる行は入らない",
+              "after": "-- 2番の顧客をもう1人\nINSERT INTO customers (id, name) VALUES (2, '鈴木');\n-- 顧客の数\nSELECT COUNT(*) AS people FROM customers;",
+              "expected": "2番の顧客をもう1人 → 拒否（PRIMARY KEY）\n【顧客の数】\npeople\n2"
+            }
+          ],
+          "hints": [
+            "①は `INSERT INTO customers (id, name) VALUES (1, '山田');` の形で2つ書きます。",
+            "②に入れるのは名前ではなく、佐藤さんの番号です。`VALUES (10, 2, 'NEW', 1500)` になります。"
+          ]
+        }
+      ],
       "quiz": [
         {
           "question": "参照先の行が存在することを保証する制約は？",
@@ -82,17 +179,367 @@
           "answer": 2,
           "explanation": "PostgreSQLのtimestamptzは、入力をUTC基準の同じ瞬間へ変換して保存し、表示時にセッションのタイムゾーンへ変換します。入力時の地域名やオフセットを残したい場合は別の列が必要です。"
         }
-      ],
-      "lessonType": "concept"
+      ]
     },
     {
       "id": "46-2",
-      "title": "SELECT・JOIN・集約",
+      "title": "SELECTで行と列を取り出す",
       "objectiveIds": [
         "ch46-o2"
       ],
-      "explanation": "## 表から、ほしい行と列を取り出す\n\n`SELECT` は、表からデータを取り出す命令です。\n\n```sql\nSELECT id, total\nFROM orders\nWHERE status = 'PAID'\nORDER BY total DESC;\n```\n\n「`orders` の表から（FROM）、状態が `PAID` の行を選び（WHERE）、`id` と `total` の列を（SELECT）、金額の大きい順に（ORDER BY … DESC）」と読みます。SQLの文字列は `'PAID'` のように **一重引用符** で囲み、等しいかどうかは `=` 1つで比べます。\n\n### JOIN … 2つの表をつなぐ\n\n注文の表には顧客のIDしかありません。名前も一緒に出すには、`JOIN` で顧客の表とつなぎます。\n\n```sql\nSELECT c.name, o.total\nFROM customers c\nJOIN orders o ON o.customer_id = c.id;\n```\n\n`customers c` の `c` は短い別名です。`ON` に、どの行どうしをつなぐかを書きます。\n\n| 書き方 | 注文の無い顧客 |\n|---|---|\n| `JOIN` | 結果に出ない |\n| `LEFT JOIN` | 顧客の行は残り、注文の列は `NULL` になる |\n\n`LEFT JOIN` で注文を絞りたいときは、条件を `WHERE` ではなく **`ON` に書きます**。`WHERE o.status = 'PAID'` と書くと、注文の無い顧客（`status` が `NULL`）の行が消えてしまいます。\n\n### GROUP BY … まとめて計算する\n\n```sql\nSELECT c.name, SUM(o.total) AS amount\nFROM customers c\nJOIN orders o ON o.customer_id = c.id\nWHERE o.status = 'PAID'\nGROUP BY c.id, c.name\nHAVING SUM(o.total) >= 1000\nORDER BY amount DESC, c.name;\n```\n\n`GROUP BY` は、同じ顧客の行を1つのまとまりにします。`SUM` はその合計です。**集計する前** の行を絞るのが `WHERE`、**集計したあと** を絞るのが `HAVING` です。\n\n```svg 書く順ではなく、この順で処理されると考えると「別名がどこで使えるか」が分かる\n<svg viewBox=\"0 0 720 252\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"24\">論理的な処理順</text>\n  <rect class=\"fig-box\" x=\"10\" y=\"38\" width=\"104\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"62\" y=\"58\" text-anchor=\"middle\">FROM/JOIN</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"62\" y=\"80\" text-anchor=\"middle\">表をつなぐ</text>\n  <rect class=\"fig-box\" x=\"129\" y=\"38\" width=\"104\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"181\" y=\"58\" text-anchor=\"middle\">WHERE</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"181\" y=\"80\" text-anchor=\"middle\">行を絞る</text>\n  <rect class=\"fig-box\" x=\"248\" y=\"38\" width=\"104\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"300\" y=\"58\" text-anchor=\"middle\">GROUP BY</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"300\" y=\"80\" text-anchor=\"middle\">まとめる</text>\n  <rect class=\"fig-box\" x=\"367\" y=\"38\" width=\"104\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"419\" y=\"58\" text-anchor=\"middle\">HAVING</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"419\" y=\"80\" text-anchor=\"middle\">集約後に絞る</text>\n  <rect class=\"fig-box-accent\" x=\"486\" y=\"38\" width=\"104\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"538\" y=\"58\" text-anchor=\"middle\">SELECT</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"538\" y=\"80\" text-anchor=\"middle\">別名が付く</text>\n  <rect class=\"fig-box\" x=\"605\" y=\"38\" width=\"104\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"657\" y=\"58\" text-anchor=\"middle\">ORDER BY</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"657\" y=\"80\" text-anchor=\"middle\">並べる</text>\n  <line class=\"fig-line\" x1=\"116\" y1=\"67\" x2=\"127\" y2=\"67\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"235\" y1=\"67\" x2=\"246\" y2=\"67\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"354\" y1=\"67\" x2=\"365\" y2=\"67\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"473\" y1=\"67\" x2=\"484\" y2=\"67\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"592\" y1=\"67\" x2=\"603\" y2=\"67\" marker-end=\"arrow\"/>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"14\" y=\"122\">SELECT で付けた別名（<tspan class=\"fig-mono\">AS amount</tspan>）は ORDER BY では使えるが、WHERE や GROUP BY ではまだ存在しない</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"144\">NULL の判定は <tspan class=\"fig-mono\">= NULL</tspan> ではなく <tspan class=\"fig-mono\">IS NULL</tspan>。外部結合では条件を ON に置くか WHERE に置くかで結果が変わる</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"178\">JOIN は行の対応付け — 1件の顧客に注文が2件なら、つないだ結果は2行になる</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"192\" width=\"160\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"94\" y=\"214\" text-anchor=\"middle\">田中 (id=1)</text>\n  <rect class=\"fig-box\" x=\"250\" y=\"186\" width=\"200\" height=\"26\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"350\" y=\"199\" text-anchor=\"middle\">customer_id=1 total=500</text>\n  <rect class=\"fig-box\" x=\"250\" y=\"216\" width=\"200\" height=\"26\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"350\" y=\"229\" text-anchor=\"middle\">customer_id=1 total=300</text>\n  <line class=\"fig-line\" x1=\"246\" y1=\"199\" x2=\"178\" y2=\"208\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"246\" y1=\"229\" x2=\"178\" y2=\"218\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"470\" y=\"200\">田中 → SUM 800</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"470\" y=\"224\">GROUP BY c.id で1行にまとまる</text>\n</svg>\n```\n\n### NULLの扱い\n\n`NULL` は「値が無い」という印です。`= NULL` では見つからず、`IS NULL` と書きます。`COALESCE(SUM(o.total), 0)` と書くと、`NULL` のときに `0` へ置き換えられます。\n\n> 💡 JavaからSQLを送るとき、値は文字列をつなげて埋め込まず、`?` にしておいて後から渡します。詳しくは第24章で扱います。\n\n実際のSQLは、章末のPostgreSQL演習で書きます。",
-      "samples": [],
+      "explanation": "## 表から、ほしい行と列を取り出す\n\n`SELECT` は、表からデータを取り出す命令です。\n\n```sql\nSELECT id, total\nFROM orders\nWHERE status = 'PAID'\nORDER BY total DESC;\n```\n\n「`orders` の表から（`FROM`）、状態が `PAID` の行を選び（`WHERE`）、`id` と `total` の列を（`SELECT`）、金額の大きい順に（`ORDER BY`）」と読みます。\n\n| 書くところ | 決めること |\n|---|---|\n| `SELECT 列, 列` | どの列を出すか。`*` は「全部の列」 |\n| `FROM 表` | どの表から出すか |\n| `WHERE 条件` | どの行を残すか。無ければ全部の行 |\n| `ORDER BY 列` | 並び順。`DESC` を付けると大きい順、無ければ小さい順 |\n\n`ORDER BY` を書かないと、**並び順は決まりません**。たまたま番号順に見えても、当てにできません。\n\n### 条件の書き方\n\n| 書き方 | 意味 |\n|---|---|\n| `status = 'PAID'` | 等しい。Javaと違い、`=` は1つ |\n| `status <> 'PAID'` | 等しくない |\n| `total >= 1000` | 1000以上 |\n| `条件 AND 条件` / `条件 OR 条件` | 両方 / どちらか |\n| `status IN ('NEW', 'PAID')` | かっこの中のどれか |\n\n並べ替えの列は2つ書けます。`ORDER BY total DESC, id` は、「金額の大きい順。同じ金額なら番号の小さい順」です。\n\n### NULL … 値が無い\n\n`NULL` は「値が無い」という印です。`0` や空の文字列とは違います。\n\n**`= NULL` では見つかりません。** `phone IS NULL`（値が無い）、`phone IS NOT NULL`（値がある）と書きます。",
+      "samples": [
+        {
+          "caption": "PAIDの注文を、金額の大きい順に出す",
+          "language": "sql",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');\n",
+          "code": "SELECT id, total\nFROM orders\nWHERE status = 'PAID'\nORDER BY total DESC;\n",
+          "expected": "id | total\n1 | 1200\n3 | 500\n4 | 300"
+        }
+      ],
+      "kind": "practice",
+      "type": "sql",
+      "task": "`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n**4月3日以降** の注文について、番号 `id` と金額 `total` を、**金額の大きい順** に出してください。同じ金額なら、番号の小さい順にします。\n\n日付は、`ordered_on >= '2026-04-03'` のように比べられます。",
+      "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+      "starterCode": "-- ここに SELECT を書く\n",
+      "solution": "SELECT id, total\nFROM orders\nWHERE ordered_on >= '2026-04-03'\nORDER BY total DESC, id;\n",
+      "visibleCases": [
+        {
+          "label": "用意してある注文",
+          "expected": "id | total\n5 | 900\n2 | 800\n3 | 500\n4 | 300"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "同じ金額の注文を足す",
+          "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (7, 3, 'NEW', 800, '2026-04-20'),\n  (6, 3, 'NEW', 800, '2026-04-02');",
+          "expected": "id | total\n5 | 900\n2 | 800\n7 | 800\n3 | 500\n4 | 300"
+        },
+        {
+          "label": "大きい金額の注文を足す",
+          "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (8, 3, 'NEW', 10000, '2026-04-30');",
+          "expected": "id | total\n8 | 10000\n5 | 900\n2 | 800\n3 | 500\n4 | 300"
+        }
+      ],
+      "hints": [
+        "`SELECT id, total` / `FROM orders` / `WHERE …` / `ORDER BY …` の順に書きます。",
+        "並べ替えは `ORDER BY total DESC, id` です。`DESC` は、すぐ前の列だけに効きます。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n**まだ終わっていない大きな注文** を探します。次の両方に当てはまる注文の `id`・`status`・`total` を、番号の小さい順に出してください。\n\n- 状態が `NEW` か `PAID`\n- 金額が `500` 以上",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+          "starterCode": "-- ここに SELECT を書く\n",
+          "solution": "SELECT id, status, total\nFROM orders\nWHERE status IN ('NEW', 'PAID')\n  AND total >= 500\nORDER BY id;\n",
+          "visibleCases": [
+            {
+              "label": "用意してある注文",
+              "expected": "id | status | total\n1 | PAID | 1200\n2 | NEW | 800\n3 | PAID | 500"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "境目の金額と、取り消しを足す",
+              "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (6, 3, 'NEW', 499, '2026-04-20'),\n  (7, 3, 'NEW', 500, '2026-04-20'),\n  (8, 3, 'CANCELLED', 5000, '2026-04-20');",
+              "expected": "id | status | total\n1 | PAID | 1200\n2 | NEW | 800\n3 | PAID | 500\n7 | NEW | 500"
+            }
+          ],
+          "hints": [
+            "「どれか」は `status IN ('NEW', 'PAID')` と書けます。それに `AND total >= 500` を続けます。",
+            "`OR` で書くときは、`(status = 'NEW' OR status = 'PAID') AND total >= 500` のように、かっこで囲みます。囲まないと `AND` が先に結び付き、`NEW` の注文は金額に関係なく残ってしまいます。"
+          ]
+        },
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`customers`（顧客）\n\n| id | name | phone |\n|---|---|---|\n| 1 | 山田 | 090-1111-1111 |\n| 2 | 佐藤 | NULL |\n| 3 | 鈴木 | 090-3333-3333 |\n\n**電話番号が登録されていない** 顧客の `id` と `name` を、番号の小さい順に出してください。",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');",
+          "starterCode": "-- ここに SELECT を書く\n",
+          "solution": "SELECT id, name\nFROM customers\nWHERE phone IS NULL\nORDER BY id;\n",
+          "visibleCases": [
+            {
+              "label": "用意してある顧客",
+              "expected": "id | name\n2 | 佐藤"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "番号なしの人を足す",
+              "data": "INSERT INTO customers (id, name, phone) VALUES (5, '田中', NULL), (4, '高橋', '090-4444-4444');",
+              "expected": "id | name\n2 | 佐藤\n5 | 田中"
+            },
+            {
+              "label": "空の文字列は NULL ではない",
+              "data": "INSERT INTO customers (id, name, phone) VALUES (4, '高橋', '');",
+              "expected": "id | name\n2 | 佐藤"
+            }
+          ],
+          "hints": [
+            "値が無いことは `phone IS NULL` で調べます。`phone = NULL` は、どの行にも当てはまりません。"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`SELECT id FROM orders WHERE status = 'PAID';` を2回実行したところ、行の並び順が変わりました。最も適切な説明はどれでしょう。",
+          "choices": [
+            "`ORDER BY` が無いので、並び順は決まっていない",
+            "主キーの番号順に必ず並ぶはずなので、DBが壊れている",
+            "`WHERE` を付けると、並び順は毎回ばらばらになる",
+            "`SELECT` に書いた列が少ないと、並び順が決まらない"
+          ],
+          "answer": 0,
+          "explanation": "`ORDER BY` を書かない問い合わせの並び順は、約束されていません。たまたま番号順に見えていても、データの量や探し方が変わると変わります。順番に意味があるなら、必ず `ORDER BY` を書きます。"
+        },
+        {
+          "question": "`WHERE status = 'NEW' OR status = 'PAID' AND total >= 500` は、どの行を残すでしょう。",
+          "choices": [
+            "`NEW` か `PAID` で、金額が500以上の行だけ",
+            "`PAID` で金額が500以上の行と、金額に関係なく `NEW` の行",
+            "金額が500以上の行だけ（状態は関係ない）",
+            "`OR` と `AND` は一緒に書けないので、エラーになる"
+          ],
+          "answer": 1,
+          "explanation": "`AND` は `OR` より先に結び付くので、`status = 'NEW' OR (status = 'PAID' AND total >= 500)` と同じ意味になります。両方に金額の条件をかけたいなら、`OR` の側をかっこで囲むか、`status IN ('NEW', 'PAID')` と書きます。"
+        }
+      ]
+    },
+    {
+      "id": "46-6",
+      "title": "JOINで表をつなぐ",
+      "objectiveIds": [
+        "ch46-o2"
+      ],
+      "explanation": "## 2つの表をつないで取り出す\n\n注文の表には、顧客の **番号** しかありません。名前も一緒に出すには、`JOIN` で顧客の表とつなぎます。\n\n```sql\nSELECT o.id, c.name\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nORDER BY o.id;\n```\n\n- `orders o` の `o` は、短い別名です。両方の表に `id` があるので、`o.id` `c.id` のように、どちらの列かを書きます\n- `ON` に、**どの行どうしをつなぐか** を書きます。ここでは「注文の `customer_id` と、顧客の `id` が同じ」です\n\n1人の顧客に注文が3件あれば、つないだ結果は3行になります。\n\n### LEFT JOIN … 相手がいない行も残す\n\n| 書き方 | 注文の無い顧客 |\n|---|---|\n| `customers c JOIN orders o` | 結果に出ない |\n| `customers c LEFT JOIN orders o` | 顧客の行は残り、注文の列は `NULL` になる |\n\n「左（先に書いた表）の行は、必ず残す」と覚えます。\n\n### 絞る条件は、ON と WHERE のどちらに書くか\n\n「顧客は全員出したい。注文は `PAID` だけつなぎたい」ときは、条件を **`ON` に** 書きます。\n\n```sql\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'PAID'\n```\n\n`WHERE o.status = 'PAID'` と書くと、つないだ **あと** に絞られます。注文の無い顧客は `status` が `NULL` なので、せっかく残した行が消えてしまいます。\n\n> 💡 `AS` を使うと、結果の列に好きな名前を付けられます。`o.id AS order_id` なら、見出しは `order_id` です。",
+      "samples": [
+        {
+          "caption": "LEFT JOIN は、注文の無い鈴木さんも残す",
+          "language": "sql",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');\n",
+          "code": "SELECT c.name, o.id AS order_id, o.status\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nORDER BY c.id, o.id;\n",
+          "expected": "name | order_id | status\n山田 | 1 | PAID\n山田 | 2 | NEW\n山田 | 4 | PAID\n佐藤 | 3 | PAID\n佐藤 | 5 | CANCELLED\n鈴木 | NULL | NULL"
+        }
+      ],
+      "kind": "practice",
+      "type": "sql",
+      "task": "`customers`（顧客）\n\n| id | name | phone |\n|---|---|---|\n| 1 | 山田 | 090-1111-1111 |\n| 2 | 佐藤 | NULL |\n| 3 | 鈴木 | 090-3333-3333 |\n\n`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n注文の一覧を、**顧客の名前付き** で出してください。列は、注文の番号 `id`、顧客の `name`、`total` の順です。注文の番号の小さい順に並べます。",
+      "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+      "starterCode": "-- ここに SELECT を書く\n",
+      "solution": "SELECT o.id, c.name, o.total\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nORDER BY o.id;\n",
+      "visibleCases": [
+        {
+          "label": "用意してある注文",
+          "expected": "id | name | total\n1 | 山田 | 1200\n2 | 山田 | 800\n3 | 佐藤 | 500\n4 | 山田 | 300\n5 | 佐藤 | 900"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "鈴木さんの注文を足す",
+          "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 3, 'NEW', 2000, '2026-04-20');",
+          "expected": "id | name | total\n1 | 山田 | 1200\n2 | 山田 | 800\n3 | 佐藤 | 500\n4 | 山田 | 300\n5 | 佐藤 | 900\n6 | 鈴木 | 2000"
+        }
+      ],
+      "hints": [
+        "`FROM orders o` に、`JOIN customers c ON c.id = o.customer_id` を続けます。",
+        "`id` は両方の表にあります。出したいのは注文の番号なので `o.id` です。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`customers`（顧客）\n\n| id | name | phone |\n|---|---|---|\n| 1 | 山田 | 090-1111-1111 |\n| 2 | 佐藤 | NULL |\n| 3 | 鈴木 | 090-3333-3333 |\n\n`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n**顧客を全員** 出し、支払い済み（`PAID`）の注文があれば、その番号も出してください。\n\n- 列は、顧客の `name` と、注文の番号。注文の番号の列の名前は `paid_order` にする\n- `PAID` の注文が無い顧客も、`NULL` で1行残す\n- 顧客の番号の小さい順、同じ顧客なら注文の番号の小さい順に並べる",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+          "starterCode": "-- ここに SELECT を書く\n",
+          "solution": "SELECT c.name, o.id AS paid_order\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'PAID'\nORDER BY c.id, o.id;\n",
+          "visibleCases": [
+            {
+              "label": "用意してある注文",
+              "expected": "name | paid_order\n山田 | 1\n山田 | 4\n佐藤 | 3\n鈴木 | NULL"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "NEW の注文だけの顧客",
+              "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 3, 'NEW', 2000, '2026-04-20');",
+              "expected": "name | paid_order\n山田 | 1\n山田 | 4\n佐藤 | 3\n鈴木 | NULL"
+            },
+            {
+              "label": "全員に PAID がある",
+              "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 3, 'PAID', 2000, '2026-04-20');",
+              "expected": "name | paid_order\n山田 | 1\n山田 | 4\n佐藤 | 3\n鈴木 | 6"
+            }
+          ],
+          "hints": [
+            "顧客を必ず残したいので、`FROM customers c` を先に書き、`LEFT JOIN orders o` とします。",
+            "`PAID` の条件は `WHERE` ではなく、`ON o.customer_id = c.id AND o.status = 'PAID'` のように `ON` に書きます。"
+          ]
+        },
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`customers`（顧客）\n\n| id | name | phone |\n|---|---|---|\n| 1 | 山田 | 090-1111-1111 |\n| 2 | 佐藤 | NULL |\n| 3 | 鈴木 | 090-3333-3333 |\n\n`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n**注文を1件もしていない顧客** の `id` と `name` を、番号の小さい順に出してください。\n\n`LEFT JOIN` でつなぐと、相手がいない行は注文の列が `NULL` になります。それを `WHERE` で探します。",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+          "starterCode": "-- ここに SELECT を書く\n",
+          "solution": "SELECT c.id, c.name\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nWHERE o.id IS NULL\nORDER BY c.id;\n",
+          "visibleCases": [
+            {
+              "label": "用意してある注文",
+              "expected": "id | name\n3 | 鈴木"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "注文の無い顧客を足す",
+              "data": "INSERT INTO customers (id, name, phone) VALUES (5, '田中', NULL), (4, '高橋', NULL);",
+              "expected": "id | name\n3 | 鈴木\n4 | 高橋\n5 | 田中"
+            },
+            {
+              "label": "全員に注文がある",
+              "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 3, 'CANCELLED', 100, '2026-04-20');",
+              "expected": "id | name\n（0行）"
+            }
+          ],
+          "hints": [
+            "つなぐところは `LEFT JOIN orders o ON o.customer_id = c.id` です。絞る条件はここには書きません。",
+            "つないだあとに `WHERE o.id IS NULL` で絞ります。`o.id` は主キーなので、注文があれば `NULL` にはなりません。"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "注文のない顧客も残したいので `LEFT JOIN orders o` にしましたが、`WHERE o.status = 'PAID'` を足しました。どうなるでしょう。",
+          "choices": [
+            "顧客が注文の件数だけ重複して出るようになる",
+            "`WHERE` で外部結合した表の列は参照できず構文エラーになる",
+            "外部結合なので注文のない顧客も `status` がNULLのまま残る",
+            "注文のない顧客がWHEREで落ち、内部結合に近い結果になる"
+          ],
+          "answer": 3,
+          "explanation": "外部結合が作るNULL行はWHEREで除外されます。残したい絞り込みはONへ書きます。注文のない顧客の `o.status` はNULLなので、条件に一致しません。"
+        },
+        {
+          "question": "顧客が3人、注文が5件あります。`FROM customers c JOIN orders o ON o.customer_id = c.id` の結果は何行になるでしょう。どの注文にも、存在する顧客の番号が入っています。",
+          "choices": [
+            "3行（顧客の数）",
+            "5行（注文の数）",
+            "8行（足した数）",
+            "15行（掛けた数）"
+          ],
+          "answer": 1,
+          "explanation": "注文1件につき、つながる顧客はちょうど1人なので、注文の数と同じ5行になります。注文が3件ある顧客の名前は、3行に出ます。`ON` を書き忘れたり、条件を間違えたりすると、全部の組み合わせの15行に増えます。"
+        }
+      ]
+    },
+    {
+      "id": "46-7",
+      "title": "GROUP BYで集計する",
+      "objectiveIds": [
+        "ch46-o2"
+      ],
+      "explanation": "## まとめて数える・合計する\n\n`GROUP BY` は、同じ値の行を1つのまとまりにします。まとまりごとに、件数や合計を出せます。\n\n```sql\nSELECT customer_id, COUNT(*) AS cnt, SUM(total) AS amount\nFROM orders\nGROUP BY customer_id\nORDER BY customer_id;\n```\n\n「同じ `customer_id` の行をまとめ、まとまりごとに、件数と合計を出す」と読みます。\n\n| 関数 | 出すもの |\n|---|---|\n| `COUNT(*)` | 行の数 |\n| `SUM(列)` | 合計 |\n| `AVG(列)` / `MAX(列)` / `MIN(列)` | 平均 / 最大 / 最小 |\n\n`SELECT` に書けるのは、`GROUP BY` に書いた列と、これらの関数で包んだ列だけです。ほかの列は、まとまりの中のどの行の値を出せばよいか決まらないので、エラーになります。\n\n### WHERE と HAVING\n\n絞るところが2つあります。\n\n| 書くところ | 絞る相手 | 例 |\n|---|---|---|\n| `WHERE` | まとめる **前** の1行ずつ | `WHERE status = 'PAID'` |\n| `HAVING` | まとめた **あと** のまとまり | `HAVING SUM(total) >= 1000` |\n\n書く順番は、`WHERE` → `GROUP BY` → `HAVING` → `ORDER BY` です。\n\n```svg 書く順ではなく、この順で処理されると考えると「別名がどこで使えるか」が分かる\n<svg viewBox=\"0 0 720 252\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"24\">論理的な処理順</text>\n  <rect class=\"fig-box\" x=\"10\" y=\"38\" width=\"104\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"62\" y=\"58\" text-anchor=\"middle\">FROM/JOIN</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"62\" y=\"80\" text-anchor=\"middle\">表をつなぐ</text>\n  <rect class=\"fig-box\" x=\"129\" y=\"38\" width=\"104\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"181\" y=\"58\" text-anchor=\"middle\">WHERE</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"181\" y=\"80\" text-anchor=\"middle\">行を絞る</text>\n  <rect class=\"fig-box\" x=\"248\" y=\"38\" width=\"104\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"300\" y=\"58\" text-anchor=\"middle\">GROUP BY</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"300\" y=\"80\" text-anchor=\"middle\">まとめる</text>\n  <rect class=\"fig-box\" x=\"367\" y=\"38\" width=\"104\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"419\" y=\"58\" text-anchor=\"middle\">HAVING</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"419\" y=\"80\" text-anchor=\"middle\">集約後に絞る</text>\n  <rect class=\"fig-box-accent\" x=\"486\" y=\"38\" width=\"104\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"538\" y=\"58\" text-anchor=\"middle\">SELECT</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"538\" y=\"80\" text-anchor=\"middle\">別名が付く</text>\n  <rect class=\"fig-box\" x=\"605\" y=\"38\" width=\"104\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"657\" y=\"58\" text-anchor=\"middle\">ORDER BY</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"657\" y=\"80\" text-anchor=\"middle\">並べる</text>\n  <line class=\"fig-line\" x1=\"116\" y1=\"67\" x2=\"127\" y2=\"67\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"235\" y1=\"67\" x2=\"246\" y2=\"67\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"354\" y1=\"67\" x2=\"365\" y2=\"67\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"473\" y1=\"67\" x2=\"484\" y2=\"67\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"592\" y1=\"67\" x2=\"603\" y2=\"67\" marker-end=\"arrow\"/>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"14\" y=\"122\">SELECT で付けた別名（<tspan class=\"fig-mono\">AS amount</tspan>）は ORDER BY では使えるが、WHERE や GROUP BY ではまだ存在しない</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"144\">NULL の判定は <tspan class=\"fig-mono\">= NULL</tspan> ではなく <tspan class=\"fig-mono\">IS NULL</tspan>。外部結合では条件を ON に置くか WHERE に置くかで結果が変わる</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"178\">JOIN は行の対応付け — 1件の顧客に注文が2件なら、つないだ結果は2行になる</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"192\" width=\"160\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"94\" y=\"214\" text-anchor=\"middle\">田中 (id=1)</text>\n  <rect class=\"fig-box\" x=\"250\" y=\"186\" width=\"200\" height=\"26\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"350\" y=\"199\" text-anchor=\"middle\">customer_id=1 total=500</text>\n  <rect class=\"fig-box\" x=\"250\" y=\"216\" width=\"200\" height=\"26\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"350\" y=\"229\" text-anchor=\"middle\">customer_id=1 total=300</text>\n  <line class=\"fig-line\" x1=\"246\" y1=\"199\" x2=\"178\" y2=\"208\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"246\" y1=\"229\" x2=\"178\" y2=\"218\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"470\" y=\"200\">田中 → SUM 800</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"470\" y=\"224\">GROUP BY c.id で1行にまとまる</text>\n</svg>\n```\n\n### 注文の無い顧客を、0で残す\n\n`LEFT JOIN` で残した顧客は、合計が `NULL` になります。`COALESCE(SUM(o.total), 0)` と書くと、`NULL` のときに `0` へ置き換えられます。",
+      "samples": [
+        {
+          "caption": "顧客ごとに、注文の数と合計を出す",
+          "language": "sql",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');\n",
+          "code": "SELECT customer_id, COUNT(*) AS cnt, SUM(total) AS amount\nFROM orders\nGROUP BY customer_id\nORDER BY customer_id;\n",
+          "expected": "customer_id | cnt | amount\n1 | 3 | 2300\n2 | 2 | 1400"
+        }
+      ],
+      "kind": "practice",
+      "type": "sql",
+      "task": "`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n**状態ごと** に、注文の件数と金額の合計を出してください。\n\n- 列は `status`、件数、合計の順。件数の列は `cnt`、合計の列は `amount` という名前にする\n- `status` の順（アルファベット順）に並べる",
+      "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+      "starterCode": "-- ここに SELECT を書く\n",
+      "solution": "SELECT status, COUNT(*) AS cnt, SUM(total) AS amount\nFROM orders\nGROUP BY status\nORDER BY status;\n",
+      "visibleCases": [
+        {
+          "label": "用意してある注文",
+          "expected": "status | cnt | amount\nCANCELLED | 1 | 900\nNEW | 1 | 800\nPAID | 3 | 2000"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "注文を足す",
+          "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (6, 3, 'NEW', 2000, '2026-04-20'),\n  (7, 3, 'SHIPPED', 100, '2026-04-20');",
+          "expected": "status | cnt | amount\nCANCELLED | 1 | 900\nNEW | 2 | 2800\nPAID | 3 | 2000\nSHIPPED | 1 | 100"
+        }
+      ],
+      "hints": [
+        "状態ごとにまとめるので `GROUP BY status` です。件数は `COUNT(*) AS cnt`、合計は `SUM(total) AS amount` です。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`customers`（顧客）\n\n| id | name | phone |\n|---|---|---|\n| 1 | 山田 | 090-1111-1111 |\n| 2 | 佐藤 | NULL |\n| 3 | 鈴木 | 090-3333-3333 |\n\n`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n`PAID` の注文を **顧客ごとに合計** し、合計が `1000` 以上の顧客だけを出してください。\n\n- 列は、顧客の `name` と、合計の `amount`\n- 合計の大きい順に並べる。同じ合計なら、顧客の番号の小さい順",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+          "starterCode": "-- ここに SELECT を書く\n",
+          "solution": "SELECT c.name, SUM(o.total) AS amount\nFROM customers c\nJOIN orders o ON o.customer_id = c.id\nWHERE o.status = 'PAID'\nGROUP BY c.id, c.name\nHAVING SUM(o.total) >= 1000\nORDER BY amount DESC, c.id;\n",
+          "visibleCases": [
+            {
+              "label": "用意してある注文",
+              "expected": "name | amount\n山田 | 1500"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "境目の合計",
+              "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (6, 2, 'PAID', 500, '2026-04-20'),\n  (7, 3, 'PAID', 999, '2026-04-20');",
+              "expected": "name | amount\n山田 | 1500\n佐藤 | 1000"
+            },
+            {
+              "label": "PAID でない注文は数えない",
+              "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (6, 3, 'NEW', 5000, '2026-04-20'),\n  (7, 2, 'PAID', 1000, '2026-04-20');",
+              "expected": "name | amount\n山田 | 1500\n佐藤 | 1500"
+            }
+          ],
+          "hints": [
+            "`PAID` かどうかは1行ずつ見て決まるので `WHERE`、合計が1000以上かはまとめたあとに決まるので `HAVING` です。",
+            "同じ名前の人が2人いても混ざらないように、`GROUP BY c.id, c.name` と番号も入れてまとめます。",
+            "`HAVING SUM(o.total) >= 1000` の次に、`ORDER BY amount DESC, c.id` と続けます。"
+          ],
+          "sourceChecks": [
+            {
+              "pattern": "\\bHAVING\\b",
+              "minimum": 1,
+              "message": "合計で絞るところは、`HAVING` を使ってください。"
+            }
+          ]
+        },
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`customers`（顧客）\n\n| id | name | phone |\n|---|---|---|\n| 1 | 山田 | 090-1111-1111 |\n| 2 | 佐藤 | NULL |\n| 3 | 鈴木 | 090-3333-3333 |\n\n`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n**顧客を全員** 出し、`PAID` の注文の合計を並べてください。`PAID` の注文が無い顧客は `0` にします。\n\n- 列は、顧客の `name` と、合計の `amount`\n- 顧客の番号の小さい順に並べる",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+          "starterCode": "-- ここに SELECT を書く\n",
+          "solution": "SELECT c.name, COALESCE(SUM(o.total), 0) AS amount\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'PAID'\nGROUP BY c.id, c.name\nORDER BY c.id;\n",
+          "visibleCases": [
+            {
+              "label": "用意してある注文",
+              "expected": "name | amount\n山田 | 1500\n佐藤 | 500\n鈴木 | 0"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "NEW の注文だけの顧客",
+              "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 3, 'NEW', 700, '2026-04-20');",
+              "expected": "name | amount\n山田 | 1500\n佐藤 | 500\n鈴木 | 0"
+            },
+            {
+              "label": "同じ名前の顧客",
+              "data": "INSERT INTO customers (id, name, phone) VALUES (4, '山田', NULL);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 4, 'PAID', 50, '2026-04-20');",
+              "expected": "name | amount\n山田 | 1500\n佐藤 | 500\n鈴木 | 0\n山田 | 50"
+            }
+          ],
+          "hints": [
+            "顧客を必ず残すので、`customers` を先に書いて `LEFT JOIN` します。`PAID` の条件は `ON` に書きます。",
+            "`SUM` は、相手がいない顧客では `NULL` になります。`COALESCE(SUM(o.total), 0) AS amount` で `0` に置き換えます。"
+          ]
+        }
+      ],
       "quiz": [
         {
           "question": "集約結果に条件を付ける句は？",
@@ -106,17 +553,6 @@
           "explanation": "`VALUES` は挿入する値の指定、`COMMIT` はトランザクションの確定、`ALTER` は定義の変更です。`WHERE` は**まとめる前の1行ずつ**に対する条件なので、合計や件数には使えません。グループ化した結果に条件を付けるのが `HAVING` です。"
         },
         {
-          "question": "注文のない顧客も残したいので `LEFT JOIN orders o` にしましたが、`WHERE o.status = 'PAID'` を足しました。どうなるでしょう。",
-          "choices": [
-            "顧客が注文の件数だけ重複して出るようになる",
-            "`WHERE` で外部結合した表の列は参照できず構文エラーになる",
-            "外部結合なので注文のない顧客も `status` がNULLのまま残る",
-            "注文のない顧客がWHEREで落ち、内部結合に近い結果になる"
-          ],
-          "answer": 3,
-          "explanation": "外部結合が作るNULL行はWHEREで除外されます。残したい絞り込みはONへ書きます。注文のない顧客の `o.status` はNULLなので、条件に一致しません。"
-        },
-        {
           "question": "PAID注文だけを合計しつつ、注文がない顧客も0で残します。`LEFT JOIN orders o`の条件を置く場所として適切なのはどれでしょう。",
           "choices": [
             "`WHERE o.status = 'PAID'`だけに置く",
@@ -127,8 +563,146 @@
           "answer": 1,
           "explanation": "外部結合先の絞り込みを`ON`句へ置けば、該当注文がない顧客も左側の行として残せます。"
         }
+      ]
+    },
+    {
+      "id": "46-8",
+      "title": "データを変えて、まとめて確定する",
+      "objectiveIds": [
+        "ch46-o4"
       ],
-      "lessonType": "concept"
+      "explanation": "## 行を変える・消す・まとめて確定する\n\n### UPDATE と DELETE\n\n```sql\nUPDATE orders SET status = 'PAID' WHERE id = 2;\nDELETE FROM orders WHERE id = 5;\n```\n\n- `UPDATE 表 SET 列 = 値 WHERE 条件` … 条件に合う行の、列の値を変える。`SET a = 1, b = 2` のように、カンマで並べて2列以上変えられる\n- `DELETE FROM 表 WHERE 条件` … 条件に合う行を消す\n\n`SET stock = stock - 1` のように、**今の値を使った計算** も書けます。\n\n> ⚠️ 間違えやすい点 … `WHERE` を書き忘れると、**全部の行** が変わったり消えたりします。\n> 先に同じ `WHERE` で `SELECT` して、変わる行を見てから実行すると安全です。\n\n### トランザクション … 全部やるか、全部やめるか\n\n口座Aから1万円を引き、口座Bに1万円を足す。途中で止まって片方だけになると、お金が消えてしまいます。\n\n**トランザクション** は、いくつかの更新をひとまとまりにする仕組みです。\n\n```sql\nBEGIN;\nUPDATE accounts SET balance = balance - 10000 WHERE id = 1;\nUPDATE accounts SET balance = balance + 10000 WHERE id = 2;\nCOMMIT;\n```\n\n| 命令 | すること |\n|---|---|\n| `BEGIN` | ひとまとまりを始める |\n| `COMMIT` | 全部を確定する |\n| `ROLLBACK` | 全部を取り消し、`BEGIN` の前に戻す |\n\n`COMMIT` するまで、変更は **ほかの接続からは見えません**。採点では別の接続から結果を見るので、`COMMIT` を忘れると、変わっていないことになります。",
+      "samples": [
+        {
+          "caption": "ROLLBACK すると、BEGIN の前に戻る",
+          "language": "sql",
+          "setup": "CREATE TABLE accounts (\n  id      BIGINT PRIMARY KEY,\n  owner   VARCHAR(100) NOT NULL,\n  balance INTEGER NOT NULL CHECK (balance >= 0)\n);\nINSERT INTO accounts (id, owner, balance) VALUES (1, '山田', 30000), (2, '佐藤', 5000);\n",
+          "code": "BEGIN;\nUPDATE accounts SET balance = balance - 10000 WHERE id = 1;\nSELECT id, balance FROM accounts ORDER BY id;\n\nROLLBACK;\nSELECT id, balance FROM accounts ORDER BY id;\n",
+          "expected": "BEGIN: 実行しました\nUPDATE: 1行を変更しました\n\nid | balance\n1 | 20000\n2 | 5000\nROLLBACK: 実行しました\n\nid | balance\n1 | 30000\n2 | 5000"
+        }
+      ],
+      "kind": "practice",
+      "type": "sql",
+      "task": "`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n`2` 番の注文が支払われました。状態を `PAID` に変えてください。\n\nただし、**今の状態が `NEW` のときだけ** 変えます。先に取り消されていたら、何もしません。",
+      "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+      "starterCode": "-- ここに UPDATE を書く\n",
+      "solution": "UPDATE orders\nSET status = 'PAID'\nWHERE id = 2 AND status = 'NEW';\n",
+      "visibleCases": [
+        {
+          "label": "NEW の注文を PAID にする",
+          "after": "-- 注文の一覧\nSELECT id, status, total FROM orders ORDER BY id;",
+          "expected": "【注文の一覧】\nid | status | total\n1 | PAID | 1200\n2 | PAID | 800\n3 | PAID | 500\n4 | PAID | 300\n5 | CANCELLED | 900"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "先に取り消されていた",
+          "data": "UPDATE orders SET status = 'CANCELLED' WHERE id = 2;",
+          "after": "-- 注文の一覧\nSELECT id, status, total FROM orders ORDER BY id;",
+          "expected": "【注文の一覧】\nid | status | total\n1 | PAID | 1200\n2 | CANCELLED | 800\n3 | PAID | 500\n4 | PAID | 300\n5 | CANCELLED | 900"
+        },
+        {
+          "label": "ほかの NEW の注文は変えない",
+          "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 3, 'NEW', 700, '2026-04-20');",
+          "after": "-- 注文の一覧\nSELECT id, status, total FROM orders ORDER BY id;",
+          "expected": "【注文の一覧】\nid | status | total\n1 | PAID | 1200\n2 | PAID | 800\n3 | PAID | 500\n4 | PAID | 300\n5 | CANCELLED | 900\n6 | NEW | 700"
+        }
+      ],
+      "hints": [
+        "`UPDATE orders SET status = 'PAID' WHERE …;` の形です。条件は2つあるので `AND` でつなぎます。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n**4月15日より前に取り消された注文** を、表から消してください。消すのは、次の両方に当てはまる行です。\n\n- 状態が `CANCELLED`\n- `ordered_on` が `2026-04-15` より前",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+          "starterCode": "-- ここに DELETE を書く\n",
+          "solution": "DELETE FROM orders\nWHERE status = 'CANCELLED'\n  AND ordered_on < '2026-04-15';\n",
+          "visibleCases": [
+            {
+              "label": "古い取り消しを消す",
+              "after": "-- 注文の一覧\nSELECT id, status, total FROM orders ORDER BY id;",
+              "expected": "【注文の一覧】\nid | status | total\n1 | PAID | 1200\n2 | NEW | 800\n3 | PAID | 500\n4 | PAID | 300"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "当日の取り消しは残す",
+              "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (6, 3, 'CANCELLED', 700, '2026-04-15'),\n  (7, 3, 'CANCELLED', 800, '2026-04-14');",
+              "after": "-- 注文の一覧\nSELECT id, status, total FROM orders ORDER BY id;",
+              "expected": "【注文の一覧】\nid | status | total\n1 | PAID | 1200\n2 | NEW | 800\n3 | PAID | 500\n4 | PAID | 300\n6 | CANCELLED | 700"
+            }
+          ],
+          "hints": [
+            "`DELETE FROM orders WHERE …;` です。列の名前は書きません（行ごと消すため）。",
+            "「より前」は、その日を含まないので `<` です。"
+          ]
+        },
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`accounts`（口座）\n\n| id | owner | balance |\n|---|---|---|\n| 1 | 山田 | 30000 |\n| 2 | 佐藤 | 5000 |\n\n山田さん（`1` 番）から佐藤さん（`2` 番）へ、`8000` 円を送金してください。\n\n1. トランザクションを始める\n2. `1` 番の残高を `8000` 減らす\n3. `2` 番の残高を `8000` 増やす\n4. 確定する\n\n残高は、今の値を使って計算します。`22000` のような計算後の数を、直接は書きません。",
+          "setup": "CREATE TABLE accounts (\n  id      BIGINT PRIMARY KEY,\n  owner   VARCHAR(100) NOT NULL,\n  balance INTEGER NOT NULL CHECK (balance >= 0)\n);\nINSERT INTO accounts (id, owner, balance) VALUES (1, '山田', 30000), (2, '佐藤', 5000);",
+          "starterCode": "-- ここに、4つの文を順に書く\n",
+          "solution": "BEGIN;\nUPDATE accounts SET balance = balance - 8000 WHERE id = 1;\nUPDATE accounts SET balance = balance + 8000 WHERE id = 2;\nCOMMIT;\n",
+          "visibleCases": [
+            {
+              "label": "送金したあとの残高",
+              "after": "-- 残高\nSELECT id, balance FROM accounts ORDER BY id;",
+              "expected": "【残高】\nid | balance\n1 | 22000\n2 | 13000"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "残高が違うとき",
+              "data": "UPDATE accounts SET balance = 8000 WHERE id = 1;\nINSERT INTO accounts (id, owner, balance) VALUES (3, '鈴木', 100);",
+              "after": "-- 残高\nSELECT id, balance FROM accounts ORDER BY id;",
+              "expected": "【残高】\nid | balance\n1 | 0\n2 | 13000\n3 | 100"
+            }
+          ],
+          "hints": [
+            "`BEGIN;` で始めて `COMMIT;` で終わります。間に `UPDATE` を2つ書きます。",
+            "減らすほうは `UPDATE accounts SET balance = balance - 8000 WHERE id = 1;` です。"
+          ],
+          "sourceChecks": [
+            {
+              "pattern": "\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
+              "minimum": 1,
+              "message": "2つの更新がばらばらに確定しないように、`BEGIN;` で始めてください。"
+            },
+            {
+              "pattern": "\\bCOMMIT\\b",
+              "minimum": 1,
+              "message": "最後に `COMMIT;` で確定してください。"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`UPDATE orders SET status = 'CANCELLED';` を実行しました。何が起きるでしょう。",
+          "choices": [
+            "`WHERE` が無いのでエラーになり、何も変わらない",
+            "`orders` の全部の行が `CANCELLED` に変わる",
+            "最後に追加した1行だけが変わる",
+            "`COMMIT` を書くまでは、どんな設定でも変わらない"
+          ],
+          "answer": 1,
+          "explanation": "`WHERE` の無い `UPDATE` は、全部の行に当てはまるという意味になり、エラーにはなりません。`BEGIN` で始めていなければ、その場で確定することがほとんどです。先に同じ条件で `SELECT` して、変わる行を確かめます。"
+        },
+        {
+          "question": "`BEGIN` のあと、1つ目の `UPDATE` は成功し、2つ目の `UPDATE` が制約に反してエラーになりました。`ROLLBACK` すると、どうなるでしょう。",
+          "choices": [
+            "1つ目の更新だけが残る",
+            "1つ目の更新も取り消され、`BEGIN` の前に戻る",
+            "2つ目の更新も、制約を無視して入る",
+            "表そのものが消える"
+          ],
+          "answer": 1,
+          "explanation": "トランザクションは、全部やるか、全部やめるかのどちらかです。`ROLLBACK` すると、成功していた1つ目の更新も取り消されます。片方だけ残って、お金が消えることを防げます。"
+        }
+      ]
     },
     {
       "id": "46-3",
@@ -136,8 +710,92 @@
       "objectiveIds": [
         "ch46-o3"
       ],
-      "explanation": "## 推測せず実行計画を見る\n\n**インデックス** は、本の索引と同じです。「この値の行はどこにあるか」を先に並べておくので、全部の行を読まずに探せます。\n\n```sql\nCREATE INDEX idx_orders_status_created ON orders (status, created_at);\n```\n\nかっこの中が、索引に使う列です。2列以上を使うものを **複合インデックス** と呼びます。\n\nただし、作ればいつも速くなるわけではありません。行を足したり変えたりするたびに索引も直すので、**書き込みは遅くなります**。\n\n### 実行計画を読む\n\nSQLの前に `EXPLAIN` を付けると、DBがどうやって行を探すつもりか（**実行計画**）が表示されます。\n\n```sql\nEXPLAIN SELECT * FROM orders WHERE status = 'PAID' AND created_at >= '2025-01-01';\n```\n\n見るのは主に2つです。\n\n| 出るもの | 意味 |\n|---|---|\n| Seq Scan / Full Table Scan | 全件読んでいる。件数が増えると比例して遅くなる |\n| Index Scan | インデックスを使えている |\n\n`EXPLAIN ANALYZE` は、SQLを **実際に実行して**、かかった時間と行数も出します。「読んだ行数」と「返した行数」の差も分かります。1万行読んで10行返しているなら、\n9,990行は無駄に読んでいます。\n\n### 複合インデックスは列の順番が効く\n\n`(status, created_at)` のインデックスは、次のように効き方が変わります。\n\n| 条件 | 一般的な効き方 |\n|---|---|\n| `status = ?` | 先頭列から絞れるため効きやすい |\n| `status = ? AND created_at >= ?` | 2列を順に使って範囲を狭めやすい |\n| `created_at >= ?` だけ | 先頭列の条件がなく、通常は効率が落ちる |\n\n:::more 先頭の列が無いと、絶対に使えないのか\n電話帳が「姓 → 名」で並んでいると、姓が分からない検索では候補範囲を狭めにくいのと同じです。ただし「先頭列が無ければ絶対に使えない」わけではありません。DB製品やバージョンによってはインデックス全体を走査したり、先頭列の値を順に試すskip scanを選んだりします。使われるか、使われても速いかは別なので、`EXPLAIN`と実測で確認します。\n:::\n\n迷ったら、**`=` で比べる列を先、`>=` などの範囲で比べる列を後** にするところから始めます。\n\n> ⚠️ 間違えやすい点 … インデックスは書き込みを遅くし、容量も食います。\n> 「とりあえず全列に付ける」は逆効果です。代表的なSQLを決めて、その形に合う\n> インデックスを最小限だけ作り、**追加の前後で実際に測る**のが順序です。\n> 件数の少ないテーブルでは全件読むほうが速く、DBがインデックスを使わない判断を\n> することもあります。\n\n実際の`EXPLAIN ANALYZE`とindex利用は章末のPostgreSQL演習で観察します。",
-      "samples": [],
+      "explanation": "## 推測せず実行計画を見る\n\n**インデックス** は、本の索引と同じです。「この値の行はどこにあるか」を先に並べておくので、全部の行を読まずに探せます。\n\n```sql\nCREATE INDEX idx_orders_status_date ON orders (status, ordered_on);\n```\n\nかっこの中が、索引に使う列です。2列以上を使うものを **複合インデックス** と呼びます。\n\nただし、作ればいつも速くなるわけではありません。行を足したり変えたりするたびに索引も直すので、**書き込みは遅くなります**。\n\n### 実行計画を読む\n\nSQLの前に `EXPLAIN` を付けると、DBがどうやって行を探すつもりか（**実行計画**）が表示されます。`EXPLAIN ANALYZE` なら、**実際に実行して**、読んだ行の数なども出します。\n\n```sql\nEXPLAIN ANALYZE SELECT id FROM orders WHERE status = 'NEW';\n```\n\nこの画面では、結果を次の形に短く直して表示します。\n\n| この画面の表示 | PostgreSQLの表示 | 意味 |\n|---|---|---|\n| `全部の行を読む` | Seq Scan | 1行目から最後まで読む。件数が増えると、その分だけ遅くなる |\n| `インデックス … で探す` | Index Scan など | 索引を使って、必要な行の近くだけを読む |\n\n1万行を読んで10行だけ返しているなら、9,990行は無駄に読んでいます。`読んだ行` と、返ってくる行の数の差を見てください。\n\n### 複合インデックスは列の順番が効く\n\n`(status, ordered_on)` のインデックスは、次のように効き方が変わります。\n\n| 条件 | 一般的な効き方 |\n|---|---|\n| `status = ?` | 先頭列から絞れるため効きやすい |\n| `status = ? AND ordered_on >= ?` | 2列を順に使って範囲を狭めやすい |\n| `ordered_on >= ?` だけ | 先頭列の条件がなく、通常は効率が落ちる |\n\n:::more 先頭の列が無いと、絶対に使えないのか\n電話帳が「姓 → 名」で並んでいると、姓が分からない検索では候補範囲を狭めにくいのと同じです。ただし「先頭列が無ければ絶対に使えない」わけではありません。DB製品やバージョンによってはインデックス全体を走査したり、先頭列の値を順に試すskip scanを選んだりします。使われるか、使われても速いかは別なので、`EXPLAIN`と実測で確認します。\n:::\n\n迷ったら、**`=` で比べる列を先、`>=` などの範囲で比べる列を後** にするところから始めます。\n\n> ⚠️ 間違えやすい点 … インデックスは書き込みを遅くし、容量も食います。\n> 「とりあえず全列に付ける」は逆効果です。代表的なSQLを決めて、その形に合う\n> インデックスを最小限だけ作り、**追加の前後で実際に測る**のが順序です。\n> 件数の少ないテーブルでは全件読むほうが速く、DBがインデックスを使わない判断を\n> することもあります。\n\n### 列を計算してから比べると、使えない\n\n`WHERE EXTRACT(YEAR FROM ordered_on) = 2026` のように、**列を計算した結果で比べる** と、索引の並び順が役に立ちません。列をそのまま範囲で比べる形に直します。\n\n```sql\nWHERE ordered_on >= '2026-01-01' AND ordered_on < '2027-01-01'\n```",
+      "samples": [
+        {
+          "caption": "インデックスを作る前と、あと",
+          "language": "sql",
+          "setup": "CREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL,\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\n-- 2000件の注文。100件に1件が NEW\nINSERT INTO orders (id, customer_id, status, total, ordered_on)\nSELECT n, MOD(n, 50) + 1,\n       CASE WHEN MOD(n, 100) = 0 THEN 'NEW' ELSE 'PAID' END,\n       MOD(n * 37, 5000),\n       DATE '2025-01-01' + CAST(n / 4 AS INTEGER)\nFROM GENERATE_SERIES(1, 2000) AS g(n);\n",
+          "code": "EXPLAIN ANALYZE SELECT id FROM orders WHERE status = 'NEW';\n\nCREATE INDEX idx_orders_status ON orders (status);\n\nEXPLAIN ANALYZE SELECT id FROM orders WHERE status = 'NEW';\n",
+          "expected": "orders: 全部の行を読む（読んだ行: 2000）\nCREATE: 実行しました\n\norders: インデックス idx_orders_status で探す（読んだ行: 20）"
+        }
+      ],
+      "kind": "practice",
+      "type": "sql",
+      "task": "`orders` には、2000件の注文が入っています。列は `id`・`customer_id`・`status`・`total`・`ordered_on` です。\n\n「まだ支払われていない（`NEW`）、ある日より後の注文」を探すSQLが、毎回2000件を全部読んでいます。\n\n```sql\nSELECT id FROM orders\nWHERE status = 'NEW' AND ordered_on >= '2026-01-01';\n```\n\nこのSQLに合う **複合インデックス** を1つ作ってください。名前は `idx_orders_status_date` にします。`=` で比べる列と、範囲で比べる列の **どちらを先に書くか** を考えてください。",
+      "setup": "CREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL,\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\n-- 2000件の注文。100件に1件が NEW\nINSERT INTO orders (id, customer_id, status, total, ordered_on)\nSELECT n, MOD(n, 50) + 1,\n       CASE WHEN MOD(n, 100) = 0 THEN 'NEW' ELSE 'PAID' END,\n       MOD(n * 37, 5000),\n       DATE '2025-01-01' + CAST(n / 4 AS INTEGER)\nFROM GENERATE_SERIES(1, 2000) AS g(n);",
+      "starterCode": "-- ここに CREATE INDEX を書く\n",
+      "solution": "CREATE INDEX idx_orders_status_date ON orders (status, ordered_on);\n",
+      "visibleCases": [
+        {
+          "label": "探し方が変わったか",
+          "after": "-- 状態と日付で探す\nEXPLAIN ANALYZE SELECT id FROM orders WHERE status = 'NEW' AND ordered_on >= '2026-01-01';",
+          "expected": "【状態と日付で探す】\norders: インデックス idx_orders_status_date で探す（読んだ行: 6）"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "状態だけでも使える",
+          "after": "-- 状態だけで探す\nEXPLAIN ANALYZE SELECT id FROM orders WHERE status = 'NEW';",
+          "expected": "【状態だけで探す】\norders: インデックス idx_orders_status_date で探す（読んだ行: 20）"
+        }
+      ],
+      "hints": [
+        "`CREATE INDEX 名前 ON 表 (列, 列);` の形です。",
+        "`=` で比べる `status` を先、`>=` で比べる `ordered_on` を後にします。逆にすると、日付の範囲に入る行を、状態に関係なく全部読むことになります。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`orders` には、2000件の注文が入っています。列は `id`・`customer_id`・`status`・`total`・`ordered_on` です。\n\n**`20` 番の顧客の注文を探すSQL** が、どれだけ行を読んでいるかを、インデックスを作る前と後で比べてください。\n\n1. `EXPLAIN ANALYZE` を付けて、`customer_id` が `20` の注文の `id` を探す\n2. `customer_id` のインデックスを作る。名前は `idx_orders_customer` にする\n3. ①と同じ `EXPLAIN ANALYZE` を、もう一度実行する",
+          "setup": "CREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL,\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\n-- 2000件の注文。100件に1件が NEW\nINSERT INTO orders (id, customer_id, status, total, ordered_on)\nSELECT n, MOD(n, 50) + 1,\n       CASE WHEN MOD(n, 100) = 0 THEN 'NEW' ELSE 'PAID' END,\n       MOD(n * 37, 5000),\n       DATE '2025-01-01' + CAST(n / 4 AS INTEGER)\nFROM GENERATE_SERIES(1, 2000) AS g(n);",
+          "starterCode": "-- ① 作る前の探し方を見る\n\n-- ② インデックスを作る\n\n-- ③ 作った後の探し方を見る\n",
+          "solution": "EXPLAIN ANALYZE SELECT id FROM orders WHERE customer_id = 20;\n\nCREATE INDEX idx_orders_customer ON orders (customer_id);\n\nEXPLAIN ANALYZE SELECT id FROM orders WHERE customer_id = 20;\n",
+          "visibleCases": [
+            {
+              "label": "作る前と、作った後",
+              "expected": "orders: 全部の行を読む（読んだ行: 2000）\n\norders: インデックス idx_orders_customer で探す（読んだ行: 40）"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "注文の数が違うとき",
+              "data": "DELETE FROM orders WHERE id > 1000;",
+              "expected": "orders: 全部の行を読む（読んだ行: 1000）\n\norders: インデックス idx_orders_customer で探す（読んだ行: 20）"
+            }
+          ],
+          "hints": [
+            "①は `EXPLAIN ANALYZE SELECT id FROM orders WHERE customer_id = 20;` です。③も同じ文です。",
+            "②は `CREATE INDEX idx_orders_customer ON orders (customer_id);` です。"
+          ]
+        },
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`orders` には、2000件の注文が入っています。列は `id`・`customer_id`・`status`・`total`・`ordered_on` です。\n`ordered_on` には、インデックス `idx_orders_date` が付いています。\n\n次のSQLは、2026年1月の注文を数えています。結果は正しいのですが、列を計算しているので、インデックスを使えません。\n\n```sql\nSELECT COUNT(*) AS cnt FROM orders\nWHERE EXTRACT(YEAR FROM ordered_on) = 2026 AND EXTRACT(MONTH FROM ordered_on) = 1;\n```\n\n1. 同じ結果になるSQLを、`ordered_on` を **そのまま範囲で比べる** 形で書く\n2. ①の先頭に `EXPLAIN` を付けたものも書いて、インデックスを使うことを確かめる",
+          "setup": "CREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL,\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\n-- 2000件の注文。100件に1件が NEW\nINSERT INTO orders (id, customer_id, status, total, ordered_on)\nSELECT n, MOD(n, 50) + 1,\n       CASE WHEN MOD(n, 100) = 0 THEN 'NEW' ELSE 'PAID' END,\n       MOD(n * 37, 5000),\n       DATE '2025-01-01' + CAST(n / 4 AS INTEGER)\nFROM GENERATE_SERIES(1, 2000) AS g(n);\nCREATE INDEX idx_orders_date ON orders (ordered_on);",
+          "starterCode": "-- ① 範囲で比べる形で数える\n\n-- ② ①に EXPLAIN を付ける\n",
+          "solution": "SELECT COUNT(*) AS cnt FROM orders\nWHERE ordered_on >= '2026-01-01' AND ordered_on < '2026-02-01';\n\nEXPLAIN SELECT COUNT(*) AS cnt FROM orders\nWHERE ordered_on >= '2026-01-01' AND ordered_on < '2026-02-01';\n",
+          "visibleCases": [
+            {
+              "label": "1月の件数と、探し方",
+              "expected": "cnt\n124\n\norders: インデックス idx_orders_date で探す"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "月の境目の注文を足す",
+              "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (3001, 1, 'NEW', 100, '2026-01-31'),\n  (3002, 1, 'NEW', 100, '2026-02-01'),\n  (3003, 1, 'NEW', 100, '2025-12-31');",
+              "expected": "cnt\n125\n\norders: インデックス idx_orders_date で探す"
+            }
+          ],
+          "hints": [
+            "範囲は「1月1日以上、2月1日より前」です。月の最後の日を考えなくて済みます。",
+            "`WHERE ordered_on >= '2026-01-01' AND ordered_on < '2026-02-01'` です。"
+          ]
+        }
+      ],
       "quiz": [
         {
           "question": "インデックス追加前後でまず確認するものは？",
@@ -151,15 +809,15 @@
           "explanation": "行数と列名の一覧だけでは足りず、コメントの数やCPU名は関係がありません。インデックスの効き方はデータの分布と問い合わせの形で変わり、件数の少ない表では全件読むほうが速いこともあります。そのため、代表的なデータで実行計画（どう読むつもりか）と実測時間の両方を、追加の前後で比べます。"
         },
         {
-          "question": "`WHERE EXTRACT(YEAR FROM created_at) = 2026` が `created_at` のインデックスを使いにくいのはなぜでしょう。",
+          "question": "`WHERE EXTRACT(YEAR FROM ordered_on) = 2026` が `ordered_on` のインデックスを使いにくいのはなぜでしょう。",
           "choices": [
             "日付列にはインデックスを作れないため",
-            "`created_at` がNOT NULLでないため",
+            "`ordered_on` がNOT NULLでないため",
             "数値と比較しているため",
             "列に関数を適用した結果で絞り込むため"
           ],
           "answer": 3,
-          "explanation": "インデックスは列の値の順序で並んでいます。`EXTRACT(YEAR FROM created_at)` のように関数を通した結果で絞り込むと、その順序をそのまま使えません。範囲条件（`created_at >= ... AND < ...`）へ書き換えると使えます。"
+          "explanation": "インデックスは列の値の順序で並んでいます。`EXTRACT(YEAR FROM ordered_on)` のように関数を通した結果で絞り込むと、その順序をそのまま使えません。範囲条件（`ordered_on >= ... AND < ...`）へ書き換えると使えます。"
         },
         {
           "question": "`EXPLAIN ANALYZE`で推定10行に対して実測10,000行でした。最初に疑うものとして適切なのはどれでしょう。",
@@ -172,17 +830,117 @@
           "answer": 0,
           "explanation": "推定行数と実測行数の大きな差は、統計情報やデータ分布、条件の見積もりを調べる手がかりです。"
         }
-      ],
-      "lessonType": "concept"
+      ]
     },
     {
       "id": "46-4",
-      "title": "分離レベルとマイグレーション",
+      "title": "同時の更新と、表の変更",
       "objectiveIds": [
         "ch46-o4"
       ],
-      "explanation": "## 同時実行と変更履歴を設計する\n\n### トランザクション … 全部やるか、全部やめるか\n\n口座Aから1万円を引き、口座Bに1万円を足す。途中で止まって片方だけになると、お金が消えてしまいます。\n\n**トランザクション** は、いくつかの更新をひとまとまりにする仕組みです。全部うまくいったら **コミット**（確定）、途中で失敗したら **ロールバック**（全部取り消し）します。\n\n```sql\nBEGIN;\nUPDATE accounts SET balance = balance - 10000 WHERE id = 1;\nUPDATE accounts SET balance = balance + 10000 WHERE id = 2;\nCOMMIT;\n```\n\n### デッドロック … お互いを待って止まる\n\n更新中の行は **ロック** され、他のトランザクションはそれが終わるまで待ちます。\n\nここで、片方が「1番 → 2番」、もう片方が「2番 → 1番」の順にロックすると、互いに相手を待って進めなくなります。これが **デッドロック** です。**いつも同じ順番（たとえばIDの小さい順）でロックする** と防げます。\n\n### 分離レベルで何が起きるか\n\n同時に走るトランザクションから、他人の途中の状態がどこまで見えるかの設定です。\n\n| 分離レベル | 起きうること |\n|---|---|\n| READ UNCOMMITTED | コミット前の値が見える（dirty read） |\n| READ COMMITTED | 同じ問い合わせを2回すると結果が変わる（non-repeatable read） |\n| REPEATABLE READ | 件数が増える（phantom read）。製品によっては防ぐ |\n| SERIALIZABLE | 順番に実行したのと同じ結果。競合すると失敗する |\n\n:::more 製品による違い（PostgreSQLの場合）\nこの表は、まず違いをつかむためのSQL標準に沿った概念図です。実際の挙動はDB製品によって異なります。たとえばPostgreSQLは `READ UNCOMMITTED` を指定しても `READ COMMITTED` と同じように扱い、`REPEATABLE READ` ではphantom readも防ぎます。\n\nPostgreSQLの既定は READ COMMITTED です。**名前だけで挙動を決めつけず、使う製品の文書を確認する**ことが必要です。\n:::\n\n### 強くすれば安全、ではない\n\n`SERIALIZABLE` にすると衝突が増え、トランザクションが失敗して**やり直しが必要**に\nなります。つまりアプリ側に再試行の実装が要ります。強い分離を選ぶのは\n「失敗したら再試行する」設計とセットです。\n\n多くの場合は、分離レベルを上げるより **必要な行だけロックする**\n（`SELECT ... FOR UPDATE`）か、更新の条件に現在の値を入れる（楽観ロック）ほうが\n扱いやすくなります。\n\n### マイグレーション … 表の変更にも番号を付ける\n\n動いているシステムの表を変えるときは、変更のSQLに番号を付けてファイルに残し、順に適用します。これを **マイグレーション** と呼びます。一度適用したファイルは書き換えず、次の番号で新しい変更を足します。\n\n> ⚠️ 間違えやすい点 … マイグレーション（`ALTER TABLE`）は、製品によって\n> **テーブル全体をロック** します。件数の多いテーブルでは、その間ずっと書き込みが\n> 止まります。実行時間を本番相当の件数で測り、必要なら段階を分けます\n> （列の追加 → データ埋め → 制約の追加）。\n\n実務ではFlywayやLiquibaseなどの検査をCIとデプロイ手順へ組み込みます。",
-      "samples": [],
+      "explanation": "## 同時に使われても壊れないようにする\n\n2人が同時に同じ行を変えると、片方の変更が消えてしまうことがあります。防ぎ方は2つあります。\n\n### 先に鍵をかける … SELECT … FOR UPDATE\n\n`FOR UPDATE` を付けて読むと、その行に **ロック**（鍵）がかかります。ほかの人は、`COMMIT` か `ROLLBACK` するまで、その行を変えられずに待ちます。\n\n```sql\nBEGIN;\nSELECT id, balance FROM accounts WHERE id = 1 FOR UPDATE;\nUPDATE accounts SET balance = balance - 10000 WHERE id = 1;\nCOMMIT;\n```\n\n### 変える瞬間に確かめる … 楽観ロック\n\n行に `version`（版の番号）の列を持たせ、**読んだときと同じ版のときだけ** 変えます。変えるときに版を1つ進めます。\n\n```sql\nUPDATE products SET stock = 9, version = version + 1\nWHERE id = 1 AND version = 3;\n```\n\n先に誰かが変えていれば、版は `4` になっています。条件に合わないので **0行** の変更で終わり、アプリは「ほかの人が先に変えました」と気づけます。\n\n### デッドロック … お互いを待って止まる\n\nここで、片方が「1番 → 2番」、もう片方が「2番 → 1番」の順にロックすると、互いに相手を待って進めなくなります。これが **デッドロック** です。**いつも同じ順番（たとえばIDの小さい順）でロックする** と防げます。\n\n### 分離レベルで何が起きるか\n\n同時に走るトランザクションから、他人の途中の状態がどこまで見えるかの設定です。\n\n| 分離レベル | 起きうること |\n|---|---|\n| READ UNCOMMITTED | コミット前の値が見える（dirty read） |\n| READ COMMITTED | 同じ問い合わせを2回すると結果が変わる（non-repeatable read） |\n| REPEATABLE READ | 件数が増える（phantom read）。製品によっては防ぐ |\n| SERIALIZABLE | 順番に実行したのと同じ結果。競合すると失敗する |\n\n:::more 製品による違い（PostgreSQLの場合）\nこの表は、まず違いをつかむためのSQL標準に沿った概念図です。実際の挙動はDB製品によって異なります。たとえばPostgreSQLは `READ UNCOMMITTED` を指定しても `READ COMMITTED` と同じように扱い、`REPEATABLE READ` ではphantom readも防ぎます。\n\nPostgreSQLの既定は READ COMMITTED です。**名前だけで挙動を決めつけず、使う製品の文書を確認する**ことが必要です。\n:::\n\n### 強くすれば安全、ではない\n\n`SERIALIZABLE` にすると衝突が増え、トランザクションが失敗して**やり直しが必要**に\nなります。つまりアプリ側に再試行の実装が要ります。強い分離を選ぶのは\n「失敗したら再試行する」設計とセットです。\n\n多くの場合は、分離レベルを上げるより **必要な行だけロックする**\n（`FOR UPDATE`）か、楽観ロックのほうが扱いやすくなります。\n\n### マイグレーション … 表の変更にも番号を付ける\n\n動いているシステムの表を変えるときは、`ALTER TABLE` を使います。\n\n| 書き方 | すること |\n|---|---|\n| `ALTER TABLE 表 ADD COLUMN 列 型` | 列を足す。今ある行の値は `NULL` になる |\n| `ALTER TABLE 表 ALTER COLUMN 列 SET NOT NULL` | 「必ず入れる」を後から付ける。`NULL` の行が残っていると断られる |\n\n変更のSQLには番号を付けてファイルに残し、順に適用します。これを **マイグレーション** と呼びます。一度適用したファイルは書き換えず、次の番号で新しい変更を足します。\n\n> ⚠️ 間違えやすい点 … `ALTER TABLE` は、製品や変更の内容によって **テーブル全体をロック** します。\n> 件数の多いテーブルでは、その間ずっと書き込みが止まります。本番と同じくらいの件数で時間を測り、\n> 必要なら段階を分けます（列の追加 → データ埋め → 制約の追加）。\n\n実務ではFlywayやLiquibaseなどの検査をCIとデプロイ手順へ組み込みます。",
+      "samples": [
+        {
+          "caption": "古い版で変えようとすると、0行の変更になる",
+          "language": "sql",
+          "setup": "CREATE TABLE products (\n  id      BIGINT PRIMARY KEY,\n  name    VARCHAR(100) NOT NULL,\n  stock   INTEGER NOT NULL,\n  version INTEGER NOT NULL\n);\nINSERT INTO products (id, name, stock, version) VALUES (1, 'ノート', 10, 3), (2, 'ペン', 5, 3);\n",
+          "code": "UPDATE products SET stock = stock - 1, version = version + 1 WHERE id = 1 AND version = 3;\n\nUPDATE products SET stock = stock - 1, version = version + 1 WHERE id = 1 AND version = 3;\n\nSELECT id, stock, version FROM products ORDER BY id;\n",
+          "expected": "UPDATE: 1行を変更しました\nUPDATE: 0行を変更しました\n\nid | stock | version\n1 | 9 | 4\n2 | 5 | 3"
+        }
+      ],
+      "kind": "practice",
+      "type": "sql",
+      "task": "`products`（商品）\n\n| id | name | stock | version |\n|---|---|---|---|\n| 1 | ノート | 10 | 3 |\n| 2 | ペン | 5 | 3 |\n\n`1` 番の商品が **2個** 売れました。画面を開いたとき、版は `3` でした。楽観ロックで在庫を減らしてください。\n\n- 在庫 `stock` を2減らし、`version` を1進める\n- 版が `3` のまま変わっていないときだけ変える",
+      "setup": "CREATE TABLE products (\n  id      BIGINT PRIMARY KEY,\n  name    VARCHAR(100) NOT NULL,\n  stock   INTEGER NOT NULL,\n  version INTEGER NOT NULL\n);\nINSERT INTO products (id, name, stock, version) VALUES (1, 'ノート', 10, 3), (2, 'ペン', 5, 3);",
+      "starterCode": "-- ここに UPDATE を書く\n",
+      "solution": "UPDATE products\nSET stock = stock - 2, version = version + 1\nWHERE id = 1 AND version = 3;\n",
+      "visibleCases": [
+        {
+          "label": "誰も変えていない",
+          "after": "-- 商品\nSELECT id, stock, version FROM products ORDER BY id;",
+          "expected": "【商品】\nid | stock | version\n1 | 8 | 4\n2 | 5 | 3"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "先に誰かが変えていた",
+          "data": "UPDATE products SET stock = 7, version = 4 WHERE id = 1;",
+          "after": "-- 商品\nSELECT id, stock, version FROM products ORDER BY id;",
+          "expected": "【商品】\nid | stock | version\n1 | 7 | 4\n2 | 5 | 3"
+        }
+      ],
+      "hints": [
+        "変える列は2つなので、`SET stock = stock - 2, version = version + 1` とカンマで並べます。",
+        "`WHERE id = 1 AND version = 3` にします。版の条件が無いと、ほかの人の変更を上書きしてしまいます。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`accounts`（口座）\n\n| id | owner | balance |\n|---|---|---|\n| 1 | 山田 | 30000 |\n| 2 | 佐藤 | 5000 |\n\n佐藤さん（`2` 番）から山田さん（`1` 番）へ、`3000` 円を送金します。同時に逆向きの送金があってもデッドロックしないように、**2つの行を、番号の小さい順にまとめてロックしてから** 変えてください。\n\n1. トランザクションを始める\n2. `1` 番と `2` 番の `id` と `balance` を、番号の小さい順に、ロックをかけて読む\n3. `2` 番を3000減らし、`1` 番を3000増やす\n4. 確定する",
+          "setup": "CREATE TABLE accounts (\n  id      BIGINT PRIMARY KEY,\n  owner   VARCHAR(100) NOT NULL,\n  balance INTEGER NOT NULL CHECK (balance >= 0)\n);\nINSERT INTO accounts (id, owner, balance) VALUES (1, '山田', 30000), (2, '佐藤', 5000);",
+          "starterCode": "-- ここに、順に書く\n",
+          "solution": "BEGIN;\nSELECT id, balance FROM accounts WHERE id IN (1, 2) ORDER BY id FOR UPDATE;\nUPDATE accounts SET balance = balance - 3000 WHERE id = 2;\nUPDATE accounts SET balance = balance + 3000 WHERE id = 1;\nCOMMIT;\n",
+          "visibleCases": [
+            {
+              "label": "送金したあとの残高",
+              "after": "-- 残高\nSELECT id, balance FROM accounts ORDER BY id;",
+              "expected": "【残高】\nid | balance\n1 | 33000\n2 | 2000"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "残高が違うとき",
+              "data": "UPDATE accounts SET balance = 3000 WHERE id = 2;",
+              "after": "-- 残高\nSELECT id, balance FROM accounts ORDER BY id;",
+              "expected": "【残高】\nid | balance\n1 | 33000\n2 | 0"
+            }
+          ],
+          "hints": [
+            "2行まとめて選ぶ条件は `WHERE id IN (1, 2)` です。",
+            "`SELECT id, balance FROM accounts WHERE id IN (1, 2) ORDER BY id FOR UPDATE;` の順に書きます。`FOR UPDATE` は最後です。"
+          ],
+          "sourceChecks": [
+            {
+              "pattern": "\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
+              "minimum": 1,
+              "message": "ロックは、トランザクションが終わると外れます。`BEGIN;` で始めてください。"
+            },
+            {
+              "pattern": "\\bORDER\\s+BY\\s+id\\b[^;]*\\bFOR\\s+UPDATE\\b",
+              "minimum": 1,
+              "message": "`ORDER BY id FOR UPDATE` で、番号の小さい順にロックしてください。逆の順だと、デッドロックの原因になります。"
+            }
+          ]
+        },
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`customers`（顧客）には、`id` と `name` の列があり、2人が入っています。ここへ、「必ず入れる」列 `rank` を後から足します。\n\nいきなり `NOT NULL` で足すと、今ある行の値が決まりません。次の3段階に分けてください。\n\n1. `rank` という名前の列を、`VARCHAR(20)` で足す（まだ `NOT NULL` は付けない）\n2. 値の入っていない行の `rank` を、`STANDARD` にする\n3. `rank` に `NOT NULL` を付ける",
+          "setup": "CREATE TABLE customers (id BIGINT PRIMARY KEY, name VARCHAR(100) NOT NULL);\nINSERT INTO customers (id, name) VALUES (1, '山田'), (2, '佐藤');",
+          "starterCode": "-- ① 列を足す\n\n-- ② 今ある行に値を入れる\n\n-- ③ 「必ず入れる」を付ける\n",
+          "solution": "ALTER TABLE customers ADD COLUMN rank VARCHAR(20);\nUPDATE customers SET rank = 'STANDARD' WHERE rank IS NULL;\nALTER TABLE customers ALTER COLUMN rank SET NOT NULL;\n",
+          "visibleCases": [
+            {
+              "label": "今ある行と、新しい行",
+              "after": "-- 今ある行\nSELECT id, name, rank FROM customers ORDER BY id;\n-- rank のある行\nINSERT INTO customers (id, name, rank) VALUES (10, '鈴木', 'GOLD');\n-- rank の無い行\nINSERT INTO customers (id, name) VALUES (11, '田中');",
+              "expected": "【今ある行】\nid | name | rank\n1 | 山田 | STANDARD\n2 | 佐藤 | STANDARD\nrank のある行 → 受け付けた\nrank の無い行 → 拒否（NOT NULL）"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "顧客が増えていても同じ",
+              "data": "INSERT INTO customers (id, name) VALUES (3, '高橋');",
+              "after": "-- 今ある行\nSELECT id, name, rank FROM customers ORDER BY id;\n-- rank の無い行\nINSERT INTO customers (id, name) VALUES (11, '田中');",
+              "expected": "【今ある行】\nid | name | rank\n1 | 山田 | STANDARD\n2 | 佐藤 | STANDARD\n3 | 高橋 | STANDARD\nrank の無い行 → 拒否（NOT NULL）"
+            }
+          ],
+          "hints": [
+            "①は `ALTER TABLE customers ADD COLUMN rank VARCHAR(20);`、③は `ALTER TABLE customers ALTER COLUMN rank SET NOT NULL;` です。",
+            "②は `UPDATE customers SET rank = 'STANDARD' WHERE rank IS NULL;` です。`= NULL` では1行も当てはまりません。"
+          ]
+        }
+      ],
       "quiz": [
         {
           "question": "適用済みマイグレーションを修正する代わりに行うことは？",
@@ -217,8 +975,7 @@
           "answer": 1,
           "explanation": "適用済みファイルは履歴と一致する状態へ戻し、変更は新しいマイグレーションとして前へ進めます。"
         }
-      ],
-      "lessonType": "concept"
+      ]
     },
     {
       "id": "46-5",
@@ -226,234 +983,206 @@
       "objectiveIds": [
         "ch46-o1",
         "ch46-o2",
-        "ch46-o3"
+        "ch46-o3",
+        "ch46-o4"
       ],
-      "explanation": "## SQLはPostgreSQLへ直接書いて確かめる\n\n章末の必須演習では、一時的なPostgreSQL 16へ自分のDDLとSQLを適用します。主キー・外部キー・NOT NULL・UNIQUE・CHECKが不正なINSERTを拒否すること、LEFT JOINで注文のない顧客を残せること、HAVINGで集約後に絞れることを確認します。\n\nindexは作っただけでは速さを判断できません。2万件の計測用データに対して`EXPLAIN ANALYZE`を実行し、複合indexが使われることと実測行数を観察します。\n\n提出時は`labs/sql`を一時コピーへ隔離し、DockerまたはPodmanで検証後にコンテナを削除します。必要な`postgres:16-alpine`イメージが無い場合は自動ダウンロードせず、準備方法を表示します。\n\n同じ規則をJavaのコレクションで再現する3問は、SQLを実行した後にアルゴリズムも復習したい場合だけの任意課題です。章クリアに必要なのはPostgreSQLへSQLを書いて結果を確かめる演習だけです。",
+      "explanation": "## 小さな店のデータベースを、通しで作る\n\nこの章で習ったことを、1つの店のデータで組み合わせます。登場する表は、商品 `products`、注文 `orders`、注文の明細 `order_items` の3つです。明細の1行は「この注文で、この商品を、何個」を表します。\n\n1. 明細の表を、制約付きで作る（46-1）\n2. 商品ごとの売上を集計する（46-6・46-7）\n3. 注文を取り消し、在庫を戻す（46-8）\n\n最後の任意の演習では、DockerまたはPodmanで本物のPostgreSQLを動かし、2万件のデータでも確かめられます。無くても、章はクリアできます。",
       "samples": [],
       "kind": "applied",
-      "type": "runtime-lab",
-      "task": "【実DB演習】`labs/sql` の4つのファイルを完成させてください。上から順に進めると、少しずつ確かめられます。\n\n| ファイル | 書くこと |\n|---|---|\n| `schema.sql` | 主キー・外部キー・`NOT NULL`・`UNIQUE`・`CHECK` の制約（46-1） |\n| `paid_totals.sql` | 顧客ごとの `PAID` の合計。注文の無い顧客も `0` で残す（46-2） |\n| `high_value_customers.sql` | `PAID` の合計が `1000` 以上の顧客だけ（46-2） |\n| `explain.sql` | `(status, created_at)` の複合インデックスを作り、`EXPLAIN ANALYZE` を実行する（46-3） |\n\n- `paid_totals.sql` は、`LEFT JOIN` の `ON` で `PAID` に絞ります\n- `high_value_customers.sql` は、`HAVING` で絞ります\n\n提出すると、DockerまたはPodmanで一時的なPostgreSQL 16を起動し、2万件のデータを入れて確かめ、最後にコンテナを消します。",
-      "runtimeLab": {
-        "name": "SQL fundamentals PostgreSQL lab",
-        "source": "labs/sql",
-        "exclude": [
-          "reference"
-        ],
-        "command": [
-          "./run-runtime-lab.sh"
-        ],
-        "timeoutSeconds": 60,
-        "verification": "PostgreSQLでDDL制約、LEFT JOIN、GROUP BY、HAVING、複合index、EXPLAIN ANALYZEを確認する",
-        "capabilities": [
-          "db",
-          "container"
-        ],
-        "requiredTools": [
-          "docker-or-podman"
-        ],
-        "requiredImages": [
-          "postgres:16-alpine"
-        ],
-        "checks": [
-          {
-            "id": "sql-primary-key",
-            "label": "PRIMARY KEYが重複IDを拒否する"
-          },
-          {
-            "id": "sql-foreign-key",
-            "label": "FOREIGN KEYが孤児注文を拒否する"
-          },
-          {
-            "id": "sql-column-constraints",
-            "label": "NOT NULL・UNIQUE・CHECKが不正値を拒否する"
-          },
-          {
-            "id": "sql-left-join",
-            "label": "LEFT JOINで注文のない顧客を残してPAID合計を求める"
-          },
-          {
-            "id": "sql-having",
-            "label": "HAVINGで集約後の合計を絞り込む"
-          },
-          {
-            "id": "sql-index",
-            "label": "status・created_atの複合indexを作成する"
-          },
-          {
-            "id": "sql-explain",
-            "label": "EXPLAIN ANALYZEでindex利用と実測行数を確認する"
-          }
-        ],
-        "editableFiles": [
-          {
-            "path": "exercise/schema.sql",
-            "solutionPath": "reference/schema.sql"
-          },
-          {
-            "path": "exercise/paid_totals.sql",
-            "solutionPath": "reference/paid_totals.sql"
-          },
-          {
-            "path": "exercise/high_value_customers.sql",
-            "solutionPath": "reference/high_value_customers.sql"
-          },
-          {
-            "path": "exercise/explain.sql",
-            "solutionPath": "reference/explain.sql"
-          }
-        ]
-      },
-      "hints": [
-        "制約はJavaのifではなく、PRIMARY KEY・FOREIGN KEY・NOT NULL・UNIQUE・CHECKとしてDBへ定義します。",
-        "注文のない顧客を残すにはcustomersを左側にし、`o.status = 'PAID'`をWHEREではなくLEFT JOINのON句へ置きます。",
-        "行の絞り込みはWHERE、SUM後の絞り込みはHAVINGです。実行計画には`EXPLAIN (ANALYZE, FORMAT JSON)`を使います。"
+      "type": "sql",
+      "task": "【基本】注文の明細の表 `order_items` を作ってください。商品 `products`（番号 `1`〜`3`）と注文 `orders`（番号 `1`〜`3`）の表は、もうあります。\n\n| 列 | 型 | 決まり |\n|---|---|---|\n| `id` | `BIGINT` | 主キー |\n| `order_id` | `BIGINT` | 必ず入れる。`orders` にある番号だけ |\n| `product_id` | `BIGINT` | 必ず入れる。`products` にある番号だけ |\n| `quantity` | `INTEGER` | 必ず入れる。`1` 以上 |",
+      "setup": "CREATE TABLE products (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  price INTEGER NOT NULL,\n  stock INTEGER NOT NULL CHECK (stock >= 0)\n);\nINSERT INTO products (id, name, price, stock) VALUES\n  (1, 'ノート', 200, 10),\n  (2, 'ペン',   100, 50),\n  (3, 'はさみ', 600,  3);\nCREATE TABLE orders (\n  id     BIGINT PRIMARY KEY,\n  status VARCHAR(20) NOT NULL\n);\nINSERT INTO orders (id, status) VALUES (1, 'PAID'), (2, 'NEW'), (3, 'CANCELLED');",
+      "starterCode": "-- ここに CREATE TABLE を書く\n",
+      "solution": "CREATE TABLE order_items (\n  id         BIGINT PRIMARY KEY,\n  order_id   BIGINT NOT NULL REFERENCES orders(id),\n  product_id BIGINT NOT NULL REFERENCES products(id),\n  quantity   INTEGER NOT NULL CHECK (quantity >= 1)\n);\n",
+      "visibleCases": [
+        {
+          "label": "決まりを1つずつ試す",
+          "after": "-- 正しい明細\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES (1, 1, 2, 5);\n-- 無い注文\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES (2, 99, 2, 5);\n-- 無い商品\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES (3, 1, 99, 5);\n-- 0個\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES (4, 1, 2, 0);",
+          "expected": "正しい明細 → 受け付けた\n無い注文 → 拒否（FOREIGN KEY）\n無い商品 → 拒否（FOREIGN KEY）\n0個 → 拒否（CHECK）"
+        }
       ],
-      "rubric": [
-        "implement",
-        "diagnose"
+      "hiddenCases": [
+        {
+          "label": "値の入っていない行と、境目",
+          "after": "-- 1個\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES (1, 1, 2, 1);\n-- 同じ番号\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES (1, 1, 1, 1);\n-- 注文なし\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES (2, NULL, 2, 1);\n-- 商品なし\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES (3, 1, NULL, 1);\n-- 個数なし\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES (4, 1, 2, NULL);",
+          "expected": "1個 → 受け付けた\n同じ番号 → 拒否（PRIMARY KEY）\n注文なし → 拒否（NOT NULL）\n商品なし → 拒否（NOT NULL）\n個数なし → 拒否（NOT NULL）"
+        }
+      ],
+      "hints": [
+        "外部キーは2つあります。`order_id` は `REFERENCES orders(id)`、`product_id` は `REFERENCES products(id)` です。",
+        "個数は `quantity INTEGER NOT NULL CHECK (quantity >= 1)` です。"
       ],
       "extraTasks": [
         {
+          "kind": "applied",
+          "type": "sql",
+          "task": "【組み合わせ】\n\n`products`（商品）\n\n| id | name | price | stock |\n|---|---|---|---|\n| 1 | ノート | 200 | 10 |\n| 2 | ペン | 100 | 50 |\n| 3 | はさみ | 600 | 3 |\n\n`orders`（注文）\n\n| id | status |\n|---|---|\n| 1 | PAID |\n| 2 | NEW |\n| 3 | CANCELLED |\n\n`order_items`（注文の明細）\n\n| id | order_id | product_id | quantity |\n|---|---|---|---|\n| 1 | 1 | 1 | 3 |\n| 2 | 1 | 2 | 5 |\n| 3 | 2 | 1 | 1 |\n| 4 | 3 | 3 | 1 |\n\n商品ごとに、**`PAID` の注文で売れた個数と売上** を出してください。1つも売れていない商品も `0` で残します。\n\n- 列は、商品の `name`、個数の合計 `sold`、売上 `amount`（単価 × 個数の合計）\n- 売上の大きい順に並べる。同じ売上なら、商品の番号の小さい順\n\n表を3つつなぎます。先に明細と注文をつないだ形を、ひな形の `paid` に用意してあります。`paid` は表と同じように使えて、列は `product_id` と `quantity` です。",
+          "setup": "CREATE TABLE products (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  price INTEGER NOT NULL,\n  stock INTEGER NOT NULL CHECK (stock >= 0)\n);\nINSERT INTO products (id, name, price, stock) VALUES\n  (1, 'ノート', 200, 10),\n  (2, 'ペン',   100, 50),\n  (3, 'はさみ', 600,  3);\nCREATE TABLE orders (\n  id     BIGINT PRIMARY KEY,\n  status VARCHAR(20) NOT NULL\n);\nINSERT INTO orders (id, status) VALUES (1, 'PAID'), (2, 'NEW'), (3, 'CANCELLED');\nCREATE TABLE order_items (\n  id         BIGINT PRIMARY KEY,\n  order_id   BIGINT NOT NULL REFERENCES orders(id),\n  product_id BIGINT NOT NULL REFERENCES products(id),\n  quantity   INTEGER NOT NULL CHECK (quantity > 0)\n);\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES\n  (1, 1, 1, 3),\n  (2, 1, 2, 5),\n  (3, 2, 1, 1),\n  (4, 3, 3, 1);",
+          "starterCode": "-- PAID の注文の明細だけを取り出したものに、paid という名前を付ける\nWITH paid AS (\n  SELECT i.product_id, i.quantity\n  FROM order_items i\n  JOIN orders o ON o.id = i.order_id\n  WHERE o.status = 'PAID'\n)\n-- ここに、products と paid をつなぐ SELECT を書く\n",
+          "solution": "-- PAID の注文の明細だけを取り出したものに、paid という名前を付ける\nWITH paid AS (\n  SELECT i.product_id, i.quantity\n  FROM order_items i\n  JOIN orders o ON o.id = i.order_id\n  WHERE o.status = 'PAID'\n)\nSELECT p.name,\n       COALESCE(SUM(s.quantity), 0) AS sold,\n       COALESCE(SUM(p.price * s.quantity), 0) AS amount\nFROM products p\nLEFT JOIN paid s ON s.product_id = p.id\nGROUP BY p.id, p.name\nORDER BY amount DESC, p.id;\n",
+          "visibleCases": [
+            {
+              "label": "用意してある注文",
+              "expected": "name | sold | amount\nノート | 3 | 600\nペン | 5 | 500\nはさみ | 0 | 0"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "はさみが売れた",
+              "data": "UPDATE orders SET status = 'PAID' WHERE id = 3;",
+              "expected": "name | sold | amount\nノート | 3 | 600\nはさみ | 1 | 600\nペン | 5 | 500"
+            },
+            {
+              "label": "同じ売上の商品",
+              "data": "INSERT INTO order_items (id, order_id, product_id, quantity) VALUES (5, 1, 2, 1), (6, 1, 3, 1);",
+              "expected": "name | sold | amount\nノート | 3 | 600\nペン | 6 | 600\nはさみ | 1 | 600"
+            },
+            {
+              "label": "1つも売れていない",
+              "data": "UPDATE orders SET status = 'NEW';",
+              "expected": "name | sold | amount\nノート | 0 | 0\nペン | 0 | 0\nはさみ | 0 | 0"
+            }
+          ],
+          "hints": [
+            "売れていない商品も残すので、`FROM products p LEFT JOIN paid s ON s.product_id = p.id` です。",
+            "商品ごとにまとめるので `GROUP BY p.id, p.name` です。個数は `COALESCE(SUM(s.quantity), 0) AS sold` と書きます。",
+            "売上は、1行ずつ掛けてから合計します。`COALESCE(SUM(p.price * s.quantity), 0) AS amount` です。"
+          ],
           "objectiveIds": [
             "ch46-o2"
-          ],
+          ]
+        },
+        {
           "kind": "applied",
-          "task": "【任意・集約をJavaで再現する練習】SQLを実行した後、コレクションによる集約も復習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n【組み合わせ】`PAID` の注文だけを顧客ごとに合計し、合計が `threshold` 以上の顧客を探します。\n\n1. 注文を読むループの中で、`status` が `PAID` なら、`paid` のその顧客の合計に `total` を加える\n2. 顧客を順に見て、合計が `threshold` 以上なら `rows` に `名前と合計` を加える。**`PAID` の注文が無い顧客は、合計 `0`** として扱う\n\n合計の大きい順に並べて出力する部分は、ひな形にあります。該当者がいなければ `NONE` です。\n\n入力は、顧客の件数、`id 名前` の組、注文の件数、`顧客id 状態 金額` の組、最後にしきい値 `threshold`（`0` 以上）の順です。`2 10 aki 20 rin 1 10 PAID 300 0` なら、出力はこうです。\n\n```\naki=300\nrin=0\n```",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int c = sc.nextInt();\n        Map<Long, String> names = new LinkedHashMap<>();\n        for (int i = 0; i < c; i++) {\n            long id = sc.nextLong();\n            names.put(id, sc.next());\n        }\n        int n = sc.nextInt();\n        Map<Long, Long> paid = new HashMap<>();\n        for (int i = 0; i < n; i++) {\n            long customerId = sc.nextLong();\n            String status = sc.next();\n            long total = sc.nextLong();\n            // ① PAID なら、paid の合計に total を加える\n        }\n        long threshold = sc.nextLong();\n        List<Map.Entry<String, Long>> rows = new ArrayList<>();\n        // ② 顧客を順に見て、合計が threshold 以上なら rows に加える\n        rows.sort(Comparator.comparingLong((Map.Entry<String, Long> r) -> r.getValue())\n                .reversed()\n                .thenComparing(Map.Entry::getKey));\n\n        if (rows.isEmpty()) {\n            System.out.println(\"NONE\");\n        }\n        for (Map.Entry<String, Long> r : rows) {\n            System.out.println(r.getKey() + \"=\" + r.getValue());\n        }\n    }\n}\n",
+          "type": "sql",
+          "task": "【実践】\n\n`products`（商品）\n\n| id | name | price | stock |\n|---|---|---|---|\n| 1 | ノート | 200 | 10 |\n| 2 | ペン | 100 | 50 |\n| 3 | はさみ | 600 | 3 |\n\n`orders`（注文）\n\n| id | status |\n|---|---|\n| 1 | PAID |\n| 2 | NEW |\n| 3 | CANCELLED |\n\n`2` 番の注文（ノート1個）が取り消されました。**注文の状態と在庫を、まとめて** 変えてください。\n\n1. トランザクションを始める\n2. `2` 番の注文の状態を `CANCELLED` にする\n3. ノート（商品の `1` 番）の在庫を1個戻す\n4. 確定する\n\n片方だけが変わると、在庫の数が合わなくなります。",
+          "setup": "CREATE TABLE products (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  price INTEGER NOT NULL,\n  stock INTEGER NOT NULL CHECK (stock >= 0)\n);\nINSERT INTO products (id, name, price, stock) VALUES\n  (1, 'ノート', 200, 10),\n  (2, 'ペン',   100, 50),\n  (3, 'はさみ', 600,  3);\nCREATE TABLE orders (\n  id     BIGINT PRIMARY KEY,\n  status VARCHAR(20) NOT NULL\n);\nINSERT INTO orders (id, status) VALUES (1, 'PAID'), (2, 'NEW'), (3, 'CANCELLED');\nCREATE TABLE order_items (\n  id         BIGINT PRIMARY KEY,\n  order_id   BIGINT NOT NULL REFERENCES orders(id),\n  product_id BIGINT NOT NULL REFERENCES products(id),\n  quantity   INTEGER NOT NULL CHECK (quantity > 0)\n);\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES\n  (1, 1, 1, 3),\n  (2, 1, 2, 5),\n  (3, 2, 1, 1),\n  (4, 3, 3, 1);",
+          "starterCode": "-- ここに、順に書く\n",
+          "solution": "BEGIN;\nUPDATE orders SET status = 'CANCELLED' WHERE id = 2;\nUPDATE products SET stock = stock + 1 WHERE id = 1;\nCOMMIT;\n",
           "visibleCases": [
             {
-              "label": "PAIDだけ集計",
-              "stdin": "2 10 aki 20 rin 3 10 PAID 300 10 CANCELED 500 20 PAID 100 0",
-              "expected": "aki=300\nrin=100"
-            },
-            {
-              "label": "注文なしも0で残る",
-              "stdin": "2 10 aki 20 rin 1 10 PAID 300 0",
-              "expected": "aki=300\nrin=0"
+              "label": "取り消したあと",
+              "after": "-- 注文\nSELECT id, status FROM orders ORDER BY id;\n-- 在庫\nSELECT id, stock FROM products ORDER BY id;",
+              "expected": "【注文】\nid | status\n1 | PAID\n2 | CANCELLED\n3 | CANCELLED\n【在庫】\nid | stock\n1 | 11\n2 | 50\n3 | 3"
             }
           ],
           "hiddenCases": [
             {
-              "label": "しきい値で絞る",
-              "stdin": "3 1 a 2 b 3 c 3 1 PAID 100 2 PAID 300 3 PAID 200 200",
-              "expected": "b=300\nc=200"
-            },
-            {
-              "label": "同額は名前順",
-              "stdin": "2 1 zeta 2 alpha 2 1 PAID 100 2 PAID 100 100",
-              "expected": "alpha=100\nzeta=100"
-            },
-            {
-              "label": "該当なし",
-              "stdin": "1 1 a 1 1 CANCELED 500 1",
-              "expected": "NONE"
-            },
-            {
-              "label": "PAIDを合算",
-              "stdin": "1 1 a 3 1 PAID 100 1 PAID 250 1 PENDING 900 300",
-              "expected": "a=350"
+              "label": "在庫が違うとき",
+              "data": "UPDATE products SET stock = 0 WHERE id = 1;",
+              "after": "-- 注文\nSELECT id, status FROM orders ORDER BY id;\n-- 在庫\nSELECT id, stock FROM products ORDER BY id;",
+              "expected": "【注文】\nid | status\n1 | PAID\n2 | CANCELLED\n3 | CANCELLED\n【在庫】\nid | stock\n1 | 1\n2 | 50\n3 | 3"
             }
           ],
           "hints": [
-            "①は `if (status.equals(\"PAID\"))` のとき、`paid.merge(customerId, total, Long::sum);` です。",
-            "②は `names.entrySet()` を `for` で回します。顧客の側から見るので、注文が無い顧客も漏れません。",
-            "合計は `paid.getOrDefault(e.getKey(), 0L)` で取ります。加えるのは `rows.add(Map.entry(e.getValue(), sum));` です。"
+            "`BEGIN;` と `COMMIT;` の間に、`UPDATE` を2つ書きます。1つ目は `orders`、2つ目は `products` です。",
+            "在庫は `SET stock = stock + 1` と、今の値に足します。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int c = sc.nextInt();\n        Map<Long, String> names = new LinkedHashMap<>();\n        for (int i = 0; i < c; i++) {\n            long id = sc.nextLong();\n            names.put(id, sc.next());\n        }\n        int n = sc.nextInt();\n        Map<Long, Long> paid = new HashMap<>();\n        for (int i = 0; i < n; i++) {\n            long customerId = sc.nextLong();\n            String status = sc.next();\n            long total = sc.nextLong();\n            if (status.equals(\"PAID\")) {\n                paid.merge(customerId, total, Long::sum);\n            }\n        }\n        long threshold = sc.nextLong();\n        List<Map.Entry<String, Long>> rows = new ArrayList<>();\n        for (Map.Entry<Long, String> e : names.entrySet()) {\n            long sum = paid.getOrDefault(e.getKey(), 0L);\n            if (sum >= threshold) {\n                rows.add(Map.entry(e.getValue(), sum));\n            }\n        }\n        rows.sort(Comparator.comparingLong((Map.Entry<String, Long> r) -> r.getValue())\n                .reversed()\n                .thenComparing(Map.Entry::getKey));\n\n        if (rows.isEmpty()) {\n            System.out.println(\"NONE\");\n        }\n        for (Map.Entry<String, Long> r : rows) {\n            System.out.println(r.getKey() + \"=\" + r.getValue());\n        }\n    }\n}\n",
-          "required": false
-        },
-        {
+          "sourceChecks": [
+            {
+              "pattern": "\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
+              "minimum": 1,
+              "message": "2つの更新がばらばらに確定しないように、`BEGIN;` で始めてください。"
+            },
+            {
+              "pattern": "\\bCOMMIT\\b",
+              "minimum": 1,
+              "message": "最後に `COMMIT;` で確定してください。"
+            }
+          ],
           "objectiveIds": [
             "ch46-o4"
-          ],
-          "kind": "applied",
-          "task": "【任意・ロック順をJavaで検査する練習】分離レベルとデッドロックの判断をクイズで確認した後、順序関係の実装も練習したい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n【実践】トランザクションが行をロックする順番を見て、デッドロックが起きそうかを調べます。`main` はひな形にあるので、判定のメソッドを2つ書いてください。\n\n- `isSorted(ids)` … IDが小さい順に並んでいれば `true`\n- `conflicts(x, y)` … `x` と `y` の両方に出てくる2つのIDで、**取る順番が逆** のものがあれば `true`\n\n入力は、トランザクションの件数 `m`、続けて `m` 件ぶんの「IDの個数、取る順に並んだID」です。`2 2 1 2 2 2 1` なら、1つ目は1→2、2つ目は2→1の順なので、出力はこうです。\n\n```\nT1 OK\nT2 REORDER\nRISK\n```\n\n最後の行は、順番が逆の組が1つでもあれば `RISK`、なければ `SAFE` です。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n\n    static boolean isSorted(List<Integer> ids) {\n        // TODO ① 隣どうしを比べ、後ろのほうが小さければ false を返す\n        return false;   // 仮の値。書けたら消す\n    }\n\n    static boolean conflicts(List<Integer> x, List<Integer> y) {\n        // ② x から2つのIDを選び、y での順番が逆なら true を返す\n        return false;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        List<List<Integer>> txs = new ArrayList<>();\n        for (int i = 0; i < m; i++) {\n            int k = sc.nextInt();\n            List<Integer> ids = new ArrayList<>();\n            for (int j = 0; j < k; j++) {\n                ids.add(sc.nextInt());\n            }\n            txs.add(ids);\n        }\n\n        for (int i = 0; i < m; i++) {\n            System.out.println(\"T\" + (i + 1) + (isSorted(txs.get(i)) ? \" OK\" : \" REORDER\"));\n        }\n\n        boolean risk = false;\n        for (int i = 0; i < m; i++) {\n            for (int j = i + 1; j < m; j++) {\n                if (conflicts(txs.get(i), txs.get(j))) {\n                    risk = true;\n                }\n            }\n        }\n        System.out.println(risk ? \"RISK\" : \"SAFE\");\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "逆順で危険",
-              "stdin": "2 2 1 2 2 2 1",
-              "expected": "T1 OK\nT2 REORDER\nRISK"
-            },
-            {
-              "label": "順序をそろえた",
-              "stdin": "2 2 1 2 2 1 2",
-              "expected": "T1 OK\nT2 OK\nSAFE"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "共通IDが1つだけ",
-              "stdin": "2 2 1 2 2 2 3",
-              "expected": "T1 OK\nT2 OK\nSAFE"
-            },
-            {
-              "label": "3件のうち1組が逆",
-              "stdin": "3 2 1 2 2 1 3 2 3 1",
-              "expected": "T1 OK\nT2 OK\nT3 REORDER\nRISK"
-            },
-            {
-              "label": "1件だけ",
-              "stdin": "1 3 3 1 2",
-              "expected": "T1 REORDER\nSAFE"
-            },
-            {
-              "label": "IDが1つずつ",
-              "stdin": "2 1 5 1 5",
-              "expected": "T1 OK\nT2 OK\nSAFE"
-            }
-          ],
-          "hints": [
-            "`isSorted` は、`i` を `1` から回して `ids.get(i) < ids.get(i - 1)` なら `return false;`、最後まで無ければ `return true;` です。",
-            "`conflicts` は、`p` と `q`（`q` は `p + 1` から）の二重ループで、`x` の2つのIDを選びます。`x` では `p` 番目が先です。",
-            "`y` での位置は `y.indexOf(ID)` で調べます（無ければ `-1`）。両方が `0` 以上で、先のほうの位置が大きければ、順番が逆です。"
-          ],
-          "solution": "import java.util.*;\n\npublic class Main {\n\n    static boolean isSorted(List<Integer> ids) {\n        for (int i = 1; i < ids.size(); i++) {\n            if (ids.get(i) < ids.get(i - 1)) {\n                return false;\n            }\n        }\n        return true;\n    }\n\n    static boolean conflicts(List<Integer> x, List<Integer> y) {\n        for (int p = 0; p < x.size(); p++) {\n            for (int q = p + 1; q < x.size(); q++) {\n                int first = y.indexOf(x.get(p));    // x で先に取るIDの、y での位置\n                int second = y.indexOf(x.get(q));   // x で後に取るIDの、y での位置\n                if (first >= 0 && second >= 0 && first > second) {\n                    return true;\n                }\n            }\n        }\n        return false;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        List<List<Integer>> txs = new ArrayList<>();\n        for (int i = 0; i < m; i++) {\n            int k = sc.nextInt();\n            List<Integer> ids = new ArrayList<>();\n            for (int j = 0; j < k; j++) {\n                ids.add(sc.nextInt());\n            }\n            txs.add(ids);\n        }\n\n        for (int i = 0; i < m; i++) {\n            System.out.println(\"T\" + (i + 1) + (isSorted(txs.get(i)) ? \" OK\" : \" REORDER\"));\n        }\n\n        boolean risk = false;\n        for (int i = 0; i < m; i++) {\n            for (int j = i + 1; j < m; j++) {\n                if (conflicts(txs.get(i), txs.get(j))) {\n                    risk = true;\n                }\n            }\n        }\n        System.out.println(risk ? \"RISK\" : \"SAFE\");\n    }\n}\n",
-          "required": false
+          ]
         },
         {
-          "objectiveIds": [
-            "ch46-o1"
-          ],
           "kind": "applied",
-          "required": false,
-          "task": "【任意・制約判定をJavaで再現する練習】DB制約を実際に試した後、集合と条件分岐の復習もしたい場合だけ取り組みます。章クリア・★・カフェ報酬・復習の対象外です。\n\n【基本】DBの制約がしている検査を、Javaで書いてみます。注文を1件ずつ、次の順に調べてください。\n\n| 順番 | 条件 | 理由 |\n|---|---|---|\n| 1 | `id` が登録済み | `DUPLICATE_ID` |\n| 2 | `customerId` が顧客一覧に無い | `NO_CUSTOMER` |\n| 3 | `total` が負 | `NEGATIVE_TOTAL` |\n\n- 当てはまったら、`NG 行番号 理由` を出力する（最初に当てはまった1つだけ。行番号は1から）\n- どれにも当てはまらなければ、`id` を登録する\n- 違反が1件も無ければ、最後に `OK` と出力する（ひな形にあります）\n\n入力は、顧客の件数、顧客ID、注文の件数、`id customerId total` の組の順です。`1 10 2 1 10 100 1 10 200` なら、2件目のIDが重なるので `NG 2 DUPLICATE_ID` です。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int c = sc.nextInt();\n        Set<Long> customers = new HashSet<>();\n        for (int i = 0; i < c; i++) customers.add(sc.nextLong());\n        int n = sc.nextInt();\n        Set<Long> ids = new HashSet<>();\n        boolean ok = true;\n        for (int i = 1; i <= n; i++) {\n            long id = sc.nextLong();\n            long customerId = sc.nextLong();\n            long total = sc.nextLong();\n\n            String reason = \"\";\n            // TODO 上から順に調べ、当てはまった理由を reason に入れる\n\n            if (reason.isEmpty()) {\n                ids.add(id);\n            } else {\n                System.out.println(\"NG \" + i + \" \" + reason);\n                ok = false;\n            }\n        }\n        if (ok) System.out.println(\"OK\");\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "すべて妥当",
-              "stdin": "2 10 20 2 1 10 500 2 20 0",
-              "expected": "OK"
-            },
-            {
-              "label": "3種の違反",
-              "stdin": "1 10 4 1 10 100 1 10 200 2 99 50 3 10 -1",
-              "expected": "NG 2 DUPLICATE_ID\nNG 3 NO_CUSTOMER\nNG 4 NEGATIVE_TOTAL"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "優先順位",
-              "stdin": "1 10 2 5 10 100 5 99 -3",
-              "expected": "NG 2 DUPLICATE_ID"
-            },
-            {
-              "label": "注文なし",
-              "stdin": "1 10 0",
-              "expected": "OK"
-            },
-            {
-              "label": "違反行は登録しない",
-              "stdin": "1 10 3 7 99 100 7 10 100 7 10 100",
-              "expected": "NG 1 NO_CUSTOMER\nNG 3 DUPLICATE_ID"
-            }
-          ],
+          "type": "runtime-lab",
+          "task": "【任意・本物のPostgreSQLで確かめる】`labs/sql` の4つのファイルを完成させてください。上から順に進めると、少しずつ確かめられます。\n\n| ファイル | 書くこと |\n|---|---|\n| `schema.sql` | 主キー・外部キー・`NOT NULL`・`UNIQUE`・`CHECK` の制約（46-1） |\n| `paid_totals.sql` | 顧客ごとの `PAID` の合計。注文の無い顧客も `0` で残す（46-7） |\n| `high_value_customers.sql` | `PAID` の合計が `1000` 以上の顧客だけ（46-7） |\n| `explain.sql` | `(status, created_at)` の複合インデックスを作り、`EXPLAIN ANALYZE` を実行する（46-3） |\n\n- `paid_totals.sql` は、`LEFT JOIN` の `ON` で `PAID` に絞ります\n- `high_value_customers.sql` は、`HAVING` で絞ります\n\n提出すると、DockerまたはPodmanで一時的なPostgreSQL 16を起動し、2万件のデータを入れて確かめ、最後にコンテナを消します。",
+          "runtimeLab": {
+            "name": "SQL fundamentals PostgreSQL lab",
+            "source": "labs/sql",
+            "exclude": [
+              "reference"
+            ],
+            "command": [
+              "./run-runtime-lab.sh"
+            ],
+            "timeoutSeconds": 60,
+            "verification": "PostgreSQLでDDL制約、LEFT JOIN、GROUP BY、HAVING、複合index、EXPLAIN ANALYZEを確認する",
+            "capabilities": [
+              "db",
+              "container"
+            ],
+            "requiredTools": [
+              "docker-or-podman"
+            ],
+            "requiredImages": [
+              "postgres:16-alpine"
+            ],
+            "checks": [
+              {
+                "id": "sql-primary-key",
+                "label": "PRIMARY KEYが重複IDを拒否する"
+              },
+              {
+                "id": "sql-foreign-key",
+                "label": "FOREIGN KEYが孤児注文を拒否する"
+              },
+              {
+                "id": "sql-column-constraints",
+                "label": "NOT NULL・UNIQUE・CHECKが不正値を拒否する"
+              },
+              {
+                "id": "sql-left-join",
+                "label": "LEFT JOINで注文のない顧客を残してPAID合計を求める"
+              },
+              {
+                "id": "sql-having",
+                "label": "HAVINGで集約後の合計を絞り込む"
+              },
+              {
+                "id": "sql-index",
+                "label": "status・created_atの複合indexを作成する"
+              },
+              {
+                "id": "sql-explain",
+                "label": "EXPLAIN ANALYZEでindex利用と実測行数を確認する"
+              }
+            ],
+            "editableFiles": [
+              {
+                "path": "exercise/schema.sql",
+                "solutionPath": "reference/schema.sql"
+              },
+              {
+                "path": "exercise/paid_totals.sql",
+                "solutionPath": "reference/paid_totals.sql"
+              },
+              {
+                "path": "exercise/high_value_customers.sql",
+                "solutionPath": "reference/high_value_customers.sql"
+              },
+              {
+                "path": "exercise/explain.sql",
+                "solutionPath": "reference/explain.sql"
+              }
+            ]
+          },
           "hints": [
-            "先に顧客IDをSetへ入れ、注文行ごとに3つの条件を上から順に判定します。",
-            "違反した行は `ids` へ登録しないので、次の行のDUPLICATE_ID判定には影響しません。",
-            "1件も違反が無かったときだけ `OK` を表示します。"
+            "制約はJavaのifではなく、PRIMARY KEY・FOREIGN KEY・NOT NULL・UNIQUE・CHECKとしてDBへ定義します。",
+            "注文のない顧客を残すにはcustomersを左側にし、`o.status = 'PAID'`をWHEREではなくLEFT JOINのON句へ置きます。",
+            "行の絞り込みはWHERE、SUM後の絞り込みはHAVINGです。実行計画には`EXPLAIN (ANALYZE, FORMAT JSON)`を使います。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int c = sc.nextInt();\n        Set<Long> customers = new HashSet<>();\n        for (int i = 0; i < c; i++) customers.add(sc.nextLong());\n        int n = sc.nextInt();\n        Set<Long> ids = new HashSet<>();\n        boolean ok = true;\n        for (int i = 1; i <= n; i++) {\n            long id = sc.nextLong();\n            long customerId = sc.nextLong();\n            long total = sc.nextLong();\n\n            String reason = \"\";\n            if (ids.contains(id)) {\n                reason = \"DUPLICATE_ID\";\n            } else if (!customers.contains(customerId)) {\n                reason = \"NO_CUSTOMER\";\n            } else if (total < 0) {\n                reason = \"NEGATIVE_TOTAL\";\n            }\n\n            if (reason.isEmpty()) {\n                ids.add(id);\n            } else {\n                System.out.println(\"NG \" + i + \" \" + reason);\n                ok = false;\n            }\n        }\n        if (ok) System.out.println(\"OK\");\n    }\n}\n"
+          "rubric": [
+            "implement",
+            "diagnose"
+          ],
+          "required": false,
+          "objectiveIds": [
+            "ch46-o1",
+            "ch46-o2",
+            "ch46-o3"
+          ]
         }
       ]
     }

@@ -62,6 +62,7 @@ CHECKS=(
   check-review-economy.sh
   check-achievements.sh
   check-artifact-validator.sh
+  check-sql-runner.sh
   check-preflight-runner.sh
   check-project-runner.sh
   check-runtime-lab-runner.sh
