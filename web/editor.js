@@ -23,6 +23,7 @@
   // Javaの `char` にしか使わないのに、コメントの `don't` のような書き方で
   // 勝手に2個入るほうが煩わしいため
   var QUOTES = { '"': true };
+  var liveEditors = [];
 
   /**
    * その位置は文字列（`"..."`）かテキストブロック（`"""..."""`）の中か。
@@ -82,12 +83,11 @@
     // 高さの計算に使う寸法は :root の変数から読む（style.css と二重に持たない）。
     // textarea 自身の computed style は使えない ― この欄は document へ挿す前に
     // 組み立てるので、そのときは空の値が返る。
-    var root = global.getComputedStyle(document.documentElement);
-    this._lineHeightPx = parseFloat(root.getPropertyValue('--ed-line-height')) || 25;
-    this._padYPx = (parseFloat(root.getPropertyValue('--ed-pad-y')) || 14) * 2;
+    this._readMetrics();
     // プロジェクト型の編集欄は高さを列に合わせる（.project-file-pane .editor-input）。
     // inline の height はその指定に勝ってしまうので、ここでは高さに触らない。
     this._noAutoHeight = !!(this.host.closest && this.host.closest('.project-file-pane'));
+    liveEditors.push(this);
 
     // コード補完。complete.js が読み込まれていなければ、無しで動く
     this.complete = this.language === 'java' && global.JQComplete
@@ -111,6 +111,18 @@
       self._isComposing = false;
       self._refresh();
     });
+  };
+
+  Editor.prototype._readMetrics = function () {
+    var root = global.getComputedStyle(document.documentElement);
+    this._lineHeightPx = parseFloat(root.getPropertyValue('--ed-line-height')) || 25;
+    this._padYPx = (parseFloat(root.getPropertyValue('--ed-pad-y')) || 14) * 2;
+  };
+
+  Editor.prototype.refreshMetrics = function () {
+    this._readMetrics();
+    this._fitHeight(this.input.value.split('\n').length);
+    this._syncScroll();
   };
 
   Editor.prototype.getValue = function () {
@@ -533,6 +545,17 @@
     el.selectionEnd = start + replaced.length;
     this._refresh();
   };
+
+  if (global.JQTheme && global.JQTheme.onCodeSizeChange) {
+    global.JQTheme.onCodeSizeChange(function () {
+      liveEditors = liveEditors.filter(function (ed) {
+        return ed.host && document.body && document.body.contains(ed.host);
+      });
+      for (var i = 0; i < liveEditors.length; i++) {
+        liveEditors[i].refreshMetrics();
+      }
+    });
+  }
 
   global.JQEditor = Editor;
 })(window);
