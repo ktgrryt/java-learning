@@ -127,6 +127,14 @@ function connect(url) {
     const id = btn.getAttribute('data-id');
     const target = before.upgrades.find(u => u.id === id);
     btn.click();
+    // 買った物を見せる演出は数秒で終わるので、出ている間に見ておく
+    let shown = '';
+    for (let i = 0; i < 25 && !shown; i++) {
+      await new Promise(r => setTimeout(r, 60));
+      const pip = document.querySelector('.cafe-pip');
+      shown = pip ? '小窓: ' + pip.innerText.replace(/\\s+/g, ' ').trim()
+        : document.querySelector('.cafe-scene.zooming') ? '店の絵が寄る' : '';
+    }
     await new Promise(r => setTimeout(r, 1500));
     const after = (await (await fetch('/api/state')).json()).progress.cafe;
     // 画面側が差分を当てているかも見る。再読み込みせずに、買った設備のボタンが
@@ -136,7 +144,8 @@ function connect(url) {
     return { id, cost: target && target.cost, paid: before.cash - after.cash,
              passivePerMinute: before.passiveCashPerMinute,
              ownedBefore: before.ownedUpgrades.length, ownedAfter: after.ownedUpgrades.length,
-             stillBuyable,
+             stillBuyable, shown, name: target && target.name,
+             icons: document.querySelectorAll('#cafePanelequipment .equipment-item-icon .cafe-icon').length,
              toast: ((document.querySelector('.toast') || {}).innerText || '').replace(/\s+/g, ' ').trim() };
   })()`);
   if (buy.skipped) {
@@ -149,6 +158,9 @@ function connect(url) {
       { 価格: buy.cost, 減った額: buy.paid, 許容差: allowance + '（同時に入る自動売上のぶん）' });
     check(buy.ownedAfter === buy.ownedBefore + 1, '所持設備が1つ増える', buy);
     check(buy.toast.length > 0, '購入の通知が出る', buy.toast);
+    check(buy.shown.length > 0, '買った物が店に置かれるところを見せる（寄るか、小窓を出す）',
+      { 買った設備: buy.name, 演出: buy.shown });
+    check(buy.icons > 0, '設備カードに、店先と同じ3Dの絵が出る', buy.icons);
     check(buy.stillBuyable === false,
       '購入した設備が、再読み込みせずに買えない状態へ変わる（差分が画面へ届いている）',
       { 買った設備: buy.id, まだ買えるままか: buy.stillBuyable });

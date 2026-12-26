@@ -3,7 +3,7 @@
  * 絵そのものは tools/cafe-art（Blender）で描いて web/cafe/ に置いた画像で、
  * ここは「どれを、どこへ、どの順で重ねるか」と「動き」だけを受け持つ。
  *
- *   店の絵（shop-NN）＋ 買った設備（props-光）＋ 人（people-光）＋ 車（cars-光）＋ 湯気・花火・コイン
+ *   店の絵（外 shop-NN・中 room-NN）＋ 買った設備（props-光）＋ 人（people-光）＋ 車（cars-光）＋ 湯気・花火・コイン
  *
  * すべて同じカメラ（等角の正投影）で描いてあるので、地面の座標 (x, y) から
  * 画面の位置を project() で求めれば、店の絵の上へずれずに重なる。
@@ -43,21 +43,29 @@
 
   // ------------------------------------------------------------ 設備 → 小物
 
-  /* 系統ごとの [そのランクで加わる, 小物, 代わりに片付ける小物]。
-     買うたびに店先が賑やかになり、上のランクでは同じ場所の物が立派になる。 */
+  /* 店内の設備。1系統に1か所だけ置き場所があり、いまのランクの1点が前の品に代わって立つ。
+     全部を並べるとごちゃついて、1点ごとの違いが見えなくなるため。並びはランク1〜16で、
+     置き場所と大きさは絵を描く側（tools/cafe-art/render.py の GEAR と SPOTS）が決める。 */
   var TRACKS = {
-    sales: [[1, 'mat'], [2, 'signboard'], [4, 'banners'], [7, 'monument'], [10, 'globe', 'monument'], [12, 'goldcup', 'globe']],
-    cups: [[1, 'mugs'], [3, 'brew', 'mugs'], [5, 'roaster'], [7, 'scooter'], [8, 'robot'], [11, 'lab', 'roaster'], [14, 'sunball', 'lab']],
-    chapter: [[1, 'table1'], [3, 'pastry'], [5, 'parasol1'], [8, 'parasol2'], [9, 'balloons'], [11, 'stall'], [12, 'parasol3']],
-    tips: [[1, 'tipjar'], [4, 'cakes', 'tipjar'], [7, 'viprope', 'mat'], [9, 'sofa'], [12, 'trophy', 'cakes'], [14, 'throne', 'trophy']],
-    review: [[1, 'bench'], [3, 'shelfcase', 'bench'], [7, 'bell'], [9, 'clock', 'bell'], [12, 'bookstack', 'clock'], [15, 'memory', 'bookstack']],
-    auto: [[1, 'vending'], [5, 'kiosk', 'vending'], [8, 'server', 'kiosk']],
-    interior: [[1, 'pots'], [2, 'planters'], [3, 'hedge'], [4, 'lights'], [5, 'lamps'], [6, 'topiary'], [7, 'arch'], [8, 'cats']]
+    sales: 'mat menuboard grindstand espressobar roaster pos cupstatue flagroaster airboard globe holosign goldcup cloudtower orrery hourglass altar'.split(' '),
+    cups: 'mugs handmill brew barseats kitchen mobile delivery robot smartkitchen lab orbitroaster planetbrew cluster sunball singularity omega'.split(' '),
+    chapter: 'stampdesk dripstand pastry livestage longtable beancrates packline catering festbar ferris summit roundtable galaxybar musicbox portal genesis'.split(' '),
+    tips: 'tipjar cookies latte cakes flight school vipseat concierge sofa champagne chest trophy oracle starbar wisdom throne'.split(' '),
+    review: 'refill memoboard shelfcase herbs siphon journal bell archive clock library bookcase memroaster neural corridor memory immortal'.split(' '),
+    auto: 'warmpot selfbar kiosk brewline checkout server forecast control vending autocafe grid aicore cloudcore dronedock quantum eternalai'.split(' ')
   };
-  /* 描いた場所から地面の上をずらす量。絵を描き直さずに置き場所を変えられる。 */
-  var MOVE = { lab: [-1.9, 0], sunball: [-1.9, 0] };
-  /* 歩道に置く物。敷地の中の物より必ず手前に来る。 */
-  var ON_WALK = { scooter: true, banners: true };
+  /* 店の外の飾り。設備が増えるごとに花や街灯が加わり、外の絵（トップページ）に出る。 */
+  var INTERIOR = ['pots', 'planters', 'hedge', 'lights', 'lamps', 'topiary', 'arch', 'cats'];
+  /* スペシャルアイテムのid → 品の絵。店内には置かず、アイテム画面のコレクション棚に並べる
+     （全25種を店の絵へ足すとごちゃついて、設備で店が育つ様子が見えなくなるため）。 */
+  var ITEM_PROPS = {
+    persistence_dripper: 'drip_statue', first_try_tamper: 'tamper', golden_bean: 'stampbook', lucky_coin: 'luckycoin',
+    attendance_calendar: 'madeleine', quiz_crown: 'megaphone', rush_bell: 'rushbell', review_chain_blend: 'boostblend',
+    food_truck: 'truck', fortune_cat: 'holecake', fever_bell: 'mapboard', vip_guest_card: 'invitation', java_relic: 'toolbox',
+    espresso_synergy: 'droplet', golden_lucky_coin: 'goldencoin', quiz_festival_pass: 'notebook', lifelong_trophy: 'lifetrophy',
+    part_java_se: 'ooroaster', part_advanced_java: 'pipeline', part_practical_java: 'threads', part_jakarta_ee: 'hq',
+    part_professional_java: 'triblend', part_production_java: 'ctltower', part_sdlc: 'blueprint', part_business_capstone: 'crown'
+  };
   var FIREWORK_TIER = 13;
 
   function tiersOf(view) {
@@ -68,21 +76,34 @@
     };
   }
 
-  /** いま店先に並ぶ小物の名前。 */
+  /** いま並ぶ物の名前。店の中には設備、外には花や街灯が出る。 */
   function propsFor(view) {
     var tiers = tiersOf(view);
-    var shown = {};
-    Object.keys(TRACKS).forEach(function (track) {
-      TRACKS[track].forEach(function (step) {
-        if (tiers[track] >= step[0]) { shown[step[1]] = true; }
-      });
-    });
-    Object.keys(TRACKS).forEach(function (track) {
-      TRACKS[track].forEach(function (step) {
-        if (step[2] && shown[step[1]]) { delete shown[step[2]]; }
-      });
-    });
-    return Object.keys(shown);
+    if (!view.inside) { return INTERIOR.slice(0, tiers.interior); }
+    return Object.keys(TRACKS).map(function (track) {
+      return TRACKS[track][Math.min(tiers[track], MAX_LEVEL) - 1];
+    }).filter(Boolean);
+  }
+
+  /** 背景の絵。外は店構え、中は同じ場所で屋根と手前の壁を外した店内。 */
+  function backdrop(view) { return (view.inside ? 'room-' : 'shop-') + two(view.level); }
+
+  /** その品の絵の名前。track は設備の系統（店内に置かれる物と同じ）か 'item'。まだ絵が無ければ null。 */
+  function propOf(track, item) {
+    if (track === 'item') { return ITEM_PROPS[item.id] || null; }
+    return (TRACKS[track] || [])[item.tier - 1] || null;
+  }
+
+  var ICON_COLS = 8;
+  /** 買い物の画面に出す品の絵（店内に置かれる物と同じ形）。絵が無ければ空文字を返す。 */
+  function icon(name) {
+    var icons = ART.icons || [];
+    var at = icons.indexOf(name);
+    if (at < 0) { return ''; }
+    var rows = Math.ceil(icons.length / ICON_COLS);
+    return '<i class="cafe-icon" aria-hidden="true" style="background-image:url(' + src('icons') + ');background-size:'
+      + ICON_COLS * 100 + '% ' + rows * 100 + '%;background-position:' + (at % ICON_COLS) / (ICON_COLS - 1) * 100 + '% '
+      + (rows > 1 ? Math.floor(at / ICON_COLS) / (rows - 1) * 100 : 0) + '%"></i>';
   }
 
   // ---------------------------------------------------------------- 画像
@@ -138,7 +159,7 @@
     16: [[-1.3, 1.3, 9.0, 1.4]]
   };
 
-  var TALL = { 5: 1, 6: 1, 7: 1, 9: 1, 10: 1, 11: 1, 13: 1, 14: 1, 15: 1, 16: 1 };
+  var STEAM_INSIDE = [[1.1, 5.2, 1.95, 0.6]];   // カウンターのエスプレッソマシン
 
   function newStage(node) {
     var canvas = document.createElement('canvas');
@@ -150,7 +171,7 @@
     node.appendChild(canvas);
     var s = {
       node: node, canvas: canvas, ctx: canvas.getContext('2d'),
-      view: null, props: [], born: {}, walkers: [], cars: [], fx: [], coins: [],
+      view: null, props: [], born: {}, births: [], zoom: null, pip: null, walkers: [], cars: [], fx: [], coins: [],
       shop: '', old: '', fade: 1, visible: true, running: false,
       last: 0, clock: 0, nextWalker: 0, nextCar: 0, nextFirework: 2, nextStar: 3, puff: 0
     };
@@ -180,8 +201,10 @@
   function tick(now) {
     var s = stage;
     if (!s) { return; }
-    if (document.hidden || !s.visible || !s.canvas.isConnected) {
+    // 店が画面の外でも、買った物を小窓で見せている間は動かす
+    if (document.hidden || !(s.visible || s.pip) || !s.canvas.isConnected) {
       s.running = false;
+      if (!s.canvas.isConnected) { closePip(s); }
       return;
     }
     window.requestAnimationFrame(tick);
@@ -253,12 +276,12 @@
     return lane ? path.reverse() : path;
   }
 
-  /** 店へ入るお客さん（帰りは同じ道を戻る）。 */
-  function guestPath(space, back) {
+  /** 店へ入るお客さん（帰りは同じ道を戻る）。店内では、入口から注文台の前まで歩く。 */
+  function guestPath(space, back, inside) {
     var r = space ? 6.6 : 7.3;
     var start = space ? 6.6 : 14.5;
     var left = Math.random() < 0.5;
-    var path = [left ? [-start, -r] : [r, start], [r, -r], [DOOR[0] + 0.55, DOOR[1] - 0.55]];
+    var path = [left ? [-start, -r] : [r, start], [r, -r]].concat(inside ? [[1.6, -1.6], [1.6, 1.8]] : [[DOOR[0] + 0.55, DOOR[1] - 0.55]]);
     return back ? path.reverse() : path;
   }
 
@@ -272,7 +295,7 @@
     var space = lightOf(s.view.level) === 'space';
     var guest = Math.random() < 0.4;
     var back = guest && Math.random() < 0.5;
-    var m = mover(guest ? guestPath(space, back) : streetPath(space, Math.random() < 0.5 ? 0 : 1), rnd(0.95, 1.3));
+    var m = mover(guest ? guestPath(space, back, s.view.inside) : streetPath(space, Math.random() < 0.5 ? 0 : 1), rnd(0.95, 1.3));
     m.kind = Math.floor(Math.random() * (space ? 4 : 8));
     m.total = lengthOf(m.path);
     m.fadeIn = space || back;
@@ -308,6 +331,16 @@
     var view = s.view;
     var space = lightOf(view.level) === 'space';
     s.fade = Math.min(1, s.fade + dt / 0.9);
+    if (s.zoom) {
+      s.zoom.t += dt;
+      if (s.zoom.t > s.zoom.end) { endZoom(s); }
+    }
+    s.births = s.births.filter(function (b) {
+      if (s.clock < b.at) { return true; }
+      var box = placed(b.name, lightOf(view.level));
+      if (box) { burst(s, box.x + box.w * 0.35, box.y + box.h * 0.5, 130, b.big ? 30 : 16); }
+      return false;
+    });
 
     s.walkers.forEach(function (m) { advance(m, dt); });
     s.walkers = s.walkers.filter(function (m) { return !m.done; });
@@ -330,7 +363,7 @@
     s.puff -= dt;
     if (s.puff <= 0) {
       s.puff = 0.28;
-      (STEAM[view.level] || []).forEach(function (p) {
+      (view.inside ? STEAM_INSIDE : STEAM[view.level] || []).forEach(function (p) {
         var at = project(p[0], p[1], p[2]);
         s.fx.push({
           kind: 'puff', x: at[0] + rnd(-6, 6) * p[3], y: at[1], vx: rnd(3, 11), vy: -rnd(20, 30) * p[3],
@@ -338,14 +371,14 @@
         });
       });
       // 花びら（春の村と、桜の街）
-      if ((view.level <= 3 || view.level === 10) && Math.random() < 0.3) {
+      if (!view.inside && (view.level <= 3 || view.level === 10) && Math.random() < 0.3) {
         s.fx.push({
           kind: 'petal', x: rnd(200, W), y: rnd(-20, 300), vx: -rnd(18, 42), vy: rnd(24, 44),
           size: rnd(4, 7), spin: rnd(0, 6), life: 0, max: 11, alpha: view.level === 10 ? 0.6 : 0.85
         });
       }
       // 宇宙と殿堂のきらめき
-      if (space && Math.random() < 0.4) {
+      if (space && !view.inside && Math.random() < 0.4) {
         s.fx.push({
           kind: 'glint', x: rnd(60, W - 60), y: rnd(30, 460), vx: 0, vy: 0, size: rnd(5, 13),
           life: 0, max: rnd(0.8, 1.6), alpha: 0.8, color: view.level === 16 ? '255,226,150' : '215,232,255'
@@ -353,7 +386,7 @@
       }
     }
     // 流れ星
-    if (space) {
+    if (space && !view.inside) {
       s.nextStar -= dt;
       if (s.nextStar <= 0) {
         s.nextStar = rnd(5, 12);
@@ -361,7 +394,7 @@
       }
     }
     // 花火（イベント設備の後半）
-    if (tiersOf(view).chapter >= FIREWORK_TIER) {
+    if (!view.inside && tiersOf(view).chapter >= FIREWORK_TIER) {
       s.nextFirework -= dt;
       if (s.nextFirework <= 0) {
         s.nextFirework = rnd(1.6, 3.6);
@@ -406,19 +439,29 @@
     ctx.globalAlpha = 1;
   }
 
+  /** 買った物を見せている間は、その前を横切る人と車を薄くする。 */
+  function clearView(at, reach) {
+    var focus = stage.zoom || (stage.pip && stage.pip.focus);
+    if (!focus) { return 1; }
+    var d = Math.sqrt(Math.pow(at[0] - focus.x, 2) + Math.pow(at[1] - focus.y, 2)) - focus.size * 0.5 - reach;
+    return clamp(0.12 + d / 70, 0.12, 1);
+  }
+
   function drawWalker(ctx, m, light) {
-    var a = 1;
+    var at = project(m.x, m.y, 0.05);
+    var a = clearView([at[0], at[1] - 45], 30);
     if (m.fadeIn) { a = Math.min(a, m.dist / 0.8); }
     if (m.fadeOut) { a = Math.min(a, (m.total - m.dist) / 0.8); }
     var frame = Math.floor(m.dist / STRIDE * WALK_FRAMES) % WALK_FRAMES;
     var n = (m.kind * 6 + m.dir) * WALK_FRAMES + frame;
-    sprite(ctx, 'people-' + light, n % 16, Math.floor(n / 16), 132, 132, 44, 112, project(m.x, m.y, 0.05), clamp(a, 0, 1));
+    sprite(ctx, 'people-' + light, n % 16, Math.floor(n / 16), 132, 132, 44, 112, at, clamp(a, 0, 1));
   }
 
   function drawCar(ctx, m, light, clock) {
     var at = project(m.x, m.y, 0);
     if (light === 'space') { at[1] += Math.sin(clock * 1.6 + m.wave) * 7 - 44; }
     var a = light === 'space' ? clamp(Math.min(m.dist, 38 - m.dist) / 2, 0, 1) : 1;
+    a = Math.min(a, clearView([at[0], at[1] - 40], 100));
     sprite(ctx, 'cars-' + light, m.dir, m.kind, 320, 250, 130, 165, at, a);
   }
 
@@ -483,35 +526,35 @@
     ctx.globalAlpha = 1;
   }
 
-  function drawProp(ctx, s, name, light) {
+  /** 小物の、シート上の切り出し位置と舞台での位置。 */
+  function placed(name, light) {
     var box = (ART.props[light] || {})[name];
+    if (!box) { return null; }
+    return { sx: box[0], sy: box[1], x: box[2], y: box[3], w: box[4], h: box[5], depth: box[6] };
+  }
+
+  function drawProp(ctx, s, name, light) {
+    var box = placed(name, light);
     var img = pic('props-' + light);
     if (!box || !img) { return; }
-    var x = box[2];
-    var y = box[3];
-    var move = MOVE[name];
-    if (move) {
-      var a = project(0, 0);
-      var b = project(move[0], move[1]);
-      x += Math.round(b[0] - a[0]);
-      y += Math.round(b[1] - a[1]);
-    }
+    var x = box.x;
+    var y = box.y;
     var age = s.born[name] == null ? 9 : s.clock - s.born[name];
     if (age < 0) { return; }
     if (age < 0.7) {   // 新しく買った物は弾んで現れる
       var t = age / 0.7;
       var k = 1 + Math.pow(2, -9 * t) * Math.sin((t * 9 - 0.75) * 2.1) * 0.8;
-      var cx = x + box[4] * 0.35;
+      var cx = x + box.w * 0.35;
       ctx.save();
       ctx.globalAlpha = Math.min(1, t * 5);
-      ctx.translate(cx, y + box[5]);
+      ctx.translate(cx, y + box.h);
       ctx.scale(k, k);
-      ctx.translate(-cx, -(y + box[5]));
-      ctx.drawImage(img, box[0], box[1], box[4], box[5], x, y, box[4], box[5]);
+      ctx.translate(-cx, -(y + box.h));
+      ctx.drawImage(img, box.sx, box.sy, box.w, box.h, x, y, box.w, box.h);
       ctx.restore();
       return;
     }
-    ctx.drawImage(img, box[0], box[1], box[4], box[5], x, y, box[4], box[5]);
+    ctx.drawImage(img, box.sx, box.sy, box.w, box.h, x, y, box.w, box.h);
   }
 
   function draw() {
@@ -523,6 +566,8 @@
     if (!shop) { return; }
     var old = s.fade < 1 && pic(s.old);
     ctx.globalAlpha = 1;
+    ctx.save();
+    zoomIn(ctx, s);
     if (old) {
       ctx.drawImage(old, 0, 0, W, H);
       ctx.globalAlpha = s.fade;
@@ -533,30 +578,144 @@
     // 敷地の中: 奥から手前へ。店へ入るお客さんも小物の間を通る
     var guests = s.walkers.filter(function (m) { return Math.abs(m.x) < 6.5 && Math.abs(m.y) < 6.5; });
     var street = s.walkers.filter(function (m) { return guests.indexOf(m) < 0; });
-    var list = s.props.filter(function (n) { return !ON_WALK[n]; }).map(function (n) {
-      var box = (ART.props[light] || {})[n] || [0, 0, 0, 0, 0, 0, 0];
-      return { y: box[6], draw: function () { drawProp(ctx, s, n, light); } };
+    var depth = function (n) { return (placed(n, light) || { depth: 0 }).depth; };
+    var list = s.props.map(function (n) {
+      return { y: depth(n), draw: function () { drawProp(ctx, s, n, light); } };
     }).concat(guests.map(function (m) {
       return { y: project(m.x, m.y)[1], draw: function () { drawWalker(ctx, m, light); } };
     }));
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (o) { o.draw(); });
-    s.props.filter(function (n) { return ON_WALK[n]; }).forEach(function (n) { drawProp(ctx, s, n, light); });
 
     var byDepth = function (a, b) { return (a.x - a.y) - (b.x - b.y); };
-    street.sort(byDepth).forEach(function (m) { drawWalker(ctx, m, light); });
+    street.map(function (m) {
+      return { d: m.x - m.y, draw: function () { drawWalker(ctx, m, light); } };
+    }).sort(function (a, b) { return a.d - b.d; }).forEach(function (o) { o.draw(); });
     s.cars.sort(byDepth).forEach(function (m) { drawCar(ctx, m, light, s.clock); });
 
     if (light !== 'day') { ctx.globalCompositeOperation = 'lighter'; }
     s.fx.forEach(function (p) { if (p.kind !== 'petal') { drawFx(ctx, p); } });
     ctx.globalCompositeOperation = 'source-over';
     s.fx.forEach(function (p) { if (p.kind === 'petal') { drawFx(ctx, p); } });
-    if (old) {   // 新しい店が建つ瞬間の光
+    if (old && s.opening) {   // 新しい店が建つ瞬間の光
       ctx.globalAlpha = Math.sin(Math.PI * s.fade) * 0.75;
       ctx.drawImage(dot('255,240,200'), -200, -500, W + 400, H + 900);
       ctx.globalAlpha = 1;
     }
-    drawCoins(ctx, s);
+    ctx.restore();
+    if (!s.zoom) { drawCoins(ctx, s); }
+    drawPip(s);
+  }
+
+  // ------------------------------------------------------- 買った物を見せる
+
+  var ZOOM_IN = 0.55;
+  var ZOOM_OUT = 0.7;
+  function ease(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+
+  /** 影は右奥へ長く伸びるので、絵の枠の中心ではなく物そのものの中心へ寄る。 */
+  function focusOf(name, light) {
+    var box = placed(name, light);
+    if (!box) { return null; }
+    return { x: box.x + box.w * 0.4, y: box.y + box.h * 0.5, size: Math.max(box.w * 0.62, box.h) };
+  }
+
+  /** 店の絵を、買った物へ寄せて戻す。 */
+  function zoomIn(ctx, s) {
+    if (!s.zoom) { return; }
+    var z = s.zoom;
+    var k = 1 + (z.k - 1) * Math.min(ease(z.t / ZOOM_IN), ease((z.end - z.t) / ZOOM_OUT));
+    var x = clamp(z.x - W / (2 * k), 0, W - W / k);
+    var y = clamp(z.y - H / (2 * k), 0, H - H / k);
+    ctx.scale(k, k);
+    ctx.translate(-x, -y);
+  }
+  function endZoom(s) {
+    s.zoom = null;
+    s.node.classList.remove('zooming');
+  }
+
+  /** 店の絵がスクロールで画面の外にあるとき、片隅の小窓に店内を映す。 */
+  var PIP = [560, 350];
+  function openPip(s, focus, caption, still) {
+    closePip(s);
+    var el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'cafe-pip';
+    el.setAttribute('aria-label', caption + 'を店で見る');
+    var canvas = document.createElement('canvas');
+    canvas.width = PIP[0];
+    canvas.height = PIP[1];
+    var text = document.createElement('span');
+    text.innerHTML = '<small>店に届きました</small><b></b>';
+    text.lastChild.textContent = caption;
+    el.appendChild(canvas);
+    el.appendChild(text);
+    el.addEventListener('click', function () {
+      closePip(s);
+      s.canvas.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    });
+    document.body.appendChild(el);
+    var pip = s.pip = {
+      el: el, ctx: canvas.getContext('2d'), focus: focus, from: s.clock, still: still,
+      timer: setTimeout(function () {
+        el.classList.add('leaving');
+        pip.timer = setTimeout(function () { if (s.pip === pip) { closePip(s); } }, 320);
+      }, 4200)
+    };
+  }
+  function closePip(s) {
+    if (!s.pip) { return; }
+    clearTimeout(s.pip.timer);
+    if (s.pip.el.parentNode) { s.pip.el.parentNode.removeChild(s.pip.el); }
+    s.pip = null;
+  }
+  function drawPip(s) {
+    if (!s.pip) { return; }
+    var f = s.pip.focus;
+    // 広めに見せてから寄る。どこに置かれたのかが分かるように、まわりも入れる
+    var close = clamp(f.size * 2.1, 330, 760);
+    var w = close * (s.pip.still ? 1.25 : 1.9 - 0.75 * ease((s.clock - s.pip.from) / 1.1));
+    var h = w * PIP[1] / PIP[0];
+    s.pip.ctx.drawImage(s.canvas, clamp(f.x - w / 2, 0, W - w), clamp(f.y - h / 2, 0, H - h), w, h, 0, 0, PIP[0], PIP[1]);
+  }
+
+  /** 店の絵のうち、いま画面に見えている割合。 */
+  function seenPart(s) {
+    var r = s.canvas.getBoundingClientRect();
+    if (!r.height) { return 0; }
+    return (Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0)) / r.height;
+  }
+
+  /**
+   * 買ったばかりの物を見せる。render のすぐ後に呼ぶ。
+   * 店の絵が見えていればそこへ寄り、見えていなければ小窓を出す（勝手にスクロールはしない）。
+   * 見せる物が店内に無いとき（まだ絵が無い設備など）は何もせず false を返す。
+   */
+  function spotlight(name, caption) {
+    var s = stage;
+    if (!s || !s.view || !name || s.props.indexOf(name) < 0) { return false; }
+    var focus = focusOf(name, lightOf(s.view.level));
+    if (!focus) { return false; }
+    var still = reducedMotion();
+    var inView = seenPart(s) >= 0.6;
+    if (!still) {
+      s.born[name] = s.clock + (inView ? 0.5 : 0.6);
+      s.births = s.births.filter(function (b) { return b.name !== name; });
+      s.births.push({ name: name, at: s.born[name], big: true });
+    }
+    endZoom(s);
+    if (!inView) {
+      openPip(s, focus, caption, still);
+    } else {
+      closePip(s);
+      if (!still) {
+        s.zoom = { x: focus.x, y: focus.y, size: focus.size, k: clamp(H * 0.42 / focus.size, 1.5, 2.3), t: 0, end: 3.4 };
+        s.node.classList.add('zooming');
+      }
+    }
+    wake();
+    return true;
   }
 
   function drawCoins(ctx, s) {
@@ -586,16 +745,17 @@
   // ------------------------------------------------------------ 外から使う口
 
   function signature(view) {
-    return JSON.stringify([view.level, view.interior || 0, propsFor(view).sort(), tiersOf(view).chapter >= FIREWORK_TIER]);
+    return JSON.stringify([!!view.inside, view.level, view.interior || 0, propsFor(view).sort(), tiersOf(view).chapter >= FIREWORK_TIER]);
   }
 
   /**
    * 店の絵を更新する。見た目が変わったときだけ true を返す。
+   * view.inside なら店内、無ければ外観。同じ node を渡し続ければ、外から中へ重なりながら移る。
    * 自動売上のたびに呼ばれるので、同じ店なら動いている人や車をそのまま続ける。
    */
   function render(node, view) {
     var level = clamp(Math.round(view.level) || 1, 1, MAX_LEVEL);
-    view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), from: view.from };
+    view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), from: view.from, inside: !!view.inside };
     if (!stage || stage.node !== node) {
       if (stage && stage.watch) { stage.watch.disconnect(); }
       stage = newStage(node);
@@ -604,19 +764,27 @@
     var sig = signature(view);
     if (s.sig === sig) { wake(); return false; }
     var first = !s.view;
-    var before = first ? (view.from && view.from < level ? { level: view.from } : null) : s.view;
+    var before = first ? (view.from && view.from < level ? { level: view.from, inside: view.inside } : null) : s.view;
     var light = lightOf(level);
+    var moved = !!before && backdrop(before) !== backdrop(view);
+    s.opening = !!before && before.level !== level;
     s.sig = sig;
 
     var names = propsFor(view);
-    var fresh = first ? [] : names.filter(function (n) { return s.props.indexOf(n) < 0; });
+    // 外から中へ移ったときの設備は、買ったばかりではないので弾ませない
+    var fresh = first || before.inside !== view.inside ? [] : names.filter(function (n) { return s.props.indexOf(n) < 0; });
     s.props = names;
     s.view = view;
-    s.shop = 'shop-' + two(level);
-    // 器が絵より横長だと上下が切れる。背の高い店は塔やドームの先を残し、下の車道から切る
-    s.canvas.style.objectPosition = '50% ' + (TALL[level] ? 6 : 42) + '%';
-    if (before && before.level !== level) {
-      s.old = 'shop-' + two(before.level);
+    s.shop = backdrop(view);
+    if (before && before.inside !== view.inside) {
+      endZoom(s);
+      closePip(s);
+      s.fx = [];
+    }
+    // 器が絵より横長だと上下が切れる。店内は部屋の中央、外は店の正面が入るようにする
+    s.canvas.style.objectPosition = '50% ' + (view.inside ? 47 : 45) + '%';
+    if (moved) {
+      s.old = backdrop(before);
       s.fade = 0;
       if (first) { load(s.old); }
     }
@@ -630,11 +798,12 @@
     load(s.shop, function () {
       if (stage !== s) { return; }
       node.classList.add('ready');
-      if (before && before.level !== level) {
+      if (moved) {
         s.fade = 0;
-        if (!reducedMotion()) {
+        if (s.opening && !reducedMotion()) {
           for (var b = 0; b < 5; b++) { burst(s, rnd(400, W - 400), rnd(160, 460), rnd(160, 300), 40); }
-        } else { s.fade = 1; }
+        }
+        if (reducedMotion()) { s.fade = 1; }
       }
       wake();
     });
@@ -644,8 +813,7 @@
         if (kind === 'props-' && fresh.length && !reducedMotion()) {
           fresh.forEach(function (n, k) {
             s.born[n] = s.clock + 0.15 + k * 0.12;
-            var box = (ART.props[light] || {})[n];
-            if (box) { burst(s, box[2] + box[4] * 0.35, box[3] + box[5] * 0.5, 130, 16); }
+            s.births.push({ name: n, at: s.born[n] });
           });
         }
         wake();
@@ -655,11 +823,11 @@
     return true;
   }
 
-  /** 自動売上が入ったときだけ呼ばれる。店先からコインが浮かぶ。 */
+  /** 自動売上が入ったときだけ呼ばれる。店内ではレジから、外では入口からコインが浮かぶ。 */
   function earn(label) {
     var s = stage;
     if (!s || !s.view || reducedMotion()) { return; }
-    var at = project(DOOR[0], DOOR[1], 2.6);
+    var at = s.view.inside ? project(2.5, 3.1, 1.6) : project(DOOR[0], DOOR[1], 2.6);
     var n = clamp(3 + Math.floor(s.view.level / 3), 3, 8);
     for (var i = 0; i < n; i++) {
       s.coins.push({ x: at[0] + rnd(-150, 150), y: at[1] + rnd(-20, 60), size: rnd(46, 66), turn: rnd(0, 8), life: 0, wait: i * 0.07 });
@@ -683,6 +851,9 @@
   window.CafeScene = {
     render: render,
     earn: earn,
+    spotlight: spotlight,
+    propOf: propOf,
+    icon: icon,
     networkMap: networkMap,
     thumb: thumb,
     maxLevel: MAX_LEVEL,
@@ -691,6 +862,7 @@
     lightOf: lightOf,
     networkStage: networkStage,
     project: project,
-    tracks: TRACKS
+    tracks: TRACKS,
+    itemProps: ITEM_PROPS, interior: INTERIOR, placed: placed
   };
 })();

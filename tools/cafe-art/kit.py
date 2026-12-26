@@ -878,9 +878,9 @@ def streetlamp(M, glow=3, h=3.1, col='#2e3634'):
     lathe(N, [(0, .06), (.105, .06), (.165, .36), (0, .36)], mat('#ffd694', .4, emit=glow), 6)
 
 
-def shelf_goods(N, w, rows, dep=.24, gap=.42):
+def shelf_goods(N, w, rows, dep=.24, gap=.42, col='#8a5b3a'):
     """棚と、その上のカップ・瓶・袋・焼き菓子。店内と屋外の両方で使う。"""
-    boxes([((0, 0, r * gap), (w, dep, .04)) for r in range(rows)], wood('#8a5b3a', 'x'), N, .008)
+    boxes([((0, 0, r * gap), (w, dep, .04)) for r in range(rows)], wood(col, 'x'), N, .008)
     for r in range(rows):
         x = -w / 2 + .12
         while x < w / 2 - .08:

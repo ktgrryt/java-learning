@@ -10,10 +10,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 
+import grand  # noqa: E402,F401  props.SETS へランク6〜16の設備を足す
+import indoor  # noqa: E402,F401  屋外の物を室内向けに作り直した設備
 import kit  # noqa: E402
 import network  # noqa: E402
 import props  # noqa: E402
+import rooms  # noqa: E402
 import shops  # noqa: E402
+import specials  # noqa: E402
 import stage  # noqa: E402
 from kit import T, R  # noqa: E402
 
@@ -96,6 +100,7 @@ def one_shop(n, a):
     back = surroundings(n, g)
     getattr(shops, 'shop%d' % n)(g)
     stage.spill(lt)
+    props.LIGHT = lt
     for k in a.put.split(','):   # 確認用: 小物をその場に置いて一緒に描く
         if k:
             props.SETS[k][0](g)
@@ -103,6 +108,30 @@ def one_shop(n, a):
     p = os.path.join(a.work, 'shop-%02d.png' % n)
     stage.render(p)
     stage.finish(p, os.path.join(a.out, 'shop-%02d.webp' % n), back, tilt=n <= 11, light=lt)
+
+
+def one_room(n, a):
+    """店内。外観と同じ街並み・光の中に、屋根を外した部屋を置く。"""
+    kit.reset(n * 11)
+    lt = LIGHT[n]
+    stage.config(a.samples, a.scale, transparent=n >= 12)
+    stage.camera()
+    g = stage.lights(lt)['glow']
+    back = surroundings(n, g)
+    rooms.room(n, g)
+    rooms.lights(lt)
+    stage.spill(lt)
+    props.LIGHT = lt
+    for k in a.put.split(','):   # 確認用: 設備をその場に置いて一緒に描く
+        if k:
+            old = set(kit.bpy.context.scene.objects)
+            props.SETS[k][0](g)
+            kit.bpy.context.view_layer.update()
+            stand(k, old)
+    crop(a)
+    p = os.path.join(a.work, 'room-%02d.png' % n)
+    stage.render(p)
+    stage.finish(p, os.path.join(a.out, 'room-%02d.webp' % n), back, tilt=n <= 11, light=lt)
 
 
 def thumb(n, a):
@@ -181,11 +210,75 @@ def pack(items, width):
     return out, pos
 
 
+# 店内の設備。1系統に1か所あり、並びはランク1〜16。web/cafe-scene.js の TRACKS と同じ内容にする
+GEAR = {k: v.split() for k, v in dict(
+    sales='mat menuboard grindstand espressobar roaster pos cupstatue flagroaster airboard globe holosign goldcup cloudtower orrery hourglass altar',
+    cups='mugs handmill brew barseats kitchen mobile delivery robot smartkitchen lab orbitroaster planetbrew cluster sunball singularity omega',
+    chapter='stampdesk dripstand pastry livestage longtable beancrates packline catering festbar ferris summit roundtable galaxybar musicbox portal genesis',
+    tips='tipjar cookies latte cakes flight school vipseat concierge sofa champagne chest trophy oracle starbar wisdom throne',
+    review='refill memoboard shelfcase herbs siphon journal bell archive clock library bookcase memroaster neural corridor memory immortal',
+    auto='warmpot selfbar kiosk brewline checkout server forecast control vending autocafe grid aicore cloudcore dronedock quantum eternalai').items()}
+INTERIOR = 'pots planters hedge lights lamps topiary arch cats'.split()
+# 系統 → 店内の置き場所。rooms.py の家具はここを空けてある
+SPOTS = dict(review=(-4.3, 3.6), tips=(-3.95, -.1), sales=(-1.75, -3.7), cups=(.0, 2.9), auto=(4.2, 2.9), chapter=(3.7, -1.2))
+
+# 系統 → 品の正面の向き（0 = 手前左の壁、90 = 手前右の壁の方）。店の壁と家具は斜めに見えるので、
+# 品も必ず壁と平行に置く。1点だけカメラの方を向けると、そこだけ浮いて見える
+FACE = dict(review=90, tips=90, sales=0, cups=0, auto=0, chapter=90)
+# 系統の置き場所に立てない品 → 置き場所と奥行きの基準点。入口の敷物は、来た人が上を歩くので奥の物として扱う
+AWAY = dict(mat=((3.97, -3.97), (3.2, -3.2)))
+
+
+def spot(k):
+    """その設備を置く場所と、奥行きの基準点。"""
+    p = SPOTS[next(t for t in GEAR if k in GEAR[t])]
+    return AWAY.get(k, (p, p))
+
+
+def points(o):
+    """物の角の座標。"""
+    if o.type == 'MESH':
+        return [o.matrix_world @ v.co for v in o.data.vertices]
+    if o.type in ('CURVE', 'FONT'):
+        return [o.matrix_world @ kit.Vector(c) for c in o.bound_box]
+    return []
+
+
+# 人（身長およそ1.65）と並んで不自然にならない大きさ。品は実寸で作ってあるので、変えるものだけ書く
+SCALE = dict(mat=1.28, globe=.72, goldcup=.8, hourglass=.85, genesis=.88, orrery=1.25, airboard=1.15, holosign=1.2, pos=1.1, siphon=1.05)
+
+
+def movable(o):
+    return o.type != 'CAMERA' and not (o.type == 'LIGHT' and o.data.type == 'SUN')
+
+
+def stand(k, keep=()):
+    """設備を壁と平行に向け、その系統の置き場所の中央へ移す。"""
+    obs = [o for o in kit.bpy.context.scene.objects if o not in keep]
+    turn = 0 if k in AWAY or not props.TURNS else FACE[next(t for t in GEAR if k in GEAR[t])] - props.TURNS[0]
+    props.TURNS.clear()
+    for o in obs:
+        if o.parent is None and movable(o):
+            o.matrix_world = R(turn) @ o.matrix_world
+    kit.bpy.context.view_layer.update()
+    pts = [q for o in obs for q in points(o)]
+    x, y, z = ([f(q[i] for q in pts) for f in (min, max)] for i in range(3))
+    size = SCALE.get(k, 1)
+    M = T((*spot(k)[0], rooms.Z)) @ kit.Matrix.Scale(size, 4) @ T((-sum(x) / 2, -sum(y) / 2, -z[0]))
+    for o in obs:
+        if o.parent is None and movable(o):
+            o.matrix_world = M @ o.matrix_world
+    kit.bpy.context.view_layer.update()
+
+
 def one_prop(lt, a):
     """小物を1つずつ影つきで描き、1枚にまとめる。位置は work/props-<光>.json へ。"""
     from PIL import Image
     ims, at = [], {}
-    for k, (fn, base) in props.SETS.items():
+    props.LIGHT = lt
+    gear = [k for t in GEAR.values() for k in t]
+    for k in INTERIOR + gear:
+        fn, base, *floor = props.SETS[k]
         if a.put and k not in a.put.split(','):
             continue
         p = os.path.join(a.work, 'prop-%s-%s.png' % (lt, k))
@@ -195,6 +288,10 @@ def one_prop(lt, a):
         g = stage.lights(lt)['glow']
         fn(g)
         kit.bpy.context.view_layer.update()
+        if k in gear:
+            stand(k)
+            base, floor = spot(k)[1], [rooms.Z]
+            rooms.lights(lt)
         xs, ys = [], []
         sx, sy = stage.shadow_dir(lt)
         for o in kit.bpy.context.scene.objects:
@@ -205,14 +302,16 @@ def one_prop(lt, a):
                         X, Y = stage.project(*q)
                         xs.append(X)
                         ys.append(Y)
-        stage.catcher(.075, lt)
+        if not (lt == 'space' and floor and floor[0] < 0):      # 足場の外に浮く物は、影を受ける床が無い
+            stage.catcher(floor[0] if floor else .075, lt)
         stage.spill(lt)
         pad = 14 if lt == 'day' else 40
         b = [max(0, min(xs) - pad), max(0, min(ys) - pad), min(stage.W, max(xs) + pad), min(stage.H, max(ys) + pad)]
         r = kit.bpy.context.scene.render
         r.use_border = r.use_crop_to_border = True
         r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = b[0] / stage.W, b[2] / stage.W, 1 - b[3] / stage.H, 1 - b[1] / stage.H
-        stage.render(p)
+        if not (a.keep and os.path.exists(p)):
+            stage.render(p)
         im = stage.layer(Image.open(p), lt, a.scale)
         n = im.getchannel('A').point(lambda v: 255 if v > 5 else 0).getbbox()
         im = im.crop(n)
@@ -222,6 +321,54 @@ def one_prop(lt, a):
     sheet, pos = pack(ims, 2048)
     save_layer(sheet, os.path.join(a.out, 'props-%s.webp' % lt))
     json.dump({k: [*pos[k], *v] for k, v in at.items()}, open(os.path.join(a.work, 'props-%s.json' % lt), 'w'))
+
+
+ICON, ICON_COLS = 160, 8
+# 買い物の画面に出す品。名前は props.SETS と specials.ITEMS のもの。ここに無い品は、画面では絵文字のまま出る
+ICONS = [k for t in GEAR.values() for k in t] + (
+         'drip_statue tamper stampbook luckycoin madeleine megaphone rushbell boostblend truck holecake '
+         'mapboard invitation toolbox droplet goldencoin notebook lifetrophy ooroaster pipeline threads hq triblend ctltower blueprint crown').split()
+
+
+def icons(a):
+    """買い物の画面に出す品の絵。店内に置く物と同じ形を、1つずつ枠いっぱいに描く。"""
+    import numpy as np
+    from PIL import Image
+    rows = -(-len(ICONS) // ICON_COLS)
+    out = Image.new('RGBA', (ICON * ICON_COLS, ICON * rows))
+    e, r2 = math.radians(stage.CAM['elev']), math.sqrt(2)
+    props.LIGHT = 'day'
+    for n, k in enumerate(ICONS):
+        if a.put and k not in a.put.split(','):
+            continue
+        fn, base, *floor = props.SETS.get(k) or specials.ITEMS[k]
+        kit.reset(sum(map(ord, k)))
+        stage.config(a.samples, 1, True, (ICON, ICON))
+        g = stage.lights('day')['glow']
+        fn(g)
+        kit.bpy.context.view_layer.update()
+        us, vs = [], []
+        for o in kit.bpy.context.scene.objects:
+            if o.type == 'MESH':
+                pts = [o.matrix_world @ v.co for v in o.data.vertices]
+            elif o.type in ('CURVE', 'FONT'):
+                pts = [o.matrix_world @ kit.Vector(c) for c in o.bound_box]
+            else:
+                continue
+            us += [(q.x + q.y) / r2 for q in pts]
+            vs += [math.sin(e) * (q.y - q.x) / r2 + math.cos(e) * q.z for q in pts]
+        u, v = (min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2
+        stage.camera(max(max(us) - min(us), max(vs) - min(vs)) * 1.13, (u / r2, u / r2, v / math.cos(e)))
+        stage.catcher(floor[0] if floor else .075)
+        p = os.path.join(a.work, 'icon-%s.png' % k)
+        if not (a.keep and os.path.exists(p)):
+            stage.render(p)
+        q = np.asarray(stage.layer(Image.open(p), 'day')).astype(np.float32)
+        t = np.minimum(np.arange(ICON), np.arange(ICON)[::-1]) / (ICON * .055)      # 影が枠で切れないよう、端だけ薄くする
+        t = np.clip(t, 0, 1)
+        q[:, :, 3] *= t[None, :] * t[:, None]
+        out.paste(Image.fromarray(q.astype(np.uint8)), (n % ICON_COLS * ICON, n // ICON_COLS * ICON))
+    save_layer(out, os.path.join(a.out, 'icons.webp'))
 
 
 # ------------------------------------------------------------------ 人・車・コイン
@@ -357,16 +504,18 @@ def index(a):
     with open(os.path.join(a.out, 'art.js'), 'w', encoding='utf-8') as f:
         f.write('/* tools/cafe-art/render.py index が書き出す。手で直さない。\n'
                 ' * v: 絵の版（中身が変わると変わる）\n'
-                ' * props: 光 → 小物 → [シート上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準] */\n'
-                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  }\n};\n" % (h.hexdigest()[:10], rows))
+                ' * props: 光 → 小物 → [シート上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]\n'
+                ' * icons: icons.webp に並ぶ品（左上から横へ8個ずつ） */\n'
+                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  icons: %s\n};\n" % (h.hexdigest()[:10], rows, json.dumps(ICONS)))
 
 
 if __name__ == '__main__':
     q = argparse.ArgumentParser()
-    q.add_argument('what', choices=['shop', 'thumb', 'network', 'props', 'actors', 'coin', 'index'])
+    q.add_argument('what', choices=['shop', 'room', 'thumb', 'network', 'props', 'actors', 'coin', 'icons', 'index'])
     q.add_argument('ids', nargs='*', help='shop/thumb はランク、props/actors は day dusk night space')
     q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
     q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
+    q.add_argument('--keep', action='store_true', help='props/icons: work に絵が残っている品は描き直さない')
     q.add_argument('--samples', type=int, default=96)
     q.add_argument('--scale', type=float, default=1.0)
     q.add_argument('--work', default='/tmp/cafe-art')
@@ -376,7 +525,9 @@ if __name__ == '__main__':
     os.makedirs(a.out, exist_ok=True)
     if a.what == 'coin':
         coin(a)
+    if a.what == 'icons':
+        icons(a)
     if a.what == 'index':
         index(a)
     for i in a.ids:
-        dict(shop=one_shop, thumb=thumb, network=net, props=one_prop, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
+        dict(shop=one_shop, room=one_room, thumb=thumb, network=net, props=one_prop, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
