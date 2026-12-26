@@ -17,6 +17,7 @@ import jq.judge.ArtifactValidator;
 import jq.judge.Judge;
 import jq.judge.SourceChecker;
 import jq.json.MiniJson;
+import jq.progress.LearningDay;
 import jq.progress.ProgressStore;
 import jq.runner.Diagnostic;
 import jq.runner.JavaRunner;
@@ -167,7 +168,7 @@ public final class ApiHandler implements HttpHandler {
             }
             if ("GET".equals(method) && path.equals("/api/progress/export")) {
                 byte[] data = progress.exportJson().getBytes(StandardCharsets.UTF_8);
-                String filename = "java-cafe-progress-" + java.time.LocalDate.now() + ".json";
+                String filename = "java-cafe-progress-" + LearningDay.todayText() + ".json";
                 exchange.getResponseHeaders().add("Cache-Control", "no-store");
                 exchange.getResponseHeaders().add("Content-Disposition",
                         "attachment; filename=\"" + filename + "\"");

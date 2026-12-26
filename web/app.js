@@ -8650,7 +8650,8 @@
     var cd = res.headers && res.headers.get ? res.headers.get('Content-Disposition') : '';
     var m = cd && /filename="([^"]+)"/.exec(cd);
     if (m && m[1]) { return m[1]; }
-    var d = new Date();
+    // 日付はサーバと同じ学習日（午前4時区切り）で付ける
+    var d = new Date(Date.now() - dayStartHour() * 3600000);
     var pad = function (n) { return n < 10 ? '0' + n : String(n); };
     return 'java-cafe-progress-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
   }
