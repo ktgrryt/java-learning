@@ -84,6 +84,9 @@ final class CafeCatalog {
      * <p>序盤から「買った瞬間に数字が跳ねる」手応えを持たせるため、販売戦略もRank 1で+20%から始め、
      * 終盤Rank 16（+2,400%＝25倍）まで段ごとにしっかり伸びる。
      * 復習手当系統だけは初クリアを超えない構造上限（50% × 1.88 = 94% ≤ 96%）を守る。</p>
+     *
+     * <p>買うと店先にその物が置かれるので、名前は「置いてある姿が浮かぶ物」にする
+     * （Rank 1〜5は {@code web/cafe-scene.js} の {@code TRACKS} と1対1で対応済み）。</p>
      */
     static final List<CafeUpgrade> UPGRADES = List.of(
             // Rank 1
@@ -91,11 +94,11 @@ final class CafeCatalog {
                     "来店率を上げる · 注文売上 +20%", 6_000L, 1, "sales", 20),
             new CafeUpgrade("extra_mugs", "追加マグセット", "🥤",
                     "一度に出せる数を増やす · 毎注文 +1杯", 12_000L, 1, "cups", 1),
-            new CafeUpgrade("stamp_card", "スタンプカード", "🎫",
+            new CafeUpgrade("stamp_card", "スタンプ台", "🎫",
                     "常連客を増やす · 章ボーナス +25%", 4_000L, 1, "chapter", 25),
             new CafeUpgrade("tip_jar", "小さなチップ瓶", "🫙",
                     "クイズを楽しむお客さんが増える · 正解チップ +50%", 1_800L, 1, "tips", 50),
-            new CafeUpgrade("morning_playlist", "おかわりチケット", "🎟️",
+            new CafeUpgrade("morning_playlist", "おかわりポット台", "☕",
                     "もう一杯を気軽に頼める · 復習報酬 +10%", 3_000L, 1, "review", 10),
 
             // Rank 2
@@ -107,7 +110,7 @@ final class CafeCatalog {
                     "繁忙時の抽出を安定させる · 章ボーナス +60%", 24_000L, 2, "chapter", 60),
             new CafeUpgrade("cookie_plate", "試食クッキープレート", "🍪",
                     "正解を祝うひと口サービス · 正解チップ +110%", 12_000L, 2, "tips", 110),
-            new CafeUpgrade("window_seat", "読み返しメモ", "📝",
+            new CafeUpgrade("window_seat", "読み返しの黒板", "📝",
                     "前の一杯を思い出す · 復習報酬 +18%", 18_000L, 2, "review", 18),
 
             // Rank 3
@@ -127,11 +130,11 @@ final class CafeCatalog {
                     "高単価メニューを提供 · 注文売上 +125%", 1_500_000L, 4, "sales", 125),
             new CafeUpgrade("seats", "くつろぎテーブル", "🪑",
                     "同時に迎えられる客を増やす · 毎注文 +8杯", 3_000_000L, 4, "cups", 8),
-            new CafeUpgrade("weekend_event", "週末コーヒーイベント", "🎪",
+            new CafeUpgrade("weekend_event", "週末イベントののぼり旗", "🚩",
                     "章末にお客さんを集める · 章ボーナス +175%", 1_050_000L, 4, "chapter", 175),
-            new CafeUpgrade("dessert_pairing", "デザートペアリング", "🍰",
+            new CafeUpgrade("dessert_pairing", "デザートスタンド", "🍰",
                     "知識と味の組み合わせを祝う · 正解チップ +290%", 520_000L, 4, "tips", 290),
-            new CafeUpgrade("loyalty_board", "記憶の香りブレンド", "🌿",
+            new CafeUpgrade("loyalty_board", "香りのハーブ棚", "🌿",
                     "香りで記憶を呼び戻す · 復習報酬 +34%", 800_000L, 4, "review", 34),
 
             // Rank 5
@@ -139,11 +142,11 @@ final class CafeCatalog {
                     "自家焙煎でブランド化 · 注文売上 +185%", 11_000_000L, 5, "sales", 185),
             new CafeUpgrade("kitchen", "増設キッチン", "🍳",
                     "大量の注文へ対応 · 毎注文 +16杯", 22_000_000L, 5, "cups", 16),
-            new CafeUpgrade("terrace", "テラス貸切プラン", "⛱️",
+            new CafeUpgrade("terrace", "テラスのパラソル席", "⛱️",
                     "章末に団体客を呼ぶ · 章ボーナス +260%", 7_600_000L, 5, "chapter", 260),
-            new CafeUpgrade("tasting_flight", "飲み比べフライト", "🥃",
+            new CafeUpgrade("tasting_flight", "飲み比べの樽カウンター", "🥃",
                     "正解後の体験価値を上げる · 正解チップ +420%", 3_800_000L, 5, "tips", 420),
-            new CafeUpgrade("daily_roast_log", "二杯目のブレンド", "🍵",
+            new CafeUpgrade("daily_roast_log", "二杯目のサイフォン台", "⚗️",
                     "二杯目こそ深く味わう · 復習報酬 +41%", 6_000_000L, 5, "review", 41),
 
             // Rank 6
@@ -427,7 +430,7 @@ final class CafeCatalog {
                     "注文と決済を自動化 · 学習1回分の1.1%/分", 550_000L, 3, 110),
             new CafeAutomation("auto_brew_line", "自動抽出ライン", "⚙️",
                     "抽出工程を自動連携 · 学習1回分の1.4%/分", 3_800_000L, 4, 140),
-            new CafeAutomation("unmanned_cafe", "自動会計システム", "💳",
+            new CafeAutomation("unmanned_cafe", "自動会計レジ", "💳",
                     "提供後の会計まで自動化 · 学習1回分の1.7%/分", 28_000_000L, 5, 170),
             new CafeAutomation("serving_robot", "配膳ロボット", "🤖",
                     "客席への提供も自動化 · 学習1回分の2.0%/分", 210_000_000L, 6, 200),

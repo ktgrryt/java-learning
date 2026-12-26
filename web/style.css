@@ -59,6 +59,7 @@
      ここで絵に寄せることはできない。代わりに今のテーマの面の色に合わせて、
      絵が出るまでの一瞬をUIの一部として見せる。 */
   --scene-void:    #191715;
+  --cafe-icon-bg:  #b9ab97;   /* 品物の絵の下地。暗い木や影が沈まない明るさにする */
 
   /* コードの色 */
   --tok-keyword:   #df8ec4;
@@ -139,6 +140,7 @@
   --fx-new:      #c62e3d;
   --fx-new-text: #ad2634;
   --scene-void:  #e8e3da;
+  --cafe-icon-bg: #f3ece0;
 
   --tok-keyword: #a4278f;
   --tok-type:    #0f6f8c;
@@ -1598,6 +1600,48 @@ body.view-onboarding .content { margin-left: 0; }
   .cafe-canvas { transition: none; }
 }
 
+/* 買った物へ寄っている間は、絵の上の札を引っ込めて品物を隠さない */
+.cafe-hud { transition: opacity 0.3s ease; }
+.cafe-scene-slot:has(.zooming) ~ .cafe-hud { opacity: 0; }
+
+/* 店の絵がスクロールで見えないときに、店先を映す小窓。押すと店の絵へ戻る */
+.cafe-pip {
+  position: fixed;
+  z-index: 60;
+  right: 22px;
+  bottom: 22px;
+  width: min(300px, calc(100vw - 32px));
+  padding: 6px 6px 0;
+  border: 0;
+  border-radius: 16px;
+  background: #fffaf0;
+  box-shadow: 0 16px 44px rgba(40, 20, 6, 0.36), 0 0 0 1px rgba(90, 50, 20, 0.14);
+  color: #3d2a1c;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  animation: cafe-pip-in 0.4s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.cafe-pip canvas { display: block; width: 100%; height: auto; border-radius: 11px; }
+.cafe-pip span { display: block; padding: 7px 8px 10px; }
+.cafe-pip small { display: block; color: #8a5a2c; font-size: 11px; line-height: 1.4; }
+.cafe-pip b { font-size: 15px; line-height: 1.4; }
+.cafe-pip.leaving { opacity: 0; transform: translateY(12px); transition: opacity 0.3s ease, transform 0.3s ease; animation: none; }
+@keyframes cafe-pip-in {
+  from { opacity: 0; transform: translateY(26px) scale(0.92); }
+  to   { opacity: 1; transform: none; }
+}
+@media (max-width: 640px) {
+  .cafe-pip { right: 50%; bottom: 16px; width: min(270px, calc(100vw - 32px)); margin-right: calc(max(-135px, -50vw + 16px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cafe-pip, .cafe-pip.leaving { animation: none; transition: none; }
+  .cafe-hud { transition: none; }
+}
+
+/* 品物の絵。icons.webp から1つを切り出し、入れ物いっぱいに出す */
+.cafe-icon { display: block; width: 100%; height: 100%; background-repeat: no-repeat; }
+
 /* 導入設備の帯 */
 .cafe-equipment {
   display: flex;
@@ -1610,12 +1654,12 @@ body.view-onboarding .content { margin-left: 0; }
 .cafe-equipment span {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 46px;
+  height: 46px;
   border: 1px solid var(--border-soft);
-  border-radius: 8px;
-  background: var(--bg-elev);
-  font-size: 16px;
+  border-radius: 9px;
+  background: var(--cafe-icon-bg);
+  font-size: 22px;
 }
 
 /* カフェの歩み。通ってきた店を横に並べ、次の店は影、その先は伏せておく */
@@ -1877,9 +1921,9 @@ body.view-onboarding .content { margin-left: 0; }
 }
 .cafe-item-card {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: 76px minmax(0, 1fr);
   align-content: start;
-  gap: 11px;
+  gap: 12px;
   min-width: 0;
   padding: 14px;
   border: 1px solid var(--border);
@@ -1903,12 +1947,12 @@ body.view-onboarding .content { margin-left: 0; }
 .cafe-item-icon {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 76px;
+  height: 76px;
   border: 1px solid var(--border-soft);
-  border-radius: 9px;
-  background: var(--bg-elev);
-  font-size: 22px;
+  border-radius: 11px;
+  background: var(--cafe-icon-bg);
+  font-size: 32px;
 }
 .cafe-item-card.mystery .cafe-item-icon {
   border-color: var(--border-soft);
@@ -2177,12 +2221,12 @@ body.view-onboarding .content { margin-left: 0; }
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 64px;
+  height: 64px;
   border: 1px solid var(--border-soft);
-  border-radius: 8px;
-  background: var(--bg-elev);
-  font-size: 20px;
+  border-radius: 10px;
+  background: var(--cafe-icon-bg);
+  font-size: 28px;
 }
 .equipment-item-icon.empty { color: var(--text-faint); font-size: 16px; }
 .equipment-item-icon.max { color: var(--accent); }

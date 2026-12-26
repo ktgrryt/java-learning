@@ -3960,9 +3960,11 @@
       ? Math.round((stars - level.threshold) / (level.next - level.threshold) * 100)
       : 100;
     levelPct = Math.max(0, Math.min(100, levelPct));
-    var equipment = equippedUpgrades
-      .map(function (item) {
-        return '<span title="' + esc(item.name) + '">' + esc(item.emoji) + '</span>';
+    var equipment = equippedUpgrades.map(function (item) { return [item.effectType, item]; })
+      .concat((cafe.automation || []).filter(function (item) { return item.equipped; })
+        .map(function (item) { return ['auto', item]; }))
+      .map(function (pair) {
+        return '<span title="' + esc(pair[1].name) + '">' + cafeIconHtml(pair[0], pair[1]) + '</span>';
       }).join('');
     var passiveCapped = cafe.passiveCashPerMinute > 0
       && !(cafe.passiveCashRemaining > 0);
@@ -4017,6 +4019,7 @@
       title: level.title,
       interior: furnishing,
       tiers: tiers,
+      items: (cafe.items || []).filter(function (item) { return item.owned; }).map(function (item) { return item.id; }),
       label: '現在のJava Café。' + level.title + '（店構えLv.' + level.level
         + '・内装' + furnishing + '）。装備中の設備' + equippedUpgrades.length + '点'
     };
@@ -4204,6 +4207,20 @@
       '</div></section>';
   }
 
+  /**
+   * 品物の絵。店先に置かれる物と同じ3Dの絵があればそれを、まだ無ければ絵文字を出す。
+   * track は設備の系統（sales など）・'auto'（自動営業）・'item'（スペシャルアイテム）。
+   */
+  function cafeIconHtml(track, item) {
+    return CafeScene.icon(CafeScene.propOf(track, item)) || esc(item.emoji);
+  }
+
+  /** 買った物が店に置かれるところを見せる。renderCafe の後に呼ぶ。 */
+  function showCafePurchase(track, list, id) {
+    var item = (list || []).filter(function (each) { return each.id === id; })[0];
+    if (item) { CafeScene.spotlight(CafeScene.propOf(track || item.effectType, item), item.name); }
+  }
+
   /** 設備とは別に所持できる、ラッシュ・VIP・シナジー・各編レリックなどのスペシャルアイテム図鑑。 */
   function renderCafeItems() {
     var cafe = cafeState();
@@ -4224,7 +4241,7 @@
 
       return '<article class="cafe-item-card' + (item.owned ? ' owned' : '')
         + (item.unseen ? ' newly-discovered' : '') + '">' +
-        '<div class="cafe-item-icon">' + esc(item.emoji) + '</div>' +
+        '<div class="cafe-item-icon">' + cafeIconHtml('item', item) + '</div>' +
         '<div class="cafe-item-body"><span>' + (item.owned ? '効果発動中' : (item.unseen ? '新発見' : '発見済み'))
           + '</span><h3>' + esc(item.name) + '</h3><p>' + esc(item.description) + '</p>'
           + (item.unlockNote
@@ -4333,7 +4350,7 @@
     var currentTier = current ? current.tier : 0;
     var affordable = next && cafe.cash >= next.cost;
     var currentHtml = current
-      ? '<span class="equipment-item-icon">' + esc(current.emoji) + '</span><div><small>現在装備 · Rank&nbsp;'
+      ? '<span class="equipment-item-icon">' + cafeIconHtml('auto', current) + '</span><div><small>現在装備 · Rank&nbsp;'
         + current.tier + '</small><b>' + esc(current.name) + '</b><em>'
         + perMinuteText('+' + cafeNumberText(cafe.passiveCashPerMinute), 'コイン') + '</em></div>'
       : '<span class="equipment-item-icon empty">－</span><div><small>現在装備</small><b>未導入</b>'
@@ -4343,7 +4360,7 @@
           * next.rateBasisPointsPerMinute / 10000))
       : 0;
     var nextHtml = next
-      ? '<span class="equipment-item-icon">' + esc(next.emoji) + '</span><div><small>次の上位設備 · Rank&nbsp;'
+      ? '<span class="equipment-item-icon">' + cafeIconHtml('auto', next) + '</span><div><small>次の上位設備 · Rank&nbsp;'
         + next.tier + '</small><b>' + esc(next.name) + '</b><em>'
         + perMinuteText('約 +' + cafeNumberText(nextEstimate), 'コイン') + '</em></div>'
       : '<span class="equipment-item-icon max">★</span><div><small>アップグレード完了</small>'
@@ -4451,13 +4468,13 @@
         });
         var affordable = next && cafe.cash >= next.cost;
         var currentHtml = current
-          ? '<span class="equipment-item-icon">' + esc(current.emoji) + '</span><div><small>現在装備 · Rank&nbsp;'
+          ? '<span class="equipment-item-icon">' + cafeIconHtml(type, current) + '</span><div><small>現在装備 · Rank&nbsp;'
             + current.tier + '</small><b>' + esc(current.name) + '</b><em>'
             + esc(effectText(type, current.effectValue)) + '</em></div>'
           : '<span class="equipment-item-icon empty">－</span><div><small>現在装備</small><b>未導入</b>'
             + '<em>効果なし</em></div>';
         var nextHtml = next
-          ? '<span class="equipment-item-icon">' + esc(next.emoji) + '</span><div><small>次の上位設備 · Rank&nbsp;'
+          ? '<span class="equipment-item-icon">' + cafeIconHtml(type, next) + '</span><div><small>次の上位設備 · Rank&nbsp;'
             + next.tier + '</small><b>' + esc(next.name) + '</b><em>'
             + esc(effectText(type, next.effectValue)) + '</em></div>'
           : '<span class="equipment-item-icon max">★</span><div><small>アップグレード完了</small>'
@@ -4496,10 +4513,9 @@
         applyDelta(res.delta);
         renderHeader();
         renderCafe(true);
-        toast(res.upgrade.replacedName
-          ? res.upgrade.emoji + ' 「' + res.upgrade.replacedName + '」から「'
-            + res.upgrade.name + '」へ更新しました'
-          : res.upgrade.emoji + ' 「' + res.upgrade.name + '」を導入しました');
+        showCafePurchase(null, cafeState().upgrades, id);
+        // 前の設備が店に残ることもあるので「〜から〜へ」とは言わない
+        toast(res.upgrade.emoji + ' 「' + res.upgrade.name + '」を導入しました');
       })
       .catch(toastError);
   }
@@ -4510,10 +4526,9 @@
         applyDelta(res.delta);
         renderHeader();
         renderCafe(true);
+        showCafePurchase('auto', cafeState().automation, id);
         syncCafePassiveMode();
-        toast(res.automation.replacedName
-          ? res.automation.emoji + ' 自動営業を「' + res.automation.name + '」へ更新しました'
-          : res.automation.emoji + ' 「' + res.automation.name + '」が自動営業を始めました');
+        toast(res.automation.emoji + ' 「' + res.automation.name + '」が自動営業を始めました');
       })
       .catch(toastError);
   }
@@ -4524,6 +4539,7 @@
         applyDelta(res.delta);
         renderHeader();
         renderCafe(true);
+        showCafePurchase('item', cafeState().items, id);
         toast(res.item.emoji + ' 「' + res.item.name + '」を獲得しました');
       })
       .catch(toastError);

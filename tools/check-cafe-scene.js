@@ -65,6 +65,7 @@ Object.keys(scene.tracks).forEach(function (track) {
     if (entry[2]) { ok(track + 'の' + entry[1] + 'が片付ける' + entry[2] + 'は、前に並べた物', !!names[entry[2]] || entry[2] === 'mat'); }
   });
 });
+Object.keys(scene.itemProps).forEach(function (id) { names[scene.itemProps[id]] = true; });
 LIGHTS.forEach(function (light) {
   var sheet = size('props-' + light);
   ok(light + 'の小物が全部あり、シートと舞台の中に収まる', Object.keys(names).every(function (name) {
@@ -98,6 +99,43 @@ Object.keys(scene.tracks).forEach(function (track) {
 });
 var full = shown({ sales: 16, cups: 16, chapter: 16, tips: 16, review: 16, auto: 16 }, 8).split(',');
 ok('最後まで買うと' + full.length + '点が並ぶ（20点以上）', full.length >= 20 && full.length === new Set(full).size);
+
+// ---- 買った物そのものが店に出ること（ランク1〜5の設備・自動営業と、序盤のスペシャルアイテム）
+var catalog = fs.readFileSync(path.join(root, 'src/main/java/jq/progress/CafeCatalog.java'), 'utf8');
+function listed(pattern) {
+  var found = [];
+  var match;
+  while ((match = pattern.exec(catalog))) { found.push(match); }
+  return found;
+}
+var gear = listed(/new CafeUpgrade\("\w+", "([^"]+)", "[^"]+",\s*"[^"]*", [\d_]+L, (\d+), "(\w+)"/g)
+  .map(function (m) { return { name: m[1], tier: Number(m[2]), track: m[3] }; })
+  .concat(listed(/new CafeAutomation\("\w+", "([^"]+)", "[^"]+",\s*"[^"]*", [\d_]+L, (\d+),/g)
+    .map(function (m) { return { name: m[1], tier: Number(m[2]), track: 'auto' }; }))
+  .filter(function (each) { return each.tier <= 5; });
+ok('ランク1〜5の設備と自動営業を30種とも読めた（この検査の前提）', gear.length === 30);
+var used = {};
+gear.forEach(function (each) {
+  var prop = scene.propOf(each.track, { tier: each.tier });
+  var tiers = {};
+  tiers[each.track] = each.tier;
+  ok('「' + each.name + '」を買うと、その物が店先に出て、買い物の画面にも同じ絵が出る（' + prop + '）',
+    !!prop && !used[prop] && shown(tiers).split(',').indexOf(prop) >= 0 && /^<i class="cafe-icon"/.test(scene.icon(prop)));
+  used[prop] = true;
+});
+var itemIds = listed(/new CafeItem\("(\w+)", "([^"]+)"/g).map(function (m) { return m[1]; });
+itemIds.slice(0, 10).forEach(function (id) {
+  var prop = scene.propOf('item', { id: id });
+  ok('アイテム ' + id + ' を手に入れると店の前に飾られる（' + prop + '）',
+    !!prop && !used[prop] && scene.icon(prop) !== ''
+    && scene.propsFor({ level: 4, tiers: {}, items: [id] }).join() === prop);
+  used[prop] = true;
+});
+ok('飾る品の対応表に、実在しないアイテムのidが無い',
+  Object.keys(scene.itemProps).every(function (id) { return itemIds.indexOf(id) >= 0; }));
+ok('品物の絵のシートが、並びの数と合う', is('icons', 160 * 8, 160 * Math.ceil(index.icons.length / 8)));
+ok('絵の無い品は空で返し、画面が絵文字へ戻せる',
+  scene.icon(scene.propOf('sales', { tier: 6 })) === '' && scene.icon(scene.propOf('item', { id: 'java_relic' })) === '');
 
 // ---- 光と店舗網
 ok('ランクが上がるほど 昼 → 夕 → 夜 → 宇宙 と進む', (function () {

@@ -31,6 +31,7 @@ $P render.py network 0 11 --samples 48    # 店舗網（0〜11 = 1, 2, 4, … 20
 $P render.py props day --samples 40       # 小物（day / dusk / night / space）
 $P render.py actors day --samples 24      # 人と車（同上）
 $P render.py coin --samples 48
+$P render.py icons --samples 64           # 買い物の画面に出す品の絵（props と同じ形を1つずつ）
 $P render.py index                        # 最後に必ず。小物の位置と絵の版を web/cafe/art.js へ書く
 ```
 
@@ -49,6 +50,7 @@ $P render.py index                        # 最後に必ず。小物の位置と
 | `building.py` | 角を落とした建物の壁と階、看板、屋上の部品 |
 | `shops.py` | ランク1〜16の店 |
 | `props.py` | 設備を買うと店先に増える小物 |
+| `specials.py` | スペシャルアイテムを手に入れると店の前に飾られる品 |
 | `network.py` | 店舗網の星 |
 | `render.py` | 書き出しの入口 |
 | `fonts/` | 看板の書体 Pacifico（SIL Open Font License、`OFL.txt`） |
@@ -61,4 +63,8 @@ $P render.py index                        # 最後に必ず。小物の位置と
   入口は全ランクで同じ位置（`shops.DOOR`）です。
 - ランクと光の対応は `render.LIGHT` と `cafe-scene.js` の `lightOf()` の2か所にあります。
 - 小物を足すときは `props.SETS` に加え、`cafe-scene.js` の `TRACKS` で
-  「どの系統の何ランクで出すか」を決めます。
+  「どの系統の何ランクで出すか」を決めます。スペシャルアイテムの品は `specials.py` と `ITEM_PROPS` です。
+- 買い物の画面にも出すなら `render.ICONS` へ名前を足します（無い品は絵文字のまま出ます）。
+- 置き場所は `props.py` の先頭にまとめてあります。背の高い物は、左上の奥にある物を隠すので注意します
+  （高さ1の物が、奥へおよそ1.2ずれた所を隠します）。
+- 水平な面に使う金は `props.gold()` です。鏡のような金（`metal=1`）は、上から見ると黒く沈みます。
