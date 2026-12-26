@@ -133,7 +133,7 @@
       ],
       "quiz": [
         {
-          "question": "金額0.1を作る推奨方法は？",
+          "question": "金額の `0.1` を `BigDecimal` で正確に作るには、どう書くでしょう。",
           "choices": [
             "new BigDecimal(0.1)",
             "(BigDecimal)0.1",
@@ -142,6 +142,17 @@
           ],
           "answer": 3,
           "explanation": "`new BigDecimal(0.1)` は `double` を受け取るので、二進では正確に表せない `0.1` の誤差をそのまま取り込み、`0.1000000000000000055511...` になります。`(BigDecimal)0.1` はキャストできません。`float` を使うのは誤差を招く選択です。文字列から作れば、書いた10進の値をそのまま表せます。"
+        },
+        {
+          "question": "`BigDecimal` の `1.0` と `1.00` を、数値として同じと判定したいとき、使うのはどれでしょう。",
+          "choices": [
+            "hashCode",
+            "compareTo",
+            "==",
+            "equalsだけ"
+          ],
+          "answer": 1,
+          "explanation": "`hashCode` は等価判定そのものではなく、`==` は同じインスタンスかを見るだけです。`equals` は scale まで一致を求めるので、`1.0` と `1.00` が別物になります。数値として同じかを見たいなら、`compareTo` が0かどうかで判定します。"
         }
       ]
     },
@@ -195,8 +206,8 @@
         }
       ],
       "hints": [
-        "try内で `Math.addExact(a,b)`。",
-        "`ArithmeticException` をcatchします。"
+        "`Math.addExact(a, b)` は、`int` に入りきらないと例外を投げます。これを `try { … }` の中に書きます。",
+        "あふれたときは `catch (ArithmeticException e) { … }` へ来ます。そこで `overflow` を出力します。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long a = sc.nextLong(), b = sc.nextLong();\n        try {\n            System.out.println(Math.addExact(a, b));\n        } catch (ArithmeticException e) {\n            System.out.println(\"overflow\");\n        }\n    }\n}\n",
       "extraTasks": [
@@ -253,7 +264,7 @@
       ],
       "quiz": [
         {
-          "question": "int演算のオーバーフローについて正しいものは？",
+          "question": "`int` の計算結果が上限を超えました。何が起きるでしょう。",
           "choices": [
             "通常は値が回り込み、例外にならない",
             "桁があふれると、自動的に `BigInteger` へ切り替わる",

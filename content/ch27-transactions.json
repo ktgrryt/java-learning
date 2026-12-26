@@ -169,8 +169,8 @@
           ],
           "hiddenCases": [],
           "hints": [
-            "catch内で `balance=before`。",
-            "その後 `throw e`。実コンテナは外へ出たRuntimeExceptionを見てrollbackします。"
+            "`catch` の中で、先に `balance = before;` で残高を元に戻します。",
+            "そのあと `throw e;` で投げ直します。投げ直さないと、呼び出した側が失敗に気づけません。"
           ],
           "sourceChecks": [
             {
@@ -227,10 +227,10 @@
         {
           "question": "既存のトランザクションがない場所で`MANDATORY`の処理を呼ぶと、どうなるでしょう。",
           "choices": [
-            "新しいトランザクションを開始する",
-            "トランザクションなしで続ける",
+            "その場で、新しいトランザクションを始める",
+            "トランザクションの無いまま、処理を続ける",
             "既存のトランザクションが無いので例外になる",
-            "`SUPPORTS`へ自動変更される"
+            "`SUPPORTS` を指定したのと同じ動きになる"
           ],
           "answer": 2,
           "explanation": "`MANDATORY`は既存のトランザクションへの参加を要求し、存在しなければ例外にします。"
@@ -314,8 +314,8 @@
             }
           ],
           "hints": [
-            "成功条件は `count > 0 && stock >= count`。",
-            "成功時だけstockを減らします。"
+            "売れるのは `count > 0 && stock >= count` のときです。両方を満たす必要があります。",
+            "売れるときだけ `stock -= count;` をして、`ok rest=…` と出力します。だめなときは、`stock` を変えずに `ng rest=…` です。"
           ],
           "solution": "import java.util.*;\n\npublic class TxStock {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int stock = 5;\n        while (sc.hasNextInt()) {\n            int count = sc.nextInt();\n            if (count > 0 && stock >= count) {\n                stock -= count;\n                System.out.println(\"ok rest=\" + stock);\n            } else {\n                System.out.println(\"ng rest=\" + stock);\n            }\n        }\n    }\n}\n",
           "sourceChecks": [
@@ -430,7 +430,7 @@
           "explanation": "同じ間隔で無制限に送り直すと、弱っている相手をさらに叩きます。400は入力の誤りなので、何度送っても結果は変わりません。知らせずに裏で送り直し続けるのも、上限の無い再試行と同じです。再試行してよいのは、失敗が一時的で、冪等性キーなどで二重に登録されない作りになっているときです。"
         },
         {
-          "question": "冪等性キーの目的は？",
+          "question": "APIの要求に冪等性キーを付けるのは、何のためでしょう。",
           "choices": [
             "関連するEntityをすべてEAGERで取得する",
             "同じ要求の再送で二重処理しない",
@@ -539,8 +539,8 @@
             }
           ],
           "hints": [
-            "成功条件を満たしたときだけbalanceを減らします。",
-            "失敗時は現在のbalanceをそのまま表示します。"
+            "出金できるのは `amount > 0 && amount <= balance` のときです。",
+            "できるときだけ `balance -= amount;` をして `commit` と出力します。だめなときは、残高を変えずに `rollback` と出力します。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), balance = 1000;\n        for (int i = 0; i < n; i++) {\n            int amount = sc.nextInt();\n            if (amount > 0 && amount <= balance) {\n                balance -= amount;\n                System.out.println(\"commit balance=\" + balance);\n            } else {\n                System.out.println(\"rollback balance=\" + balance);\n            }\n        }\n    }\n}\n",
           "sourceChecks": [
@@ -588,8 +588,9 @@
             }
           ],
           "hints": [
-            "キーをMapで検索し、無いときだけsequenceを増やします。",
-            "再送時は新しいitemではなく保存済みOrderのitemを返します。"
+            "`Order order = done.get(key);` で、前に受けたキーかを調べます。`null` なら初めてです。",
+            "初めてなら `new Order(++sequence, item)` を作り、`done.put(key, order);` で覚えて `created` と出力します。",
+            "2回目は、いま届いた `item` ではなく、前の `order.item()` を使って `replay` と出力します。"
           ],
           "solution": "import java.util.*;\n\nrecord Order(int number, String item) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), sequence = 0;\n        Map<String, Order> done = new LinkedHashMap<>();\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            String item = sc.next();\n            Order order = done.get(key);\n            if (order == null) {\n                order = new Order(++sequence, item);\n                done.put(key, order);\n                System.out.println(\"created key=\" + key + \" order=\" + order.number() + \" item=\" + order.item());\n            } else {\n                System.out.println(\"replay key=\" + key + \" order=\" + order.number() + \" item=\" + order.item());\n            }\n        }\n    }\n}\n",
           "sourceChecks": [

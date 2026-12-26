@@ -629,9 +629,9 @@
         }
       ],
       "hints": [
-        "書き込みは `Files.write(path, words, StandardCharsets.UTF_8)` とします。",
-        "`try (Stream<String> lines = Files.lines(path, StandardCharsets.UTF_8))` の中で `filter` と `count` を使います。",
-        "Streamをtryの外へ持ち出すと、ファイルを閉じたあとに読もうとする危険があります。集計までtryの中で終えてください。"
+        "書き込みは `Files.write(path, words, StandardCharsets.UTF_8);` です。",
+        "`try (Stream<String> lines = Files.lines(path, StandardCharsets.UTF_8)) { … }` の中で、`lines.filter(line -> line.startsWith(prefix)).count()` を求めます。",
+        "`count()` まで、`try` の中で終わらせます。外へ持ち出すと、ファイルを閉じたあとに読もうとして例外になります。"
       ],
       "solution": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String prefix = sc.next();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n\n        Path path = Path.of(\"large.txt\");\n        Files.write(path, words, StandardCharsets.UTF_8);\n        try (Stream<String> lines = Files.lines(path, StandardCharsets.UTF_8)) {\n            long count = lines.filter(line -> line.startsWith(prefix)).count();\n            System.out.println(\"MATCH \" + count);\n        }\n    }\n}\n",
       "sourceChecks": [

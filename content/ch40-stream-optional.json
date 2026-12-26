@@ -101,8 +101,8 @@
             }
           ],
           "hints": [
-            "filterの条件は `w.length() >= min` です。",
-            "mapで `w.toLowerCase(Locale.ROOT)`、最後は `forEach(System.out::println)`。"
+            "`words.stream()` から始めて、`.filter(…)`、`.map(…)`、`.forEach(…)` の順につなぎます。",
+            "絞り込みは `w -> w.length() >= min`、小文字にするのは `w -> w.toLowerCase(Locale.ROOT)`、出力は `System.out::println` です。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), min = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n        words.stream()\n                .filter(w -> w.length() >= min)\n                .map(w -> w.toLowerCase(Locale.ROOT))\n                .forEach(System.out::println);\n    }\n}\n",
           "sourceChecks": [
@@ -126,7 +126,7 @@
       ],
       "quiz": [
         {
-          "question": "Streamについて正しい説明は？",
+          "question": "Streamの説明として正しいのはどれでしょう。",
           "choices": [
             "同じStreamを何度でも作り直して再実行できる",
             "要素を保持し、あとから何度でも取り出せる入れ物",
@@ -200,8 +200,9 @@
         }
       ],
       "hints": [
-        "正数だけのStreamを2回使うのではなく、正数のリストを一度作ると読みやすくなります。",
-        "合計は `mapToInt`、最大値は `max(...).map(String::valueOf).orElse(\"none\")`。"
+        "①は `xs.stream().filter(x -> x > 0).toList()` です。このリストを、②と③の両方で使います。",
+        "②は `positives.stream().mapToInt(Integer::intValue).sum()` です。",
+        "③は `positives.stream().max(Integer::compare)` で `Optional` を受け取り、`.map(String::valueOf).orElse(\"none\")` をつなげます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) xs.add(sc.nextInt());\n        List<Integer> positives = xs.stream()\n                .filter(x -> x > 0)\n                .toList();\n\n        int sum = positives.stream()\n                .mapToInt(Integer::intValue)\n                .sum();\n\n        String max = positives.stream()\n                .max(Integer::compare)\n                .map(String::valueOf)\n                .orElse(\"none\");\n\n        System.out.println(\"sum=\" + sum + \" max=\" + max);\n    }\n}\n",
       "extraTasks": [
@@ -259,7 +260,7 @@
       ],
       "quiz": [
         {
-          "question": "代替値の生成が重いとき、値が無い場合だけ生成するものは？",
+          "question": "代わりの値を作るのに時間がかかります。値が無いときだけ作るには、どれを使うでしょう。",
           "choices": [
             "orElse",
             "get",
@@ -357,8 +358,8 @@
             }
           ],
           "hints": [
-            "`partitioningBy(x -> x > 0)`。",
-            "true側とfalse側を `parts.get(true)` のように取得します。"
+            "`xs.stream().collect(Collectors.partitioningBy(x -> x > 0))` で、条件に合うものと合わないものに分かれます。",
+            "結果は `Map<Boolean, List<Integer>>` です。合うほうは `parts.get(true)`、合わないほうは `parts.get(false)` で取り出します。"
           ],
           "solution": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) xs.add(sc.nextInt());\n        Map<Boolean, List<Integer>> parts = xs.stream()\n                .collect(Collectors.partitioningBy(x -> x > 0));\n        System.out.println(\"positive=\" + parts.get(true) + \" other=\" + parts.get(false));\n    }\n}\n",
           "sourceChecks": [
@@ -372,15 +373,15 @@
       ],
       "quiz": [
         {
-          "question": "キーが重複する可能性のあるtoMapで必要なものは？",
+          "question": "`toMap` でMapを作るとき、キーが重なるかもしれません。何を渡しておくとよいでしょう。",
           "choices": [
-            "重複値をどう結合するかを表す関数",
-            "キーを文字列型にすること",
-            "元リストをclearする",
-            "Optionalをnullにする"
+            "重複した2つの値を、1つにまとめる関数",
+            "キーを、重複しない文字列へ変える関数",
+            "並び順を決めるための `Comparator`",
+            "重複を除くための `distinct()`"
           ],
           "answer": 0,
-          "explanation": "キーを文字列型にしても重複は防げません。元リストを `clear` するのは無関係で、`Optional` を `null` にするのは避けるべき行為です。2引数の `toMap` はキーが重複した時点で `IllegalStateException` を投げるので、「重複したらどう1つにするか」を表す第3引数のマージ関数を渡します。"
+          "explanation": "2引数の `toMap` は、同じキーが2回来た時点で `IllegalStateException` を投げます。そこで3つ目の引数に「重複したら2つの値をどう1つにするか」（足す・先を残すなど）を渡します。キーを文字列に変えても、元が同じなら重複したままです。並び順は重複と関係ありません。`distinct()` が除くのは要素まるごとの重複なので、キーだけ同じ要素は残ります。"
         }
       ],
       "sourceChecks": [
@@ -470,8 +471,8 @@
             }
           ],
           "hints": [
-            "`xs.stream().mapToLong(Integer::longValue)`。",
-            "その後 `.map(v -> v * v).sum()`。"
+            "`int` のまま2乗すると、大きな数であふれます。先に `.mapToLong(Integer::longValue)` で `long` に変えます。",
+            "そのあと `.map(v -> v * v).sum()` をつなげます。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) xs.add(sc.nextInt());\n        long sum = xs.stream()\n                .mapToLong(Integer::longValue)\n                .map(v -> v * v)\n                .sum();\n        System.out.println(sum);\n    }\n}\n",
           "sourceChecks": [
@@ -496,7 +497,7 @@
       ],
       "quiz": [
         {
-          "question": "parallelStreamをまず避けるべき処理は？",
+          "question": "`parallelStream` に向かない処理はどれでしょう。",
           "choices": [
             "測定して有効だと分かった処理",
             "十分に大きく独立したCPU計算",
@@ -556,8 +557,8 @@
         }
       ],
       "hints": [
-        "`distinct().sorted()` とつなぎます。",
-        "文字列へmapし、`Collectors.joining(\" \")`。"
+        "重複を除いて並べるのは `xs.stream().distinct().sorted()` です。",
+        "1行につなぐには、`.map(String::valueOf)` で文字列に変えてから `.collect(Collectors.joining(\" \"))` です。"
       ],
       "solution": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) xs.add(sc.nextInt());\n        String out = xs.stream()\n                .distinct()\n                .sorted()\n                .map(String::valueOf)\n                .collect(Collectors.joining(\" \"));\n        System.out.println(out);\n    }\n}\n",
       "extraTasks": [
@@ -644,8 +645,9 @@
             }
           ],
           "hints": [
-            "filter後、`Comparator.comparingInt(Result::score).reversed().thenComparing(Result::name)`。",
-            "結果をListにしてemptyならnone。"
+            "絞り込みは `.filter(r -> r.score() >= pass)`、並べ替えは `.sorted(…)`、最後は `.toList()` です。",
+            "並び順は `Comparator.comparingInt(Result::score).reversed().thenComparing(Result::name)` です。",
+            "`out.isEmpty()` なら `none` を出力し、そうでなければ1人ずつ `名前:点数` を出力します。"
           ],
           "solution": "import java.util.*;\n\nrecord Result(String name, int score) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), pass = sc.nextInt();\n        List<Result> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) xs.add(new Result(sc.next(), sc.nextInt()));\n        List<Result> out = xs.stream()\n                .filter(r -> r.score() >= pass)\n                .sorted(Comparator.comparingInt(Result::score).reversed()\n                        .thenComparing(Result::name))\n                .toList();\n        if (out.isEmpty()) {\n            System.out.println(\"none\");\n        } else {\n            out.forEach(r -> System.out.println(r.name() + \":\" + r.score()));\n        }\n    }\n}\n",
           "sourceChecks": [
@@ -669,18 +671,18 @@
       ],
       "quiz": [
         {
-          "question": "`toList()` が返すリストについて正しいものは？",
+          "question": "`toList()` が返すリストについて、正しいのはどれでしょう。",
           "choices": [
-            "null",
-            "元リストと同じ参照",
-            "必ずArrayList",
-            "変更不可"
+            "要素が0件のときは `null` になる",
+            "元のリストと同じもので、書き換えると元も変わる",
+            "`ArrayList` なので、あとから `add` できる",
+            "変更できないリストで、`add` すると例外になる"
           ],
           "answer": 3,
-          "explanation": "`null` は返らず、元リストと同じ参照にもなりません。`ArrayList` だと決まってもいません。`Stream.toList()` が返すのは**変更不可**のリストで、`add` や `set` を呼ぶと `UnsupportedOperationException` になります。変更したいなら `collect(Collectors.toCollection(ArrayList::new))` を使います（`Collectors.toList()` は、変更できるかどうかを保証していません）。"
+          "explanation": "0件でも `null` ではなく空のリストが返ります。元のリストとは別に作られるので、同じものではありません。`ArrayList` だという約束も無く、`add` や `set` を呼ぶと `UnsupportedOperationException` になります。あとで足したいなら `collect(Collectors.toCollection(ArrayList::new))` を使います。"
         },
         {
-          "question": "`findFirst()` の戻り値は？",
+          "question": "`findFirst()` は、何を返すでしょう。",
           "choices": [
             "boolean",
             "Optional",
@@ -691,7 +693,7 @@
           "explanation": "`boolean` ではなく、Streamを再利用したものでもありません。「要素そのものを返し、空なら `null`」は `Optional` が入る前の書き方で、`null` チェックの漏れを招きます。`findFirst()` は「無いかもしれない」を型で表す `Optional` を返します。"
         },
         {
-          "question": "中間操作に当たるものは？",
+          "question": "次のうち、中間操作はどれでしょう。",
           "choices": [
             "toList",
             "sum",
@@ -702,7 +704,7 @@
           "explanation": "`toList` / `sum` / `count` は、いずれも結果を確定させて処理を走らせる**終端操作**で、呼んだ時点でStreamは使い終わります。`filter` はStreamを返す中間操作なので、つないだだけでは何も起きず、終端操作が来て初めてまとめて流れます。"
         },
         {
-          "question": "外部の可変状態を更新しない主な利点は？",
+          "question": "Streamの処理の中で、外側の変数やリストを書き換えないようにすると、何がよいのでしょう。",
           "choices": [
             "処理の独立性が上がり並列時の競合を避けやすい",
             "例外そのものが存在しなくなる",

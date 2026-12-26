@@ -103,8 +103,8 @@
             }
           ],
           "hints": [
-            "`while (m.find())`。",
-            "括弧の中は `m.group(1)`。"
+            "`m.find()` は、次に合うところを探して、見つかれば `true` を返します。`while (m.find()) { … }` で全部を回れます。",
+            "中では `m.group(1)` を出力します。`1` は、1つ目の `( )` で囲んだ部分です。"
           ],
           "solution": "import java.util.*;\nimport java.util.regex.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String text = new Scanner(System.in).nextLine();\n        Matcher m = Pattern.compile(\"#([A-Za-z0-9_]+)\").matcher(text);\n        while (m.find()) {\n            System.out.println(m.group(1));\n        }\n    }\n}\n",
           "sourceChecks": [
@@ -123,7 +123,7 @@
       ],
       "quiz": [
         {
-          "question": "Matcher.find()とmatches()の違いは？",
+          "question": "`Matcher` の `find()` と `matches()` は、何が違うでしょう。",
           "choices": [
             "`find` は `Pattern` を作らずに呼び出せる",
             "`matches` だけが `group` で部分を取り出せる",
@@ -274,7 +274,7 @@
       ],
       "quiz": [
         {
-          "question": "機械的な識別子の小文字化に適するLocaleは？",
+          "question": "商品コードのような識別子を小文字にそろえます。`toLowerCase` に渡す `Locale` はどれがよいでしょう。",
           "choices": [
             "Locale.JAPAN",
             "null",
@@ -336,9 +336,9 @@
         }
       ],
       "hints": [
-        "`Pattern.compile(\"(\\\\d{4})-(\\\\d{2})-(\\\\d{2})\")` のように、取り出したい部分を `()` で囲みます。",
-        "全体一致は `matches()`。`find()` だと途中に混ざっていても真になります。",
-        "`m.group(1)` が最初の `()` の中身です。"
+        "形を表すのは `Pattern.compile(\"(\\\\d{4})-(\\\\d{2})-(\\\\d{2})\")` です。取り出したい部分を `( )` で囲みます。",
+        "全体が合うかは `m.matches()` で調べます。`find()` だと、途中に混ざっていても `true` になります。",
+        "年は `m.group(1)`、月は `m.group(2)`、日は `m.group(3)` です。"
       ],
       "solution": "import java.util.*;\nimport java.util.regex.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String text = new Scanner(System.in).nextLine().strip();\n        Matcher m = Pattern.compile(\"(\\\\d{4})-(\\\\d{2})-(\\\\d{2})\").matcher(text);\n        if (m.matches()) {\n            System.out.println(\"y=\" + m.group(1) + \" m=\" + m.group(2) + \" d=\" + m.group(3));\n        } else {\n            System.out.println(\"invalid\");\n        }\n    }\n}\n",
       "extraTasks": [
@@ -443,8 +443,8 @@
             }
           ],
           "hints": [
-            "ループで `total=total.add(new BigDecimal(sc.next()))`。",
-            "NumberFormatへsetMinimumFractionDigits(2)とsetMaximumFractionDigits(2)。丸め方は `setRoundingMode(RoundingMode.HALF_UP)` で指定します。"
+            "①は `total = total.add(new BigDecimal(sc.next()));` です。`total.add(…)` だけでは、`total` は変わりません。",
+            "②は `NumberFormat f = NumberFormat.getNumberInstance(Locale.US);` を作り、`f.setMinimumFractionDigits(2);` と `f.setMaximumFractionDigits(2);` で小数を2桁にそろえます。丸め方は `f.setRoundingMode(RoundingMode.HALF_UP);` です。"
           ],
           "solution": "import java.math.*;\nimport java.text.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        BigDecimal total = BigDecimal.ZERO;\n        for (int i = 0; i < n; i++) {\n            total = total.add(new BigDecimal(sc.next()));\n        }\n        NumberFormat f = NumberFormat.getNumberInstance(Locale.US);\n        f.setMinimumFractionDigits(2);\n        f.setMaximumFractionDigits(2);\n        f.setRoundingMode(RoundingMode.HALF_UP);\n        System.out.println(\"total=\" + f.format(total));\n    }\n}\n",
           "sourceChecks": [
@@ -468,29 +468,18 @@
       ],
       "quiz": [
         {
-          "question": "BigDecimalの数値的な等価比較に使うものは？",
+          "question": "次の2行は、どちらも `1234567.5` を表示するコードです。ドイツで動いているサーバーで、日本の利用者に `1,234,568` と見せるには、どうするでしょう。\n\n```java\nNumberFormat.getIntegerInstance().format(1234567.5);\nNumberFormat.getIntegerInstance(Locale.JAPAN).format(1234567.5);\n```",
           "choices": [
-            "hashCode",
-            "compareTo",
-            "==",
-            "equalsだけ"
+            "どちらでも同じ。数の区切り方は国で変わらない",
+            "1行目。サーバーの地域が自動で使われる",
+            "2行目。見せる相手の `Locale` を渡す",
+            "どちらも使えない。先に文字列へ変える"
           ],
-          "answer": 1,
-          "explanation": "`hashCode` は等価判定そのものではなく、`==` は同じインスタンスかを見るだけです。`equals` は scale まで一致を求めるので、`1.0` と `1.00` が別物になります。数値として同じかを見たいなら、`compareTo` が0かどうかで判定します。"
+          "answer": 2,
+          "explanation": "`Locale` を渡さないと、**動いている環境の**既定の地域が使われます。ドイツの設定なら `1.234.568` となり、日本の利用者には小数に見えてしまいます。区切り方は国で違うので、見せる相手の `Locale` を渡します。`NumberFormat` に渡すのは数値のままで、文字列に変える必要はありません。"
         },
         {
-          "question": "割り切れないBigDecimal除算で必要になり得る指定は？",
-          "choices": [
-            "scaleとRoundingMode",
-            "classpath",
-            "Localeだけ",
-            "スレッド名"
-          ],
-          "answer": 0,
-          "explanation": "`classpath` はクラスの探索先、`Locale` は表示の規則、スレッド名は識別のための名前で、どれも計算結果には関係しません。割り切れない除算は、桁数（scale）と丸め方（`RoundingMode`）を渡さないと `ArithmeticException` になります。既定の丸めは無いので、書く人が決めます。"
-        },
-        {
-          "question": "文字列全体の形式検証に向くMatcher操作は？",
+          "question": "入力された文字列の**全体**が、決めた形どおりかを調べます。`Matcher` のどの操作を使うでしょう。",
           "choices": [
             "groupだけ",
             "find",
@@ -501,7 +490,7 @@
           "explanation": "`group` は取り出した部分を得るもの、`reset` は位置を戻すもの、`find` は部分一致を探すものです。形式の検証は「入力全体が式どおりか」を見るので `matches` を使います。`find` で書くと、途中に余計な文字が混ざっていても通ってしまいます。"
         },
         {
-          "question": "ResourceBundleを使う主な目的は？",
+          "question": "`ResourceBundle` は、何のために使うでしょう。",
           "choices": [
             "日付の書式を、地域ごとに変換",
             "数値の桁区切りを、自動で付与",

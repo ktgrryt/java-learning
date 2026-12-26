@@ -606,8 +606,8 @@
         }
       ],
       "hints": [
-        "実装メソッドはpublicにします。",
-        "UpperはtoUpperCase、Bracketは文字列連結を使います。"
+        "どちらのクラスも同じ名前のメソッドを持ち、中身だけが違います。",
+        "大文字にするのは `return text.toUpperCase();`、囲むのは `return \"[\" + text + \"]\";` です。"
       ],
       "solution": "import java.util.*;\n\ninterface Formatter {\n    String format(String text);\n}\n\nclass UpperFormatter implements Formatter {\n    public String format(String text) {\n        return text.toUpperCase();\n    }\n}\n\nclass BracketFormatter implements Formatter {\n    public String format(String text) {\n        return \"[\" + text + \"]\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String mode = sc.next(), text = sc.next();\n        Formatter f = mode.equals(\"upper\") ? new UpperFormatter() : new BracketFormatter();\n        System.out.println(f.format(text));\n    }\n}\n",
       "extraTasks": [
@@ -635,8 +635,8 @@
             }
           ],
           "hints": [
-            "implementsの後ろへ2つのインターフェースをカンマ区切りで書きます。",
-            "両方のメソッドをpublicで実装します。"
+            "メソッドの名前は、`Named` と `Priced` で決まっています。書くのは、返す値だけです。",
+            "`name()` は `return name;`、`price()` は `return price;` です。かっこの付かないほうが、フィールドです。"
           ],
           "solution": "import java.util.*;\n\ninterface Named {\n    String name();\n}\n\ninterface Priced {\n    int price();\n}\n\nclass Product implements Named, Priced {\n    private String name;\n    private int price;\n\n    Product(String n, int p) {\n        name = n;\n        price = p;\n    }\n\n    public String name() {\n        return name;\n    }\n\n    public int price() {\n        return price;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product p = new Product(sc.next(), sc.nextInt());\n        System.out.println(p.name() + \":\" + p.price() + \"円\");\n    }\n}\n"
         },
@@ -669,8 +669,8 @@
             }
           ],
           "hints": [
-            "defaultメソッドには処理本体を書けます。",
-            "amountの条件を満たさない場合に `baseFee()` を呼びます。"
+            "`5000` 以上なら `0`、そうでなければ `baseFee()` の結果を返します。",
+            "`baseFee()` は、このインターフェースを実装するクラスが中身を書くメソッドです。`default` メソッドの中から呼べます。"
           ],
           "solution": "import java.util.*;\n\ninterface Shipping {\n    int baseFee();\n\n    default int fee(int amount) {\n        return amount >= 5000 ? 0 : baseFee();\n    }\n}\n\nclass StandardShipping implements Shipping {\n    public int baseFee() {\n        return 600;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Shipping s = new StandardShipping();\n        System.out.println(s.fee(new Scanner(System.in).nextInt()));\n    }\n}\n",
           "sourceChecks": [

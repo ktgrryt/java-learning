@@ -142,9 +142,9 @@
             }
           ],
           "hints": [
-            "itemを取り、`null || isBlank()` を確認します。",
-            "不正時は `sendError(SC_BAD_REQUEST, \"itemは必須です\")` のあと `return`。",
-            "正常時は `res.sendRedirect(\"/orders/complete?item=\" + item);`。"
+            "`String item = req.getParameter(\"item\");` で受け取り、`item == null || item.isBlank()` を調べます。",
+            "だめなときは `res.sendError(HttpServletResponse.SC_BAD_REQUEST, \"itemは必須です\");` のあと、`return;` で終えます。",
+            "正しいときは `res.sendRedirect(\"/orders/complete?item=\" + item);` です。"
           ],
           "solution": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/orders\")\npublic class OrderServlet extends HttpServlet {\n    protected void doPost(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String item = req.getParameter(\"item\");\n        if (item == null || item.isBlank()) {\n            res.sendError(HttpServletResponse.SC_BAD_REQUEST, \"itemは必須です\");\n            return;\n        }\n        res.sendRedirect(\"/orders/complete?item=\" + item);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(OrderServlet.class).serve();\n    }\n}\n",
           "sourceChecks": [
@@ -463,7 +463,7 @@
       ],
       "quiz": [
         {
-          "question": "forwardとredirectの説明として正しいものは？",
+          "question": "forwardとredirectの説明として、正しいのはどれでしょう。",
           "choices": [
             "forwardではブラウザが別リクエストを送る",
             "redirectではrequest属性がそのまま残る",
@@ -474,7 +474,7 @@
           "explanation": "forwardは同じリクエストをサーバ内で渡します。redirectは通常302とLocationを返し、ブラウザが新しいリクエストを送ります。"
         },
         {
-          "question": "ログイン確認だけをしたいとき `getSession(false)` を使う主な理由は？",
+          "question": "ログインしているか確かめるだけのとき、`getSession()` ではなく `getSession(false)` を使うのはなぜでしょう。",
           "choices": [
             "Cookieを無効化するため",
             "セッションを破棄するため",
@@ -485,7 +485,7 @@
           "explanation": "`getSession(false)` は `Cookie` を無効化しませんし、セッションを破棄する操作（`invalidate`）でもありません。既存セッションの期限を延ばすためのものでもありません。引数が `false` なら、無いときに `null` を返すだけで**新しく作りません**。そのためログインしていない利用者へ、無駄なセッションを配らずに済みます。"
         },
         {
-          "question": "Filterで認証失敗を返した直後に必要なことは？",
+          "question": "Filterで認証に失敗し、エラーを返しました。その直後に何をするでしょう。",
           "choices": [
             "chain.doFilterを呼んでから応答を書く",
             "request属性を全削除する",
@@ -496,7 +496,7 @@
           "explanation": "`chain.doFilter` を呼ぶと、その先の保護対象まで処理が進んでしまいます（順番を入れ替えても同じです）。`request` 属性の削除や、`Servlet` を自分で `new` することは、認証の結果とは関係ありません。エラーを送ったら `return` して、`chain` を呼ばずに止めます。"
         },
         {
-          "question": "Cookieへ保存すべきでないものは？",
+          "question": "Cookieに入れてはいけないのはどれでしょう。",
           "choices": [
             "平文のパスワード",
             "言語設定",
@@ -514,7 +514,7 @@
       "objectiveIds": [
         "ch23-o1"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**forward・リクエスト属性・session・Cookie・Filter**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| このリクエストの間だけ値を渡す | `req.setAttribute(\"displayName\", name);` |\n| 別のサーブレットへ任せる | `req.getRequestDispatcher(\"/profile-view\").forward(req, res);` |\n| セッションを取り出す（無ければ作る） | `HttpSession session = req.getSession();` |\n| 利用者ごとの値を読む | `(Integer) session.getAttribute(\"count\")` |\n| 利用者ごとの値を入れる | `session.setAttribute(\"count\", count);` |\n| 届いたCookieを調べる | `for (Cookie c : req.getCookies()) { … c.getName() … c.getValue() … }` |\n| Cookieを送る | `Cookie c = new Cookie(\"theme\", set); c.setPath(\"/\"); res.addCookie(c);` |\n\n### 間違えやすいところ\n\n- `getAttribute` は、入れたことが無ければ `null` です。初回は `null` になるので、足し算の前に調べます。\n- `getCookies()` は、1つも届いていないと空の配列ではなく **`null`** を返します。\n- 取り出した数を増やしただけでは、セッションの中は変わりません。`setAttribute` で入れ直します。\n- `sendError` や `forward` のあとは、`return` で終えます。",
       "samples": [
         {
           "caption": "復習用サンプル：前処理と後処理の順序",
@@ -544,8 +544,8 @@
         }
       ],
       "hints": [
-        "nameを検証してから `setAttribute` します。",
-        "同じリクエストをRequestDispatcherのforwardへ渡します。"
+        "`name` が無いか空なら、`res.sendError(400, \"nameは必須です\");` のあと `return;` します。",
+        "渡す値は `req.setAttribute(\"displayName\", name);` で入れ、`req.getRequestDispatcher(\"/profile-view\").forward(req, res);` で任せます。"
       ],
       "solution": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/profile\")\npublic class Main extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {\n        String name = req.getParameter(\"name\");\n        if (name == null || name.isBlank()) {\n            res.sendError(400, \"nameは必須です\");\n            return;\n        }\n        req.setAttribute(\"displayName\", name);\n        req.getRequestDispatcher(\"/profile-view\").forward(req, res);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).register(ProfileView.class).serve();\n    }\n}\n\n@WebServlet(\"/profile-view\")\nclass ProfileView extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        res.getWriter().println(\"利用者: \" + req.getAttribute(\"displayName\"));\n    }\n}\n",
       "extraTasks": [

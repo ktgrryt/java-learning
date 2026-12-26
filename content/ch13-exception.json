@@ -796,8 +796,8 @@
         }
       ],
       "hints": [
-        "`Integer.parseInt` をtry内で呼びます。",
-        "失敗時はNumberFormatExceptionをcatchします。"
+        "数に変えられないかもしれない行を、`try { … }` の中に入れます。`System.out.println(Integer.parseInt(text) * 2);` です。",
+        "うしろに `catch (NumberFormatException e) { … }` を続けて、その中で `invalid` を表示します。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String text = sc.hasNextLine() ? sc.nextLine() : \"\";\n        try {\n            System.out.println(Integer.parseInt(text) * 2);\n        } catch (NumberFormatException e) {\n            System.out.println(\"invalid\");\n        }\n    }\n}\n",
       "extraTasks": [
@@ -835,8 +835,8 @@
             }
           ],
           "hints": [
-            "独自の検査例外はExceptionを継承します。",
-            "範囲外なら `throw new InvalidAgeException(...)` します。"
+            "範囲の外かどうかは、`age < 0 || age > 150` で調べます。",
+            "例外は `throw new InvalidAgeException(\"age out of range\");` で投げます。かっこの中が、`e.getMessage()` で取り出せる文です。"
           ],
           "solution": "import java.util.*;\n\nclass InvalidAgeException extends Exception {\n    InvalidAgeException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n    static void validate(int age) throws InvalidAgeException {\n        if (age < 0 || age > 150) {\n            throw new InvalidAgeException(\"age out of range\");\n        }\n    }\n\n    public static void main(String[] args) {\n        int age = new Scanner(System.in).nextInt();\n        try {\n            validate(age);\n            System.out.println(\"ok\");\n        } catch (InvalidAgeException e) {\n            System.out.println(e.getMessage());\n        }\n    }\n}\n"
         },
@@ -867,8 +867,8 @@
             }
           ],
           "hints": [
-            "tryの丸かっこ内でResourceを生成します。",
-            "例外が起きてもtryを出る前にcloseが呼ばれ、その後catchへ進みます。"
+            "例外を投げるのは `throw new RuntimeException();` です。そのうしろの行は動きません。",
+            "`close` は自分で呼びません。`try ( … )` のかっこに書いたものは、例外が起きても自動で閉じられます。"
           ],
           "solution": "import java.util.*;\n\nclass Resource implements AutoCloseable {\n    void use(boolean fail) {\n        if (fail) {\n            throw new RuntimeException();\n        }\n        System.out.println(\"using\");\n    }\n\n    public void close() {\n        System.out.println(\"closed\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        boolean fail = !new Scanner(System.in).next().equals(\"use\");\n        try (Resource r = new Resource()) {\n            r.use(fail);\n        } catch (RuntimeException e) {\n            System.out.println(\"error\");\n        }\n    }\n}\n",
           "sourceChecks": [

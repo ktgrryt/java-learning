@@ -448,9 +448,9 @@
             }
           ],
           "hints": [
-            "`try { current = repository.findStock(name); } catch (DataAccessException e) { ... }` の形にします。`current` はtryの外で宣言します。",
-            "catch内で`throw new InventoryUnavailableException(\"在庫を確認できませんでした\", e);`とし、causeを保持します。",
-            "Controllerのシステム例外用catchでは、`システムエラー: 処理を完了できませんでした`だけを返します。内部のクラス名やメッセージは利用者へ連結しません。"
+            "`try { current = repository.findStock(name); } catch (DataAccessException e) { ... }` の形にします。`current` は、`try` の前で宣言します。",
+            "`catch` の中で `throw new InventoryUnavailableException(\"在庫を確認できませんでした\", e);` とします。最後の `e` を渡すと、もとの原因が残ります。",
+            "Controllerの `catch` では、`システムエラー: 処理を完了できませんでした` だけを返します。クラス名や例外のメッセージは、利用者に見せません。"
           ],
           "solution": "import java.util.LinkedHashMap;\nimport java.util.Map;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String[] input = sc.nextLine().trim().split(\"\\\\s+\");\n        String name = input[0];\n        int count = Integer.parseInt(input[1]);\n        ShipService service = new ShipService(new StockRepository());\n        System.out.println(new ShipController(service).ship(name, count));\n    }\n}\n\nclass BusinessException extends Exception {\n    BusinessException(String message) { super(message); }\n}\nclass OutOfStockException extends BusinessException {\n    OutOfStockException(String message) { super(message); }\n}\nclass ItemNotFoundException extends BusinessException {\n    ItemNotFoundException(String message) { super(message); }\n}\nclass InventoryUnavailableException extends RuntimeException {\n    InventoryUnavailableException(String message, Throwable cause) { super(message, cause); }\n}\nclass DataAccessException extends Exception {\n    DataAccessException(String message) { super(message); }\n}\n\nclass StockRepository {\n    private final Map<String, Integer> stock = new LinkedHashMap<>();\n    StockRepository() {\n        stock.put(\"apple\", 5);\n        stock.put(\"banana\", 0);\n        stock.put(\"melon\", 12);\n    }\n    Integer findStock(String name) throws DataAccessException {\n        if (name.equals(\"ERROR\")) throw new DataAccessException(\"connection refused\");\n        return stock.get(name);\n    }\n}\n\nclass ShipService {\n    private final StockRepository repository;\n    ShipService(StockRepository repository) { this.repository = repository; }\n    int ship(String name, int count) throws BusinessException {\n        Integer current;\n        try {\n            current = repository.findStock(name);\n        } catch (DataAccessException e) {\n            throw new InventoryUnavailableException(\"在庫を確認できませんでした\", e);\n        }\n        if (current == null) throw new ItemNotFoundException(name + \" は取り扱いがありません\");\n        if (current < count) throw new OutOfStockException(\n                name + \" の在庫が足りません (在庫\" + current + \"個, 要求\" + count + \"個)\");\n        return current - count;\n    }\n}\n\nclass ShipController {\n    private final ShipService service;\n    ShipController(ShipService service) { this.service = service; }\n    String ship(String name, int count) {\n        try {\n            int rest = service.ship(name, count);\n            return \"出荷しました: \" + name + \" x\" + count + \" (残り\" + rest + \"個)\";\n        } catch (InventoryUnavailableException e) {\n            return \"システムエラー: 処理を完了できませんでした\";\n        } catch (BusinessException e) {\n            return \"エラー: \" + e.getMessage();\n        }\n    }\n}\n",
           "sourceChecks": [
@@ -529,7 +529,7 @@
       "objectiveIds": [
         "ch21-o2"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**Controller・Service・Repository・DTO・例外変換**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する\n\nサンプルの `id -> ...` はRepositoryの小さなテスト用実装です。Serviceの中身を変えずに検索先を差し替え、表示は呼び出し側で行っています。演習では同じ境界を名前付きのControllerで表します。",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 下の層を受け取って使う | `UserService(UserRepository repository) { this.repository = repository; }` |\n| 下の層に頼む | `return repository.findName(id);` |\n| 表示用の文字列に変える | `name == null ? \"not found\" : \"user=\" + name` |\n| Entityの必要な値だけをDTOへ移す | `new UserDto(entity.id(), entity.name())` |\n| 失敗の種類を例外で伝える | `throw new UserNotFoundException();` |\n| 例外を応答に変える | `catch (UserNotFoundException e) { return \"404 Not Found\"; }` |\n\n### 間違えやすいところ\n\n- `200` や `404` を決めるのは **Controller** です。Serviceは例外を投げるところまでにします。\n- `Map` に無いキーで `get` すると `null` が返ります。例外にはならないので、自分で調べます。\n- 渡すのは必要な項目だけにします。`UserEntity` をそのまま返すと、パスワードのハッシュまで外に出ます。\n\nサンプルの `id -> …` は、Repositoryの代わりに渡す小さな実装です。Serviceを1行も変えずに、検索先を差し替えられます。",
       "samples": [
         {
           "caption": "同じServiceに別のRepositoryを渡す",
@@ -564,8 +564,9 @@
         }
       ],
       "hints": [
-        "RepositoryのMapから名前を取得し、Serviceはその戻り値を返します。",
-        "Controllerだけが名前の有無を表示文字列へ変換します。mainからControllerを呼んでください。"
+        "Repositoryは `return users.get(id);` です。登録が無ければ、`null` が返ります。",
+        "Serviceは `return repository.findName(id);` と、下の層へ頼むだけです。",
+        "Controllerは `service.findName(id)` の結果を受け取り、`null` なら `\"not found\"`、そうでなければ `\"user=\" + name` を返します。"
       ],
       "solution": "import java.util.*;\n\ninterface UserRepository {\n    String findName(int id);\n}\n\nclass MemoryUserRepository implements UserRepository {\n    private final Map<Integer, String> users = Map.of(1, \"山田\", 2, \"佐藤\");\n\n    public String findName(int id) {\n        return users.get(id);\n    }\n}\n\nclass UserService {\n    private final UserRepository repository;\n\n    UserService(UserRepository repository) {\n        this.repository = repository;\n    }\n\n    String findName(int id) {\n        return repository.findName(id);\n    }\n}\n\nclass UserController {\n    private final UserService service;\n    UserController(UserService service) { this.service = service; }\n    String show(int id) {\n        String name = service.findName(id);\n        return name == null ? \"not found\" : \"user=\" + name;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        int id = new Scanner(System.in).nextInt();\n        System.out.println(new UserController(new UserService(new MemoryUserRepository())).show(id));\n    }\n}\n",
       "extraTasks": [
@@ -596,8 +597,8 @@
             }
           ],
           "hints": [
-            "DTOのコンストラクタへidとnameだけを渡します。",
-            "passwordHashをDTOへ含めないことが目的です。"
+            "`UserDto` のコンストラクタに、必要な2つだけを渡します。recordの値は `entity.id()` のように取り出します。",
+            "`return new UserDto(entity.id(), entity.name());` です。`passwordHash()` は使いません。"
           ],
           "solution": "import java.util.*;\n\nrecord UserEntity(int id, String name, String passwordHash) { }\n\nrecord UserDto(int id, String name) { }\n\nclass UserService {\n    UserDto toDto(UserEntity entity) {\n        return new UserDto(entity.id(), entity.name());\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        UserEntity e = new UserEntity(sc.nextInt(), sc.next(), sc.next());\n        System.out.println(new UserService().toDto(e));\n    }\n}\n",
           "sourceChecks": [
@@ -650,8 +651,8 @@
             }
           ],
           "hints": [
-            "Serviceは入力不正と未登録を別の例外で表します。",
-            "Controllerでは具体的な例外から順にcatchし、外向け結果へ変換します。"
+            "Serviceは、`id <= 0` なら `throw new IllegalArgumentException();`、`users.get(id)` が `null` なら `throw new UserNotFoundException();` です。",
+            "Controllerは、`return \"200 \" + service.find(id);` を `try` の中に書き、例外の種類ごとに `catch` を並べて文字列を返します。"
           ],
           "solution": "import java.util.*;\n\nclass UserNotFoundException extends RuntimeException { }\n\nclass UserService {\n    private final Map<Integer, String> users = Map.of(1, \"山田\", 2, \"佐藤\");\n\n    String find(int id) {\n        if (id <= 0) {\n            throw new IllegalArgumentException();\n        }\n        String name = users.get(id);\n        if (name == null) {\n            throw new UserNotFoundException();\n        }\n        return name;\n    }\n}\n\nclass UserController {\n    private final UserService service = new UserService();\n\n    String get(int id) {\n        try {\n            return \"200 \" + service.find(id);\n        } catch (IllegalArgumentException e) {\n            return \"400 Bad Request\";\n        } catch (UserNotFoundException e) {\n            return \"404 Not Found\";\n        }\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(new UserController().get(new Scanner(System.in).nextInt()));\n    }\n}\n",
           "sourceChecks": [

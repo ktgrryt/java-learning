@@ -371,7 +371,7 @@
       ],
       "quiz": [
         {
-          "question": "ResultSetで最初の行を読む前に必要なのは？",
+          "question": "`ResultSet` の1行目を読む前に、何を呼ぶ必要があるでしょう。",
           "choices": [
             "next()",
             "rollback()",
@@ -382,7 +382,7 @@
           "explanation": "`rollback` と `commit` はトランザクションの操作、`setAutoCommit` はその設定で、どれもカーソルを動かしません。`ResultSet` のカーソルは最初の行の**手前**から始まるので、1行目を読むにも `next()` を1回呼ぶ必要があります。`next()` は行があれば `true` を返すので、`while (r.next())` の形で回します。"
         },
         {
-          "question": "PreparedStatementの `?` にできないものは？",
+          "question": "`PreparedStatement` の `?` では渡せないのはどれでしょう。",
           "choices": [
             "更新する名前",
             "検索ID",
@@ -393,7 +393,7 @@
           "explanation": "更新する名前・検索ID・最低金額は、どれも**値**なので `?` で渡せます。`?` は値のための場所取りで、列名やテーブル名のような識別子には使えません（SQLの構文そのものが決まらないため）。並び替えの列は、あらかじめ決めた許可リストから選んだ固定の文字列を組み立てます。"
         },
         {
-          "question": "送金処理のトランザクション境界として適切なのは？",
+          "question": "口座から口座へ送金します。1つのトランザクションに入れる範囲はどれがよいでしょう。",
           "choices": [
             "出金のUPDATEだけを1つの境界にする",
             "出金と入金をまとめた業務操作全体",
@@ -406,13 +406,13 @@
         {
           "question": "DataSourceから借りたConnectionをcloseする意味は通常どれ？",
           "choices": [
-            "未コミットの変更をコミットする",
-            "接続プールへ返却",
-            "テーブルを削除",
-            "自動的に全例外を無視"
+            "未コミットの変更を、確定する",
+            "接続プールへ、接続を返す",
+            "DBとの通信を、完全に切断する",
+            "使ったPreparedStatementを、次の人へ渡す"
           ],
           "answer": 1,
-          "explanation": "`close` のときに未コミットの変更がどうなるかは実装次第なので、`close` の前に `commit` か `rollback` を明示します。テーブルの削除や例外の無視とも関係ありません。プールから借りた接続の `close` は「物理的に切る」のではなく「プールへ返す」動作で、返し忘れると使える接続がなくなって処理全体が止まります。"
+          "explanation": "プールから借りた接続の `close` は、切断ではなく「プールへ返す」動作です。返し忘れると、使える接続が無くなって全体が止まります。未コミットの変更がどうなるかは実装によるので、`close` の前に `commit` か `rollback` をはっきり呼びます。`PreparedStatement` は、自分で使い終わったら閉じます。"
         }
       ],
       "sourceChecks": [
@@ -436,7 +436,7 @@
         "ch24-o2",
         "ch24-o3"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**Connection・PreparedStatement・ResultSet・更新件数・トランザクション**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| SQLを用意する（使い終わったら閉じる） | `try (PreparedStatement p = c.prepareStatement(sql)) { … }` |\n| `?` に値を入れる | `p.setInt(1, id);` |\n| 検索する | `try (ResultSet r = p.executeQuery()) { … }` |\n| 1行読む | `if (r.next()) { r.getString(\"name\"); r.getInt(\"balance\"); }` |\n| 更新して、変わった行の数を受け取る | `int updated = p.executeUpdate();` |\n| まとめて確定・取り消す | `c.setAutoCommit(false);` → `c.commit();` / `c.rollback();` |\n\n### 間違えやすいところ\n\n- `?` の番号は **1から** 数えます。SQLの中で左にあるものが1番です。\n- `ResultSet` は、最初は1行目の**手前**にいます。1件しか無くても `next()` を呼んでから読みます。\n- `executeUpdate` が `0` なら、条件に合う行が無かったということです。例外にはなりません。\n- 送金では、調べることを全部先に済ませてから、2つの更新を行います。最後に `commit` を忘れると残りません。",
       "samples": [
         {
           "caption": "復習用サンプル：rollbackで更新を戻す",
@@ -470,8 +470,8 @@
         }
       ],
       "hints": [
-        "1番目のプレースホルダへidを設定します。",
-        "ResultSetはnextしてから列を読みます。"
+        "1つ目の `?` に値を入れるのは `p.setInt(1, id);` です。番号は1から数えます。",
+        "`try (ResultSet r = p.executeQuery()) { … }` で検索し、`if (r.next())` が `true` なら `r.getString(\"name\")` と `r.getInt(\"balance\")` を読みます。`false` なら `not found` です。"
       ],
       "solution": "import java.sql.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        int id = new Scanner(System.in).nextInt();\n        try (Connection c = MiniJdbc.open(); PreparedStatement p = c.prepareStatement(\"SELECT id, name, balance FROM users WHERE id = ?\")) {\n            p.setInt(1, id);\n            try (ResultSet r = p.executeQuery()) {\n                if (r.next()) {\n                    System.out.println(r.getString(\"name\") + \" balance=\" + r.getInt(\"balance\"));\n                } else {\n                    System.out.println(\"not found\");\n                }\n            }\n        }\n    }\n}\n",
       "sourceChecks": [

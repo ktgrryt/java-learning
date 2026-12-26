@@ -149,7 +149,7 @@
       ],
       "quiz": [
         {
-          "question": "count++が競合する理由は？",
+          "question": "2つのスレッドが同時に `count++` をすると、数え漏れが起きます。なぜでしょう。",
           "choices": [
             "読取・加算・書込の複数操作だから",
             "`int` は不変なので値が壊れないから",
@@ -160,7 +160,7 @@
           "explanation": "`int` は不変ではありませんし、`count++` は1つの原子的な命令でもありません（そう見えるのが落とし穴です）。`join` とも無関係です。`count++` は「読む→足す→書く」の3段階なので、2つのスレッドが同じ古い値を読むと、片方の更新がそのまま消えます。"
         },
         {
-          "question": "Thread.joinの主な意味は？",
+          "question": "`thread.join()` を呼ぶと、どうなるでしょう。",
           "choices": [
             "対象スレッドの優先度を最大にする",
             "対象スレッドの終了を待つ",
@@ -171,7 +171,7 @@
           "explanation": "`join` は優先度を変えず、相手のロックを破棄したり、スレッドを複製したりもしません。対象スレッドの**終了を待つ**操作です。さらに `join` が成功したあとは、そのスレッドが書いた結果が見えることも保証されます（happens-before）。そのため時間を決めて待つ `sleep` とは別物です。"
         },
         {
-          "question": "sleepで他スレッドの完了を待つ設計の問題は？",
+          "question": "別のスレッドが終わるのを、`Thread.sleep(1000)` で待っています。何が問題でしょう。",
           "choices": [
             "完了を保証せず環境依存になる",
             "コンパイルできない",
@@ -182,15 +182,15 @@
           "explanation": "コンパイルはできますし、メモリは共有されます。`sleep` 中はCPUを使いません。問題は、決めた時間が経っても相手が終わっているとは限らないことです。速い機械では通り、遅い機械や負荷の高い日だけ失敗する——という再現しにくい不具合になります。完了は `join` や `CountDownLatch` で待ちます。"
         },
         {
-          "question": "単一カウンタの原子的加算に適したものは？",
+          "question": "複数のスレッドが、1つのカウンタを1ずつ増やします。数え漏れが起きないのはどれでしょう。",
           "choices": [
-            "ClassLoader",
-            "ArrayList",
-            "AtomicInteger",
-            "StringBuilder"
+            "`volatile int`",
+            "`ArrayList<Integer>`",
+            "`AtomicInteger`",
+            "`int` と `Thread.sleep`"
           ],
           "answer": 2,
-          "explanation": "`ClassLoader` はクラスの読み込み、`ArrayList` は並びの入れ物、`StringBuilder` は文字の組み立てで、どれも原子的な数値更新の道具ではありません（後の2つはそもそもスレッドセーフでもありません）。1つのカウンタなら `AtomicInteger` が、ロックを取らずに読み・足し・書きを一息で行います。"
+          "explanation": "`volatile` は、ほかのスレッドが書いた値を見えるようにするだけで、「読む→足す→書く」の途中に割り込まれるのは防げません。`ArrayList` はスレッドセーフではなく、`sleep` で時間をずらしても、重ならない保証はありません。`AtomicInteger` の `incrementAndGet()` なら、読み・足し・書きをひと続きで行います。"
         }
       ]
     },
@@ -361,7 +361,7 @@
       ],
       "quiz": [
         {
-          "question": "volatileが単独では保証しないものは？",
+          "question": "変数に `volatile` を付けただけでは、守れないのはどれでしょう。",
           "choices": [
             "count++全体の原子性",
             "単純な書込みの可視性",
@@ -372,18 +372,18 @@
           "explanation": "`volatile` は書き込みと読み取りの可視性を保証し、一定の順序も保ちます。保証しないのは、`count++` のように「読む→足す→書く」がひとまとまりで行われること（原子性）です。途中で割り込まれると更新が消えるので、`AtomicInteger` かロックを使います。"
         },
         {
-          "question": "ConcurrentHashMapで安全な件数加算に適したAPIは？",
+          "question": "`ConcurrentHashMap` で、商品ごとの件数を複数のスレッドから数えます。数え漏れが起きない書き方はどれでしょう。",
           "choices": [
-            "getして通常HashMapへput",
-            "merge",
-            "clone",
-            "iterator.removeだけ"
+            "`get` で読み、足してから `put` で戻す",
+            "`merge` で、足し方を渡す",
+            "`containsKey` で確かめてから `put` する",
+            "`size` を読んでから `put` する"
           ],
           "answer": 1,
-          "explanation": "`get` してから通常の `HashMap` へ `put` すると、その間に割り込まれて更新が消えますし、`HashMap` 自体が安全ではありません。`clone` は複製、`iterator.remove` は削除で、加算とは関係ありません。`merge` はキー単位で「無ければ入れる／あれば計算して置き換える」を一息で行います。"
+          "explanation": "`get` と `put`、`containsKey` と `put` のように2回に分けると、そのあいだに別のスレッドが割り込み、更新が消えます。1つ1つの呼び出しが安全でも、**2つ続けた操作**は安全になりません。`merge(key, 1, Integer::sum)` なら、「無ければ入れる、あれば足す」をキーごとにひと続きで行います。`size` は件数の加算と関係ありません。"
         },
         {
-          "question": "デッドロックを避ける基本策は？",
+          "question": "デッドロックを避けるには、どうするとよいでしょう。",
           "choices": [
             "共有変数を `volatile` で宣言する",
             "ロック中に長い通信をする",
@@ -394,7 +394,7 @@
           "explanation": "`volatile` は見える値を新しく保つだけで、待ち合わせの循環は防げません。ロック中に長い通信をすると保持時間が伸びて悪化します。取得順序を毎回変えるのは、循環待ちを作る条件そのものです。関わる全員が同じ順序でロックを取れば、互いに待ち合う輪ができません。"
         },
         {
-          "question": "同期範囲について望ましい設計は？",
+          "question": "`synchronized` で囲む範囲は、どう決めるとよいでしょう。",
           "choices": [
             "ロックなしで確認後に更新",
             "不変条件を守る最小限の範囲",
@@ -413,7 +413,7 @@
         "32-o2",
         "32-o4"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**原子性・可視性・`CountDownLatch` での待ち合わせ・`synchronized` で守る不変条件・ロック順序をそろえたデッドロック回避**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する\n\n3問とも、**結果が実行のたびに変わらない**ように作ってあります。並行処理の問題は「たまたま通る」ことがあるので、答え合わせができる形にしてから確かめるのが大事です。",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| スレッドを動かす | `new Thread(() -> { … }).start();` |\n| 割り込まれずに足す | `sum.addAndGet(value)`（`AtomicInteger`、`AtomicLong`） |\n| 決めた回数ぶん、終わりを待つ | `new CountDownLatch(n)` → `countDown()` → `await()` |\n| スレッドの終わりを待つ | `t.join()` |\n| 確認と更新を、ひと続きにする | `synchronized boolean buy(int amount) { … }` |\n| 2つの鍵を順に取る | `synchronized (first) { synchronized (second) { … } }` |\n\n### 間違えやすいところ\n\n- `countDown()` は `finally` に書きます。途中で例外が起きて呼ばれないと、`await()` が終わりません。\n- 「足りるか調べる」と「減らす」は、**同じ** `synchronized` の中に入れます。分けると、間に割り込まれます。\n- 鍵を取る順番は、IDで決めます。`from`、`to` の順に取ると、逆向きの送金どうしが待ち合って止まります。\n- `int` どうしの掛け算は、先に `(long)` へ変えないと、大きな値であふれます。\n\n3問とも、正しく書けば**何度動かしても同じ結果**になります。並行処理のまちがいは、たまたま通ることがあります。結果が一度でも変わったら、守れていない場所があります。",
       "samples": [
         {
           "caption": "復習用サンプル：足し合わせるだけなら atomic な操作1つで足りる",
@@ -459,7 +459,7 @@
       ],
       "hints": [
         "`new Thread(() -> { try { … } finally { latch.countDown(); } }).start();` の形です。`value` はループの中で作った変数なので、ラムダの中で使えます。",
-        "2乗は `(long)value*value` と書きます。`value*value` のままだと int で計算してから long へ入れるので溢れます。",
+        "2乗は `(long) value * value` と書きます。`(long)` が無いと、`int` で計算してから入れるので、大きな値であふれます。",
         "待つのは `latch.await();` です。"
       ],
       "solution": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        AtomicInteger sum = new AtomicInteger();\n        AtomicLong squareSum = new AtomicLong();\n        CountDownLatch latch = new CountDownLatch(n);\n        for (int i = 0; i < n; i++) {\n            int value = sc.nextInt();\n            new Thread(() -> {\n                try {\n                    sum.addAndGet(value);\n                    squareSum.addAndGet((long) value * value);\n                } finally {\n                    latch.countDown();\n                }\n            }).start();\n        }\n        latch.await();\n        System.out.println(\"sum=\" + sum.get() + \" squareSum=\" + squareSum.get());\n    }\n}\n",

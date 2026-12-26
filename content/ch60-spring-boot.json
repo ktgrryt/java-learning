@@ -280,7 +280,7 @@
           "explanation": "Controllerは既定で共有されるため、可変なリクエスト状態を持たせず、ローカル変数や引数で扱います。作り直されないからこそ値が残り、混ざります。"
         },
         {
-          "question": "Controllerの入力検証を確かめるとき、Service単体テストだけでは不足する理由は？",
+          "question": "Serviceの単体テストは通りました。それだけでは、Controllerの入力検証を確かめたことにならないのはなぜでしょう。",
           "choices": [
             "Serviceの内部例外を再現できないから",
             "HTTP経由の検証注釈の動作を通らないから",
@@ -591,9 +591,9 @@
         ]
       },
       "hints": [
-        "`pom.xml`には`spring-boot-starter-validation`、`spring-boot-starter-actuator`、test scopeの`spring-boot-starter-webmvc-test`が必要です。Spring Boot parentが各versionを管理するため個別versionは書きません。",
+        "`pom.xml` に足すのは `spring-boot-starter-validation`、`spring-boot-starter-actuator` と、テスト用の `spring-boot-starter-webmvc-test`（`<scope>test</scope>`）です。版は親の設定が決めるので、`<version>` は書きません。",
         "Controllerの`final GreetingService`はコンストラクタ引数で受け取ります。`@RequestParam`へ`@NotBlank`と`@Size(max = 20)`を付け、ServiceへHTTPの責務を持ち込まないでください。",
-        "`@WebMvcTest(GreetingController.class)`へServiceを`@Import`し、MockMvcでstatusとJSONを検証します。Serviceの文字列組み立ては普通のJUnitから直接newして確認できます。"
+        "`@WebMvcTest(GreetingController.class)` のクラスに、Serviceを `@Import` で足します。`MockMvc` で要求を送り、ステータスとJSONを確かめます。Serviceだけなら、普通のJUnitから `new` して確かめられます。"
       ],
       "rubric": [
         "implement",
@@ -672,8 +672,8 @@
             ]
           },
           "hints": [
-            "管理endpointの公開は`management.endpoints.web.exposure.include=health`とし、`*`を公開しないでください。",
-            "Kubernetes向けのprobe groupは`management.endpoint.health.probes.enabled=true`で有効にできます。ポート番号は採点側が起動引数で渡すため、設定ファイルへ固定しません。"
+            "外に公開するのは健康状態だけにします。`management.endpoints.web.exposure.include=health` です。`*` にすると、設定の中身まで見えてしまいます。",
+            "Kubernetes用の確認先は `management.endpoint.health.probes.enabled=true` で使えるようになります。ポート番号は採点側が渡すので、設定ファイルには書きません。"
           ],
           "rubric": [
             "implement"

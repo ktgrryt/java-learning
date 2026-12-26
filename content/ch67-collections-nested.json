@@ -54,8 +54,8 @@
         }
       ],
       "hints": [
-        "スタック上端には `addFirst`。",
-        "popは `pollFirst()` なら空でnullを返します。"
+        "`push` のときは、`stack.addFirst(sc.next());` で先頭に積みます。",
+        "`pop` のときは、`stack.pollFirst()` で先頭を取り出します。空なら例外ではなく `null` が返るので、そのときは `empty` を出力します。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Deque<String> stack = new ArrayDeque<>();\n        for (int i = 0; i < n; i++) {\n            String op = sc.next();\n            if (op.equals(\"push\")) {\n                stack.addFirst(sc.next());\n            } else {\n                String v = stack.pollFirst();\n                System.out.println(v == null ? \"empty\" : v);\n            }\n        }\n        System.out.println(\"rest=\" + stack);\n    }\n}\n",
       "extraTasks": [
@@ -113,15 +113,15 @@
       ],
       "quiz": [
         {
-          "question": "走査中に現在要素を安全に削除する方法は？",
+          "question": "リストを順に見ながら、条件に合う要素を消します。安全な方法はどれでしょう。",
           "choices": [
-            "Iterator.remove",
-            "配列へキャスト",
-            "削除したい要素を記録しておき、走査後に clear する",
-            "拡張forの中でlist.remove"
+            "`Iterator` の `remove()` を呼ぶ",
+            "添字のforで前から順に `remove(i)` を呼ぶ",
+            "消したい要素を `null` に置き換える",
+            "拡張forの中で `list.remove` を呼ぶ"
           ],
           "answer": 0,
-          "explanation": "配列へのキャストは削除と関係ありません。記録しておいて `clear` すると、残すはずの要素まで消えます。拡張forの中で `list.remove` を呼ぶと、走査の状態と実際の中身がずれて `ConcurrentModificationException` になります。`Iterator` 自身の `remove()` なら、走査状態と変更が食い違いません。"
+          "explanation": "`Iterator` 自身の `remove()` なら、走査の状態と中身が食い違いません。添字で前から消すと、後ろの要素が1つずつ前に詰まり、消した次の要素を読み飛ばします。`null` に置き換えても要素は残ります。拡張forの中で `list.remove` を呼ぶと、`ConcurrentModificationException` になることがあります。"
         }
       ]
     },
@@ -220,7 +220,7 @@
       ],
       "quiz": [
         {
-          "question": "static nested classについて正しいものは？",
+          "question": "`static` を付けたネストクラスについて、正しいのはどれでしょう。",
           "choices": [
             "外側インスタンスを常に暗黙保持する",
             "staticメンバーを持てない",
@@ -409,18 +409,18 @@
           "explanation": "`static` を付けない inner class は、外側のインスタンスへの参照を**常に持ちます**。そのため外側のフィールドへ触れる一方で、外側のインスタンスが無いと作れず、参照が残るぶん解放もされにくくなります。外側に触る必要がないなら `static` を付けます。同じファイルにあるか、外から使うか、フィールドを持つかは、この判断とは関係ありません。"
         },
         {
-          "question": "FIFOに最も直接対応するものは？",
+          "question": "受け付けた順に処理する待ち行列を表すのに、いちばん合う型はどれでしょう。",
           "choices": [
-            "Set",
-            "Class",
-            "Optional",
-            "Queue"
+            "`Set`",
+            "`Map`",
+            "`Iterator`",
+            "`Queue`"
           ],
           "answer": 3,
-          "explanation": "`Set` は重複を持たない集まりで、順番の契約はありません。`Class` は型の情報、`Optional` は値の有無を表します。先に入れたものが先に出る（FIFO）という順番の約束を表すのが `Queue` で、`ArrayDeque` などが実装します。"
+          "explanation": "先に入れたものが先に出る（FIFO）という順番を約束しているのは `Queue` で、`ArrayDeque` などが実装します。`Set` は重複を持たない集まり、`Map` はキーで引く表で、どちらも「入れた順に取り出す」操作がありません。`Iterator` は順に読むための道具で、入れ物ではありません。"
         },
         {
-          "question": "外側インスタンスを暗黙保持するものは？",
+          "question": "外側のインスタンスへの参照を、自動で持ってしまうのはどれでしょう。",
           "choices": [
             "top-level record",
             "inner class",

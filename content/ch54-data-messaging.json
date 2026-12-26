@@ -92,7 +92,7 @@
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxConnections = sc.nextInt();\n        int reserved = sc.nextInt();\n        int n = sc.nextInt();\n        int sum = 0;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int instances = sc.nextInt();\n            int poolSize = sc.nextInt();\n            int total = instances * poolSize;\n            sum += total;\n            System.out.println(name + \" total=\" + total);\n        }\n        int budget = maxConnections - reserved;\n        System.out.println(\"sum=\" + sum + \" budget=\" + budget);\n        if (sum > budget) {\n            System.out.println(\"verdict=OVERSUBSCRIBED over=\" + (sum - budget));\n        } else {\n            System.out.println(\"verdict=OK headroom=\" + (budget - sum));\n        }\n    }\n}\n",
       "quiz": [
         {
-          "question": "実DBを使う結合テストでスキーマを作る、望ましい方法は？",
+          "question": "実DBを使う結合テストでは、テスト用の表をどうやって作るのがよいでしょう。",
           "choices": [
             "制約を外した簡易スキーマを使う",
             "JPAのクラスだけを見て毎回推測する",
@@ -198,7 +198,7 @@
       "samples": [],
       "quiz": [
         {
-          "question": "ローリングデプロイ中に列をすぐ削除すると危険な理由は？",
+          "question": "アプリを1台ずつ新しい版へ入れ替えています。その途中で、使わなくなった列を消すと、なぜ危険なのでしょう。",
           "choices": [
             "インデックスの再構築に時間がかかるため",
             "同居している旧版がその列を参照する可能性があるため",
@@ -271,8 +271,8 @@
         ]
       },
       "hints": [
-        "旧applicationはstatus列をINSERTしません。NOT NULLだけを追加すると、そのINSERTが失敗します。",
-        "`DEFAULT 'ACTIVE'`を付ければ、列を知らない旧版と新しいスキーマを一時的に共存させられます。"
+        "古いアプリの `INSERT` には、`status` の列がありません。`NOT NULL` だけを付けると、その `INSERT` が失敗します。",
+        "`DEFAULT 'ACTIVE'` も付けると、書かれなかったときに `ACTIVE` が入ります。古いアプリも、新しい表のまま動き続けられます。"
       ],
       "rubric": [
         "implement",
@@ -409,7 +409,7 @@
       "solution": "import java.util.*;\n\npublic class Main {\n    static String keyOf(String tenant, String locale, String id) {\n        return tenant + \"/\" + locale + \"/\" + id;\n    }\n\n    static int ttlOf(String key, int base, int jitter) {\n        return base + Math.floorMod(key.hashCode(), jitter + 1);\n    }\n\n    static String verdict(int n, int jitter, int max) {\n        if (n == 0) {\n            return \"OK spread\";\n        }\n        if (jitter == 0) {\n            return \"RISK all-same\";\n        }\n        if (max >= 2 && max * 2 > n) {\n            return \"RISK concentrated\";\n        }\n        return \"OK spread\";\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int base = sc.nextInt();\n        int jitter = sc.nextInt();\n        int n = sc.nextInt();\n\n        Map<Integer, Integer> perTtl = new HashMap<>();   // TTL → その件数\n        int max = 0;\n        for (int i = 0; i < n; i++) {\n            String key = keyOf(sc.next(), sc.next(), sc.next());\n            int ttl = ttlOf(key, base, jitter);\n            System.out.println(key + \" \" + ttl);\n            max = Math.max(max, perTtl.merge(ttl, 1, Integer::sum));\n        }\n\n        System.out.println(\"maxSameExpiry=\" + max);\n        System.out.println(verdict(n, jitter, max));\n    }\n}\n",
       "quiz": [
         {
-          "question": "キャッシュのキーにテナントを含めることが重要な理由は？",
+          "question": "複数の会社（テナント）が使うアプリで、キャッシュのキーに会社の番号を入れるのはなぜでしょう。",
           "choices": [
             "TTLを長くしても、値が古くならないようにするため",
             "キーの衝突を、長さを増やして避けるため",
@@ -467,15 +467,15 @@
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<String> done = new HashSet<>();\n        for (int i = 0; i < n; i++) {\n            String id = sc.next();\n            if (done.add(id)) {\n                System.out.println(\"PROCESS \" + id);\n            } else {\n                System.out.println(\"SKIP \" + id);\n            }\n        }\n    }\n}\n",
       "quiz": [
         {
-          "question": "transactional outboxが解決する中心的な課題は？",
+          "question": "transactional outboxは、どんな問題を解決する仕組みでしょう。",
           "choices": [
-            "JVMがクラスを読み込む順序の違い",
-            "JSONの項目の並びと、字下げの揺れ",
-            "ジェネリクスの型消去による、型情報の欠落",
-            "DBの更新とメッセージ送信の間に生じる不整合"
+            "メッセージが、送った順に届かないこと",
+            "受け取る側が、同じメッセージを2回処理すること",
+            "メッセージの形式が、受け取る側と合わないこと",
+            "DBの更新と送信の、片方だけが成功すること"
           ],
           "answer": 3,
-          "explanation": "クラスの読み込み順、JSONの整形、型消去は、どれも配送の確実さとは関係ありません。困るのは、DBの更新とメッセージ送信を別々に行うと**片方だけ成功しうる**ことです。outboxは業務データと「送るべきイベント」を同じトランザクションで確定させ、送信は後から別のプロセスが行います。"
+          "explanation": "DBの更新とメッセージの送信を別々に行うと、**片方だけ成功する**ことがあります。outboxは、業務データと「送る予定のメッセージ」を同じトランザクションで保存し、送信はあとから別の処理が行います。順番や形式の問題は、別に設計します。送信のやり直しで2回届くことはむしろあるので、受け取る側の備えが要ります。"
         },
         {
           "question": "受信側が処理を終えた直後に、確認応答（ack）の送信が失敗しました。at-least-onceを前提にすると、必要な備えはどれでしょう。",
@@ -593,7 +593,7 @@
       "objectiveIds": [
         "ch54-o1"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**接続予算の配分・スキーマ移行の段階・少なくとも一回の配送・冪等な受信側**をまとめて使います。新しい書き方は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する\n\n`【組み合わせ】` では、列を足すSQLと、注文とイベントをまとめて保存するSQLを書きます。本物のPostgreSQLでの移行は、54-2の実DB演習で扱いました（素材は `labs/integration-data` にあります）。\n\n> 🧪 アプリで確かめること / labs で動かすこと … この問題で確かめるのは実DB・スキーマ移行・非同期連携の判断です。\n> 実DBは、54-2 の必須課題と 54-1 の追加課題を提出すると、この画面から実際のPostgreSQLで動きます。メッセージブローカーはこの教材では動かさず、outboxテーブルへ書くところまでを確かめます。",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 必ず入る列を、既存の表に足す | `ALTER TABLE orders ADD COLUMN channel VARCHAR(20) NOT NULL DEFAULT 'WEB';` |\n| 2つの保存を1つにまとめる | `BEGIN;` → `INSERT …;` → `INSERT …;` → `COMMIT;` |\n| 0で割らない | `if (totalInstances > 0) { per = budget / totalInstances; }` |\n| 処理済みか調べる | `done.contains(id)` |\n| 処理済みとして覚える | `done.add(id);` |\n| まだ試せるか調べる | `attempt >= maxAttempts` なら、もう試さない |\n\n### 間違えやすいところ\n\n- `NOT NULL` だけで `DEFAULT` が無いと、その列を知らない古いアプリの `INSERT` が失敗します。\n- 処理済みとして覚えるのは、**成功したとき**です。失敗で覚えると、次に届いたときに飛ばしてしまいます。\n- 「処理済みか」を、いちばん先に調べます。あとにすると、同じイベントを2回処理します。\n- 割り算の切り捨てで余った分は、配らずに残します。\n\nメッセージを運ぶ仕組み（ブローカー）は、この教材では動かしません。outboxの表へ書くところまでを確かめます。",
       "samples": [
         {
           "caption": "復習用サンプル：初めて見たIDかどうかは add の戻り値で分かる",

@@ -627,8 +627,8 @@
         }
       ],
       "hints": [
-        "各子クラスでareaをオーバーライドします。",
-        "mainではどちらもShape型で受け取れます。"
+        "`area()` の中身だけが、形ごとに違います。それぞれのフィールドを掛けて返します。",
+        "正方形は `return size * size;`、長方形は `return w * h;` です。"
       ],
       "solution": "import java.util.*;\n\nabstract class Shape {\n    abstract int area();\n}\n\nclass Square extends Shape {\n    int size;\n\n    Square(int size) {\n        this.size = size;\n    }\n\n    int area() {\n        return size * size;\n    }\n}\n\nclass Rectangle extends Shape {\n    int w, h;\n\n    Rectangle(int w, int h) {\n        this.w = w;\n        this.h = h;\n    }\n\n    int area() {\n        return w * h;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String type = sc.next();\n        Shape shape = type.equals(\"square\") ? new Square(sc.nextInt()) : new Rectangle(sc.nextInt(), sc.nextInt());\n        System.out.println(shape.area());\n    }\n}\n",
       "extraTasks": [
@@ -665,8 +665,8 @@
             }
           ],
           "hints": [
-            "配列の型はAnimalにします。",
-            "`a instanceof Dog` で実際の型を確認できます。"
+            "数える変数を2つ、`0` で用意して、`for (Animal a : animals)` で順に見ます。",
+            "実体が `Dog` かどうかは `a instanceof Dog` で分かります。`true` なら `dogs++;` です。`Cat` も同じように数えます。"
           ],
           "solution": "import java.util.*;\n\nclass Animal { }\n\nclass Dog extends Animal { }\n\nclass Cat extends Animal { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Animal[] animals = new Animal[n];\n        for (int i = 0; i < n; i++) animals[i] = sc.next().equals(\"dog\") ? new Dog() : new Cat();\n        int dogs = 0, cats = 0;\n        for (Animal a : animals) {\n            if (a instanceof Dog) {\n                dogs++;\n            } else if (a instanceof Cat) {\n                cats++;\n            }\n        }\n        System.out.println(\"dogs=\" + dogs + \" cats=\" + cats);\n    }\n}\n",
           "sourceChecks": [
@@ -706,8 +706,8 @@
             }
           ],
           "hints": [
-            "生成後はEmployee型のeとして扱います。",
-            "種類に関係なく `total += e.pay()` と呼べます。"
+            "給料の決め方は、クラスごとの `pay()` に書きます。時給の人は `return rate * hours;`、月給の人は `return salary;` です。",
+            "`e` がどちらの人でも、`total += e.pay();` の1行で済みます。実体に合った `pay()` が呼ばれます。"
           ],
           "solution": "import java.util.*;\n\nabstract class Employee {\n    abstract int pay();\n}\n\nclass Hourly extends Employee {\n    int rate, hours;\n\n    Hourly(int rate, int hours) {\n        this.rate = rate;\n        this.hours = hours;\n    }\n\n    int pay() {\n        return rate * hours;\n    }\n}\n\nclass Salaried extends Employee {\n    int salary;\n\n    Salaried(int salary) {\n        this.salary = salary;\n    }\n\n    int pay() {\n        return salary;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), total = 0;\n        for (int i = 0; i < n; i++) {\n            String type = sc.next();\n            Employee e = type.equals(\"hourly\") ? new Hourly(sc.nextInt(), sc.nextInt()) : new Salaried(sc.nextInt());\n            total += e.pay();\n        }\n        System.out.println(total);\n    }\n}\n",
           "sourceChecks": [

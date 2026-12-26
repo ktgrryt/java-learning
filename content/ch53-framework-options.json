@@ -81,7 +81,7 @@
       "samples": [],
       "quiz": [
         {
-          "question": "フレームワーク選定で最も再現性のある方法は？",
+          "question": "フレームワークを選ぶとき、あとから見直せる決め方はどれでしょう。",
           "choices": [
             "世の中の知名度だけを見て決める",
             "将来のバージョンアップの手順を考えずに、いま動くもので決める",
@@ -105,13 +105,13 @@
         {
           "question": "標準APIへの準拠が必要なシステムでframeworkを選びます。確認するものはどれでしょう。",
           "choices": [
-            "公式対応と、必要APIの実行結果",
-            "製品名の文字数",
-            "repositoryのstar数だけ",
-            "Hello Worldのsource行数だけ"
+            "公式の対応状況と、必要なAPIが動いた結果",
+            "利用者数のランキングと、記事の多さ",
+            "Hello Worldの、起動時間と行数",
+            "ほかのチームが選んだ製品の名前"
           ],
           "answer": 0,
-          "explanation": "必要な標準と版への対応を公式情報で確認し、重要な機能は小さく実行して検証します。"
+          "explanation": "必要な標準と版に対応しているかを公式の情報で確かめ、大事な機能は小さく動かして確かめます。利用者の多さやほかのチームの選択は参考になりますが、自分たちに必要なAPIが動くかは答えてくれません。Hello Worldでは、使いたい機能を通りません。"
         }
       ],
       "lessonType": "concept"
@@ -183,7 +183,7 @@
       "solution": "import java.util.*;\n\n/** 業務の判断の結果。HTTPもCLIも知らない。 */\nenum OrderResult { OK, EMPTY_ITEM, INVALID_COUNT, OUT_OF_STOCK }\n\n/** 業務ルールだけを持つ。戻り値が OrderResult なので、HTTPのことは書けない。 */\nclass OrderDomain {\n    private final Map<String, Integer> stock = new HashMap<>(Map.of(\"book\", 3, \"pen\", 1));\n\n    OrderResult check(String item, int count) {\n        if (item.isEmpty()) {\n            return OrderResult.EMPTY_ITEM;\n        }\n        if (count < 1 || count > 10) {\n            return OrderResult.INVALID_COUNT;\n        }\n        Integer current = stock.get(item);\n        if (current == null || current < count) {\n            return OrderResult.OUT_OF_STOCK;\n        }\n        return OrderResult.OK;\n    }\n}\n\n/** 業務の判断をHTTPの応答へ翻訳する。ここに業務ルールは書かない。 */\nclass HttpAdapter {\n    String render(OrderResult result) {\n        return switch (result) {\n            case OK -> \"200 OK\";\n            case EMPTY_ITEM -> \"400 INVALID_ITEM\";\n            case INVALID_COUNT -> \"400 INVALID_COUNT\";\n            case OUT_OF_STOCK -> \"409 OUT_OF_STOCK\";\n        };\n    }\n}\n\n/** 同じ判断を、画面向けの文へ翻訳する。 */\nclass CliAdapter {\n    String render(OrderResult result) {\n        return switch (result) {\n            case OK -> \"注文を受け付けました\";\n            case EMPTY_ITEM -> \"商品を指定してください\";\n            case INVALID_COUNT -> \"個数は1〜10で指定してください\";\n            case OUT_OF_STOCK -> \"在庫が足りません\";\n        };\n    }\n}\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String item = sc.next();\n        if (item.equals(\"_\")) {\n            item = \"\";\n        }\n        int count = sc.nextInt();\n        OrderResult result = new OrderDomain().check(item, count);\n        System.out.println(new HttpAdapter().render(result));\n        System.out.println(new CliAdapter().render(result));\n    }\n}\n",
       "quiz": [
         {
-          "question": "フレームワークからドメインを分離する効果は？",
+          "question": "業務ルールのクラスを、フレームワークから切り離しておくと、何がよいのでしょう。",
           "choices": [
             "業務ロジックを単体テストしやすく、影響範囲を限定できる",
             "DIコンテナを使わずに、依存を解決できるようになる",
@@ -224,7 +224,7 @@
       "samples": [],
       "quiz": [
         {
-          "question": "Spring Bootの自動構成（auto-configuration）を調べる観点は？",
+          "question": "Spring Bootの自動構成が、なぜ働いた（働かなかった）のかを調べます。何を見るとよいでしょう。",
           "choices": [
             "クラスパス・プロパティ・Beanなどの条件を見る",
             "依存へ入れた時点で有効になるものとして読む",
@@ -302,15 +302,15 @@
       "samples": [],
       "quiz": [
         {
-          "question": "Open Libertyで利用する機能を宣言する主な場所は？",
+          "question": "Open Libertyでは、使う機能をどこに書くでしょう。",
           "choices": [
-            "Gitのコミットメッセージの書式",
-            "ブラウザが持つCookieの内容",
-            "Javaの module-info の記述だけ",
-            "`server.xml` のfeature manager"
+            "`pom.xml` の `dependencies`",
+            "アプリの `web.xml`",
+            "`module-info.java` の `requires`",
+            "`server.xml` の `featureManager`"
           ],
           "answer": 3,
-          "explanation": "コミットメッセージやCookieは実行する機能とは関係ありません。module-infoはJavaのモジュール境界の宣言で、サーバーの機能を有効にはしません。Open Libertyは起動時に `server.xml` を読み、`<featureManager>` に並んだfeatureを有効にします。"
+          "explanation": "Open Libertyは起動するときに `server.xml` を読み、`<featureManager>` に並んだfeatureを有効にします。`pom.xml` の依存は、コンパイルするためのもの。`web.xml` はアプリごとの設定、`requires` はJavaのモジュールの宣言で、どれもサーバーの機能は有効になりません。"
         },
         {
           "question": "Open Libertyで、`jakartaee-11.0`のような一括指定ではなく、必要なfeatureを個別に宣言する主な狙いはどれでしょう。",
@@ -359,7 +359,7 @@
         {
           "question": "アプリケーションサーバーが受け持っている仕事はどれでしょう。",
           "choices": [
-            "ソースコードをclass fileへコンパイルして配る",
+            "ソースコードをクラスファイルへコンパイルして配る",
             "アノテーションの付いたクラスを見つけ、HTTPやDBとつなぐ",
             "アノテーションの綴りの誤りを、起動する前に直す",
             "業務ルールの正しさを、仕様書と1つずつ突き合わせて確かめる"
@@ -380,7 +380,7 @@
       "samples": [],
       "quiz": [
         {
-          "question": "ネイティブ実行ファイルを採用する前に確認することは？",
+          "question": "ネイティブ実行ファイルを採用する前に、何を確かめるとよいでしょう。",
           "choices": [
             "JVMモードより速いものとして、実測せずに見積もっておく",
             "extensionをBOMから外して、版を1つずつ個別に指定し直す",

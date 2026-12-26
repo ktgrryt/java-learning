@@ -125,7 +125,7 @@
       ],
       "quiz": [
         {
-          "question": "世界で一意の発生時点を保存する型として適するものは？",
+          "question": "「いつ起きたか」を、世界のどこで読んでも同じ瞬間になるように保存します。使う型はどれでしょう。",
           "choices": [
             "Instant",
             "LocalDateTimeだけ",
@@ -182,8 +182,8 @@
         }
       ],
       "hints": [
-        "InstantをatZoneし `yyyy-MM-dd HH:mm` でformat。",
-        "経過時間は `Duration.between(from,to).toHours()`。"
+        "地域の時計に直すのは `from.atZone(zone)` です。`.format(DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm\"))` で形を整えます。",
+        "経った時間は、もとの `Instant` どうしで `Duration.between(from, to).toHours()` と求めます。夏時間の切り替えがあっても正しくなります。"
       ],
       "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        ZoneId zone = ZoneId.of(sc.next());\n        Instant from = Instant.parse(sc.next());\n        Instant to = Instant.parse(sc.next());\n        DateTimeFormatter f = DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm\");\n        System.out.println(\"from=\" + from.atZone(zone).format(f));\n        System.out.println(\"to=\" + to.atZone(zone).format(f));\n        System.out.println(\"hours=\" + Duration.between(from, to).toHours());\n    }\n}\n",
       "extraTasks": [
@@ -216,8 +216,8 @@
             }
           ],
           "hints": [
-            "`local.atZone(zone)`。",
-            "調整後localは `z.toLocalDateTime()`。"
+            "`ZonedDateTime z = local.atZone(zone);` で、地域の決まりを当てはめます。存在しない時刻なら、ここで調整されます。",
+            "調整後の時刻は `z.toLocalDateTime()`、時差は `z.getOffset()`、瞬間は `z.toInstant()` です。"
           ],
           "solution": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDateTime local = LocalDateTime.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        ZonedDateTime z = local.atZone(zone);\n        System.out.println(\"local=\" + z.toLocalDateTime() + \" offset=\" + z.getOffset() + \" instant=\" + z.toInstant());\n    }\n}\n",
           "sourceChecks": [
@@ -245,7 +245,7 @@
       ],
       "quiz": [
         {
-          "question": "DSTを含む地域規則を持つものは？",
+          "question": "夏時間の切り替えまで含めて、地域の時差の決まりを持っているのはどれでしょう。",
           "choices": [
             "LocalTime",
             "ZoneOffsetだけ",
@@ -361,15 +361,15 @@
       ],
       "quiz": [
         {
-          "question": "テストで時刻を固定するClockは？",
+          "question": "テストのとき、「いまの時刻」を決めた値で止めておくには、どれを使うでしょう。",
           "choices": [
-            "Clock.systemDefaultZoneだけ",
-            "Clockをnull",
-            "System.gc",
-            "Clock.fixed"
+            "`Clock.systemUTC()`",
+            "`Clock.systemDefaultZone()`",
+            "`Clock.tick(clock, duration)`",
+            "`Clock.fixed(instant, zone)`"
           ],
           "answer": 3,
-          "explanation": "`Clock.systemDefaultZone` は本物の現在時刻を返すので固定できません。`Clock` に `null` を渡すのは実装の欠落で、`System.gc` は無関係です。`Clock.fixed(instant, zone)` は常に同じ時刻を返すので、「月末だけ落ちる」「日付が変わる瞬間に壊れる」といった境界を再現できます。"
+          "explanation": "`systemUTC` と `systemDefaultZone` は、どちらも本物の現在時刻を返します（違いは時差だけ）。`tick` は秒や分の単位に切り下げますが、時刻は進みます。`Clock.fixed` は呼ぶたびに同じ時刻を返すので、「月末だけ落ちる」「日付が変わる瞬間に壊れる」といった境界を何度でも試せます。"
         }
       ],
       "rubric": [
@@ -454,8 +454,8 @@
             }
           ],
           "hints": [
-            "`start.plus(Duration.ofMinutes(minutes))`。",
-            "atZoneしてformat。"
+            "`minutes` 分後は `start.plus(Duration.ofMinutes(minutes))` です。",
+            "地域の形で出すには `end.atZone(zone).format(DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm\"))` とします。"
           ],
           "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant start = Instant.parse(sc.next());\n        long minutes = sc.nextLong();\n        ZoneId zone = ZoneId.of(sc.next());\n        Instant end = start.plus(Duration.ofMinutes(minutes));\n        System.out.println(\"instant=\" + end);\n        System.out.println(\"local=\" + end.atZone(zone).format(DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm\")));\n    }\n}\n",
           "sourceChecks": [
@@ -509,8 +509,8 @@
             }
           ],
           "hints": [
-            "期限の次の日0時を `date.plusDays(1).atStartOfDay(zone).toInstant()` とします。",
-            "nowがそのInstantより前ならactive。"
+            "期限の日の終わりは、「次の日の0時より前」と考えます。`date.plusDays(1).atStartOfDay(zone).toInstant()` です。",
+            "`now.isBefore(endExclusive)` なら `active`、そうでなければ `expired` です。"
           ],
           "solution": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        LocalDate date = LocalDate.parse(sc.next());\n        Instant endExclusive = date.plusDays(1).atStartOfDay(zone).toInstant();\n        System.out.println(now.isBefore(endExclusive) ? \"active\" : \"expired\");\n    }\n}\n",
           "sourceChecks": [
@@ -534,7 +534,7 @@
       ],
       "quiz": [
         {
-          "question": "LocalDateTimeについて正しいものは？",
+          "question": "`LocalDateTime` について、正しいのはどれでしょう。",
           "choices": [
             "タイムゾーンを持たず、それだけでは一意の瞬間にならない",
             "時差を持たないので、内部では必ずUTCとして扱われる",
@@ -545,29 +545,29 @@
           "explanation": "内部でUTCとして扱われることはなく、夏時間の規則も持ちません。`Instant` の別名でもありません。`LocalDateTime` は「2025-06-01 09:00」というカレンダー上の**表記**でしかないので、どの地域の9時なのかが決まらず、それだけでは瞬間になりません。`atZone` で地域を与えて初めて確定します。"
         },
         {
-          "question": "実経過時間を表すものは？",
+          "question": "処理が始まってから終わるまでに、実際にかかった時間を表す型はどれでしょう。",
           "choices": [
-            "Month",
-            "Periodだけ",
-            "Duration",
-            "Locale"
+            "`LocalTime`",
+            "`Period`",
+            "`Duration`",
+            "`ZoneOffset`"
           ],
           "answer": 2,
-          "explanation": "`Month` は月そのもの、`Locale` は言語と地域の設定です。`Period` は「1か月」「2年」のようにカレンダー上の間隔なので、月の長さや夏時間によって実際の秒数が変わります。実際に流れた時間を表すのは、秒とナノ秒を持つ `Duration` です。"
+          "explanation": "`LocalTime` は「9時30分」のような時刻で、長さではありません。`Period` は「1か月」「2年」のような暦の間隔なので、月の日数によって実際の長さが変わります。`ZoneOffset` は `+09:00` のような時差です。実際に流れた時間を秒とナノ秒で表すのは `Duration` です。"
         },
         {
-          "question": "地域ごとの表示へ変換する境界で使うものは？",
+          "question": "保存してある `Instant` を、日本の利用者に見せる日時へ直します。渡すものはどれでしょう。",
           "choices": [
-            "ZoneId",
-            "BigInteger",
-            "Deque",
-            "Matcher"
+            "`ZoneId`",
+            "`Duration`",
+            "`Clock`",
+            "`LocalDate`"
           ],
           "answer": 0,
-          "explanation": "`BigInteger` は多桁の整数、`Deque` は両端から出し入れする入れ物、`Matcher` は正規表現の照合器で、いずれも時刻とは関係ありません。保存してある `Instant` を、利用者へ見せる地域の日時へ直す境界で `ZoneId` を適用します。変換はできるだけ表示の直前で行います。"
+          "explanation": "保存してある `Instant` を、利用者に見せる地域の日時へ直すときに `ZoneId`（`Asia/Tokyo` など）を渡します。`Duration` は時間の長さ、`Clock` は「いま」を取り出す部品、`LocalDate` は変換した結果を入れる型で、どの地域で表示するかは決められません。"
         },
         {
-          "question": "業務ロジックがInstant.now()を直接呼ばない利点は？",
+          "question": "処理の中で `Instant.now()` を直接呼ばず、`Clock` を受け取る形にすると、何がよいのでしょう。",
           "choices": [
             "現在時刻の取得が速くなり、呼び出しの回数を減らせる",
             "環境の時計がずれていても、正しい時刻へ補正される",

@@ -649,8 +649,8 @@
         }
       ],
       "hints": [
-        "balanceはクラス外から直接変更できないprivateにします。",
-        "条件を満たさないときは残高を変えずfalseを返します。"
+        "先に、断る場合を調べます。`amount` が `0` 以下か、`balance` より大きければ `return false;` です。",
+        "断らなかったときだけ `balance -= amount;` をして、`return true;` します。"
       ],
       "solution": "import java.util.*;\n\nclass Account {\n    private int balance;\n\n    Account(int balance) {\n        this.balance = balance;\n    }\n\n    boolean withdraw(int amount) {\n        if (amount <= 0 || amount > balance) {\n            return false;\n        }\n        balance -= amount;\n        return true;\n    }\n\n    int getBalance() {\n        return balance;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Account a = new Account(sc.nextInt());\n        boolean ok = a.withdraw(sc.nextInt());\n        System.out.println(\"success=\" + ok + \" balance=\" + a.getBalance());\n    }\n}\n",
       "extraTasks": [
@@ -683,8 +683,8 @@
             }
           ],
           "hints": [
-            "setterの中で値を検証します。",
-            "`Math.max(0, Math.min(100, value))` で範囲へ収められます。"
+            "`if` で書くなら、`value < 0` なら `0` に、`value > 100` なら `100` にしてから、`this.value = value;` です。",
+            "1行で書くなら `this.value = Math.max(0, Math.min(100, value));` です。"
           ],
           "solution": "import java.util.*;\n\nclass Score {\n    private int value;\n\n    void setValue(int value) {\n        this.value = Math.max(0, Math.min(100, value));\n    }\n\n    int getValue() {\n        return value;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Score s = new Score();\n        s.setValue(new Scanner(System.in).nextInt());\n        System.out.println(\"score=\" + s.getValue());\n    }\n}\n"
         },
@@ -717,8 +717,8 @@
             }
           ],
           "hints": [
-            "既存のamountは変更せず、合計を持つ `new Money(...)` を返します。",
-            "同じMoneyクラス内ならotherのprivateフィールドも読めます。"
+            "自分の `amount` は変えません。足した値を持つ新しい `Money` を作って返します。",
+            "`return new Money(amount + other.amount);` です。同じクラスの中なので、`other` の `private` なフィールドも読めます。"
           ],
           "solution": "import java.util.*;\n\nfinal class Money {\n    private final int amount;\n\n    Money(int amount) {\n        this.amount = amount;\n    }\n\n    Money add(Money other) {\n        return new Money(amount + other.amount);\n    }\n\n    int amount() {\n        return amount;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Money original = new Money(sc.nextInt());\n        Money added = original.add(new Money(sc.nextInt()));\n        System.out.println(\"original=\" + original.amount() + \" added=\" + added.amount());\n    }\n}\n",
           "sourceChecks": [

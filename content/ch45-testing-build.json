@@ -122,7 +122,7 @@
       "solution": "import java.util.*;\n\npublic class Main {\n    static int discounted(int price, int rate) {\n        if (price < 0 || rate < 0 || rate > 100) {\n            throw new IllegalArgumentException();\n        }\n        return price - price * rate / 100;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int price = sc.nextInt();\n        int rate = sc.nextInt();\n\n        try {\n            System.out.println(discounted(price, rate));\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
       "quiz": [
         {
-          "question": "単体テストを安定させやすい設計は？",
+          "question": "いつ実行しても同じ結果になる単体テストを書きたいとき、よい設計はどれでしょう。",
           "choices": [
             "全処理をmainへ書く",
             "現在時刻をメソッドの中で `LocalDate.now()` から取る",
@@ -199,15 +199,15 @@
       "solution": "import org.junit.jupiter.api.Test;\n\nimport java.util.Scanner;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\nimport static org.junit.jupiter.api.Assertions.assertThrows;\n\nclass PriceRulesTest {\n\n    @Test\n    void rate0KeepsPrice() {\n        assertEquals(1200, PriceRules.discounted(1200, 0));\n    }\n\n    @Test\n    void rate100IsFree() {\n        assertEquals(0, PriceRules.discounted(1200, 100));\n    }\n\n    @Test\n    void negativePriceThrows() {\n        assertThrows(IllegalArgumentException.class, () -> PriceRules.discounted(-1, 10));\n    }\n}\n\npublic class Main {\n\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        PriceRules.select(scanner.nextInt());\n        MiniJUnit.run(PriceRulesTest.class);\n    }\n}",
       "quiz": [
         {
-          "question": "例外が投げられることをJUnitで検証するものは？",
+          "question": "「この入力なら例外が投げられる」ことをJUnitで確かめるには、どれを使うでしょう。",
           "choices": [
-            "assertEquals",
-            "System.exit",
-            "assertNullだけ",
-            "assertThrows"
+            "`assertEquals`",
+            "`assertTrue`",
+            "`assertNotNull`",
+            "`assertThrows`"
           ],
           "answer": 3,
-          "explanation": "`assertEquals` は値の一致を見るもので、例外が投げられたかは分かりません。`System.exit` はJVMを終わらせるのでテストが成立しません。`assertNull` は `null` かどうかの判定です。`assertThrows(型.class, () -> ...)` は期待した例外が投げられたかを確かめ、その例外を返します。"
+          "explanation": "`assertThrows(型.class, () -> ...)` は、渡した処理を実行し、期待した例外が投げられたかを確かめます。投げられた例外が返るので、メッセージも続けて調べられます。`assertEquals` は値の一致、`assertTrue` は条件、`assertNotNull` は `null` でないことを見るもので、例外が投げられると、確かめる前にテストが失敗します。"
         },
         {
           "question": "`assertEquals(actual, expected)` のように引数を逆に書くと、どうなるでしょう。",
@@ -309,15 +309,15 @@
       "solution": "import java.util.*;\n\ninterface RateSource {\n    int rate();\n}\n\nclass PriceService {\n    static int total(int base, RateSource source) {\n        int rate = source.rate();\n        if (base < 0 || rate < 0) {\n            throw new IllegalArgumentException();\n        }\n        return base + base * rate / 100;\n    }\n}\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int base = sc.nextInt();\n        int rate = sc.nextInt();\n\n        try {\n            RateSource source = () -> rate;\n            System.out.println(PriceService.total(base, source));\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
       "quiz": [
         {
-          "question": "DBとの接続も含めて確認するテストは主にどの層？",
+          "question": "アプリのRepositoryを、実際のDBにつないで確かめます。このテストは、どの層に当たるでしょう。",
           "choices": [
-            "コンパイル警告",
+            "静的解析",
             "単体テスト",
-            "コード整形",
+            "E2Eテスト",
             "統合テスト"
           ],
           "answer": 3,
-          "explanation": "コンパイル警告は静的な指摘、コード整形は見た目の話で、どちらもテストではありません。単体テストは対象を切り離して確かめるもので、DBは切り離す側に入ります。SQLの綴りやスキーマとの食い違いは、実物かテスト用DBへ実際につないで確かめる統合テストで初めて見つかります。"
+          "explanation": "静的解析は、コードを動かさずに調べます。単体テストは対象を切り離して確かめるもので、DBは代役に置き換えます。E2Eテストでも最後はDBまで通りますが、画面からの操作全体を見るもので、遅く、原因も絞りにくくなります。SQLの書き間違いや表の定義とのずれは、DBへ実際につなぐ統合テストで確かめます。"
         },
         {
           "question": "振る舞いを変えないリファクタリングなのにテストが壊れるようになるのは、どの書き方でしょう。",
@@ -358,7 +358,7 @@
       "samples": [],
       "quiz": [
         {
-          "question": "Mavenの標準的なテストソース配置は？",
+          "question": "Mavenのプロジェクトでは、テストのソースコードをどこに置くでしょう。",
           "choices": [
             "lib/java",
             "test/main/java",
@@ -440,9 +440,9 @@
         ]
       },
       "hints": [
-        "`skipTests`はsurefireが読むプロパティです。`<properties>`へ書くとproject全体でtestが走らず、`package`まで進んでも成果物だけができます。",
-        "`<scope>test</scope>`は「testのときだけclasspathへ入れる」宣言です。省略すると`compile`扱いになり、`dependency:list`にも`:compile`で現れます。",
-        "JARへ入る範囲は`maven-jar-plugin`の`classesDirectory`が決めます。既定は`target/classes`で、`target`ごと指定すると`test-classes`まで入ります。pluginの版も明示してください。"
+        "`<properties>` に `skipTests` があると、テストが1つも動かないまま `package` まで進みます。この行を消します。",
+        "`<scope>test</scope>` は「テストのときだけ使う」という宣言です。書かないと `compile` 扱いになり、`dependency:list` にも `:compile` と出ます。",
+        "JARに入る範囲は、`maven-jar-plugin` の `classesDirectory` で決まります。もとの設定は `target/classes` です。`target` にすると、テストのクラスまで入ります。`maven-jar-plugin` の `<version>` も書いてください。"
       ],
       "rubric": [
         "implement"
@@ -502,9 +502,9 @@
             ]
           },
           "hints": [
-            "`module cafe.app { requires cafe.greeting; }`のように、使うモジュールを名前で宣言します。classpathと違い、宣言していないモジュールのpackageは読めません。",
-            "`exports cafe.greeting;`で公開します。`public`だけでは足りず、モジュールの外からはexportsしたpackageしか見えません。",
-            "内部実装は公開しません。`cafe.greeting.internal`は同じモジュール内からは使えますが、外へは出しません。`jar --describe-module`で公開範囲を確認できます。"
+            "使うモジュールは、`module cafe.app { requires cafe.greeting; }` のように名前で書きます。書いていないモジュールのパッケージは、読めません。",
+            "見せるパッケージは `exports cafe.greeting;` で公開します。クラスを `public` にしただけでは、モジュールの外から見えません。",
+            "`cafe.greeting.internal` は書きません。同じモジュールの中からは使えますが、外には見せないためです。どこまで公開したかは `jar --describe-module` で確かめられます。"
           ],
           "rubric": [
             "implement"
@@ -851,7 +851,7 @@
       "objectiveIds": [
         "ch45-o5"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**共有状態の初期化・時刻の注入・不安定要因の見分け**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する\n\nテストコードも保守する製品コードです。成功時だけでなく、単独実行・一括実行・実行環境の違いでも同じ結果になるかを考えます。共有状態を毎回初期化し、現在時刻などの外部要因を注入し、**曖昧な待ち方を残さない**ことが重要です。",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 各テストの直前に動かす | メソッドに `@BeforeEach` |\n| テストだと示す | メソッドに `@Test` |\n| 値が同じか確かめる | `assertEquals(期待する値, 実際の値)` |\n| 渡された時計で現在時刻を読む | `clock.instant()` |\n| 同じか後かを調べる | `!now.isBefore(deadline)` |\n| 止まった時計を作る | `Clock.fixed(now, ZoneOffset.UTC)` |\n\n### 間違えやすいところ\n\n- `assertEquals` は、**期待する値が先**です。逆にすると、失敗したときの説明が逆になります。\n- 共有するリストは、足す前に `clear()` で空にします。前のテストが残したデータに左右されなくなります。\n- `isAfter` だけでは、ちょうど同じ時刻が漏れます。「同じか後」は「前ではない」と書けます。\n\n3問とも「1つだけ動かしても、全部動かしても、いつ動かしても同じ結果になるか」を確かめる問題です。",
       "points": [
         "準備を@BeforeEachへ集め、各テストを単独で実行できるようにする",
         "Clock.fixedで日時境界を待たずに再現する",
@@ -940,9 +940,9 @@
             }
           ],
           "hints": [
-            "固定Clockは `Clock.fixed(now, ZoneOffset.UTC)` です。",
-            "現在時刻は `clock.instant()`（または `Instant.now(clock)`）で取得します。",
-            "「前ではない」は `!clock.instant().isBefore(deadline)` と表せます。"
+            "現在時刻は、渡された時計から `clock.instant()` で読みます。",
+            "「同じか後」は「前ではない」と同じです。`return !clock.instant().isBefore(deadline);` と書けます。",
+            "止まった時計は `Clock.fixed(now, ZoneOffset.UTC)` で作り、`isExpired(deadline, clock)` に渡します。"
           ],
           "solution": "import java.time.Clock;\nimport java.time.Instant;\nimport java.time.ZoneOffset;\nimport java.util.Scanner;\n\npublic class Main {\n    static boolean isExpired(Instant deadline, Clock clock) {\n        return !clock.instant().isBefore(deadline);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next());\n        Instant deadline = Instant.parse(sc.next());\n        Clock clock = Clock.fixed(now, ZoneOffset.UTC);\n        System.out.println(isExpired(deadline, clock) ? \"EXPIRED\" : \"ACTIVE\");\n    }\n}\n",
           "sourceChecks": [

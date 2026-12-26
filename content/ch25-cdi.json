@@ -151,7 +151,7 @@
       "hiddenCases": [],
       "hints": [
         "`class Sequence` のすぐ上の行に、`@ApplicationScoped` と書きます。",
-        "OrderService自体には付けないので取得ごとに別ですが、依存先Sequenceは同じです。"
+        "`OrderService` には付けません。`OrderService` は取り出すたびに別になりますが、中で使う `Sequence` は同じ1つです。"
       ],
       "sourceChecks": [
         {
@@ -254,7 +254,8 @@
             }
           ],
           "hints": [
-            "`for (Observer observer : observers) observer.on(e);`。"
+            "渡された `observers` には、知らせを受け取る人が全員入っています。",
+            "`for (Observer observer : observers) { observer.on(e); }` で、1人ずつ `on` を呼びます。"
           ],
           "solution": "import java.util.*;\n\nrecord OrderCreated(int id) { }\n\ninterface Observer {\n    void on(OrderCreated e);\n}\n\nclass MailObserver implements Observer {\n    public void on(OrderCreated e) {\n        System.out.println(\"mail order=\" + e.id());\n    }\n}\n\nclass AuditObserver implements Observer {\n    public void on(OrderCreated e) {\n        System.out.println(\"audit order=\" + e.id());\n    }\n}\n\nclass EventBus {\n    private final List<Observer> observers;\n\n    EventBus(List<Observer> o) {\n        observers = o;\n    }\n\n    void fire(OrderCreated e) {\n        for (Observer observer : observers) {\n            observer.on(e);\n        }\n    }\n}\n\npublic class DiEvent {\n    public static void main(String[] a) {\n        int id = new Scanner(System.in).nextInt();\n        EventBus bus = new EventBus(List.of(new MailObserver(), new AuditObserver()));\n        System.out.println(\"created=\" + id);\n        bus.fire(new OrderCreated(id));\n    }\n}\n",
           "required": false
@@ -287,14 +288,14 @@
             ]
           },
           "hints": [
-            "@MailのTargetにMETHODがあるためProducerメソッドにも使えます。生成側と注入側の名札を一致させます。",
-            "イベントは new ReceiptObserver() を呼ばず、注入されたeventsからfireします。コンテナが購読メソッドを呼びます。"
+            "`@Mail` は、クラスだけでなくメソッドにも付けられます。作る側（`@Produces` のメソッド）と、受け取る側の両方に同じ印を付けます。",
+            "イベントは、注入された `events` の `fire` を呼びます。受け取る側を `new` する必要はありません。コンテナが探して呼びます。"
           ]
         }
       ],
       "quiz": [
         {
-          "question": "コンストラクタ注入の利点は？",
+          "question": "使う部品をコンストラクタで受け取るようにすると、何がよいのでしょう。",
           "choices": [
             "依存を後から `set` で差し替えられる",
             "実装クラスを直接 `new` するので依存が減る",
@@ -305,7 +306,7 @@
           "explanation": "後から `set` で差し替えられるのはセッター注入の性質で、コンストラクタ注入ならフィールドを `final` にできます。実装を直接 `new` すると、その実装に縛られて差し替えられません。循環依存は避けるべきものです。コンストラクタ注入では必須の依存が引数として現れ、テストでは普通に `new` して渡せます。"
         },
         {
-          "question": "利用者ごとの現在の入力を置くscopeは？",
+          "question": "1回のリクエストのあいだだけ使う入力の値は、どのスコープに置くとよいでしょう。",
           "choices": [
             "RequestScoped",
             "クラスローダscope",
@@ -316,18 +317,18 @@
           "explanation": "クラスローダscopeというものはありません。`SessionScoped` は利用者のセッション全体、`ApplicationScoped` はアプリ全体で共有されるので、いま入力中の値を置くと前回の値が残ったり、他の利用者と混ざったりします。1リクエストのあいだだけ生きる `RequestScoped` が適切です。"
         },
         {
-          "question": "同じinterfaceの実装候補を意味で区別する仕組みは？",
+          "question": "同じインターフェースの実装が2つあります。どちらを注入するかを、何で区別するでしょう。",
           "choices": [
             "Qualifier",
-            "ResultSet",
-            "Cookie",
-            "rollback"
+            "Producer",
+            "スコープ",
+            "イベント"
           ],
           "answer": 0,
-          "explanation": "`ResultSet` はJDBCの検索結果、`Cookie` はHTTPの仕組み、`rollback` はトランザクションの操作で、どれも注入先の選択とは関係ありません。同じ型の実装が複数あるときは、独自の `Qualifier` を注入点と実装の両方へ付けて候補を絞ります。"
+          "explanation": "同じ型の実装が複数あるときは、独自の `Qualifier` を実装と注入する側の両方へ付けて、どちらを使うかを決めます。`Producer` はオブジェクトの作り方、スコープは生きている長さと共有の範囲、イベントは出来事の通知を受け持つもので、候補を選ぶ印にはなりません。"
         },
         {
-          "question": "CDIイベントに向くものは？",
+          "question": "CDIのイベントで切り離すのに向いているのはどれでしょう。",
           "choices": [
             "SQLのWHERE句",
             "失敗したら全体を取り消したい送金の主更新",
@@ -347,7 +348,7 @@
       "objectiveIds": [
         "ch25-o1"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**コンストラクタ注入・差し替え・スコープ・イベント**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 使う部品を渡してもらう | `@Inject GreetingService(GreetingRepository repository) { … }` |\n| アプリ全体で1つにする | クラスに `@ApplicationScoped` |\n| リクエストごとに1つにする | クラスに `@RequestScoped` |\n| どの実装を渡すか決める（この教材の道具） | `MiniDi.container().bind(Payment.class, CardPayment.class)` |\n| 組み立て済みのものを取り出す（同上） | `di.get(PaymentService.class)` |\n\n### 間違えやすいところ\n\n- 受け取る型は**インターフェース**にします。`CardPayment` と書くと、切り替えられなくなります。\n- クラスの中で `new JapaneseGreetingRepository()` と書くと、渡してもらう意味が無くなります。\n- `@ApplicationScoped` を付けないと、取り出すたびに別の実体になり、番号も数え直しになります。\n\n本物のCDIでは、`bind` にあたる組み合わせはコンテナが自動で決めます。自分で書くのは、注釈とコンストラクタです。",
       "samples": [
         {
           "caption": "復習用サンプル：Qualifier注釈を定義する",
@@ -398,8 +399,8 @@
           ],
           "hiddenCases": [],
           "hints": [
-            "nextでは値を増やしてから返します。",
-            "ApplicationScopedなら同じコンテナからの取得は同一インスタンスです。"
+            "①は、クラスのすぐ上の行に `@ApplicationScoped` です。付けないと、取り出すたびに別の実体になります。",
+            "②は `return ++value;` です。`value++` だと、増やす前の `0` が返ります。"
           ],
           "sourceChecks": [
             {
@@ -437,8 +438,8 @@
             }
           ],
           "hints": [
-            "Serviceは具体的な実装を知らずPaymentだけを呼びます。",
-            "modeに応じた実装Classをbindします。"
+            "①は `return payment.pay(amount);` です。カードかテストかは、`PaymentService` の中では調べません。",
+            "②は、`mode.equals(\"test\")` なら `TestPayment.class`、それ以外なら `CardPayment.class` を選び、`.bind(Payment.class, type)` に渡します。"
           ],
           "solution": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface Payment {\n    String pay(int amount);\n}\n\nclass CardPayment implements Payment {\n    public String pay(int amount) {\n        return \"card:\" + amount;\n    }\n}\n\nclass TestPayment implements Payment {\n    public String pay(int amount) {\n        return \"test:\" + amount;\n    }\n}\n\nclass PaymentService {\n    private final Payment payment;\n\n    @Inject\n    PaymentService(Payment payment) {\n        this.payment = payment;\n    }\n\n    String execute(int amount) {\n        return payment.pay(amount);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String mode = sc.next();\n        int amount = sc.nextInt();\n        Class<? extends Payment> type = mode.equals(\"test\") ? TestPayment.class : CardPayment.class;\n        MiniDi di = MiniDi.container().bind(Payment.class, type);\n        System.out.println(di.get(PaymentService.class).execute(amount));\n    }\n}\n",
           "sourceChecks": [

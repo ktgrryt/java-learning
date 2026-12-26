@@ -78,7 +78,7 @@
       "solution": "import java.util.*;\n\npublic class Main {\n    static String quote(String value) {\n        StringBuilder b = new StringBuilder(\"\\\"\");\n        for (char c : value.toCharArray()) {\n            switch (c) {\n                case '\\\\' -> b.append(\"\\\\\\\\\");\n                case '\"' -> b.append(\"\\\\\\\"\");\n                case '\\n' -> b.append(\"\\\\n\");\n                case '\\t' -> b.append(\"\\\\t\");\n                default -> b.append(c);\n            }\n        }\n        return b.append('\"').toString();\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.nextLine();\n        System.out.println(\"{\\\"name\\\":\" + quote(name) + \"}\");\n    }\n}\n",
       "quiz": [
         {
-          "question": "JSON文字列を手作業で連結する主な問題は？",
+          "question": "JSONを、文字列の連結で組み立てると、何が問題になるでしょう。",
           "choices": [
             "エスケープ漏れで不正なJSONや注入につながる",
             "JSONでは数値も引用符で囲む必要があるため",
@@ -147,15 +147,15 @@
       "solution": "import java.net.*;\nimport java.net.http.*;\nimport java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String host = sc.next();\n        int id = sc.nextInt();\n        URI uri = URI.create(\"https://\" + host + \"/items/\" + id);\n        HttpRequest request = HttpRequest.newBuilder(uri)\n                .timeout(Duration.ofSeconds(3))\n                .GET()\n                .build();\n\n        long seconds = request.timeout().orElseThrow().toSeconds();\n        System.out.println(request.method() + \" \" + request.uri().getPath() + \" timeout=\" + seconds);\n    }\n}\n",
       "quiz": [
         {
-          "question": "HttpRequestのtimeoutが主に制限するものは？",
+          "question": "`HttpRequest` の `timeout` が制限するのは、どの時間でしょう。",
           "choices": [
-            "Javaのコンパイル時間",
-            "DNS名の長さ",
-            "JSONの文字数",
-            "そのリクエストの完了待ち時間"
+            "接続を確立するまでの時間",
+            "接続を使い回せる時間",
+            "応答の本文を全部読み終えるまでの時間",
+            "そのリクエストの応答が届くまでの時間"
           ],
           "answer": 3,
-          "explanation": "コンパイル時間・DNS名の長さ・JSONの文字数は、いずれもリクエストの時間制限とは関係ありません。`HttpRequest` の `timeout` は、その1回の要求で応答（ステータスとヘッダー）が届くまで待つ上限です。本文が届くのが遅い場合までは制限しないので、全体に期限が要るときは `sendAsync(...).orTimeout(...)` などで別に区切ります。接続そのものの上限（`HttpClient` の `connectTimeout`）とは別なので、両方を設定します。"
+          "explanation": "`HttpRequest` の `timeout` は、その1回の要求で応答（ステータスとヘッダー）が届くまで待つ上限です。接続を確立するまでの上限は `HttpClient` の `connectTimeout` で、別に決めます。本文が少しずつ届いて遅い場合は止められないので、全体に期限が要るときは `sendAsync(...).orTimeout(...)` などで区切ります。接続を使い回す時間とは関係ありません。"
         },
         {
           "question": "`connectTimeout` を3秒にしたのに、応答が返らないリクエストが待ち続けました。理由はどれでしょう。",
@@ -258,15 +258,15 @@
       "solution": "import java.util.*;\n\npublic class Main {\n    static String classify(String method, int status) {\n        if (status >= 200 && status < 300) {\n            return \"SUCCESS\";\n        }\n\n        boolean canRepeat = method.equals(\"GET\") || method.equals(\"PUT\") || method.equals(\"DELETE\");\n        boolean temporary = status == 429 || status == 502 || status == 503 || status == 504;\n        return canRepeat && temporary ? \"RETRY\" : \"FAIL\";\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(classify(sc.next(), sc.nextInt()));\n    }\n}\n",
       "quiz": [
         {
-          "question": "POST再送で特に注意することは？",
+          "question": "POSTの応答が返ってこなかったので、同じ内容を送り直します。何に気をつけるでしょう。",
           "choices": [
-            "import順",
-            "ガベージコレクション停止",
-            "二重登録",
-            "Javaの型消去"
+            "本文の無いPOSTになってしまうこと",
+            "再送した分が必ず404になること",
+            "同じものが2つ登録されること",
+            "応答の文字コードが変わること"
           ],
           "answer": 2,
-          "explanation": "import順・GCの停止・型消去は、再送とは無関係です。POSTは新しいものを作るので、要求は届いていたのに応答だけが失われた場合、単純に送り直すと同じものが2つできます。そのため冪等性キーなどで「同じ要求」を見分けられるようにしておきます。"
+          "explanation": "POSTは新しいものを作る要求です。要求は届いて処理も終わったのに、応答だけが途中で失われることがあります。そこで送り直すと、同じ注文が2つできます。冪等性キーなどで「同じ要求」だと分かるようにしておきます。送り直しても本文は同じものが送られ、404や文字コードの変化が起きるわけではありません。"
         },
         {
           "question": "400 Bad Requestに対して指数バックオフで再試行を続けるのが不適切なのはなぜでしょう。",
@@ -326,8 +326,8 @@
         }
       ],
       "hints": [
-        "不正ならOptional.emptyを返します。",
-        "正常なら `Optional.of(dto.name() + \":\" + dto.age())`。"
+        "だめな場合を先に調べます。名前が文字列の `null` か、年齢が `0` より小さいか、`150` より大きければ `return Optional.empty();` です。",
+        "正しいときは `return Optional.of(dto.name() + \":\" + dto.age());` です。"
       ],
       "solution": "import java.util.*;\n\nrecord UserDto(String name, int age) { }\n\npublic class Main {\n    static Optional<String> map(UserDto dto) {\n        if (dto.name().equals(\"null\") || dto.age() < 0 || dto.age() > 150) {\n            return Optional.empty();\n        }\n        return Optional.of(dto.name() + \":\" + dto.age());\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 1; i <= n; i++) {\n            var dto = new UserDto(sc.next(), sc.nextInt());\n            var value = map(dto);\n            System.out.println(value.orElse(\"INVALID \" + i));\n        }\n    }\n}\n",
       "extraTasks": [
@@ -417,14 +417,15 @@
             ]
           },
           "hints": [
-            "JsonMapper.builderでFAIL_ON_MISSING_CREATOR_PROPERTIES、FAIL_ON_NULL_CREATOR_PROPERTIES、FAIL_ON_TRAILING_TOKENSをenableし、ALLOW_COERCION_OF_SCALARSとACCEPT_FLOAT_AS_INTをdisableします。未知の項目の拒否は既定のまま使えます。",
-            "mapper.readValue(json, OrderRequest.class)で形と型を確かめた後、isBlankとquantityの正負を検査します。JSON全体がnullのケースも考えます。"
+            "`JsonMapper.builder()` に、決まりを1つずつ足します。項目が無い・`null` を断るのは `FAIL_ON_MISSING_CREATOR_PROPERTIES` と `FAIL_ON_NULL_CREATOR_PROPERTIES`、うしろの余分な文字を断るのは `FAIL_ON_TRAILING_TOKENS` です（どれも `enable`）。",
+            "`\"3\"` や `3.5` を勝手に整数にさせないために、`ALLOW_COERCION_OF_SCALARS` と `ACCEPT_FLOAT_AS_INT` を `disable` します。未知の項目は、はじめから断られます。",
+            "`mapper.readValue(json, OrderRequest.class)` で形を確かめたあと、空白だけの文字列と、個数の正負を調べます。JSON全体が `null` だと、`readValue` は `null` を返します。"
           ]
         }
       ],
       "quiz": [
         {
-          "question": "通信DTOとドメインモデルを分ける利点は？",
+          "question": "通信用のDTOと、内部で使うモデルを分けておくと、何がよいのでしょう。",
           "choices": [
             "境界で検証するので、テストを書く必要が減る",
             "HTTPの状態コードを設計せずに済むようになる",
@@ -453,7 +454,7 @@
       "objectiveIds": [
         "ch47-o1"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**JSON文字列のエスケープ・リクエストの組み立て・ステータスと再試行・外部DTOの検証**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する\n\n実際の通信はしません。ここで書くのは、**HTTPクライアントとJSONライブラリに任せる前に決めておく判断**の部分です。",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| `\\` と `\"` を置き換える | `v.replace(\"\\\\\", \"\\\\\\\\\").replace(\"\\\"\", \"\\\\\\\"\")` |\n| 入れた順を保って、項目を持つ | `new LinkedHashMap<String, String>()` |\n| 同じキーがもうあるか調べる | `fields.containsKey(key)` |\n| カンマでつなぐ | `\"{\" + String.join(\",\", parts) + \"}\"` |\n| 成功かどうか | `status >= 200 && status < 300` |\n| 再試行してよいか | `idempotent && retryable.contains(status)` |\n| 整数に変える。だめなら捕まえる | `try { Integer.parseInt(age) } catch (NumberFormatException e) { … }` |\n\n### 間違えやすいところ\n\n- 置き換えは `\\` が**最初**です。あとにすると、`\"` のために足した `\\` まで二重になります。\n- 送り直してよいのは、「何度送っても結果が同じ操作」で「待てば直る失敗」のときです。両方そろって初めて再試行します。\n- `wait` を2倍にするのは、出力した**あと**です。\n- 外から届いた値は、使う前に確かめます。文字列の `null` と、値が無いことは別のものです。\n\nここでは実際の通信をしません。HTTPクライアントやJSONライブラリに任せる前に、**自分で決めておく判断**を書きます。",
       "samples": [
         {
           "caption": "復習用サンプル：`\\` を先に、`\"` を後にエスケープする",

@@ -239,9 +239,9 @@
         }
       ],
       "hints": [
-        "最初に `from.isAfter(to)`。",
-        "`ChronoUnit.DAYS.between(from,to)+1` で両端を含む日数。",
-        "days>31ならエラー、そうでなければvalid。"
+        "はじめに、開始日が終了日より後でないかを `from.isAfter(to)` で調べます。",
+        "両端を含む日数は `ChronoUnit.DAYS.between(from, to) + 1` です。`between` は、終わりの日を数えません。",
+        "`days > 31` なら断り、そうでなければ `\"valid days=\" + days` を返します。"
       ],
       "solution": "import java.time.*;\nimport java.time.temporal.ChronoUnit;\nimport java.util.*;\n\nrecord DateRange(LocalDate from, LocalDate to) {\n    String validate() {\n        if (from.isAfter(to)) {\n            return \"期間が逆です\";\n        }\n\n        long days = ChronoUnit.DAYS.between(from, to) + 1;\n        if (days > 31) {\n            return \"期間は31日以内です\";\n        }\n        return \"valid days=\" + days;\n    }\n}\n\npublic class ValidateRange {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new DateRange(LocalDate.parse(sc.next()), LocalDate.parse(sc.next())).validate());\n    }\n}\n",
       "extraTasks": [
@@ -312,7 +312,7 @@
       "objectiveIds": [
         "ch29-o1"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**Bean Validation・項目間の業務ルール・エラー設計・API境界**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 空を断る | `@NotBlank(message = \"nameは必須です\")` |\n| メールアドレスの形を調べる | `@Email(message = \"…\")` |\n| 下限を決める | `@Min(value = 18, message = \"…\")` |\n| 日付の前後を調べる | `end.isBefore(start)` |\n| 日付の間の日数 | `ChronoUnit.DAYS.between(start, end)` |\n| 応答を組み立てる | `return new ApiResult(409, \"OUT_OF_STOCK\");` |\n\n### 間違えやすいところ\n\n- 注釈が調べるのは、1つの項目の形です。「開始日と終了日の前後」や「在庫が足りるか」は、コードで調べます。\n- 条件は上から順に調べ、外れたらすぐ `return` します。入力の形 → 相手があるか → いまの状態、の順です。\n- 在庫を減らすのは、全部の条件を通った**あと**です。\n- `between` は、終わりの日を数えません。同じ日なら `0` です。",
       "samples": [],
       "task": "【基本】`Signup` の3つの項目に、注釈を付けます。検査と出力は、ひな形にあります。\n\n| 項目 | 決まり | 違反したときの文 |\n|---|---|---|\n| `name` | 空はだめ | `nameは必須です` |\n| `email` | メールアドレスの形 | `emailの形式が不正です` |\n| `age` | 18以上 | `ageは18以上です` |\n\n入力は、名前、メールアドレス、年齢です。`_` は、空文字に置き換えられます。\n\n| 入力 | 出力 |\n|---|---|\n| `Aki aki@example.com 20` | `valid` |\n| `_ aki@example.com 20` | `name: nameは必須です` |",
       "starterCode": "import jakarta.validation.constraints.*;\nimport java.util.*;\n\nrecord Signup(\n        // TODO 注釈\n        String name,\n\n        // TODO 注釈\n        String email,\n\n        // TODO 注釈\n        int age\n) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next(), email = sc.next();\n        int age = sc.nextInt();\n        if (name.equals(\"_\")) name = \"\";\n        if (email.equals(\"_\")) email = \"\";\n        List<String> errors = MiniValidator.validate(new Signup(name, email, age));\n        if (errors.isEmpty()) {\n            System.out.println(\"valid\");\n        } else {\n            errors.forEach(System.out::println);\n        }\n    }\n}\n",
@@ -378,8 +378,8 @@
             }
           ],
           "hints": [
-            "`end.isBefore(start)` を先に確認します。",
-            "正常時はChronoUnit.DAYS.betweenで日数を求めます。"
+            "先に `end.isBefore(start)` を調べます。`true` なら `400 END_BEFORE_START` と出力して `return;` です。",
+            "泊まる日数は `ChronoUnit.DAYS.between(start, end)` です。同じ日なら `0` になります。"
           ],
           "solution": "import java.time.*;\nimport java.time.temporal.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate start = LocalDate.parse(sc.next());\n        LocalDate end = LocalDate.parse(sc.next());\n\n        if (end.isBefore(start)) {\n            System.out.println(\"400 END_BEFORE_START\");\n            return;\n        }\n        System.out.println(\"200 nights=\" + ChronoUnit.DAYS.between(start, end));\n    }\n}\n",
           "sourceChecks": [

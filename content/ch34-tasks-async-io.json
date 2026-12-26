@@ -185,9 +185,9 @@
             ]
           },
           "hints": [
-            "`invokeAll`は**投入順**のFutureを返します。1件ずつ`submit`して`get`で待つと、次の投入が遅れて並行になりません。",
-            "制限時間つきの`invokeAll`は、間に合わなかったタスクを取り消します。取り消されたFutureの`get`は`CancellationException`、失敗したjobの`get`は`ExecutionException`です。この違いで`TIMEOUT`と失敗を分けます。",
-            "`close`は「受付を止める→終了を待つ→待っても終わらなければ止める」の順です。`shutdown`は受付を止めるだけで、走っているjobを待たずにすぐ戻ります。終わるのを待つのが`awaitTermination`です。"
+            "`invokeAll` は、渡した順に `Future` を返します。1件ずつ `submit` して `get` で待つと、次を渡すのが遅れて、同時に動きません。",
+            "制限時間つきの `invokeAll` は、間に合わなかった仕事を取り消します。その `get` は `CancellationException`、失敗した仕事の `get` は `ExecutionException` です。この違いで、`TIMEOUT` と失敗を分けます。",
+            "`close` は「受付を止める → 終わりを待つ → 待っても終わらなければ止める」の順です。`shutdown` は受付を止めるだけで、すぐ戻ります。終わりを待つのは `awaitTermination` です。"
           ],
           "rubric": [
             "implement",
@@ -197,7 +197,7 @@
       ],
       "quiz": [
         {
-          "question": "ExecutorServiceを使う主な利点は？",
+          "question": "自分で `new Thread` をせず、`ExecutorService` にタスクを渡すと、何がよいのでしょう。",
           "choices": [
             "業務タスクと実行スレッド管理を分離",
             "共有状態が自動で安全",
@@ -219,18 +219,18 @@
           "explanation": "キューが無制限なのであふれませんし、古いものが捨てられることも、例外で拒否されることもありません。スレッドが無限に増えるのは別の種類のプールです。同時実行数は抑えられている一方で、入りきらないぶんがキューへ溜まり続けるので、待ち時間だけが伸びていきます。"
         },
         {
-          "question": "Future.getが伝えるタスク内例外は通常何で包まれる？",
+          "question": "タスクの中で例外が起きました。`Future.get()` を呼ぶと、どの例外が投げられるでしょう。",
           "choices": [
-            "IOException",
-            "ClassNotFoundException",
-            "ExecutionException",
-            "Errorだけ"
+            "`RuntimeException`",
+            "`InterruptedException`",
+            "`ExecutionException`",
+            "`TimeoutException`"
           ],
           "answer": 2,
-          "explanation": "`IOException` や `ClassNotFoundException` は、たまたまタスクが投げた例外の一例にすぎません。`Error` だけが伝わるのでもありません。`Future.get()` はタスクの中で起きた例外を `ExecutionException` に包んで投げるので、`getCause()` で本当の原因を取り出します。"
+          "explanation": "タスクの中で起きた例外は、`ExecutionException` に包まれて `get()` から投げられます。本当の原因は `getCause()` で取り出します。`InterruptedException` は待っている側が割り込まれたとき、`TimeoutException` は時間を決めた `get` が間に合わなかったときの例外です。元の例外が `RuntimeException` でも、そのままの型では届きません。"
         },
         {
-          "question": "安全な終了の最初の操作は？",
+          "question": "`ExecutorService` を安全に終わらせます。最初に行うのはどれでしょう。",
           "choices": [
             "待ち行列の中身を捨ててから止める",
             "shutdownで新規受付を止める",
@@ -360,48 +360,48 @@
       ],
       "quiz": [
         {
-          "question": "thenApplyの主な用途は？",
+          "question": "`thenApply` は、どんなときに使うでしょう。",
           "choices": [
-            "ロックを強制解除",
-            "JVMを終了",
-            "完了値を別の値へ変換",
-            "ファイルを削除"
+            "前の処理が失敗したときに、代わりの値を返す",
+            "2つの結果がそろうのを待って、1つにまとめる",
+            "終わった処理の結果を、別の値へ変換する",
+            "結果が出るまで、呼び出し元を待たせる"
           ],
           "answer": 2,
-          "explanation": "ロックの解除やJVMの終了、ファイルの削除は、非同期処理の連結とは関係ありません。`thenApply` は前段の完了値を受け取って**同期的な変換**を当て、次の値にします。中でさらに非同期処理を始めたいときは `thenCompose` を使います。"
+          "explanation": "`thenApply` は、前の処理が終わったあと、その結果を別の値へ変換します。失敗したときの代わりの値は `exceptionally`、2つの結果をまとめるのは `thenCombine`、呼び出し元を待たせるのは `join` や `get` です。"
         },
         {
-          "question": "thenComposeが適する場面は？",
+          "question": "`thenApply` ではなく `thenCompose` を使うのは、どんなときでしょう。",
           "choices": [
-            "GC要求",
-            "Thread名の変更",
-            "二つの独立結果を足すだけ",
-            "Futureを返す処理を直列につなぐ"
+            "前の処理の結果に、税を足すだけの計算をつなぐ",
+            "失敗したときに、既定の値へ置き換える",
+            "互いに関係のない2つの結果を、足し合わせる",
+            "前の結果を使って、次の非同期の処理を始める"
           ],
           "answer": 3,
-          "explanation": "GCの要求やThread名の変更は関係ありません。独立した2つの結果を足すだけなら `thenCombine` です。`thenCompose` は「次の処理自体が `Future` を返す」場合に使い、`Future<Future<T>>` という入れ子を平らにして直列につなぎます。"
+          "explanation": "次の処理そのものが `CompletableFuture` を返すときに `thenCompose` を使います。`thenApply` でつなぐと「`CompletableFuture` の中に `CompletableFuture`」という入れ子になり、扱いにくくなります。値の計算だけなら `thenApply`、独立した2つをまとめるなら `thenCombine`、失敗の置き換えは `exceptionally` です。"
         },
         {
-          "question": "Virtual Threadsが特に向く処理は？",
+          "question": "Virtual Threadsに向いているのは、どんな処理でしょう。",
           "choices": [
-            "GPU描画だけ",
-            "単一の巨大CPU計算を無限高速化",
-            "大量の待ち時間を含むI/Oタスク",
-            "ロック不要化"
+            "CPUを使い続ける、大きな計算",
+            "共有する変数を、何度も書き換える処理",
+            "待ち時間の長い通信を、大量に行う処理",
+            "1件ずつ順番に行わないといけない処理"
           ],
           "answer": 2,
-          "explanation": "GPUの描画は扱えず、CPU計算はコア数が上限なので「無限に速く」はなりません。共有状態は同じように守る必要があるので、ロックが要らなくなるわけでもありません。効くのは待ち時間の多いI/Oです。待ちに入るとキャリアスレッドから外れるため、多数の同期的なI/Oを素直な書き方のまま扱えます。"
+          "explanation": "Virtual Threadsは、通信などで待っているあいだ、下で動く本物のスレッドを空けます。そのため、待ちの多い処理を大量に並べるのに向きます。計算の速さはCPUの数で決まるので、大きな計算は速くなりません。共有する変数は同じように守る必要があり、順番どおりに行う処理は並べられません。"
         },
         {
-          "question": "Virtual Thread利用時も必要なものは？",
+          "question": "Virtual Threadsを使うときにも、別に決めておく必要があるのはどれでしょう。",
           "choices": [
-            "Future禁止",
-            "例外の無視",
-            "DB接続など下流資源の同時実行制限",
-            "同期処理を `synchronized` へ置き換えること"
+            "スレッドの数を、CPUの数に合わせること",
+            "スレッドを使い回すための、プールの大きさ",
+            "DB接続など、呼び出し先の同時実行の上限",
+            "待つ処理を、`synchronized` で囲むこと"
           ],
           "answer": 2,
-          "explanation": "`Future` を禁じる必要はなく、例外を無視してはいけません。`synchronized` へ置き換える話でもありません（JDK 21〜23 では、`synchronized` の中で待つとVirtual Threadがキャリアに固定されたまま外れないので、むしろ避けたい場面があります）。スレッドが安く作れても、DBの接続数や外部APIの制限は変わらないので、下流に合わせた同時実行の上限は別に設けます。"
+          "explanation": "スレッドは安く作れるようになっても、DBの接続数や外部APIの制限は変わりません。呼び出し先に合わせた上限は、`Semaphore` などで別に決めます。Virtual ThreadsはCPUの数に合わせる必要も、使い回す必要もありません。JDK 21〜23では、`synchronized` の中で待つと利点が消えることがあるので、囲むのは逆効果です。"
         }
       ]
     },
@@ -505,48 +505,48 @@
       ],
       "quiz": [
         {
-          "question": "Reader/Writerが主に扱うものは？",
+          "question": "`Reader` と `Writer` が読み書きする単位はどれでしょう。",
           "choices": [
             "文字",
-            "生のCPU命令",
-            "DBトランザクション",
-            "スレッド状態"
+            "バイト",
+            "行",
+            "オブジェクト"
           ],
           "answer": 0,
-          "explanation": "CPU命令・DBトランザクション・スレッド状態は、どれも入出力の対象ではありません。`Reader` / `Writer` は**文字**を扱い、`InputStream` / `OutputStream` はバイトを扱います。両者の境界で文字コードの変換が起きるので、そこで charset を明示します。"
+          "explanation": "`Reader` と `Writer` は**文字**を扱います。バイトを扱うのは `InputStream` と `OutputStream` で、両者の境目で文字コードの変換が起きるため、そこで文字コードを指定します。行の単位で読めるのは `BufferedReader` を重ねたとき、オブジェクトを読み書きするのは `ObjectInputStream` などです。"
         },
         {
-          "question": "ByteBuffer.flipの役割は？",
+          "question": "`ByteBuffer` の `flip()` は、何をするでしょう。",
           "choices": [
-            "容量を2倍",
-            "書込み状態から読取り状態へ切り替える",
-            "バイト順をビッグエンディアンへ変える",
-            "ファイルを閉じる"
+            "中身を消して、最初の状態に戻す",
+            "書き込みから、読み取りへ切り替える",
+            "読み終えた分を、先頭へ詰める",
+            "入りきらないときに、容量を広げる"
           ],
           "answer": 1,
-          "explanation": "容量は変わらず、バイト順を変えるのは `order`、閉じる操作は別にあります。`flip()` は `limit` を現在の `position` へ置き、`position` を0へ戻します。つまり「ここまで書いた」を「ここまで読める」に読み替える操作で、呼び忘れると1件も読めません。"
+          "explanation": "`flip()` は、読める範囲の終わりをいまの位置に合わせ、読む位置を先頭に戻します。「ここまで書いた」を「ここまで読める」に変える操作で、忘れるとデータの続きから読もうとしてしまいます。最初の状態に戻すのは `clear`、残りを先頭へ詰めるのは `compact` です。`ByteBuffer` の容量は、あとから広がりません。"
         },
         {
-          "question": "大きなファイルの安全な扱いは？",
+          "question": "とても大きなファイルを処理します。メモリを使い切らない方法はどれでしょう。",
           "choices": [
-            "closeしない",
-            "charsetを無視",
-            "`readAllBytes` で一度に読み込む",
-            "上限を考え逐次処理"
+            "ヒープの上限を、ファイルより大きくしておく",
+            "`readAllBytes` で、先に全部読み込む",
+            "読み込みを、複数のスレッドに分ける",
+            "少しずつ読み、読んだ分から処理する"
           ],
           "answer": 3,
-          "explanation": "`close` しないのは資源を漏らす行為で、charsetを省略するとUTF-8で読むので、別の文字コードのファイルは崩れます。`readAllBytes` で一度に読むと、ファイルの大きさぶんのヒープが必要になり、大きな入力で `OutOfMemoryError` になります。入力の大きさに関係なく一定のメモリで動くよう、少しずつ読んで処理します。"
+          "explanation": "少しずつ読めば、ファイルがどれだけ大きくても、使うメモリは一定です。`readAllBytes` はファイルの大きさぶんのメモリを使います。ヒープの上限を上げても、もっと大きなファイルが来れば同じことが起きます。スレッドを分けても、全部をメモリに置くなら必要な量は減りません。"
         },
         {
-          "question": "ネットワークI/Oで必要な設計は？",
+          "question": "ネットワークで通信する処理に、用意しておくものはどれでしょう。",
           "choices": [
-            "例外を空catch",
-            "接続・読書きのタイムアウトと切断処理",
-            "無限待ちだけ",
-            "1バイトずつ読んで境界を判定する"
+            "失敗したら例外を捨てて、続けること",
+            "接続と読み取りの期限と、切れたときの処理",
+            "応答が来るまで、待ち続けること",
+            "同じ接続を、閉じずに使い続けること"
           ],
           "answer": 1,
-          "explanation": "例外を空の `catch` で捨てると失敗に気づけません。無限待ちは、相手が黙ったまま応答しないと永久に止まります。1バイトずつ読む必要はありません。外部通信では遅延・部分的な失敗・切断が**普通に起きること**として、接続と読み書きの両方にタイムアウトを設け、切断時の処理を用意します。"
+          "explanation": "通信では、遅れること・途中で切れることが**普通に起きます**。期限が無いと、相手が黙ったままのときに永久に止まります。例外を捨てると、失敗したことに気づけません。同じ接続を閉じずに使い続けても、相手側から切られることがあります。接続と読み取りの両方に期限を決め、切れたときにどうするかを書きます。"
         }
       ],
       "sourceChecks": [
@@ -570,7 +570,7 @@
         "34-o2",
         "34-o4"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**スレッドプールへのタスク投入・`Future` の取り出し順・`thenCombine` での合流と `exceptionally`・Virtual Threads・文字とバイトの境界**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する\n\nこの章が並行処理とI/Oを一緒に扱うのは、**待たされる相手がほとんどI/Oだから**です。3問はどれも「投入した順に結果を並べ直す」形にしてあり、実行のたびに答えが変わりません。",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 決めた数のスレッドで動かす | `try (ExecutorService pool = Executors.newFixedThreadPool(size)) { … }` |\n| 仕事を渡して、結果の引換券を受け取る | `Future<Integer> f = pool.submit(() -> value * 2);` |\n| 結果が出るまで待って受け取る | `f.get()` |\n| 仕事1つにVirtual Threadを1本 | `Executors.newVirtualThreadPerTaskExecutor()` |\n| 別々に動かし始める | `CompletableFuture.supplyAsync(() -> a * 2)` |\n| 2つの結果を合わせる | `left.thenCombine(right, Integer::sum)` |\n| 失敗したときの値を決める | `.exceptionally(e -> -1)` |\n| ファイルに書く・読む | `Files.write(path, lines, StandardCharsets.UTF_8)`、`Files.readAllLines(path, …)` |\n\n### 間違えやすいところ\n\n- `submit` してすぐ `get` すると、1つずつ待つので並びません。**先に全部渡してから**、順に受け取ります。\n- `exceptionally` は、`thenCombine` の**あと**につなぎます。左右どちらの失敗も受け止められます。\n- `Future` のリストを先頭から受け取れば、終わった順に関係なく、渡した順に並びます。\n- 日本語の1文字は、UTF-8では3バイトです。`length()` とバイト数は同じになりません。",
       "samples": [
         {
           "caption": "復習用サンプル：投入順に get すれば、終わった順に関係なく並びは保てる",

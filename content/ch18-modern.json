@@ -588,7 +588,7 @@
       "objectiveIds": [
         "ch18-o5"
       ],
-      "explanation": "この回でできるようになること … **「春・夏・秋・冬」のような決まった選択肢だけが入る型を作る**。\n\n## 「取りうる値」を限定する\n\n季節を表すのに文字列を使うと、何でも入ってしまいます。\n\n```java\nString season = \"はる\";        // 打ち間違えてもコンパイルは通る\n```\n\n**`enum`（列挙型）** を使うと、**決められた値しか入れられない型** を作れます。\n\n```java\nenum Season {\n    SPRING, SUMMER, AUTUMN, WINTER\n}\n\nSeason s = Season.SPRING;\nSeason t = Season.SPRINGG;     // ❌ コンパイルエラー\n```\n\n打ち間違いがコンパイル時に分かります。定数の名前は **大文字** にするのが慣習です。\n\n## 使える機能\n\n| 書き方 | 意味 |\n|---|---|\n| `Season.SPRING` | 定数を取り出す |\n| `Season.values()` | 全定数の配列 |\n| `Season.valueOf(\"SPRING\")` | 名前から定数を得る |\n| `s.name()` | 定数の名前（`\"SPRING\"`） |\n| `s.ordinal()` | 宣言順の番号（**`0` から**） |\n\n```java\nfor (Season s : Season.values()) {\n    System.out.println(s.ordinal() + \" \" + s.name());\n}\n```\n\n`enum` の定数は **1つずつしか存在しない** ので、`==` で比較できます\n（`String` と違うところです）。`equals` でも構いません。\n\n```java\nif (s == Season.SPRING) { ... }        // ✅ これでよい\n```\n\n`switch` でも使えます。すべての定数を書けば `default` を省略できます（18-2）。\n\n```java\nString japanese = switch (s) {\n    case SPRING -> \"春\";\n    case SUMMER -> \"夏\";\n    case AUTUMN -> \"秋\";\n    case WINTER -> \"冬\";\n};\n```\n\n`case` には `Season.SPRING` ではなく **`SPRING` とだけ書く** のがふつうです（`switch` の対象が `Season` なので、型名を付けなくても通じます。JDK 21 以降は `Season.SPRING` と書いても通ります）。\n\n> ⚠️ 間違えやすい点 … `valueOf` に存在しない名前を渡すと **`IllegalArgumentException`** です（`null` を渡すと `NullPointerException`）。大文字小文字も区別されるので、`valueOf(\"spring\")` は例外になります。\n\n## フィールドとメソッドを持てる\n\n`enum` は実はクラスです。そのため各定数に値を持たせられます。\n\n```java\nenum Season {\n    SPRING(\"春\"), SUMMER(\"夏\"), AUTUMN(\"秋\"), WINTER(\"冬\");    // ← セミコロンが必要\n\n    private final String japanese;\n\n    Season(String japanese) {          // コンストラクタは private 扱い\n        this.japanese = japanese;\n    }\n\n    String japanese() {\n        return japanese;\n    }\n}\n\nSystem.out.println(Season.SPRING.japanese());     // 春\n```\n\n定数の一覧の最後に **セミコロン** が必要です（フィールドが続くため）。\nコンストラクタは外から呼べません（`new Season(...)` はコンパイルエラー）。\n定数はクラスの読み込み時に1回だけ作られます。\n\n:::more `enum` でできないこと／`ordinal()` を頼りにしない\n> ⚠️ 間違えやすい点 … `enum` は `new` できません。また、他のクラスを継承することもできません（内部で `java.lang.Enum` を継承しているため）。インターフェースの実装はできます。\n\n> 💡 `ordinal()` は便利ですが、定数の順番を入れ替えると値が変わってしまいます。永続化やロジックの判断には使わず、表示や並び順の目安として使うのが安全です。\n:::",
+      "explanation": "この回でできるようになること … **「春・夏・秋・冬」のような決まった選択肢だけが入る型を作る**。\n\n## 「取りうる値」を限定する\n\n季節を表すのに文字列を使うと、何でも入ってしまいます。\n\n```java\nString season = \"はる\";        // 打ち間違えてもコンパイルは通る\n```\n\n**`enum`（列挙型）** を使うと、**決められた値しか入れられない型** を作れます。\n\n```java\nenum Season {\n    SPRING, SUMMER, AUTUMN, WINTER\n}\n\nSeason s = Season.SPRING;\nSeason t = Season.SPRINGG;     // ❌ コンパイルエラー\n```\n\n打ち間違いがコンパイル時に分かります。定数の名前は **大文字** にするのが慣習です。\n\n## 使える機能\n\n| 書き方 | 意味 |\n|---|---|\n| `Season.SPRING` | 定数を取り出す |\n| `Season.values()` | 全定数の配列 |\n| `Season.valueOf(\"SPRING\")` | 名前から定数を得る |\n| `s.name()` | 定数の名前（`\"SPRING\"`） |\n| `s.ordinal()` | 宣言順の番号（**`0` から**） |\n\n```java\nfor (Season s : Season.values()) {\n    System.out.println(s.ordinal() + \" \" + s.name());\n}\n```\n\n`enum` の定数は **1つずつしか存在しない** ので、`==` で比較できます\n（`String` と違うところです）。`equals` でも構いません。\n\n```java\nif (s == Season.SPRING) { ... }        // ✅ これでよい\n```\n\n`switch` でも使えます。すべての定数を書けば `default` を省略できます（18-2）。省略しておくと、あとで定数を増やしたとき、`case` の書き忘れが**コンパイルエラーになって気づけます**。\n\n```java\nString japanese = switch (s) {\n    case SPRING -> \"春\";\n    case SUMMER -> \"夏\";\n    case AUTUMN -> \"秋\";\n    case WINTER -> \"冬\";\n};\n```\n\n`case` には `Season.SPRING` ではなく **`SPRING` とだけ書く** のがふつうです（`switch` の対象が `Season` なので、型名を付けなくても通じます。JDK 21 以降は `Season.SPRING` と書いても通ります）。\n\n> ⚠️ 間違えやすい点 … `valueOf` に存在しない名前を渡すと **`IllegalArgumentException`** です（`null` を渡すと `NullPointerException`）。大文字小文字も区別されるので、`valueOf(\"spring\")` は例外になります。\n\n## フィールドとメソッドを持てる\n\n`enum` は実はクラスです。そのため各定数に値を持たせられます。\n\n```java\nenum Season {\n    SPRING(\"春\"), SUMMER(\"夏\"), AUTUMN(\"秋\"), WINTER(\"冬\");    // ← セミコロンが必要\n\n    private final String japanese;\n\n    Season(String japanese) {          // コンストラクタは private 扱い\n        this.japanese = japanese;\n    }\n\n    String japanese() {\n        return japanese;\n    }\n}\n\nSystem.out.println(Season.SPRING.japanese());     // 春\n```\n\n定数の一覧の最後に **セミコロン** が必要です（フィールドが続くため）。\nコンストラクタは外から呼べません（`new Season(...)` はコンパイルエラー）。\n定数はクラスの読み込み時に1回だけ作られます。\n\n:::more `enum` でできないこと／`ordinal()` を頼りにしない\n> ⚠️ 間違えやすい点 … `enum` は `new` できません。また、他のクラスを継承することもできません（内部で `java.lang.Enum` を継承しているため）。インターフェースの実装はできます。\n\n> 💡 `ordinal()` は便利ですが、定数の順番を入れ替えると値が変わってしまいます。永続化やロジックの判断には使わず、表示や並び順の目安として使うのが安全です。\n:::",
       "samples": [
         {
           "caption": "enum に日本語を持たせる",
@@ -779,8 +779,8 @@
         }
       ],
       "hints": [
-        "複数のcaseはカンマでまとめられます。",
-        "switch式の閉じかっこの後ろにセミコロンが必要です。"
+        "土曜と日曜は、同じ結果になるので1行にまとめられます。`case \"SAT\", \"SUN\" -> \"weekend\";` です。",
+        "残りは `default -> \"weekday\";` です。`var type = switch (day) { … };` と、最後に `;` を付けます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        var day = new Scanner(System.in).next();\n        var type = switch (day) {\n            case \"SAT\", \"SUN\" -> \"weekend\";\n            default -> \"weekday\";\n        };\n        System.out.println(type);\n    }\n}\n",
       "extraTasks": [
@@ -816,8 +816,8 @@
             }
           ],
           "hints": [
-            "bestがnull、またはpの価格がより高いときだけ更新します。",
-            "recordの値は `p.price()` のようなアクセサで読みます。"
+            "`best` がまだ `null` のときは、比べる相手がいません。`best == null ||` を先に書きます。",
+            "条件は `best == null || p.price() > best.price()` です。`>=` にすると、同じ値段のとき後のほうに入れ替わってしまいます。"
           ],
           "solution": "import java.util.*;\n\nrecord Product(String name, int price) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        var sc = new Scanner(System.in);\n        var n = sc.nextInt();\n        Product best = null;\n        for (var i = 0; i < n; i++) {\n            var p = new Product(sc.next(), sc.nextInt());\n            if (best == null || p.price() > best.price()) {\n                best = p;\n            }\n        }\n        System.out.println(best.name() + \"=\" + best.price());\n    }\n}\n",
           "sourceChecks": [
@@ -852,8 +852,8 @@
             }
           ],
           "hints": [
-            "valueOfは列挙定数と同じ文字列を受け取ります。",
-            "すべてのenum定数をcaseに書けばdefaultは不要です。"
+            "`var priority = switch (level) { … };` の形です。中は `case LOW -> 1;` のように書きます。",
+            "3つの定数を全部書けば、`default` は要りません。"
           ],
           "solution": "import java.util.*;\n\nenum Level {\n    LOW, MEDIUM, HIGH\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        var level = Level.valueOf(new Scanner(System.in).next());\n        var priority = switch (level) {\n            case LOW -> 1;\n            case MEDIUM -> 2;\n            case HIGH -> 3;\n        };\n        System.out.println(\"priority=\" + priority);\n    }\n}\n",
           "sourceChecks": [

@@ -878,9 +878,9 @@
           "question": "自作クラスを `HashSet` へ入れて重複を取り除きたいとき、必ず要るのはどれでしょう。",
           "choices": [
             "`equals` だけを上書きする",
-            "`equals` と `hashCode` の両方を上書きする",
-            "`Comparable` を実装する",
-            "`toString` を上書きする"
+            "`equals` と `hashCode` を上書きする",
+            "`Comparable` を実装して、順番を決める",
+            "`toString` を上書きして、中身を表示する"
           ],
           "answer": 1,
           "explanation": "`HashSet` はまず `hashCode` で置き場所を決め、同じ場所にあるものだけ `equals` で比べます。`hashCode` を上書きしないと中身が同じ2つが別の場所へ入り、`equals` が一度も呼ばれません。並べ替えたいときに要るのが `Comparable` です。"
@@ -929,8 +929,8 @@
         }
       ],
       "hints": [
-        "TreeMapならキーが自然順に並びます。",
-        "`counts.put(word, counts.getOrDefault(word, 0) + 1)` で件数を増やせます（`getOrDefault` は、まだ無いキーのときに `0` を返します）。"
+        "いまの回数を取り出し、`1` を足して、同じキーで入れ直します。",
+        "まだ無い単語では、`counts.getOrDefault(word, 0)` が `0` を返します。`counts.put(word, counts.getOrDefault(word, 0) + 1);` です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Integer> counts = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String word = sc.next();\n            counts.put(word, counts.getOrDefault(word, 0) + 1);\n        }\n        for (Map.Entry<String, Integer> e : counts.entrySet()) {\n            System.out.println(e.getKey() + \"=\" + e.getValue());\n        }\n    }\n}\n",
       "extraTasks": [
@@ -963,8 +963,8 @@
             }
           ],
           "hints": [
-            "入力値をTreeSetへaddします。",
-            "拡張forで順番に表示し、2個目から空白を付けます。"
+            "`n` 回くり返して、`values.add(sc.nextInt());` で入れます。重なりと並び順は `TreeSet` に任せます。",
+            "表示は `for (int v : values)` です。「最初の1つか」を覚える `boolean first = true;` を用意し、2つ目からは先に `\" \"` を出します。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<Integer> values = new TreeSet<>();\n        for (int i = 0; i < n; i++) {\n            values.add(sc.nextInt());\n        }\n        boolean first = true;\n        for (int v : values) {\n            if (!first) {\n                System.out.print(\" \");\n            }\n            System.out.print(v);\n            first = false;\n        }\n        System.out.println();\n    }\n}\n",
           "sourceChecks": [

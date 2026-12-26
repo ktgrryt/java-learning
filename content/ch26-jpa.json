@@ -202,8 +202,8 @@
         }
       ],
       "hints": [
-        "loop内で `em.persist(new Task(t))`。",
-        "`Task found=em.find(Task.class,id)`。nullで分けます。"
+        "①は `em.persist(new Task(t));` です。くり返しの中で、1件ずつ保存します。",
+        "②は `Task found = em.find(Task.class, id);` です。無ければ `null` なので、`not found` と分けます。"
       ],
       "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass Task {\n    @Id\n    @GeneratedValue\n    Long id;\n    String text;\n\n    protected Task() { }\n\n    Task(String t) {\n        text = t;\n    }\n}\n\npublic class JpaFind {\n    public static void main(String[] a) {\n        EntityManager em = MiniJpa.open();\n        for (String t : List.of(\"設計\", \"実装\", \"テスト\")) {\n            em.persist(new Task(t));\n        }\n        long id = new Scanner(System.in).nextLong();\n        Task found = em.find(Task.class, id);\n        System.out.println(found == null ? \"not found\" : found.id + \":\" + found.text);\n    }\n}\n",
       "extraTasks": [
@@ -226,8 +226,9 @@
             }
           ],
           "hints": [
-            "findし、nullでなければremove。",
-            "同じJPQLをもう一度実行してafterを取り、sizeを表示。"
+            "①は `em.find(Task.class, id)` で探し、`null` でなければ `em.remove(found);` です。",
+            "②は、はじめと同じJPQLをもう一度実行して `after` に入れます。前に取った `before` のリストは、消しても変わりません。",
+            "③は `before.size()` と `after.size()` を出力します。"
           ],
           "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass Task {\n    @Id\n    @GeneratedValue\n    Long id;\n    String text;\n\n    protected Task() { }\n\n    Task(String t) {\n        text = t;\n    }\n}\n\npublic class JpaRemove {\n    public static void main(String[] a) {\n        EntityManager em = MiniJpa.open();\n        for (String t : List.of(\"a\", \"b\", \"c\")) {\n            em.persist(new Task(t));\n        }\n        long id = new Scanner(System.in).nextLong();\n        List<Task> before = em.createQuery(\"SELECT t FROM Task t\", Task.class).getResultList();\n        Task found = em.find(Task.class, id);\n        if (found != null) {\n            em.remove(found);\n        }\n\n        List<Task> after = em.createQuery(\"SELECT t FROM Task t\", Task.class).getResultList();\n        System.out.println(\"before=\" + before.size() + \" after=\" + after.size());\n    }\n}\n",
           "sourceChecks": [
@@ -298,8 +299,8 @@
         }
       ],
       "hints": [
-        "`createQuery(\"SELECT p FROM Person p WHERE p.name = :name\", Person.class)`。",
-        "続けて `.setParameter(\"name\", name).getResultList()`。"
+        "`em.createQuery(\"SELECT p FROM Person p WHERE p.name = :name\", Person.class)` で検索を作ります。",
+        "続けて `.setParameter(\"name\", name)` で値を入れ、`.getResultList()` で受け取ります。件数は `size()` です。"
       ],
       "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass Person {\n    @Id\n    @GeneratedValue\n    Long id;\n    String name;\n\n    protected Person() { }\n\n    Person(String n) {\n        name = n;\n    }\n}\n\npublic class JpaQuery {\n    public static void main(String[] a) {\n        EntityManager em = MiniJpa.open();\n        for (String n : List.of(\"山田\", \"佐藤\", \"山田\")) {\n            em.persist(new Person(n));\n        }\n        String name = new Scanner(System.in).nextLine();\n        List<Person> list = em\n                .createQuery(\"SELECT p FROM Person p WHERE p.name = :name\", Person.class)\n                .setParameter(\"name\", name)\n                .getResultList();\n        System.out.println(\"件数=\" + list.size());\n    }\n}\n",
       "extraTasks": [
@@ -327,8 +328,8 @@
             }
           ],
           "hints": [
-            "この演習は仕組みの模擬です。`if(version != expected) return false;` と比較します。",
-            "一致時だけtextを変更しversionを増やしてtrueを返します。実JPAの `@Version` ではこの処理をプロバイダーが行います。"
+            "読んだときの番号 `expected` と、いまの `version` が違えば、ほかの人が先に書き換えています。`return false;` です。",
+            "同じときだけ `text = next;` と `version++;` をして、`return true;` です。本物のJPAでは、`@Version` を付けるだけでこれをしてくれます。"
           ],
           "solution": "import java.util.*;\n\nclass Document {\n    int version;\n    String text;\n\n    Document(int v, String t) {\n        version = v;\n        text = t;\n    }\n\n    boolean update(int expected, String next) {\n        if (version != expected) {\n            return false;\n        }\n        text = next;\n        version++;\n        return true;\n    }\n}\n\npublic class JpaVersion {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        Document d = new Document(sc.nextInt(), \"old\");\n        int expected = sc.nextInt();\n        if (d.update(expected, \"new\")) System.out.println(\"更新 version=\" + d.version);\n        else System.out.println(\"競合: 再読込してください\");\n    }\n}\n",
           "sourceChecks": [
@@ -414,29 +415,29 @@
       ],
       "quiz": [
         {
-          "question": "管理状態Entityをトランザクション内で変更したときの一般的な動作は？",
+          "question": "トランザクションの中で、管理状態のEntityの値を書き換えました。どうなるでしょう。",
           "choices": [
-            "`persist` を呼び直さないと反映されない",
-            "Servletへ変換される",
-            "自動で削除される",
-            "dirty checkingで更新対象になる"
+            "`persist` を呼び直すまで、DBには反映されない",
+            "`merge` を呼ぶまで、変更は記録されない",
+            "トランザクションが終わると、変更は捨てられる",
+            "変更が見つけられ、UPDATEが発行される"
           ],
           "answer": 3,
-          "explanation": "管理状態のEntityは永続化コンテキストが変更を検出するので、`persist` を呼び直す必要はありません（`persist` は新しいEntityを管理下へ入れる操作です）。Servletへ変換されることも、自動で削除されることもありません。検出された変更は、通常flushの時点でUPDATEへ変換されます。"
+          "explanation": "管理状態のEntityは、JPAが読み込んだときの値と比べて変更を見つけ（dirty checking）、通常は確定するときにUPDATEを発行します。`persist` は新しいEntityを管理に入れる操作、`merge` は管理から外れたEntityを戻す操作なので、どちらも要りません。変更が捨てられるのは、ロールバックしたときです。"
         },
         {
-          "question": "mergeの戻り値について正しいのは？",
+          "question": "`merge` の戻り値について、正しいのはどれでしょう。",
           "choices": [
-            "内容をコピーした管理実体なので戻り値を使う",
-            "渡したdetached実体と必ず同一",
-            "ResultSet",
-            "主キーが未設定のときだけ新しい実体を返す"
+            "中身を写した管理状態のEntityなので、これを使う",
+            "渡したEntityそのものが、管理状態になって返る",
+            "更新した行の数が返る",
+            "更新する前の、古い内容のEntityが返る"
           ],
           "answer": 0,
-          "explanation": "渡した detached な実体がそのまま管理状態になるわけではありません。`ResultSet` はJDBCの型で `merge` は返しません。主キーの有無で戻り値の意味が変わるのでもありません。`merge` は内容をコピーした**別の管理実体**を返すので、以降はその戻り値を使います。元の実体を触り続けても保存されません。"
+          "explanation": "`merge` は、渡したEntityの中身を写した**別の**Entityを管理状態にして返します。渡したほうは管理されないままなので、そちらを書き換えても保存されません。以降は戻り値を使います。行の数を返すのはJDBCの `executeUpdate`、古い内容を返す機能はありません。"
         },
         {
-          "question": "N+1問題への対策候補は？",
+          "question": "N+1問題を直すには、どうするとよいでしょう。",
           "choices": [
             "トランザクションを外して都度コミットするようにする",
             "必要な関連のJOIN FETCHやDTO projection",
@@ -447,15 +448,15 @@
           "explanation": "トランザクションを外して都度コミットしても、発行されるSQLの本数は変わりません。すべてEAGERにすると、要らない関連まで毎回取ってきて別の遅さを作ります。ループの中の `find` を増やすのは問題そのものです。使う場面ごとに、必要な関連だけを `JOIN FETCH` かDTO projectionで一度に取ります。"
         },
         {
-          "question": "@Versionの目的は？",
+          "question": "`@Version` を付けると、何ができるでしょう。",
           "choices": [
-            "SQLインジェクション対策",
-            "楽観ロックによる更新競合検出",
-            "パスワード暗号化",
-            "主キー自動採番"
+            "行を読むあいだ、ほかの更新を待たせる",
+            "読んだあとの、ほかの人の更新に気づく",
+            "更新した日時を、自動で記録する",
+            "主キーの番号を、自動で振る"
           ],
           "answer": 1,
-          "explanation": "SQLインジェクション対策はプレースホルダ、パスワードの保護はハッシュ、主キーの採番は`@GeneratedValue` の担当で、どれも `@Version` とは別です。`@Version` はJPAが更新条件へversionを含めることで、読み込んだあとに別の処理が更新した競合を検出します（アプリが手で増やすものではありません）。"
+          "explanation": "`@Version` を付けると、JPAは更新のときに「読んだときと同じ番号か」を条件に加えます。ほかの人が先に更新していれば番号が変わっているので、上書きせずに例外で知らせます。待たせるのは悲観ロックです。日時の記録や主キーの採番（`@GeneratedValue`）は、別の機能です。"
         }
       ],
       "sourceChecks": [
@@ -478,7 +479,7 @@
         "ch26-o1",
         "ch26-o2"
       ],
-      "explanation": "## この章の知識を、自分の手で組み合わせよう\n\nここでは、**Entityマッピング・EntityManager・JPQL・DTO・Version**をまとめて使います。新しい文法は登場しません。分からなくなったら、直前までの解説やサンプルへ戻って確認して大丈夫です。\n\n### 3問の進め方\n\n1. **基本**で、中心となる書き方をもう一度使う\n2. **組み合わせ**で、章内の複数の知識を一緒に使う\n3. **実践**で、少し現実的な入力と条件を整理する",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| クラスを表に対応させる | クラスに `@Entity` |\n| 主キーを決め、番号を自動で振る | `@Id @GeneratedValue Long id;` |\n| 新しく保存する | `em.persist(book);` |\n| 主キーで1件探す | `Book b = em.find(Book.class, id);` |\n| 条件で探す | `em.createQuery(\"SELECT c FROM Customer c WHERE c.name = :name\", Customer.class)` |\n| `:name` に値を入れて受け取る | `.setParameter(\"name\", name).getResultList()` |\n\n### 間違えやすいところ\n\n- `find` で見つからないときは、例外ではなく **`null`** が返ります。\n- JPQLに書くのは表や列の名前ではなく、**クラス名とフィールド名**です。大文字と小文字も区別されます。\n- `setParameter` の名前には、`:` を付けません。\n- Entityには、引数なしのコンストラクタも必要です。",
       "samples": [
         {
           "caption": "復習用サンプル：MiniJpaで名前付きパラメータの形を確認する",
@@ -538,8 +539,8 @@
             }
           ],
           "hints": [
-            "`em.find(Book.class, id)` を呼びます。",
-            "戻り値がnullかどうかで分岐します。"
+            "`Book b = em.find(Book.class, id);` で探します。",
+            "見つからないと `null` が返ります。`b == null` なら `not found`、そうでなければ `b.id + \":\" + b.title` を出力します。"
           ],
           "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass Book {\n    @Id\n    @GeneratedValue\n    Long id;\n    String title;\n\n    protected Book() { }\n\n    Book(String t) {\n        title = t;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        EntityManager em = MiniJpa.open();\n        for (String t : List.of(\"A\", \"B\", \"C\")) em.persist(new Book(t));\n        long id = new Scanner(System.in).nextLong();\n        Book b = em.find(Book.class, id);\n        System.out.println(b == null ? \"not found\" : b.id + \":\" + b.title);\n    }\n}\n",
           "sourceChecks": [
@@ -582,8 +583,8 @@
             }
           ],
           "hints": [
-            "JPQLは `SELECT c FROM Customer c WHERE c.name = :name` です。JPQLはEntityのフィールド名nameを使います。",
-            "`.setParameter(\"name\", name)` で値を入れ、`.getResultList()` で受け取ります。"
+            "JPQLは `SELECT c FROM Customer c WHERE c.name = :name` です。表の名前ではなく、クラス名とフィールド名を書きます。",
+            "値は `.setParameter(\"name\", name)` で渡し、`.getResultList()` の `size()` が件数です。"
           ],
           "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass Customer {\n    @Id\n    @GeneratedValue\n    Long id;\n    String name;\n\n    protected Customer() { }\n\n    Customer(String n) {\n        name = n;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        EntityManager em = MiniJpa.open();\n        for (String n : List.of(\"Aki\", \"Ren\", \"Aki\")) em.persist(new Customer(n));\n        String name = new Scanner(System.in).next();\n        List<Customer> found = em\n                .createQuery(\"SELECT c FROM Customer c WHERE c.name = :name\", Customer.class)\n                .setParameter(\"name\", name)\n                .getResultList();\n        System.out.println(\"count=\" + found.size());\n    }\n}\n",
           "sourceChecks": [

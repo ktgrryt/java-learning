@@ -1,4 +1,4 @@
-# CI・container・releaseラボ
+# CI・コンテナ・リリースのラボ
 
 ## 必要なもの
 
@@ -8,9 +8,9 @@
 
 > `ContainerApp` の直接起動は JDK 21.0.8 (IBM Semeru) / macOS 15 で動作確認。コンテナのビルドと実行はこの環境で未確認です。
 
-`ci-maven.yml` は教材用のworkflow例なので、リポジトリ直下の `.github/workflows` には
-置いていません。自分のプロジェクトへ移すときはJDKのdistribution/version、Maven wrapper、
-権限、cache keyを確認します。
+`ci-maven.yml` は教材用の例なので、リポジトリ直下の `.github/workflows` には置いていません。
+自分のプロジェクトへ移すときは、JDKの配布元と版、Maven Wrapperがあるか、与える権限、
+キャッシュのキーを確かめてください。
 
 ## まずコンテナなしで動かす
 
@@ -37,7 +37,7 @@ READY
 
 ## コンテナで動かす
 
-`ContainerApp.java` と `Dockerfile` は、非root、read-onlyを前提にした最小例です。
+`ContainerApp.java` と `Dockerfile` は、管理者（root）以外の権限と、書き込み禁止で動かす最小の例です。
 Podmanなら `docker` を `podman` に読み替えられます。
 
 ```bash
@@ -51,10 +51,9 @@ docker stop --time=10 <container-id>
 
 ## 確認すること
 
-- SIGTERM後に新規受付を止めて期限内に終了するか（`docker stop --time=10` が
-  タイムアウトせず終わるか）
-- memory limit内でheap、metaspace、thread、direct memoryが収まるか
-  （`--memory=256m` で `-Xmx256m` を指定すると落ちやすい。アプリ内のレッスン
-  「コンテナとJVMの資源を合わせる」と同じ話です）
-- image scanとSBOMがbase image/JDK/application依存を列挙するか
-- 同じimageを設定だけ変えてstageからproductionへ昇格できるか
+- **止まり方** … `docker stop --time=10` のあと、新しい受付を止めて、10秒以内に終わるか
+- **メモリの上限** … ヒープだけでなく、Metaspaceやスレッドのぶんも合わせて上限に収まるか。
+  `--memory=256m` のときに `-Xmx256m` を指定すると、ヒープだけで使い切って落ちやすくなります
+  （アプリ内のレッスン「コンテナとJVMの資源を合わせる」と同じ話です）
+- **中身の一覧** … イメージの検査とSBOMに、土台のイメージ・JDK・使っているライブラリが出てくるか
+- **同じイメージを使い回せるか** … 作り直さず、設定だけを変えて、検証環境から本番へ移せるか

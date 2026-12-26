@@ -91,8 +91,8 @@
             }
           ],
           "hints": [
-            "`sealed abstract class Shape permits Circle, Rectangle {}`。",
-            "Circleはfinal、Rectangleはnon-sealed。"
+            "`Shape` は `sealed abstract class Shape permits Circle, Rectangle { }` です。`permits` の後ろに、継承してよいクラスを並べます。",
+            "`Circle` はこれ以上継承させないので `final class Circle extends Shape { }`、`Rectangle` は自由に継承させるので `non-sealed class Rectangle extends Shape { }` です。"
           ],
           "solution": "import java.util.*;\n\nsealed abstract class Shape permits Circle, Rectangle { }\n\nfinal class Circle extends Shape { }\n\nnon-sealed class Rectangle extends Shape { }\n\npublic class Main {\n    public static void main(String[] args) {\n        String kind = new Scanner(System.in).next();\n        Shape s = kind.equals(\"circle\") ? new Circle() : new Rectangle();\n        System.out.println(s.getClass().getSimpleName());\n    }\n}\n",
           "sourceChecks": [
@@ -121,7 +121,7 @@
       ],
       "quiz": [
         {
-          "question": "sealed型の直接サブタイプが宣言するものは？",
+          "question": "`sealed` な型を直接継承するクラスには、何を付けるでしょう。",
           "choices": [
             "必ず public static である",
             "final/sealed/non-sealedのいずれか",
@@ -257,7 +257,7 @@
       ],
       "quiz": [
         {
-          "question": "型パターンのcase順でコンパイルエラーになり得るものは？",
+          "question": "型パターンの `switch` で、コンパイルエラーになるのはどの書き方でしょう。",
           "choices": [
             "case nullを追加",
             "CharSequenceをStringより前",
@@ -367,15 +367,15 @@
       ],
       "quiz": [
         {
-          "question": "record patternの主な役割は？",
+          "question": "record patternを使うと、何ができるでしょう。",
           "choices": [
-            "recordを可変にする",
-            "GCを停止する",
-            "型確認とコンポーネント取り出しを同時に行う",
-            "privateなフィールドへ直接アクセスして書き換えられる"
+            "recordのフィールドを、あとから書き換えられるようにする",
+            "recordを、キーと値の `Map` に変換する",
+            "型を確かめるのと同時に、中の値を変数へ取り出す",
+            "recordのコンストラクタに、値の検査を足す"
           ],
           "answer": 2,
-          "explanation": "record patternは可変にする仕組みではなく、GCとも無関係で、privateフィールドを書き換えるものでもありません。`case Point(int x, int y)` と書くと、「Pointか」の判定と「中身をxとyへ取り出す」を一度に行えます。判定・キャスト・呼び出しを別々に書く必要がなくなります。"
+          "explanation": "`case Point(int x, int y)` と書くと、「`Point` か」の判定と「中身を `x` と `y` へ取り出す」を一度に行えます。取り出すのは値だけで、recordのフィールドは書き換えられないままです。`Map` には変換しません。値の検査を書く場所は、record側のコンパクトコンストラクタです。"
         }
       ],
       "sourceChecks": [
@@ -472,7 +472,7 @@
       ],
       "quiz": [
         {
-          "question": "実行時にアノテーションを読みたいときのRetentionは？",
+          "question": "実行中にアノテーションを読み取りたいとき、`@Retention` に何を指定するでしょう。",
           "choices": [
             "SOURCE",
             "RUNTIME",
@@ -530,7 +530,8 @@
         }
       ],
       "hints": [
-        "Celsiusはそのまま、Fahrenheitは `(value-32)*5/9`。"
+        "`return switch (t) { … };` の形です。`case Celsius(double v) -> v;` と書くと、中の値を `v` で受け取れます。",
+        "華氏から摂氏へは `(v - 32) * 5 / 9` です。`sealed` なので、2つ書けば `default` は要りません。"
       ],
       "solution": "import java.util.*;\n\nsealed interface Temperature permits Celsius, Fahrenheit { }\n\nrecord Celsius(double value) implements Temperature { }\n\nrecord Fahrenheit(double value) implements Temperature { }\n\npublic class Main {\n    static double celsius(Temperature t) {\n        return switch (t) {\n            case Celsius(double v) -> v;\n            case Fahrenheit(double v) -> (v - 32) * 5 / 9;\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String unit = sc.next();\n        double v = sc.nextDouble();\n        Temperature t = unit.equals(\"C\") ? new Celsius(v) : new Fahrenheit(v);\n        System.out.printf(Locale.ROOT, \"%.1f%n\", celsius(t));\n    }\n}\n",
       "extraTasks": [
@@ -567,7 +568,8 @@
             }
           ],
           "hints": [
-            "switchで2つのrecord patternを網羅します。"
+            "`return switch (n) { … };` の形です。`case Email(String a) -> \"email:\" + a;` のように、中の値を取り出して使います。",
+            "`Sms` も同じ形です。2つ書けば全部の種類がそろうので、`default` は要りません。"
           ],
           "solution": "import java.util.*;\n\nsealed interface Notice permits Email, Sms { }\n\nrecord Email(String address) implements Notice { }\n\nrecord Sms(String number) implements Notice { }\n\npublic class Main {\n    static String route(Notice n) {\n        return switch (n) {\n            case Email(String a) -> \"email:\" + a;\n            case Sms(String p) -> \"sms:\" + p;\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Notice n = sc.next().equals(\"email\") ? new Email(sc.next()) : new Sms(sc.next());\n        System.out.println(route(n));\n    }\n}\n",
           "sourceChecks": [
@@ -625,7 +627,7 @@
       ],
       "quiz": [
         {
-          "question": "sealed階層をswitchで網羅する利点は？",
+          "question": "`sealed` な型の `switch` で、`default` を書かずに全部の型を並べると、何がよいのでしょう。",
           "choices": [
             "実行時に型の情報が消える",
             "サブタイプ追加時に処理漏れをコンパイラが検出できる",
@@ -647,18 +649,18 @@
           "explanation": "`non-sealed` はsealed階層の子に付ける修飾子で、recordの既定ではありません。`abstract` にはできず（必ず実体を持つため）、`interface` でもありません。recordは暗黙に `final` なので継承できません。値をそのまま表す型なので、振る舞いを差し替える余地を作らない設計です。"
         },
         {
-          "question": "when guardの役割は？",
+          "question": "`case Integer n when n > 0` の `when` は、何をしているでしょう。",
           "choices": [
-            "型パターンへ追加条件を付ける",
-            "アノテーションを削除する",
-            "recordを可変にする",
-            "GCを実行する"
+            "型が一致したあとに、値の条件を足す",
+            "一致しなかったときの既定の処理を書く",
+            "型が一致する前に、`null` かどうかを調べる",
+            "複数の型を、1つの `case` にまとめる"
           ],
           "answer": 0,
-          "explanation": "アノテーションの削除やrecordの可変化、GCの実行とは関係ありません。`when` は型パターンが一致した**あと**に、値そのものの条件を足すものです。`case Integer n when n > 0` と書けば、型と値の条件を1つのcaseにまとめられます。"
+          "explanation": "`case Integer n when n > 0` のように書くと、「`Integer` である」に加えて「0より大きい」まで絞れます。`when` の条件が調べられるのは、型が一致した**あと**です。既定の処理は `default`、`null` は `case null` が受け持ちます。複数の型をまとめる機能ではありません。"
         },
         {
-          "question": "リフレクションを濫用しない理由は？",
+          "question": "リフレクションを、普段の業務処理で多用しないほうがよいのはなぜでしょう。",
           "choices": [
             "Javaのモジュールでは使えなくなるから",
             "privateなメンバーへは触れられないから",

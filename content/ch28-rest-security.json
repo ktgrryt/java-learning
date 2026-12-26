@@ -205,8 +205,8 @@
         }
       ],
       "hints": [
-        "id==1なら `Response.ok(new ProductDto(1,\"book\")).build()`。",
-        "それ以外は `Response.status(404).entity(new ApiError(...)).build()`。"
+        "`id == 1` なら `return Response.ok(new ProductDto(1, \"book\")).build();` です。",
+        "それ以外は `Response.status(404)` に、`.entity(new ApiError(\"NOT_FOUND\", \"商品が見つかりません\"))` と `.build()` をつなげます。"
       ],
       "solution": "import jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord ProductDto(long id, String name) { }\n\nrecord ApiError(String code, String message) { }\n\nclass ProductApi {\n    Response find(long id) {\n        if (id == 1) {\n            return Response.ok(new ProductDto(1, \"book\")).build();\n        }\n        return Response.status(404)\n                .entity(new ApiError(\"NOT_FOUND\", \"商品が見つかりません\"))\n                .build();\n    }\n}\n\npublic class RestResponse {\n    public static void main(String[] a) {\n        long id = new Scanner(System.in).nextLong();\n        Response r = new ProductApi().find(id);\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n",
       "extraTasks": [
@@ -303,9 +303,9 @@
         }
       ],
       "hints": [
-        "callerが-なら401でreturn。",
-        "許可条件は `role.equals(\"admin\") || role.equals(\"user\") && caller.equals(owner)`。",
-        "演算子の優先順位が伝わるよう括弧を付けてもよいです。"
+        "ログインしていない人を、先に断ります。`caller.equals(\"-\")` なら `401 Unauthorized` と出力して `return;` です。",
+        "許可するのは、管理者か、自分のものを見る利用者です。`role.equals(\"admin\") || (role.equals(\"user\") && caller.equals(owner))` です。",
+        "`&&` は `||` より先に計算されます。かっこを付けると、読む人に伝わりやすくなります。"
       ],
       "solution": "import java.util.*;\n\npublic class RestAuth {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        String role = sc.next();\n        String owner = sc.next();\n        if (caller.equals(\"-\")) {\n            System.out.println(\"401 Unauthorized\");\n            return;\n        }\n        boolean allowed = role.equals(\"admin\") || (role.equals(\"user\") && caller.equals(owner));\n        System.out.println(allowed ? \"200 OK\" : \"403 Forbidden\");\n    }\n}\n",
       "extraTasks": [
@@ -347,7 +347,7 @@
       ],
       "quiz": [
         {
-          "question": "RESTのURL設計として基本に沿うものは？",
+          "question": "RESTのURLとして、基本に沿っているのはどれでしょう。",
           "choices": [
             "POST /createUserNow",
             "GET /getUsers",
@@ -358,18 +358,18 @@
           "explanation": "`/createUserNow` と `/getUsers` は操作名をURLに入れていて、HTTPメソッドと役割が重複します。`GET /deleteUser/42` はGETで削除するので、リンクを開いたりクローラが辿るだけでデータが消えます。URLは資源を名詞で表し、何をするかはメソッドで表します。"
         },
         {
-          "question": "作成成功でよく使う組み合わせは？",
+          "question": "POSTで新しい本を登録できました。返すステータスコードとヘッダーはどれがよいでしょう。",
           "choices": [
-            "201とLocation",
-            "200とスタックトレース",
-            "404とCookie",
-            "500とパスワード"
+            "`201` と `Location`",
+            "`200` と、作成した件数",
+            "`204` と、空の本文",
+            "`302` と `Location`"
           ],
           "answer": 0,
-          "explanation": "200はすでにある資源を返したときの形で、作ったものの場所が分かりません。スタックトレースやパスワードを返してはいけません。404は見つからないとき、500は失敗したときのコードです。作成の成功は201で、作った資源の位置を `Location` ヘッダで示します。"
+          "explanation": "新しいリソースを作ったときは `201 Created` を返し、`Location` ヘッダーで作ったものの場所を示します。`200` と件数だけでは、作ったものをどこで見られるか分かりません。`204` は、返す本文が無い成功（削除など）に使います。`302` は「別の場所へ移動してください」という指示です。"
         },
         {
-          "question": "認証済み利用者が他人のIDへアクセスできないようにする対策は？",
+          "question": "ログインした利用者が、URLの番号を変えて他人の注文を見てしまうのを防ぐには、どうするでしょう。",
           "choices": [
             "CORSの許可元を設定し、別ドメインからの呼び出しを絞る",
             "画面側で操作できないボタンを隠し、要求を送らせない",
@@ -380,7 +380,7 @@
           "explanation": "CORSはブラウザからの呼び出し元を制限するだけで、直接叩かれれば効きません。ボタンを隠すのは見た目の話で、URLを打てば通ります。IDを推測しにくくするのは当てにくくするだけで、1件漏れたらそれは守れません。要求ごとに、その対象データの所有者と権限をサーバ側で確かめます。"
         },
         {
-          "question": "パスワード保存に適するものは？",
+          "question": "パスワードは、どう保存するのがよいでしょう。",
           "choices": [
             "password hashing用アルゴリズムとsalt",
             "そのまま平文で保存し、必要なときに読み出す",
@@ -433,8 +433,8 @@
         }
       ],
       "hints": [
-        "Mapから取得した結果がnullかを確認します。",
-        "成功はResponse.ok、未検出はResponse.status(404)を使います。"
+        "`String book = books.get(id);` で探します。登録が無ければ `null` です。",
+        "見つかれば `Response.ok(book).build()`、無ければ `Response.status(404).entity(\"not found\").build()` を返します。"
       ],
       "solution": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport java.util.*;\n\n@Path(\"/books\")\nclass BookResource {\n    private final Map<Integer, String> books = Map.of(1, \"Java\", 2, \"API\");\n\n    @GET\n    @Path(\"/{id}\")\n    Response find(@PathParam(\"id\") int id) {\n        String book = books.get(id);\n        if (book == null) {\n            return Response.status(404).entity(\"not found\").build();\n        }\n        return Response.ok(book).build();\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Response r = new BookResource().find(new Scanner(System.in).nextInt());\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n",
       "extraTasks": [
@@ -475,8 +475,8 @@
             }
           ],
           "hints": [
-            "fromはpage×sizeですが、一覧サイズを超えないようMath.minします。",
-            "page<0またはsize<=0は先に400として処理します。"
+            "①は、`page < 0 || size <= 0` なら `400 Bad Request` と出力して `return;` です。",
+            "②の始まりは `Math.min(page * size, all.size())`、終わりは `Math.min(from + size, all.size())` です。一覧の長さを超えないので、`all.subList(from, to)` が例外になりません。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int page = sc.nextInt();\n        int size = sc.nextInt();\n        List<Integer> all = new ArrayList<>();\n        for (int i = 1; i <= 10; i++) {\n            all.add(i);\n        }\n\n        if (page < 0 || size <= 0) {\n            System.out.println(\"400 Bad Request\");\n            return;\n        }\n        int from = Math.min(page * size, all.size());\n        int to = Math.min(from + size, all.size());\n        System.out.println(all.subList(from, to));\n    }\n}\n"
         },
@@ -512,8 +512,8 @@
             }
           ],
           "hints": [
-            "認証の有無を最初に判定します。",
-            "認可はadminか、callerとownerが同じかで判定します。"
+            "ログインしていない人を、先に断ります。`caller.equals(\"-\")` なら `401 Unauthorized` と出力して `return;` です。",
+            "次に、`role.equals(\"admin\") || caller.equals(owner)` なら `200 OK`、そうでなければ `403 Forbidden` です。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        String role = sc.next();\n        String owner = sc.next();\n        if (caller.equals(\"-\")) {\n            System.out.println(\"401 Unauthorized\");\n            return;\n        }\n        boolean allowed = role.equals(\"admin\") || caller.equals(owner);\n        System.out.println(allowed ? \"200 OK\" : \"403 Forbidden\");\n    }\n}\n",
           "sourceChecks": [
