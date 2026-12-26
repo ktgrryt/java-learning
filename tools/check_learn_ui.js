@@ -2344,6 +2344,145 @@ const HELPERS = `window.__t = {
     await open(`#${LESSON}`);
   }
 
+  // ── 全画面で解く（課題とコードを同時に見る）────────────────────
+  //
+  // 見たいのは3つ。①課題とコードと結果が**同時に窓の中にある**こと、②畳んだときに段の並び・
+  // 読んでいた位置・書きかけのコードが元のままであること、③次の問題や画面の移動で
+  // 「広がったまま取り残される」「後ろの画面が操作できないまま」にならないこと。
+  // ②③は壊れても例外が出ず、広げた本人にしか見えない。
+  const pressKey = async (key, vk) => {
+    const common = { key, code: key, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk };
+    await send('Input.dispatchKeyEvent', Object.assign({ type: 'keyDown' }, common));
+    await send('Input.dispatchKeyEvent', Object.assign({ type: 'keyUp' }, common));
+    await sleep(120);
+  };
+  await open(`#${STDIN_LESSON}`);
+  await ev(`(() => {
+    const block = document.getElementById('task-${STDIN_TASK}');
+    window.__f = {
+      order: () => [...block.querySelector('.task-block-body').children].map(n => n.className || n.id).join('/'),
+      inView: selector => {
+        const box = document.querySelector('.task-focus ' + selector).getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && box.top >= 0 && box.left >= 0
+          && box.bottom <= innerHeight + 1 && box.right <= innerWidth + 1;
+      },
+      inert: () => document.querySelectorAll('[inert]').length,
+      open: () => document.querySelectorAll('.task-focus').length === 1
+        && document.body.classList.contains('task-focus-open')
+    };
+    block.querySelector('.card-code').scrollIntoView();
+    window.__f.before = { order: window.__f.order(), top: document.getElementById('content').scrollTop };
+    const ta = block.querySelector('.editor-input');
+    ta.focus();
+    document.execCommand('insertText', false, '/*書きかけ*/');
+    block.querySelector('.code-head .task-focus-btn').click();
+  })()`);
+  // 結果が出る前（コード欄がいちばん高いとき）に見る。書く欄が枠より低いと、下に敷いた
+  // 色付けと高さが食い違い、スクロールした位置で文字とカーソルがずれる
+  const filled = await ev(`(() => {
+    const ta = document.querySelector('.task-focus .editor-input');
+    const code = ta.value;
+    ta.value = code + '\\n'.repeat(60);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    ta.scrollTop = 9999;
+    return new Promise(done => setTimeout(() => {
+      const box = document.querySelector('.task-focus .editor');
+      const got = { input: ta.offsetHeight, frame: box.clientHeight, top: ta.scrollTop,
+                    pre: box.querySelector('pre').scrollTop, gutter: box.querySelector('.editor-gutter').scrollTop };
+      ta.value = code;
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      done(got);
+    }, 200));
+  })()`);
+  check(filled.input === filled.frame && filled.top > 0
+    && filled.top === filled.pre && filled.top === filled.gutter,
+    'コード欄は枠いっぱいに広がり、下まで送っても色付けと行番号がずれない', filled);
+
+  const wide = await ev(`(async () => {
+    document.getElementById('tryBtn-${STDIN_TASK}').click();
+    await window.__t.until(() => document.querySelector('#result-${STDIN_TASK} .card-try, #result-${STDIN_TASK} .diag-list'));
+    const read = document.querySelector('.task-focus-read').getBoundingClientRect();
+    const code = document.querySelector('.task-focus .card-code').getBoundingClientRect();
+    return { open: window.__f.open(), sideBySide: read.right <= code.left,
+             task: window.__f.inView('.card-task .cases'), editor: window.__f.inView('.editor-input'),
+             actions: window.__f.inView('.actions'), result: window.__f.inView('.result'),
+             lines: document.querySelector('.task-focus .editor-input').clientHeight / 25,
+             inert: window.__f.inert() };
+  })()`);
+  check(wide.open && wide.sideBySide && wide.task && wide.editor && wide.actions && wide.result,
+    '全画面では、課題と入出力の例・コード・ボタン・結果が同時に見える', wide);
+  check(wide.lines >= 11 && wide.inert > 0,
+    '結果が出たあともコード欄は11行以上残り、後ろの画面へは入れない', wide);
+
+  const hinted = await ev(`(async () => {
+    document.querySelector('.task-focus .hint-btn').click();
+    const hint = await window.__t.until(() => document.querySelector('.task-focus-read .card-hint'));
+    const box = hint && hint.getBoundingClientRect();
+    return { inRead: !!hint, visible: !!box && box.top >= 0 && box.top < innerHeight };
+  })()`);
+  check(hinted.inRead && hinted.visible, 'ヒントは課題の列に出て、見える位置まで送られる', hinted);
+
+  // つまみ。矢印キーで動かした大きさは、開き直しても残る
+  await ev(`document.querySelector('.task-focus-split-read').focus()`);
+  const splitBefore = await ev(`document.querySelector('.task-focus-read').offsetWidth`);
+  await pressKey('ArrowRight', 39);
+  const splitAfter = await ev(`({ width: document.querySelector('.task-focus-read').offsetWidth,
+    saved: localStorage.getItem('jq-focus-read') })`);
+  check(splitAfter.width > splitBefore && splitAfter.saved === '42.0',
+    '課題とコードの境目を動かせて、大きさを覚えている', { splitBefore, splitAfter });
+
+  await ev(`document.querySelector('.task-focus .editor-input').focus()`);
+  await pressKey('Escape', 27);
+  const typing = await ev(`window.__f.open()`);
+  await ev(`document.activeElement.blur()`);
+  await pressKey('Escape', 27);
+  const shut = await ev(`({ open: !!document.querySelector('.task-focus, .task-focus-read, .task-focus-split'),
+    body: document.body.classList.contains('task-focus-open'), inert: window.__f.inert(),
+    same: window.__f.order() === window.__f.before.order,
+    top: document.getElementById('content').scrollTop, was: window.__f.before.top,
+    code: document.querySelector('#task-${STDIN_TASK} .editor-input').value.indexOf('/*書きかけ*/') >= 0 })`);
+  check(typing && !shut.open, 'Esc で戻る。ただしコードを書いている最中の Esc では戻らない', { typing, shut });
+  check(shut.same && shut.top === shut.was && shut.code && !shut.body && shut.inert === 0,
+    '戻すと、段の並び・読んでいた位置・書きかけのコードが元のまま', shut);
+
+  // 問題の移動と、広げたまま画面を離れたとき
+  const moved = await ev(`(async () => {
+    document.querySelector('#task-${STDIN_TASK} .task-focus-btn').click();
+    document.querySelector('.task-focus-next').click();
+    const next = document.querySelector('.task-focus').id;
+    const stillOpen = window.__f.open();
+    location.hash = '${LESSON}';
+    await window.__t.until(() => document.getElementById('task-${PREF_TASK}')
+      && !document.querySelector('.task-focus'));
+    return { next, stillOpen, body: document.body.classList.contains('task-focus-open'),
+             inert: window.__f.inert() };
+  })()`);
+  check(moved.stillOpen && moved.next !== 'task-' + STDIN_TASK, '全画面のまま次の問題へ移れる', moved);
+  check(!moved.body && moved.inert === 0, '広げたまま別のレッスンへ移っても、画面は元に戻る', moved);
+
+  // 復習は1問ずつ描き直すので、広げたことを次の問題へ引き継ぐ。自分で畳めばそこで切れる
+  const reviewWide = await ev(`(async () => {
+    const go = async task => {
+      location.hash = 'review/${LESSON}/' + task;
+      await window.__t.until(() => document.querySelector('.review-view #task-' + task));
+      await window.__t.sleep(100);
+    };
+    await go('${TASK}');
+    const first = !!document.querySelector('.task-focus');
+    document.querySelector('.task-focus-btn').click();
+    const footer = window.__f.inView('#reviewFooterBtn');
+    await go('${PREF_TASK}');
+    const kept = window.__f.open() && window.__f.inView('#reviewFooterBtn');
+    document.querySelector('.task-focus .task-focus-btn').click();
+    const footerBack = document.querySelector('.review-view').lastElementChild.id;
+    await go('${TASK}');
+    return { first, footer, kept, footerBack, after: !!document.querySelector('.task-focus') };
+  })()`);
+  check(!reviewWide.first && reviewWide.footer && reviewWide.kept,
+    '復習でも全画面にでき、次へ進むボタンが見えたまま次の問題へ引き継ぐ', reviewWide);
+  check(reviewWide.footerBack === 'reviewFooter' && !reviewWide.after,
+    '復習で自分から戻すと、次の問題は通常の表示で開く', reviewWide);
+
   const errors = await ev(`window.__jqErrors || []`);
   check(errors.length === 0, '画面のJavaScriptが例外を出していない', errors);
 
@@ -2365,6 +2504,7 @@ const HELPERS = `window.__t = {
     + `報酬の通知の表示/非表示・「もう理解した」の先送りと取り消し・`
     + `クイズで章が終わった回のお祝いのカードと「次の章へ進む」・`
     + `目次（押した段へスクロール・読んでいる段の印）・`
+    + `全画面で解く表示（同時に見えること・元へ戻ること・復習への引き継ぎ）・`
     + `📣を所持したあとの表示を確認しました${RESET}`);
 })().catch(e => {
   console.error(`${RED}検査を実行できませんでした: ${e.message}${RESET}`);

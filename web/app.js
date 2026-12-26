@@ -1062,6 +1062,7 @@
    */
   function focusSidebarSearch() {
     if (document.body.classList.contains('view-onboarding')) { return; }
+    if (taskFocus) { leaveTaskFocus(true); }   // 全画面のままだと、検索欄が後ろに隠れている
     if (isSidebarHidden()) { setSidebarHidden(false); }
     var input = document.getElementById('sidebarSearch');
     if (!input) { return; }
@@ -3023,6 +3024,7 @@
     bindReviewBar();
     renderReviewFooter(!!answer);
     main.scrollTop = 0;
+    if (reviewInFocus) { enterTaskFocus(task.id); }
   }
 
   /**
@@ -5152,6 +5154,7 @@
           + reviewWeightLevel(weight) + '">' + esc(reviewWeightText(weight)) + '</span>'
         : '') +
          bookmarkButtonHtml(lesson.id, task) +
+         taskFocusButtonHtml() +
       '</div>' +
 
       '<div class="task-block-body">' +
@@ -5165,6 +5168,7 @@
       '    <div class="code-head">' +
       '      <h2 class="card-h"><span class="card-h-icon">⌨️</span>' + editTitle + '</h2>' +
       '      <div class="code-head-actions">' +
+             taskFocusButtonHtml() +
       '        <button class="ghost-btn" data-role="restore" title="最初のひな形に戻す">ひな形に戻す</button>' +
       '      </div>' +
       '    </div>' +
@@ -5230,11 +5234,263 @@
     var hintBtn = block.querySelector('.hint-btn');
     if (hintBtn) { hintBtn.addEventListener('click', function () { revealNextHint(n); }); }
     bindBookmarkButtons(block);
+    [].forEach.call(block.querySelectorAll('.task-focus-btn'), function (button) {
+      button.addEventListener('click', function () {
+        if (taskFocus) { leaveTaskFocus(true); } else { enterTaskFocus(n); }
+      });
+    });
 
     // 開示済みヒントの描画は、このかたまりを document に挿してから
     // （renderRevealedHints は id で引くので、繋ぐ前だと見つからない）
     return block;
   }
+
+  // --------------------------------------------------------- 全画面で解く
+  //
+  // 課題・コード・結果は縦に並んでいるので、書いているあいだ課題が画面の外へ出てしまう。
+  // 1問のパネルをその場で窓いっぱいに広げ、**左に読むもの（課題・入出力の例・ヒント・
+  // 模範解答）、右に書くもの（コード・実行ボタン・結果）** を置く。列ごとに別々に
+  // スクロールするので、どちらを動かしてももう片方は見えたままになる。
+  //
+  // **コード欄は動かさない。**要素を付け替えるとカーソルと取り消し履歴が失われるため、
+  // 動かすのは読むだけの段（課題・ヒント・模範解答）に限り、畳むときに元の並びへ戻す。
+
+  var taskFocus = null;        // 全画面にしている問題 { taskId, block, home, scroll, inert }
+  var reviewInFocus = false;   // 復習で、次の問題も全画面で開くか（自分で畳むと切れる）
+
+  /** 左右（狭い窓では上下）と、結果の段の大きさ。単位は%。つまみで変えて覚えておく。 */
+  var FOCUS_SPLITS = {
+    read:   { key: 'jq-focus-read',   css: '--focus-read',   initial: 40, min: 22, max: 68 },
+    result: { key: 'jq-focus-result', css: '--focus-result', initial: 34, min: 8, max: 70 }
+  };
+
+  function taskFocusButtonHtml() {
+    return '<button type="button" class="ghost-btn task-focus-btn"'
+      + ' title="課題とコードを左右に並べて、画面いっぱいに広げます">'
+      + '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">'
+      + '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor"'
+      + ' stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+      + '<span>全画面で解く</span></button>';
+  }
+
+  function focusSplitSize(split) {
+    var saved = NaN;
+    try { saved = parseFloat(localStorage.getItem(split.key)); } catch (e) { /* 既定で足りる */ }
+    return isFinite(saved) ? Math.min(split.max, Math.max(split.min, saved)) : split.initial;
+  }
+
+  /**
+   * 大きさを変えるつまみ。マウスでも矢印キーでも動かせ、ダブルクリックで既定へ戻る。
+   *
+   * @param measure 指している位置から、その段が占める割合（%）を返す
+   */
+  function buildFocusSplit(name, label, body, measure) {
+    var split = FOCUS_SPLITS[name];
+    var bar = document.createElement('div');
+    bar.className = 'task-focus-split task-focus-split-' + name;
+    bar.tabIndex = 0;
+    bar.setAttribute('role', 'separator');
+    bar.setAttribute('aria-label', label);
+    bar.setAttribute('aria-valuemin', split.min);
+    bar.setAttribute('aria-valuemax', split.max);
+    bar.title = 'ドラッグで大きさを変える（ダブルクリックで元に戻す）';
+
+    var size;
+    function apply(next) {
+      size = Math.min(split.max, Math.max(split.min, next));
+      body.style.setProperty(split.css, size + '%');
+      bar.setAttribute('aria-valuenow', Math.round(size));
+    }
+    function save() {
+      try { localStorage.setItem(split.key, size.toFixed(1)); } catch (e) { /* 使えなくても困らない */ }
+    }
+    apply(focusSplitSize(split));
+
+    bar.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      bar.focus();
+      bar.setPointerCapture(e.pointerId);
+      bar.classList.add('is-dragging');
+    });
+    bar.addEventListener('pointermove', function (e) {
+      if (bar.hasPointerCapture(e.pointerId)) { apply(measure(e, body.getBoundingClientRect())); }
+    });
+    bar.addEventListener('lostpointercapture', function () {
+      bar.classList.remove('is-dragging');
+      save();
+    });
+    bar.addEventListener('dblclick', function () { apply(split.initial); save(); });
+    bar.addEventListener('keydown', function (e) {
+      // 結果の段は下端が固定なので、上へ動かすと大きくなる
+      var grow = name === 'result' ? ['ArrowUp'] : ['ArrowRight', 'ArrowDown'];
+      var shrink = name === 'result' ? ['ArrowDown'] : ['ArrowLeft', 'ArrowUp'];
+      var step = grow.indexOf(e.key) >= 0 ? 2 : (shrink.indexOf(e.key) >= 0 ? -2 : 0);
+      if (!step) { return; }
+      e.preventDefault();
+      apply(size + step);
+      save();
+    });
+    return bar;
+  }
+
+  /**
+   * 帯に出す移動。レッスンでは前後の問題へ全画面のまま移れる。
+   *
+   * 最後の問題では、全画面を畳んで続き（確認クイズか次のレッスン）を見せる ――
+   * ここに何も無いと、解き終えたあとの行き先が画面から消える。
+   * 復習には出さない。あちらはセットの進み方を持つフッタを、そのまま下に敷く。
+   */
+  function buildFocusNav(lesson, taskId) {
+    var nav = document.createElement('span');
+    nav.className = 'task-focus-nav';
+    var at = lesson.tasks.findIndex(function (task) { return task.id === taskId; });
+    function add(className, label, action) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ghost-btn ' + className;
+      button.textContent = label;
+      button.addEventListener('click', action);
+      nav.appendChild(button);
+    }
+    function name(task, index) { return task.required === false ? '任意' : '問題' + (index + 1); }
+    var before = lesson.tasks[at - 1];
+    var after = lesson.tasks[at + 1];
+    if (before) {
+      add('task-focus-prev', '← ' + name(before, at - 1), function () { moveTaskFocus(before.id); });
+    }
+    if (after) {
+      add('task-focus-next', name(after, at + 1) + ' →', function () { moveTaskFocus(after.id); });
+    } else {
+      var quiz = (lesson.quizzes || []).length > 0;
+      add('task-focus-next', quiz ? '確認クイズへ →' : 'レッスンの続きへ →', function () {
+        leaveTaskFocus();
+        scrollToSection(document.getElementById(quiz ? 'quiz' : 'lessonNext'));
+      });
+    }
+    return nav;
+  }
+
+  /** 1問を画面いっぱいに広げる。 */
+  function enterTaskFocus(taskId) {
+    var block = document.getElementById('task-' + taskId);
+    var lesson = findLesson(currentId);
+    if (taskFocus || !block || !lesson) { return; }
+    var main = document.getElementById('content');
+    var body = block.querySelector('.task-block-body');
+    var head = block.querySelector('.task-block-head');
+    var review = isReviewing();
+    // 狭い窓では #content ではなくページ全体がスクロールするので、両方控える
+    var scroll = { main: main.scrollTop, page: window.pageYOffset };
+
+    // 左の列。元の並びへ戻せるよう、動かす段と「次の段」を控える
+    var read = document.createElement('div');
+    read.className = 'task-focus-read';
+    read.tabIndex = 0;   // キーボードだけでもスクロールできるように
+    read.setAttribute('role', 'region');
+    read.setAttribute('aria-label', '課題とヒント');
+    var home = ['.card-task', '.hints', '.solution-area'].map(function (selector) {
+      return body.querySelector(selector);
+    });
+    body.insertBefore(read, body.firstChild);
+    home.forEach(function (section) { read.appendChild(section); });
+
+    var stacked = window.matchMedia('(max-width: 900px)');   // style.css と同じ境目
+    body.insertBefore(buildFocusSplit('read', '課題とコードの境目', body, function (e, box) {
+      return stacked.matches
+        ? (e.clientY - box.top) / box.height * 100
+        : (e.clientX - box.left) / box.width * 100;
+    }), read.nextSibling);
+    body.appendChild(buildFocusSplit('result', 'コードと結果の境目', body, function (e, box) {
+      return (box.bottom - e.clientY) / box.height * 100;
+    }));
+
+    var title = document.createElement('span');
+    title.className = 'task-focus-title';
+    title.textContent = displayLessonId(lesson) + ' ' + lesson.title;
+    head.insertBefore(title, head.querySelector('.task-head-status'));
+    if (review) {
+      block.appendChild(document.getElementById('reviewFooter'));
+    } else {
+      head.insertBefore(buildFocusNav(lesson, taskId), head.querySelector('.bookmark-btn'));
+    }
+    var toggle = head.querySelector('.task-focus-btn');
+    toggle.querySelector('span').textContent = '元の表示に戻す';
+    toggle.title = '元の表示に戻す（コードを書く欄の外なら Esc でも戻ります）';
+
+    // 後ろに隠れたものへ Tab で入れないようにする。パネルから #content まで遡り、
+    // 途中の兄弟を止める（パネル自身の祖先を止めると、パネルごと動かなくなる）。
+    var inert = [document.querySelector('.topbar'), document.getElementById('sidebar'),
+      document.getElementById('toc')];
+    for (var node = block; node !== main; node = node.parentNode) {
+      [].forEach.call(node.parentNode.children, function (sibling) {
+        if (sibling !== node) { inert.push(sibling); }
+      });
+    }
+    inert.forEach(function (el) { el.inert = true; });
+
+    block.classList.add('task-focus');
+    document.body.classList.add('task-focus-open');
+    taskFocus = { taskId: taskId, block: block, home: home, scroll: scroll, inert: inert };
+    if (review) { reviewInFocus = true; }
+    // コード欄へは入れない。まず課題を読む人の Esc が効かなくなるため
+    toggle.focus({ preventScroll: true });
+  }
+
+  /**
+   * 元の表示へ戻す。広げる前に見ていた位置から続けられる。
+   *
+   * @param byUser 自分で畳んだなら true（復習で、次の問題からも通常の表示にする）
+   */
+  function leaveTaskFocus(byUser) {
+    if (!taskFocus) { return; }
+    var was = taskFocus;
+    var block = was.block;
+    var body = block.querySelector('.task-block-body');
+    var toggle = block.querySelector('.task-block-head .task-focus-btn');
+    taskFocus = null;
+    if (byUser) { reviewInFocus = false; }
+
+    body.insertBefore(was.home[0], body.firstChild);   // 課題は先頭
+    body.appendChild(was.home[1]);                     // ヒントと模範解答は結果のあと
+    body.appendChild(was.home[2]);
+    [].forEach.call(block.querySelectorAll(
+      '.task-focus-read, .task-focus-split, .task-focus-title, .task-focus-nav'),
+      function (el) { el.remove(); });
+    var footer = block.querySelector('#reviewFooter');
+    if (footer) { block.closest('.lesson-view').appendChild(footer); }
+    toggle.querySelector('span').textContent = '全画面で解く';
+    toggle.title = '課題とコードを左右に並べて、画面いっぱいに広げます';
+
+    was.inert.forEach(function (el) { el.inert = false; });
+    block.classList.remove('task-focus');
+    document.body.classList.remove('task-focus-open');
+    document.getElementById('content').scrollTop = was.scroll.main;
+    window.scrollTo(0, was.scroll.page);
+    updateTocCurrent();
+  }
+
+  /** 全画面のまま、同じレッスンの別の問題へ移る。畳んだときはその問題の位置へ戻る。 */
+  function moveTaskFocus(taskId) {
+    leaveTaskFocus();
+    document.getElementById('task-' + taskId).scrollIntoView({ block: 'start' });
+    enterTaskFocus(taskId);
+  }
+
+  /** 左の列に新しく出たもの（ヒント・模範解答）を見える位置まで送る。通常の表示では何もしない。 */
+  function showInTaskFocus(el) {
+    var read = el && taskFocus && el.closest('.task-focus-read');
+    if (!read) { return; }
+    read.scrollTop += el.getBoundingClientRect().top - read.getBoundingClientRect().top - 16;
+  }
+
+  // Esc で戻る。**文字を打っている最中は効かせない** ―― 補完の窓を閉じるつもりの Esc や
+  // 日本語変換の取り消しで、書いている画面の形が変わってしまうため。
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.defaultPrevented || !taskFocus || isTextEntry(e.target)) { return; }
+    if (!document.getElementById('overlay').hidden) { return; }
+    e.preventDefault();
+    leaveTaskFocus(true);
+  });
 
   function renderArtifactFileHead(artifact) {
     return '<div class="artifact-file-head">' +
@@ -6146,6 +6402,7 @@
   /** 次の問題へ移る。同じレッスン内ならスクロールするだけ。 */
   function goToTask(next) {
     if (!next) { return; }
+    if (taskFocus) { leaveTaskFocus(); }
     if (next.lessonId !== currentId) {
       selectLesson(next.lessonId);
       return;
@@ -6256,6 +6513,7 @@
     api('hint', { lessonId: currentId, taskId: taskId, index: next })
       .then(function (res) {
         appendHint(taskId, res.index, res.text, isReviewing() ? 'open' : null);
+        showInTaskFocus(document.querySelector('#hints-' + taskId + ' [data-hint="' + res.index + '"]'));
         task.hintsRevealed = res.hintsRevealed;
         // 手元にも残しておく（このレッスンを開き直したときに再取得しないため）
         task.revealedHints = task.revealedHints || [];
@@ -6306,6 +6564,7 @@
             + solutionBody
             + '<p class="solution-note">写すだけでなく、1行ずつ「なぜそう書くのか」を'
             + '声に出して説明できるか試してみましょう。</p></div>';
+          showInTaskFocus(row);
           row.querySelector('[data-role="copy"]').addEventListener('click', function () {
             if (task.type === 'project' || task.type === 'runtime-lab') {
               editors[taskId].setFiles(res.files || {});
@@ -7052,6 +7311,8 @@
 
   /** 現在の画面状態に合わせて描く。 */
   function render() {
+    // 全画面はここで必ず畳む。読んでいた位置も戻るので、次の行が正しい値を控えられる。
+    leaveTaskFocus();
     // 描き替えると位置が失われるので、中身を差し替える前に控える。
     rememberLessonScroll();
     // 復習セッション（今回の問題とクイズ）は、復習項目を解いている間だけ生きている。
@@ -7065,7 +7326,7 @@
       reviewTaskId = null;
       reviewQuizIndex = null;
     }
-    if (!isReviewing()) { reviewSession = null; }
+    if (!isReviewing()) { reviewSession = null; reviewInFocus = false; }
 
     // 画面を移ったら、右上の通知は残さない（2026-08-27・利用者の指摘）。
     // 章クリアの通知は自動で消さない作り（`duration` なし。「次の章へ進む」の導線がここにしか
