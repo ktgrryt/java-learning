@@ -106,11 +106,8 @@ def arm(M, pts, col='#e8743b', hand=True):
 
 
 def staff(M, shirt, **k):
-    """店の人。宇宙では宇宙服を着る。"""
-    if props.LIGHT == 'space':
-        kit.astronaut(M, shirt)
-    else:
-        kit.person(M, shirt, **k)
+    """店の人。店の中なので、宇宙でも宇宙服は着ない。"""
+    kit.person(M, shirt, **k)
 
 
 def flask(P, r, c, e=.5):

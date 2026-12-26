@@ -31,7 +31,11 @@ def gold():
     return mat('#e6b04e', .3, .45, coat=.5)
 
 
+TURNS = []                       # 品を組み立てたときの向き。render.stand() が、店内での向きへ回すのに使う
+
+
 def at(x, y, a=0, z=Z):
+    TURNS.append(a)
     return T((x, y, z)) @ R(a)
 
 

@@ -222,6 +222,9 @@ INTERIOR = 'pots planters hedge lights lamps topiary arch cats'.split()
 # 系統 → 店内の置き場所。rooms.py の家具はここを空けてある
 SPOTS = dict(review=(-4.3, 3.6), tips=(-3.95, -.1), sales=(-1.75, -3.7), cups=(.0, 2.9), auto=(4.2, 2.9), chapter=(3.7, -1.2))
 
+# 系統 → 品の正面の向き（0 = 手前左の壁、90 = 手前右の壁の方）。店の壁と家具は斜めに見えるので、
+# 品も必ず壁と平行に置く。1点だけカメラの方を向けると、そこだけ浮いて見える
+FACE = dict(review=90, tips=90, sales=0, cups=0, auto=0, chapter=90)
 # 系統の置き場所に立てない品 → 置き場所と奥行きの基準点。入口の敷物は、来た人が上を歩くので奥の物として扱う
 AWAY = dict(mat=((3.97, -3.97), (3.2, -3.2)))
 
@@ -245,15 +248,25 @@ def points(o):
 SCALE = dict(mat=1.28, globe=.72, goldcup=.8, hourglass=.85, genesis=.88, orrery=1.25, airboard=1.15, holosign=1.2, pos=1.1, siphon=1.05)
 
 
+def movable(o):
+    return o.type != 'CAMERA' and not (o.type == 'LIGHT' and o.data.type == 'SUN')
+
+
 def stand(k, keep=()):
-    """設備を、その系統の置き場所の中央へ移す。"""
+    """設備を壁と平行に向け、その系統の置き場所の中央へ移す。"""
     obs = [o for o in kit.bpy.context.scene.objects if o not in keep]
+    turn = 0 if k in AWAY or not props.TURNS else FACE[next(t for t in GEAR if k in GEAR[t])] - props.TURNS[0]
+    props.TURNS.clear()
+    for o in obs:
+        if o.parent is None and movable(o):
+            o.matrix_world = R(turn) @ o.matrix_world
+    kit.bpy.context.view_layer.update()
     pts = [q for o in obs for q in points(o)]
     x, y, z = ([f(q[i] for q in pts) for f in (min, max)] for i in range(3))
     size = SCALE.get(k, 1)
     M = T((*spot(k)[0], rooms.Z)) @ kit.Matrix.Scale(size, 4) @ T((-sum(x) / 2, -sum(y) / 2, -z[0]))
     for o in obs:
-        if o.parent is None and o.type != 'CAMERA' and not (o.type == 'LIGHT' and o.data.type == 'SUN'):
+        if o.parent is None and movable(o):
             o.matrix_world = M @ o.matrix_world
     kit.bpy.context.view_layer.update()
 
