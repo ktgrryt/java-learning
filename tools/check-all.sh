@@ -67,6 +67,7 @@ CHECKS=(
   check-project-runner.sh
   check-runtime-lab-runner.sh
   check-web-security.sh
+  check-temp-cleanup.sh
   simulate-cafe.sh
   check-cafe-ui.sh
   check-learn-ui.sh

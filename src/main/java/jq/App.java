@@ -38,6 +38,9 @@ public final class App {
         requireDirectory(contentDir, "コンテンツ");
         requireDirectory(webDir, "画面ファイル");
 
+        // アプリのフォルダだと確かめたあとに行う（別の場所のフォルダを消さないため）
+        TempCleanup.run(projectRoot);
+
         // 進捗を読む前に錠を取る。同じ progress.json を見るサーバが2つ動くと、
         // 後から書いた側の写しが勝って、もう一方でやったぶんが黙って消える
         // （保存はファイル全体の書き直しなので、混ぜ合わせようがない）。
