@@ -227,6 +227,13 @@ const KEYS = {
   await sleep(300);
   await send('Page.navigate', { url: `http://localhost:${PORT}/#${LESSON}` });
   await sleep(2000);
+  // 問題は「解説」の次の段にある。隠れた欄にはカーソルが入らないので、先に段を開く
+  const openStep = key => ev(`(() => {
+    const tab = document.querySelector('.lesson-step[data-step="${key}"]');
+    if (tab) { tab.click(); }
+    return !!tab;
+  })()`);
+  await openStep('task-' + TASK);
   const ready = await ev(`(() => ({
     editors: document.querySelectorAll('#task-${TASK} .editor-input').length,
     hash: location.hash
@@ -694,9 +701,14 @@ const KEYS = {
   // （ここがずれると、色だけの行が下に残るか、行番号が足りなくなる）。
   // 上限は窓の高さの3分の2なので、窓の大きさで結果が変わる。ここで決め打ちにする
   // （既定のヘッドレス窓は縦が小さく、20行ぶんが上限に当たってしまう）。
+  //
+  // 幅は課題とコードが縦に並ぶ広さ（1000px以下）にする。左右に並ぶ広い窓では、短いコードでも
+  // 書く面を窓の下端まで伸ばすので、下限が行数を上回って「伸びる」を確かめられない
+  // （広い窓の側はこの下で別に見る）。
   await send('Emulation.setDeviceMetricsOverride',
-    { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
+    { width: 960, height: 900, deviceScaleFactor: 1, mobile: false });
   await openLesson(TIP_LESSON);
+  await openStep('task-' + TASK);
   const height = await ev(`(async () => {
     const ta = document.querySelector('#task-${TASK} .editor-input');
     const pre = document.querySelector('#task-${TASK} .editor-highlight');
@@ -738,6 +750,33 @@ const KEYS = {
     && height.huge.gutterLines === 200,
     '色付けと行番号が高さに追いている', height);
 
+  // 広い窓（課題とコードが左右に並ぶ）。書く面が窓の下端近くまで続き、提出ボタンまで
+  // スクロールせずに届くこと。長いコードは中でスクロールすること。
+  await send('Emulation.setDeviceMetricsOverride',
+    { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
+  await openLesson(TIP_LESSON);
+  await openStep('task-' + TASK);
+  const wide = await ev(`(async () => {
+    const block = document.getElementById('task-${TASK}');
+    const ta = block.querySelector('.editor-input');
+    const at = sel => block.querySelector(sel).getBoundingClientRect();
+    const set = async n => {
+      ta.value = Array.from({ length: n }, (_, i) => '// ' + (i + 1)).join('\\n');
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise(r => setTimeout(r, 80));
+      return { box: at('.editor-input').height, frame: at('.editor').height,
+               submitBottom: at('.actions .primary-btn').bottom,
+               pre: at('.editor-highlight').height, scrolls: ta.scrollHeight > ta.clientHeight + 1 };
+    };
+    return { sideBySide: at('.task-read').right <= at('.task-work').left,
+             short: await set(3), huge: await set(200), window: innerHeight };
+  })()`);
+  check(wide.sideBySide && wide.short.box > 400 && wide.short.frame - wide.short.box <= 2,
+    '広い窓では課題とコードが左右に並び、短いコードでも書く面が下まで続く', wide);
+  check(wide.short.submitBottom <= wide.window && wide.huge.submitBottom <= wide.window
+    && wide.huge.scrolls && Math.abs(wide.huge.pre - wide.huge.box) <= 1,
+    'コードの長さによらず、提出ボタンまでスクロールせずに届く', wide);
+
   // プロジェクト型の編集欄は高さを列に合わせる。inline の height を入れると列から外れ、
   // 色付けだけの行が下に残る（style.css の .project-file-pane .editor-input のコメント）。
   const projectTask = await ev(`(async () => {
@@ -752,6 +791,7 @@ const KEYS = {
     check(false, 'プロジェクト型の問題が見つからない（この検査の前提が崩れている）', projectTask);
   } else {
     await openLesson(projectTask.lessonId);
+    await openStep('task-' + projectTask.taskId);
     const pane = await ev(`(() => {
       const block = document.getElementById('task-' + ${JSON.stringify(projectTask.taskId)});
       const p = block && block.querySelector('.project-file-pane:not([hidden])');

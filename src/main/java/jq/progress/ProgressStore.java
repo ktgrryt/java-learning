@@ -199,6 +199,23 @@ public final class ProgressStore {
     /** 利用者がリセットする直前の控えに付ける名前。 */
     private static final String BEFORE_RESET_SUFFIX = ".before-reset";
 
+    /** 利用者がインポートで上書きする直前の控えに付ける名前。 */
+    private static final String BEFORE_IMPORT_SUFFIX = ".before-import";
+
+    /** インポート時に「Java Café の進捗ファイルか」を見分けるための既知キー。 */
+    private static final Set<String> OBJECT_KEYS = Set.of(
+            "cleared", "codes", "hintsRevealed", "attempts", "bestPassed",
+            "quizChoices", "layerCompletions", "reviewWeight",
+            "reviewPlans", "quizPlans", "cafe");
+    private static final Set<String> LIST_KEYS = Set.of(
+            "clearDates", "bookmarks", "quizBookmarks",
+            "appliedTaskMoves", "appliedQuizMoves", "appliedQuizSwaps", "appliedQuizResets");
+    private static final Set<String> KNOWN_PROGRESS_KEYS = Set.of(
+            "onboardingCompleted", "cleared", "codes", "hintsRevealed", "attempts", "bestPassed",
+            "quizChoices", "layerCompletions", "clearDates", "reviewWeightScale", "reviewWeight",
+            "reviewPlans", "quizPlans", "bookmarks", "quizBookmarks", "cafe",
+            "appliedTaskMoves", "appliedQuizMoves", "appliedQuizSwaps", "appliedQuizResets");
+
     /**
      * {@link #saveEventually()} で溜めた変更を書き出す間隔。
      *
@@ -1401,7 +1418,7 @@ public final class ProgressStore {
     public void resetAll() {
         synchronized (writeLock) {
             flushNow();                 // ディスクの内容を、いまの状態にそろえる
-            copyBeforeReset();
+            copyBackup(BEFORE_RESET_SUFFIX, "リセット");
         }
         synchronized (this) {
             clearAllState();
@@ -1410,23 +1427,120 @@ public final class ProgressStore {
     }
 
     /**
-     * リセットの直前の進捗ファイルを控えへ写す。
+     * いまの進捗を progress.json と同じJSON文字列で返す（エクスポート用）。
+     *
+     * <p>遅延書き出し（{@link #saveSoon()}）がまだディスクへ載る前の変更も含めて
+     * そのまま取り出せるよう、メモリ上の状態から直接組み立てる。</p>
+     */
+    public synchronized String exportJson() {
+        return MiniJson.write(toJsonRaw());
+    }
+
+    /**
+     * 別の端末や控えから持ち込んだ progress.json の中身で進捗を置き換える（インポート用）。
+     *
+     * <p>まず構文と形を確かめ、進捗ファイルとして読めないものは何も変えずに断る。
+     * 置き換える直前の進捗は {@code progress.json.before-import} へ控えを取り
+     * （既存の控えは上書きしない）、取り込み後は即座にディスクへ書き出す。</p>
+     *
+     * @return 控えを取ったファイル名。元ファイルがまだ無かった場合は {@code null}
+     * @throws IllegalArgumentException JSONとして読めない、または進捗ファイルの形ではないとき
+     */
+    public String importJson(String json) {
+        Map<String, Object> root = parseImportPayload(json);
+        synchronized (writeLock) {
+            flushNow();                 // いまの状態をディスクへそろえてから控えを取る
+            synchronized (this) {
+                String previous = MiniJson.write(toJsonRaw());
+                clearAllState();
+                clearAppliedMoves();
+                try {
+                    readFrom(root);
+                } catch (RuntimeException e) {
+                    clearAllState();
+                    clearAppliedMoves();
+                    readFrom(MiniJson.parseObject(previous));
+                    throw new IllegalArgumentException(
+                            "進捗データを取り込めませんでした: " + e.getMessage(), e);
+                }
+                dirty = true;
+            }
+            String backupName = copyBackup(BEFORE_IMPORT_SUFFIX, "インポート");
+            flushNow();                 // 「完了」と返す前にディスクへ載せる
+            return backupName;
+        }
+    }
+
+    /** インポートされた文字列が Java Café の進捗JSONとして妥当かを確かめる。 */
+    private static Map<String, Object> parseImportPayload(String json) {
+        if (json == null || json.isBlank()) {
+            throw new IllegalArgumentException("ファイルが空です。progress.json を選んでください。");
+        }
+        Map<String, Object> root;
+        try {
+            root = MiniJson.parseObject(json);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException(
+                    "JSONファイルとして読めませんでした: " + e.getMessage(), e);
+        }
+        boolean hasKnownKey = false;
+        for (String key : root.keySet()) {
+            if (KNOWN_PROGRESS_KEYS.contains(key)) {
+                hasKnownKey = true;
+                break;
+            }
+        }
+        if (!hasKnownKey) {
+            throw new IllegalArgumentException(
+                    "Java Café の進捗ファイルではないようです（進捗の項目が見つかりません）。");
+        }
+        for (String key : OBJECT_KEYS) {
+            Object v = root.get(key);
+            if (v != null && !(v instanceof Map)) {
+                throw new IllegalArgumentException(
+                        "進捗ファイルの形が正しくありません（\"" + key + "\" がオブジェクトではありません）。");
+            }
+        }
+        for (String key : LIST_KEYS) {
+            Object v = root.get(key);
+            if (v != null && !(v instanceof List)) {
+                throw new IllegalArgumentException(
+                        "進捗ファイルの形が正しくありません（\"" + key + "\" が配列ではありません）。");
+            }
+        }
+        Object onboarding = root.get("onboardingCompleted");
+        if (onboarding != null && !(onboarding instanceof Boolean)) {
+            throw new IllegalArgumentException(
+                    "進捗ファイルの形が正しくありません（\"onboardingCompleted\" が真偽値ではありません）。");
+        }
+        Object weightScale = root.get("reviewWeightScale");
+        if (weightScale != null && !(weightScale instanceof Number)) {
+            throw new IllegalArgumentException(
+                    "進捗ファイルの形が正しくありません（\"reviewWeightScale\" が数値ではありません）。");
+        }
+        return root;
+    }
+
+    /**
+     * 置き換え・リセット直前の進捗ファイルを控えへ写す。
      *
      * <p>{@code writeLock} を持った状態で呼ぶこと（書き出しと入れ違わないため）。
-     * 写せなくてもリセットそのものは続ける ―― ここで止めると、
-     * 「消したいのに消せない」という別の行き止まりになる。</p>
+     * 写せなくても操作そのものは続ける ―― ここで止めると、
+     * 控えを取れない環境でリセットもインポートもできなくなる。</p>
      */
-    private void copyBeforeReset() {
+    private String copyBackup(String suffix, String actionLabel) {
         if (!Files.exists(file)) {
-            return;     // まだ一度も保存していない。控えを取るものが無い
+            return null;     // まだ一度も保存していない。控えを取るものが無い
         }
-        Path backup = nextBackupPath(BEFORE_RESET_SUFFIX);
+        Path backup = nextBackupPath(suffix);
         try {
             Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
-            System.out.println("進捗をリセットします。直前の状態は "
+            System.out.println("進捗を" + actionLabel + "します。直前の状態は "
                     + backup.getFileName() + " に控えを取りました。");
+            return backup.getFileName().toString();
         } catch (IOException e) {
-            System.err.println("リセット前の控えを取れませんでした: " + e.getMessage());
+            System.err.println(actionLabel + "前の控えを取れませんでした: " + e.getMessage());
+            return null;
         }
     }
 
@@ -1858,6 +1972,14 @@ public final class ProgressStore {
         for (QuizReset reset : QUIZ_RESETS) {
             appliedQuizResets.add(reset.id());
         }
+    }
+
+    /** 適用済みの読み替えの印を消す（インポート時に読み込むファイル側の印へ差し替えるため）。 */
+    private void clearAppliedMoves() {
+        appliedTaskMoves.clear();
+        appliedQuizMoves.clear();
+        appliedQuizSwaps.clear();
+        appliedQuizResets.clear();
     }
 
     /**

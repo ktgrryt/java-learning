@@ -34,7 +34,10 @@
   var currentView = 'menu'; // menu / cafe / lesson / review / reviewTask / reviewQuiz
   // 解いていた場所へ戻すための3つ。カフェへ寄り道しても、読んでいた位置ごと再開できるように。
   var paintedLessonId = null;    // いま #content に描いてあるレッスンID（位置の持ち主）
-  var lessonScroll = null;       // 直前に離れたレッスンで読んでいた位置 { lessonId, top }
+  var lessonScroll = null;       // 直前に離れたレッスンで読んでいた位置 { lessonId, step, top }
+  // レッスンは「解説 → 問題1 → 問題2 → クイズ」の段に分けて1つずつ出す（→ showLessonStep）。
+  var lessonStep = null;         // いま出している段の鍵（read / task-<問題ID> / quiz）
+  var wantedStep = null;         // 次に開くレッスンで出したい段（selectLesson が置く）
   var cafeReturnLessonId = null; // カフェの「📚 学習」で帰るレッスンID（寄り道でなければ null）
   // 復習を解いている途中でカフェへ寄り道したときの帰り先。レッスンと分けてあるのは、
   // 帰り方が違うから ―― レッスンは selectLesson で開けるが、復習はセットの何項目目か
@@ -644,15 +647,18 @@
 
     var learningBtn = document.getElementById('learningBtn');
     var cafeBtn = document.getElementById('cafeBtn');
-    var learningActive = currentView !== 'cafe';
-    learningBtn.classList.toggle('active', learningActive);
-    cafeBtn.classList.toggle('active', !learningActive);
-    cafeBtn.classList.toggle('has-notification', Number(cafeState().unseenItemCount || 0) > 0);
-    learningBtn.setAttribute('aria-current', learningActive ? 'page' : 'false');
-    cafeBtn.setAttribute('aria-current', learningActive ? 'false' : 'page');
-    cafeBtn.setAttribute('aria-label', Number(cafeState().unseenItemCount || 0) > 0
-      ? 'カフェ（新しいアイテムがあります）' : 'カフェ');
-    // 「📚 学習」の行き先は場面で変わる（解いている途中で寄り道したならそのレッスンへ）ので、
+    var section = currentView === 'cafe' ? 'cafe'
+      : (currentView === 'review' || isReviewing() ? 'review' : 'learning');
+    [[learningBtn, 'learning'], [document.getElementById('reviewNavBtn'), 'review'], [cafeBtn, 'cafe']]
+      .forEach(function (pair) {
+        pair[0].classList.toggle('active', pair[1] === section);
+        pair[0].setAttribute('aria-current', pair[1] === section ? 'page' : 'false');
+      });
+    var newItems = Number(cafeState().unseenItemCount || 0) > 0;
+    cafeBtn.classList.toggle('has-notification', newItems);
+    cafeBtn.setAttribute('aria-label', newItems ? 'カフェ（新しいアイテムがあります）' : 'カフェ');
+    renderLessonBar();
+    // 「学習」の行き先は場面で変わる（解いている途中で寄り道したならそのレッスンへ）ので、
     // 押す前に分かるよう説明も合わせる。
     learningBtn.title = learningReturnLessonId() || learningReturnReview()
       ? '解いていた問題に戻る' : '学習ホームに戻る';
@@ -1341,12 +1347,12 @@
       {
         selector: '.part-tab.active',
         title: '学びたい編を切り替えます',
-        body: 'このタブをクリックすると、Java基礎編やWeb・Jakarta EE編など、学びたい分野へ切り替えられます。'
+        body: '編の枠をクリックすると、Java基礎編やWeb・Jakarta EE編など、学びたい分野の章へ切り替わります。'
       },
       {
         selector: '#chapterStartBtn',
         title: '章やレッスンを選べます',
-        body: '左側で章を選び、右側のレッスン名または「この章を始める」をクリックすると、その教材が開きます。'
+        body: '章を選んで、レッスン名または「この章を始める」をクリックすると、その教材が開きます。'
       },
       {
         selector: '#cafeBtn',
@@ -1541,21 +1547,32 @@
       });
   }
 
+  /**
+   * 学習ホーム。上から「次にやること」「8編の全体像」「選んだ編の章とレッスン」の3段だけ。
+   *
+   * 数字の記録（連続日数・通過したテストなど）はここには並べない。次の行動に使わない数字が
+   * 続きの入口と同じ強さで並ぶと、どこを見ればよいのか分からなくなるためで、
+   * 設定の「学習の記録」へ移してある（→ learningRecordHtml）。
+   */
   function renderMenu() {
-    var total = state.totalTasks;
     var stars = state.progress.starCount;
-    var done = stars === total;
+    var done = stars === state.totalTasks;
+    var parts = curriculumParts();
 
     var main = document.getElementById('content');
     main.innerHTML =
       '<div class="menu home-page">' +
       renderLearningHero(stars, done) +
-      renderMenuStats() +
-      '  <section class="menu-section curriculum-section">' +
-      '    <header class="section-heading">' +
-      '      <div><h2 class="menu-h2">章を選ぶ</h2></div>' +
+      '  <section class="home-section">' +
+      '    <header class="home-heading">' +
+      '      <h2 class="home-h2">カリキュラム</h2>' +
+      '      <p>全' + parts.length + '編 ' + state.chapters.length + '章　' + numberText(state.totalTasks)
+               + '問中 <strong>' + numberText(stars) + '問</strong>クリア</p>' +
       '    </header>' +
-      '    <div class="part-tabs" id="partTabs" role="tablist" aria-label="カリキュラムの編"></div>' +
+      '    <div class="part-grid" id="partTabs" role="tablist" aria-label="カリキュラムの編"></div>' +
+      '  </section>' +
+      '  <section class="home-section" id="partPanel" role="tabpanel" aria-label="選んだ編の章">' +
+      '    <header id="partHead"></header>' +
       '    <div class="chapter-browser">' +
       '      <nav class="chapter-list" id="chGrid" aria-label="章一覧"></nav>' +
       '      <section class="chapter-detail" id="chapterDetail"></section>' +
@@ -1567,74 +1584,90 @@
 
     var goBtn = document.getElementById('continueBtn');
     if (goBtn) {
-      goBtn.addEventListener('click', function () { selectLesson(goBtn.dataset.target); });
+      goBtn.addEventListener('click', function () {
+        selectLesson(goBtn.dataset.target, resumeStep(findLesson(goBtn.dataset.target)));
+      });
     }
     var reviewBtn = document.getElementById('reviewBtn');
-    if (reviewBtn && !reviewBtn.disabled) {
-      reviewBtn.addEventListener('click', goReview);
-    }
+    if (reviewBtn) { reviewBtn.addEventListener('click', goReview); }
+    var cafeLink = document.getElementById('homeCafeBtn');
+    if (cafeLink) { cafeLink.addEventListener('click', goCafe); }
     main.scrollTop = 0;
   }
 
-  /** 学習状況と「続ける」ボタン。章メニューの入口として簡潔に見せる。 */
+  /** 続きのレッスンと、そのボタンの文字。押した先がどの段なのかまで言う。 */
+  function continueLabel(lesson, stars, done) {
+    if (done) { return 'もう一度見なおす'; }
+    if (!stars && !(lesson && lessonStarted(lesson))) { return 'はじめる'; }
+    var step = lesson && lessonSteps(lesson).find(function (item) {
+      return item.key === resumeStep(lesson);
+    });
+    if (!step || step.key === 'read') { return '続ける'; }
+    return step.label + 'を続ける';
+  }
+
+  /** 次にやること。続きのボタンは画面でいちばん目立つ1つだけにする。 */
   function renderLearningHero(stars, done) {
     var target = resumeTarget();
     var lesson = findLesson(target);
-    var label = done ? 'もう一度見なおす' : (stars === 0 ? '▶ はじめる' : '▶ 続ける');
-    var lead = done ? '全レッスン制覇！ おつかれさまでした'
-      : (stars === 0 ? 'まずはここから' : '前回の続きはここから');
+    var chapter = lesson && chapterOf(target);
+    var part = chapter && partOfChapter(chapter);
+    var where = done ? '全レッスンを終えました'
+      : (part ? part.title + ' ' : '')
+        + (chapter ? '第' + displayChapterNumber(chapter) + '章 ' + chapter.title : '');
 
     return '' +
-      '<section class="menu-hero learning-hero home-learning-hero">' +
-      '  <div class="hero-milestone" aria-label="これまでに' + stars + '問クリア">' +
-      '    <span>★</span><b>' + stars + '</b><small>問クリア</small>' +
+      '<section class="next-card" aria-label="次にやること">' +
+      '  <div class="next-copy">' +
+      '    <p class="next-where">' + esc(where) + '</p>' +
+      '    <h1 class="next-title">' + esc(lesson ? lesson.title : 'Javaを学ぶ') + '</h1>' +
+      '    <div class="next-actions">' +
+      '      <button class="primary-btn next-go" id="continueBtn" type="button" data-target="' + esc(target) + '">' +
+               esc(continueLabel(lesson, stars, done)) + ARROW_ICON +
+      '      </button>' +
+             reviewHeroButtonHtml() +
+      '    </div>' +
       '  </div>' +
-      '  <div class="hero-body learning-hero-copy">' +
-      '    <h1 class="hero-title">Javaを学ぶ</h1>' +
-      '    <p class="hero-sub">手を動かして身につける · 自分のペースで一問ずつ</p>' +
-      '  </div>' +
-      '  <div class="hero-action learning-hero-actions">' +
-      '      <div class="hero-next"><div class="cta-lead">' + esc(lead) + '</div>' +
-      (lesson ? '      <div class="cta-target"><span class="cta-id">' + esc(displayLessonId(lesson)) + '</span>'
-        + esc(lesson.title) + '</div>' : '') + '</div>' +
-      '      <div class="hero-buttons">' +
-      '        <button class="primary-btn big" id="continueBtn" data-target="' + esc(target) + '">' +
-               esc(label) +
-      '        </button>' +
-               reviewHeroButtonHtml(stars) +
-      '      </div>' +
-      '  </div>' +
+         homeCafeHtml(stars) +
       '</section>';
   }
 
+  var ARROW_ICON = '<svg class="arrow-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor"'
+    + ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<path d="M4 10h12M11 5l5 5-5 5"/></svg>';
+  var CHECK_ICON = '<svg class="check-icon" role="img" aria-label="完了" viewBox="0 0 20 20" fill="none"'
+    + ' stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M4 10.5l4 4 8-9"/></svg>';
+
   /**
-   * 「続ける」の下に置く復習の入口。
-   * まだ1問もクリアしていないうちは解き直せるものが無いので、押せないまま理由を出す。
-   *
-   * ただし問題を未クリアでも、回答済みクイズがあれば復習できる。
-   * ★だけで無効化するとクイズを解き直せなくなるので、回答状況も入口の判定に含める。
+   * いまの店の絵。カフェ画面と同じ絵の、背景だけを使う（人や設備まで重ねるのはカフェ側の仕事）。
+   * 学習が店を育てていることが、数字を並べなくても分かるように置いてある。
    */
-  function reviewHeroButtonHtml(stars) {
-    if (!stars) {
-      var quizzes = reviewQuizCandidates().length;
-      if (quizzes) {
-        return '<button class="ghost-btn big review-cta" id="reviewBtn">🔁 復習する' +
-          '<small>回答済みクイズ ' + quizzes + '問</small></button>';
-      }
-      return '<button class="ghost-btn big review-cta" id="reviewBtn" disabled' +
-        ' title="問題を1問クリアすると復習できます">🔁 復習する' +
-        '<small>クリア後に使えます</small></button>';
-    }
-    // 「苦手」の数え方は復習ホームの絞り込みと同じ（→ reviewMatchesFilter）。
-    // 別に書くと、ホームの「苦手 3問」を押した先が全部「安定」になる
-    var weak = reviewMenuCandidates().filter(function (entry) {
-      return reviewMatchesFilter(entry, 'weak');
-    }).length;
-    return '<button class="ghost-btn big review-cta" id="reviewBtn">🔁 復習する' +
-      // 数えているのは「苦手」（しきい値以上）なので、0のときも同じ言葉で言う。
-      // 「間違えた問題はありません」と書くと、しきい値未満の苦手度が残っている問題まで
-      // 「1問も間違えていない」と読めてしまう（2026-08-22・利用者の指摘）
-      '<small>' + (weak ? '苦手 ' + weak + '問' : '苦手な問題はありません') + '</small></button>';
+  function homeCafeHtml(stars) {
+    var level = cafeLevel();
+    var shop = Math.max(1, Math.min(level.level, CafeScene.maxLevel));
+    var next = level.next == null ? '店構えは最高です' : '次の店まで' + numberText(Math.max(0, level.next - stars)) + '問';
+    return '<button class="next-cafe" id="homeCafeBtn" type="button" title="カフェへ">' +
+      '<img src="cafe/shop-' + (shop < 10 ? '0' : '') + shop + '.webp?v=' + esc(window.CAFE_ART.v)
+        + '" alt="いまのJava Caféの店" width="1920" height="1080">' +
+      '<span class="next-cafe-tag"><strong>' + esc(level.title) + '</strong>' + next + '</span>' +
+      '</button>';
+  }
+
+  /**
+   * 続きのボタンのとなりに置く復習の入口。
+   *
+   * 数えるのは<b>期限が来た項目</b>で、復習ホームの先頭に出る数と同じである
+   * （→ renderReview の overdue）。違う数え方にすると、押した先で数字が合わない。
+   * 解き直せるものがまだ1つも無いあいだは出さない ―― 押せないボタンは案内にならず、
+   * ヘッダの「復習」を開けば理由も読める。
+   */
+  function reviewHeroButtonHtml() {
+    var candidates = reviewMenuCandidates();
+    if (!candidates.length) { return ''; }
+    var overdue = candidates.filter(function (entry) { return entry.overdue; }).length;
+    return '<button class="outline-btn" id="reviewBtn" type="button">復習する'
+      + (overdue ? '<span>' + overdue + '件</span>' : '') + '</button>';
   }
 
   // ------------------------------------------------------------ 復習モード
@@ -1813,8 +1846,8 @@
   /** 苦手度の見せ方。数字だけでは何回で危ないのか伝わらないので、短い言葉にする。 */
   function reviewWeightText(weight) {
     var points = reviewWeightPoints(weight);
-    if (points >= 3) { return '🔥 よく間違えた'; }
-    if (points >= 1.5) { return '🔥 苦手'; }
+    if (points >= 3) { return 'よく間違えた'; }
+    if (points >= 1.5) { return '苦手'; }
     if (points >= 0.5) { return 'もう一度'; }
     return '安定';
   }
@@ -1830,7 +1863,7 @@
     if (entry.fastTrack && !entry.weight) {
       return '<span class="review-weight review-fast" data-level="0"'
         + ' title="失敗を挟まずに' + entry.cleanRun + '回続けて通しました。間隔を2段ずつ飛ばします">'
-        + '⚡ 一発' + entry.cleanRun + '連続</span>';
+        + '一発' + entry.cleanRun + '連続</span>';
     }
     return '<span class="review-weight" data-level="' + reviewWeightLevel(entry.weight) + '">' +
       esc(reviewWeightText(entry.weight)) + '</span>';
@@ -1838,8 +1871,8 @@
 
   /** 期限の見せ方。「いつ確認したいのか」が一目で分かる短い言葉にする。 */
   function reviewDueText(entry) {
-    if (entry.dueDays <= -1) { return '⏰ ' + (-entry.dueDays) + '日 過ぎている'; }
-    if (entry.dueDays === 0) { return '⏰ 今日が期限'; }
+    if (entry.dueDays <= -1) { return (-entry.dueDays) + '日 過ぎている'; }
+    if (entry.dueDays === 0) { return '今日が期限'; }
     if (entry.dueDays === 1) { return '明日が期限'; }
     return 'あと' + entry.dueDays + '日';
   }
@@ -2500,7 +2533,6 @@
         '<div class="menu review-page">' + head +
              reviewResumeHtml(resume) +
         '  <section class="menu-section review-empty">' +
-        '    <span class="review-empty-icon">📚</span>' +
         '    <div><strong>復習できる項目はまだありません</strong>' +
         '    <p>問題を1問クリアするか、確認クイズに答えると、ここで解き直せるようになります。</p></div>' +
         '    <button class="primary-btn" id="reviewEmptyBtn">章を選ぶ</button>' +
@@ -2539,7 +2571,7 @@
       '    <div class="hero-milestone" aria-label="期限が来た復習項目は' + overdue + '件">' +
       // 単位は数字側に付ける。`<small>` の頭に置くと「59」「問 期限が来た」と
       // 段が割れて、読むときに数と単位をつなぎ直すことになる
-      '      <span>⏰</span><b>' + overdue + '<em>件</em></b><small>期限が来た</small>' +
+      '      <b>' + overdue + '<em>件</em></b><small>期限が来た</small>' +
       '    </div>' +
       '    <div class="hero-body">' +
       // 飾りの見出し（SPACED REVIEW / 解き直して定着させる）は置かない。
@@ -2596,21 +2628,21 @@
       // セットを終えて出し切った場合だけ、served を捨てて同じ項目を出し直せる。
       if (!restartable) { return ''; }
       return '      <button class="primary-btn big stacked-cta" id="reviewStartBtn"'
-        + ' data-mode="restart">▶ はじめから復習する'
+        + ' data-mode="restart">はじめから復習する'
         + '<small>解いた項目も含める</small></button>';
     }
     if (resuming) {
       return '      <button class="ghost-btn big stacked-cta" id="reviewStartBtn"'
-        + ' data-mode="restart">▶ はじめから1セット復習する'
+        + ' data-mode="restart">はじめから1セット復習する'
         + '<small>途中のセットは終わりにする</small></button>';
     }
     // 期限が来ていない日は、押さないことも選べると分かる見た目にする（薄いボタン）。
     // 太いボタンに「やるべきこと」の顔をさせると、期限前の問題まで宿題に見えてしまう
     if (!sessionOverdue) {
       return '      <button class="ghost-btn big stacked-cta" id="reviewStartBtn">'
-        + '▶ 早めに1セット復習する<small>期限前・やらなくても大丈夫</small></button>';
+        + '早めに1セット復習する<small>期限前・やらなくても大丈夫</small></button>';
     }
-    return '      <button class="primary-btn big" id="reviewStartBtn">▶ 1セット復習する</button>';
+    return '      <button class="primary-btn big" id="reviewStartBtn">1セット復習する</button>';
   }
 
   /**
@@ -2630,7 +2662,7 @@
     var reviewed = Number(cafe.reviewedTasks || 0);
     var brand = Number(cafe.reviewBrandBasisPoints || 0);
     if (!reviewed || !brand) { return ''; }
-    return '      <p class="hero-sub review-cafe-note">☕ ブランド倍率 +'
+    return '      <p class="hero-sub review-cafe-note">ブランド倍率 +'
       + multiplierText(brand) + '（復習で仕上げた ' + numberText(reviewed) + '問ぶん）</p>';
   }
 
@@ -2652,7 +2684,7 @@
     // 期限切れの数はクイズも含む（クイズは期限が来たものだけ出る → buildReviewQuizQueue）
     var overdueTasks = Math.max(0, sessionOverdue - quizCount);
     var early = taskCount - overdueTasks;
-    if (overdueTasks) { parts.push('⏰ 期限切れ ' + overdueTasks + '問'); }
+    if (overdueTasks) { parts.push('期限切れ ' + overdueTasks + '問'); }
     if (early > 0) { parts.push('早めの復習 ' + early + '問'); }
     if (quizCount) { parts.push('クイズ ' + quizCount + '問'); }
     return parts.join(' ＋ ');
@@ -2677,7 +2709,7 @@
     if (buildReviewQuizQueue(filter, kind).length) { return ''; }
     var wait = nextQuizDueText();
     return wait
-      ? '      <p class="hero-sub review-quiz-note">🧠 確認クイズは今日はありません（'
+      ? '      <p class="hero-sub review-quiz-note">確認クイズは今日はありません（'
         + esc(wait) + '）</p>'
       : '';
   }
@@ -2708,7 +2740,6 @@
       detail.push('「' + startedWith.join(' · ') + '」で始めたセットです');
     }
     return '<section class="menu-section review-resume">' +
-      '<span class="review-resume-icon">🔁</span>' +
       '<div><strong>' + (Number(resume.run.sets || 0) + 1) + 'セット目の途中です（'
         + where + '）</strong>' +
       // 期限と苦手度がもう動いていること・日付が変わると1セット目に戻ることは書かない
@@ -2716,7 +2747,7 @@
       // 「▶ 続きから」と「はじめから」の2つのボタンはそれ無しでも選べる）
       '<p>' + (detail.length ? detail.join(' · ') + '。' : '') + '</p></div>' +
       '<div class="review-resume-actions">' +
-      '<button class="primary-btn" id="reviewResumeBtn">▶ 続きから</button>' +
+      '<button class="primary-btn" id="reviewResumeBtn">続きから</button>' +
       '<button class="ghost-btn" id="reviewResumeRestartBtn">はじめから</button>' +
       '</div>' +
       '</section>';
@@ -2760,13 +2791,13 @@
         })) +
       reviewSelectHtml('reviewFilterSelect', '状態', filter, [
         { id: 'all', label: 'すべて', count: counts.all },
-        { id: 'weak', label: '🔥 苦手', count: counts.weak },
-        { id: 'bookmark', label: '🔖 ブックマーク', count: counts.bookmark }
+        { id: 'weak', label: '苦手', count: counts.weak },
+        { id: 'bookmark', label: 'ブックマーク', count: counts.bookmark }
       ]) +
       reviewSelectHtml('reviewKindSelect', '種類', kind, [
         { id: 'all', label: '両方', count: kindCounts.all },
-        { id: 'task', label: '📝 問題', count: kindCounts.task },
-        { id: 'quiz', label: '🧠 クイズ', count: kindCounts.quiz }
+        { id: 'task', label: '問題', count: kindCounts.task },
+        { id: 'quiz', label: 'クイズ', count: kindCounts.quiz }
       ]) +
       '<span class="review-toolbar-count">' + shown + '件</span>' +
       '</div>';
@@ -2870,19 +2901,13 @@
   }
 
   /**
-   * 行の種類の札。言葉と絵は種類の絞り込みの選択肢に合わせる（→ reviewToolbarHtml）。
-   *
-   * 絵と言葉を別の要素にしてあるのは、<b>狭い幅で言葉だけを隠す</b>ため
-   * （札ごと消すと種類が読めなくなり、絵だけを文字ごと消すと読み上げに何も残らない）。
-   * 絵は読み上げから外す ―― 📝 を「メモ」と読まれると、そのあとの「問題」と二重になる。
+   * 行の種類の札。言葉は種類の絞り込みの選択肢に合わせる（→ reviewToolbarHtml）。
    */
   function reviewRowKindHtml(kind) {
     var quiz = kind === 'quiz';
     return '<span class="review-row-kind" data-kind="' + (quiz ? 'quiz' : 'task') + '"'
       + ' title="' + (quiz ? '確認クイズ' : 'コードを書く問題') + '">'
-      + '<span class="review-row-kind-icon" aria-hidden="true">' + (quiz ? '🧠' : '📝')
-      + '</span><span class="review-row-kind-text">' + (quiz ? 'クイズ' : '問題')
-      + '</span></span>';
+      + '<span class="review-row-kind-text">' + (quiz ? 'クイズ' : '問題') + '</span></span>';
   }
 
   /**
@@ -2903,8 +2928,8 @@
   /** 答え合わせの状態。色だけに頼らないよう、言葉も一緒に返す。 */
   function quizReviewState(result) {
     return result.correct
-      ? { text: '✅ 正解', cls: ' is-ok' }
-      : { text: '❌ 不正解', cls: ' is-ng' };
+      ? { text: '正解', cls: ' is-ok' }
+      : { text: '不正解', cls: ' is-ng' };
   }
 
   /** 一覧の行を、問題またはクイズの1項目だけを復習する画面へ繋ぐ。 */
@@ -2997,14 +3022,14 @@
     var sources = isCombinationLesson(lesson) ? sourceLessonsFor(lesson) : [];
     if (!sources.length) {
       return '  <details class="card review-explain">' +
-        '    <summary>📖 このレッスンの解説をもう一度読む</summary>' +
+        '    <summary>このレッスンの解説をもう一度読む</summary>' +
         '    <div class="review-explain-body">' + renderMarkdown(lesson.explanation) + '</div>' +
         '  </details>';
     }
     // 章末演習の解説（早見表など）を先頭に、元の単元の解説をその後ろに並べる
     var shown = [lesson].concat(sources);
     return '  <details class="card review-explain">' +
-      '    <summary>📖 この問題で使う単元の解説をもう一度読む</summary>' +
+      '    <summary>この問題で使う単元の解説をもう一度読む</summary>' +
       '    <div class="review-explain-body">' +
              shown.map(function (source) {
                return '<details class="review-explain-source">' +
@@ -3043,9 +3068,9 @@
       '    <div class="crumb">' +
       '      <button class="crumb-home" id="crumbHome">メニュー</button>' +
       '      <span class="crumb-sep">›</span>' +
-      '      <button class="crumb-home" id="crumbReview">🔁 復習</button>' +
+      '      <button class="crumb-home" id="crumbReview">復習</button>' +
       '      <span class="crumb-sep">›</span>' +
-             esc(chapter.emoji) + ' 第' + displayChapterNumber(chapter) + '章 ' + esc(chapter.title) +
+             '第' + displayChapterNumber(chapter) + '章 ' + esc(chapter.title) +
       '    </div>' +
       '    <h1 class="lesson-h1">' +
       '      <span class="lesson-h1-id">' + esc(displayLessonId(lesson)) + '</span>' + esc(lesson.title) +
@@ -3137,9 +3162,9 @@
       '    <div class="crumb">' +
       '      <button class="crumb-home" id="crumbHome">メニュー</button>' +
       '      <span class="crumb-sep">›</span>' +
-      '      <button class="crumb-home" id="crumbReview">🔁 復習</button>' +
+      '      <button class="crumb-home" id="crumbReview">復習</button>' +
       '      <span class="crumb-sep">›</span>' +
-             (chapter ? esc(chapter.emoji) + ' 第' + displayChapterNumber(chapter) + '章 '
+             (chapter ? '第' + displayChapterNumber(chapter) + '章 '
                + esc(chapter.title) : '') +
       '    </div>' +
       '    <h1 class="lesson-h1">' +
@@ -3150,7 +3175,7 @@
       '  <section class="tasks">' +
       '    <div class="card card-quiz">' +
       '      <div class="quiz-head">' +
-      '        <h2 class="card-h"><span class="card-h-icon">🧠</span>確認クイズの復習</h2>' +
+      '        <h2 class="card-h">確認クイズの復習</h2>' +
       '      </div>' +
       '      <p class="quiz-note">チップは出ません。★と正解数も動きません。</p>' +
              reviewQuizItemHtml(lesson, quiz, entry.index, answered) +
@@ -3332,7 +3357,7 @@
       }
     }
     return '<div class="review-bar">' +
-      '<span class="review-bar-title">🔁 復習モード</span>' +
+      '<span class="review-bar-title">復習モード</span>' +
       '<span class="review-bar-progress">' + progress + '</span>' +
       // 問題の段の一言は短く保つ。この帯の幅は本文と同じ830pxしかない
       // （「← 前の項目へ」と「飛ばす」をフッタ側へ寄せたのはこれも理由）
@@ -3431,10 +3456,10 @@
     return eased
       ? '<button class="ghost-btn lesson-next-ease done" id="reviewEaseBtn"'
         + ' title="次に出るのは' + eased.days + '日後です。押すと元の期限へ戻します">'
-        + '✅ ' + eased.days + '日後まで出しません（戻す）</button>'
+        + '' + eased.days + '日後まで出しません（戻す）</button>'
       : '<button class="ghost-btn lesson-next-ease" id="reviewEaseBtn"'
         + ' title="復習の間隔をいちばん先まで飛ばします（あとで一覧から選べば解き直せます）">'
-        + '🎓 もう理解した（' + reviewEaseDays() + '日後まで出しません）</button>';
+        + 'もう理解した（' + reviewEaseDays() + '日後まで出しません）</button>';
   }
 
   /**
@@ -3747,7 +3772,7 @@
           applyBookmarkButton(button, res.bookmarked);
         }
         toast(res.bookmarked
-          ? '🔖 クイズにしおりを付けました'
+          ? 'クイズにしおりを付けました'
           : '☆ クイズのしおりを外しました');
       })
       .catch(toastError)
@@ -3983,32 +4008,32 @@
         maximumFractionDigits: 1
       });
       if (cafe.rushRemaining > 0) {
-        buffs.push('<span class="cafe-buff hot">🔥 満席ラッシュ発動中！ あと'
+        buffs.push('<span class="cafe-buff hot">満席ラッシュ発動中！ あと'
           + numberText(cafe.rushRemaining) + '問 ×' + rushMult + '</span>');
       } else {
-        buffs.push('<span class="cafe-buff">🔥 ラッシュ準備 '
+        buffs.push('<span class="cafe-buff">ラッシュ準備 '
           + numberText(cafe.rushCharge || 0) + '/' + numberText(cafe.rushTriggerTasks || 3) + '問</span>');
       }
     }
     if (cafe.vipOwned) {
       if (cafe.vipNextIn === 1) {
-        buffs.push('<span class="cafe-buff hot">🎩 次の問題にVIP客が来店予定！（最大×4）</span>');
+        buffs.push('<span class="cafe-buff hot">次の問題にVIP客が来店予定！（最大×4）</span>');
       } else {
-        buffs.push('<span class="cafe-buff">🎩 VIP来店まであと' + numberText(cafe.vipNextIn) + '問</span>');
+        buffs.push('<span class="cafe-buff">VIP来店まであと' + numberText(cafe.vipNextIn) + '問</span>');
       }
     }
     if (cafe.comboOwned) {
       if (cafe.comboNextIn === 1) {
-        buffs.push('<span class="cafe-buff hot">🗒️ 次の問題が5問コンボ！（×5確定）</span>');
+        buffs.push('<span class="cafe-buff hot">次の問題が5問コンボ！（×5確定）</span>');
       } else {
-        buffs.push('<span class="cafe-buff">🗒️ コンボ×5まであと' + numberText(cafe.comboNextIn) + '問</span>');
+        buffs.push('<span class="cafe-buff">コンボ×5まであと' + numberText(cafe.comboNextIn) + '問</span>');
       }
     }
     if (cafe.reviewBoostReady) {
-      buffs.push('<span class="cafe-buff hot">☕ 復習ブースト点灯中！ 次の新問×2</span>');
+      buffs.push('<span class="cafe-buff hot">復習ブースト点灯中！ 次の新問×2</span>');
     }
     if (cafe.luckyChancePercent > 0) {
-      buffs.push('<span class="cafe-buff">🪙 大当たり率 ' + numberText(cafe.luckyChancePercent) + '%</span>');
+      buffs.push('<span class="cafe-buff">大当たり率 ' + numberText(cafe.luckyChancePercent) + '%</span>');
     }
     var buffsHtml = buffs.length
       ? '<div class="cafe-active-buffs">' + buffs.join('') + '</div>'
@@ -4051,31 +4076,31 @@
       buffsHtml +
       '    <div class="cafe-key-metrics' + (networkUnlocked ? '' : ' equipment-only') + '">' +
       '      <span title="基本の1問クリア売上 ' + numberText(cafe.nextOrderCash || 0) + 'コイン">'
-        + '<small>1問の基本売上</small><b>⚡ ' + cafeNumberText(cafe.nextOrderCash || 0) + 'コイン</b></span>' +
+        + '<small>1問の基本売上</small><b>' + cafeNumberText(cafe.nextOrderCash || 0) + 'コイン</b></span>' +
       (networkUnlocked
-        ? '      <span><small>営業中</small><b>🏪 ' + numberText(cafe.storeCount || 1) + '店舗</b></span>'
+        ? '      <span><small>営業中</small><b>' + numberText(cafe.storeCount || 1) + '店舗</b></span>'
         : '') +
       '      <span class="cafe-passive-metric' + (passiveCapped ? ' capped' : '') + '">'
                + '<small>' + passiveLabel + '</small><b id="cafePassiveLive">'
                + (cafe.passiveCashPerMinute <= 0
-                 ? '⏱️ 未導入'
+                 ? '未導入'
                  : passiveCapped
-                   ? '⏱️ 上限に達しました'
-                   : perMinuteText('⏱️ +' + cafeNumberText(cafe.passiveCashPerMinute), 'コイン'))
+                   ? '上限に達しました'
+                   : perMinuteText('+' + cafeNumberText(cafe.passiveCashPerMinute), 'コイン'))
                + '</b></span>' +
       '    </div>' +
       '    <div class="cafe-meta-row">' +
-      '      <span><small>提供したコーヒー</small><b>☕ ' + cafeNumberText(cafe.cups) + '杯</b></span>' +
+      '      <span><small>提供したコーヒー</small><b>' + cafeNumberText(cafe.cups) + '杯</b></span>' +
       (networkUnlocked
         ? '      <span><small>ブランド倍率</small><b>×'
           + multiplierText(cafe.brandMultiplierBasisPoints) + '</b></span>'
         : '') +
       ((cafe.synergyMultiplierBasisPoints || 10000) > 10000
-        ? '      <span><small>系統覚醒</small><b>✨ ×'
+        ? '      <span><small>系統覚醒</small><b>×'
           + multiplierText(cafe.synergyMultiplierBasisPoints) + '</b></span>' : '') +
       '      <span><small>スター</small><b>★ ' + numberText(stars) + '</b></span>' +
       ((cafe.investmentLevel || 0) > 0
-        ? '      <span><small>終盤プロジェクト</small><b>🏛️ Lv.'
+        ? '      <span><small>終盤プロジェクト</small><b>Lv.'
           + numberText(cafe.investmentLevel) + '</b></span>' : '') +
       '    </div>' +
       (equipment ? '<div class="cafe-equipment"><small>導入設備</small>' + equipment + '</div>' : '') +
@@ -4300,7 +4325,7 @@
         ? '<div class="cafe-item-grid">' + discoveredCards + '</div>'
         : '<p class="menu-note cafe-section-note">まだ発見したアイテムはありません。下のヒントを頼りに最初の1品を見つけましょう！</p>') +
       (lockedItems.length
-        ? '<h3 class="cafe-mystery-heading">🔍 未発見のスペシャルアイテム（残り ' + numberText(lockedItems.length) + '種）</h3>'
+        ? '<h3 class="cafe-mystery-heading">未発見のスペシャルアイテム（残り ' + numberText(lockedItems.length) + '種）</h3>'
           + '<div class="cafe-item-grid">' + lockedCards + '</div>'
         : '') +
       '</section>';
@@ -4412,12 +4437,12 @@
     var nextMult = cafe.nextSynergyMultiplierBasisPoints;
     var missing = Number(cafe.nextSynergyMissingTracks || 0);
     var currentText = mult > 10000
-      ? '✨ ' + esc(cafe.synergyLabel || '系統覚醒') + ' 発動中 · 全売上 <b>×' + multiplierText(mult) + '</b>'
-      : '✨ 全5系統バランス覚醒 · 5系統すべてをRank 2以上に揃えると全売上が跳ね上がります';
+      ? '' + esc(cafe.synergyLabel || '系統覚醒') + ' 発動中 · 全売上 <b>×' + multiplierText(mult) + '</b>'
+      : '全5系統バランス覚醒 · 5系統すべてをRank 2以上に揃えると全売上が跳ね上がります';
     var nextText = nextRank
       ? '次の覚醒（全5系統 Rank ' + numberText(nextRank) + ' → <b>×'
         + multiplierText(nextMult) + '</b>）まであと <b>' + numberText(missing) + '系統</b>'
-      : '🏆 全5系統 Rank 16 達成！ 最高覚醒「' + esc(cafe.synergyLabel) + '」がフル稼働中！';
+      : '全5系統 Rank 16 達成！ 最高覚醒「' + esc(cafe.synergyLabel) + '」がフル稼働中！';
     return '<div class="cafe-synergy-banner' + (mult > 10000 ? ' active' : '') + '">' +
       '<div class="cafe-synergy-main">' + currentText + '</div>' +
       '<div class="cafe-synergy-next">' + nextText + '</div>' +
@@ -4473,7 +4498,7 @@
       '</div></header>' +
       renderCafeSynergyBanner(cafe) +
       ((cafe.equipmentDiscountPercent || 0) > 0
-        ? '<p class="menu-note cafe-section-note">🧰 マイスター工具箱の効果で、設備費は現在 '
+        ? '<p class="menu-note cafe-section-note">マイスター工具箱の効果で、設備費は現在 '
           + cafe.equipmentDiscountPercent + '%OFF です。</p>'
         : '') +
       '<div class="equipment-paths">' + trackOrder.map(function (type) {
@@ -4504,7 +4529,7 @@
         var impactHtml = '';
         if (next && next.projectedNextOrderCash && next.projectedNextOrderCash > baseOrderCash && baseOrderCash > 0) {
           var pctGain = Math.round((next.projectedNextOrderCash / baseOrderCash - 1) * 100);
-          impactHtml = '<div class="equipment-impact">📈 購入後の1問売上：'
+          impactHtml = '<div class="equipment-impact">購入後の1問売上：'
             + cafeNumberText(baseOrderCash) + ' → <b>' + cafeNumberText(next.projectedNextOrderCash)
             + 'コイン</b> <em>(+' + numberText(pctGain) + '%)</em></div>';
         }
@@ -4573,7 +4598,7 @@
         applyDelta(res.delta);
         renderHeader();
         renderCafe(true);
-        toast('🏪 +' + numberText(res.expansion.addedStores) + '店舗オープン！ 全'
+        toast('+' + numberText(res.expansion.addedStores) + '店舗オープン！ 全'
           + numberText(res.expansion.storeCount) + '店舗になりました');
       })
       .catch(toastError);
@@ -4667,84 +4692,39 @@
       .catch(function () { /* 画面を閉じる途中なら精算できなくても継続しない */ });
   }
 
-  /** 学習の記録。カードを増やさず、1本の常時表示バーで現在地を把握できるようにする。 */
-  function renderMenuStats() {
+  /** 学習の記録（設定パネルの中）。次の行動には使わないが、見返したいときのために残す。 */
+  function learningRecordHtml() {
     // クリアした問題だけを数えると、8件中7件通っている問題が0件扱いになって
     // 実際より進んでいないように見える。サーバが持っている最高記録で数える。
     var casesPassed = allTasks().reduce(function (n, t) {
       return n + (t.cleared ? t.totalCaseCount : (t.passedCount || 0));
     }, 0);
-    var attempts = sumValues(state.progress.attempts);
-
-    // ラベルは1行で収まる長さにする（`.stat-label` は nowrap + ellipsis で、はみ出すと
-    // 「連続で学習した日数（…」のように読めなくなる）。枠の幅は5枚並べても足りる
-    // 170pxを下限にしてあるので、目安は9文字まで。入り切らない補足は `note`（title）へ置く。
-    var statIcons = {
-      star: '<svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="m10 3.2 2.1 4.3 4.7.7-3.4 3.3.8 4.7L10 14l-4.2 2.2.8-4.7-3.4-3.3 4.7-.7L10 3.2Z"/></svg>',
-      streak: '<svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3.5c1.8 2.2 4 4.1 4 7.2a4.5 4.5 0 0 1-9 0c0-1.9.9-3.5 2.1-4.8.2 1.2.9 1.9 1.7 2 .1-1.7.5-3.2 1.2-4.4Z"/></svg>',
-      tests: '<svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m7 10.2 2.1 2.1 4.1-4.3"/></svg>',
-      runs: '<svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6.5 6.5-3 3.5 3 3.5M13.5 6.5l3 3.5-3 3.5M11.2 5l-2.4 10"/></svg>',
-      quiz: '<svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4.5h11v8.5h-6l-3 2.5V13h-2V4.5Z"/><path d="M7.5 8.5h5"/></svg>'
-    };
-    var tiles = [
-      { icon: statIcons.star, value: state.progress.starCount, unit: '個', label: '獲得したスター' },
-      { icon: statIcons.streak, value: state.progress.streak, unit: '日', label: '連続で学習した日数',
-        note: '連続で学習した日数（1日の区切りは午前4時）' },
-      { icon: statIcons.tests, value: casesPassed, unit: '件', label: '通過したテスト',
-        note: '通過したテストケースと構成検証の数' },
-      { icon: statIcons.runs, value: attempts, unit: '回', label: '実行した回数' }
-    ];
-    if (state.quizTotal) {
-      tiles.push({
-        icon: statIcons.quiz,
-        value: state.quizCorrect,
-        unit: '問',
-        label: '正解した確認クイズ'
-      });
-    }
-
-    return '' +
-      '<section class="menu-section stat-grid" aria-label="学習の記録">' +
-      tiles.map(function (t) {
-        var title = t.note ? ' title="' + esc(t.note) + '"' : '';
-        return '<div class="stat-tile"' + title + '><span class="stat-icon" aria-hidden="true">' + t.icon + '</span>' +
-          '<span class="stat-copy"><span class="stat-label">' + esc(t.label) + '</span>' +
-          '<strong class="stat-value">' + t.value + '<span class="stat-unit">' + esc(t.unit) + '</span></strong>' +
-          '</span></div>';
-      }).join('') +
-      '</section>';
+    return '<div class="settings-rows">' +
+      settingsRow('スター', numberText(state.progress.starCount) + ' / ' + numberText(state.totalTasks)) +
+      settingsRow('連続学習', numberText(state.progress.streak) + '日') +
+      settingsRow('通過テスト', numberText(casesPassed) + '件') +
+      settingsRow('実行した回数', numberText(sumValues(state.progress.attempts)) + '回') +
+      (state.quizTotal
+        ? settingsRow('クイズ正解', numberText(state.quizCorrect) + ' / ' + numberText(state.quizTotal) + '問')
+        : '') +
+      '</div>';
   }
 
   /*
-   * 章の到達状況を「概念・コード・実践」の3層に分けて数える。
+   * 章の到達状況の3層（概念・コード・実践）は画面に出さない。
    *
-   * ★は問題ごとに1つで、簡略な模型と実物を動かす課題が同じ見た目になる。
-   * 何を説明できるのか、何を書けるのか、何を動かして直せるのかは別の能力なので、
-   * 問題の種類とクイズから3層を作って分けて示す。
+   * 章を選ぶ画面に「概念 3/4・コード 5/9・実践 —」と並べていたが外した（UIの全面刷新）。
+   * 章を選ぶときに要るのは「次のレッスンはどれか」で、それはレッスンの行のスタンプと
+   * 「1 / 2」がもう言っている。同じ進み具合を別の割り方で2度見せることになっていた。
    *
-   *   概念 … 確認クイズ（★の判定には影響しないが、知識の確認はここで数える）
-   *   コード … single-file と artifact（コードや設定を書く）
-   *   実践 … project と runtime-lab（実物を起動・観測・修正する）
-   *
-   * 任意発展問題は章クリアの対象外なので、どの層の分母にも入れない。
+   * 数え方はサーバー側（Curriculum.layerProgress）に1つだけあり、/api/state の layers に
+   * 載ったままなので、別の見せ方をしたくなれば使える。
    */
-  // 層の数え方はサーバー側（Curriculum.layerProgress）に1つだけ置いてある。
-  // ここで数え直すと定義が2箇所になってずれるので、返ってきた値をそのまま使う。
-  // completedAt は「最初に達成した日」で、章へ問題が増えても消えない。
-  function chapterLayers(chapter) {
-    var empty = { total: 0, done: 0, complete: false, completedAt: null };
-    var layers = chapter.layers || {};
-    return {
-      concept: layers.concept || empty,
-      coding: layers.coding || empty,
-      practice: layers.practice || empty
-    };
-  }
 
   /*
    * 章の到達目標（objectives）は画面に出さない。
    *
-   * 「この章でできるようになること」を3層の下へ並べていたが外した。章を選ぶ画面で必要なのは
+   * 「この章でできるようになること」を章の見出しの下へ並べていたが外した。章を選ぶ画面で必要なのは
    * 「次に何をするか」であり、目標の一覧はそこでは読まれない。未着手の章では `0/4問` が
    * 並ぶだけになり、rubricの5軸表を外したときと同じ理由が当てはまる。
    *
@@ -4756,38 +4736,6 @@
    * `/api/state` の `objectives` と `objectiveIds` も残してあるので、別の見せ方をしたくなれば
    * 使える。章クリアや★の判定は目標と無関係なので、出さなくても進行は変わらない。
    */
-
-  function chapterLayersHtml(layers) {
-    var rows = [
-      { key: 'concept', label: '概念', note: 'クイズで確かめる', empty: 'クイズはありません' },
-      { key: 'coding', label: 'コード', note: '書いて動かす', empty: 'コード問題はありません' },
-      { key: 'practice', label: '実践', note: '実物を起動して直す', empty: 'この章にはありません' }
-    ];
-    return '<div class="chapter-layers" aria-label="この章の到達状況">' +
-      rows.map(function (row) {
-        var layer = layers[row.key];
-        var done = !!layer.complete;
-        // 一度達成した層は、章へ問題が増えても記録として残る。
-        // いま満たしていないなら、残件も分かるように両方出す。
-        var earned = !!layer.completedAt;
-        var note = row.note;
-        if (layer.total > 0 && !done) {
-          note = row.key === 'practice' ? '章クリアに必要' : row.note;
-          if (earned) { note = layer.completedAt + ' に達成（追加分が残り）'; }
-        } else if (earned) {
-          note = layer.completedAt + ' に達成';
-        }
-        return '<div class="chapter-layer'
-          + (layer.total ? '' : ' layer-none')
-          + (done ? ' layer-done' : '') + (earned && !done ? ' layer-earned' : '') + '">' +
-          '<span class="layer-name">' + row.label + (earned ? ' ✓' : '') + '</span>' +
-          '<span class="layer-count">'
-          + (layer.total ? layer.done + ' / ' + layer.total : '—') + '</span>' +
-          '<span class="layer-note">' + (layer.total ? note : row.empty) + '</span>' +
-          '</div>';
-      }).join('') +
-      '</div>';
-  }
 
   /*
    * 実務rubric（説明・実装・診断・test・判断）は画面に出さない。
@@ -4805,7 +4753,29 @@
    * 問題を書くときにどの能力を測るか判断するための基準として引き続き必要（docs/guide.md §8.4）。
    */
 
-  /** 左で章を選び、右でレッスンへ進む。開閉操作のないマスター・詳細UI。 */
+  // 完了の印。同じ判を機械的に並べると絵柄に見えるので、かすれ方の違う3枚と
+  // 傾きを順に回す。行の番号で決まるので、開くたびに変わることはない。
+  var STAMP_ANGLES = [-11, 7, -4, 13, -7, 4, -14, 9];
+
+  function stampHtml(index, className) {
+    return '<img class="stamp ' + (className || '') + '" src="stamp/stamp-' + (index % 3 + 1)
+      + '.webp?v=1" alt="クリア済み" width="256" height="256" style="--turn:'
+      + STAMP_ANGLES[index % STAMP_ANGLES.length] + 'deg">';
+  }
+
+  /** レッスンの行の右端。終わったら判を押し、途中なら進み具合、まだなら中身の量を出す。 */
+  function lessonRowMark(lesson, index) {
+    if (lesson.cleared) { return stampHtml(index); }
+    if (lesson.type === 'preflight') { return '<span class="lesson-slot">環境</span>'; }
+    if (lesson.type === 'concept' || (lesson.taskCount && lesson.clearedCount >= lesson.taskCount)) {
+      return '<span class="lesson-slot">クイズ</span>';
+    }
+    return lesson.clearedCount
+      ? '<span class="lesson-slot going">' + lesson.clearedCount + ' / ' + lesson.taskCount + '</span>'
+      : '<span class="lesson-slot">' + lesson.taskCount + '問</span>';
+  }
+
+  /** 編を選び、左で章を選び、右でレッスンへ進む。開閉の操作は無い。 */
   function renderChapterCards() {
     var listHost = document.getElementById('chGrid');
     var detailHost = document.getElementById('chapterDetail');
@@ -4821,20 +4791,24 @@
     tabs.innerHTML = '';
     parts.forEach(function (part) {
       var progress = partProgress(part);
-      var progressLabel = progress.cleared === progress.total && progress.total > 0
-        ? 'クリア' : (progress.cleared > 0 ? '学習中' : '');
+      var active = part.id === activePartId;
       var button = document.createElement('button');
       button.type = 'button';
-      button.className = 'part-tab' + (part.id === activePartId ? ' active' : '');
+      button.className = 'part-tab' + (active ? ' active' : '');
       button.setAttribute('role', 'tab');
-      button.setAttribute('aria-selected', part.id === activePartId ? 'true' : 'false');
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+      button.setAttribute('aria-controls', 'partPanel');
       button.innerHTML =
-        '<span class="part-tab-emoji">' + esc(part.emoji) + '</span>' +
-        '<span class="part-tab-body">' +
-        '  <span class="part-tab-title">' + esc(part.title) + '</span>' +
-        '  <span class="part-tab-sub">' + esc(part.subtitle) + '</span>' +
-        '</span>' +
-        (progressLabel ? '<span class="part-tab-progress">' + progressLabel + '</span>' : '');
+        '<span class="part-tab-copy"><span class="part-tab-title">' + esc(part.title) + '</span>' +
+        '<span class="part-tab-sub">' + esc(part.subtitle) + '</span></span>' +
+        '<span class="part-tab-progress"><span>' + chaptersOfPart(part).length + '章</span><span>'
+          + (progress.cleared ? numberText(progress.cleared) + ' / ' : '')
+          + numberText(progress.total) + '問</span></span>' +
+        // 棒は手を付けた編にだけ出す。空の棒が並ぶと、進んでいる編が埋もれる
+        (progress.cleared
+          ? '<span class="part-tab-bar" aria-hidden="true"><i style="width:'
+            + Math.max(2, Math.round(progress.cleared / progress.total * 100)) + '%"></i></span>'
+          : '');
       button.addEventListener('click', function () {
         activePartId = part.id;
         renderChapterCards();
@@ -4846,6 +4820,9 @@
 
     var activePart = parts.find(function (part) { return part.id === activePartId; }) || parts[0];
     var activeChapters = chaptersOfPart(activePart);
+    document.getElementById('partHead').innerHTML =
+      '<h2 class="home-h2">' + esc(activePart.title) + '</h2>' +
+      (activePart.prerequisite ? '<p class="part-prerequisite">' + esc(activePart.prerequisite) + '</p>' : '');
     listHost.innerHTML = '';
 
     var suggestedChapter = null;
@@ -4864,79 +4841,63 @@
     selectedChapterByPart[activePart.id] = selectedChapter.id;
 
     activeChapters.forEach(function (ch) {
-      var recommended = suggestedChapter && suggestedChapter.id === ch.id;
       var selected = ch.id === selectedChapter.id;
-      var chapterStatus = ch.cleared ? '✓' : (ch.clearedCount ? '学習中' : '');
       var button = document.createElement('button');
       button.type = 'button';
-      button.className = 'chapter-list-item' + (selected ? ' active' : '')
-        + (ch.cleared ? ' cleared' : '') + (recommended && !ch.cleared ? ' recommended' : '');
+      button.className = 'chapter-list-item' + (selected ? ' active' : '') + (ch.cleared ? ' cleared' : '');
       button.dataset.chapter = ch.id;
       button.setAttribute('aria-current', selected ? 'true' : 'false');
       button.innerHTML =
-        '<span class="chapter-list-emoji">' + esc(ch.emoji) + '</span>' +
-        '<span class="chapter-list-copy"><span class="chapter-list-kicker">第'
-          + displayChapterNumber(ch) + '章' + (recommended && !ch.cleared ? ' · 次におすすめ' : '') + '</span>' +
-        '<strong>' + esc(ch.title) + '</strong></span>' +
-        '<span class="chapter-list-count">' + chapterStatus + '</span>';
+        '<span class="chapter-list-no">' + displayChapterNumber(ch) + '</span>' +
+        '<span class="chapter-list-name">' + esc(ch.title) + '</span>' +
+        (ch.cleared ? CHECK_ICON
+          // 問題は解き終えてクイズだけ残っている章は「9 / 9」だと終わったように見える
+          : (ch.clearedCount
+            ? '<span class="chapter-list-count">' + (ch.clearedCount >= ch.taskCount ? 'クイズ'
+              : ch.clearedCount + ' / ' + ch.taskCount) + '</span>' : ''));
       button.addEventListener('click', function () {
         selectedChapterByPart[activePart.id] = ch.id;
         renderChapterCards();
         var activeButton = listHost.querySelector('[data-chapter="' + ch.id + '"]');
-        if (activeButton) { activeButton.focus(); }
+        if (activeButton) { activeButton.focus({ preventScroll: true }); }
       });
       listHost.appendChild(button);
     });
-
-    var selectedListButton = listHost.querySelector('[data-chapter="' + selectedChapter.id + '"]');
-    if (selectedListButton) {
-      if (listHost.scrollWidth > listHost.clientWidth) {
-        listHost.scrollLeft = Math.max(0, selectedListButton.offsetLeft - 12);
-      } else {
-        listHost.scrollTop = Math.max(0, selectedListButton.offsetTop - listHost.offsetTop - 12);
-      }
+    // 狭い画面では章が横に並ぶ。選んでいる章が見える位置まで送る
+    var selectedListButton = listHost.querySelector('.chapter-list-item.active');
+    if (selectedListButton && listHost.scrollWidth > listHost.clientWidth) {
+      listHost.scrollLeft = Math.max(0, selectedListButton.offsetLeft - 12);
     }
 
     var uncheckedPreflight = selectedChapter.cleared ? null : selectedChapter.lessons.find(function (lesson) {
       return lesson.type === 'preflight' && !preflightRecentlyReady(lesson.id);
     });
-    var layers = chapterLayers(selectedChapter);
-    var nextLessonInChapter = uncheckedPreflight || selectedChapter.lessons.find(function (lesson) {
-      return lesson.type !== 'preflight' && !lesson.cleared;
-    }) || selectedChapter.lessons.find(function (lesson) { return lesson.type !== 'preflight'; })
-      || selectedChapter.lessons[0];
-    var selectedStatus = selectedChapter.cleared ? 'クリア済み'
-      : (selectedChapter.clearedCount ? '学習中' : '');
-    var chapterAction = selectedChapter.cleared ? 'もう一度復習する'
-      : (selectedChapter.clearedCount ? 'この章を続ける' : 'この章を始める');
+    var nextLessonInChapter = selectedChapter.cleared ? null : (uncheckedPreflight
+      || selectedChapter.lessons.find(function (lesson) {
+        return lesson.type !== 'preflight' && !lesson.cleared;
+      }));
+    // 途中の章に「続ける」は置かない。続きの入口は画面の上に1つだけにして、
+    // ここでは次の行に色を敷いて場所を示す
+    var fresh = !selectedChapter.cleared && !selectedChapter.clearedCount;
     detailHost.innerHTML =
+      '<div class="chapter-sheet">' +
       '<header class="chapter-detail-head">' +
-      '  <div class="chapter-detail-title"><span class="chapter-detail-emoji">' + esc(selectedChapter.emoji) + '</span>' +
-      '  <div><span class="screen-eyebrow">第' + displayChapterNumber(selectedChapter) + '章</span>' +
-      '  <h3>' + esc(selectedChapter.title) + '</h3><p>' + esc(selectedChapter.subtitle) + '</p></div></div>' +
-      (selectedStatus
-        ? '  <div class="chapter-detail-progress"><strong>' + selectedStatus + '</strong></div>'
-        : '') +
+      '  <div class="chapter-detail-title"><h3>第' + displayChapterNumber(selectedChapter) + '章 '
+        + esc(selectedChapter.title) + '</h3><p>' + esc(selectedChapter.subtitle) + '</p></div>' +
+      (selectedChapter.cleared
+        ? '<img class="chapter-stamp" src="stamp/stamp-clear.webp?v=1" alt="章クリア" width="420" height="190">' : '') +
+      (fresh && nextLessonInChapter
+        ? '<button class="soft-btn chapter-start-btn" id="chapterStartBtn" type="button" data-target="'
+          + esc(nextLessonInChapter.id) + '">この章を始める</button>' : '') +
       '</header>' +
-      chapterLayersHtml(layers) +
-      (activePart.prerequisite
-        ? '<div class="part-prerequisite"><strong>学習の前提</strong><span>'
-          + esc(activePart.prerequisite) + '</span></div>'
-        : '') +
-      (nextLessonInChapter ? '<button class="primary-btn chapter-start-btn" id="chapterStartBtn" data-target="'
-        + esc(nextLessonInChapter.id) + '">▶ ' + chapterAction + '</button>' : '') +
-      '<ul class="chapter-lesson-list">' + selectedChapter.lessons.map(function (lesson) {
-        var done = lesson.clearedCount || 0;
-        var isPreflight = lesson.type === 'preflight';
-        var lessonStatus = isPreflight ? '環境チェック · ★対象外'
-          : (lesson.cleared ? 'クリア済み' : (done ? '学習中' : ''));
+      '<ul class="chapter-lesson-list">' + selectedChapter.lessons.map(function (lesson, index) {
+        var current = !fresh && nextLessonInChapter && nextLessonInChapter.id === lesson.id;
         return '<li><button type="button" class="chapter-lesson-row' + (lesson.cleared ? ' cleared' : '')
-          + '" data-lesson="' + esc(lesson.id) + '">' +
-          '<span class="chapter-lesson-status">' + (isPreflight ? '⚙' : (lesson.cleared ? '✓' : displayLessonId(lesson))) + '</span>' +
-          '<span class="chapter-lesson-copy"><strong>' + esc(lesson.title) + '</strong>' +
-          (lessonStatus ? '<small>' + lessonStatus + '</small>' : '') + '</span>' +
-          '<span class="chapter-lesson-arrow">→</span></button></li>';
-      }).join('') + '</ul>';
+          + (current ? ' current' : '') + '" data-lesson="' + esc(lesson.id) + '">' +
+          '<span class="chapter-lesson-id">' + esc(displayLessonId(lesson)) + '</span>' +
+          '<span class="chapter-lesson-name">' + esc(lesson.title) + '</span>' +
+          '<span class="chapter-lesson-mark">' + lessonRowMark(lesson, index) + '</span></button></li>';
+      }).join('') + '</ul></div>';
 
     var startButton = document.getElementById('chapterStartBtn');
     if (startButton) {
@@ -4951,8 +4912,6 @@
 
   function renderLesson() {
     var lesson = findLesson(currentId);
-    var chapter = chapterOf(currentId);
-    var part = partOfChapter(chapter);
     var main = document.getElementById('content');
     if (!lesson) {
       main.innerHTML = '<div class="loading">レッスンが見つかりません</div>';
@@ -4962,29 +4921,17 @@
     editors = {};
     main.innerHTML =
       '<article class="lesson-view">' +
-
-      '  <div class="lesson-head">' +
-      '    <div class="crumb">' +
-      '      <button class="crumb-home" id="crumbHome">メニュー</button>' +
-      '      <span class="crumb-sep">›</span>' +
-             (part ? '<span class="crumb-part">' + esc(part.emoji) + ' ' + esc(part.title) + '</span>' +
-             '<span class="crumb-sep">›</span>' : '') +
-             esc(chapter.emoji) + ' 第' + displayChapterNumber(chapter) + '章 ' + esc(chapter.title) +
-      '    </div>' +
-      '    <h1 class="lesson-h1">' +
+      '  <div class="step-read" id="stepRead">' +
+      '    <header class="lesson-head"><h1 class="lesson-h1">' +
       '      <span class="lesson-h1-id">' + esc(displayLessonId(lesson)) + '</span>' + esc(lesson.title) +
-             (lesson.cleared ? '<span class="badge badge-clear">★ クリア済み</span>' : '') +
-      '    </h1>' +
+             (lesson.cleared ? '<span class="badge badge-clear">クリア済み</span>' : '') +
+      '    </h1></header>' +
+      '    <section class="card card-explain">' + renderMarkdown(lesson.explanation) + '</section>' +
+      '    <section class="samples" id="samples"></section>' +
+      '    <section class="preflight" id="preflight"></section>' +
+      '    <section class="concept-note" id="conceptNote"></section>' +
+      '    <div class="step-next" id="readNext"></div>' +
       '  </div>' +
-
-      '  <section class="card card-explain">' + renderMarkdown(lesson.explanation) + '</section>' +
-
-      '  <section class="samples" id="samples"></section>' +
-
-      '  <section class="preflight" id="preflight"></section>' +
-
-      '  <section class="concept-note" id="conceptNote"></section>' +
-
       '  <section class="tasks" id="tasks"></section>' +
       '  <section class="quiz" id="quiz"></section>' +
       '  <nav class="lesson-next" id="lessonNext" aria-label="次のレッスン"></nav>' +
@@ -5002,17 +4949,166 @@
       renderRevealedHints(lesson, task);
     });
 
-    document.getElementById('crumbHome').addEventListener('click', goHome);
-
     renderQuiz(lesson);
     renderLessonNext(lesson);
-    renderToc(lesson);
     paintedLessonId = lesson.id;
-    // 直前に離れたレッスンへ帰ってきたときだけ、読んでいた位置から再開する。
+
+    // どの段から開くか。行き先を指定されたとき → ブラウザの履歴に残っている段 →
+    // 直前に離れたときの段 → 解説、の順に決める。
+    var back = lessonScroll && lessonScroll.lessonId === lesson.id ? lessonScroll : null;
+    var kept = history.state && history.state.jqLesson === lesson.id ? history.state.jqStep : null;
+    var step = wantedStep || kept || (back && back.step) || 'read';
+    wantedStep = null;
+    if (!lessonSteps(lesson).some(function (item) { return item.key === step; })) { step = 'read'; }
+    history.replaceState({ jqLesson: lesson.id, jqStep: step }, '');
+    paintLessonStep(lesson, step);
+    // 直前に離れたレッスンの同じ段へ帰ってきたときだけ、読んでいた位置から再開する。
     // 中身の高さが足りなければ入れた値は縮められるが、それはその窓での行き止まりなので任せる。
-    main.scrollTop = lessonScroll && lessonScroll.lessonId === lesson.id ? lessonScroll.top : 0;
+    main.scrollTop = back && back.step === step ? back.top : 0;
     // 目次の印は、位置を戻したあとの見え方で決める（戻す前に測ると必ず先頭になる）
     updateTocCurrent();
+  }
+
+  // ------------------------------------------------------- レッスンの流れ
+
+  /*
+   * 1つのレッスンを「解説 → 問題1 → 問題2 → クイズ」の段に分け、1つずつ出す。
+   *
+   * 以前は全部を縦に並べていた。長い解説・2問ぶんのコード欄・クイズが1枚に続くので、
+   * いま何をする場面なのかが読めず、次の問題まで長くスクロールすることになっていた。
+   * 段に分けると、問題の画面では課題とコードを左右に並べて窓いっぱいに使える。
+   *
+   * <b>どの段も DOM には最初から全部ある。</b>出していない段は hidden にするだけなので、
+   * 書きかけのコードも採点結果も、段を行き来して失われない。
+   */
+  function lessonSteps(lesson) {
+    var steps = [{ key: 'read', label: '解説', done: lessonStarted(lesson) }];
+    lesson.tasks.forEach(function (task, index) {
+      steps.push({ key: 'task-' + task.id, label: taskName(task, index), done: !!task.cleared });
+    });
+    if ((lesson.quizzes || []).length) {
+      steps.push({ key: 'quiz', label: 'クイズ', done: !quizPending(lesson) });
+    }
+    return steps;
+  }
+
+  /** 問題の呼び名。任意の発展課題は番号を持たない。 */
+  function taskName(task, index) {
+    return task.required === false ? '任意' : '問題' + (index + 1);
+  }
+
+  /** このレッスンに手を付けたか（1問でも通した・クイズに1つでも答えた）。 */
+  function lessonStarted(lesson) {
+    return !!lesson.cleared
+      || lesson.tasks.some(function (task) { return task.cleared; })
+      || (lesson.quizResults || []).some(function (result) { return !!result; });
+  }
+
+  /**
+   * 「続ける」で開く段。途中のレッスンなら、まだ終えていない最初の問題かクイズ。
+   * 手を付けていないレッスンと、終えたレッスンは解説から。
+   */
+  function resumeStep(lesson) {
+    if (!lesson || lesson.cleared || !lessonStarted(lesson)) { return 'read'; }
+    var todo = lesson.tasks.find(function (task) { return task.required !== false && !task.cleared; });
+    if (todo) { return 'task-' + todo.id; }
+    return quizPending(lesson) ? 'quiz' : 'read';
+  }
+
+  function nextLessonStep(lesson, key) {
+    var steps = lessonSteps(lesson);
+    var at = steps.findIndex(function (item) { return item.key === key; });
+    return steps[at + 1] || null;
+  }
+
+  /**
+   * 段を切り替える（ヘッダの「レッスンの流れ」・「問題1へ進む」など、利用者の操作から）。
+   *
+   * 履歴へ1つ積むので、ブラウザの戻るで前の段へ帰れる。URLは変えない ―― レッスンのURLは
+   * 今までどおり1つで、段は開いている人の途中経過にすぎない。
+   */
+  function showLessonStep(key) {
+    var lesson = findLesson(currentId);
+    if (!lesson || currentView !== 'lesson') { return; }
+    if (key !== lessonStep) {
+      history.pushState({ jqLesson: lesson.id, jqStep: key }, '');
+    }
+    paintLessonStep(lesson, key);
+    document.getElementById('content').scrollTop = 0;
+    window.scrollTo(0, 0);
+    updateTocCurrent();
+  }
+
+  window.addEventListener('popstate', function (e) {
+    var to = e.state;
+    var lesson = currentView === 'lesson' && findLesson(currentId);
+    // 別の画面へ戻るときは、続けて起きる hashchange の側が描く
+    if (!lesson || !to || to.jqLesson !== currentId || location.hash.replace(/^#/, '') !== currentId) { return; }
+    leaveTaskFocus();
+    paintLessonStep(lesson, to.jqStep);
+    document.getElementById('content').scrollTop = 0;
+    window.scrollTo(0, 0);
+  });
+
+  function paintLessonStep(lesson, key) {
+    lessonStep = key;
+    document.getElementById('stepRead').hidden = key !== 'read';
+    lesson.tasks.forEach(function (task) {
+      document.getElementById('task-' + task.id).hidden = key !== 'task-' + task.id;
+    });
+    document.getElementById('quiz').hidden = key !== 'quiz';
+    var next = nextLessonStep(lesson, key);
+    document.getElementById('lessonNext').hidden = !!next;
+    document.body.classList.toggle('view-task', key.indexOf('task-') === 0);
+
+    var host = document.getElementById('readNext');
+    host.innerHTML = key === 'read' && next
+      ? '<button class="primary-btn" id="readNextBtn" type="button">' + esc(next.label) + 'へ進む</button>' : '';
+    if (host.firstChild) {
+      host.firstChild.addEventListener('click', function () { showLessonStep(next.key); });
+    }
+    renderLessonBar();
+    renderToc(lesson);
+  }
+
+  /** レッスン中のヘッダ。章へ戻る道・レッスンの流れ・章の進み具合。 */
+  function renderLessonBar() {
+    var inLesson = currentView === 'lesson';
+    document.body.classList.toggle('view-lesson', inLesson);
+    var lesson = inLesson && findLesson(currentId);
+    if (!lesson) { return; }
+    var chapter = chapterOf(currentId);
+    document.getElementById('lessonBackLabel').textContent =
+      '第' + displayChapterNumber(chapter) + '章 ' + chapter.title;
+    document.getElementById('lessonCount').innerHTML =
+      '<strong>' + chapter.clearedCount + '</strong> / ' + chapter.taskCount + '問';
+
+    var host = document.getElementById('lessonSteps');
+    var focused = host.contains(document.activeElement);
+    host.innerHTML = lessonSteps(lesson).map(function (step) {
+      var on = step.key === lessonStep;
+      return '<button type="button" class="lesson-step' + (on ? ' active' : '') + '" data-step="' + esc(step.key) + '"'
+        + (on ? ' aria-current="step"' : '') + '>' + esc(step.label) + (step.done ? CHECK_ICON : '') + '</button>';
+    }).join('');
+    [].forEach.call(host.children, function (button) {
+      button.addEventListener('click', function () { showLessonStep(button.dataset.step); });
+    });
+    var active = host.querySelector('.active');
+    if (active) {
+      if (focused) { active.focus({ preventScroll: true }); }
+      host.scrollLeft = Math.max(0, active.offsetLeft - host.offsetLeft - 24);
+    }
+  }
+
+  /** ヘッダの「‹ 第6章」。学習ホームへ戻り、いまいた章を選んだ状態で見せる。 */
+  function leaveLesson() {
+    var chapter = currentId && chapterOf(currentId);
+    var part = chapter && partOfChapter(chapter);
+    if (part) {
+      activePartId = part.id;
+      selectedChapterByPart[part.id] = chapter.id;
+    }
+    goHome();
   }
 
   var PREFLIGHT_READY_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
@@ -5048,7 +5144,7 @@
       '<span class="concept-star">★はクイズ全問正解</span></div>' +
       '<p class="concept-lead">提出するコードはありません。工程の名前・成果物・どちらを選ぶかの判断は、' +
       'コードにすると測る対象がずれてしまうため、解説と確認クイズで身につけます。' +
-      '下のクイズに全問正解すると★が付き、章クリアの条件にも入ります。</p>' +
+      'クイズに全問正解すると★が付き、章クリアの条件にも入ります。</p>' +
       '</div>';
   }
 
@@ -5112,16 +5208,15 @@
   // ------------------------------------------------------------------ 目次
 
   /*
-   * レッスンの右に出す目次。押すとその段へスクロールし、読んでいる段には印が付く。
+   * 解説の右に出す目次。押すとその見出しへスクロールし、読んでいる段には印が付く。
    *
-   * **出すのはレッスン画面だけ**（復習は1問だけを出すので目次にする物が無い）。
-   * 窓が狭いときは出さない ―― 読む列（860px）とサイドバーで埋まるので、柱を足すと
-   * 本文が縮む。しきい値は「サイドバー + 読む列 + 柱 + 余白」で決める（TOC_MIN_WIDTH）。
+   * **出すのは解説の段だけ。**問題とクイズへの移動はヘッダの「レッスンの流れ」が受け持つので、
+   * ここには並べない（同じ行き先が2か所にあると、どちらを使えばよいのか迷う）。
+   * 窓が狭いときも出さない ―― 柱を足すと本文が縮む。
    *
-   * 段の見出しは**描いたDOMから拾う**（解説のMarkdownを2回解析しない）。`h2` `h3` に
-   * id を振り、問題は `buildTaskBlock` が付けた `task-<id>` をそのまま使う。
+   * 見出しは**描いたDOMから拾う**（解説のMarkdownを2回解析しない）。`h2` `h3` に id を振る。
    */
-  var TOC_READING_WIDTH = 860;   // .lesson-view の max-width と合わせる
+  var TOC_READING_WIDTH = 860;   // .step-read の max-width と合わせる
   // #content の余白ぶん（左 32px ＋ 柱との隙間 12px）に、少しの余裕を足した値。
   // 大きすぎると広い窓でも目次が出ず、小さすぎると読む列が縮む。
   var TOC_SPARE = 64;
@@ -5158,7 +5253,7 @@
   function renderToc(lesson) {
     var host = document.getElementById('toc');
     if (!host) { return; }
-    if (!tocFits()) { hideToc(); return; }
+    if (lessonStep !== 'read' || !tocFits()) { hideToc(); return; }
 
     var entries = [];
     // 解説の見出し（h2 / h3）
@@ -5184,32 +5279,13 @@
     if (samples && samples.children.length) {
       entries.push({ id: 'samples', text: 'サンプル' });
     }
-    // 問題（パネルの帯に出ている「問題1」と種別をそのまま使う）
-    [].forEach.call(document.querySelectorAll('#tasks .task-block'), function (block) {
-      var no = block.querySelector('.task-no');
-      var kind = block.querySelector('.task-kind');
-      entries.push({
-        id: block.id,
-        text: (no ? no.textContent.trim() : '問題'),
-        note: kind ? kind.textContent.trim() : '',
-        task: true
-      });
-    });
-    // 確認クイズ
-    var quiz = document.getElementById('quiz');
-    if (quiz && quiz.children.length) {
-      entries.push({ id: 'quiz', text: '確認クイズ', task: true });
-    }
     if (entries.length < 2) { hideToc(); return; }   // 1つだけの目次は案内にならない
 
-    host.innerHTML = '<p class="toc-title">このレッスン</p><div class="toc-list">'
+    host.innerHTML = '<p class="toc-title">この解説</p><div class="toc-list">'
       + entries.map(function (entry) {
         return '<button class="toc-link'
           + (entry.sub ? ' toc-link-sub' : '')
-          + (entry.task ? ' toc-link-task' : '')
-          + '" type="button" data-target="' + esc(entry.id) + '">'
-          + (entry.task ? '<b>' + esc(entry.text) + '</b>' : esc(entry.text))
-          + (entry.note ? ' <small>' + esc(entry.note) + '</small>' : '')
+          + '" type="button" data-target="' + esc(entry.id) + '">' + esc(entry.text)
           + '</button>';
       }).join('') + '</div>';
     host.hidden = false;
@@ -5270,8 +5346,8 @@
     if (!next) {
       host.innerHTML =
         '<div class="lesson-next-copy"><small>すべてのレッスンが終わりました</small>' +
-        '<b>Java Caféを確認しましょう</b></div>' +
-        '<button class="primary-btn lesson-next-btn" id="lessonNextBtn">Java Caféへ →</button>';
+        '<b>育てたカフェを見にいきましょう</b></div>' +
+        '<button class="primary-btn lesson-next-btn" id="lessonNextBtn">カフェへ</button>';
       document.getElementById('lessonNextBtn').addEventListener('click', goCafe);
       return;
     }
@@ -5279,7 +5355,7 @@
     host.innerHTML =
       '<div class="lesson-next-copy"><small>次のレッスン</small>' +
       '<b><span>' + esc(displayLessonId(next)) + '</span>' + esc(next.title) + '</b></div>' +
-      '<button class="primary-btn lesson-next-btn" id="lessonNextBtn">次のレッスンへ →</button>';
+      '<button class="primary-btn lesson-next-btn" id="lessonNextBtn">次のレッスンへ</button>';
     document.getElementById('lessonNextBtn').addEventListener('click', function () {
       selectLesson(next.id);
     });
@@ -5298,17 +5374,6 @@
    *                苦手度のバッジを見出しに出す（保存を止めるのは {@link scheduleSave}）
    */
   /**
-   * 補完の候補を選ぶキーの案内。
-   *
-   * macOSでは Ctrl+P / Ctrl+N でも動く（complete.js の `handleKeyDown`）。使えない環境で
-   * 書いてしまうと案内が嘘になるので、そちらの判定をそのまま借りて出し分ける。
-   */
-  function completionMoveKeysText() {
-    var mac = window.JQComplete && window.JQComplete.isMac && window.JQComplete.isMac();
-    return mac ? '↑↓ か Ctrl+P / Ctrl+N' : '↑↓';
-  }
-
-  /**
    * 問題ヘッダに出す状態チップ。
    *
    * 文言を2箇所（描くとき・採点で通ったとき）で組み立てていたので、ここへ寄せた。
@@ -5319,7 +5384,7 @@
   function taskStatusHtml(task, cleared) {
     if (!cleared) { return ''; }
     return '<b class="task-clear-chip">'
-      + (task.required === false ? '✓ 発展課題完了' : '★ クリア済み') + '</b>';
+      + (task.required === false ? '発展課題 完了' : 'クリア済み') + '</b>';
   }
 
   /**
@@ -5328,16 +5393,16 @@
    * 「試しに実行」と「提出して採点」を分けてある（2026-08-19・利用者の指示）。
    * 分けていなかったあいだの狙い（考えながら書けるように、気軽に走らせる）は
    * <b>試しに実行が引き受ける</b> ―― こちらは記録に何も残らないので、提出より気軽に押せる。
-   * 提出の側に「✓」と「提出」を入れているのは、押すと記録が動くと分かるようにするため。
+   * 提出の側を塗ったボタンにしてあるのは、押すと記録が動くと分かるようにするため。
    */
-  var TRY_BUTTON_LABEL = '▶ 試しに実行';
-  var SUBMIT_BUTTON_LABEL = '✓ 提出して採点';
+  var TRY_BUTTON_LABEL = '試しに実行';
+  var SUBMIT_BUTTON_LABEL = '提出する';
 
   /** 提出ボタンの文字。問題の型で変わる（組み立てと実行中の戻しで同じものを使う）。 */
   function submitButtonLabel(task) {
-    if (task && task.type === 'runtime-lab') { return '▶ 実環境で実行'; }
-    if (task && task.type === 'project') { return '▶ テストを実行'; }
-    if (task && task.type === 'artifact') { return '✓ 構成を検証'; }
+    if (task && task.type === 'runtime-lab') { return '実環境で実行'; }
+    if (task && task.type === 'project') { return 'テストを実行'; }
+    if (task && task.type === 'artifact') { return '構成を検証'; }
     return SUBMIT_BUTTON_LABEL;
   }
 
@@ -5368,7 +5433,7 @@
     var rows = Math.min(5, Math.max(2, seed.split('\n').length));
     return '    <div class="try-input">' +
       '      <label class="try-input-label" for="tryStdin-' + task.id + '">' +
-      '⌨️ 入力（「試しに実行」だけで使います・提出は全ケースの入力で採点します）</label>' +
+      '入力<small>「試しに実行」だけで使います。提出は全ケースの入力で採点します</small></label>' +
       '      <textarea class="try-stdin" id="tryStdin-' + task.id + '" rows="' + rows + '"' +
       ' spellcheck="false" aria-label="試しに実行するときの入力">' + esc(seed) + '</textarea>' +
       '    </div>';
@@ -5384,8 +5449,9 @@
     var sql = task.type === 'sql';
     var multiFile = project || runtimeLab;
     var workspace = runtimeLab ? task.runtimeLab : task.project;
-    var editTitle = runtimeLab ? '実環境で動かす演習を編集'
-      : (project ? 'プロジェクトを編集' : (artifact ? 'ファイルを編集' : (sql ? 'SQLを書く' : 'コードを書く')));
+    // コード欄の見出し。エディタのタブと同じで、書いているファイルの名前だけを出す
+    var editTitle = multiFile ? esc(workspace.name)
+      : '<code>' + (artifact ? esc(task.artifact.path) : (sql ? 'query.sql' : 'Main.java')) + '</code>';
     var submitLabel = submitButtonLabel(task);
     // 採点せずに走らせられるのは単一ファイルのJavaとSQLだけ。artifactは設定ファイルの検証、
     // project / runtime-lab は外の道具を動かすので、1回走らせる意味がない
@@ -5393,13 +5459,10 @@
     // SQLは入力を読まない。用意した表に対して流す
     var tryInput = tryable && !sql ? tryInputHtml(task) : '';
     var shortcut = multiFile
-      ? 'ファイルを切り替えて編集　·　⌘/Ctrl + Enter で実行'
+      ? '⌘/Ctrl + Enter で実行'
       : artifact
-      ? 'Tab で字下げ　·　⌘/Ctrl + Enter で検証'
-      : sql
-      ? 'Tab で字下げ　·　⌘/Ctrl + Enter で提出　·　⇧ を足すと試しに実行'
-      : 'Tab で補完（候補は ' + completionMoveKeysText() + ' で選ぶ）　·　'
-        + '⌘/Ctrl + Enter で提出　·　⇧ を足すと試しに実行';
+      ? '⌘/Ctrl + Enter で検証'
+      : (sql ? '' : 'Tab で補完　') + '⌘/Ctrl + Enter で提出　⇧ を足すと試しに実行';
 
     // 復習モードでは緑にしない（→ taskStatusHtml）
     var cleared = !review && !!task.cleared;
@@ -5410,9 +5473,9 @@
     block.id = 'task-' + n;
     block.innerHTML =
       '<div class="task-block-head">' +
-      '  <span class="task-mark" aria-hidden="true">' + (cleared ? '✓' : '') + '</span>' +
-      '  <span class="task-no">' + (task.required === false ? '任意' : '問題' + (index + 1)) + '</span>' +
+      '  <h2 class="task-no">' + taskName(task, index) + '</h2>' +
       '  <span class="task-kind task-kind-' + esc(task.kind) + '">' + esc(task.label) + '</span>' +
+      '  <span class="task-lesson">' + esc(displayLessonId(lesson)) + ' ' + esc(lesson.title) + '</span>' +
       '  <span class="task-head-status" id="taskStatus-' + n + '">' +
            taskStatusHtml(task, cleared) +
       '  </span>' +
@@ -5424,44 +5487,46 @@
          taskFocusButtonHtml() +
       '</div>' +
 
+      // 左＝読むもの（課題・ヒント・模範解答）、右＝書くもの（コード・結果）。
+      // 狭い窓では1列になり、課題 → コード → 結果 → ヒント → 模範解答 の順に並ぶ
+      // （並べ替えは style.css の order。ヒントがコードと結果の間に挟まると、書いたものと
+      // 結果を見比べられなくなるため）。
       '<div class="task-block-body">' +
-      '  <div class="card card-task">' +
-      '    <h2 class="card-h"><span class="card-h-icon">📝</span>課題</h2>' +
-      '    <div class="task-body">' + renderMarkdown(task.task) + '</div>' +
-           renderCasePreview(task) +
+      '  <div class="task-read">' +
+      '    <div class="card card-task">' +
+      '      <h3 class="sr-only">課題</h3>' +
+      '      <div class="task-body">' + renderMarkdown(task.task) + '</div>' +
+             renderCasePreview(task) +
+      '    </div>' +
+      '    <div class="hints" id="hints-' + n + '"></div>' +
+      '    <div class="hint-row">' + renderHintButton(task) + '</div>' +
+      '    <div class="solution-area" id="solution-' + n + '"></div>' +
       '  </div>' +
 
-      '  <div class="card card-code' + (tryInput ? ' has-try-input' : '') + '">' +
-      '    <div class="code-head">' +
-      '      <h2 class="card-h"><span class="card-h-icon">⌨️</span>' + editTitle + '</h2>' +
-      '      <div class="code-head-actions">' +
-             taskFocusButtonHtml() +
-      '        <button class="ghost-btn" data-role="restore" title="最初のひな形に戻す">ひな形に戻す</button>' +
+      '  <div class="task-work">' +
+      '    <div class="card card-code' + (tryInput ? ' has-try-input' : '') + '">' +
+      '      <div class="code-head">' +
+      '        <h3 class="code-file">' + editTitle + '</h3>' +
+      '        <div class="code-head-actions">' +
+      '          <button class="code-head-btn" type="button" data-role="restore">ひな形に戻す</button>' +
+               taskFocusButtonHtml() +
+      '        </div>' +
+      '      </div>' +
+             (project ? renderProjectHead(task.project) : '') +
+             (runtimeLab ? renderRuntimeLabHead(task.runtimeLab) : '') +
+      '      <div id="editorHost-' + n + '"></div>' +
+             tryInput +
+      '      <div class="actions">' +
+      '        <span class="shortcut-note">' + shortcut + '</span>' +
+               (tryable
+                 ? '        <button class="outline-btn" type="button" id="tryBtn-' + n + '">'
+                   + TRY_BUTTON_LABEL + '</button>'
+                 : '') +
+      '        <button class="primary-btn" type="button" id="submitBtn-' + n + '">' + submitLabel + '</button>' +
       '      </div>' +
       '    </div>' +
-          (artifact ? renderArtifactFileHead(task.artifact) : '') +
-          (project ? renderProjectHead(task.project) : '') +
-          (runtimeLab ? renderRuntimeLabHead(task.runtimeLab) : '') +
-      '    <div id="editorHost-' + n + '"></div>' +
-           tryInput +
-      '    <div class="actions">' +
-          (tryable
-            ? '      <button class="ghost-btn" id="tryBtn-' + n + '">'
-              + TRY_BUTTON_LABEL + '</button>'
-            : '') +
-      '      <button class="primary-btn" id="submitBtn-' + n + '">' + submitLabel + '</button>' +
-      '      <span class="spacer"></span>' +
-             renderHintButton(task) +
-      '    </div>' +
-      '    <div class="shortcut-note">' + shortcut + '</div>' +
+      '    <div class="result" id="result-' + n + '"></div>' +
       '  </div>' +
-
-      // 採点結果はヒントより先。ヒントを開いていると、コード欄（と「試しに実行」の
-      // 入力欄）と出力のあいだにヒントが挟まって、書いたものと結果を見比べられなくなる
-      // （2026-08-21・利用者の指摘）。ヒントは模範解答と続けて下に置く。
-      '  <div class="result" id="result-' + n + '"></div>' +
-      '  <div class="hints" id="hints-' + n + '"></div>' +
-      '  <div class="solution-area" id="solution-' + n + '"></div>' +
       '</div>';
 
     var editor;
@@ -5514,15 +5579,15 @@
 
   // --------------------------------------------------------- 全画面で解く
   //
-  // 課題・コード・結果は縦に並んでいるので、書いているあいだ課題が画面の外へ出てしまう。
-  // 1問のパネルをその場で窓いっぱいに広げ、**左に読むもの（課題・入出力の例・ヒント・
-  // 模範解答）、右に書くもの（コード・実行ボタン・結果）** を置く。列ごとに別々に
-  // スクロールするので、どちらを動かしてももう片方は見えたままになる。
+  // ふだんの表示でも課題とコードは左右に並ぶが、ヘッダとページのスクロールが残る。
+  // 全画面では1問だけを窓いっぱいに広げ、**左に読むもの、右に書くもの**を置いたまま
+  // 列ごとに別々にスクロールする。境目と結果の高さはつまみで変えられる。
   //
   // **コード欄は動かさない。**要素を付け替えるとカーソルと取り消し履歴が失われるため、
-  // 動かすのは読むだけの段（課題・ヒント・模範解答）に限り、畳むときに元の並びへ戻す。
+  // 左右の列（.task-read / .task-work）は通常の表示と同じものをそのまま使い、
+  // 足すのはつまみと帯の文字だけにしてある。
 
-  var taskFocus = null;        // 全画面にしている問題 { taskId, block, home, scroll, inert }
+  var taskFocus = null;        // 全画面にしている問題 { taskId, block, scroll, inert }
   var reviewInFocus = false;   // 復習で、次の問題も全画面で開くか（自分で畳むと切れる）
 
   /** 左右（狭い窓では上下）と、結果の段の大きさ。単位は%。つまみで変えて覚えておく。 */
@@ -5533,11 +5598,11 @@
 
   function taskFocusButtonHtml() {
     return '<button type="button" class="ghost-btn task-focus-btn"'
-      + ' title="課題とコードを左右に並べて、画面いっぱいに広げます">'
+      + ' title="この問題だけを画面いっぱいに広げます">'
       + '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">'
       + '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor"'
       + ' stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-      + '<span>全画面で解く</span></button>';
+      + '<span>全画面</span></button>';
   }
 
   function focusSplitSize(split) {
@@ -5619,19 +5684,18 @@
       button.addEventListener('click', action);
       nav.appendChild(button);
     }
-    function name(task, index) { return task.required === false ? '任意' : '問題' + (index + 1); }
     var before = lesson.tasks[at - 1];
     var after = lesson.tasks[at + 1];
     if (before) {
-      add('task-focus-prev', '← ' + name(before, at - 1), function () { moveTaskFocus(before.id); });
+      add('task-focus-prev', '← ' + taskName(before, at - 1), function () { moveTaskFocus(before.id); });
     }
     if (after) {
-      add('task-focus-next', name(after, at + 1) + ' →', function () { moveTaskFocus(after.id); });
+      add('task-focus-next', taskName(after, at + 1) + ' →', function () { moveTaskFocus(after.id); });
     } else {
       var quiz = (lesson.quizzes || []).length > 0;
-      add('task-focus-next', quiz ? '確認クイズへ →' : 'レッスンの続きへ →', function () {
+      add('task-focus-next', quiz ? 'クイズへ →' : 'レッスンの続きへ →', function () {
         leaveTaskFocus();
-        scrollToSection(document.getElementById(quiz ? 'quiz' : 'lessonNext'));
+        if (quiz) { showLessonStep('quiz'); } else { scrollToSection(document.getElementById('lessonNext')); }
       });
     }
     return nav;
@@ -5649,17 +5713,11 @@
     // 狭い窓では #content ではなくページ全体がスクロールするので、両方控える
     var scroll = { main: main.scrollTop, page: window.pageYOffset };
 
-    // 左の列。元の並びへ戻せるよう、動かす段と「次の段」を控える
-    var read = document.createElement('div');
-    read.className = 'task-focus-read';
+    var read = body.querySelector('.task-read');
+    read.classList.add('task-focus-read');
     read.tabIndex = 0;   // キーボードだけでもスクロールできるように
     read.setAttribute('role', 'region');
     read.setAttribute('aria-label', '課題とヒント');
-    var home = ['.card-task', '.hints', '.solution-area'].map(function (selector) {
-      return body.querySelector(selector);
-    });
-    body.insertBefore(read, body.firstChild);
-    home.forEach(function (section) { read.appendChild(section); });
 
     var stacked = window.matchMedia('(max-width: 900px)');   // style.css と同じ境目
     body.insertBefore(buildFocusSplit('read', '課題とコードの境目', body, function (e, box) {
@@ -5667,14 +5725,11 @@
         ? (e.clientY - box.top) / box.height * 100
         : (e.clientX - box.left) / box.width * 100;
     }), read.nextSibling);
-    body.appendChild(buildFocusSplit('result', 'コードと結果の境目', body, function (e, box) {
-      return (box.bottom - e.clientY) / box.height * 100;
-    }));
+    body.querySelector('.task-work').appendChild(
+      buildFocusSplit('result', 'コードと結果の境目', body, function (e, box) {
+        return (box.bottom - e.clientY) / box.height * 100;
+      }));
 
-    var title = document.createElement('span');
-    title.className = 'task-focus-title';
-    title.textContent = displayLessonId(lesson) + ' ' + lesson.title;
-    head.insertBefore(title, head.querySelector('.task-head-status'));
     if (review) {
       block.appendChild(document.getElementById('reviewFooter'));
     } else {
@@ -5697,7 +5752,7 @@
 
     block.classList.add('task-focus');
     document.body.classList.add('task-focus-open');
-    taskFocus = { taskId: taskId, block: block, home: home, scroll: scroll, inert: inert };
+    taskFocus = { taskId: taskId, block: block, scroll: scroll, inert: inert };
     if (review) { reviewInFocus = true; }
     // コード欄へは入れない。まず課題を読む人の Esc が効かなくなるため
     toggle.focus({ preventScroll: true });
@@ -5712,21 +5767,19 @@
     if (!taskFocus) { return; }
     var was = taskFocus;
     var block = was.block;
-    var body = block.querySelector('.task-block-body');
     var toggle = block.querySelector('.task-block-head .task-focus-btn');
     taskFocus = null;
     if (byUser) { reviewInFocus = false; }
 
-    body.insertBefore(was.home[0], body.firstChild);   // 課題は先頭
-    body.appendChild(was.home[1]);                     // ヒントと模範解答は結果のあと
-    body.appendChild(was.home[2]);
-    [].forEach.call(block.querySelectorAll(
-      '.task-focus-read, .task-focus-split, .task-focus-title, .task-focus-nav'),
+    var read = block.querySelector('.task-read');
+    read.classList.remove('task-focus-read');
+    ['tabindex', 'role', 'aria-label'].forEach(function (name) { read.removeAttribute(name); });
+    [].forEach.call(block.querySelectorAll('.task-focus-split, .task-focus-nav'),
       function (el) { el.remove(); });
     var footer = block.querySelector('#reviewFooter');
     if (footer) { block.closest('.lesson-view').appendChild(footer); }
-    toggle.querySelector('span').textContent = '全画面で解く';
-    toggle.title = '課題とコードを左右に並べて、画面いっぱいに広げます';
+    toggle.querySelector('span').textContent = '全画面';
+    toggle.title = 'この問題だけを画面いっぱいに広げます';
 
     was.inert.forEach(function (el) { el.inert = false; });
     block.classList.remove('task-focus');
@@ -5736,10 +5789,10 @@
     updateTocCurrent();
   }
 
-  /** 全画面のまま、同じレッスンの別の問題へ移る。畳んだときはその問題の位置へ戻る。 */
+  /** 全画面のまま、同じレッスンの別の問題へ移る。畳んだときはその問題の段に居る。 */
   function moveTaskFocus(taskId) {
     leaveTaskFocus();
-    document.getElementById('task-' + taskId).scrollIntoView({ block: 'start' });
+    showLessonStep('task-' + taskId);
     enterTaskFocus(taskId);
   }
 
@@ -5759,18 +5812,9 @@
     leaveTaskFocus(true);
   });
 
-  function renderArtifactFileHead(artifact) {
-    return '<div class="artifact-file-head">' +
-      '<span class="artifact-file-icon">📄</span>' +
-      '<code>' + esc(artifact.path) + '</code>' +
-      '<span class="artifact-format">' + esc(artifact.format.toUpperCase()) + '</span>' +
-      '</div>';
-  }
-
   function renderProjectHead(project) {
     return '<div class="project-head">' +
-      '<span>📦 ' + esc(project.name) + '</span>' +
-      '<code>' + esc(project.command) + '</code>' +
+            '<code>' + esc(project.command) + '</code>' +
       '<span>' + project.editableFileCount + '編集 / ' + project.fileCount + '表示</span>' +
       '</div>';
   }
@@ -5780,7 +5824,7 @@
       return '<span class="runtime-capability">' + esc(name) + '</span>';
     }).join('');
     return '<div class="runtime-lab-head">' +
-      '<div><strong>🧪 ' + esc(lab.name) + '</strong>' + capabilities + '</div>' +
+      '<div>' + capabilities + '</div>' +
       '<code>' + esc(lab.command) + '</code>' +
       '<span>' + lab.editableFileCount + '編集 / ' + lab.fileCount + '表示</span>' +
       '</div>';
@@ -6020,14 +6064,14 @@
     // チップの条件は答える前に見えていないと意味がないので、注記へ入れる
     // （答え直しの正解にも払うと、表示された正解を押すだけでコインが増えてしまう）
     var note = (lesson.type === 'concept'
-      ? '全問正解すると★が付きます。'
-      : '★ の判定には影響しません。')
-      + 'チップは1度目の回答で正解したときだけです。';
+      ? '全問正解するとこのレッスンがクリアになります。'
+      : '')
+      + '1度目の回答で正解すると、カフェにチップが入ります。';
 
     host.innerHTML =
       '<div class="card card-quiz">' +
       '  <div class="quiz-head">' +
-      '    <h2 class="card-h"><span class="card-h-icon">🧠</span>確認クイズ</h2>' +
+      '    <h2 class="card-h">確認クイズ</h2>' +
       '    <span class="quiz-score">' + correct + ' / ' + quizzes.length + ' 正解' +
              (answered < quizzes.length ? '（未回答 ' + (quizzes.length - answered) + '）' : '') +
       '    </span>' +
@@ -6074,8 +6118,8 @@
   function quizFeedbackHtml(result) {
     if (!result) { return ''; }
     var head = result.correct
-      ? '<span class="quiz-verdict quiz-ok">✅ 正解</span>'
-      : '<span class="quiz-verdict quiz-ng">❌ 不正解　正解は '
+      ? '<span class="quiz-verdict quiz-ok">正解</span>'
+      : '<span class="quiz-verdict quiz-ng">不正解　正解は '
           + CHOICE_LABELS[result.answer] + '</span>';
     return '<div class="quiz-feedback">' + head +
       (result.explanation ? '<div class="quiz-explain">' + renderMarkdown(result.explanation) + '</div>' : '') +
@@ -6090,7 +6134,7 @@
         applyDelta(res.delta);
         renderHeader();
         var lesson = findLesson(lessonId);
-        if (lesson && lessonId === currentId) { renderQuiz(lesson); }
+        if (lesson && lessonId === currentId) { renderQuiz(lesson); renderLessonBar(); }
         // 概念レッスンは、この回で全問そろうと★が付く。報酬・章クリア・次への導線は
         // 問題をクリアしたときと同じ通知に出す（同じ意味の出来事を2種類の見た目にしない）。
         if (res.newStar) {
@@ -6156,7 +6200,7 @@
     if (!head || !lesson || !lesson.cleared || head.querySelector('.badge-clear')) { return; }
     var badge = document.createElement('span');
     badge.className = 'badge badge-clear';
-    badge.textContent = '★ クリア済み';
+    badge.textContent = 'クリア済み';
     head.appendChild(badge);
     renderSidebar();
   }
@@ -6221,7 +6265,7 @@
     }).join('');
 
     var hiddenNote = task.hiddenCaseCount
-      ? '<p class="case-hidden-note">🔒 このほかに <b>' + task.hiddenCaseCount
+      ? '<p class="case-hidden-note">このほかに <b>' + task.hiddenCaseCount
         + '件</b> の隠しテストがあります（提出すると結果が見えます）。'
         + (task.type === 'sql'
           ? 'データを変えても正しい結果になるSQLを書きましょう。</p>'
@@ -6245,9 +6289,13 @@
   function renderHintButton(task) {
     if (!task.hintCount) { return ''; }
     var left = task.hintCount - task.hintsRevealed;
-    var label = left > 0 ? '💡 ヒント（残り' + left + '）' : '💡 ヒントはすべて表示済み';
-    return '<button class="ghost-btn hint-btn"' + (left > 0 ? '' : ' disabled') + '>'
-      + label + '</button>';
+    return '<button class="outline-btn hint-btn" type="button"' + (left > 0 ? '' : ' disabled') + '>'
+      + hintButtonLabel(left, task.hintCount) + '</button>';
+  }
+
+  function hintButtonLabel(left, total) {
+    if (left <= 0) { return 'ヒントはすべて表示済み'; }
+    return (left === total ? 'ヒントを見る' : '次のヒントを見る') + '（残り' + left + '）';
   }
 
   function renderSamples(lesson) {
@@ -6259,8 +6307,8 @@
       box.className = 'card card-sample';
       box.innerHTML =
         '<div class="sample-head">' +
-        '  <span class="sample-caption">🧪 ' + esc(sample.caption) + '</span>' +
-        '  <button class="run-btn small" data-i="' + index + '">▶ サンプルを実行</button>' +
+        '  <span class="sample-caption">' + esc(sample.caption) + '</span>' +
+        '  <button class="run-btn small" data-i="' + index + '">実行する</button>' +
         '</div>' +
         '<pre class="code"><code>' + (sample.language === 'sql' ? hlSql : hlJava)(sample.code) + '</code></pre>' +
         '<div class="sample-out" hidden></div>';
@@ -6286,7 +6334,7 @@
           })
           .then(function () {
             btn.disabled = false;
-            btn.textContent = '▶ サンプルを実行';
+            btn.textContent = '実行する';
           });
       });
       host.appendChild(box);
@@ -6304,7 +6352,7 @@
     var run = res.run;
     var html = '';
     if (run.timedOut) {
-      html += '<div class="out-label out-label-err">⏱ 5秒を超えたので止めました</div>';
+      html += '<div class="out-label out-label-err">5秒を超えたので止めました</div>';
     }
     html += '<div class="out-label">出力</div>'
       + '<pre class="out-pre">' + (run.stdout ? esc(run.stdout) : '<em>（何も出力されていません）</em>')
@@ -6317,7 +6365,7 @@
         + '<pre class="out-pre out-pre-err">' + esc(run.stderr) + '</pre>';
     }
     if (res.hint) {
-      html += '<div class="hint-box">💡 ' + esc(res.hint) + '</div>';
+      html += '<div class="hint-box">' + esc(res.hint) + '</div>';
     }
     return html;
   }
@@ -6328,7 +6376,7 @@
       return '<li class="diag diag-' + esc(d.kind) + '">' +
         (d.line ? '<span class="diag-loc">' + d.line + '行目</span>' : '') +
         '<span class="diag-msg">' + esc(d.message) + '</span>' +
-        (d.hint ? '<span class="diag-hint">💡 ' + esc(d.hint) + '</span>' : '') +
+        (d.hint ? '<span class="diag-hint">' + esc(d.hint) + '</span>' : '') +
         '</li>';
     }).join('') + '</ul>';
   }
@@ -6371,7 +6419,7 @@
   function sendSave(key) {
     var payload = pendingSaves[key].payload;
     delete pendingSaves[key];
-    api('save', payload)
+    return api('save', payload)
       .then(function (res) {
         saveProblem = '';
         state.progress.saveFailed = res.saveFailed;
@@ -6386,6 +6434,18 @@
         // 待っているあいだに新しい入力があれば、そちらが送られるので積み直さない
         if (!rejected && !pendingSaves[key]) { queueSave(payload, SAVE_RETRY_MS); }
       });
+  }
+
+  /**
+   * 待っている下書きを今すぐ送り、完了を待つ。エクスポート直前に呼んで取りこぼしを防ぐ。
+   */
+  function flushPendingSavesNow() {
+    var keys = Object.keys(pendingSaves);
+    if (!keys.length) { return Promise.resolve(); }
+    return Promise.all(keys.map(function (key) {
+      clearTimeout(pendingSaves[key].timer);
+      return sendSave(key);
+    }));
   }
 
   /**
@@ -6414,7 +6474,7 @@
         ? '進捗のファイルに書き込めません。ディスクの空き容量と、フォルダの権限を確かめてください。' : '');
     el.hidden = !message;
     // 同じ文を入れ直すと、読み上げが保存のたびに繰り返される
-    var text = message ? '⚠ 保存できていません。' + message : '';
+    var text = message ? '保存できていません。' + message : '';
     if (el.textContent !== text) { el.textContent = text; }
   }
 
@@ -6474,13 +6534,13 @@
       .then(function (res) {
         result.innerHTML =
           '<div class="card card-result card-try">' +
-          '  <div class="try-result-head"><b>▶ 試しに実行した結果</b>' +
-          '  <small>採点はしていません。★・苦手度・提出回数は動きません</small></div>' +
+          '  <div class="try-result-head"><b>試しに実行した結果</b>' +
+          '  <small>採点はしていません</small></div>' +
           renderRunOutput(res) +
           '</div>';
       })
       .catch(function (e) { showError(e, taskId); })
-      .then(function () { setBusy(taskId, false, null, 'try'); });
+      .then(function () { setBusy(taskId, false, null, 'try'); revealResult(taskId); });
   }
 
   function submit(taskId) {
@@ -6512,7 +6572,7 @@
         renderSidebar();
         refreshClearedBadge(wasCurrent);
         refreshTaskStatus(wasCurrent, taskId);
-        renderJudgement(res, taskId);
+        renderJudgement(res, taskId, true);
         // 提出した＝この回で手を付けた。通らなかった提出も含める（→ noteReviewServedTask）
         if (review) { noteReviewServedTask(wasCurrent, taskId); }
         if (res.allPass) {
@@ -6529,11 +6589,31 @@
         }
       })
       .catch(function (e) { showError(e, taskId); })
-      .then(function () { setBusy(taskId, false); });
+      .then(function () { setBusy(taskId, false); revealResult(taskId); });
   }
 
   /**
-   * 見出しの「★ クリア済み」バッジを、いまの state に合わせる。
+   * 出た結果が窓の下へ隠れていたら、見える位置まで送る。
+   *
+   * コードが長いと、結果はコード欄の下に出るので画面の外になる。押したのに何も起きて
+   * いないように見えるため、送る。ただし見せるのは窓の半分まで ―― 結果の先頭が上端へ
+   * 来るまで送ると、直したいコードのほうが画面から消える。もう見えていれば動かさない。
+   */
+  function revealResult(taskId) {
+    var result = document.getElementById('result-' + taskId);
+    if (!result || taskFocus || !result.offsetParent) { return; }
+    var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var box = result.getBoundingClientRect();
+    var hidden = Math.min(box.bottom, box.top + window.innerHeight * 0.5) - window.innerHeight + 24;
+    if (hidden <= 0) { return; }
+    // 狭い窓ではページごと、広い窓では #content の中だけがスクロールする
+    var main = document.getElementById('content');
+    var scroller = main.scrollHeight > main.clientHeight + 1 ? main : window;
+    scroller.scrollBy({ top: hidden, behavior: calm ? 'auto' : 'smooth' });
+  }
+
+  /**
+   * 見出しの「クリア済み」バッジを、いまの state に合わせる。
    *
    * 提出後にレッスン全体を描き直すとエディタの中身と採点結果が消えてしまうので、
    * バッジだけを差し込む。
@@ -6547,7 +6627,7 @@
     if (lesson.cleared && !badge) {
       badge = document.createElement('span');
       badge.className = 'badge badge-clear';
-      badge.textContent = '★ クリア済み';
+      badge.textContent = 'クリア済み';
       head.appendChild(badge);
     } else if (!lesson.cleared && badge) {
       badge.remove();
@@ -6555,7 +6635,8 @@
   }
 
   /**
-   * 問題ヘッダの状態（チップ・✓・パネルの緑）を、いまの state に合わせる。
+   * 問題ヘッダの状態（チップ）を、いまの state に合わせる。ヘッダの「レッスンの流れ」の
+   * 印は renderHeader が合わせる。
    *
    * ここでレッスンを描き直さないのは、採点結果をこれから読むところだからである。
    * 描き直すと画面の先頭へ戻り、いま出た結果が視界から消える。変わるのは
@@ -6571,11 +6652,50 @@
     status.innerHTML = taskStatusHtml(task, cleared);
     var block = document.getElementById('task-' + taskId);
     if (block) { block.classList.toggle('is-cleared', cleared); }
-    var mark = block && block.querySelector('.task-mark');
-    if (mark) { mark.textContent = cleared ? '✓' : ''; }
   }
 
-  function renderJudgement(res, taskId) {
+  /**
+   * 合格したときの1枚。判を押した紙と、次へ進むボタンを1つ。
+   *
+   * 復習では次へ進む道をフッタ（#reviewFooter）が持つので、ここには出さない。
+   *
+   * @param fresh いま提出して通ったなら true（判を押す動きを付ける。控えから戻したときは付けない）
+   */
+  function passPanelHtml(res, taskId, title, fresh) {
+    var lesson = findLesson(currentId);
+    var task = lesson && findTask(lesson, taskId);
+    var review = isReviewing();
+    var notes = [];
+    if (lesson && lesson.cleared && !review) { notes.push(displayLessonId(lesson) + ' クリア'); }
+    if (res.cafeAward && res.cafeAward.cash > 0) {
+      notes.push('カフェの売上 +' + cafeNumberText(res.cafeAward.cash) + 'コイン');
+    }
+    if (res.optionalComplete) { notes.push('任意の発展課題です。章クリアの条件には入りません'); }
+    else if (res.allPass && !res.next && !review) { notes.push('これで全問完了です。おつかれさまでした'); }
+    var next = review || !lesson ? null : nextLessonStep(lesson, 'task-' + taskId);
+    var label = review ? '' : (next ? next.label + 'へ進む' : (lesson && nextLesson(lesson.id) ? '次のレッスンへ' : ''));
+    return '<div class="pass-panel' + (fresh ? ' is-fresh' : '') + '">' +
+      '<span class="pass-ring">' + stampHtml(task ? taskIndexOf(lesson, task) : 0) + '</span>' +
+      '<div class="pass-copy"><h3>' + esc(title) + '</h3>' +
+      (notes.length ? '<p>' + esc(notes.join('　')) + '</p>' : '') + '</div>' +
+      (label ? '<button class="primary-btn pass-next" type="button" data-role="pass-next"'
+        + (next ? ' data-step="' + esc(next.key) + '"' : '') + '>' + esc(label) + '</button>' : '') +
+      '</div>';
+  }
+
+  /** 採点結果の枠へ入れる。合格の1枚にある「次へ」も、ここで繋ぐ。 */
+  function putResult(result, html) {
+    result.innerHTML = html;
+    var button = result.querySelector('[data-role="pass-next"]');
+    if (!button) { return; }
+    button.addEventListener('click', function () {
+      if (taskFocus) { leaveTaskFocus(); }
+      if (button.dataset.step) { showLessonStep(button.dataset.step); return; }
+      selectLesson(nextLesson(currentId).id);
+    });
+  }
+
+  function renderJudgement(res, taskId, fresh) {
     var result = document.getElementById('result-' + taskId);
     var judgedLesson = findLesson(currentId);
     var judgedTask = judgedLesson && findTask(judgedLesson, taskId);
@@ -6584,40 +6704,39 @@
 
     if (res.runtimeLab) {
       if (!res.available || !res.started) {
-        html += '<h2 class="card-h"><span class="card-h-icon">🧰</span>実環境での実行を始められませんでした</h2>' +
+        html += '<h2 class="card-h">実環境での実行を始められませんでした</h2>' +
           '<p class="result-lead">コードの不正解ではありません。必要なツールをこのパソコンに用意してから、もう一度実行してください。</p>' +
           '<div class="hint-box">' + esc(res.error || '実行環境を起動できませんでした。') + '</div>';
-        result.innerHTML = html + '</div>';
+        putResult(result, html + '</div>');
         return;
       }
-      html += '<h2 class="card-h"><span class="card-h-icon">' + (res.allPass ? '🎉' : '🔬') + '</span>' +
-        (res.allPass ? 'クリア！実環境の検証に合格' :
-          (res.timedOut ? '制限時間を超えたため、実行を止めました' :
-            '実環境の結果: ' + res.passedCount + ' / ' + res.checks.length + ' 通過')) + '</h2>' +
+      html += (res.allPass ? passPanelHtml(res, taskId, '実環境の検証に合格', fresh)
+        : '<h2 class="card-h">' + (res.timedOut ? '制限時間を超えたため、実行を止めました'
+          : res.checks.length + '件中' + (res.checks.length - res.passedCount) + '件が、条件を満たしていません')
+          + '</h2>') +
         '<p class="result-lead">終了コード: ' + res.exitCode + '　·　' + res.durationMs + 'ms</p>' +
         '<ul class="case-results runtime-check-results">';
       (res.checks || []).forEach(function (check) {
         html += '<li class="case-result ' + (check.pass ? 'pass' : 'fail') + '">' +
-          '<div class="case-result-head"><span class="case-mark">' + (check.pass ? '✅' : '❌') + '</span>' +
+          '<div class="case-result-head"><span class="case-mark">' + (check.pass ? '通過' : '不一致') + '</span>' +
           '<span class="case-label">' + mdInline(check.message) + '</span></div></li>';
       });
       html += '</ul><div class="out-label">実行したときの出力</div><pre class="out-pre project-output">' +
         (res.output ? esc(res.output) : '<em>（出力はありません）</em>') + '</pre>';
       if (res.truncated) html += '<div class="out-note">出力が長いため、途中で表示を打ち切りました。</div>';
-      result.innerHTML = html + '</div>';
+      putResult(result, html + '</div>');
       return;
     }
 
     if (res.project) {
       if (!res.started) {
-        html += '<h2 class="card-h"><span class="card-h-icon">🛠</span>テストを開始できませんでした</h2>' +
+        html += '<h2 class="card-h">テストを開始できませんでした</h2>' +
           '<div class="hint-box">' + esc(res.error || '検証コマンドを起動できませんでした。') + '</div>';
-        result.innerHTML = html + '</div>';
+        putResult(result, html + '</div>');
         return;
       }
-      html += '<h2 class="card-h"><span class="card-h-icon">' + (res.allPass ? '🎉' : '🔍') + '</span>' +
-        (res.allPass ? 'クリア！プロジェクトのテストに合格' :
-          (res.timedOut ? '制限時間を超えたため停止しました' : 'テストが失敗しました')) + '</h2>' +
+      html += (res.allPass ? passPanelHtml(res, taskId, 'プロジェクトのテストに合格', fresh)
+        : '<h2 class="card-h">' + (res.timedOut ? '制限時間を超えたため停止しました' : 'テストが失敗しました') + '</h2>') +
         '<p class="result-lead">終了コード: ' + res.exitCode + '　·　' + res.durationMs + 'ms</p>';
       if (!res.allPass) {
         html += '<p class="result-lead">最初の失敗から読み、変更したファイルと受け入れ条件を対応させましょう。</p>';
@@ -6626,104 +6745,112 @@
         '<pre class="out-pre project-output">' +
         (res.output ? esc(res.output) : '<em>（出力はありません）</em>') + '</pre>';
       if (res.truncated) html += '<div class="out-note">出力が長いため、途中で表示を打ち切りました。</div>';
-      result.innerHTML = html + '</div>';
+      putResult(result, html + '</div>');
       return;
     }
 
     if (res.artifact) {
       if (!res.syntaxValid) {
-        html += '<h2 class="card-h"><span class="card-h-icon">🛠</span>ファイルを読み取れませんでした</h2>'
+        html += '<h2 class="card-h">ファイルを読み取れませんでした</h2>'
           + '<p class="result-lead">まず形式上の誤りを直しましょう。内容の検証は、その後に行います。</p>'
           + '<div class="hint-box">' + esc(res.syntaxError) + '</div>';
-        result.innerHTML = html + '</div>';
+        putResult(result, html + '</div>');
         return;
       }
-      html += '<h2 class="card-h"><span class="card-h-icon">' + (res.allPass ? '🎉' : '🔍') + '</span>'
-        + (res.allPass ? 'クリア！構成はすべて有効です'
-          : '結果: ' + res.passedCount + ' / ' + res.checks.length + ' 通過') + '</h2>';
+      html += res.allPass ? passPanelHtml(res, taskId, res.checks.length + '件すべて有効です', fresh)
+        : '<h2 class="card-h">' + res.checks.length + '件中' + (res.checks.length - res.passedCount)
+          + '件が、条件を満たしていません</h2>';
       if (!res.allPass) {
         html += '<p class="result-lead">通らなかった項目を確認し、設定の要素・値・置き場所を見直しましょう。</p>';
       }
       html += '<ul class="case-results artifact-check-results">';
       res.checks.forEach(function (check) {
         html += '<li class="case-result ' + (check.pass ? 'pass' : 'fail') + '">' +
-          '<div class="case-result-head"><span class="case-mark">' + (check.pass ? '✅' : '❌') + '</span>' +
+          '<div class="case-result-head"><span class="case-mark">' + (check.pass ? '通過' : '不一致') + '</span>' +
           '<span class="case-label">' + mdInline(check.message) + '</span></div></li>';
       });
       html += '</ul>';
-      result.innerHTML = html + '</div>';
+      putResult(result, html + '</div>');
       return;
     }
 
     if (!res.compiled) {
-      html += '<h2 class="card-h"><span class="card-h-icon">🛠</span>コンパイルできませんでした</h2>'
+      html += '<h2 class="card-h">コンパイルできませんでした</h2>'
         + '<p class="result-lead">まだ実行できる形になっていません。'
         + '下のエラーを1つずつ直してみましょう（上のものから直すと連鎖して消えることが多いです）。</p>'
         + renderDiagnostics(res.diagnostics);
-      result.innerHTML = html + '</div>';
+      putResult(result, html + '</div>');
       return;
     }
 
     var total = res.cases.length;
     var sourceFailures = res.sourceFailures || [];
     var outputAllPass = res.passedCount === total;
-    html += '<h2 class="card-h"><span class="card-h-icon">' + (res.allPass ? '🎉' : '🔍') + '</span>'
-      + (res.allPass ? 'クリア！全ケース通過'
-        : (sourceFailures.length && outputAllPass
-          ? '出力は全ケース通過・書き方を確認'
-          : '結果: ' + res.passedCount + ' / ' + total + ' 通過'))
-      + '</h2>';
+    html += res.allPass ? passPanelHtml(res, taskId, total + '件すべて正解', fresh)
+      : '<h2 class="card-h">' + (sourceFailures.length && outputAllPass
+        ? '出力は' + total + '件とも合っています。書き方を確認しましょう'
+        : total + '件中' + (total - res.passedCount) + '件で、' + (sqlTask ? '結果' : '出力') + 'が期待と違います')
+        + '</h2>';
 
     if (sourceFailures.length) {
-      html += '<div class="hint-box"><strong>🧩 問題で指定された書き方を確認してください</strong><ul>'
+      html += '<div class="hint-box"><strong>問題で指定された書き方を確認してください</strong><ul>'
         + sourceFailures.map(function (message) { return '<li>' + mdInline(message) + '</li>'; }).join('')
         + '</ul></div>';
     }
 
-    if (!res.allPass && !outputAllPass) {
-      html += '<p class="result-lead">' + (sqlTask
-        ? '通らなかったケースを見て、どの行や列がずれているか確かめましょう。'
-        : '通らなかったケースを見て、どんな入力で答えがずれるか確かめましょう。') + '</p>';
+    // 直す相手（合わなかったケース）だけを開いて見せる。通ったケースは、読んでも次の行動が
+    // 変わらないので1行に畳む。
+    var failed = res.cases.filter(function (c) { return !c.pass; });
+    var passed = res.cases.filter(function (c) { return c.pass; });
+    var folded = failed.length > SHOWN_FAILURES ? failed.slice(SHOWN_FAILURES) : [];
+    if (failed.length) {
+      html += '<ul class="case-results">' + failed.slice(0, SHOWN_FAILURES).map(function (c) {
+        return caseResultHtml(c, sqlTask);
+      }).join('') + '</ul>';
+    }
+    if (folded.length) {
+      html += '<details class="case-passed"><summary>期待と違ったケース 残り' + folded.length + '件</summary>'
+        + '<ul class="case-results">' + folded.map(function (c) { return caseResultHtml(c, sqlTask); }).join('')
+        + '</ul></details>';
+    }
+    if (passed.length) {
+      html += '<details class="case-passed"><summary>' + (res.allPass ? 'テストの内容' : '合っていたケース ' + passed.length + '件')
+        + '</summary><ul class="case-results">'
+        + passed.map(function (c) { return caseResultHtml(c, sqlTask); }).join('') + '</ul></details>';
     }
 
-    html += '<ul class="case-results">';
-    res.cases.forEach(function (c) {
-      html += '<li class="case-result ' + (c.pass ? 'pass' : 'fail') + '">' +
-        '<div class="case-result-head">' +
-        '  <span class="case-mark">' + (c.pass ? '✅' : '❌') + '</span>' +
-        '  <span class="case-label">' + esc(c.label) + '</span>' +
-        (c.hidden ? '<span class="badge badge-hidden">隠しテスト</span>' : '') +
-        '</div>';
-
-      if (!c.pass) {
-        if (c.timedOut) {
-          html += '<div class="case-detail"><div class="out-label out-label-err">'
-            + '⏱ 5秒以内に終わりませんでした</div></div>';
-        } else if (c.stderr) {
-          html += '<div class="case-detail">'
-            + '<div class="out-label out-label-err">実行中にエラーが出ました</div>'
-            + '<pre class="out-pre out-pre-err">' + esc(c.stderr) + '</pre></div>';
-        } else {
-          html += '<div class="case-detail">' + renderDiff(c, sqlTask ? '確かめるSQL' : '入力') + '</div>';
-        }
-        if (c.hint) {
-          html += '<div class="hint-box">💡 ' + esc(c.hint) + '</div>';
-        }
-      }
-      html += '</li>';
-    });
-    html += '</ul>';
-
-    if (res.allPass && res.optionalComplete) {
-      html += '<div class="all-done">任意の発展課題を完了しました。章クリアや★の分母には影響しません。</div>';
-    } else if (res.allPass && !res.next) {
-      html += '<div class="all-done">これで全問完了です。おつかれさまでした！</div>';
-    }
-
-    result.innerHTML = html + '</div>';
+    putResult(result, html + '</div>');
   }
 
-  /** 次の問題へ移る。同じレッスン内ならスクロールするだけ。 */
+  // 開いて見せる不一致の数。原因はたいてい共通なので、最初の3件を直せば残りも通る。
+  // 全部を開くと、コード欄が画面の外まで押し出される。
+  var SHOWN_FAILURES = 3;
+
+  /** テスト1件ぶんの結果。合わなかったときだけ、入力と出力を並べて出す。 */
+  function caseResultHtml(c, sqlTask) {
+    var html = '<li class="case-result ' + (c.pass ? 'pass' : 'fail') + '">' +
+      '<div class="case-result-head">' +
+      (c.pass ? CHECK_ICON : '') +
+      '  <span class="case-label">' + esc(c.label) + '</span>' +
+      (c.hidden ? '<span class="badge badge-hidden">隠しテスト</span>' : '') +
+      '</div>';
+    if (!c.pass) {
+      if (c.timedOut) {
+        html += '<div class="case-detail"><div class="out-label out-label-err">'
+          + '5秒以内に終わりませんでした</div></div>';
+      } else if (c.stderr) {
+        html += '<div class="case-detail">'
+          + '<div class="out-label out-label-err">実行中にエラーが出ました</div>'
+          + '<pre class="out-pre out-pre-err">' + esc(c.stderr) + '</pre></div>';
+      } else {
+        html += '<div class="case-detail">' + renderDiff(c, sqlTask ? '確かめるSQL' : '入力') + '</div>';
+      }
+      if (c.hint) { html += '<div class="hint-box">' + esc(c.hint) + '</div>'; }
+    }
+    return html + '</li>';
+  }
+
+  /** 次の問題へ移る。同じレッスン内なら段を切り替えるだけ。 */
   function goToTask(next) {
     if (!next) { return; }
     if (taskFocus) { leaveTaskFocus(); }
@@ -6731,28 +6858,34 @@
       selectLesson(next.lessonId);
       return;
     }
-    var block = document.getElementById('task-' + next.taskId);
-    if (block) {
-      block.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      var editor = editors[next.taskId];
-      if (editor) { editor.focus(); }
-    }
+    showLessonStep('task-' + next.taskId);
+    if (editors[next.taskId]) { editors[next.taskId].focus(); }
+  }
+
+  function diffCell(value) {
+    if (value === null) { return '<em class="diff-missing">この行が無い</em>'; }
+    return value === '' ? '<em class="diff-missing">空行</em>' : esc(value);
   }
 
   /** 期待と実際を行単位で並べる。ずれた行だけ色を付ける。 */
   function renderDiff(c, inputLabel) {
     var rows = c.diff.map(function (d) {
-      var show = function (v) {
-        return v === null
-          ? '<span class="diff-missing">（この行が無い）</span>'
-          : (v === '' ? '<span class="diff-missing">（空行）</span>' : esc(v));
-      };
       return '<tr class="' + (d.same ? 'same' : 'differ') + '">' +
         '<td class="diff-no">' + d.lineNo + '</td>' +
-        '<td class="diff-cell">' + show(d.expected) + '</td>' +
-        '<td class="diff-cell">' + show(d.actual) + '</td>' +
+        '<td class="diff-cell">' + diffCell(d.expected) + '</td>' +
+        '<td class="diff-cell"><span>' + diffCell(d.actual) + '</span></td>' +
         '</tr>';
     }).join('');
+
+    // 入力も出力も1行なら、3つを横に並べた1行の表で足りる。行番号は意味を持たない。
+    var only = c.diff.length === 1 && !c.diffTruncated ? c.diff[0] : null;
+    if (only && c.stdin != null && String(c.stdin).trim() && String(c.stdin).trim().indexOf('\n') < 0) {
+      return '<table class="diff-table diff-line"><thead><tr><th>' + inputLabel + '</th><th>期待する出力</th>' +
+        '<th>あなたの出力</th></tr></thead><tbody><tr class="' + (only.same ? 'same' : 'differ') + '">' +
+        '<td class="diff-cell">' + esc(String(c.stdin).trim()) + '</td>' +
+        '<td class="diff-cell">' + diffCell(only.expected) + '</td>' +
+        '<td class="diff-cell"><span>' + diffCell(only.actual) + '</span></td></tr></tbody></table>';
+    }
 
     // 入力は「試されること」の表と同じ見せ方にそろえる ― 複数行なら行のまま出す。
     // 1行へ詰めて `␤`（U+2424）を挟むと、この記号を持たない等幅フォントでは小さな
@@ -6788,7 +6921,7 @@
 
   /** 問題に紐づかない操作（クイズの回答・進捗リセット）の失敗。置き場所が無いので通知で出す。 */
   function toastError(e) {
-    toast('⚠️ ' + e.message);
+    toast('' + e.message);
   }
 
   // ------------------------------------------------------------------ ヒント
@@ -6844,7 +6977,7 @@
         task.revealedHints[res.index] = res.text;
         var btn = document.querySelector('#task-' + taskId + ' .hint-btn');
         var left = task.hintCount - res.hintsRevealed;
-        btn.textContent = left > 0 ? '💡 ヒント（残り' + left + '）' : '💡 ヒントはすべて表示済み';
+        btn.textContent = hintButtonLabel(left, task.hintCount);
         btn.disabled = left <= 0;
         if (res.solutionUnlocked) { maybeShowSolutionButton(currentId, taskId); }
       })
@@ -6861,7 +6994,7 @@
 
     var row = document.createElement('div');
     row.className = 'solution-row';
-    row.innerHTML = '<button class="ghost-btn" data-role="solution">📖 模範解答を見る</button>';
+    row.innerHTML = '<button class="outline-btn" type="button" data-role="solution">模範解答を見る</button>';
     host.appendChild(row);
 
     row.querySelector('[data-role="solution"]').addEventListener('click', function () {
@@ -6883,7 +7016,7 @@
                 : (task.type === 'sql' ? hlSql : hlJava)(res.solution)) + '</code></pre>';
           }
           row.innerHTML = '<div class="card card-solution">'
-            + '<div class="solution-head">📖 模範解答'
+            + '<div class="solution-head">模範解答'
             + '<button class="ghost-btn small" data-role="copy">エディタに入れる</button></div>'
             + solutionBody
             + '<p class="solution-note">写すだけでなく、1行ずつ「なぜそう書くのか」を'
@@ -7125,20 +7258,20 @@
       }
       var chapterDetails = [];
       if (notification.chapter && notification.chapter.bonusCash > 0) {
-        chapterDetails.push('🪙 章制覇ボーナス +'
+        chapterDetails.push('章制覇ボーナス +'
           + cafeNumberText(notification.chapter.bonusCash) + 'コイン<small>（上の獲得コインに含む）</small>');
       }
       var brandGain = notification.chapter
         ? brandGainPercentText(notification.chapter.brandBefore, notification.chapter.brandAfter)
         : '';
       if (brandGain) {
-        chapterDetails.push('📈 ブランド倍率 ×'
+        chapterDetails.push('ブランド倍率 ×'
           + multiplierText(notification.chapter.brandBefore) + ' → ×'
           + multiplierText(notification.chapter.brandAfter)
           + '<small>（これからのコイン報酬が +' + brandGain + '%）</small>');
       }
       var chapterHtml = notification.chapter
-        ? '<div class="toast-chapter"><span>🎉 第'
+        ? '<div class="toast-chapter"><span>第'
           + numberText(notification.chapter.number) + '章クリア！</span>'
           + '<b>' + esc(notification.chapter.summary
             || ('「' + notification.chapter.title + '」を全問クリアしました。')) + '</b>'
@@ -7159,7 +7292,7 @@
         : '';
       var eventsHtml = notification.events.length
         ? '<div class="toast-events">' + notification.events.map(function (event) {
-          return '<span>✨ ' + esc(event) + '</span>';
+          return '<span>' + esc(event) + '</span>';
         }).join('') + '</div>'
         : '';
       var multiplierHtml = ratio >= 1.15
@@ -7368,10 +7501,10 @@
       if (entry.newStar) { marks.push('★ +1'); }
       if (Number(entry.cups) > 0) { marks.push('☕ +' + cafeNumberText(entry.cups) + '杯'); }
       var chapterMark = Number(entry.chapter) > 0
-        ? '<span class="coin-log-mark chapter">🎉 第' + numberText(entry.chapter) + '章クリア</span>'
+        ? '<span class="coin-log-mark chapter">第' + numberText(entry.chapter) + '章クリア</span>'
         : '';
       var events = (entry.events || []).map(function (event) {
-        return '<span>✨ ' + esc(String(event)) + '</span>';
+        return '<span>' + esc(String(event)) + '</span>';
       }).join('');
       return '<li class="coin-log-item">'
         + '<div class="coin-log-line">'
@@ -7641,7 +7774,9 @@
     cafeReturnLessonId = painted && currentView === 'cafe' ? painted : null;
     cafeReturnReview = review && currentView === 'cafe' ? review : null;
     if (!painted) { return; }
-    lessonScroll = { lessonId: painted, top: document.getElementById('content').scrollTop };
+    lessonScroll = {
+      lessonId: painted, step: lessonStep, top: document.getElementById('content').scrollTop
+    };
   }
 
   /** 現在の画面状態に合わせて描く。 */
@@ -7678,6 +7813,7 @@
     document.body.classList.toggle('view-menu', isHub);
     document.body.classList.toggle('view-cafe', currentView === 'cafe');
     document.body.classList.toggle('view-onboarding', onboarding);
+    document.body.classList.toggle('view-task', currentView === 'reviewTask');
     // 学習ホームではヘッダのコインを隠すので、開いたままだと押した相手が消えた箱が残る
     closeCoinLog();
     renderHeader();
@@ -7712,8 +7848,10 @@
     syncCafePassiveMode();
   }
 
-  function selectLesson(id) {
+  /** レッスンを開く。step を渡すとその段から（省けば解説から → renderLesson）。 */
+  function selectLesson(id, step) {
     if (!findLesson(id)) { return; }
+    wantedStep = step || (id === currentId ? lessonStep : null);
     currentId = id;
     reviewTaskId = null;
     reviewQuizIndex = null;
@@ -7930,9 +8068,9 @@
       .then(function (data) {
         setState(data);
         dropStaleCoinLog();
-        // 設定パネルに出す環境の情報。歯車を押した時点では手元にある状態にしておく
+        // 設定パネルに出す環境の情報。設定ボタンを押した時点では手元にある状態にしておく
         loadEnvInfo();
-        // 歯車の印は設定を開く前に出したいので、ここで聞いておく（切っていれば何もしない）
+        // 設定ボタンの印は設定を開く前に出したいので、ここで聞いておく（切っていれば何もしない）
         loadUpdateInfo();
         // ハッシュ付きで開いたときだけそのレッスンへ。それ以外はメインメニューから始める
         applyRoute(routeFromHash());
@@ -7947,7 +8085,10 @@
 
   document.getElementById('homeBtn').addEventListener('click', goHome);
   document.getElementById('learningBtn').addEventListener('click', goLearning);
+  document.getElementById('reviewNavBtn').addEventListener('click', goReview);
   document.getElementById('cafeBtn').addEventListener('click', goCafe);
+  document.getElementById('lessonCafeBtn').addEventListener('click', goCafe);
+  document.getElementById('lessonBack').addEventListener('click', leaveLesson);
 
   // ── サイドバー全体の開閉（既定は非表示。集中を妨げないため） ─────
   var SIDEBAR_HIDE_KEY = 'jq-sidebar-hidden';
@@ -7978,14 +8119,15 @@
     }
   }
   document.getElementById('sidebarToggle').addEventListener('click', function () {
-    setSidebarHidden(!isSidebarHidden());
+    // 「レッスンを検索」の顔をしたボタンなので、開いたらそのまま打てるようにする
+    if (isSidebarHidden()) { focusSidebarSearch(); } else { setSidebarHidden(true); }
   });
   applySidebarVisibility();
   bindSidebarSearch();
 
   // ── 設定（明るさ / 版 / 実行環境 / 進捗のリセット） ───────────────
   //
-  // ヘッダの右端に置く歯車ひとつにまとめてある。以前は明るさだけがヘッダのボタンで、
+  // ヘッダの右端に置く設定ボタンひとつにまとめてある。以前は明るさだけがヘッダのボタンで、
   // 進捗のリセットは学習ホームの最下部にあった。設定と呼べるものが2箇所に分かれていて、
   // しかもリセットは「章を選ぶ」の下まで下がらないと見つからなかった。
   //
@@ -7993,14 +8135,14 @@
   // 押すたびに順番に回す形にはしていない。3択だと目的の設定まで最大2回押すことになり、
   // 次に何が来るかも読めないので、3つ並べて選ばせる。
   var THEME_LABELS = {
-    light:  { icon: '☀',  label: 'ライト' },
-    dark:   { icon: '🌙', label: 'ダーク' },
-    system: { icon: '💻', label: 'システム' }
+    light:  { label: 'ライト' },
+    dark:   { label: 'ダーク' },
+    system: { label: 'システム' }
   };
 
   // 実行環境（/api/env）。動いているJVMとOSの話なので、開くたびに取り直す必要はない。
   // 起動時に1回だけ取っておき、設定を開いたときには既に手元にある状態にする
-  // （歯車を押してから「読み込み中…」が見えるのは、変わらない情報には大げさすぎる）。
+  // （設定ボタンを押してから「読み込み中…」が見えるのは、変わらない情報には大げさすぎる）。
   var envInfo = null;
   var envError = null;
   var envPending = false;
@@ -8068,7 +8210,7 @@
   }
 
   /**
-   * 新しい版が見つかったときだけ、ヘッダの⚙に印を出す。
+   * 新しい版が見つかったときだけ、ヘッダの設定ボタンに印を出す。
    *
    * 印はカフェの新着と同じ `.has-notification` を使い回す（同じ「何かあった」の合図を
    * 2種類の見た目で出さない）。条件付きで出る案内カードは作らない方針なので、
@@ -8095,7 +8237,6 @@
       return '<button class="theme-opt" type="button" role="radio"'
         + ' data-theme-choice="' + key + '"'
         + ' aria-checked="' + (key === pref ? 'true' : 'false') + '">'
-        + '<span class="theme-opt-icon" aria-hidden="true">' + meta.icon + '</span>'
         + '<span class="theme-opt-label">' + esc(meta.label) + '</span>'
         + '<span class="theme-opt-check" aria-hidden="true">✓</span>'
         + '</button>';
@@ -8258,7 +8399,7 @@
       + '          title="閉じる" aria-label="設定を閉じる">×</button>'
       + '</div>'
       + '<div class="settings-body">'
-      // 新しい版が出ているときだけ中身が入る。歯車の印は「設定を見て」という合図なので、
+      // 新しい版が出ているときだけ中身が入る。設定ボタンの印は「設定を見て」という合図なので、
       // 開いた人がまずその理由を読める場所に置く（下に置くと、背の低い画面では
       // スクロールするまで見えない）。印の付いていない普段は空のまま何も出ない。
       + '  <div id="settingsUpdateNote">' + updateNoteHtml() + '</div>'
@@ -8277,14 +8418,20 @@
       + '  <section class="settings-group">'
       + settingsSwitchHtml('toast', '報酬の通知', rewardToastOn)
       + '    <p class="settings-note">クリアしたときに右上へ出る「+○○コイン」です。'
-      + '切ってもコインは入り、ヘッダのコインから履歴を読み返せます'
+      + '切ってもコインは入り、カフェ画面の右上のコインから履歴を読み返せます'
       + '（章クリアのお知らせは切っても出ます）。</p>'
       + '  </section>'
       + '  <section class="settings-group">'
       + settingsSwitchHtml('update', '更新の確認', updateCheckOn)
       + '    <p class="settings-note">GitHubに出ている版を読み、'
-      + '新しければヘッダの歯車に印を出します。送るものはありません。'
+      + '新しければヘッダの設定ボタンに印を出します。送るものはありません。'
       + '切ればどこへも通信しません。</p>'
+      + '  </section>'
+      + '  <section class="settings-group">'
+      + '    <details class="settings-fold">'
+      + '      <summary>学習の記録</summary>'
+      + '      <div class="settings-fold-body">' + learningRecordHtml() + '</div>'
+      + '    </details>'
       + '  </section>'
       + '  <section class="settings-group">'
       + '    <details class="settings-fold">'
@@ -8298,7 +8445,13 @@
       + '      <div class="settings-fold-body">'
       + '        <div class="settings-rows" id="settingsStore">' + settingsStoreHtml() + '</div>'
       + '        <p class="settings-note">★・書いたコード・復習の記録・カフェの資産は、'
-      + 'この端末の progress.json だけに入っています。どこにも送信されません。</p>'
+      + 'この端末の progress.json だけに入っています。どこにも送信されません。'
+      + '別の端末へ移すときはエクスポートしたJSONファイルをインポートします。</p>'
+      + '        <div class="settings-data-actions">'
+      + '          <button class="ghost-btn settings-data-btn" id="exportProgressBtn" type="button">エクスポート</button>'
+      + '          <button class="ghost-btn settings-data-btn" id="importProgressBtn" type="button">インポート</button>'
+      + '        </div>'
+      + '        <input type="file" id="importProgressInput" accept=".json,application/json" hidden>'
       + '        <button class="ghost-btn settings-reset" id="resetBtn" type="button">進捗をリセット</button>'
       + '      </div>'
       + '    </details>'
@@ -8315,7 +8468,7 @@
   }
 
   /**
-   * 歯車を押したときの開閉。箱は body 直下にあるので、位置は自分で測って
+   * 設定ボタンを押したときの開閉。箱は body 直下にあるので、位置は自分で測って
    * ボタンの真下へ寄せる（コインの履歴 setupCoinLog と同じ作り）。
    */
   function setupSettings() {
@@ -8382,8 +8535,27 @@
         window.JQTheme.setCodeSize(sizeOpt.dataset.codeSize);
         return;
       }
+      var exp = e.target.closest ? e.target.closest('#exportProgressBtn') : null;
+      if (exp) { exportProgress(); return; }
+      var imp = e.target.closest ? e.target.closest('#importProgressBtn') : null;
+      if (imp) {
+        var input = pop.querySelector('#importProgressInput');
+        if (input) {
+          input.value = '';
+          input.click();
+        }
+        return;
+      }
       var reset = e.target.closest ? e.target.closest('#resetBtn') : null;
       if (reset) { resetProgress(); }
+    });
+
+    pop.addEventListener('change', function (e) {
+      if (e.target && e.target.id === 'importProgressInput') {
+        var file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (file) { importProgressFile(file); }
+      }
     });
 
     // 外側クリックと Esc で閉じる。中を触っても閉じないよう、箱の中は除く。
@@ -8440,6 +8612,126 @@
   setupSettings();
   setupCoinLog();
 
+  var progressTransferBusy = false;
+  var MAX_IMPORT_FILE_BYTES = 16 * 1024 * 1024;
+
+  function applyReplacedProgressState(data, message) {
+    // 設定パネルの中から呼ばれるので、先に閉じる。開いたままだと、下で描き直した
+    // 学習ホームの上にパネルだけが残る（もう用のない状態で画面を覆ってしまう）。
+    closeSettings();
+    setState(data);
+    sideExpanded = {};
+    sideQuery = '';
+    sideHitIndex = -1;
+    reviewSession = null;
+    reviewJustFinished = false;
+    reviewRun = null;
+    clearReviewRun();   // 出題の元（クリア済み）が変わるので、途中のセットは成り立たない
+    try { localStorage.removeItem('jq-last-lesson'); } catch (e) { /* 同上 */ }
+    clearCoinLog();
+    goHome();
+    syncCafePassiveMode();
+    toast(message);
+  }
+
+  function exportFilename(res) {
+    var cd = res.headers && res.headers.get ? res.headers.get('Content-Disposition') : '';
+    var m = cd && /filename="([^"]+)"/.exec(cd);
+    if (m && m[1]) { return m[1]; }
+    var d = new Date();
+    var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+    return 'java-cafe-progress-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
+  }
+
+  function exportProgress() {
+    if (progressTransferBusy) { return; }
+    progressTransferBusy = true;
+    flushPendingSavesNow()
+      .then(function () {
+        return fetch('/api/progress/export', { method: 'GET' });
+      })
+      .then(function (res) {
+        return res.text().then(function (body) {
+          if (!res.ok) {
+            var err = null;
+            try { err = body ? JSON.parse(body) : null; } catch (e) { err = null; }
+            throw new Error((err && err.error) || ('エクスポートに失敗しました (' + res.status + ')'));
+          }
+          var blob = new Blob([body], { type: 'application/json;charset=utf-8' });
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = exportFilename(res);
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          toast('進捗をエクスポートしました');
+        });
+      })
+      .catch(toastError)
+      .then(function () { progressTransferBusy = false; });
+  }
+
+  function importProgressFile(file) {
+    if (progressTransferBusy) { return; }
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      toastError(new Error('ファイルが大きすぎます（上限 16MB）。'));
+      return;
+    }
+    progressTransferBusy = true;
+    file.text()
+      .then(function (text) {
+        var parsed;
+        try {
+          parsed = JSON.parse(text);
+        } catch (e) {
+          throw new Error('JSONファイルとして読めませんでした。progress.json を選んでください。');
+        }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('Java Café の進捗ファイルではないようです。');
+        }
+        var starCount = parsed.cleared && typeof parsed.cleared === 'object' && !Array.isArray(parsed.cleared)
+          ? Object.keys(parsed.cleared).length : null;
+        var summary = starCount !== null ? '（★ ' + starCount + ' 個）' : '';
+        if (!window.confirm(
+            '「' + file.name + '」' + summary + ' で現在の進捗を置き換えます。\n\n'
+            + '直前の状態は progress.json.before-import に控えを取ります。'
+            + '戻したいときは、アプリを終了してから progress.json へ戻してください'
+            + '（動かしたまま戻すと、終了時に上書きされます）。\n\n'
+            + 'インポートしますか？')) {
+          return null;
+        }
+        // 待っている下書きが、インポートしたあとに書き戻されないようにする
+        Object.keys(pendingSaves).forEach(function (key) { clearTimeout(pendingSaves[key].timer); });
+        pendingSaves = {};
+        return fetch('/api/progress/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: text
+        }).then(function (res) {
+          return res.text().then(function (body) {
+            var data = null;
+            try { data = body ? JSON.parse(body) : null; } catch (e) { data = null; }
+            if (!res.ok) {
+              throw new Error((data && data.error)
+                || ('インポートに失敗しました (' + res.status + ')'));
+            }
+            if (data === null) {
+              throw new Error('サーバの応答を読めませんでした (' + res.status + ')');
+            }
+            return data;
+          });
+        });
+      })
+      .then(function (data) {
+        if (!data) { return; }
+        applyReplacedProgressState(data, '進捗をインポートしました');
+      })
+      .catch(toastError)
+      .then(function () { progressTransferBusy = false; });
+  }
+
   function resetProgress() {
     // 控えを取ることまで伝える。押し間違いが取り返せると分かっていないと、
     // 「消えた」と思われたまま終わってしまう（控えは ProgressStore.resetAll が取る）。
@@ -8453,21 +8745,7 @@
     pendingSaves = {};
     api('reset', {})
       .then(function (data) {
-        // 設定パネルの中から呼ばれるので、先に閉じる。開いたままだと、下で描き直した
-        // 学習ホームの上にパネルだけが残る（もう用のない状態で画面を覆ってしまう）。
-        closeSettings();
-        setState(data);
-        sideExpanded = {};
-        sideQuery = '';
-        sideHitIndex = -1;
-        reviewSession = null;
-        reviewJustFinished = false;
-        reviewRun = null;
-        clearReviewRun();   // 出題の元（クリア済み）が無くなるので、途中のセットも成り立たない
-        try { localStorage.removeItem('jq-last-lesson'); } catch (e) { /* 同上 */ }
-        clearCoinLog();
-        goHome();
-        toast('進捗をリセットしました');
+        applyReplacedProgressState(data, '進捗をリセットしました');
       })
       .catch(toastError);
   }
