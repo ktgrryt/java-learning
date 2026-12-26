@@ -4019,7 +4019,6 @@
       title: level.title,
       interior: furnishing,
       tiers: tiers,
-      items: (cafe.items || []).filter(function (item) { return item.owned; }).map(function (item) { return item.id; }),
       label: '現在のJava Café。' + level.title + '（店構えLv.' + level.level
         + '・内装' + furnishing + '）。装備中の設備' + equippedUpgrades.length + '点'
     };
@@ -4222,6 +4221,28 @@
   }
 
   /** 設備とは別に所持できる、ラッシュ・VIP・シナジー・各編レリックなどのスペシャルアイテム図鑑。 */
+  /**
+   * 手に入れたスペシャルアイテムを並べるコレクション棚。店の絵へ置くと数が多くてごちゃつくので、
+   * 飾る場所をここに分けてある。まだの枠は空けておき、何が入るかは明かさない。
+   */
+  function renderCafeShelf(items, totalCount) {
+    var owned = items.filter(function (item) { return item.owned; });
+    var cells = owned.map(function (item) {
+      return '<li data-item="' + esc(item.id) + '" title="' + esc(item.name) + '">' + cafeIconHtml('item', item)
+        + '<span class="sr-only">' + esc(item.name) + '</span></li>';
+    });
+    for (var i = owned.length; i < totalCount; i++) { cells.push('<li class="empty" aria-hidden="true"></li>'); }
+    return '<ul class="cafe-shelf" aria-label="コレクション棚（' + numberText(owned.length) + ' / '
+      + numberText(totalCount) + '個）">' + cells.join('') + '</ul>';
+  }
+
+  /** 手に入れた品が、棚とカードに現れるところを見せる。 */
+  function showCafeCollected(id) {
+    document.querySelectorAll('#cafePanelitems [data-item="' + CSS.escape(id) + '"]').forEach(function (node) {
+      node.classList.add('arrived');
+    });
+  }
+
   function renderCafeItems() {
     var cafe = cafeState();
     var items = cafe.items || [];
@@ -4240,7 +4261,7 @@
         : '';
 
       return '<article class="cafe-item-card' + (item.owned ? ' owned' : '')
-        + (item.unseen ? ' newly-discovered' : '') + '">' +
+        + (item.unseen ? ' newly-discovered' : '') + '" data-item="' + esc(item.id) + '">' +
         '<div class="cafe-item-icon">' + cafeIconHtml('item', item) + '</div>' +
         '<div class="cafe-item-body"><span>' + (item.owned ? '効果発動中' : (item.unseen ? '新発見' : '発見済み'))
           + '</span><h3>' + esc(item.name) + '</h3><p>' + esc(item.description) + '</p>'
@@ -4274,6 +4295,7 @@
       '<span>所持 ' + numberText(ownedCount) + ' / ' + numberText(totalCount) + '個</span>' +
       '<span title="正確な累計 ' + numberText(cafe.lifetimeCash) + 'コイン">累計獲得 '
         + cafeNumberText(cafe.lifetimeCash) + 'コイン</span></div></header>' +
+      renderCafeShelf(items, totalCount) +
       (items.length
         ? '<div class="cafe-item-grid">' + discoveredCards + '</div>'
         : '<p class="menu-note cafe-section-note">まだ発見したアイテムはありません。下のヒントを頼りに最初の1品を見つけましょう！</p>') +
@@ -4539,7 +4561,7 @@
         applyDelta(res.delta);
         renderHeader();
         renderCafe(true);
-        showCafePurchase('item', cafeState().items, id);
+        showCafeCollected(id);
         toast(res.item.emoji + ' 「' + res.item.name + '」を獲得しました');
       })
       .catch(toastError);

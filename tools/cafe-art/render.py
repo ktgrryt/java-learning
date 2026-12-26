@@ -10,11 +10,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 
+import grand  # noqa: E402,F401  props.SETS へランク6〜16の設備を足す
 import kit  # noqa: E402
 import network  # noqa: E402
 import props  # noqa: E402
 import shops  # noqa: E402
-import specials  # noqa: E402,F401  props.SETS へスペシャルアイテムの品を足す
+import specials  # noqa: E402
 import stage  # noqa: E402
 from kit import T, R  # noqa: E402
 
@@ -183,12 +184,53 @@ def pack(items, width):
     return out, pos
 
 
+# 店先の設備。1系統に1か所あり、並びはランク1〜16。web/cafe-scene.js の TRACKS と同じ内容にする
+GEAR = {k: v.split() for k, v in dict(
+    sales='mat signboard grindstand espressobar roaster pos monument flagroaster airboard globe holosign goldcup cloudtower orrery hourglass temple',
+    cups='mugs handmill brew table1 kitchen mobile scooter robot smartkitchen lab orbitroaster planetbrew cluster sunball singularity omega',
+    chapter='stampdesk dripcart pastry banners parasol1 beancrates factory catering stall ferris summit roundtable galaxybar carousel portal genesis',
+    tips='tipjar cookies latte cakes flight school viprope concierge sofa champagne chest trophy oracle starbar wisdom throne',
+    review='refill memoboard shelfcase herbs siphon journal bell archive clock library bookstack memroaster neural corridor memory immortal',
+    auto='warmpot selfbar kiosk brewline checkout server forecast control vending autocafe grid aicore cloudcore dronepad quantum eternalai').items()}
+INTERIOR = 'pots planters hedge lights lamps topiary arch cats'.split()
+# 系統 → 置き場所。店の左の面に3つ、右の面に3つ
+SPOTS = dict(auto=(-5.05, -5.25), review=(-1.95, -5.25), cups=(1.15, -5.25), sales=(5.25, -1.15), tips=(5.25, 1.95), chapter=(5.25, 5.05))
+
+
+def points(o):
+    """物の角の座標。"""
+    if o.type == 'MESH':
+        return [o.matrix_world @ v.co for v in o.data.vertices]
+    if o.type in ('CURVE', 'FONT'):
+        return [o.matrix_world @ kit.Vector(c) for c in o.bound_box]
+    return []
+
+
+def stand(k):
+    """設備を、その系統の置き場所の中央へ移し、見た目の大きさをランクに合わせる。
+    品ごとの寸法はばらばらなので、画面での幅と高さを測って決める。ランクが上がるほど大きい。"""
+    track = next(t for t in GEAR if k in GEAR[t])
+    grow = GEAR[track].index(k) / 15
+    obs = list(kit.bpy.context.scene.objects)
+    pts = [q for o in obs for q in points(o)]
+    x, y, z = ([f(q[i] for q in pts) for f in (min, max)] for i in range(3))
+    X, Y = zip(*(stage.project(*q) for q in pts))
+    size = min((165 + 75 * grow) / (max(X) - min(X)), (170 + 110 * grow) / (max(Y) - min(Y)), 2.6)
+    M = T((*SPOTS[track], .075)) @ kit.Matrix.Scale(size, 4) @ T((-sum(x) / 2, -sum(y) / 2, -z[0]))
+    for o in obs:
+        if o.parent is None and o.type != 'CAMERA' and not (o.type == 'LIGHT' and o.data.type == 'SUN'):
+            o.matrix_world = M @ o.matrix_world
+    kit.bpy.context.view_layer.update()
+
+
 def one_prop(lt, a):
     """小物を1つずつ影つきで描き、1枚にまとめる。位置は work/props-<光>.json へ。"""
     from PIL import Image
     ims, at = [], {}
     props.LIGHT = lt
-    for k, (fn, base, *floor) in props.SETS.items():
+    gear = [k for t in GEAR.values() for k in t]
+    for k in INTERIOR + gear:
+        fn, base, *floor = props.SETS[k]
         if a.put and k not in a.put.split(','):
             continue
         p = os.path.join(a.work, 'prop-%s-%s.png' % (lt, k))
@@ -198,6 +240,9 @@ def one_prop(lt, a):
         g = stage.lights(lt)['glow']
         fn(g)
         kit.bpy.context.view_layer.update()
+        if k in gear:
+            stand(k)
+            base, floor = SPOTS[next(t for t in GEAR if k in GEAR[t])], []
         xs, ys = [], []
         sx, sy = stage.shadow_dir(lt)
         for o in kit.bpy.context.scene.objects:
@@ -216,7 +261,8 @@ def one_prop(lt, a):
         r = kit.bpy.context.scene.render
         r.use_border = r.use_crop_to_border = True
         r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = b[0] / stage.W, b[2] / stage.W, 1 - b[3] / stage.H, 1 - b[1] / stage.H
-        stage.render(p)
+        if not (a.keep and os.path.exists(p)):
+            stage.render(p)
         im = stage.layer(Image.open(p), lt, a.scale)
         n = im.getchannel('A').point(lambda v: 255 if v > 5 else 0).getbbox()
         im = im.crop(n)
@@ -229,10 +275,10 @@ def one_prop(lt, a):
 
 
 ICON, ICON_COLS = 160, 8
-# 買い物の画面に出す品。名前は props.SETS のもの。ここに無い品は、画面では絵文字のまま出る
-ICONS = ('mat signboard grindstand espressobar roaster mugs handmill brew table1 kitchen stampdesk dripcart pastry banners parasol1 '
-         'tipjar cookies latte cakes flight refill memoboard shelfcase herbs siphon warmpot selfbar kiosk brewline checkout '
-         'drip_statue tamper stampbook luckycoin madeleine megaphone rushbell boostblend truck holecake').split()
+# 買い物の画面に出す品。名前は props.SETS と specials.ITEMS のもの。ここに無い品は、画面では絵文字のまま出る
+ICONS = [k for t in GEAR.values() for k in t] + (
+         'drip_statue tamper stampbook luckycoin madeleine megaphone rushbell boostblend truck holecake '
+         'mapboard invitation toolbox droplet goldencoin notebook lifetrophy ooroaster pipeline threads hq triblend ctltower blueprint crown').split()
 
 
 def icons(a):
@@ -246,7 +292,7 @@ def icons(a):
     for n, k in enumerate(ICONS):
         if a.put and k not in a.put.split(','):
             continue
-        fn, base, *floor = props.SETS[k]
+        fn, base, *floor = props.SETS.get(k) or specials.ITEMS[k]
         kit.reset(sum(map(ord, k)))
         stage.config(a.samples, 1, True, (ICON, ICON))
         g = stage.lights('day')['glow']
@@ -266,7 +312,8 @@ def icons(a):
         stage.camera(max(max(us) - min(us), max(vs) - min(vs)) * 1.13, (u / r2, u / r2, v / math.cos(e)))
         stage.catcher(floor[0] if floor else .075)
         p = os.path.join(a.work, 'icon-%s.png' % k)
-        stage.render(p)
+        if not (a.keep and os.path.exists(p)):
+            stage.render(p)
         q = np.asarray(stage.layer(Image.open(p), 'day')).astype(np.float32)
         t = np.minimum(np.arange(ICON), np.arange(ICON)[::-1]) / (ICON * .055)      # 影が枠で切れないよう、端だけ薄くする
         t = np.clip(t, 0, 1)
@@ -419,6 +466,7 @@ if __name__ == '__main__':
     q.add_argument('ids', nargs='*', help='shop/thumb はランク、props/actors は day dusk night space')
     q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
     q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
+    q.add_argument('--keep', action='store_true', help='props/icons: work に絵が残っている品は描き直さない')
     q.add_argument('--samples', type=int, default=96)
     q.add_argument('--scale', type=float, default=1.0)
     q.add_argument('--work', default='/tmp/cafe-art')

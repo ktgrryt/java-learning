@@ -43,40 +43,29 @@
 
   // ------------------------------------------------------------ 設備 → 小物
 
-  /* 系統ごとの [そのランクで加わる, 小物, 代わりに片付ける小物]。
-     ランク1〜5は、買った設備そのものが必ず店先に出る（名前と絵を1対1で対応させる）。
-     同じ場所を使う物は入れ替えて立派にし、場所が空いていれば足していく。 */
+  /* 店先の設備。1系統に1か所だけ置き場所があり、いまのランクの1点が前の品に代わって立つ。
+     全部を並べるとごちゃついて、1点ごとの違いが見えなくなるため。並びはランク1〜16で、
+     置き場所と大きさは絵を描く側（tools/cafe-art/render.py の GEAR と SPOTS）が決める。 */
   var TRACKS = {
-    sales: [[1, 'mat'], [2, 'signboard'], [3, 'grindstand'], [4, 'espressobar', 'grindstand'], [5, 'roaster', 'espressobar'],
-      [7, 'monument'], [10, 'globe', 'monument'], [12, 'goldcup', 'globe']],
-    cups: [[1, 'mugs'], [2, 'handmill', 'mugs'], [3, 'brew', 'handmill'], [4, 'table1'], [5, 'kitchen', 'brew'],
-      [7, 'scooter'], [8, 'robot'], [11, 'lab', 'kitchen'], [14, 'sunball', 'lab']],
-    chapter: [[1, 'stampdesk'], [2, 'dripcart', 'stampdesk'], [3, 'pastry', 'dripcart'], [4, 'banners'], [5, 'parasol1'],
-      [8, 'parasol2'], [9, 'balloons'], [11, 'stall'], [12, 'parasol3']],
-    tips: [[1, 'tipjar'], [2, 'cookies', 'tipjar'], [3, 'latte', 'cookies'], [4, 'cakes', 'latte'], [5, 'flight', 'cakes'],
-      [7, 'viprope', 'mat'], [9, 'sofa'], [12, 'trophy', 'flight'], [14, 'throne', 'trophy']],
-    review: [[1, 'refill'], [2, 'memoboard'], [3, 'shelfcase', 'refill'], [4, 'herbs', 'memoboard'], [5, 'siphon', 'herbs'],
-      [7, 'bell', 'siphon'], [9, 'clock', 'bell'], [12, 'bookstack', 'clock'], [15, 'memory', 'bookstack']],
-    auto: [[1, 'warmpot'], [2, 'selfbar', 'warmpot'], [3, 'kiosk'], [4, 'brewline', 'selfbar'], [5, 'checkout', 'kiosk'],
-      [6, 'server'], [9, 'vending', 'brewline']],
-    interior: [[1, 'pots'], [2, 'planters'], [3, 'hedge'], [4, 'lights'], [5, 'lamps'], [6, 'topiary'], [7, 'arch'], [8, 'cats']]
+    sales: 'mat signboard grindstand espressobar roaster pos monument flagroaster airboard globe holosign goldcup cloudtower orrery hourglass temple'.split(' '),
+    cups: 'mugs handmill brew table1 kitchen mobile scooter robot smartkitchen lab orbitroaster planetbrew cluster sunball singularity omega'.split(' '),
+    chapter: 'stampdesk dripcart pastry banners parasol1 beancrates factory catering stall ferris summit roundtable galaxybar carousel portal genesis'.split(' '),
+    tips: 'tipjar cookies latte cakes flight school viprope concierge sofa champagne chest trophy oracle starbar wisdom throne'.split(' '),
+    review: 'refill memoboard shelfcase herbs siphon journal bell archive clock library bookstack memroaster neural corridor memory immortal'.split(' '),
+    auto: 'warmpot selfbar kiosk brewline checkout server forecast control vending autocafe grid aicore cloudcore dronepad quantum eternalai'.split(' ')
   };
-  /* スペシャルアイテムのid → 手に入れると店の前に飾られる品。ここに無いアイテムは、まだ絵が無い。 */
+  /* 内装は店そのものの飾り付けなので、段階を上げるたびに足していく。 */
+  var INTERIOR = ['pots', 'planters', 'hedge', 'lights', 'lamps', 'topiary', 'arch', 'cats'];
+  /* スペシャルアイテムのid → 品の絵。店先には置かず、アイテム画面のコレクション棚に並べる
+     （全25種を店の絵へ足すとごちゃついて、設備で店が育つ様子が見えなくなるため）。 */
   var ITEM_PROPS = {
     persistence_dripper: 'drip_statue', first_try_tamper: 'tamper', golden_bean: 'stampbook', lucky_coin: 'luckycoin',
     attendance_calendar: 'madeleine', quiz_crown: 'megaphone', rush_bell: 'rushbell', review_chain_blend: 'boostblend',
-    food_truck: 'truck', fortune_cat: 'holecake'
+    food_truck: 'truck', fortune_cat: 'holecake', fever_bell: 'mapboard', vip_guest_card: 'invitation', java_relic: 'toolbox',
+    espresso_synergy: 'droplet', golden_lucky_coin: 'goldencoin', quiz_festival_pass: 'notebook', lifelong_trophy: 'lifetrophy',
+    part_java_se: 'ooroaster', part_advanced_java: 'pipeline', part_practical_java: 'threads', part_jakarta_ee: 'hq',
+    part_professional_java: 'triblend', part_production_java: 'ctltower', part_sdlc: 'blueprint', part_business_capstone: 'crown'
   };
-  /* 描いた場所から地面の上をずらす量。絵を描き直さずに置き場所を変えられる。 */
-  var MOVE = { lab: [2, 0.05], sunball: [2, 0.05], scooter: [-0.9, 0] };
-  /* 歩道に置く物。敷地の中の物より必ず手前に来る。 */
-  var ON_WALK = {
-    scooter: true, banners: true, drip_statue: true, tamper: true, stampbook: true, luckycoin: true, rushbell: true,
-    megaphone: true, madeleine: true, holecake: true, boostblend: true
-  };
-  /* 車道に停まる物。左の歩道を歩く人より手前、走る車より奥に来る。 */
-  var ON_ROAD = { truck: true };
-  var ROAD_DEPTH = 8.3;
   var FIREWORK_TIER = 13;
 
   function tiersOf(view) {
@@ -90,28 +79,15 @@
   /** いま店先に並ぶ小物の名前。 */
   function propsFor(view) {
     var tiers = tiersOf(view);
-    var shown = {};
-    Object.keys(TRACKS).forEach(function (track) {
-      TRACKS[track].forEach(function (step) {
-        if (tiers[track] >= step[0]) { shown[step[1]] = true; }
-      });
-    });
-    Object.keys(TRACKS).forEach(function (track) {
-      TRACKS[track].forEach(function (step) {
-        if (step[2] && shown[step[1]]) { delete shown[step[2]]; }
-      });
-    });
-    (view.items || []).forEach(function (id) {
-      if (ITEM_PROPS[id]) { shown[ITEM_PROPS[id]] = true; }
-    });
-    return Object.keys(shown);
+    return INTERIOR.slice(0, tiers.interior).concat(Object.keys(TRACKS).map(function (track) {
+      return TRACKS[track][Math.min(tiers[track], MAX_LEVEL) - 1];
+    }).filter(Boolean));
   }
 
-  /** その買い物で店に置かれる物の名前。track は設備の系統か 'item'。まだ絵が無ければ null。 */
+  /** その品の絵の名前。track は設備の系統（店先に置かれる物と同じ）か 'item'。まだ絵が無ければ null。 */
   function propOf(track, item) {
     if (track === 'item') { return ITEM_PROPS[item.id] || null; }
-    var step = (TRACKS[track] || []).filter(function (each) { return each[0] === item.tier; })[0];
-    return step ? step[1] : null;
+    return (TRACKS[track] || [])[item.tier - 1] || null;
   }
 
   var ICON_COLS = 8;
@@ -179,9 +155,7 @@
     16: [[-1.3, 1.3, 9.0, 1.4]]
   };
 
-  /* 器が絵より横長だと上下が切れる。ここにある背の高い店は、塔やドームの先を残して下の車道から切る。
-     2 の店は屋上の先が欠けにくいので、歩道に飾った品があるときは下へ寄せて、それも入れる。 */
-  var TALL = { 5: 2, 6: 2, 7: 2, 9: 2, 10: 2, 11: 1, 13: 1, 14: 2, 15: 1, 16: 1 };
+  var TALL = { 5: 1, 6: 1, 7: 1, 9: 1, 10: 1, 11: 1, 13: 1, 14: 1, 15: 1, 16: 1 };
 
   function newStage(node) {
     var canvas = document.createElement('canvas');
@@ -333,9 +307,7 @@
     var road = phase < 8 ? 0 : phase >= 12 && phase < 20 ? 1 : -1;
     if (road < 0) { return; }
     var near = Math.random() < 0.5;
-    // 移動販売トラックが左の道に停まっていれば、脇をよけて走る
-    var parked = road === 0 && s.props.indexOf('truck') >= 0;
-    var a = space ? 11.4 : near ? (parked ? 11.95 : 11.75) : parked ? 10 : 9.3;
+    var a = space ? 11.4 : near ? 11.75 : 9.3;
     var far = 19;
     var path = road === 0
       ? (near ? [[far, -a], [-far, -a]] : [[-far, -a], [far, -a]])
@@ -550,19 +522,11 @@
     ctx.globalAlpha = 1;
   }
 
-  /** 小物の、シート上の切り出し位置と舞台での位置。MOVE でずらした後の値を返す。 */
+  /** 小物の、シート上の切り出し位置と舞台での位置。 */
   function placed(name, light) {
     var box = (ART.props[light] || {})[name];
     if (!box) { return null; }
-    var dx = 0;
-    var dy = 0;
-    if (MOVE[name]) {
-      var a = project(0, 0);
-      var b = project(MOVE[name][0], MOVE[name][1]);
-      dx = Math.round(b[0] - a[0]);
-      dy = Math.round(b[1] - a[1]);
-    }
-    return { sx: box[0], sy: box[1], x: box[2] + dx, y: box[3] + dy, w: box[4], h: box[5], depth: box[6] + dy };
+    return { sx: box[0], sy: box[1], x: box[2], y: box[3], w: box[4], h: box[5], depth: box[6] };
   }
 
   function drawProp(ctx, s, name, light) {
@@ -611,23 +575,18 @@
     var guests = s.walkers.filter(function (m) { return Math.abs(m.x) < 6.5 && Math.abs(m.y) < 6.5; });
     var street = s.walkers.filter(function (m) { return guests.indexOf(m) < 0; });
     var depth = function (n) { return (placed(n, light) || { depth: 0 }).depth; };
-    var list = s.props.filter(function (n) { return !ON_WALK[n] && !ON_ROAD[n]; }).map(function (n) {
+    var list = s.props.map(function (n) {
       return { y: depth(n), draw: function () { drawProp(ctx, s, n, light); } };
     }).concat(guests.map(function (m) {
       return { y: project(m.x, m.y)[1], draw: function () { drawWalker(ctx, m, light); } };
     }));
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (o) { o.draw(); });
-    s.props.filter(function (n) { return ON_WALK[n]; })
-      .sort(function (a, b) { return depth(a) - depth(b); })
-      .forEach(function (n) { drawProp(ctx, s, n, light); });
 
     var byDepth = function (a, b) { return (a.x - a.y) - (b.x - b.y); };
     street.map(function (m) {
       return { d: m.x - m.y, draw: function () { drawWalker(ctx, m, light); } };
-    }).concat(s.props.filter(function (n) { return ON_ROAD[n]; }).map(function (n) {
-      return { d: ROAD_DEPTH, draw: function () { drawProp(ctx, s, n, light); } };
-    })).sort(function (a, b) { return a.d - b.d; }).forEach(function (o) { o.draw(); });
+    }).sort(function (a, b) { return a.d - b.d; }).forEach(function (o) { o.draw(); });
     s.cars.sort(byDepth).forEach(function (m) { drawCar(ctx, m, light, s.clock); });
 
     if (light !== 'day') { ctx.globalCompositeOperation = 'lighter'; }
@@ -791,7 +750,7 @@
    */
   function render(node, view) {
     var level = clamp(Math.round(view.level) || 1, 1, MAX_LEVEL);
-    view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), items: view.items || [], from: view.from };
+    view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), from: view.from };
     if (!stage || stage.node !== node) {
       if (stage && stage.watch) { stage.watch.disconnect(); }
       stage = newStage(node);
@@ -809,8 +768,8 @@
     s.props = names;
     s.view = view;
     s.shop = 'shop-' + two(level);
-    var gifts = view.items.some(function (id) { return ITEM_PROPS[id]; });
-    s.canvas.style.objectPosition = '50% ' + (!TALL[level] ? (gifts ? 50 : 42) : gifts && TALL[level] === 2 ? 38 : 6) + '%';
+    // 器が絵より横長だと上下が切れる。背の高い店は塔やドームの先を残し、下の車道から切る
+    s.canvas.style.objectPosition = '50% ' + (TALL[level] ? 6 : 42) + '%';
     if (before && before.level !== level) {
       s.old = 'shop-' + two(before.level);
       s.fade = 0;
@@ -890,6 +849,6 @@
     networkStage: networkStage,
     project: project,
     tracks: TRACKS,
-    itemProps: ITEM_PROPS
+    itemProps: ITEM_PROPS, interior: INTERIOR, placed: placed
   };
 })();

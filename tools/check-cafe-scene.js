@@ -59,13 +59,9 @@ LIGHTS.forEach(function (light) {
 
 // ---- 小物: 系統のどの段階で並ぶ物も、4つの光すべてにあり、シートからはみ出さないこと
 var names = {};
-Object.keys(scene.tracks).forEach(function (track) {
-  scene.tracks[track].forEach(function (entry) {
-    names[entry[1]] = true;
-    if (entry[2]) { ok(track + 'の' + entry[1] + 'が片付ける' + entry[2] + 'は、前に並べた物', !!names[entry[2]] || entry[2] === 'mat'); }
-  });
-});
-Object.keys(scene.itemProps).forEach(function (id) { names[scene.itemProps[id]] = true; });
+var tracks = Object.keys(scene.tracks);
+tracks.forEach(function (track) { scene.tracks[track].forEach(function (name) { names[name] = true; }); });
+scene.interior.forEach(function (name) { names[name] = true; });
 LIGHTS.forEach(function (light) {
   var sheet = size('props-' + light);
   ok(light + 'の小物が全部あり、シートと舞台の中に収まる', Object.keys(names).every(function (name) {
@@ -79,28 +75,40 @@ LIGHTS.forEach(function (light) {
 /* 小物の絵は「足元の座標」を画像側（Python）が計算して持っている。
    画面側の式（project）とずれると、人だけが店からずれて歩くことになる。 */
 ok('画面側の投影が、絵を描いたカメラと一致する',
-  Math.abs(scene.project(5.0, -2.5)[1] - index.props.day.signboard[6]) <= 1
-  && Math.abs(scene.project(-4.6, -6.75)[1] - index.props.day.scooter[6]) <= 1);
+  Math.abs(scene.project(5.25, -1.15)[1] - index.props.day.signboard[6]) <= 1
+  && Math.abs(scene.project(-5.05, -5.25)[1] - index.props.day.kiosk[6]) <= 1);
 
 // ---- 買うたびに店先が変わること
 function shown(tiers, interior) {
   return scene.propsFor({ level: 8, interior: interior || 0, tiers: tiers }).slice().sort().join(',');
 }
 ok('何も買っていなければ小物は無い', shown({}) === '');
-Object.keys(scene.tracks).forEach(function (track) {
-  scene.tracks[track].forEach(function (entry) {
-    var before = {};
-    var after = {};
-    before[track] = entry[0] - 1;
-    after[track] = entry[0];
-    ok(track + ' Rank' + entry[0] + 'で店先が変わる（' + entry[1] + '）', track === 'interior'
-      ? shown({}, entry[0] - 1) !== shown({}, entry[0]) : shown(before) !== shown(after));
-  });
+scene.interior.forEach(function (name, i) {
+  ok('内装 ' + (i + 1) + '段目で店先が変わる（' + name + '）', shown({}, i) !== shown({}, i + 1));
 });
-var full = shown({ sales: 16, cups: 16, chapter: 16, tips: 16, review: 16, auto: 16 }, 8).split(',');
-ok('最後まで買うと' + full.length + '点が並ぶ（20点以上）', full.length >= 20 && full.length === new Set(full).size);
+/* 全部を並べるとごちゃつくので、1系統に出すのはいまのランクの1点だけ。前の品と入れ替わる。 */
+function only(track, tier) {
+  var tiers = {};
+  tiers[track] = tier;
+  return shown(tiers);
+}
+tracks.forEach(function (track) {
+  var list = scene.tracks[track];
+  ok(track + 'は16ランクすべてで1点だけが立ち、買うたびに入れ替わる',
+    list.length === 16 && list.every(function (name, i) { return only(track, i + 1) === name; }));
+  // 置き場所は系統ごとに1つ。奥行きの基準点が全ランクで同じことで確かめる
+  ok(track + 'は全ランクで同じ場所に立つ', LIGHTS.every(function (light) {
+    return new Set(list.map(function (name) { return index.props[light][name][6]; })).size === 1;
+  }));
+  ok(track + 'は小さすぎず大きすぎない（昼の絵で長い辺が120〜420）', list.every(function (name) {
+    var b = index.props.day[name];
+    return Math.max(b[4], b[5]) >= 120 && Math.max(b[4], b[5]) <= 420;
+  }));
+});
+var full = shown({ sales: 16, cups: 16, chapter: 16, tips: 16, review: 16, auto: 16 }).split(',');
+ok('最後まで買っても、設備は1系統1点の計6点', full.length === 6 && tracks.length === 6);
 
-// ---- 買った物そのものが店に出ること（ランク1〜5の設備・自動営業と、序盤のスペシャルアイテム）
+// ---- 買った設備そのものが店に出ること。スペシャルアイテムは棚に並べる絵だけを持つ
 var catalog = fs.readFileSync(path.join(root, 'src/main/java/jq/progress/CafeCatalog.java'), 'utf8');
 function listed(pattern) {
   var found = [];
@@ -111,9 +119,8 @@ function listed(pattern) {
 var gear = listed(/new CafeUpgrade\("\w+", "([^"]+)", "[^"]+",\s*"[^"]*", [\d_]+L, (\d+), "(\w+)"/g)
   .map(function (m) { return { name: m[1], tier: Number(m[2]), track: m[3] }; })
   .concat(listed(/new CafeAutomation\("\w+", "([^"]+)", "[^"]+",\s*"[^"]*", [\d_]+L, (\d+),/g)
-    .map(function (m) { return { name: m[1], tier: Number(m[2]), track: 'auto' }; }))
-  .filter(function (each) { return each.tier <= 5; });
-ok('ランク1〜5の設備と自動営業を30種とも読めた（この検査の前提）', gear.length === 30);
+    .map(function (m) { return { name: m[1], tier: Number(m[2]), track: 'auto' }; }));
+ok('設備80種と自動営業16種を全部読めた（この検査の前提）', gear.length === 96);
 var used = {};
 gear.forEach(function (each) {
   var prop = scene.propOf(each.track, { tier: each.tier });
@@ -124,18 +131,22 @@ gear.forEach(function (each) {
   used[prop] = true;
 });
 var itemIds = listed(/new CafeItem\("(\w+)", "([^"]+)"/g).map(function (m) { return m[1]; });
-itemIds.slice(0, 10).forEach(function (id) {
+ok('スペシャルアイテムを25種とも読めた（この検査の前提）', itemIds.length === 25);
+itemIds.forEach(function (id) {
   var prop = scene.propOf('item', { id: id });
-  ok('アイテム ' + id + ' を手に入れると店の前に飾られる（' + prop + '）',
-    !!prop && !used[prop] && scene.icon(prop) !== ''
-    && scene.propsFor({ level: 4, tiers: {}, items: [id] }).join() === prop);
+  ok('アイテム ' + id + ' の絵があり、店の絵には出ない（' + prop + '）',
+    !!prop && !used[prop] && scene.icon(prop) !== '' && !names[prop]);
   used[prop] = true;
 });
-ok('飾る品の対応表に、実在しないアイテムのidが無い',
+ok('アイテムの絵の対応表に、実在しないアイテムのidが無い',
   Object.keys(scene.itemProps).every(function (id) { return itemIds.indexOf(id) >= 0; }));
 ok('品物の絵のシートが、並びの数と合う', is('icons', 160 * 8, 160 * Math.ceil(index.icons.length / 8)));
-ok('絵の無い品は空で返し、画面が絵文字へ戻せる',
-  scene.icon(scene.propOf('sales', { tier: 6 })) === '' && scene.icon(scene.propOf('item', { id: 'java_relic' })) === '');
+ok('品物の絵のシートに、使わない品が混ざっていない', index.icons.every(function (name) { return used[name]; }));
+ok('光ごとのシートに、使わない小物が混ざっていない', LIGHTS.every(function (light) {
+  return Object.keys(index.props[light]).every(function (name) { return names[name]; });
+}));
+ok('絵の無い品（後から足した品など）は空で返し、画面が絵文字へ戻せる',
+  scene.icon(scene.propOf('sales', { tier: 99 })) === '' && scene.icon(scene.propOf('item', { id: 'no_such_item' })) === '');
 
 // ---- 光と店舗網
 ok('ランクが上がるほど 昼 → 夕 → 夜 → 宇宙 と進む', (function () {

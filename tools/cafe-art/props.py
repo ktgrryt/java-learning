@@ -1,10 +1,10 @@
 """買った設備・内装で増える小物。店の絵の上へ重ねるので、1つずつ影つきの透明画像にする。
 
 SETS の各項目 = 名前: (関数, 奥行きの基準点[, 影を受ける床の高さ])。
-web/cafe-scene.js の TRACKS・ITEM_PROPS と名前を合わせること。
-同じ系統の設備は、なるべく同じ場所（下の「置き場所」）で入れ替えて豪華にする。
-スペシャルアイテムの品は specials.py にある。
-置き場所は店先のL字（左腕 y=-6..-2.6 / 右腕 x=2.6..6）と、角から入口への通り道の脇。
+web/cafe-scene.js の TRACKS・INTERIOR と名前を合わせること。
+設備はここに書いた座標のままではなく、render.py の stand() が系統ごとの置き場所（SPOTS）へ移し、
+大きさもそろえる。1系統に立つのは、いまのランクの1点だけ。内装は書いた座標のまま置く。
+ランク6以降の設備は grand.py、スペシャルアイテムの品（店先には置かない）は specials.py にある。
 通り道（|x+y| < 1.2 かつ x > 1.4）はお客さんが歩くので空けておく。
 """
 import math
@@ -20,7 +20,7 @@ D45 = T((*DOOR, Z)) @ R(45)      # 入口に正対する座標系（-y が手前
 
 
 LIGHT = 'day'                    # いま描いている光。render.py が描く前に入れる
-# 置き場所。左腕は奥の壁ぞい、右腕は右の壁ぞい（正面が +x を向くので 90 度回す）
+# 品を組み立てる場所。左腕の品は手前を、右腕の品は右（+x）を向く
 MACHINE, COUNTER, AUTO_A, AUTO_B = (-4.9, -3.05), (-1.0, -2.95), (-3.55, -2.9), (-2.6, -2.95)
 TIPS, EVENT, REVIEW, REVIEW_B = (2.95, -.35), (3.15, 1.6), (3.2, 3.5), (3.05, 5.35)
 
@@ -236,7 +236,7 @@ def roaster(g):
 
 
 def scooter(g):
-    N = at(-4.6, -6.75, 8, 0)
+    N = at(-5.5, -6.75, 8, 0)
     c, k = mat('#d9543c', .2, coat=.8), mat('#26231f', .6)
     for x in (-.55, .55):
         W = N @ T((x, 0, .24)) @ R(90, 'X')
@@ -279,27 +279,16 @@ def robot(g, M=None):
     ball(H @ T((0, 0, .4)), .045, mat('#ffb35a', .4, emit=4), 2)
 
 
-def lab(g):
-    N = at(-3.0, -3.0)
-    P = counter(N, 1.9)
-    gl = glass('#d6f5ff')
-    for x, r, c in ((-.6, .2, '#8a4a24'), (0, .25, '#d98a3c'), (.6, .2, '#4f9c94')):
-        lathe(P @ T((x, 0, .02)), [(0, 0), (r * .7, .02), (r, r * .7), (r * .9, r * 1.3), (r * .3, r * 2), (r * .3, r * 2.7)], gl, 28)
-        lathe(P @ T((x, 0, .03)), [(0, 0), (r * .65, .02), (r * .93, r * .7), (0, r * .75)], mat(c, .15, emit=.5), 24)
-        tube([(x, 0, r * 2.6), (x, 0, .85), (x + .3, 0, .95), (x + .6 if x < .5 else x + .3, 0, .8)], .02, mat('#d9a24a', .25, 1), P)
-    ring(P @ T((0, 0, .32)) @ R(20, 'X'), .42, .015, mat('#6fe3ff', .4, emit=5), 40)
-
-
 def sunball(g):
-    N = at(-3.0, -3.0)
+    N = at(*COUNTER)
     k = mat('#3a4148', .35, .7)
     lathe(N, [(0, 0), (.75, 0), (.75, .1), (.5, .22), (.32, .5), (0, .5)], k, 40)
     ring(N @ T((0, 0, .11)), .74, .03, mat('#ffb35a', .4, emit=5))
     C = N @ T((0, 0, 1.35))
-    ball(C, .5, mat('#ffb040', .3, emit=5), 4)
+    ball(C, .5, mat('#ffa030', .3, emit=5 if LIGHT == 'day' else 2), 4)
     for a, b in ((20, 70), (100, 60), (60, 115)):
         ring(C @ R(a) @ R(b, 'X'), .74, .045, mat(GOLD_, .2, 1), 56)
-    lamp((-3.0, -3.0, 1.45), '#ffb050', 60, .4)
+    lamp((COUNTER[0], COUNTER[1], 1.45), '#ffb050', 60, .4)
 
 
 # ---- イベント（chapter）: 客席が増え、祭りになる
@@ -386,40 +375,6 @@ def pastry(g):
 
 def parasol1(g):
     table(at(-4.9, -4.85, 0), ('#c9543c', '#fdf1da', 1.2, 2.45))
-
-
-def parasol2(g):
-    table(at(4.75, 1.35, 70), ('#2f7f78', '#fdf1da', 1.2, 2.45))
-
-
-def parasol3(g):
-    table(at(-.55, -4.85, 30), ('#d9962f', '#fdf1da', 1.2, 2.45))
-
-
-def balloons(g):
-    for (x, y), cs in (((1.35, -5.55), ('#e9604a', '#f2c14e', '#4fa3a0')), ((5.55, -1.35), ('#f49ab0', '#6f9ae0', '#f2c14e'))):
-        N = at(x, y)
-        box(N, (0, 0, .1), (.24, .24, .2), mat('#8a5b3a', .7))
-        for i, c in enumerate(cs):
-            a = i * 2.1 + x
-            p = (.24 * math.cos(a), .24 * math.sin(a), 2.0 + .32 * (i == 1))
-            tube([(0, 0, .2), (p[0] * .5, p[1] * .5, 1.1), p], .006, mat('#efe9dc', .8), N, res=1)
-            ball(N @ T((p[0], p[1], p[2] + .25)), .26, mat(c, .18, coat=.7, var=0, ao=.1), 3, (1, 1, 1.18))
-
-
-def stall(g):
-    N = at(5.05, 3.3, 90)
-    for x in (-.95, .95):
-        for y in (-.5, .5):
-            box(N, (x, y, 1.1), (.07, .07, 2.2), wood('#c79a68', 'z'))
-    boxes([((0, -.5, .5), (1.9, .06, .84))], wood('#c9543c', 'x'), N, .02)
-    box(N, (0, -.4, .95), (2.1, .6, .06), wood('#c08a58', 'x'))
-    awning(N @ T((0, 0, 0)), 0, 2.5, 2.3, .78, .34, '#c9543c', '#fdf1da')
-    awning(N @ R(180), 0, 2.5, 2.3, .78, .34, '#c9543c', '#fdf1da')
-    for i in range(5):
-        ball(N @ T((-.75 + i * .3, -.42, 1.05)), .1, mat(('#c98a45', '#e6b56a', '#8a4a2a')[i % 3], .6), 2, (1.3, .9, .7))
-    string_lights([(4.5, 2.2, 2.35), (4.5, 4.4, 2.35)], 8, .12, 4, ('#ffd48a', '#ff9a8a', '#9ae0ff'))
-    person(N @ T((.3, .25, 0)), '#fbf4e6', apron='#c9543c', hat='#c9543c')
 
 
 # ---- クイズ接客（tips）: もてなしの席
@@ -835,24 +790,9 @@ def checkout(g):
     obj(v, [(i, i + 1, i + 3, i + 2) for i in range(0, 8, 2)], mat('#fffdf6', .8, var=0, ao=0), B @ T((.2, .12, .24)), 0, True)
 
 
-def vending(g):
-    N = at(*AUTO_A)
-    c = mat('#c9402f', .25, coat=.6)
-    box(N, (0, 0, .95), (.92, .66, 1.86), c, .05)
-    box(N, (-.08, -.32, 1.22), (.66, .06, 1.05), mat('#ffe6b8', .4, emit=.35 + .15 * g), .01)
-    for r in range(3):
-        for i in range(5):
-            cyl(N @ T((-.33 + i * .125, -.37, .8 + r * .34)), .042, 0, .2, mat(('#8a4a2a', '#e0a03e', '#2f7f78', '#f3ead8', '#c9543c')[(i + r) % 5], .3, .3), 12)
-        box(N, (-.08, -.37, .785 + r * .34), (.66, .1, .02), mat('#b9b4aa', .3, .8), 0)
-    box(N, (.36, -.335, 1.25), (.13, .03, .4), mat('#26231f', .4), .01)
-    box(N, (.36, -.355, 1.36), (.09, .02, .09), mat('#7af0c0', .4, emit=2.5), .005)
-    box(N, (-.08, -.335, .38), (.6, .03, .2), mat('#26231f', .5), .01)
-    text(N @ T((-.05, -.34, .6)), 'Coffee', .2, mat('#fff6e2', .5, var=0, ao=0), .003)
-
-
 def server(g):
     """配膳ロボット。"""
-    robot(g, at(.6, -5.45, -30))
+    robot(g, at(-.8, -4.95, -30))
 
 
 # ---- 内装（interior）: 店先そのものが育つ
@@ -862,16 +802,16 @@ def pots(g):
 
 
 def hedge(g):
-    kit.fence((-5.9, -5.9), (-3.7, -5.9), Z)
-    kit.fence((-5.9, -2.7), (-5.9, -5.9), Z)
-    kit.fence((5.9, 2.2), (5.9, 5.9), Z)
+    kit.fence((-6.25, -2.7), (-6.25, -5.9), Z)
+    kit.fence((2.7, 6.25), (5.9, 6.25), Z)
     for i in range(4):
-        bush(at(-5.45 + i * .5, -5.55, 0, .3), .36, (GREEN, FRESH)[i % 2], (['#f49ab0', '#fff'], ['#ffd95e', '#fff'])[i % 2])
-        bush(at(5.55, 2.6 + i * .85, 0, .3), .36, (GREEN, FRESH)[i % 2], (['#b79be8', '#fff'], ['#ffd95e', '#fff'])[i % 2])
+        bush(at(-5.9, -3.7 + i * .5, 0, .3), .36, (GREEN, FRESH)[i % 2], (['#f49ab0', '#fff'], ['#ffd95e', '#fff'])[i % 2])
+        bush(at(3.7 - i * .5, 5.9, 0, .3), .36, (GREEN, FRESH)[i % 2], (['#b79be8', '#fff'], ['#ffd95e', '#fff'])[i % 2])
 
 
+# 設備の置き場所（render.py の SPOTS）に重ねない。電飾の柱と街灯は設備の後ろ、残りは入口の通路ぞいに置く
 def lights_(g):
-    ps = [(-5.75, -5.75), (-2.0, -5.75), (1.75, -5.75)], [(5.75, -1.75), (5.75, 2.0), (5.75, 5.75)]
+    ps = [(-5.8, -3.95), (-3.4, -3.95), (.9, -3.95)], [(3.95, -.9), (3.95, 3.4), (3.95, 5.8)]
     for p in ps:
         for x, y in p:
             box(at(x, y), (0, 0, 1.45), (.075, .075, 2.9), wood('#6b4329', 'z'))
@@ -880,29 +820,29 @@ def lights_(g):
 
 
 def planters(g):
-    for (x, y, a) in ((.95, -5.72, 0), (5.72, -.75, 90)):
-        N = at(x, y, a)
+    for s in (-1, 1):
+        N = D45 @ T((s * 1.35, -3.0, 0)) @ R(90)
         box(N, (0, 0, .2), (1.15, .38, .4), wood('#8a5b3a', 'x'))
         for i in range(4):
             bush(N @ T((-.42 + i * .28, 0, .34)), .19, (GREEN, FRESH)[i % 2], (['#e9604a', '#ffd95e'], ['#fff', '#f49ab0'])[i % 2])
 
 
 def lamps(g):
-    for x, y in ((2.05, -5.8), (5.8, -2.05)):
+    for x, y in ((1.95, -4.15), (4.15, -1.95)):
         kit.streetlamp(at(x, y), 1.6 * g, 2.5)
 
 
 def topiary(g):
     for s in (-1, 1):
-        for q in (2.2, 3.7):
-            pot(D45 @ T((s * 1.62, -q, 0)), .95, None, GREEN, '#e9e1d0', True)
+        for q in (2.05, 3.95):
+            pot(D45 @ T((s * 1.35, -q, 0)), .95, None, GREEN, '#e9e1d0', True)
 
 
 def cats(g):
     """入口を見守る金の猫。"""
     gd, ma = mat('#eab84c', .2, 1), mat('#f3ecde', .3, var=.07, coat=.3)
     for s in (-1, 1):
-        N = D45 @ T((s * 1.95, -4.55, 0))
+        N = D45 @ T((s * 1.4, -1.25, 0)) @ kit.S(.82)
         box(N, (0, 0, .2), (.62, .62, .4), ma, .03)
         box(N, (0, 0, .42), (.7, .7, .06), gd, .015)
         C = N @ T((0, 0, .45)) @ R(s * -12)
@@ -939,10 +879,10 @@ SETS = dict(
     monument=(monument, (5.0, 5.25)), globe=(globe_, (5.0, 5.25)), goldcup=(goldcup, (5.0, 5.25)),
     # 抽出力
     mugs=(mugs, COUNTER), handmill=(handmill, COUNTER), brew=(brew, COUNTER), table1=(table1, (-2.75, -4.9)), kitchen=(kitchen, COUNTER),
-    scooter=(scooter, (-4.6, -6.75)), robot=(robot, (1.0, -3.4)), lab=(lab, (-3.0, -3.0)), sunball=(sunball, (-3.0, -3.0)),
+    scooter=(scooter, (-5.5, -6.75), 0), robot=(robot, (1.0, -3.4)), sunball=(sunball, COUNTER),
     # イベント
     stampdesk=(stampdesk, EVENT), dripcart=(dripcart, EVENT), pastry=(pastry, EVENT), banners=(banners, (6.55, 2.5)),
-    parasol1=(parasol1, (-4.9, -4.85)), parasol2=(parasol2, (4.75, 1.35)), balloons=(balloons, (3.5, -3.5)), stall=(stall, (5.05, 3.3)), parasol3=(parasol3, (-.55, -4.85)),
+    parasol1=(parasol1, (-4.9, -4.85)),
     # クイズ接客
     tipjar=(tipjar, TIPS), cookies=(cookies, TIPS), latte=(latte, TIPS), cakes=(cakes, TIPS), flight=(flight, TIPS),
     viprope=(viprope, (2.2, -2.2)), sofa=(sofa, (4.85, -.55)), trophy=(trophy, TIPS), throne=(throne, TIPS),
@@ -951,8 +891,8 @@ SETS = dict(
     bell=(bell, (3.0, 5.35)), clock=(clock, (3.05, 5.4)), bookstack=(bookstack, (3.05, 5.4)), memory=(memory, (3.05, 5.4)),
     # 自動営業
     warmpot=(warmpot, AUTO_A), selfbar=(selfbar, AUTO_A), kiosk=(kiosk, AUTO_B), brewline=(brewline, AUTO_A), checkout=(checkout, AUTO_B),
-    server=(server, (.6, -5.45)), vending=(vending, AUTO_A),
+    server=(server, (-.8, -4.95)),
     # 内装
-    pots=(pots, DOOR), hedge=(hedge, (-5.9, -5.9)), lights=(lights_, (5.75, -5.75)), planters=(planters, (5.72, -5.72)),
-    cats=(cats, (5.0, -5.0)), lamps=(lamps, (5.8, -5.8)), topiary=(topiary, (3.2, -3.2)), arch=(arch, (4.95, -4.95)),
+    pots=(pots, DOOR), hedge=(hedge, (-1, -1)), lights=(lights_, (0, 0)), planters=(planters, (3.2, -3.2)),
+    cats=(cats, (3.1, -3.1)), lamps=(lamps, (1.95, -4.15)), topiary=(topiary, (3.25, -3.25)), arch=(arch, (4.95, -4.95)),
 )
