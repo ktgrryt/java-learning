@@ -1,0 +1,343 @@
+"""書き出しの入口。使い方は README.md を参照。"""
+import argparse
+import json
+import math
+import os
+import random
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+
+import kit  # noqa: E402
+import network  # noqa: E402
+import props  # noqa: E402
+import shops  # noqa: E402
+import stage  # noqa: E402
+from kit import T, R  # noqa: E402
+
+# ランク → 光。小物（props）も同じ区分の光で描き、アプリ側もこの対応を使う
+LIGHT = {**{i: 'day' for i in range(1, 6)}, 6: 'dusk', 7: 'dusk', **{i: 'night' for i in range(8, 12)}, **{i: 'space' for i in range(12, 17)}}
+
+
+def crop(a):
+    if a.crop:
+        r = kit.bpy.context.scene.render
+        r.use_border = r.use_crop_to_border = True
+        r.border_min_x, r.border_max_y, r.border_max_x, r.border_min_y = a.crop[0], 1 - a.crop[1], a.crop[2], 1 - a.crop[3]
+
+
+def surroundings(n, g):
+    """店のまわり。戻り値は宇宙のときの背景画像。"""
+    s = stage
+    if n <= 11:
+        s.roads()
+        s.lot('grass' if n <= 2 else 'tiles' if n <= 5 else 'stone', {2: 'plain', 6: '#cdbb9f', 7: '#c9b8a4', 8: '#8b939b', 9: '#b9bfca', 10: '#a89a94', 11: '#8f88a0'}.get(n))
+        s.verge()
+        if n <= 3:
+            s.back_village()
+        elif n <= 5:
+            s.back_town(g)
+        elif n == 6:
+            s.back_town(g, True)
+        elif n == 7:
+            s.back_city(g, lit=.55)
+        elif n == 8:
+            s.back_city(g * .8, ('#39454f', '#2f3a48', '#43505a', '#36424f', '#2f3a48', '#39454f'), .42, 'mix', (9, 14, 12, 10, 15, 12), ('#5ff0d8', '#4aa8ff'), '#16242c', TEALISH)
+        elif n == 9:
+            s.back_city(g * .8, ('#5d6a86', '#4d5a78', '#6a7692', '#56627e', '#4d5a78', '#5d6a86'), .5, 'mix', (8, 12, 10, 9, 13, 10), None, '#1a2640')
+        elif n == 10:
+            s.back_city(g * .8, ('#6a4f6e', '#54486e', '#7a5a68', '#5d4c70', '#54486e', '#6a4f6e'), .5, 'mix', (8, 12, 10, 9, 13, 10), ('#ff8a5a', '#ff5a9a', '#ffd05a'), '#241d38', kit.SAKURA)
+        else:
+            s.back_city(g * .8, ('#3f3560', '#332c52', '#4a3d6a', '#3a315a', '#332c52', '#3f3560'), .42, 'glass', (10, 15, 13, 11, 16, 13), ('#ff6ad5', '#7ab8ff', '#a97aff'), '#1a1630', kit.VIOLET)
+        s.street_props(g)
+        return None
+    if n == 12:
+        s.deck()
+        s.lot('stone', '#c3c9d0')
+        s.planet((-13.5, -14.5), 13.5, 'earth')
+        s.planet((11.2, 5.6), 1.0, 'moon')
+        return s.space_back(3, ('#070b22', '#1f3a78', '#2a6f9f'))
+    if n == 13:
+        s.deck('#b5704f', '#c98563', '#ffb06a', 'rock')
+        s.lot('stone', '#c99a7d')
+        s.planet((11.0, 5.0), 1.9, 'ice')
+        s.planet((-11.8, 6.3), .8, 'moon')
+        rk = kit.mat('#a85a3c', .9, var=.2, scale=2, bump=.6)
+        for x, y, r in ((-7, -2.6, .5), (-6.9, 3.6, .7), (3.9, 7.0, .6), (6.9, 5.2, .45), (-1, 7.1, .5)):
+            o = kit.ball(T((x, y, 0)), r, rk, 2, (1.2, .9, .8))
+        return s.space_back(5, ('#1c0d1e', '#7a2f3a', '#d0784a'))
+    if n == 14:
+        s.deck('#5a5290', '#7068a8', '#b08aff', 'rock')
+        s.lot('stone', '#8f88bd')
+        s.planet((11.0, 4.6), 1.7, 'gas')
+        return s.space_back(9, ('#0f0a2e', '#6a2f9a', '#2f7fc0'), 1200)
+    if n == 15:
+        s.deck('#46587a', '#5d7096', '#5af0e0', 'rock')
+        s.lot('stone', '#8793a8')
+        s.planet((-11.4, 5.2), 1.3, 'gold')
+        return s.space_back(12, ('#061a2a', '#1f6f7f', '#8a6a3a'), 1000)
+    s.deck('#efe6d6', '#f7f0e2', '#ffd98a', 'marble')
+    s.lot('stone', '#eadfc9')
+    s.planet((11.4, 5.2), 1.2, 'gold')
+    return s.space_back(21, ('#241648', '#8a4f9e', '#f0b060'), 1500)
+
+
+TEALISH = kit.TEAL
+
+
+def one_shop(n, a):
+    kit.reset(n * 11)
+    lt = LIGHT[n]
+    stage.config(a.samples, a.scale, transparent=n >= 12)
+    stage.camera()
+    g = stage.lights(lt)['glow']
+    back = surroundings(n, g)
+    getattr(shops, 'shop%d' % n)(g)
+    stage.spill(lt)
+    for k in a.put.split(','):   # 確認用: 小物をその場に置いて一緒に描く
+        if k:
+            props.SETS[k][0](g)
+    crop(a)
+    p = os.path.join(a.work, 'shop-%02d.png' % n)
+    stage.render(p)
+    stage.finish(p, os.path.join(a.out, 'shop-%02d.webp' % n), back, tilt=n <= 11, light=lt)
+
+
+def thumb(n, a):
+    """歩みの一覧に並べる、店だけを切り抜いた小さな絵。"""
+    from PIL import Image
+    kit.reset(n * 11)
+    stage.config(max(24, a.samples // 2), a.scale, True, (480, 440))
+    stage.camera(15.5, (-1.0, 1.0, 3.6))
+    g = stage.lights('day' if n <= 11 else 'space')['glow']
+    if n == 1:
+        g = 1
+    getattr(shops, 'shop%d' % n)(g)
+    p = os.path.join(a.work, 'thumb-%02d.png' % n)
+    stage.render(p)
+    Image.open(p).save(os.path.join(a.out, 'thumb-%02d.webp' % n), quality=82, method=6)
+
+
+def net(level, a):
+    network.globe(2 ** level, a, level)
+
+
+def pack(items, width):
+    """棚に詰める簡単な並べ方。items: [(名前, 画像)] → (シート, {名前: (x, y)})"""
+    from PIL import Image
+    items = sorted(items, key=lambda q: -q[1].height)
+    x = y = row = 0
+    pos = {}
+    for k, im in items:
+        if x + im.width > width:
+            x, y, row = 0, y + row + 2, 0
+        pos[k] = (x, y)
+        x += im.width + 2
+        row = max(row, im.height)
+    out = Image.new('RGBA', (width, y + row))
+    for k, im in items:
+        out.paste(im, pos[k])
+    return out, pos
+
+
+def one_prop(lt, a):
+    """小物を1つずつ影つきで描き、1枚にまとめる。位置は work/props-<光>.json へ。"""
+    from PIL import Image
+    ims, at = [], {}
+    for k, (fn, base) in props.SETS.items():
+        if a.put and k not in a.put.split(','):
+            continue
+        p = os.path.join(a.work, 'prop-%s-%s.png' % (lt, k))
+        kit.reset(sum(map(ord, k)))
+        stage.config(a.samples, a.scale, True)
+        stage.camera()
+        g = stage.lights(lt)['glow']
+        fn(g)
+        kit.bpy.context.view_layer.update()
+        xs, ys = [], []
+        sx, sy = stage.shadow_dir(lt)
+        for o in kit.bpy.context.scene.objects:
+            if o.type in ('MESH', 'CURVE', 'FONT'):
+                for c in o.bound_box:
+                    v = o.matrix_world @ kit.Vector(c)
+                    for q in (v, kit.Vector((v.x + sx * v.z, v.y + sy * v.z, 0))):   # 影の伸びる先も含める
+                        X, Y = stage.project(*q)
+                        xs.append(X)
+                        ys.append(Y)
+        stage.catcher(.075, lt)
+        stage.spill(lt)
+        pad = 14 if lt == 'day' else 40
+        b = [max(0, min(xs) - pad), max(0, min(ys) - pad), min(stage.W, max(xs) + pad), min(stage.H, max(ys) + pad)]
+        r = kit.bpy.context.scene.render
+        r.use_border = r.use_crop_to_border = True
+        r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = b[0] / stage.W, b[2] / stage.W, 1 - b[3] / stage.H, 1 - b[1] / stage.H
+        stage.render(p)
+        im = stage.layer(Image.open(p), lt, a.scale)
+        n = im.getchannel('A').point(lambda v: 255 if v > 5 else 0).getbbox()
+        im = im.crop(n)
+        ims.append((k, im))
+        X, Y = stage.project(base[0], base[1], 0)
+        at[k] = [round(math.floor(b[0]) + n[0] / a.scale), round(math.floor(b[1]) + n[1] / a.scale), im.width, im.height, round(Y)]
+    sheet, pos = pack(ims, 2048)
+    sheet.save(os.path.join(a.out, 'props-%s.webp' % lt), quality=86, method=6, alpha_quality=90)
+    json.dump({k: [*pos[k], *v] for k, v in at.items()}, open(os.path.join(a.work, 'props-%s.json' % lt), 'w'))
+
+
+# ------------------------------------------------------------------ 人・車・コイン
+
+PEOPLE = [
+    dict(shirt='#d9694f', pants='#46506b', hair='#3a2720', style='short', bag='pack'),
+    dict(shirt='#f0b94a', pants='#5b6f8f', hair='#6b3f22', style='long', skirt='#3f7f86', bag='#a3522f'),
+    dict(shirt='#4f86a8', pants='#d8c39c', hair='#20191a', style='short', skin='#c98d62', cupheld=True),
+    dict(shirt='#f3e9d8', pants='#6a4a3a', hair='#b06a34', style='pony', scarf='#c9543c', cupheld=True),
+    dict(shirt='#5f9a6a', pants='#3a3f4c', hair='#d9b06a', style='bob', bag='pack', skin='#f3c9a4'),
+    dict(shirt='#7a6ab0', pants='#2f3442', hair='#1f1a1c', style='bun', skirt='#d98aa0', skin='#a86f48'),
+    dict(shirt='#39455f', pants='#2f3442', hair='#8d8a88', style='short', hat='#c98a3c', bag='#5a3420'),
+    dict(shirt='#e88f9a', pants='#4f6f9a', hair='#4a2c1e', style='bob', hat='#f3e6cd', s=.82),
+]
+SUITS = ['#e8743b', '#4fa3d9', '#e2b04a', '#d95a8a']
+DIRS = (90, 180, 270, 0, 225, 45)      # +x, +y, -x, -y, 店へ入る, 店から出る
+CELL, COLS, FOOT = (132, 132), 16, (44, 112)   # 影が右へ伸びるので足元は左寄り
+CARS = [('#d9543c', None, 'mini'), ('#f0b93f', '#fff6e2', 'mini'), ('#3f8f88', '#fff6e2', 'mini'), ('#7a4c30', None, 'van'), ('#e9ecee', None, 'mini')]
+CCELL, CFOOT = (320, 250), (130, 165)
+
+
+def grid(cols, rows, gw, gh, a, lt, put, floor=True, foot=.78):
+    """格子の中心に1つずつ置いて、まとめて1回で描く。"""
+    from PIL import Image
+    k = stage.W / stage.CAM['ortho']
+    stage.config(a.samples, a.scale, True, (cols * gw, rows * gh))
+    stage.camera(cols * gw / k, (0, 0, 0))
+    g = stage.lights(lt)['glow']
+    if lt in ('night', 'dusk'):   # 街の灯り
+        d = kit.bpy.data.lights.new('warm', 'SUN')
+        d.color, d.energy, d.angle = kit.rgb('#ffb877')[:3], 1.0 if lt == 'night' else .5, .6
+        kit.link(kit.bpy.data.objects.new('warm', d), R(-60) @ R(50, 'X'))
+    e = math.sin(math.radians(stage.CAM['elev']))
+    for j in range(rows):
+        for i in range(cols):
+            u = ((i + .5) * gw - cols * gw / 2) / k * math.sqrt(2)
+            v = (rows * gh / 2 - (j + foot) * gh) / k * math.sqrt(2) / e
+            put(T(((u - v) / 2, (u + v) / 2, 0)), i, j, g)
+    if floor:
+        stage.catcher(0, lt)
+    p = os.path.join(a.work, 'grid.%d.png' % os.getpid())
+    stage.render(p)
+    im = stage.layer(Image.open(p), lt, a.scale)
+    os.remove(p)
+    return im
+
+
+def fade(im):
+    """長い影が枠の右端で切れて見えないよう、端をぼかす。"""
+    import numpy as np
+    from PIL import Image
+    p = np.asarray(im).astype(np.float32)
+    w = im.width
+    p[:, :, 3] *= np.clip((w - np.arange(w)) / (w * .16), 0, 1)[None]
+    return Image.fromarray(p.astype(np.uint8))
+
+
+def actors(lt, a):
+    from PIL import Image
+    sp = lt == 'space'
+    kinds = SUITS if sp else PEOPLE
+    gw, gh = {'dusk': 330, 'space': 230}.get(lt, 190), 200      # 影が長い時間帯は、隣の枠へ入らないよう間を空ける
+    cg = 600 if lt == 'dusk' else 420
+    z = a.scale
+    cw, ch = int(CELL[0] * z), int(CELL[1] * z)
+    rows = len(kinds) * len(DIRS) * 8 // COLS
+    out = Image.new('RGBA', (COLS * cw, rows * ch))
+    for k0 in range(0, len(kinds), 2):
+        kit.reset(k0)
+
+        def put(M, i, j, g):
+            n = j * COLS + i
+            kd, dr, ph = kinds[k0 + n // 48], DIRS[n % 48 // 8], n % 8 / 8 * 2 * math.pi
+            if sp:
+                kit.astronaut(M @ R(dr), kd, ph)
+            else:
+                kit.person(M @ R(dr), phase=ph, **kd)
+        im = grid(COLS, 6, gw, gh, a, lt, put)
+        for j in range(6):
+            for i in range(COLS):
+                x, y = (i + .5) * gw - FOOT[0], (j + .78) * gh - FOOT[1]
+                c = im.crop((round(x * z), round(y * z), round(x * z) + cw, round(y * z) + ch))
+                out.paste(fade(c), (i * cw, (k0 // 2 * 6 + j) * ch))
+    out.save(os.path.join(a.out, 'people-%s.webp' % lt), quality=84, method=6, alpha_quality=88)
+    kit.reset(1)
+
+    def putc(M, i, j, g):
+        N = M @ R((0, 90, 180, 270)[i])
+        if sp:
+            kit.pod(N, ('#e8743b', '#4fa3d9', '#e2b04a')[j], g)
+        else:
+            kit.car(N, *CARS[j], glow=0 if lt == 'day' else g)
+    n = 3 if sp else len(CARS)
+    im = grid(4, n, cg, 400, a, lt, putc, not sp, .6)
+    out = Image.new('RGBA', (int(4 * CCELL[0] * z), int(n * CCELL[1] * z)))
+    for j in range(n):
+        for i in range(4):
+            x, y = (i + .5) * cg - CFOOT[0], (j + .6) * 400 - CFOOT[1]
+            out.paste(fade(im.crop((round(x * z), round(y * z), round((x + CCELL[0]) * z), round((y + CCELL[1]) * z)))), (int(i * CCELL[0] * z), int(j * CCELL[1] * z)))
+    out.save(os.path.join(a.out, 'cars-%s.webp' % lt), quality=86, method=6, alpha_quality=90)
+
+
+def coin(a):
+    """回るコイン（8コマ）。"""
+    kit.reset(3)
+
+    def put(M, i, j, g):
+        gd = kit.mat('#f7c33f', .2, .9, var=0, ao=0, coat=.6)
+        dk = kit.mat('#d9942a', .3, .9, var=0, ao=0)
+        N = M @ T((0, 0, .5)) @ R(45) @ R(i * 22.5) @ R(90, 'X')
+        kit.lathe(N, [(0, -.05), (.4, -.05), (.41, -.08), (.5, -.08), (.52, -.05), (.52, .05), (.5, .08), (.41, .08), (.4, .05), (0, .05)], gd, 56)
+        for s in (0, 180):
+            Q = N @ R(s, 'Y') @ T((0, 0, .05))
+            kit.ball(Q @ R(-28), .27, dk, 3, (.66, 1, .28))
+            kit.tube([(.07 * math.sin(t * 1.1), t * .25, .085) for t in (-1, -.6, -.2, .2, .6, 1)], .022, gd, Q @ R(-28))
+    im = grid(8, 1, 96, 96, a, 'day', put, False, .85)
+    im.save(os.path.join(a.out, 'coin.webp'), quality=90, method=6)
+
+
+def index(a):
+    """小物の切り出し位置と版を web/cafe/art.js へ書き出す。"""
+    import hashlib
+    h = hashlib.sha1()
+    for f in sorted(os.listdir(a.out)):
+        if f.endswith('.webp'):
+            h.update(open(os.path.join(a.out, f), 'rb').read())
+    at = {}
+    for lt in stage.LIGHTS:
+        p = os.path.join(a.work, 'props-%s.json' % lt)
+        if os.path.exists(p):
+            at[lt] = json.load(open(p))
+    rows = ',\n'.join('    %s: {\n%s\n    }' % (lt, ',\n'.join('      %s: %s' % (k, json.dumps(v)) for k, v in t.items())) for lt, t in at.items())
+    with open(os.path.join(a.out, 'art.js'), 'w', encoding='utf-8') as f:
+        f.write('/* tools/cafe-art/render.py index が書き出す。手で直さない。\n'
+                ' * v: 絵の版（中身が変わると変わる）\n'
+                ' * props: 光 → 小物 → [シート上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準] */\n'
+                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  }\n};\n" % (h.hexdigest()[:10], rows))
+
+
+if __name__ == '__main__':
+    q = argparse.ArgumentParser()
+    q.add_argument('what', choices=['shop', 'thumb', 'network', 'props', 'actors', 'coin', 'index'])
+    q.add_argument('ids', nargs='*', help='shop/thumb はランク、props/actors は day dusk night space')
+    q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
+    q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
+    q.add_argument('--samples', type=int, default=96)
+    q.add_argument('--scale', type=float, default=1.0)
+    q.add_argument('--work', default='/tmp/cafe-art')
+    q.add_argument('--out', default=os.path.join(HERE, '..', '..', 'web', 'cafe'))
+    a = q.parse_args()
+    os.makedirs(a.work, exist_ok=True)
+    os.makedirs(a.out, exist_ok=True)
+    if a.what == 'coin':
+        coin(a)
+    if a.what == 'index':
+        index(a)
+    for i in a.ids:
+        dict(shop=one_shop, thumb=thumb, network=net, props=one_prop, actors=actors)[a.what](int(i) if i.isdigit() else i, a)

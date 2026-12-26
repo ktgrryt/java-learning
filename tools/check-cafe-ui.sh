@@ -6,7 +6,7 @@
 #   ./tools/check-cafe-ui.sh --keep-open  … 終わってもサーバとChromeを残す（手で見たいとき）
 #
 # カフェ画面を通す検査はこれだけである（学習画面は `check-learn-ui.sh` が受け持つ）。
-# `check-cafe-scene.sh` は店構えSVGの単体テストで、DOMも購入も
+# `check-cafe-scene.js` は絵の素材と並びの検査で、DOMも購入も
 # 通らないため、**カフェ画面の描画・購入・通知・自動売上を守るものが他に無い**。
 # サーバー側は `simulate-cafe.sh` と `check-achievements.sh` が数を見るが、
 # 「買えるボタンが出て、押すと残高が価格ぶん減り、通知が出る」はここでしか分からない。

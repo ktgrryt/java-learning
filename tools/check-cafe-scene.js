@@ -1,5 +1,8 @@
 #!/usr/bin/env node
-/* カフェSVGの成長差分・再描画条件・文字列の健全性を外部ライブラリなしで検査する。 */
+/* カフェの絵の素材と、買った設備の並び方を外部ライブラリなしで検査する。
+   絵そのものは tools/cafe-art で描いた画像なので、ここでは「欠けていないか」
+   「買うたびに店先が変わるか」「重ねる位置が画像と合っているか」を見る。
+   ブラウザでの見え方は check-cafe-ui.sh が受け持つ。 */
 'use strict';
 
 var fs = require('fs');
@@ -7,154 +10,115 @@ var path = require('path');
 var vm = require('vm');
 
 var root = path.resolve(__dirname, '..');
-var context = { window: {} };
+var art = path.join(root, 'web/cafe');
+var LIGHTS = ['day', 'dusk', 'night', 'space'];
+
+var context = { window: {}, document: { addEventListener: function () {} } };
+vm.runInNewContext(fs.readFileSync(path.join(art, 'art.js'), 'utf8'), context);
 vm.runInNewContext(fs.readFileSync(path.join(root, 'web/cafe-scene.js'), 'utf8'), context);
 var scene = context.window.CafeScene;
+var index = context.window.CAFE_ART;
 
 function ok(label, condition) {
   if (!condition) { throw new Error('NG ' + label); }
   console.log('OK  ' + label);
 }
+function two(n) { return (n < 10 ? '0' : '') + n; }
 
-var interiors = [];
-for (var interior = 0; interior <= 8; interior++) {
-  interiors.push(scene.markup({
-    level: 12,
-    structure: 7,
-    interior: interior,
-    storeCount: 1,
-    equippedIds: []
-  }));
+/** WebPの縦横を頭の数十バイトから読む（VP8 / VP8L / VP8X）。 */
+function size(name) {
+  var b = fs.readFileSync(path.join(art, name + '.webp'));
+  if (b.toString('latin1', 0, 4) !== 'RIFF' || b.toString('latin1', 8, 12) !== 'WEBP') { throw new Error('WebPではありません: ' + name); }
+  var kind = b.toString('latin1', 12, 16);
+  if (kind === 'VP8 ') { return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]; }
+  if (kind === 'VP8L') {
+    var v = b.readUInt32LE(21);
+    return [(v & 0x3fff) + 1, ((v >> 14) & 0x3fff) + 1];
+  }
+  return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
 }
-for (var i = 1; i < interiors.length; i++) {
-  ok('内装' + (i - 1) + ' → ' + i + 'でグラフィックが変化', interiors[i - 1] !== interiors[i]);
+function is(name, w, h) {
+  var s = size(name);
+  return s[0] === w && s[1] === h;
 }
 
-var allScenes = [];
-for (var level = 1; level <= scene.maxEra; level++) {
-  allScenes.push(scene.markup({
-    level: level,
-    structure: Math.min(level, scene.maxStructure),
-    interior: Math.min(8, level - 1),
-    storeCount: 1,
-    equippedIds: []
-  }));
+// ---- 素材がそろっていること
+for (var level = 1; level <= scene.maxLevel; level++) {
+  ok('ランク' + level + 'の店（1920×1080）と一覧用の小さな絵がある',
+    is('shop-' + two(level), 1920, 1080) && is('thumb-' + two(level), 480, 440));
 }
-ok('全ランクがSVGを生成', allScenes.every(function (svg) {
-  return svg.indexOf('<svg class="cs-svg"') === 0 && svg.endsWith('</svg>');
-}));
-ok('不正な数値や未定義値を含まない', !/(NaN|undefined|Infinity)/.test(allScenes.join('')));
-
-var fake = {
-  attrs: {},
-  innerHTML: '',
-  getAttribute: function (key) { return this.attrs[key] == null ? null : this.attrs[key]; },
-  setAttribute: function (key, value) { this.attrs[key] = String(value); }
-};
-var baseView = { level: 8, structure: 7, interior: 5, storeCount: 1, equippedIds: [] };
-ok('初回は店舗シーンを描画', scene.render(fake, baseView));
-var firstMarkup = fake.innerHTML;
-ok('店舗数だけの変化では同じ絵を再描画しない', !scene.render(fake, {
-  level: 8,
-  structure: 7,
-  interior: 5,
-  storeCount: 55,
-  equippedIds: []
-}) && fake.innerHTML === firstMarkup);
-
-ok('花火の配置とアニメーション変形を別要素に保持',
-  /transform="translate\(388,128\) scale\(1\)"><g class="cs-spark"/.test(interiors[8]));
-ok('音符の配置とアニメーション変形を別要素に保持',
-  /transform="translate\([^\"]+\)"><g class="cs-music"/.test(scene.markup({
-    level: 12,
-    structure: 7,
-    interior: 8,
-    equippedIds: ['lifelong_academy']
-  })));
-
-// 電飾の紐の両端は、屋根の軒（rx 〜 rx+rw、下端 ry+rh）の内側で終えること。
-// 端が軒より外／下に出ると、紐が空で切れて店構えから浮いて見える。
-[2, 3, 4, 5, 6, 7].forEach(function (structure) {
-  var svg = scene.markup({
-    level: Math.min(structure, scene.maxEra),
-    structure: structure,
-    interior: 5,
-    storeCount: 1,
-    equippedIds: []
-  });
-  // 屋根は rx="…" y="…" width="…" height="13" rx="2" の1枚だけ
-  var roof = /<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="13" rx="2"/.exec(svg);
-  var wire = /<path d="M(-?[\d.]+) (-?[\d.]+) Q[\d.]+ [\d.]+ (-?[\d.]+) ([\d.]+)" fill="none"/.exec(svg);
-  ok('ランク' + structure + 'の電飾の両端が軒の内側に収まる', !!roof && !!wire
-    && Number(wire[1]) >= Number(roof[1])
-    && Number(wire[3]) <= Number(roof[1]) + Number(roof[3])
-    && Number(wire[2]) <= Number(roof[2]) + 13
-    && Number(wire[2]) === Number(wire[4]));
+for (var step = 0; step < 12; step++) {
+  ok('店舗網 ' + Math.pow(2, step) + '店の絵がある', is('network-' + two(step), 960, 600));
+}
+ok('コインが8コマ', is('coin', 768, 96));
+LIGHTS.forEach(function (light) {
+  var space = light === 'space';
+  ok(light + 'の人と車のシートの大きさが切り出し方と合う',
+    is('people-' + light, 132 * 16, 132 * (space ? 12 : 24)) && is('cars-' + light, 320 * 4, 250 * (space ? 3 : 5)));
 });
 
-// 看板は店名を「Java Café」と書き、文字は板の内側に収めること。
-// 縦位置は墨（インク）の高さで積んでいるので、その比率で当たりを見る。
-// 実測（700 の等幅、大きさに比例）… Java Café は上に 0.80em・下に 0.014em、
-// COFFEE & CODE は上に 0.742em・下に 0.015em。
-var INK = { 'Java Café': [0.8, 0.014], 'COFFEE & CODE': [0.742, 0.015] };
-[2, 3, 4, 5, 6, 7].forEach(function (structure) {
-  [[], ['morning_playlist']].forEach(function (equipped) {
-    var svg = scene.markup({
-      level: Math.min(structure, scene.maxEra),
-      structure: structure,
-      interior: 5,
-      storeCount: 1,
-      equippedIds: equipped
-    });
-    var label = 'ランク' + structure + (equipped.length ? '（音符あり）' : '');
-    // 店名は Java Café。絵の中の文字はどこも総大文字にしない（マシンの Java バッジも）
-    ok(label + 'の看板が「Java Café」', svg.indexOf('>Java Café</text>') > 0
-      && svg.indexOf('JAVA') < 0);
-
-    // 看板の板は fill="#241b18" の rect 1枚
-    var board = /<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="3" fill="#241b18"/
-      .exec(svg);
-    var top = Number(board[2]);
-    var bottom = top + Number(board[4]);
-    var inside = true;
-    Object.keys(INK).forEach(function (text) {
-      var re = new RegExp('<text x="[\\d.]+" y="([\\d.]+)"[^>]*font-size="([\\d.]+)"[^>]*>' + text + '<');
-      var hit = re.exec(svg);
-      if (!hit) { return; }
-      var base = Number(hit[1]);
-      var size = Number(hit[2]);
-      // 縁（stroke-width 2）が板の内へ1入るので、その内側に収まっていること
-      if (base - size * INK[text][0] < top + 1) { inside = false; }
-      if (base + size * INK[text][1] > bottom - 1) { inside = false; }
-    });
-    ok(label + 'の看板の文字が板の内側に収まる', !!board && inside);
+// ---- 小物: 系統のどの段階で並ぶ物も、4つの光すべてにあり、シートからはみ出さないこと
+var names = {};
+Object.keys(scene.tracks).forEach(function (track) {
+  scene.tracks[track].forEach(function (entry) {
+    names[entry[1]] = true;
+    if (entry[2]) { ok(track + 'の' + entry[1] + 'が片付ける' + entry[2] + 'は、前に並べた物', !!names[entry[2]] || entry[2] === 'mat'); }
   });
 });
+LIGHTS.forEach(function (light) {
+  var sheet = size('props-' + light);
+  ok(light + 'の小物が全部あり、シートと舞台の中に収まる', Object.keys(names).every(function (name) {
+    var b = index.props[light][name];
+    return b && b.length === 7 && b.every(isFinite) && b[4] > 0 && b[5] > 0
+      && b[0] >= 0 && b[1] >= 0 && b[0] + b[4] <= sheet[0] && b[1] + b[5] <= sheet[1]
+      && b[2] >= -2 && b[3] >= -2 && b[2] + b[4] <= 1922 && b[3] + b[5] <= 1082;
+  }));
+});
 
-/* 店名の表記は「Java Café」で統一する。絵だけでなく画面の小さなラベルも総大文字に
-   しない（店舗網の見出し・報酬通知の小見出し・獲得履歴の小見出しが該当）。
-   これらは絵ではないので、markup() ではなく取り込み元の字面で見る。 */
+/* 小物の絵は「足元の座標」を画像側（Python）が計算して持っている。
+   画面側の式（project）とずれると、人だけが店からずれて歩くことになる。 */
+ok('画面側の投影が、絵を描いたカメラと一致する',
+  Math.abs(scene.project(5.0, -2.5)[1] - index.props.day.signboard[6]) <= 1
+  && Math.abs(scene.project(-4.6, -6.75)[1] - index.props.day.scooter[6]) <= 1);
+
+// ---- 買うたびに店先が変わること
+function shown(tiers, interior) {
+  return scene.propsFor({ level: 8, interior: interior || 0, tiers: tiers }).slice().sort().join(',');
+}
+ok('何も買っていなければ小物は無い', shown({}) === '');
+Object.keys(scene.tracks).forEach(function (track) {
+  scene.tracks[track].forEach(function (entry) {
+    var before = {};
+    var after = {};
+    before[track] = entry[0] - 1;
+    after[track] = entry[0];
+    ok(track + ' Rank' + entry[0] + 'で店先が変わる（' + entry[1] + '）', track === 'interior'
+      ? shown({}, entry[0] - 1) !== shown({}, entry[0]) : shown(before) !== shown(after));
+  });
+});
+var full = shown({ sales: 16, cups: 16, chapter: 16, tips: 16, review: 16, auto: 16 }, 8).split(',');
+ok('最後まで買うと' + full.length + '点が並ぶ（20点以上）', full.length >= 20 && full.length === new Set(full).size);
+
+// ---- 光と店舗網
+ok('ランクが上がるほど 昼 → 夕 → 夜 → 宇宙 と進む', (function () {
+  var last = 0;
+  for (var n = 1; n <= scene.maxLevel; n++) {
+    var at = LIGHTS.indexOf(scene.lightOf(n));
+    if (at < last) { return false; }
+    last = at;
+  }
+  return last === 3;
+})());
+ok('店舗数 1・2・4・…・2048 が12枚の絵に1対1で対応する', [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048]
+  .every(function (count, i) { return scene.networkStage(count) === i; })
+  && scene.networkStage(3) === 1 && scene.networkStage(99999) === 11);
+ok('店舗網の絵を1枚の画像で返す', /^<img class="csn-img[^>]+network-05\.webp\?v=/.test(scene.networkMap({ storeCount: 40 })));
+
+/* 店名の表記は「Java Café」で統一する。画面の小さなラベルも総大文字にしない
+   （店舗網の見出し・報酬通知の小見出し・獲得履歴の小見出しが該当）。 */
 ok('画面のどこにも「JAVA CAFÉ」と書かない', ['web/app.js', 'web/cafe-scene.js']
   .every(function (file) {
     return fs.readFileSync(path.join(root, file), 'utf8').indexOf('JAVA CAF') < 0;
   }));
 
-// マシン本体のバッジも Java（総大文字にしない）。設備を積まないと絵に出ない
-var withMachine = scene.markup({
-  level: 6,
-  structure: 5,
-  interior: 5,
-  storeCount: 1,
-  equippedIds: ['espresso']
-});
-ok('マシンのバッジが「Java」', withMachine.indexOf('>Java</text>') > 0
-  && withMachine.indexOf('JAVA') < 0);
-
-var maps = [1, 8, 55, 512].map(function (count) {
-  return scene.networkMap({ storeCount: count, locked: count === 1, maximum: count === 512 });
-});
-ok('主要な店舗数でネットワーク図を生成', maps.every(function (svg) {
-  return svg.indexOf('<svg class="csn-svg"') === 0 && !/(NaN|undefined|Infinity)/.test(svg);
-}));
-
-console.log('\nCAFE SCENE OK: 店舗グラフィックの成長差分と描画条件を確認しました');
+console.log('\nCAFE SCENE OK: 絵の素材・設備の並び・重ねる位置を確認しました');

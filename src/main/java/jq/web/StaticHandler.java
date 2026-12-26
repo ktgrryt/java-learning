@@ -31,6 +31,7 @@ public final class StaticHandler implements HttpHandler {
             ".svg", "image/svg+xml",
             ".ico", "image/x-icon",
             ".png", "image/png",
+            ".webp", "image/webp",
             ".woff2", "font/woff2");
 
     /**
@@ -71,8 +72,12 @@ public final class StaticHandler implements HttpHandler {
                 return;
             }
             byte[] body = Files.readAllBytes(target);
-            // 開発中に編集がすぐ反映されるようキャッシュは無効化する
-            exchange.getResponseHeaders().add("Cache-Control", "no-store");
+            // 開発中に編集がすぐ反映されるようキャッシュは無効化する。カフェの絵だけは例外で、
+            // 1枚が数百KBあるうえ、URLに版（?v=）が付くので差し替えても古い絵は出ない。
+            boolean versionedImage = rawPath.endsWith(".webp")
+                    && exchange.getRequestURI().getQuery() != null;
+            exchange.getResponseHeaders().add("Cache-Control",
+                    versionedImage ? "private, max-age=2592000, immutable" : "no-store");
             send(exchange, 200, contentType(target.getFileName().toString()), body);
         } finally {
             exchange.close();

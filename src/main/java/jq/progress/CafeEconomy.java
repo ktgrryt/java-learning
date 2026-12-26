@@ -423,6 +423,12 @@ final class CafeEconomy {
         cafe.put("levelTitle", level.title());
         cafe.put("levelThreshold", level.threshold());
         cafe.put("nextLevelStars", nextLevel == null ? null : nextLevel.threshold());
+        // 「カフェの歩み」に並べる全ランクの称号と必要★
+        List<Object> levels = new ArrayList<>();
+        for (CafeCatalog.CafeLevel each : CafeCatalog.LEVELS) {
+            levels.add(Map.of("level", each.level(), "title", each.title(), "threshold", each.threshold()));
+        }
+        cafe.put("levels", levels);
         cafe.put("cupsPerOrder", level.cupsPerOrder());
         cafe.put("orderCups", orderCups);
         long nextOrderCash = cafeCashForCups(orderCups, learning);
