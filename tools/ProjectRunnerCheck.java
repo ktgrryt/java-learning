@@ -28,6 +28,12 @@ public final class ProjectRunnerCheck {
                     test "$(cat app/Main.txt)" = completed
                     printf 'project verification passed\\n'
                     """);
+            write(source, "locale.sh", """
+                    case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+                      *UTF-8*|*utf8*) ;;
+                      *) echo "UTF-8のロケールで動いていません"; exit 1 ;;
+                    esac
+                    """);
             write(source, "slow.sh", "sleep 3\n");
             write(source, "spawn.sh", """
                     (sleep 1; printf 'child survived' > "$1") &
@@ -55,6 +61,13 @@ public final class ProjectRunnerCheck {
                     "誤った提出が不合格になりませんでした: " + failed);
             require(Files.readString(source.resolve("app/Main.txt")).equals("starter\n"),
                     "提出によって元labが変更されました");
+
+            // LANGの無い環境からアプリを起動しても、日本語の出力が ???? にならないこと。
+            ProjectSpec locale = new ProjectSpec(
+                    "locale-check", source, List.of("reference"), List.of(editable),
+                    List.of("/bin/sh", "locale.sh"), 5, "UTF-8で動くこと");
+            ProjectRunner.Result utf8 = runner.run(locale, Map.of("app/Main.txt", "completed\n"));
+            require(utf8.started() && utf8.allPass(), "ロケールが引き継がれませんでした: " + utf8);
 
             try {
                 runner.run(normal, Map.of("unknown.txt", "completed\n"));

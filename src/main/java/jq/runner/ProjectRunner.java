@@ -103,6 +103,26 @@ public final class ProjectRunner {
         return false;
     }
 
+    /**
+     * 文字コードがUTF-8でない環境から起動されていたら、子プロセスだけUTF-8のロケールで動かす。
+     *
+     * <p>{@code LANG} が無いまま（IDEやサービスから）アプリを起動すると、scriptの中のjavaは
+     * 標準出力をASCIIで書き、日本語が {@code ????} になる。出力を文字で比べる採点では、
+     * <b>正しい答えが不合格になる</b>。1ファイルの問題はJVMの起動オプションで指定しているが、
+     * こちらはscriptがjavaを起動するので、環境変数で伝える。
+     */
+    static void useUtf8Locale(Map<String, String> environment) {
+        String effective = "";
+        for (String name : List.of("LC_ALL", "LC_CTYPE", "LANG")) {
+            effective = environment.getOrDefault(name, "");
+            if (!effective.isEmpty()) break;
+        }
+        String normalized = effective.toLowerCase(java.util.Locale.ROOT).replace("-", "");
+        if (normalized.contains("utf8")) return;
+        boolean mac = System.getProperty("os.name", "").startsWith("Mac");
+        environment.put("LC_ALL", mac ? "en_US.UTF-8" : "C.UTF-8");
+    }
+
     private static Result execute(ProjectSpec spec, Path workDir, long startedAt,
                                   Map<String, String> environment) {
         List<String> command = new ArrayList<>(spec.command());
@@ -115,6 +135,7 @@ public final class ProjectRunner {
         // ビルドツールの対話・色制御を安定させ、教材の出力を読みやすくする。
         builder.environment().put("CI", "true");
         builder.environment().put("NO_COLOR", "1");
+        useUtf8Locale(builder.environment());
         builder.environment().putAll(environment);
         // 非対話bashの起動時hookを継承し、固定wrapperの外で任意scriptを実行しない。
         builder.environment().remove("BASH_ENV");

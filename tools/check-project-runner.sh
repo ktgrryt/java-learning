@@ -12,4 +12,6 @@ mkdir -p build/tools
 "$JQ_JAVAC" --release "$JQ_TARGET_RELEASE" -encoding UTF-8 \
   -cp build/classes -d build/tools tools/JavaRunnerCheck.java tools/ProjectRunnerCheck.java
 "$JQ_JAVA" -cp build/classes:build/tools JavaRunnerCheck
-"$JQ_JAVA" -cp build/classes:build/tools ProjectRunnerCheck
+# LANGの無い環境（IDEやサービスからの起動）でも日本語の出力が壊れないことまで見る。
+env -u LC_ALL -u LC_CTYPE LANG=C "$JQ_JAVA" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 \
+  -cp build/classes:build/tools ProjectRunnerCheck
