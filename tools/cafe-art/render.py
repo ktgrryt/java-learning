@@ -110,14 +110,33 @@ def thumb(n, a):
     from PIL import Image
     kit.reset(n * 11)
     stage.config(max(24, a.samples // 2), a.scale, True, (480, 440))
-    stage.camera(15.5, (-1.0, 1.0, 3.6))
+    # 背の高い店は少し引いて、煙突や後光の先まで入れる
+    stage.camera(*((17.2, (-1.0, 1.0, 4.3)) if n in (5, 7, 16) else (15.5, (-1.0, 1.0, 3.6))))
     g = stage.lights('day' if n <= 11 else 'space')['glow']
     if n == 1:
         g = 1
+    # 店から離れて立つ物は枠の端で切れるので、この絵では置かない
+    skip = lambda *_, **__: None
+    if n == 2:
+        shops.pavers = skip
+    if n >= 14:
+        shops.tree = shops.crystal = stage.streetlamp = skip
     getattr(shops, 'shop%d' % n)(g)
+    far_floor()
     p = os.path.join(a.work, 'thumb-%02d.png' % n)
     stage.render(p)
     Image.open(p).save(os.path.join(a.out, 'thumb-%02d.webp' % n), quality=82, method=6)
+
+
+def far_floor():
+    """入口より手前の床にある飾り（象嵌など）を消す。小さな絵では宙に浮いて見える。"""
+    import bpy
+    from mathutils import Vector
+    bpy.context.view_layer.update()
+    for o in [o for o in bpy.data.objects if o.type in ('MESH', 'CURVE')]:
+        c = [o.matrix_world @ Vector(q) for q in o.bound_box]
+        if max(q.z for q in c) < .4 and min(q.x - q.y for q in c) > 4.5:
+            bpy.data.objects.remove(o)
 
 
 def net(level, a):
@@ -131,6 +150,17 @@ def save_layer(im, path):
     p = np.asarray(im.convert('RGBA')).copy()
     p[p[:, :, 3] < 7] = 0
     Image.fromarray(p).save(path, quality=82, method=6, alpha_quality=75)
+
+
+def fade_right(im, cell, start=88):
+    """長い影が升目の右端で四角く切れないよう、端へ向けて薄くする（体は start より左に収まる）。"""
+    import numpy as np
+    from PIL import Image
+    p = np.asarray(im.convert('RGBA')).copy()
+    x = np.arange(p.shape[1]) % cell
+    k = np.clip((cell - 3 - x) / (cell - 3 - start), 0, 1)
+    p[:, :, 3] = (p[:, :, 3] * k[None, :]).astype('uint8')
+    return Image.fromarray(p)
 
 
 def pack(items, width):
@@ -275,7 +305,7 @@ def actors(lt, a):
                 x, y = (i + .5) * gw - FOOT[0], (j + .78) * gh - FOOT[1]
                 c = im.crop((round(x * z), round(y * z), round(x * z) + cw, round(y * z) + ch))
                 out.paste(fade(c), (i * cw, (k0 // 2 * 6 + j) * ch))
-    save_layer(out, os.path.join(a.out, 'people-%s.webp' % lt))
+    save_layer(fade_right(out, 132), os.path.join(a.out, 'people-%s.webp' % lt))
     kit.reset(1)
 
     def putc(M, i, j, g):

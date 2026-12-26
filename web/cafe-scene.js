@@ -288,7 +288,7 @@
     var road = phase < 8 ? 0 : phase >= 12 && phase < 20 ? 1 : -1;
     if (road < 0) { return; }
     var near = Math.random() < 0.5;
-    var a = space ? 9.5 : near ? 11.75 : 9.3;
+    var a = space ? 11.4 : near ? 11.75 : 9.3;
     var far = 19;
     var path = road === 0
       ? (near ? [[far, -a], [-far, -a]] : [[-far, -a], [far, -a]])
@@ -417,7 +417,7 @@
 
   function drawCar(ctx, m, light, clock) {
     var at = project(m.x, m.y, 0);
-    if (light === 'space') { at[1] += Math.sin(clock * 1.6 + m.wave) * 7 - 60; }
+    if (light === 'space') { at[1] += Math.sin(clock * 1.6 + m.wave) * 7 - 44; }
     var a = light === 'space' ? clamp(Math.min(m.dist, 38 - m.dist) / 2, 0, 1) : 1;
     sprite(ctx, 'cars-' + light, m.dir, m.kind, 320, 250, 130, 165, at, a);
   }
