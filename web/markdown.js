@@ -80,7 +80,8 @@
     var isJava = lang === 'java';
     var html = isJava ? global.JQHighlight.java(code)
       : lang === 'sql' ? global.JQHighlight.sql(code) : global.JQHighlight.plain(code);
-    var label = lang === '' ? '' : '<div class="code-lang">' + esc(lang) + '</div>';
+    // 教材のコードはほとんどがJavaなので、Javaのときは名前を出さない（毎回出ると目次より目立つ）
+    var label = lang === '' || lang === 'java' ? '' : '<div class="code-lang">' + esc(lang) + '</div>';
     return '<div class="code-block">' + label
       + '<pre class="code' + (isJava ? '' : ' code-plain') + '"><code>' + html
       + '</code></pre></div>';

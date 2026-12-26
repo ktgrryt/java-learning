@@ -141,6 +141,13 @@ const HELPERS = `window.__t = {
   },
   stars: () => (document.querySelector('#statStars b') || {}).textContent,
   coins: () => (document.querySelector('#statCafe b') || {}).textContent,
+  // 「レッスンの流れ」の段を開く（解説・問題・クイズは1つずつ出る）
+  step: key => {
+    const tab = document.querySelector('.lesson-step[data-step="' + key + '"]');
+    if (tab) { tab.click(); }
+    return !!tab;
+  },
+  shownStep: () => (document.querySelector('.lesson-step.active') || { dataset: {} }).dataset.step || '',
   status: () => ((document.getElementById('taskStatus-${TASK}') || {}).textContent || '').trim()
 };`;
 
@@ -225,11 +232,45 @@ const HELPERS = `window.__t = {
   }))()`);
   check(head.hash === `#${LESSON}` && head.editors === 1 && head.title.length > 0,
     'レッスン画面（見出しとエディタ）が描ける', { hash: head.hash, title: head.title, editors: head.editors });
-  check(head.submitLabel === '✓ 提出して採点', '提出ボタンが「提出して採点」になっている', head.submitLabel);
-  check(head.tryLabel === '▶ 試しに実行', '採点しないで走らせるボタンが並んでいる', head.tryLabel);
+  check(head.submitLabel === '提出する', '提出ボタンが「提出する」になっている', head.submitLabel);
+  check(head.tryLabel === '試しに実行', '採点しないで走らせるボタンが並んでいる', head.tryLabel);
   check(head.tryInputs === 0, '入力を読まない問題では入力欄を出さない', head.tryInputs);
   check(head.starter.length > 0, 'エディタにひな形が入っている', head.starter.slice(0, 60));
   check(/残り\d+/.test(head.hintLabel), 'ヒントの残り件数が出ている', head.hintLabel);
+
+  // ── レッスンの流れ（解説 → 問題 → クイズを1つずつ出す）──────────────
+  // 出していない段も DOM には残す（書きかけのコードと結果を失わないため）。見えているのが
+  // 1段だけであること、行き来しても書いたものが残ること、ブラウザの戻るで前の段へ
+  // 帰れることを見る。
+  const flow = await ev(`(async () => {
+    const seen = () => ['#stepRead', '#task-1', '#task-2', '#quiz'].filter(sel => {
+      const n = document.querySelector(sel);
+      return n && n.checkVisibility();
+    }).join(' ');
+    const out = {
+      steps: [...document.querySelectorAll('.lesson-step')].map(b => b.dataset.step),
+      first: seen(), firstTab: window.__t.shownStep()
+    };
+    document.getElementById('readNextBtn').click();
+    out.next = seen(); out.nextTab = window.__t.shownStep();
+    const kept = window.__t.editor().value;
+    window.__t.type(kept + '// 段の行き来');
+    window.__t.step('quiz');
+    out.quiz = seen();
+    history.back();
+    await window.__t.until(() => window.__t.shownStep() !== 'quiz', 20);
+    out.back = seen(); out.hash = location.hash;
+    out.code = window.__t.editor().value === kept + '// 段の行き来';
+    window.__t.type(kept);
+    window.__t.step('task-${TASK}');
+    return out;
+  })()`);
+  check(flow.steps.join(' ') === 'read task-1 task-2 quiz' && flow.first === '#stepRead' && flow.firstTab === 'read',
+    'レッスンは解説の段から始まり、ほかの段は出ていない', flow);
+  check(flow.next === '#task-1' && flow.nextTab === 'task-1' && flow.quiz === '#quiz',
+    '「問題1へ進む」とヘッダの段で、見えている段が1つずつ入れ替わる', flow);
+  check(flow.back === '#task-1' && flow.hash === `#${LESSON}` && flow.code,
+    'ブラウザの戻るで前の段へ帰れて、書いたコードも残っている', flow);
 
   // ── 試しに実行（採点も記録もしないこと）────────────────────────
   // ここが壊れると「採点なしのはずが★や苦手度を動かす」ので、提出より先に見る。
@@ -336,14 +377,20 @@ const HELPERS = `window.__t = {
       toast: (toast ? toast.textContent : '').replace(/\\s+/g, ' ').trim().slice(0, 120),
       toastStats: !!document.querySelector('#toast .toast-stats'),
       nextButton: !!document.getElementById('lessonNextBtn'),
+      stamp: !!document.querySelector('#result-${TASK} .pass-panel .stamp'),
+      goesTo: (document.querySelector('#result-${TASK} [data-role="pass-next"]') || { dataset: {} }).dataset.step || '',
+      stepDone: !!document.querySelector('.lesson-step[data-step="task-${TASK}"] .check-icon'),
       submitResponse: window.__jqSubmits[window.__jqSubmits.length - 1] || null
     });
   })()`);
   check(pass.verdict === 'ok' && pass.passedCases >= 1, '模範解答が合格として描かれる', {
     verdict: pass.verdict, passed: pass.passedCases, text: pass.text
   });
-  check(pass.stars === '1' && pass.status.indexOf('★') >= 0,
-    '★がヘッダと問題の見出しに増える', { stars: pass.stars, status: pass.status });
+  check(pass.stars === '1' && pass.status.indexOf('クリア済み') >= 0 && pass.stepDone,
+    '★が増え、問題の見出しと「レッスンの流れ」に済みの印が付く',
+    { stars: pass.stars, status: pass.status, stepDone: pass.stepDone });
+  check(pass.stamp && pass.goesTo === 'task-2',
+    '合格の表示に判が押され、次の問題へ進むボタンが付く', { stamp: pass.stamp, goesTo: pass.goesTo });
   check(pass.coins !== coinsBefore, 'カフェのコインが増える', { before: coinsBefore, after: pass.coins });
   check(pass.toastStats && pass.toast.length > 0, '報酬の通知が出る', pass.toast);
   // 次への導線はレッスンを開いた時点から出ている（クリアで現れるものではない）。
@@ -358,63 +405,67 @@ const HELPERS = `window.__t = {
     '提出の応答に delta.progress が入っている（画面はこれで描き直す）',
     res.delta && Object.keys(res.delta));
 
-  // ── 1問1枚のパネルと、クリア済みの見分け ──────────────────────────
-  // クリアの瞬間に緑へ変わることは、**描き直さずに**起きなければならない
+  // ── 課題とコードの2枚と、クリア済みの見分け ──────────────────────────
+  // クリアの瞬間に済みの印が付くことは、**描き直さずに**起きなければならない
   // （`refreshTaskStatus`）。レッスンを描き直すと画面の先頭へ戻り、いま出た採点結果が
   // 視界から消えるため、ここは差分更新にしてある。読み直したあとの姿では確かめられない。
-  const panel = await ev(`(() => {
-    const block = document.getElementById('task-${TASK}');
-    const head = block.querySelector('.task-block-head');
-    const task = block.querySelector('.card-task');
-    const rows = [...block.querySelectorAll('.task-block-body > *')];
-    const style = getComputedStyle(block);
-    return {
-      cleared: block.classList.contains('is-cleared'),
-      chip: !!block.querySelector('.task-clear-chip'),
-      mark: (block.querySelector('.task-mark') || {}).textContent,
-      headPosition: getComputedStyle(head).position,
-      headBottomBorder: parseFloat(getComputedStyle(head).borderBottomWidth),
-      panelBorder: parseFloat(style.borderTopWidth),
-      panelRadius: parseFloat(style.borderTopLeftRadius),
-      taskSideBorder: parseFloat(getComputedStyle(task).borderRightWidth),
-      taskRadius: parseFloat(getComputedStyle(task).borderTopLeftRadius),
-      dividers: rows.filter(n => n.offsetHeight > 0 && parseFloat(getComputedStyle(n).borderTopWidth) > 0).length,
-      // 段の順番。採点結果はヒントより先に来る（下の check の理由を見ること）
-      order: rows.map(n => n.classList.contains('card-task') ? '課題'
-        : n.classList.contains('card-code') ? 'コード'
-        : n.classList.contains('result') ? '結果'
-        : n.classList.contains('hints') ? 'ヒント'
-        : n.classList.contains('solution-area') ? '模範解答' : '?').join(' '),
-      filled: rows.filter(n => n.textContent.trim().length > 0).length,
-      // 手つかずの2問目で「出ていない段」を見る（1問目はもう結果もヒントも出ている）
-      untouched: (() => {
-        const other = document.getElementById('task-2');
-        if (!other) { return null; }
-        return {
-          cleared: other.classList.contains('is-cleared'),
-          emptyRowsTakeSpace: [...other.querySelectorAll('.task-block-body > *')]
-            .filter(n => !n.textContent.trim() && n.offsetHeight > 0).length
-        };
-      })()
-    };
-  })()`);
-  check(panel.cleared && panel.chip && panel.mark === '✓',
+  //
+  // 広い窓では左に読むもの（課題・ヒント・模範解答）、右に書くもの（コード・結果）が並び、
+  // 狭い窓では1列になる。**どちらでも、コード欄と結果のあいだにヒントを挟まない**
+  // （2026-08-21・利用者の指摘。書いたものと結果を見比べられなくなる）。
+  // ここは5段すべてに中身がある状態なので、順番を入れ替えれば必ず落ちる。
+  const panelAt = async (width, height) => {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await sleep(300);
+    return ev(`(() => {
+      const block = document.getElementById('task-${TASK}');
+      const box = sel => {
+        const n = block.querySelector(sel);
+        const r = n.getBoundingClientRect();
+        return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, filled: n.textContent.trim().length > 0 };
+      };
+      const parts = { 課題: box('.card-task'), コード: box('.card-code'), 結果: box('.result'),
+                      ヒント: box('.hints'), 模範解答: box('.solution-area') };
+      const byTop = names => names.slice().sort((a, b) => parts[a].top - parts[b].top).join(' ');
+      return {
+        cleared: block.classList.contains('is-cleared'),
+        chip: !!block.querySelector('.task-clear-chip'),
+        headPosition: getComputedStyle(block.querySelector('.task-block-head')).position,
+        filled: Object.keys(parts).filter(k => parts[k].filled).length,
+        order: byTop(Object.keys(parts)),
+        read: byTop(['課題', 'ヒント', '模範解答']),
+        work: byTop(['コード', '結果']),
+        sideBySide: parts.課題.right <= parts.コード.left && parts.ヒント.right <= parts.結果.left,
+        // 手つかずの2問目で「出ていない段」を見る（1問目はもう結果もヒントも出ている）
+        untouched: (() => {
+          const other = document.getElementById('task-2');
+          other.hidden = false;
+          const got = {
+            cleared: other.classList.contains('is-cleared'),
+            emptyRowsTakeSpace: [...other.querySelectorAll('.task-read > *, .task-work > *')]
+              .filter(n => !n.textContent.trim() && n.offsetHeight > 0).length
+          };
+          other.hidden = true;
+          return got;
+        })()
+      };
+    })()`);
+  };
+  const narrow = await panelAt(900, 900);
+  const panel = await panelAt(1400, 900);
+  await send('Emulation.clearDeviceMetricsOverride');   // 以降の節は元の窓の広さで見る
+  check(panel.cleared && panel.chip,
     'クリアした瞬間に、描き直さずに問題が「クリア済み」の姿になる', panel);
-  check(panel.panelBorder >= 1 && panel.panelRadius >= 10
-    && panel.taskSideBorder === 0 && panel.taskRadius === 0,
-    '1問が1枚のパネルで、中の課題文は枠を持たない（段になっている）', panel);
+  check(panel.sideBySide && panel.filled === 5
+    && panel.read === '課題 ヒント 模範解答' && panel.work === 'コード 結果',
+    '広い窓では、課題とヒントが左・コードと結果が右に並ぶ', panel);
+  check(narrow.order === '課題 コード 結果 ヒント 模範解答',
+    '狭い窓では1列になり、採点結果はヒントより先に出る（コード欄と出力が離れない）', narrow);
   // 帯は貼り付けない（試したが、スクロール中ずっと画面の上に残るのが見た目に良くない）。
   // 一度入れて外した指定なので、戻っていないことをここで見る。
-  check(panel.headPosition === 'static' && panel.headBottomBorder >= 1,
-    '問題の帯はパネルの上辺にあり、スクロールしても付いてこない', panel);
-  check(panel.dividers >= 1 && panel.untouched
-    && panel.untouched.emptyRowsTakeSpace === 0 && panel.untouched.cleared === false,
-    '出ている段は細い線で区切られ、まだ出ていない段（未クリアの問題）は場所を取らない', panel);
-  // ヒントを開いていると、コード欄（「試しに実行」の入力欄を含む）と出力のあいだに
-  // ヒントが挟まって、書いたものと結果を見比べられなくなる（2026-08-21・利用者の指摘）。
-  // ここは5段すべてに中身がある状態なので、順番を入れ替えれば必ず落ちる。
-  check(panel.order === '課題 コード 結果 ヒント 模範解答' && panel.filled === 5,
-    '採点結果はヒントより先の段に出る（コード欄と出力が離れない）', panel);
+  check(panel.headPosition === 'static', '問題の見出しは、スクロールしても付いてこない', panel);
+  check(panel.untouched.emptyRowsTakeSpace === 0 && panel.untouched.cleared === false,
+    'まだ出ていない段（未クリアの問題）は場所を取らない', panel);
 
   // ── 獲得の履歴（消えた通知をあとから読み返せるか）──────────────────
   // 通知は数秒で消えるので、消えたあとに残っているかはここでしか見られない。
@@ -517,8 +568,8 @@ const HELPERS = `window.__t = {
   }))()`);
   check(saved.code.indexOf(SAVE_MARK) >= 0,
     '書いたコードが読み直しても残っている', saved.code.slice(-40));
-  check(saved.status.indexOf('★') >= 0 && saved.stars === '1',
-    '★も読み直しても残っている', saved);
+  check(saved.status.indexOf('クリア済み') >= 0 && saved.stars === '1',
+    '★とクリア済みの印も読み直しても残っている', saved);
 
   // 履歴は localStorage に置いてあるので、読み直しても残る（サーバは1件ずつの内訳を持たない）
   const coinLogAgain = await ev(`(async () => {
@@ -548,9 +599,8 @@ const HELPERS = `window.__t = {
     state.chapters.forEach(ch => ch.lessons.forEach(l => {
       if (!other && l.id !== '${LESSON}') { other = l.id; }
     }));
-    document.getElementById('task-${TASK}').scrollIntoView({ block: 'start' });
-    await window.__t.sleep(300);
-    const leaving = main.scrollTop;
+    window.__t.step('task-${TASK}');
+    await window.__t.sleep(200);
     const coinsBefore = window.__t.coins();
     document.getElementById('cafeBtn').click();
     if (!await window.__t.until(() => document.querySelector('.cafe-page'), 40)) {
@@ -571,10 +621,21 @@ const HELPERS = `window.__t = {
       return { error: '学習画面へ帰れない' };
     }
     await window.__t.sleep(300);
-    const back = main.scrollTop;
+    const backStep = window.__t.shownStep();
     // 帰り先はここで読む。このあと別レッスンへ移るので、最後にまとめて読むと取り違える
     const backHash = location.hash;
     const code = (window.__t.editor() || {}).value || '';
+    // 解説を読んでいる途中の寄り道では、スクロールした位置まで戻る
+    window.__t.step('read');
+    main.scrollTop = 240;
+    await window.__t.sleep(200);
+    const leaving = main.scrollTop;
+    document.getElementById('lessonCafeBtn').click();
+    await window.__t.until(() => document.querySelector('.cafe-page'), 40);
+    document.getElementById('learningBtn').click();
+    await window.__t.until(() => document.querySelector('.lesson-view'), 40);
+    await window.__t.sleep(300);
+    const back = main.scrollTop;
     // 別のレッスンへ移ると先頭から始まる（覚えているのは直前に離れた1件だけ）
     if (!other) { return { error: '比較用の別レッスンが見つからない' }; }
     main.scrollTop = leaving;
@@ -586,24 +647,25 @@ const HELPERS = `window.__t = {
     }
     await window.__t.sleep(300);
     return {
-      leaving, back, backHash, title, bought, coinsBefore, coinsAfter, code,
-      other, otherTop: main.scrollTop
+      leaving, back, backStep, backHash, title, bought, coinsBefore, coinsAfter, code,
+      other, otherTop: main.scrollTop, otherStep: window.__t.shownStep()
     };
   })()`);
   check(!detour.error, 'カフェへ寄り道して学習画面へ帰れる', detour.error);
   if (!detour.error) {
-    check(detour.leaving > 0, '問題までスクロールした状態から寄り道した', detour.leaving);
+    check(detour.backStep === 'task-' + TASK, '解いていた問題の段へ帰る', detour.backStep);
+    check(detour.leaving > 0, '解説の途中までスクロールした状態から寄り道した', detour.leaving);
     check(detour.bought !== null && detour.coinsAfter !== detour.coinsBefore,
       'カフェで1つ購入できた（残高が動く）',
       { bought: detour.bought, before: detour.coinsBefore, after: detour.coinsAfter });
-    check(detour.backHash === `#${LESSON}`, '「📚 学習」が解いていたレッスンへ帰す', detour.backHash);
+    check(detour.backHash === `#${LESSON}`, '「学習」が解いていたレッスンへ帰す', detour.backHash);
     check(detour.title === '解いていた問題に戻る',
-      'カフェでの「📚 学習」の説明が行き先に合っている', detour.title);
+      'カフェでの「学習」の説明が行き先に合っている', detour.title);
     check(detour.back === detour.leaving, '読んでいた位置で再開する',
       { leaving: detour.leaving, back: detour.back });
     check(detour.code.indexOf(SAVE_MARK) >= 0, '書いたコードも残っている', detour.code.slice(-40));
-    check(detour.otherTop === 0, '別のレッスンは先頭から始まる（覚えているのは直前の1件だけ）',
-      { lesson: detour.other, top: detour.otherTop });
+    check(detour.otherTop === 0 && detour.otherStep === 'read', '別のレッスンは先頭から始まる（覚えているのは直前の1件だけ）',
+      { lesson: detour.other, top: detour.otherTop, step: detour.otherStep });
   }
 
   // ── 復習（クリアした問題が出題に回るか）──────────────────────
@@ -637,7 +699,7 @@ const HELPERS = `window.__t = {
   // ── 復習の途中でカフェへ寄り道して帰る（2026-08-22・利用者の指摘）──────────
   //
   // 普通のレッスンは上の節で見ているが、復習は目印（`paintedReview`）を置いていなかったので
-  // カフェの「📚 学習」が学習ホームへ出てしまい、解いていたセットを自分で辿り直すことに
+  // カフェの「学習」が学習ホームへ出てしまい、解いていたセットを自分で辿り直すことに
   // なっていた。**帰り先はセットごと**でなければならない ―― カフェへ移った時点で
   // `render` が `reviewSession` を捨てるため、控え（`jq-review-run`）から戻す
   // （`resumeReviewFromCafe`）。帯が出ていることで「セットとして戻った」ことを見る。
@@ -663,9 +725,9 @@ const HELPERS = `window.__t = {
   check(!reviewDetour.error, 'カフェへ寄り道して復習へ帰れる', reviewDetour.error);
   if (!reviewDetour.error) {
     check(reviewDetour.hash === `#review/${LESSON}/${TASK}`,
-      '「📚 学習」が解いていた復習の問題へ帰す', reviewDetour.hash);
+      '「学習」が解いていた復習の問題へ帰す', reviewDetour.hash);
     check(reviewDetour.title === '解いていた問題に戻る',
-      'カフェでの「📚 学習」の説明が行き先に合っている', reviewDetour.title);
+      'カフェでの「学習」の説明が行き先に合っている', reviewDetour.title);
     check(reviewDetour.after === reviewDetour.before && reviewDetour.after.length > 0,
       'セットとして戻る（帯の「N / M問」が寄り道の前と同じ）',
       { before: reviewDetour.before, after: reviewDetour.after });
@@ -935,11 +997,11 @@ const HELPERS = `window.__t = {
   // （`reviewWeightLevel` = 0.5 / 1.5 / 3点）。**別のファイルにあるので片方だけ動くと
   // 表示がずれる。** 以前は失敗1回0.25点にしきい値1点で、失敗3回まで「安定」と出ていた
   // （実際の記録では全問が「安定」だった）。ここは3段を順に通す ―
-  // 1.5点（失敗3回）で `🔥 苦手`、1回通して0.5点で `もう一度`、0点で `安定`。
-  check(single.listed.badge === '🔥 苦手',
-    '1.5点（失敗3回）の行は「🔥 苦手」と出る', single.listed.badge);
+  // 1.5点（失敗3回）で `苦手`、1回通して0.5点で `もう一度`、0点で `安定`。
+  check(single.listed.badge === '苦手',
+    '1.5点（失敗3回）の行は「苦手」と出る', single.listed.badge);
   check(single.listed.weakChip.indexOf('1') >= 0,
-    '同じしきい値で「🔥 苦手」に数える（バッジと絞り込みが食い違わない）',
+    '同じしきい値で「苦手」に数える（バッジと絞り込みが食い違わない）',
     single.listed.weakChip);
   check(single.lowered.badge === 'もう一度',
     '1回通して0.5点まで下がると「もう一度」', single.lowered.badge);
@@ -1811,7 +1873,7 @@ const HELPERS = `window.__t = {
     shortcut);
   check(shortcut.metaInEditor === true, 'コード欄からでも ⌘K は効く', shortcut);
 
-  // ── ☰ はどの画面でも出す ────────────────────────────────────────
+  // ── 検索ボタン（一覧の開閉） はどの画面でも出す ────────────────────────────────────────
   //
   // ホームとカフェでは以前隠していた。隠すと、章とレッスンの一覧を開く手立ても、
   // 開いたまま移ってきたときに閉じる手立ても無くなる。CSS1行で消える性質のものなので、
@@ -1830,9 +1892,9 @@ const HELPERS = `window.__t = {
   }
   const toggleNames = Object.keys(toggles);
   check(toggleNames.every(k => toggles[k].before.shown && toggles[k].shown),
-    'ホーム・カフェ・復習ホームでも☰が出ている', toggles);
+    'ホーム・カフェ・復習ホームでも検索ボタン（一覧の開閉）が出ている', toggles);
   check(toggleNames.every(k => toggles[k].hidden !== toggles[k].before.hidden),
-    'どの画面でも☰でサイドバーを開閉できる', toggles);
+    'どの画面でも検索ボタン（一覧の開閉）でサイドバーを開閉できる', toggles);
 
   // ── 貼り付いた編見出しの上に隙間ができていないか ────────────────────
   //
@@ -2193,32 +2255,40 @@ const HELPERS = `window.__t = {
     main.scrollTop = 0;
     await window.__t.sleep(200);
     const first = (host.querySelector('.toc-link[aria-current="true"]') || {}).textContent || '';
-    // 問題の項目を押すと、その問題の帯が窓の上へ来る
-    const taskLink = links.filter(b => /問題/.test(b.textContent))[0];
-    if (!taskLink) { return { labels: labels, error: '問題の項目が無い' }; }
+    // 2つめの見出しを押すと、その見出しが窓の上へ来る
+    const taskLink = links[1];
+    if (!taskLink) { return { labels: labels, error: '2つめの見出しが無い' }; }
     taskLink.click();
     await window.__t.until(() => main.scrollTop > 40 ? true : null);
     await window.__t.sleep(400);
     const id = taskLink.dataset.target;
-    const head = document.querySelector('#' + id + ' .task-block-head') || document.getElementById(id);
+    const head = document.getElementById(id);
     const offset = Math.round(head.getBoundingClientRect().top - main.getBoundingClientRect().top);
+    const current = ((host.querySelector('.toc-link[aria-current="true"]') || {}).textContent || '')
+      .trim().replace(/\s+/g, ' ');
+    const jumped = main.scrollTop > 40;   // 段を移ると先頭へ戻るので、その前に読む
+    window.__t.step('task-${TASK}');
+    const inTask = !host.hidden;
     return {
+      inTask: inTask, wanted: taskLink.textContent.trim().replace(/\s+/g, ' '),
       labels: labels,
       first: first.trim().replace(/\s+/g, ' '),
-      jumped: main.scrollTop > 40,
+      jumped: jumped,
       offset: offset,
-      current: ((host.querySelector('.toc-link[aria-current="true"]') || {}).textContent || '')
-        .trim().replace(/\s+/g, ' ')
+      current: current
     };
   })()`);
   if (toc.skipped) {
     check(false, '目次が出ている（窓が狭いと出ない設計だが、この検査では出したい）', toc);
   } else {
-    check(!toc.error && toc.labels.length >= 2 && toc.labels.some(l => /問題1/.test(l)),
-      '目次に解説の見出しと「問題1」が並ぶ', toc.labels);
+    // 問題への移動はヘッダの「レッスンの流れ」が受け持つ。同じ行き先を2か所に置かない
+    check(!toc.error && toc.labels.length >= 2 && !toc.labels.some(l => /問題\d/.test(l)),
+      '目次に解説の見出しが並ぶ', toc.labels);
     check(toc.jumped && Math.abs(toc.offset) <= 24,
       '目次を押すとその段の先頭へスクロールする', { offset: toc.offset, jumped: toc.jumped });
-    check(/問題/.test(toc.current), '読んでいる段へ印が移る', { first: toc.first, current: toc.current });
+    check(toc.current === toc.wanted && toc.current !== toc.first, '読んでいる段へ印が移る',
+      { first: toc.first, current: toc.current });
+    check(toc.inTask === false, '問題の段では目次を出さない（課題とコードに幅を使う）', toc.inTask);
   }
 
   // ── クイズで章が終わったときも、お祝いのカードと「次の章へ進む」が出る ────────
@@ -2254,6 +2324,7 @@ const HELPERS = `window.__t = {
       const items = [].slice.call(document.querySelectorAll('.quiz-item'));
       const target = items[${pendingIndex}];
       if (!target) { return { error: 'クイズが描かれていない' }; }
+      window.__t.step('quiz');
       target.querySelectorAll('.quiz-choice')[0].click();
       const toast = document.getElementById('toast');
       await window.__t.until(() => toast.classList.contains('show') ? true : null);
@@ -2269,7 +2340,7 @@ const HELPERS = `window.__t = {
     })()`);
     check(!cleared.error && /toast-reward/.test(cleared.type || ''),
       'クイズで章が終わった回も、お祝いのカードで知らせる', cleared);
-    check(cleared.chapter.indexOf('🎉') >= 0 && cleared.chapter.indexOf('章クリア') >= 0,
+    check(/^第\d+章クリア/.test(cleared.chapter),
       'カードに「第N章クリア」の段がある', cleared.chapter);
     check(cleared.next === true, '「次の章へ進む」の導線がある', cleared.next);
     check(cleared.earned === false && cleared.balance === false,
@@ -2359,6 +2430,9 @@ const HELPERS = `window.__t = {
   await open(`#${STDIN_LESSON}`);
   await ev(`(() => {
     const block = document.getElementById('task-${STDIN_TASK}');
+    window.__t.step('task-${STDIN_TASK}');
+    // 位置が戻ることを見たいので、1画面に収まっていてもスクロールできるようにしておく
+    document.getElementById('content').style.paddingBottom = '600px';
     window.__f = {
       order: () => [...block.querySelector('.task-block-body').children].map(n => n.className || n.id).join('/'),
       inView: selector => {
@@ -2371,6 +2445,7 @@ const HELPERS = `window.__t = {
         && document.body.classList.contains('task-focus-open')
     };
     block.querySelector('.card-code').scrollIntoView();
+    document.getElementById('content').scrollTop = 120;
     window.__f.before = { order: window.__f.order(), top: document.getElementById('content').scrollTop };
     const ta = block.querySelector('.editor-input');
     ta.focus();
@@ -2548,7 +2623,7 @@ const HELPERS = `window.__t = {
     process.exit(1);
   }
   console.log(`\n${GREEN}LEARN UI OK: 誤答・コンパイルエラー・ヒント・模範解答・`
-    + `★と報酬・1問1枚のパネル・獲得の履歴・自動保存（すぐ移る・読み直す・つながらない場合も）・カフェへの寄り道と位置の復元`
+    + `★と報酬・レッスンの流れ（段の切り替えと戻る）・課題とコードの並び・獲得の履歴・自動保存（すぐ移る・読み直す・つながらない場合も）・カフェへの寄り道と位置の復元`
     + `（レッスンと復習の両方）・復習の出題・`
     + `途中で抜けたセットの「続きから」・1つ前の項目へ戻る・問題と混在するクイズ・`
     + `復習の絞り込み（状態と種類の2軸・一覧と出題の両方に効くこと）・`

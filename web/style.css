@@ -1,12 +1,17 @@
 /* ============================================================================
    Java Café — 見た目
-   長時間読み書きする画面なので、落ち着いた暗い背景 + コーヒー色のアクセント。
+   配色は喫茶店の色（生成りの壁・焙煎した豆・キャラメル）でそろえる。コードを書く場所
+   だけは、ふつうのコードエディタと同じ中間色の暗い面にする（茶色に寄せると、色分けした
+   文字が読みにくくなる）。
 
    配色は2枚だけ持つ。どちらを出すかは <html data-theme="light|dark"> で決まり、
    これは theme.js が起動時に必ず書き込む（「システムに合わせる」を選んでいるときは
    OSの設定を読んで light / dark のどちらかに解決してから書き込む）。
    つまりCSS側は prefers-color-scheme を見ない。3択の分岐はJS側の1箇所だけにして、
    ここには「明るい配色」と「暗い配色」の2枚しか置かない。
+
+   **赤は判（スタンプ）にしか使わない。**赤い面があるたびに「間違えた」と読めてしまい、
+   判を押したときの赤も目立たなくなるため、不正解はキャラメル色と言葉で示す。
    ========================================================================= */
 
 :root {
@@ -14,61 +19,97 @@
      これを書かないと、暗い画面の中で textarea のスクロールバーだけが白い帯になる。 */
   color-scheme: dark;
 
-  /* 暗い配色（既定）。data-theme が付く前の一瞬もこれが出る。
-     青冷たい汎用ダークではなく、わずかに温もりを帯びた焙煎チャコールで長時間でも目が疲れにくい。 */
-  --bg:            #131211;
-  --bg-elev:       #1b1917;
-  --bg-elev-2:     #23201d;
-  --bg-code:       #0f0e0d;
-  --border:        #302c28;
-  --border-soft:   #262320;
+  /* 暗い配色（既定）。data-theme が付く前の一瞬もこれが出る。 */
+  --bg:            #1c1512;
+  --bg-elev:       #2a201a;
+  --bg-elev-2:     #35291f;
+  --bg-code:       #221914;   /* 一段沈めた面（章の列・出力の枠）。コードの面は --code-bg */
+  --border:        #4a3a2f;
+  --border-soft:   #3d3028;
+  --outline:       #75604f;   /* 押せるものの輪郭 */
 
-  --text:          #eae6df;
-  --text-dim:      #a8a095;
-  --text-faint:    #787168;
+  --text:          #f3e9dd;
+  --text-dim:      #c2ae9c;
+  --text-faint:    #a08c7c;
 
-  --accent:        #e5a145;   /* コーヒー / Javaのカップ色。線・棒・文字色に使う */
-  --accent-dim:    #a87128;
-  /* アクセントで塗った面のうち、上に文字が乗るもの（主ボタン・設定のスイッチ・開いている
-     レッスン・クリア済みの札）。**線や棒には使わない。**
-     暗い配色では accent と同じ値でよい ―― 焦げ茶の文字に対して 8.5:1 以上出ている。
-     明るい配色の accent は文字として読める濃さ（4.5:1）まで暗くしてあるので、
-     そのまま面に使うと焦げ茶の文字と 4.9:1 しか離れず、黒に近い字が沈んで見える
-     （2026-08-23・利用者の指摘「茶色が濃くて黒いテキストと合わせると見づらい」）。 */
-  --accent-surface: #e5a145;
-  --ok:            #58bf7c;
-  --ok-bg:         #14251a;
-  --ng:            #e86b65;
-  --ng-bg:         #2a1716;
-  --info:          #6fa7e6;
-  --lock:          #4e4943;
+  --accent:        #f0b95a;   /* キャラメル。線・棒・文字色に使う */
+  --accent-dim:    #b98a3c;
+  /* 主ボタンのように、上に文字が乗る面。**線や棒には使わない。** */
+  --accent-surface: #e3a94f;
+  --on-accent:     #2e1d12;
+  --soft:          #46352a;   /* 主ボタンの次に置くボタンの面 */
+  --on-soft:       #f3e9dd;
+  --ok:            #cdbf7a;
+  --ok-bg:         #332c1d;
+  --ng:            #f0a07a;
+  --ng-bg:         #3a2318;
+  --info:          #c9b8a8;
+  --lock:          #5d4c40;
 
-  /* アクセントで塗った面（--accent-surface）に乗る文字。明暗どちらの面
-     （#e5a145 / #cd8b22）に対してもこの焦げ茶が一番読める。 */
-  --on-accent:     #1a1206;
+  /* 選んでいるもの（編の枠・章の行・正解の選択肢） */
+  --pick:          #6d4a35;
+  --on-pick:       #ffffff;
+  --pick-dim:      #ecdccb;
+  --pick-track:    #97735c;
+  /* いま居る場所・次にやる所 */
+  --now:           #43311c;
+  --now-strong:    #8a642a;
+  --on-now:        #fff6e8;
+  --track:         #4a3a2f;
 
-  /* カフェの飾りの色。紫ネオンを避け、焙煎コッパー・テラコッタなど世界観に馴染む色へ寄せる。 */
+  /* ヘッダ。明るい配色でも暗い帯のままにする（店の看板） */
+  --bar:           #150f0c;
+  --bar-text:      #fbf3e9;
+  --bar-dim:       #dcc8b6;
+  --bar-line:      #80634f;
+  --bar-mark:      #f0b95a;
+
+  /* 判を押す紙。紙なので、暗い配色でも白い */
+  --paper:         #fbf8f1;
+  --paper-text:    #2e211a;
+  --paper-dim:     #6d584a;
+  --paper-line:    #dccab5;
+
+  /* カフェの飾りの色。 */
   --fx-tips:       #cf9463;
-  --fx-streak:     #e07b63;
-  --fx-new:        #df5b5b;
-  --fx-new-text:   #ed7d7b;
+  --fx-streak:     #e59a6f;
+  --fx-new:        #f0b95a;
+  --fx-new-text:   #f0b95a;
   --fx-caption:    #e8c78a;
 
   /* 店の絵を描く前に見えている下地。
      絵の空の色は店のランク（昼→夕→夜）で決まり、テーマとは無関係に変わるので、
      ここで絵に寄せることはできない。代わりに今のテーマの面の色に合わせて、
      絵が出るまでの一瞬をUIの一部として見せる。 */
-  --scene-void:    #191715;
+  --scene-void:    #241b16;
 
-  /* コードの色 */
-  --tok-keyword:   #df8ec4;
-  --tok-type:      #73c2db;
-  --tok-string:    #b3cf78;
+  /* 解説の文中と図の中のコード片の色。コードの面の上の色は --code-tok-* が持つ */
+  --tok-keyword:   #dca4c9;
+  --tok-type:      #f0d9bd;
+  --tok-string:    #c3cf8e;
   --tok-number:    #e6a468;
-  --tok-comment:   #787168;
+  --tok-comment:   #a08c7c;
   --tok-fn:        #edd07a;
-  --tok-literal:   #df8ec4;
-  --tok-annot:     #a8a095;
+  --tok-literal:   #dca4c9;
+  --tok-annot:     #c2ae9c;
+
+  /* コードの面。明るい配色でも暗い配色でも同じ1枚（下の「コードの面」で使う） */
+  --code-bg:       #1e1e1e;
+  --code-raise:    #252526;
+  --code-raise-2:  #2d2d2e;
+  --code-text:     #d4d4d4;
+  --code-dim:      #b4b4b4;
+  --code-faint:    #8c8c8c;
+  --code-line:     #3c3c3c;
+  --code-line-soft: #333333;
+  --code-accent:   #6cb6f0;
+  --code-tok-keyword: #569cd6;
+  --code-tok-type:    #4ec9b0;
+  --code-tok-string:  #ce9178;
+  --code-tok-number:  #b5cea8;
+  --code-tok-comment: #6a9955;
+  --code-tok-fn:      #dcdcaa;
+  --code-tok-annot:   #d7ba7d;
 
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
@@ -76,7 +117,8 @@
 
   --radius: 8px;
   --radius-panel: 12px;
-  --topbar-h: 56px;
+  --topbar-h: 64px;
+  --page-w: 1040px;      /* ホーム・復習・カフェの幅。ヘッダの中身もこの幅にそろえる */
   --sidebar-w: 288px;
   /* 目次の柱の幅。読む列（860px）とサイドバーの合計より窓が広いときだけ出す（app.js） */
   --toc-w: 210px;
@@ -103,51 +145,65 @@
   --ed-line-height: 28px;
 }
 
-/* 明るい配色。上書きするのは色だけで、寸法や書体は :root のものを使い続ける。 */
+/* 明るい配色。上書きするのは色だけで、寸法や書体は :root のものを使い続ける。
+   紙・コードの面・ヘッダの文字は両方の配色で同じなので、ここには書かない。 */
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --bg:          #f6f4ef;
+  --bg:          #ebe1d4;
   --bg-elev:     #ffffff;
-  --bg-elev-2:   #efece5;
-  --bg-code:     #f9f8f4;
-  --border:      #dcd6cc;
-  --border-soft: #e8e3da;
+  --bg-elev-2:   #f3e8da;
+  --bg-code:     #f8f1e7;
+  --border:      #dccab5;
+  --border-soft: #e5d8c8;
+  --outline:     #c4ad96;
 
-  --text:        #1f1d1a;
-  --text-dim:    #5c574f;
-  --text-faint:  #867f75;
+  --text:        #2e211a;
+  --text-dim:    #6d584a;
+  --text-faint:  #7d6757;
 
   /* 明るい配色の accent は<b>文字色として</b>成り立つ濃さにする。
-     塗り面は --accent-surface が別に持つ（暗い面に黒い字を乗せないため）。 */
-  --accent:      #8b5610;
-  --accent-dim:  #6a410b;
-  --accent-surface: #cd8b22;
-  --ok:          #1a7b43;
-  --ok-bg:       #eaf6ee;
-  --ng:          #bf392d;
-  --ng-bg:       #fcecea;
-  --info:        #2669b8;
-  --lock:        #b3aca2;
+     塗り面は --accent-surface が別に持つ。 */
+  --accent:      #80501f;
+  --accent-dim:  #a8752a;
+  --accent-surface: #5a3a29;
+  --on-accent:   #ffffff;
+  --soft:        #efdfcb;
+  --on-soft:     #4a2f21;
+  --ok:          #5c5a22;
+  --ok-bg:       #f3ecd9;
+  --ng:          #95460f;
+  --ng-bg:       #fbebcf;
+  --info:        #5f5348;
+  --lock:        #b8a797;
+
+  --pick:        #5a3a29;
+  --pick-track:  #86644f;
+  --now:         #fbebcf;
+  --now-strong:  #f3c77d;
+  --on-now:      #2e211a;
+  --track:       #e8dccd;
+
+  --bar:         #3a271d;
 
   /* 暗い側の飾り色は、白地では淡すぎて字が読めない。色の系統だけ引き継いで濃くする。
      --fx-caption はここで上書きしない。あれが乗る店舗網の枠だけは
      テーマに関係なく暗いままなので（.cafe-network の背景は固定）、
      ライトに合わせて濃くすると暗い枠の中で読めなくなる。 */
   --fx-tips:     #965222;
-  --fx-streak:   #c24630;
-  --fx-new:      #c62e3d;
-  --fx-new-text: #ad2634;
-  --scene-void:  #e8e3da;
+  --fx-streak:   #9a4a20;
+  --fx-new:      #b5721a;
+  --fx-new-text: #80501f;
+  --scene-void:  #e5d8c8;
 
-  --tok-keyword: #a4278f;
-  --tok-type:    #0f6f8c;
-  --tok-string:  #4a7a1f;
-  --tok-number:  #b35c00;
-  --tok-comment: #867f75;
-  --tok-fn:      #8a6d00;
-  --tok-literal: #a4278f;
-  --tok-annot:   #5c574f;
+  --tok-keyword: #8a3b6e;
+  --tok-type:    #4a2f21;
+  --tok-string:  #55601f;
+  --tok-number:  #8f4a12;
+  --tok-comment: #7d6757;
+  --tok-fn:      #7a5a00;
+  --tok-literal: #8a3b6e;
+  --tok-annot:   #6d584a;
 }
 
 * { box-sizing: border-box; }
@@ -175,7 +231,54 @@ summary:focus-visible,
   outline-offset: 2px;
 }
 
-/* ── ヘッダ ─────────────────────────────────────────────────────────── */
+/* 目には見せず、読み上げにだけ残す文字 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── コードの面 ─────────────────────────────────────────────────────
+   コードを書く・読む場所だけは、どちらの配色でも同じ暗い面にする。中の部品（行番号・
+   ファイル一覧・補完の候補）が使っている色の変数を、ここでまとめて置き換える。
+   部品ごとに「コードの中なら別の色」と書かずに済ませるための1箇所。 */
+.editor,
+.project-editor,
+.project-head,
+.runtime-lab-head,
+.code-head,
+.cmp-popup,
+pre.code:not(.code-plain) {
+  color-scheme: dark;
+  color: var(--code-text);
+  --bg-code: var(--code-bg);
+  --bg: var(--code-bg);
+  --bg-elev: var(--code-raise);
+  --bg-elev-2: var(--code-raise-2);
+  --border: var(--code-line);
+  --border-soft: var(--code-line-soft);
+  --text: var(--code-text);
+  --text-dim: var(--code-dim);
+  --text-faint: var(--code-faint);
+  --accent: var(--code-accent);
+  --tok-keyword: var(--code-tok-keyword);
+  --tok-type: var(--code-tok-type);
+  --tok-string: var(--code-tok-string);
+  --tok-number: var(--code-tok-number);
+  --tok-comment: var(--code-tok-comment);
+  --tok-fn: var(--code-tok-fn);
+  --tok-literal: var(--code-tok-keyword);
+  --tok-annot: var(--code-tok-annot);
+}
+
+/* ── ヘッダ ───────────────────────────────────────────────────────────
+   1本の濃い帯。ふだんは「ロゴ・学習／復習・カフェ・検索・設定」、レッスンを開いている
+   あいだは「章へ戻る・レッスンの流れ・章の進み具合」に入れ替わる（body.view-lesson）。
+   解いているあいだに要るのは次の段と戻る道だけなので、両方は並べない。 */
 
 .topbar {
   position: fixed;
@@ -183,77 +286,67 @@ summary:focus-visible,
   height: var(--topbar-h);
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 0 20px;
-  background: var(--bg-elev);
-  border-bottom: 1px solid var(--border);
+  gap: 36px;
+  /* 中身の左右を、下の本文（--page-w）の縁にそろえる */
+  padding: 0 max(24px, calc((100vw - var(--page-w)) / 2 + 24px));
+  background: var(--bar);
+  color: var(--bar-text);
   z-index: 40;
 }
+body.view-lesson .topbar,
+body.view-task .topbar { padding: 0 24px; }
+body.view-cafe { --page-w: 1168px; }   /* 店の絵を大きく見せるため、ほかの画面より広い */
+.topbar button:focus-visible { outline-color: var(--bar-mark); outline-offset: -3px; }
 
 /* 共通の単色SVGアイコン（OS絵文字のばらつきを避け、UIの道具を静かに揃える） */
 .ui-icon {
   display: inline-block;
   flex: none;
-  width: 16px;
-  height: 16px;
-  vertical-align: -2px;
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
 }
+.arrow-icon { flex: none; width: 18px; height: 18px; }
+.check-icon { flex: none; width: 15px; height: 15px; }
 
-/* ロゴはメインメニューへ戻るボタン。押せることが分かるようホバーで反応させる */
+/* ロゴはメインメニューへ戻るボタン */
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
   flex: none;
-  padding: 5px 10px 5px 7px;
-  margin-left: -6px;
+  height: 100%;
+  padding: 0;
   border: 0;
-  border-radius: 8px;
   background: transparent;
-  color: var(--text);
-  transition: background 0.15s;
+  color: var(--bar-text);
 }
-.brand:hover { background: var(--bg-elev-2); }
-.brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--accent);
-}
-.brand-mark .ui-icon { width: 20px; height: 20px; }
-.brand-name { font-weight: 700; letter-spacing: -0.01em; font-size: 15.5px; }
+.brand-logo { display: block; width: auto; height: 31px; transform: translateY(3px); }
 
-.top-nav {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--border-soft);
-  border-radius: 9px;
-  background: var(--bg);
-}
-.top-nav-btn {
+.top-nav { display: flex; flex: 1 1 auto; align-self: stretch; gap: 28px; }
+.top-nav-btn,
+.lesson-step {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 12px;
+  flex: none;
+  padding: 0 2px;
   border: 0;
-  border-radius: 6px;
   background: transparent;
-  color: var(--text-dim);
-  font-size: 13.5px;
-  font-weight: 600;
-  transition: color 0.15s, background 0.15s;
+  color: var(--bar-dim);
+  font-size: 16px;
+  white-space: nowrap;
+  transition: color 0.15s;
 }
-.top-nav-btn .ui-icon { width: 15px; height: 15px; opacity: 0.82; }
-.top-nav-btn:hover { color: var(--text); }
-.top-nav-btn.active {
-  background: var(--bg-elev-2);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border);
+.top-nav-btn:hover,
+.lesson-step:hover { color: var(--bar-text); }
+.top-nav-btn.active,
+.lesson-step.active {
+  box-shadow: inset 0 -3px 0 var(--bar-mark);
+  color: var(--bar-text);
+  font-weight: 700;
 }
-.top-nav-btn.active .ui-icon { color: var(--accent); opacity: 1; }
+/* 新しいものがある印。ヘッダとカフェの中の札で同じ丸を使う */
 .top-nav-btn.has-notification::after,
 .cafe-workspace-tab.has-notification::after,
 .settings-toggle.has-notification::after {
@@ -261,115 +354,191 @@ summary:focus-visible,
   position: absolute;
   top: 5px;
   right: 6px;
-  width: 7px;
-  height: 7px;
-  border: 1.5px solid var(--bg);
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--fx-new);
 }
+.top-nav-btn.has-notification::after { top: 18px; right: -9px; background: var(--bar-mark); }
+.settings-toggle.has-notification::after { top: 8px; right: 7px; background: var(--bar-mark); }
 
-.overall { flex: 1; display: flex; align-items: center; gap: 12px; max-width: 520px; }
-.overall-bar {
-  flex: 1;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--bg-elev-2);
-  overflow: hidden;
-}
-.overall-fill {
+/* レッスンの中のヘッダ */
+.lesson-back,
+.lesson-steps,
+.lesson-count,
+.bar-icon.lesson-cafe { display: none; }
+body.view-lesson .brand,
+body.view-lesson .top-nav { display: none; }
+body.view-lesson .lesson-back {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
   height: 100%;
-  width: 0;
-  border-radius: 999px;
-  background: var(--accent);
-  transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--bar-text);
+  font-weight: 700;
+  text-align: left;
 }
-.overall-text { font-size: 13.5px; color: var(--text-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lesson-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lesson-back .ui-icon { width: 20px; height: 20px; }
+body.view-lesson .lesson-steps {
+  display: flex;
+  align-self: stretch;
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.lesson-steps::-webkit-scrollbar { display: none; }
+.lesson-step { padding: 0 18px; }
+body.view-lesson .lesson-count {
+  display: block;
+  margin: 0 10px 0 0;
+  color: var(--bar-dim);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lesson-count strong { color: var(--bar-text); }
 
-.stats { display: flex; align-items: center; gap: 10px; flex: none; margin-left: auto; }
-.stat {
+.bar-end { display: flex; align-items: center; flex: none; gap: 4px; }
+body.view-lesson .bar-end { flex: 1 1 0; justify-content: flex-end; }
+.bar-icon:not(.lesson-cafe),
+.bar-search { display: inline-flex; }
+.bar-icon,
+.bar-search {
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pick-dim);
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.bar-icon { position: relative; width: 44px; padding: 0; }
+body.view-lesson .bar-icon.lesson-cafe { display: inline-flex; }
+.bar-icon .ui-icon { width: 21px; height: 21px; }
+/* 「レッスンを検索」。どの画面でも同じ場所に出し、右に章とレッスンの一覧を開く
+   （隠すのは初回案内の最中だけ → body.view-onboarding）。場所によって出たり消えたり
+   するボタンは、あることを覚えていられない。 */
+.bar-search { gap: 10px; padding: 0 14px; border-color: var(--bar-line); font-size: 15px; }
+body.view-lesson .bar-search { width: 44px; padding: 0; border-color: transparent; }
+body.view-lesson .bar-search span { display: none; }
+.bar-icon:hover,
+.bar-search:hover { background: color-mix(in srgb, var(--bar-text) 10%, transparent); color: var(--bar-text); }
+.bar-icon[aria-expanded="true"],
+.bar-search[aria-expanded="true"] { background: color-mix(in srgb, var(--bar-text) 16%, transparent); color: var(--bar-text); }
+
+/* ★・連続日数・コイン。コインはカフェで使うものなので、カフェ画面でだけ出す。
+   他の2つは設定の「学習の記録」で読める。 */
+.stats { display: none; }
+body.view-cafe .stats { display: flex; align-items: center; margin-right: 8px; }
+.stat { display: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* コインは押すと獲得の履歴（.coin-log）が出る */
+.stat-cafe {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  height: 44px;
+  align-items: center;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--bar-dim);
+  font-size: 14px;
+}
+.stat-cafe b { color: var(--bar-mark); font-size: 17px; }
+.stat-cafe:hover,
+.stat-cafe[aria-expanded="true"] { background: color-mix(in srgb, var(--bar-text) 12%, transparent); color: var(--bar-text); }
+
+/* ── ボタン ───────────────────────────────────────────────────────────
+   強さは4段。塗り（1画面に1つの主役）→ 薄い塗り → 輪郭 → 小さな輪郭。 */
+
+.primary-btn,
+.soft-btn,
+.outline-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 13.5px;
-  color: var(--text-dim);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.stat b { color: var(--text); font-size: 15px; font-weight: 700; }
-.stat-icon-inline { color: var(--accent); font-style: normal; }
-
-/* コインは押すと獲得の履歴（.coin-log）が出る。★や連続日数と並んだ数字なので、
-   何もしていないときは隣の2つと同じ見た目のまま置き、触ったときだけ枠と面を出す。
-   丸い枠は、☰や設定（角丸の四角）と形を分けるため。あちらは道具のボタンで、
-   こちらは押せる数字である。 */
-.stat-cafe {
-  padding: 3px 9px;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 24px;
   border: 1px solid transparent;
-  border-radius: 999px;
-  background: transparent;
-  transition: color 0.15s, border-color 0.15s, background 0.15s;
-}
-.stat-cafe b { color: var(--accent); }
-.stat-cafe:hover { color: var(--text); border-color: var(--border); background: var(--bg-elev-2); }
-.stat-cafe[aria-expanded="true"] { color: var(--text); border-color: var(--accent); background: var(--bg-elev-2); }
-body.view-menu:not(.view-cafe) .stats { display: none; }
-body.view-cafe .stat:not(.stat-cafe) { display: none; }
-
-/* ── ボタン ─────────────────────────────────────────────────────────── */
-
-.primary-btn {
-  padding: 9px 18px;
-  border: 1px solid color-mix(in srgb, var(--accent-surface) 88%, #000);
   border-radius: var(--radius);
-  background: var(--accent-surface);
-  color: var(--on-accent);
   font-weight: 700;
-  transition: filter 0.15s, transform 0.08s;
+  line-height: 1.4;
+  text-align: center;
+  transition: filter 0.15s, background 0.15s, border-color 0.15s;
 }
-.primary-btn:hover:not(:disabled) { filter: brightness(1.06); }
-.primary-btn:active:not(:disabled) { transform: translateY(1px); }
+.primary-btn { background: var(--accent-surface); color: var(--on-accent); }
+.primary-btn:hover:not(:disabled) { filter: brightness(1.12); }
+.soft-btn { min-height: 44px; padding: 0 20px; background: var(--soft); color: var(--on-soft); }
+.soft-btn:hover:not(:disabled) { filter: brightness(0.96); }
+.outline-btn {
+  padding: 0 22px;
+  border-color: var(--outline);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-weight: 500;
+}
+.outline-btn:hover:not(:disabled) { border-color: var(--text-dim); background: var(--bg-elev-2); }
+.primary-btn.big { flex: none; min-width: 156px; min-height: 52px; }
 
 .run-btn {
-  padding: 9px 16px;
-  border: 1px solid var(--border);
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--outline);
   border-radius: var(--radius);
-  background: var(--bg-elev-2);
+  background: var(--bg-elev);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
   transition: border-color 0.15s, background 0.15s;
 }
-.run-btn:hover:not(:disabled) { border-color: var(--accent); }
-.run-btn.small { padding: 5px 12px; font-size: 13.5px; }
+.run-btn:hover:not(:disabled) { border-color: var(--text-dim); background: var(--bg-elev-2); }
+.run-btn.small { min-height: 38px; padding: 0 14px; font-size: 14px; }
 
 .ghost-btn {
-  padding: 7px 14px;
-  border: 1px solid var(--border);
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--outline);
   border-radius: var(--radius);
   background: transparent;
-  color: var(--text-dim);
-  font-size: 13.5px;
+  color: var(--text);
+  font-size: 14px;
   transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
-.ghost-btn:hover:not(:disabled) { color: var(--text); border-color: var(--text-dim); background: var(--bg-elev-2); }
-.ghost-btn.small { padding: 4px 10px; font-size: 12.5px; }
+.ghost-btn:hover:not(:disabled) { border-color: var(--text-dim); background: var(--bg-elev-2); }
+.ghost-btn.small { min-height: 34px; padding: 3px 12px; font-size: 13.5px; }
+.ghost-btn.big { min-height: 52px; padding: 0 22px; }
 
 /* ── レイアウト ─────────────────────────────────────────────────────── */
 
 .layout { display: flex; padding-top: var(--topbar-h); height: 100%; }
 
-/* 上に検索欄を貼り、下の章の一覧だけがスクロールする2段構成。
+/* 章とレッスンの一覧。開くボタンがヘッダの右側にあるので、柱も右に出す
+   （押した場所のすぐ下に出てくる）。
+   上に検索欄を貼り、下の章の一覧だけがスクロールする2段構成。
    スクロールを内側（.side-tree）に持たせているので、検索欄は常に見える位置に残り、
    編見出しの sticky（.side-part-head）も一覧の上端で止まる。 */
 .sidebar {
   position: fixed;
   top: var(--topbar-h);
   bottom: 0;
-  left: 0;
+  right: 0;
+  z-index: 25;
   display: flex;
   flex-direction: column;
   width: var(--sidebar-w);
   background: var(--bg-elev);
-  border-right: 1px solid var(--border);
+  border-left: 1px solid var(--border);
 }
 
 .side-tree {
@@ -386,163 +555,75 @@ body.view-cafe .stat:not(.stat-cafe) { display: none; }
 
 .content {
   flex: 1;
-  margin-left: var(--sidebar-w);
+  min-width: 0;
+  margin-right: var(--sidebar-w);
   overflow-y: auto;
   height: calc(100vh - var(--topbar-h));
   /* 下の余白は「最後のカードが窓の縁にくっつかない」分だけ。多く取ると、
      ページの終わりから先へ何も無いままスクロールできてしまう。 */
-  padding: 28px 32px 32px;
+  padding: 24px 24px 40px;
 }
 
-.lesson-view { max-width: 860px; margin: 0 auto; }
-
 /* ════════════════════════════════════════════════════════════════════
-   目次（レッスン画面の右）
+   目次（解説の右）
    ═══════════════════════════════════════════════════════════════════
 
    サイドバーと同じく position:fixed の柱にしてある。#content の中へ入れると
-   読む列（860px）の外に置き場所が無く、sticky にしても解説の高さに縛られる。
-   出すかどうかは app.js が決める（レッスン画面 + 窓が広いときだけ body.toc-open）。 */
+   読む列の外に置き場所が無く、sticky にしても解説の高さに縛られる。
+   出すかどうかは app.js が決める（解説の段 + 窓が広いときだけ body.toc-open）。 */
 .toc {
   position: fixed;
   top: var(--topbar-h);
-  right: 0;
+  right: var(--sidebar-w);
   bottom: 0;
   width: var(--toc-w);
-  padding: 22px 16px 28px 10px;
+  padding: 40px 16px 28px 0;
   overflow-y: auto;
-  border-left: 1px solid var(--border-soft);
-  background: var(--bg);
   z-index: 20;
 }
-.toc-title {
-  margin: 0 0 8px 8px;
-  color: var(--text-faint);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
+body.sidebar-hidden .toc { right: 0; }
+.toc-title { margin: 0 0 8px 12px; color: var(--text-dim); font-size: 13px; font-weight: 700; }
 .toc-list { display: flex; flex-direction: column; gap: 1px; }
 .toc-link {
   display: block;
   width: 100%;
-  padding: 5px 8px;
+  padding: 6px 8px 6px 12px;
   border: 0;
-  border-left: 2px solid transparent;
-  border-radius: 0 6px 6px 0;
+  border-left: 3px solid transparent;
   background: none;
   color: var(--text-dim);
-  font-family: inherit;
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.5;
   text-align: left;
-  cursor: pointer;
 }
-.toc-link:hover { background: var(--bg-elev-2); color: var(--text); }
+.toc-link:hover { color: var(--text); }
 /* いま読んでいる段（app.js が付け替える）。色だけでなく左の線でも示す */
-.toc-link[aria-current="true"] {
-  border-left-color: var(--accent);
-  background: var(--bg-elev);
-  color: var(--text);
-  font-weight: 700;
-}
-.toc-link-sub { padding-left: 20px; font-size: 11.5px; }
-/* 問題とクイズは、解説の見出しと見分けが付くように少し離して番号を太く出す */
-.toc-link-task { margin-top: 6px; }
-.toc-link-task b { color: var(--text); font-weight: 700; }
-.toc-link-task small { color: var(--text-faint); font-size: 10.5px; }
+.toc-link[aria-current="true"] { border-left-color: var(--accent); color: var(--text); font-weight: 700; }
+.toc-link-sub { padding-left: 26px; }
 
 body.toc-open .content { padding-right: calc(var(--toc-w) + 12px); }
 .loading { padding: 60px; text-align: center; color: var(--text-dim); }
 
-/* メインメニューでもサイドバーの表示は sidebar-hidden トグルに任せる。
-   既定は非表示（＝全幅）だが、☰ボタンでいつでも開ける。 */
-body.view-menu .overall { visibility: hidden; }   /* メニュー側にリングがあるので二重に出さない */
-/* ☰ はどの画面でも出す（隠すのは初回案内の最中だけ。下の view-onboarding を参照）。
-   以前はホームとカフェで隠していたが、そこには
-   - 開ける手立てが無い（章とレッスンの一覧へ行けるのに気づけない）
-   - 閉じる手立ても無い（開いたままホームへ戻ると、そのまま閉じられない）
-   の2つがあった。場所によって出たり消えたりするボタンは、あることを覚えていられない。 */
-
-/* ── サイドバー全体の開閉 ───────────────────────────────────────────
-   集中を妨げないよう、レッスン画面でも既定ではサイドバーを隠す。
-   ☰ボタンで必要なときだけ開く。状態は localStorage に保存。 */
-.menu-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 34px; height: 34px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-dim);
-  font-size: 16px; line-height: 1;
-  transition: color 0.15s, border-color 0.15s, background 0.15s;
-}
-.menu-toggle:hover { color: var(--text); border-color: var(--text-dim); background: var(--bg-elev-2); }
-
 /* ── 設定（明るさ / コードの文字サイズ / 通知 / 実行環境 / 進捗のリセット） ──
-   ヘッダの右端の歯車ひとつにまとめてある。位置の合わせ方は .coin-log と同じ
+   ヘッダの右端のつまみの印ひとつにまとめてある。位置の合わせ方は .coin-log と同じ
    （body直下 + fixed で、JS がボタンの真下へ寄せる）。
 
    縦は「見出しと×は残したまま、中身だけがスクロールする」形にしてある。
    普段変えない実行環境や学習データは折りたたんでおき、1画面に収まる一覧性を保つ。 */
 
-.settings-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 34px; height: 34px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-dim);
-  font-size: 18px; line-height: 1;
-  transition: color 0.15s, border-color 0.15s, background 0.15s;
-}
-.settings-toggle:hover { color: var(--text); border-color: var(--text-dim); background: var(--bg-elev-2); }
-.settings-toggle[aria-expanded="true"] { border-color: var(--accent); color: var(--text); }
-
-/* 新しい版が公開されているときの印（→ web/app.js の paintUpdateBadge、
-   版の取得は src/main/java/jq/web/UpdateCheck.java）。
-   丸の見た目はカフェの新着と同じものを使い回す（同じ「何かあった」の合図を2種類作らない。
-   定義は .top-nav-btn.has-notification::after の1箇所）。ここで直すのは2つだけ ――
-
-   ①位置。34pxの枠に対して .top-nav-btn と同じ数値では⚙の字に乗るので、角の外へ出す。
-     .topbar は overflow を切っていないので、はみ出しても欠けない。
-   ②縁取りの地の色。共有の定義は --bg だが、あれは .top-nav（--bg）の上に置く前提である。
-     歯車が乗っているのは .topbar で、こちらは --bg-elev なので、そのままだと
-     丸のまわりに濃い輪が1本見える。 */
-.settings-toggle { position: relative; }
-.settings-toggle.has-notification { color: var(--text); border-color: var(--accent); }
-.settings-toggle.has-notification::after {
-  top: -3px;
-  right: -3px;
-  border-color: var(--bg-elev);
-}
-
-/* ★やコインを隠している学習ホームでは、右端に寄せる相手がいなくなる。
-   （.stats の margin-left:auto が消えるため）ここで自分を右端まで押し出す。 */
-body.view-menu:not(.view-cafe) .settings-toggle { margin-left: auto; }
-
 .settings-pop {
   position: fixed;
   display: flex;
   flex-direction: column;
-  width: min(330px, calc(100vw - 20px));
+  width: min(360px, calc(100vw - 20px));
   max-height: calc(100vh - var(--topbar-h) - 28px);
-  padding: 12px 13px 12px;
-  border: 1px solid var(--border);
+  padding: 18px 20px;
   border-radius: 12px;
   background: var(--bg-elev);
   color: var(--text);
   font-size: 13px;
   line-height: 1.45;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 14px 36px rgba(30, 16, 8, 0.28);
   z-index: 130;          /* 通知(120)より前。真下に重なる位置に出るため */
 }
 .settings-pop[hidden] { display: none; }   /* display:flex に勝たせるため後ろに置く */
@@ -559,11 +640,9 @@ body.view-menu:not(.view-cafe) .settings-toggle { margin-left: auto; }
   display: block;
   margin-bottom: 1px;
   color: var(--accent);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
+  font-size: 12px;
 }
-.settings-title strong { font-size: 14px; font-weight: 750; }
+.settings-title strong { font-size: 17px; font-weight: 700; }
 
 .settings-body {
   flex: 1;
@@ -575,31 +654,28 @@ body.view-menu:not(.view-cafe) .settings-toggle { margin-left: auto; }
 .settings-group:first-child { padding-top: 0; border-top: 0; }
 .settings-group + .settings-group { margin-top: 11px; }
 
-/* 見出しと下の補足は --text-dim。10〜11pxの小さな字なので、--text-faint だと
-   ライトで3.1:1・ダークで3.5:1しか出ず、4.5:1に届かない。 */
 .settings-h {
   margin: 0 0 7px;
   color: var(--text-dim);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-size: 13px;
+  font-weight: 700;
 }
 .settings-h-next { margin-top: 12px; }
 
 /* 値の一覧。ラベルは左・値はその右で、どちらも左そろえにする。
-   ラベルの幅は 74px 固定 ―― ここを max-content や auto にすると、区画ごとに別の
+   ラベルの幅は 88px 固定 ―― ここを max-content や auto にすると、区画ごとに別の
    グリッドなので「バージョン」と「コンパイラ」で列の幅が変わり、値の左端が段ごとに
    ずれる（それが読みにくさの正体だった）。行によって値を右へ寄せたり下へ折ったりも
    しない。同じ一覧の中で寄せ方が混ざると、目で追う線が2本になる。 */
 .settings-rows { display: flex; flex-direction: column; gap: 5px; }
 .settings-row {
   display: grid;
-  grid-template-columns: 74px 1fr;
+  grid-template-columns: 88px 1fr;
   align-items: baseline;
   gap: 10px;
-  font-size: 12px;
+  font-size: 13px;
 }
-.settings-row > span { color: var(--text-dim); font-size: 11.5px; }
+.settings-row > span { color: var(--text-dim); }
 .settings-row > b {
   min-width: 0;
   color: var(--text);
@@ -609,7 +685,7 @@ body.view-menu:not(.view-cafe) .settings-toggle { margin-left: auto; }
 /* 道（パス）だけは等幅。折り返しても区切りの位置が読めるようにする。 */
 .settings-row.mono > b {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.5;
 }
@@ -617,7 +693,7 @@ body.view-menu:not(.view-cafe) .settings-toggle { margin-left: auto; }
 .settings-note {
   margin: 8px 0 0;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -638,7 +714,7 @@ body.view-menu:not(.view-cafe) .settings-toggle { margin-left: auto; }
   border-radius: 4px;
   background: var(--bg);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 .settings-note-update a { color: var(--accent); }
 
@@ -677,7 +753,6 @@ body.view-menu:not(.view-cafe) .settings-toggle { margin-left: auto; }
   transition: color 0.12s, background 0.12s;
 }
 .theme-opt:hover { background: var(--bg-elev-2); color: var(--text); }
-.theme-opt-icon { flex: none; width: 16px; text-align: center; }
 .theme-opt-label { flex: 1; min-width: 0; }
 /* 選択中の印。場所を常に取っておき、選び直しても行の幅が動かないようにする。 */
 .theme-opt-check { flex: none; width: 12px; text-align: center; opacity: 0; }
@@ -788,7 +863,7 @@ body.view-menu:not(.view-cafe) .settings-toggle { margin-left: auto; }
 .settings-fold > summary::after {
   content: '▸';
   color: var(--text-faint);
-  font-size: 11px;
+  font-size: 12px;
   transition: transform 0.14s ease;
 }
 .settings-fold[open] > summary::after { transform: rotate(90deg); }
@@ -808,16 +883,15 @@ body.view-menu:not(.view-cafe) .settings-toggle { margin-left: auto; }
   position: fixed;
   display: flex;
   flex-direction: column;
-  width: min(330px, calc(100vw - 20px));
+  width: min(360px, calc(100vw - 20px));
   max-height: calc(100vh - var(--topbar-h) - 28px);
-  padding: 12px 13px 10px;
-  border: 1px solid var(--border);
+  padding: 18px 20px 14px;
   border-radius: 12px;
   background: var(--bg-elev);
   color: var(--text);
   font-size: 13px;
   line-height: 1.45;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 14px 36px rgba(30, 16, 8, 0.28);
   z-index: 130;          /* 通知(120)より前。真下に重なる位置に出るため */
 }
 .coin-log[hidden] { display: none; }   /* display:flex に勝たせるため後ろに置く */
@@ -834,11 +908,9 @@ body.view-menu:not(.view-cafe) .settings-toggle { margin-left: auto; }
   display: block;
   margin-bottom: 1px;
   color: var(--accent);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
+  font-size: 12px;
 }
-.coin-log-title strong { font-size: 14px; font-weight: 750; }
+.coin-log-title strong { font-size: 17px; font-weight: 700; }
 
 .coin-log-sum { display: flex; gap: 8px; flex: none; margin: 9px 0 4px; }
 .coin-log-sum-cell {
@@ -849,7 +921,7 @@ body.view-menu:not(.view-cafe) .settings-toggle { margin-left: auto; }
   border-radius: 9px;
   background: var(--bg-elev-2);
 }
-.coin-log-sum-cell small { display: block; color: var(--text-faint); font-size: 9.5px; }
+.coin-log-sum-cell small { display: block; color: var(--text-faint); font-size: 12px; }
 .coin-log-sum-cell b { color: var(--text); font-size: 13px; }
 .coin-log-sum-cell.today b { color: var(--accent); }
 
@@ -869,15 +941,15 @@ body.view-menu:not(.view-cafe) .settings-toggle { margin-left: auto; }
   justify-content: space-between;
   gap: 8px;
 }
-.coin-log-when { color: var(--text-faint); font-size: 10.5px; white-space: nowrap; }
+.coin-log-when { color: var(--text-faint); font-size: 12px; white-space: nowrap; }
 .coin-log-cash { color: var(--accent); font-size: 14px; font-weight: 800; white-space: nowrap; }
 .coin-log-reason { font-size: 12px; font-weight: 700; }
-.coin-log-label { margin: 1px 0 0; color: var(--text-dim); font-size: 11.5px; overflow-wrap: anywhere; }
+.coin-log-label { margin: 1px 0 0; color: var(--text-dim); font-size: 12px; overflow-wrap: anywhere; }
 .coin-log-marks { display: flex; flex-wrap: wrap; gap: 2px 9px; margin-top: 3px; }
-.coin-log-mark { color: var(--text-dim); font-size: 10.5px; white-space: nowrap; }
+.coin-log-mark { color: var(--text-dim); font-size: 12px; white-space: nowrap; }
 .coin-log-mark.chapter { color: var(--accent); }
 .coin-log-events { margin-top: 2px; }
-.coin-log-events span { display: block; color: var(--accent); font-size: 10.5px; }
+.coin-log-events span { display: block; color: var(--accent); font-size: 12px; }
 .coin-log-empty { margin: 6px 0 2px; color: var(--text-dim); font-size: 12px; }
 .coin-log-note {
   flex: none;
@@ -885,12 +957,12 @@ body.view-menu:not(.view-cafe) .settings-toggle { margin-left: auto; }
   padding-top: 8px;
   border-top: 1px solid var(--border-soft);
   color: var(--text-faint);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
 body.sidebar-hidden .sidebar { display: none; }
-body.sidebar-hidden .content { margin-left: 0; }
+body.sidebar-hidden .content { margin-right: 0; }
 
 /* ── サイドバー: レッスンの検索 ─────────────────────────────────────
    75章355レッスンあるので、章をたたんだ一覧だけでは目的の場所へ辿れない。
@@ -953,7 +1025,7 @@ body.sidebar-hidden .content { margin-left: 0; }
 
 .side-search-count {
   margin: 6px 2px 0;
-  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: var(--text-faint);
 }
@@ -977,7 +1049,7 @@ body.sidebar-hidden .content { margin-left: 0; }
 .side-hit-cleared .lesson-mark { color: var(--accent); }
 
 /* いま開いているレッスン。検索結果に残っていても現在地だと分かるようにする */
-.side-hit-current { box-shadow: inset 2px 0 var(--accent); }
+.side-hit-current { box-shadow: inset 3px 0 var(--accent); }
 
 /* ↑↓ で選んでいる行。Enter で開くので、hover より強く示す */
 .side-hit.active {
@@ -1011,14 +1083,14 @@ body.sidebar-hidden .content { margin-left: 0; }
   color: var(--text-faint);
   line-height: 1.45;
 }
-.side-hit-where { display: block; margin-top: 2px; font-size: 10.5px; }
+.side-hit-where { display: block; margin-top: 2px; font-size: 12px; }
 .side-hit-snippet {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
   margin-top: 2px;
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 /* 素の <mark> の黄色は明暗どちらのテーマでも浮くので、変数で塗り直す
@@ -1033,10 +1105,10 @@ body.sidebar-hidden .content { margin-left: 0; }
 
 .side-hits-empty { padding: 16px 8px 10px; font-size: 12px; color: var(--text-dim); }
 .side-hits-empty p { margin: 0 0 8px; }
-.side-hits-hint { font-size: 11px; color: var(--text-faint); line-height: 1.6; }
+.side-hits-hint { font-size: 12px; color: var(--text-faint); line-height: 1.6; }
 .side-hits-more {
   margin: 10px 8px 0;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--text-faint);
   line-height: 1.6;
 }
@@ -1078,9 +1150,11 @@ body.sidebar-hidden .content { margin-left: 0; }
 /* 先頭の編も他と同じ余白（23px）にする。容器（.side-tree）が上の余白を持たない
    ぶんをここで受けるので、いちばん上に来たときの見え方は貼り付いたときと同じになる。 */
 .side-part-head.current { color: var(--text); border-bottom-color: var(--accent); }
-.side-part-emoji { flex: none; font-size: 15px; }
+/* 絵文字は一覧に出さない（章の名前より先に目に入ってしまう） */
+.side-part-emoji,
+.ch-emoji { display: none; }
 .side-part-title { flex: 1; font-size: 12.5px; font-weight: 800; letter-spacing: 0.04em; }
-.side-part-count { flex: none; font-family: var(--mono); font-size: 10.5px; color: var(--text-faint); }
+.side-part-count { flex: none; font-size: 12px; color: var(--text-faint); }
 
 .ch { margin-bottom: 6px; padding: 8px 8px 10px; border-radius: var(--radius); }
 
@@ -1107,7 +1181,6 @@ body.sidebar-hidden .content { margin-left: 0; }
   text-align: left;
   cursor: pointer;
 }
-.ch-emoji { font-size: 16px; line-height: 1.5; flex: none; }
 .ch-titles { flex: 1; min-width: 0; }
 .ch-title {
   display: block;
@@ -1117,15 +1190,15 @@ body.sidebar-hidden .content { margin-left: 0; }
 }
 .ch-sub {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-faint);
   line-height: 1.4;
 }
 .ch-status { flex: none; line-height: 1.5; }
 /* 分母は見せない。途中の章だけ「学習中」と示し、終わった章は面の色で示す。 */
 .ch-count {
-  font-family: var(--mono);
-  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
   color: var(--text-faint);
 }
 .ch-caret { flex: none; font-size: 8px; line-height: 2.2; color: var(--text-faint); }
@@ -1168,11 +1241,11 @@ body.sidebar-hidden .content { margin-left: 0; }
 .lesson-cleared .lesson-mark { color: var(--accent); }
 
 .lesson-current {
-  background: var(--accent-surface) !important;
-  color: var(--on-accent) !important;
+  background: var(--pick) !important;
+  color: var(--on-pick) !important;
   font-weight: 700;
 }
-.lesson-current .lesson-mark { color: var(--on-accent); }
+.lesson-current .lesson-mark { color: var(--pick-dim); }
 
 /* ホームやカフェを見ている間、最後にいた単元に付ける目印。
    開いている単元（.lesson-current の塗り）と同じ見せ方にすると
@@ -1187,31 +1260,31 @@ body.sidebar-hidden .content { margin-left: 0; }
    ここで指定しないとホバーしても見た目が変わらない）。 */
 .lesson-focus:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 
-.lesson-mark { flex: none; width: 13px; font-size: 11px; }
-.lesson-id { flex: none; font-family: var(--mono); font-size: 11px; opacity: 0.7; }
+.lesson-mark { flex: none; width: 13px; font-size: 12px; }
+.lesson-id { flex: none; font-size: 12px; opacity: 0.7; }
 .lesson-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 複数問あるレッスンも、総問題数ではなく途中状態だけを示す。 */
 .lesson-frac {
   flex: none;
-  font-family: var(--mono);
-  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
   padding: 1px 5px;
   border-radius: 999px;
   background: var(--bg-elev-2);
   color: var(--text-dim);
 }
-.lesson-current .lesson-frac { background: rgba(0, 0, 0, 0.16); color: var(--on-accent); }
+.lesson-current .lesson-frac { background: var(--pick-track); color: var(--on-pick); }
 
 /* ════════════════════════════════════════════════════════════════════
    初回オンボーディング
    ═══════════════════════════════════════════════════════════════════ */
 
-/* ☰ を隠すのはここだけ。案内の最中はサイドバー自体を出さないので、
+/* 「レッスンを検索」を隠すのはここだけ。案内の最中はサイドバー自体を出さないので、
    押しても何も起きないボタンを置かないためである（他の画面では常に出す）。 */
-body.view-onboarding .menu-toggle,
+body.view-onboarding .bar-search,
 body.view-onboarding .sidebar { display: none; }
-body.view-onboarding .content { margin-left: 0; }
+body.view-onboarding .content { margin-right: 0; }
 
 /* 実際のホームを暗くし、説明中の操作だけを穴のように見せる。 */
 .onboarding-tour {
@@ -1300,29 +1373,12 @@ body.view-onboarding .content { margin-left: 0; }
 .onboarding-tour-actions #onboardingBack[hidden] { display: block; visibility: hidden; }
 
 /* ════════════════════════════════════════════════════════════════════
-   メインメニュー
+   ホーム・復習・カフェに共通の枠
    ═══════════════════════════════════════════════════════════════════ */
 
-.menu { max-width: 940px; margin: 0 auto; }
-.menu-section { margin-bottom: 24px; }
-.menu-h2 {
-  margin: 0;
-  color: var(--text);
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 1.35;
-  letter-spacing: -0.01em;
-}
-.menu-note { margin: 0 0 14px; font-size: 13.5px; color: var(--text-dim); }
-
-.section-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 12px;
-}
-.section-heading .menu-note { margin: 0 0 2px; text-align: right; }
+/* 横幅はここで止める。窓いっぱいに広げると、章の名前と右端の印が離れて行を追えない */
+.menu { max-width: calc(var(--page-w) - 48px); margin: 0 auto; }
+.menu-section { margin-bottom: 32px; }
 
 .screen-heading {
   display: flex;
@@ -1331,138 +1387,217 @@ body.view-onboarding .content { margin-left: 0; }
   gap: 24px;
   margin: 4px 0 20px;
 }
-.screen-heading h1 { margin: 2px 0 3px; font-size: 24px; line-height: 1.35; letter-spacing: -0.015em; }
-.screen-heading p { margin: 0; color: var(--text-dim); font-size: 14px; }
-.screen-eyebrow {
-  display: inline-block;
-  color: var(--text-dim);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
+.screen-heading h1 { margin: 0; font-size: 27px; font-weight: 900; line-height: 1.45; }
+.screen-heading p { margin: 0; color: var(--text-dim); font-size: 15px; }
+.screen-eyebrow { display: inline-block; color: var(--text-dim); font-size: 14px; }
 .screen-back { flex: none; }
 
-/* ── 上部: 進捗と「続ける」 ─────────────────────────────────────────── */
-
+/* 復習ホームとカフェの先頭の1枚 */
 .menu-hero {
   display: flex;
   align-items: center;
   gap: 24px;
   flex-wrap: wrap;
-  padding: 24px 26px;
-  margin-bottom: 18px;
-  border: 1px solid var(--border);
+  padding: 26px 30px;
+  margin-bottom: 24px;
   border-radius: var(--radius-panel);
   background: var(--bg-elev);
 }
+.learning-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 32px; }
+.hero-milestone { min-width: 96px; padding-right: 32px; border-right: 1px solid var(--border-soft); }
+.hero-milestone b { display: block; font-size: 40px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hero-milestone b em { margin-left: 3px; font-size: 15px; font-style: normal; font-weight: 700; }
+.hero-milestone small { display: block; margin-top: 4px; color: var(--text-dim); font-size: 14px; }
+.hero-body { flex: 1; min-width: 260px; }
+.hero-title { margin: 0 0 4px; font-size: 24px; font-weight: 900; line-height: 1.4; }
+.hero-sub { margin: 0 0 12px; color: var(--text-dim); font-size: 14px; }
+.hero-body > .hero-sub:last-child { margin-bottom: 0; }
+.hero-action { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.hero-action + .hero-sub { margin-top: 12px; }
+.hero-next { min-width: 0; }
+.cta-lead { color: var(--text-dim); font-size: 14px; }
+.cta-target { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: 17px; font-weight: 700; }
 
-.learning-hero {
+/* ── 学習ホーム ─────────────────────────────────────────────────────── */
+
+.home-page { display: flex; flex-direction: column; gap: 40px; padding-bottom: 32px; }
+.home-section { display: flex; flex-direction: column; gap: 14px; }
+.home-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; }
+.home-heading p { margin: 0; color: var(--text-dim); font-size: 15px; }
+.home-heading strong { color: var(--text); }
+.home-h2 { margin: 0; font-size: 22px; font-weight: 900; line-height: 1.4; }
+.part-prerequisite { margin: 0; color: var(--text-dim); font-size: 14px; }
+
+/* 次にやること。左に続きの入口、右にいまの店 */
+.next-card {
   display: grid;
-  grid-template-columns: 108px minmax(0, 1fr);
+  grid-template-columns: 1.15fr 1fr;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  background: var(--bg-elev);
 }
-.home-learning-hero {
-  grid-template-columns: 108px minmax(260px, 1fr) minmax(200px, 232px);
-  align-items: center;
-  column-gap: clamp(20px, 3.5vw, 40px);
-  padding: 24px 28px;
-}
-.learning-hero-copy { min-width: 0; }
-.home-learning-hero .hero-sub {
-  max-width: 520px;
-  margin-bottom: 0;
-  line-height: 1.7;
-}
-.home-learning-hero .learning-hero-actions {
-  display: grid;
-  align-self: stretch;
-  align-content: center;
-  gap: 10px;
-  padding-left: 24px;
-  border-left: 1px solid var(--border-soft);
-}
-.home-learning-hero .hero-next {
-  display: grid;
+.next-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   gap: 4px;
   min-width: 0;
+  padding: 30px 36px;
 }
-.home-learning-hero .cta-lead { line-height: 1.4; }
-.home-learning-hero .cta-target {
-  align-items: center;
+.next-where { margin: 0; color: var(--text-dim); }
+.next-title { margin: 0; font-size: 27px; font-weight: 900; line-height: 1.45; text-wrap: balance; }
+.next-actions { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 18px; }
+.next-go { min-height: 52px; padding: 0 24px 0 28px; font-size: 17px; gap: 12px; }
+.next-actions .outline-btn { min-height: 52px; }
+.next-cafe {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 256px;
+  padding: 0;
+  border: 0;
+  background: var(--scene-void);
   color: var(--text);
-  font-weight: 600;
-  line-height: 1.5;
 }
-.home-learning-hero .cta-id { flex: none; }
-.home-learning-hero .hero-buttons {
-  width: 100%;
+.next-cafe img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
+.next-cafe-tag {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 8px 16px;
+  border-radius: 10px 0 0 0;
+  background: var(--bg-elev);
+  font-size: 14px;
+}
+.next-cafe-tag strong { margin-right: 1em; }
+.next-cafe:focus-visible { outline-offset: -4px; }
+
+/* 8編の全体像。スクロールせずに全部が見えることが役目なので、折り返して並べる */
+.part-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.part-tab {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
   min-width: 0;
-}
-.home-learning-hero .hero-buttons .big {
-  width: 100%;
-  min-width: 0;
-  min-height: 48px;
-}
-.home-learning-hero .review-cta { padding: 7px 14px; }
-.hero-milestone {
-  display: grid;
-  width: 108px;
-  height: 108px;
-  place-content: center;
-  border: 1px solid var(--border);
+  min-height: 138px;
+  padding: 14px 14px 16px;
+  border: 0;
   border-radius: 10px;
-  background: var(--bg-elev-2);
-  text-align: center;
+  background: var(--bg-elev);
+  color: var(--text);
+  text-align: left;
+  transition: background 0.15s;
 }
-.hero-milestone span { color: var(--accent); font-size: 16px; line-height: 1; }
-.hero-milestone b {
-  margin-top: 4px;
-  font: 700 28px/1 var(--mono);
+.part-tab:hover { background: color-mix(in srgb, var(--bg-elev) 82%, var(--now-strong)); }
+.part-tab-copy { display: flex; flex-direction: column; gap: 3px; }
+.part-tab-title { font-size: 15px; font-weight: 700; line-height: 1.5; }
+.part-tab-sub { color: var(--text-dim); font-size: 13px; line-height: 1.55; }
+.part-tab-progress {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  color: var(--text-dim);
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-/* 数字に添える単位。font の一括指定で斜体（em の既定）も等幅も打ち消す。 */
-.hero-milestone b em { margin-left: 2px; font: 700 13px var(--sans); letter-spacing: 0; }
-.hero-milestone small { margin-top: 5px; color: var(--text-dim); font-size: 12px; }
-.hero-ring { position: relative; flex: none; width: 108px; height: 108px; }
-.hero-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.ring-track, .ring-fill { fill: none; stroke-width: 8; stroke-linecap: round; }
-.ring-track { stroke: var(--bg-elev-2); }
-.ring-fill {
-  stroke: var(--accent);
-  transition: stroke-dashoffset 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+.part-tab-bar { height: 5px; margin-top: -4px; overflow: hidden; border-radius: 3px; background: var(--track); }
+.part-tab-bar i { display: block; height: 100%; border-radius: 3px; background: var(--bar-mark); }
+.part-tab.active { background: var(--pick); color: var(--on-pick); }
+.part-tab.active .part-tab-sub,
+.part-tab.active .part-tab-progress { color: var(--pick-dim); }
+.part-tab.active .part-tab-bar { background: var(--pick-track); }
+
+/* 選んだ編。左で章を選び、右にその章のレッスンが並ぶ。
+   枠の中でスクロールさせない ―― 章の列とレッスンの列が別々に動くと、いま何章を
+   見ているのか分からなくなる。長いほうに合わせてページごと伸ばす。 */
+.chapter-browser {
+  display: grid;
+  grid-template-columns: minmax(250px, 1fr) minmax(0, 2.3fr);
+  overflow: clip;      /* hidden だと右の列の sticky が効かなくなる */
+  border-radius: var(--radius-panel);
+  background: var(--bg-elev);
 }
-.ring-label {
-  position: absolute;
-  inset: 0;
-  display: flex;
+.chapter-list { display: flex; flex-direction: column; min-width: 0; padding: 16px 12px; background: var(--bg-code); }
+.chapter-list-item {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: left;
 }
-/* 数字と % は内側でまとめてから中央に置く。
-   直接 flex に並べると、% が align-self でリングの下端まで落ちてしまう */
-.ring-num { display: flex; align-items: baseline; gap: 2px; font-variant-numeric: tabular-nums; }
-.ring-num b { font-size: 28px; line-height: 1; letter-spacing: -0.02em; }
-.ring-num i { font-style: normal; font-size: 13px; color: var(--text-dim); }
-
-.hero-body { flex: 1; min-width: 260px; }
-.hero-title { margin: 0 0 4px; font-size: 24px; line-height: 1.3; letter-spacing: -0.015em; }
-.hero-sub { margin: 0 0 12px; font-size: 14px; color: var(--text-dim); }
-/* 復習ホームの「このあと確認クイズ N問」の1行。以前は上に細い区切り線を引いていたが、
-   説明を削って hero-sub が1〜2行になり、この行が先頭に来ると線が見出しの直下に
-   浮いて残るので外した。間隔は hero-sub の margin に任せる（2026-08-24）。 */
-
-.hero-action { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
-.hero-next { min-width: 0; }
-.cta-lead { font-size: 12.5px; color: var(--text-dim); }
-.primary-btn.big { flex: none; min-width: 156px; padding: 11px 22px; font-size: 15.5px; border-radius: 9px; }
-.cta-target { font-size: 14px; color: var(--text-dim); display: flex; align-items: center; gap: 7px; }
-.cta-id {
-  font-family: var(--mono);
-  font-size: 12px;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: var(--bg-elev-2);
-  border: 1px solid var(--border-soft);
+.chapter-list-item:hover { background: color-mix(in srgb, var(--bg-code) 82%, var(--now-strong)); }
+.chapter-list-item:focus-visible { outline-offset: -2px; }
+.chapter-list-item.active { background: var(--pick); color: var(--on-pick); font-weight: 700; }
+.chapter-list-no { color: var(--text-dim); font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.chapter-list-item .check-icon { color: var(--text-dim); }
+.chapter-list-item.active .chapter-list-no,
+.chapter-list-item.active .check-icon { color: var(--pick-dim); }
+.chapter-list-count {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--now-strong);
+  color: var(--on-now);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+
+.chapter-detail { min-width: 0; padding: 28px 24px 24px; }
+.chapter-sheet { position: sticky; top: 24px; }
+.chapter-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  min-height: 72px;
+  padding: 0 12px 16px;
+}
+.chapter-detail-title { flex: 1 1 260px; min-width: 0; }
+.chapter-detail-title h3 { margin: 0; font-size: 22px; font-weight: 900; line-height: 1.4; }
+.chapter-detail-title p { margin: 0; color: var(--text-dim); }
+.chapter-lesson-list { margin: 0; padding: 0; list-style: none; }
+.chapter-lesson-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 60px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  line-height: 1.5;
+  text-align: left;
+}
+.chapter-lesson-row:hover { background: var(--bg-elev-2); }
+.chapter-lesson-row:focus-visible { outline-offset: -2px; }
+.chapter-lesson-row.current { background: var(--now); font-weight: 700; }
+.chapter-lesson-id { color: var(--text-dim); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.chapter-lesson-mark { display: flex; align-items: center; justify-content: center; height: 60px; }
+.lesson-slot { color: var(--text-dim); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lesson-slot.going { color: var(--text); font-weight: 700; }
+.chapter-empty { padding: 60px 0; color: var(--text-dim); text-align: center; }
+
+/* 判。絵は赤いインクだけの透過画像なので、暗い面では紙の色を敷いて沈まないようにする */
+.stamp { display: block; width: 60px; height: 60px; transform: rotate(var(--turn, 0deg)); }
+.chapter-stamp { display: block; flex: none; width: 142px; height: auto; margin: -4px 4px -4px 0; transform: rotate(-6deg); }
+:root:not([data-theme="light"]) .chapter-lesson-mark .stamp { border-radius: 50%; background: var(--paper); }
+:root:not([data-theme="light"]) .chapter-stamp { border-radius: 8px; background: var(--paper); }
 
 /* ── Java Café ─────────────────────────────────────────────────────── */
 
@@ -2414,529 +2549,191 @@ body.view-onboarding .content { margin-left: 0; }
   .cafe-passive-gain { animation: none; }
 }
 
-/* ── 学習の記録 ─────────────────────────────────────────────────── */
+/* 絵文字の印は札に出さない（言葉だけで足りる） */
+.cafe-workspace-icon { display: none; }
 
-.stat-grid {
-  display: grid;
-  /* ラベル（`.stat-label`）は1行・ellipsis なので、枠が狭いと文字が見切れる。
-     9文字ぶん＋アイコンと余白を確保し、狭い画面では @media で折り返しグリッドにする。 */
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0;
-  padding: 0;
+kbd {
+  padding: 2px 6px;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-elev);
-}
-.stat-tile {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 14px;
-  border-left: 1px solid var(--border-soft);
-}
-.stat-tile:first-child { border-left: 0; }
-.stat-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  font-size: 16px;
-  color: var(--accent);
-  line-height: 1;
-}
-.stat-icon .ui-icon { width: 17px; height: 17px; }
-.stat-copy { display: flex; min-width: 0; flex-direction: column; }
-.stat-value {
-  color: var(--text);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
-.stat-unit { margin-left: 3px; color: var(--text-dim); font-size: 12px; font-weight: 400; }
-.stat-label { order: -1; overflow: hidden; color: var(--text-dim); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-
-/* ── 章のカード ─────────────────────────────────────────────────── */
-
-.part-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.part-tab {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 0;
-  padding: 11px 13px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-elev);
-  color: var(--text);
-  text-align: left;
-  transition: border-color 0.15s, background 0.15s;
-}
-.part-tab:hover { border-color: var(--text-faint); background: var(--bg-elev-2); }
-.part-tab.active {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, var(--bg-elev));
-  box-shadow: inset 3px 0 var(--accent);
-}
-.part-tab-emoji { flex: none; font-size: 18px; line-height: 1.35; }
-.part-tab-body { flex: 1; min-width: 0; }
-.part-tab-title { display: block; font-size: 14.5px; font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; }
-.part-tab-sub {
-  display: block;
-  margin-top: 3px;
-  color: var(--text-dim);
-  font-size: 12px;
-  line-height: 1.45;
-  text-wrap: pretty;
-}
-.part-tab-progress {
-  flex: none;
+  border-radius: 5px;
+  background: var(--bg-elev-2);
   font-family: var(--mono);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-dim);
+  font-size: 12.5px;
 }
-.part-tab-progress b { color: var(--accent); font-size: 13px; }
 
-.chapter-browser {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  /* 画面の高さに連動させて二重スクロールの窮屈さを和らげる。 */
-  height: clamp(480px, calc(100vh - 220px), 680px);
-  min-height: 460px;
-  overflow: hidden;
-  border: 1px solid var(--border);
+/* ════════════════════════════════════════════════════════════════════
+   レッスン
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* 解説・問題・クイズは段ごとに1つずつ出す（→ app.js の showLessonStep）。
+   display を持つ要素も hidden で消えるように、ここでまとめて受ける。 */
+.lesson-view [hidden],
+.lesson-view[hidden] { display: none !important; }
+
+/* 解説とクイズは1枚の紙。読む列は、解説の図（幅700〜760）が収まる幅にしてある */
+.step-read,
+.lesson-view > .quiz:not(:empty),
+.lesson-view > .lesson-next {
+  max-width: 860px;
+  margin-right: auto;
+  margin-left: auto;
+}
+.step-read,
+.lesson-view > .quiz:not(:empty) {
+  padding: 40px clamp(20px, 5vw, 48px);
   border-radius: var(--radius-panel);
   background: var(--bg-elev);
 }
-.chapter-list {
-  min-height: 0;
-  max-height: none;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-  padding: 7px;
-  border-right: 1px solid var(--border-soft);
-  background: var(--bg);
-}
-.chapter-list-item {
-  position: relative;
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
-  grid-template-rows: auto;
-  align-items: center;
-  gap: 0 9px;
-  width: 100%;
-  margin-bottom: 3px;
-  padding: 10px 10px 9px;
-  overflow: hidden;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--text-dim);
-  font-family: var(--sans);
-  text-align: left;
-  transition: background 0.12s, border-color 0.12s, color 0.12s;
-}
-.chapter-list-item:hover { background: var(--bg-elev); color: var(--text); }
-.chapter-list-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.chapter-list-item.active {
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--border-soft));
-  background: var(--bg-elev-2);
-  color: var(--text);
-  box-shadow: inset 3px 0 var(--accent);
-}
-.chapter-list-item.cleared .chapter-list-count { color: var(--ok); }
-.chapter-list-emoji { grid-row: 1; font-size: 18px; text-align: center; }
-.chapter-list-copy { min-width: 0; }
-.chapter-list-kicker { display: block; overflow: hidden; color: var(--text-faint); font-size: 8.5px; text-overflow: ellipsis; white-space: nowrap; }
-.chapter-list-item.recommended .chapter-list-kicker { color: var(--accent); }
-.chapter-list-copy strong { display: block; overflow: hidden; font-size: 12px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
-.chapter-list-count { color: var(--text-faint); font: 700 10px var(--mono); }
-.chapter-list-bar {
-  grid-column: 1 / -1;
-  height: 3px;
-  margin-top: 8px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--bg-elev-2);
-}
-.chapter-list-item.active .chapter-list-bar { background: var(--bg); }
-.chapter-list-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
-.chapter-list-item.cleared .chapter-list-bar i { background: var(--ok); }
+.step-read .card,
+.lesson-view > .quiz > .card { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.step-read .samples > .card,
+.step-read .preflight > .card,
+.step-read .concept-note > .card { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--border-soft); }
+.step-next { display: flex; justify-content: flex-end; }
+.step-next:not(:empty) { margin-top: 32px; }
+.step-next .primary-btn { min-height: 52px; padding: 0 32px; font-size: 17px; }
 
-.chapter-detail {
-  display: flex;
-  min-width: 0;
-  min-height: 0;
-  flex-direction: column;
-  overflow: hidden;
-  padding: 26px 28px;
-}
-.chapter-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 17px; }
-.chapter-detail-title { display: flex; min-width: 0; align-items: flex-start; gap: 13px; }
-.chapter-detail-emoji { flex: none; font-size: 29px; line-height: 1.25; }
-.chapter-detail-title h3 { margin: 1px 0 2px; font-size: 21px; line-height: 1.35; }
-.chapter-detail-title p { margin: 0; color: var(--text-dim); font-size: 11.5px; }
-.chapter-detail-progress { flex: none; text-align: right; }
-.chapter-detail-progress strong { display: block; color: var(--accent); font: 800 21px var(--mono); }
-.chapter-detail-progress span { display: block; color: var(--text-faint); font-size: 9.5px; }
-.part-prerequisite {
-  display: flex;
-  gap: 9px;
-  align-items: baseline;
-  margin: -4px 0 16px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-soft);
-  border-radius: 10px;
-  background: var(--bg-elev-2);
-  color: var(--text-dim);
-  font-size: 11.5px;
-  line-height: 1.55;
-}
-.part-prerequisite strong { flex: none; color: var(--text); }
-/* 概念・コード・実践の3層。★1つでは区別できない到達の種類を分けて示す。 */
-.chapter-layers {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: -4px 0 16px;
-}
-.chapter-layer {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 9px 11px;
-  border: 1px solid var(--border-soft);
-  border-radius: 10px;
-  background: var(--bg-elev-2);
-}
-.chapter-layer .layer-name { color: var(--text-dim); font-size: 10.5px; letter-spacing: .04em; }
-.chapter-layer .layer-count { color: var(--text); font: 800 16px var(--mono); }
-.chapter-layer .layer-note { color: var(--text-faint); font-size: 9.5px; line-height: 1.4; }
-.chapter-layer.layer-done { border-color: var(--accent); }
-.chapter-layer.layer-done .layer-name,
-.chapter-layer.layer-done .layer-count { color: var(--accent); }
-/* 一度達成したが、章へ問題が増えて残件がある状態。達成の記録は消さない。 */
-.chapter-layer.layer-earned { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-.chapter-layer.layer-earned .layer-name { color: color-mix(in srgb, var(--accent) 70%, var(--text-dim)); }
-.chapter-layer.layer-none .layer-count { color: var(--text-faint); font-size: 14px; }
+.lesson-head { margin-bottom: 20px; }
+.lesson-h1 { margin: 0; font-size: 27px; font-weight: 900; line-height: 1.45; }
+.lesson-h1-id { margin-right: 0.6em; color: var(--text-dim); font-size: 18px; font-weight: 500; }
+.lesson-h1 .badge { margin-left: 12px; vertical-align: 5px; }
 
-/*
- * 章の到達目標（objectives）の一覧も画面から外した。
- * 3層の下へ「この章でできるようになること」を並べていたが、章を選ぶ画面で読む情報ではなく、
- * 未着手の章では `0/4問` が並ぶだけだった（rubricの5軸表を外したのと同じ理由）。
- * データは問題を書く側の基準として残してある（web/app.js の該当コメントを参照）。
- */
-
-/*
- * 実務rubric（§8.4）の5軸表と、レッスン行の軸タグは画面から外した。
- * 採点の内訳（☆☆・対象なし・合計0/8・達成条件の式）は、章を選ぶ画面で読む情報ではない。
- * 手を付ける前は全部☆☆で並ぶだけになり、次に何をするかは何も分からなかった。
- * レッスン行のタグ（.lesson-rubric）も、その表が凡例として無いと読めないので一緒に外した。
- * 算出はサーバー側（Curriculum.rubricScore）に残してあるので、必要になれば出し直せる。
- */
-.chapter-detail-bar { height: 5px; margin: 17px 0 18px; overflow: hidden; border-radius: 999px; background: var(--bg-elev-2); }
-.chapter-detail-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
-.chapter-start-btn { align-self: flex-start; margin-bottom: 16px; }
-.chapter-lesson-list {
-  flex: 1 1 auto;
-  min-height: 0;
-  margin: 0;
-  overflow-y: auto;
-  padding: 0;
-  border-top: 1px solid var(--border-soft);
-  list-style: none;
-  scrollbar-gutter: stable;
-}
-.chapter-lesson-list li { margin: 0; padding: 0; }
-.chapter-lesson-row {
-  display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 11px;
-  width: 100%;
-  padding: 12px 8px;
-  border: 0;
-  border-bottom: 1px solid var(--border-soft);
-  background: transparent;
-  color: var(--text);
-  font-family: var(--sans);
-  text-align: left;
-  transition: background 0.12s;
-}
-.chapter-lesson-row:hover { background: var(--bg-elev-2); }
-.chapter-lesson-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.chapter-lesson-status {
-  display: grid;
-  min-height: 30px;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--bg-elev-2);
-  color: var(--text-dim);
-  font: 700 9.5px var(--mono);
-}
-.chapter-lesson-row.cleared .chapter-lesson-status { background: var(--ok-bg); color: var(--ok); font-size: 13px; }
-.chapter-lesson-copy { min-width: 0; }
-.chapter-lesson-copy strong,
-.chapter-lesson-copy small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chapter-lesson-copy strong { font-size: 13px; }
-.chapter-lesson-copy small { margin-top: 1px; color: var(--text-faint); font-size: 9.5px; }
-.chapter-lesson-arrow { color: var(--text-faint); transition: color 0.12s, transform 0.12s; }
-.chapter-lesson-row:hover .chapter-lesson-arrow { color: var(--accent); transform: translateX(2px); }
-.chapter-empty { display: grid; flex: 1; min-height: 0; place-items: center; color: var(--text-faint); }
-
-/* OS既定の明るいスクロールトラックが暗い画面で白い帯にならないよう、
-   章一覧と節一覧だけカードの配色に合わせる。 */
-.chapter-list,
-.chapter-lesson-list {
-  scrollbar-color: color-mix(in srgb, var(--text-faint) 58%, transparent) transparent;
-  scrollbar-width: thin;
-}
-.chapter-list::-webkit-scrollbar,
-.chapter-lesson-list::-webkit-scrollbar { width: 10px; height: 10px; }
-.chapter-list::-webkit-scrollbar-track,
-.chapter-lesson-list::-webkit-scrollbar-track { background: transparent; }
-.chapter-list::-webkit-scrollbar-thumb,
-.chapter-lesson-list::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text-faint) 58%, transparent);
-  background-clip: content-box;
-}
-
-kbd {
-  font-family: var(--mono);
-  font-size: 11px;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: var(--bg-elev-2);
-  border: 1px solid var(--border);
-}
-
-/* ── 本文の見出し ───────────────────────────────────────────────────── */
-
-.lesson-head { margin-bottom: 22px; }
-.crumb {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
-  color: var(--text-dim);
-  margin-bottom: 6px;
-}
-.crumb-home {
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-dim);
-  font-size: 12px;
-  transition: color 0.15s, border-color 0.15s;
-}
-.crumb-home:hover { color: var(--text); border-color: var(--text-dim); }
+.crumb { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; color: var(--text-dim); font-size: 14px; }
+.crumb-home { padding: 0; border: 0; background: transparent; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .crumb-sep { color: var(--text-faint); }
-.crumb-part { color: var(--text-dim); font-weight: 600; }
-.lesson-h1 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin: 0;
-  font-size: 25px;
-  line-height: 1.4;
-}
-.lesson-h1-id {
-  font-family: var(--mono);
-  font-size: 15px;
-  padding: 3px 9px;
-  border-radius: 6px;
-  background: var(--bg-elev-2);
-  color: var(--text-dim);
-  font-weight: 600;
-}
 
-.badge {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 9px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-.badge-clear { background: var(--accent-surface); color: var(--on-accent); }
+.badge { padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.badge-clear { background: var(--ok-bg); color: var(--ok); }
 .badge-hidden { background: var(--bg-elev-2); color: var(--text-dim); }
+
+/* 復習で1問ずつ解く画面。題名は上の見出しにあるので、問題の見出しでは繰り返さない */
+.review-view > .lesson-head { max-width: 1440px; margin: 0 auto 12px; padding: 0 4px; }
+.review-view .lesson-h1 { font-size: 22px; }
+.review-view .lesson-h1-id { font-size: 16px; }
+.review-view .task-lesson { display: none; }
+.review-view > .lesson-next { max-width: 1440px; }
+.review-quiz-view > * { max-width: 860px !important; margin-right: auto; margin-left: auto; }
 
 /* ── カード ─────────────────────────────────────────────────────────── */
 
 .card {
   background: var(--bg-elev);
-  border: 1px solid var(--border);
   border-radius: var(--radius-panel);
-  padding: 22px 26px;
+  padding: 24px 28px;
   margin-bottom: 18px;
 }
-.card-h {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0 0 14px;
-  font-size: 16px;
-  letter-spacing: -0.005em;
-}
-.card-h-icon { font-size: 15px; }
-.card-explain { padding-top: 6px; }
+.card-h { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; font-size: 18px; font-weight: 700; line-height: 1.5; }
 
-/* ── 練習問題のかたまり ─────────────────────────────────────────────
-   **1問＝1枚のパネル。** 枠と角丸を持つのはこのパネルだけで、中の課題文・コード欄・
-   ヒント・採点結果は「段」として細い線で区切る。
+/* ── 練習問題 ───────────────────────────────────────────────────────
+   左＝読むもの（課題・ヒント・模範解答）、右＝書くもの（コード・結果）の2枚。
+   左は窓の高さに貼り付けて中でスクロールさせるので、長いコードを書いていても
+   課題が見えたままになる。狭い窓では1列に戻す。 */
 
-   以前は問題ごとに4枚のカード（帯・課題文・コツ・コード欄）が同じ角丸・同じ間隔で
-   縦に並んでいた。**問題の中の区切りと、問題どうしの区切りが同じ強さ**だったので、
-   どこからどこまでが1問なのか読めなかった。中は線・外は余白、で強さを逆にしてある。 */
-
-.task-block {
-  margin-bottom: 28px;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  border-radius: var(--radius-panel);
-  background: var(--bg-elev);
-}
-
-/* 帯はパネルの上辺に接ける。**貼り付けない**（`position: sticky` を試したが、
-   スクロール中ずっと画面の上に居座るのが見た目に良くないという判断）。
-   いま何問目かは、パネルの枠と問題どうしの余白で追える。 */
+.task-block { max-width: 1440px; margin: 0 auto; }
 .task-block-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 11px 22px;
-  border-bottom: 1px solid var(--border);
-  border-radius: 9px 11px 0 0;
-  background: var(--bg-elev-2);
-  color: var(--text);
+  gap: 12px;
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 0 4px;
 }
-
-/* 段の余白は横をそろえる（帯・課題文・コード欄の左端が1本の線に見えるように） */
-.task-block-body > * { padding: 18px 22px; }
-/* まだ出ていない段（ヒント・採点結果・模範解答）は場所も区切り線も持たせない */
-.task-block-body > *:empty { display: none; }
-
-/* 中のカードは段になる。角丸と面の色を捨て、枠は**上だけ**残して段の区切り線に使う
-   （.card は元から 1px の枠を持っているので、線を足すのではなく削って作る）。
-   色付きの左端（.card-hint の青）はその段が何かを示すので消さない。 */
-.task-block-body > .card {
-  margin: 0;
-  border-right: 0;
-  border-bottom: 0;
-  border-radius: 0;
-  background: transparent;
-}
-/* 色付きの左端を持たない段（課題文・コード欄）は、枠の左も落として段の余白だけにする */
-.task-block-body > .card-task,
-.task-block-body > .card-code { border-left: 0; }
-/* カード以外の段（ヒント・採点結果・模範解答の入れ物）にも同じ線を引く */
-.task-block-body > *:not(.card) { border-top: 1px solid var(--border-soft); }
-/* 先頭の段（課題文）の上は帯との境目なので、線は帯の下線1本にする */
-.task-block-body > *:first-child { border-top: 0; }
-
-/* ヒント・採点結果・模範解答は枠付きのカードのまま段の中に置く。
-   採点結果の枠は合否（緑/赤）を示しているので、ここは平らにしない。 */
-.task-block .hints > .card,
-.task-block .result > .card,
-.task-block .solution-area .card { margin: 0; }
-.task-block .hints > .card + .card { margin-top: 12px; }
-.task-block .solution-row {
-  margin-bottom: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
-/* クリア済み。緑＝済みはホームの章一覧（.chapter-lesson-row.cleared）と同じ言語。
-   色だけに頼らないよう、帯の先頭に ✓ を出す。 */
-.task-block.is-cleared { border-left-color: var(--ok); }
-.task-block.is-cleared .task-block-head {
-  background: color-mix(in srgb, var(--ok) 12%, var(--bg-elev-2));
-  border-bottom-color: color-mix(in srgb, var(--ok) 32%, var(--border));
-}
-.task-mark { flex: none; color: var(--ok); font-size: 14px; font-weight: 800; line-height: 1; }
-.task-mark:empty { display: none; }
-.task-clear-chip {
-  padding: 2px 9px;
-  border: 1px solid color-mix(in srgb, var(--ok) 38%, transparent);
-  border-radius: 999px;
-  background: var(--ok-bg);
-  color: var(--ok);
-  font-size: 11.5px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.task-no { flex: none; font-size: 13.5px; font-weight: 700; }
-.task-kind {
-  flex: none;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 600;
-  background: var(--bg-elev);
-  border: 1px solid var(--border-soft);
-  color: var(--text-dim);
-}
-/* 本題・ドリル・応用を色で見分けられるようにする（どれも「やらなくていい問題」ではない） */
-.task-kind-practice { border-color: var(--accent-dim); color: var(--accent); }
-.task-kind-drill { border-color: var(--info); color: var(--info); }
-.task-kind-applied { border-color: var(--ok); color: var(--ok); }
-.task-block-optional { border-left: 3px solid var(--info); }
-.task-block-optional .task-kind { border-color: var(--info); color: var(--info); }
-
+.task-no { flex: none; margin: 0; font-size: 20px; font-weight: 900; line-height: 1.4; }
+.task-kind { flex: none; color: var(--text-dim); font-size: 14px; }
+.task-lesson { min-width: 0; overflow: hidden; color: var(--text-dim); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 /* 空きを食べて、右のしおりを端まで押し出すセル。中身は .task-clear-chip（無い場合は空）。 */
-.task-head-status {
-  flex: 1;
-  min-width: 0;
-  font-size: 12px;
-  color: var(--accent);
-  white-space: nowrap;
+.task-head-status { flex: 1; min-width: max-content; }
+.task-clear-chip { padding: 3px 12px; border-radius: 999px; background: var(--bg-elev); color: var(--ok); font-size: 13px; font-weight: 700; white-space: nowrap; }
+
+.task-block-body { display: flex; flex-direction: column; gap: 16px; }
+.task-read,
+.task-work { min-width: 0; border-radius: var(--radius-panel); background: var(--bg-elev); }
+.task-work { display: flex; flex-direction: column; overflow: clip; }
+.task-read > .card,
+.task-work > .card,
+.task-work .result > .card { margin: 0; border-radius: 0; background: transparent; }
+.task-read > .card-task { padding: 28px 30px 0; }
+.task-read > .hints { display: flex; flex-direction: column; gap: 12px; padding: 20px 30px 0; }
+.task-read > .hint-row { padding: 20px 30px 26px; }
+.task-read > .solution-area { padding: 0 30px 28px; }
+.task-read > :empty,
+.task-work > :empty { display: none; }
+.task-body > :last-child { margin-bottom: 0; }
+
+.card-code { display: flex; flex-direction: column; flex: 1 1 auto; padding: 0; }
+.card-code > div[id^="editorHost-"]:empty { display: none; }
+.card-code > .editor,
+.card-code > .project-editor { flex: 1 1 auto; border: 0; border-radius: 0; }
+.task-work .result > .card { padding: 20px 24px 22px; border-top: 1px solid var(--border-soft); }
+
+@media (min-width: 1001px) {
+  .task-block {
+    /* 1問が窓にちょうど収まる高さ（窓 − ヘッダ − 本文の余白 − 問題の見出し） */
+    --task-h: max(460px, calc(100vh - var(--topbar-h) - 16px - 52px - 24px));
+  }
+  body.view-task .content { padding-top: 16px; padding-bottom: 24px; }
+  .task-block:not(.task-focus) .task-block-body {
+    display: grid;
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 1.6fr);
+    align-items: start;
+  }
+  .task-block:not(.task-focus) .task-read {
+    position: sticky;
+    top: 16px;
+    display: flex;
+    flex-direction: column;
+    height: var(--task-h);
+    overflow-y: auto;
+  }
+  .task-block:not(.task-focus) .task-read > * { flex: none; }
+  /* ヒントのボタンは、課題が長くてもいつも左下に見えている */
+  .task-block:not(.task-focus) .hint-row {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    padding-top: 14px;
+    padding-bottom: 18px;
+    background: linear-gradient(transparent, var(--bg-elev) 14px);
+  }
+  .task-block:not(.task-focus) .task-work { min-height: var(--task-h); }
+  /* コードが短くても、書く面は下まで続いて見えるようにする。
+     引いているのは見出し（44px）と下のボタンの段（77px） */
+  .task-block:not(.task-focus) .card-code { --ed-room: calc(var(--task-h) - 121px); }
+  .task-block:not(.task-focus) .card-code.has-try-input { --ed-room: calc(var(--task-h) - 268px); }
+  .task-block:not(.task-focus) .card-code > .editor .editor-input {
+    min-height: max(275px, var(--ed-room));
+    resize: none;
+  }
+}
+
+/* 1列のときは、課題 → コード → 結果 → ヒント → 模範解答 の順に並べる
+   （ヒントがコードと結果の間に挟まると、書いたものと結果を見比べられない）。 */
+@media (max-width: 1000px) {
+  .task-block:not(.task-focus) .task-read,
+  .task-block:not(.task-focus) .task-work { display: contents; }
+  .task-block:not(.task-focus) .task-block-body { gap: 0; }
+  .task-block:not(.task-focus) .task-block-body > * > * { background: var(--bg-elev); }
+  .task-block:not(.task-focus) .card-task { order: 1; padding-bottom: 24px; border-radius: 12px 12px 0 0; }
+  .task-block:not(.task-focus) .card-code { order: 2; }
+  .task-block:not(.task-focus) .result { order: 3; }
+  .task-block:not(.task-focus) .hints { order: 4; }
+  .task-block:not(.task-focus) .hint-row { order: 5; }
+  .task-block:not(.task-focus) .solution-area { order: 6; }
+  .task-block:not(.task-focus) .hints,
+  .task-block:not(.task-focus) .hint-row { border-top: 0; }
+  .task-block:not(.task-focus) .task-block-body { overflow: clip; border-radius: 12px; background: var(--bg-elev); }
 }
 
 /* ── 全画面で解く ───────────────────────────────────────────────────
-   1問のパネルをその場で窓いっぱいに広げる（組み立ては app.js の enterTaskFocus）。
-   左＝読むもの（課題・入出力の例・ヒント・模範解答）、右＝書くもの（コード・結果）。
-   **スクロールは列ごと**なので、コードを書いていても課題は見えたままになる。
+   1問をその場で窓いっぱいに広げる（組み立ては app.js の enterTaskFocus）。
+   ふだんの表示との違いは、ヘッダが無いこと・結果もコードの下で別にスクロールすること・
+   境目をつまみで動かせること。
 
    重なりは目次(20)・ヘッダ(40)より上、お祝い(100)・通知と補完の候補(120)より下。 */
 
-.code-head-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.code-head-actions .task-focus-btn { margin-bottom: 0; }
 .task-focus-btn { display: inline-flex; align-items: center; gap: 7px; flex: none; white-space: nowrap; }
-.task-block-head .task-focus-btn {
-  padding: 5px 8px;
-  border-color: transparent;
-  font-size: 12.5px;
-}
-.task-block-head .task-focus-btn:hover { border-color: var(--border); background: var(--bg-elev); }
-/* 通常表示ではコード欄にも同じボタンがあるため、ヘッダ側はアイコンだけ見せて重複感を抑える（文字は読み上げ用に残す） */
-.task-block:not(.task-focus) .task-block-head .task-focus-btn { position: relative; padding: 6px 8px; }
-.task-block:not(.task-focus) .task-block-head .task-focus-btn span {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.task-focus .task-block-head .task-focus-btn {
-  padding: 4px 11px;
-  border-color: var(--border);
-  font-size: 13px;
-}
+/* ふだんはコード欄の見出しにある1つだけを見せる。見出し側は全画面から戻るときに使う */
+.task-block:not(.task-focus) .task-block-head .task-focus-btn { display: none; }
 
 body.task-focus-open { overflow: hidden; }
 
@@ -2946,11 +2743,12 @@ body.task-focus-open { overflow: hidden; }
   z-index: 60;
   display: flex;
   flex-direction: column;
+  max-width: none;
   margin: 0;
-  border: 0;
-  border-radius: 0;
+  background: var(--bg-elev);
 }
-.task-focus .task-block-head { flex: none; min-width: 0; border-radius: 0; padding: 9px 18px; }
+.task-focus .task-block-head { flex: none; min-width: 0; margin: 0; padding: 6px 18px; background: var(--bg); }
+.task-focus .task-lesson { display: none; }              /* 題名は .task-focus-title が受け持つ */
 .task-focus .code-head-actions .task-focus-btn { display: none; }   /* 戻るボタンは帯の1つだけ */
 .task-focus-title {
   flex: 0 1 auto;
@@ -2962,7 +2760,7 @@ body.task-focus-open { overflow: hidden; }
   white-space: nowrap;
 }
 .task-focus-nav { display: flex; flex: none; gap: 8px; }
-.task-focus-nav .ghost-btn { padding: 4px 11px; font-size: 13px; }
+.task-focus .task-block-head .ghost-btn { min-height: 34px; padding: 3px 12px; font-size: 13.5px; }
 /* 通ったら、次へ進むほうを主ボタンの色にする（それまでは寄り道の強さ） */
 .task-focus.is-cleared .task-focus-next {
   border-color: var(--accent-surface);
@@ -2974,29 +2772,24 @@ body.task-focus-open { overflow: hidden; }
 .task-focus .task-block-body {
   display: grid;
   flex: 1 1 auto;
+  gap: 0;
   min-height: 0;
-  grid-template-columns: var(--focus-read, 40%) 9px minmax(0, 1fr);
+  grid-template-columns: var(--focus-read, 38%) 9px minmax(0, 1fr);
   /* 結果が出るまでは下の2行が空になり、コード欄が列を使い切る */
   grid-template-rows: minmax(0, 1fr) auto fit-content(var(--focus-result, 34%));
 }
-.task-focus .task-focus-read { grid-area: 1 / 1 / -1 / 2; padding: 0; border: 0; overflow-y: auto; }
+.task-focus .task-work { display: contents; }
+.task-focus .task-focus-read { grid-area: 1 / 1 / -1 / 2; border-radius: 0; overflow-y: auto; }
 .task-focus .task-focus-split-read { grid-area: 1 / 2 / -1 / 3; }
 .task-focus .card-code { grid-area: 1 / 3 / 2 / 4; }
 .task-focus .task-focus-split-result { grid-area: 2 / 3 / 3 / 4; }
-.task-focus .result { grid-area: 3 / 3 / 4 / 4; min-height: 0; padding: 14px 18px; border: 0; overflow-y: auto; }
-
-/* 左の列の中の段。通常の表示では .task-block-body の直下にあって付く余白と線を、ここで付け直す */
+.task-focus .result { grid-area: 3 / 3 / 4 / 4; min-width: 0; min-height: 0; overflow-y: auto; }
 .task-focus-read:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.task-focus-read > * { padding: 18px 22px; border-top: 1px solid var(--border-soft); }
-.task-focus-read > *:empty { display: none; }
-.task-focus-read > .card-task { margin: 0; border: 0; border-radius: 0; background: transparent; }
 
 /* つまみ。見える線は細く、掴める幅は9px取る */
 .task-focus .task-focus-split {
-  display: block;          /* 空の段を隠す指定（.task-block-body > *:empty）に当たるため */
-  padding: 0;
-  border: 0;
-  background: var(--bg-elev-2);
+  display: block;          /* 空の段を隠す指定（.task-work > :empty）に当たるため */
+  background: var(--border-soft);
   touch-action: none;
   transition: background 0.15s;
 }
@@ -3009,13 +2802,7 @@ body.task-focus-open { overflow: hidden; }
 
 /* コード欄は列の残りを全部使う。行数から決めた高さ（editor.js が inline で入れる）は
    通常の表示へ戻ったときにそのまま使うので、消さずにここでだけ上書きする。 */
-.task-focus .card-code {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 14px 18px 12px;
-  overflow-y: auto;
-}
+.task-focus .card-code { min-width: 0; min-height: 0; overflow-y: auto; }
 .task-focus .card-code > * { flex: none; }
 .task-focus .card-code > .editor { flex: 1 1 0; min-height: 100px; }
 .task-focus .card-code > .project-editor {
@@ -3035,24 +2822,21 @@ body.task-focus-open { overflow: hidden; }
   max-height: none !important;
   resize: none;
 }
-.task-focus .code-head { margin-bottom: 8px; }
-.task-focus .code-head .card-h { margin-bottom: 0; }
-.task-focus .code-head .ghost-btn { padding: 4px 11px; font-size: 13px; }
-.task-focus .try-input { margin-top: 9px; }
-.task-focus .actions { margin-top: 10px; }
+.task-focus .actions { padding-top: 10px; padding-bottom: 10px; }
 /* 結果が出たあとも、続きを直せるだけの行数を残す。入力欄は2行ぶんへ縮め（つまみで
    広げられる）、キーの案内は譲る。 */
-.task-focus .task-block-body:has(> .result:not(:empty)) .try-stdin { height: 57px; }
-.task-focus .task-block-body:has(> .result:not(:empty)) .shortcut-note { display: none; }
+.task-focus .task-block-body:has(.result:not(:empty)) .try-stdin { height: 57px; }
+.task-focus .task-block-body:has(.result:not(:empty)) .shortcut-note { visibility: hidden; }
 
 /* 復習のフッタ（次の問題へ・もう理解した）を下に敷く */
 .task-focus > .lesson-next {
   flex: none;
+  max-width: none;
   margin: 0;
   padding: 10px 18px;
-  border-width: 1px 0 0;
+  border-top: 1px solid var(--border-soft);
   border-radius: 0;
-  background: var(--bg-elev-2);
+  background: var(--bg);
 }
 
 /* 横に並べると1列が狭くなりすぎる幅では、上に課題・下にコードを置く（境目は app.js と同じ） */
@@ -3072,7 +2856,6 @@ body.task-focus-open { overflow: hidden; }
 
 /* 帯の幅が足りない画面では印だけにする（文字は読み上げ用に残す → .bookmark-label と同じ手） */
 @media (max-width: 560px) {
-  /* 種別とクリア済みの札は譲る（クリアは帯の ✓ と緑で分かる） */
   .task-focus .task-kind,
   .task-focus .task-clear-chip { display: none; }
   .task-block-head .task-focus-btn { position: relative; padding: 7px 9px; }
@@ -3090,7 +2873,7 @@ body.task-focus-open { overflow: hidden; }
 /* ── マークダウン ───────────────────────────────────────────────────── */
 
 .md-h1, .md-h2 { font-size: 19px; margin: 26px 0 12px; line-height: 1.5; }
-.md-h3 { font-size: 15.5px; margin: 24px 0 10px; color: var(--accent); }
+.md-h3 { font-size: 15.5px; margin: 24px 0 10px; }
 .md-h4 { font-size: 14px; margin: 20px 0 8px; color: var(--text-dim); }
 .card-explain > .md-h1:first-child,
 .card-explain > .md-h2:first-child { margin-top: 14px; }
@@ -3103,10 +2886,8 @@ body.task-focus-open { overflow: hidden; }
 .md-quote {
   margin: 16px 0;
   padding: 12px 16px;
-  border-left: 3px solid var(--info);
-  border-radius: 0 8px 8px 0;
-  background: var(--bg-elev-2);
-  color: var(--text-dim);
+  border-radius: 8px;
+  background: var(--bg-code);
   font-size: 14px;
 }
 /* 引用の中身はブロック要素（段落・箇条書き・コード）になりうる。
@@ -3239,25 +3020,16 @@ body.task-focus-open { overflow: hidden; }
   border-radius: 5px;
   background: var(--bg-elev-2);
   color: var(--tok-type);
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 /* ── コードブロック ─────────────────────────────────────────────────── */
 
 .code-block { margin: 0 0 16px; }
-.code-lang {
-  display: inline-block;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-faint);
-  padding: 0 2px 4px;
-}
+.code-lang { display: block; padding: 0 2px 4px; color: var(--text-dim); font-family: var(--mono); font-size: 13px; }
 pre.code {
   margin: 0;
-  padding: 15px 18px;
-  border: 1px solid var(--border-soft);
+  padding: 18px 22px;
   border-radius: var(--radius);
   background: var(--bg-code);
   overflow-x: auto;
@@ -3267,8 +3039,8 @@ pre.code {
   tab-size: 4;
 }
 pre.code code { font-family: inherit; }
-/* 出力例や図。コードと見分けが付くよう、少し落ち着いた文字色にする */
-pre.code-plain { color: var(--text-dim); }
+/* 出力例や図。コードではないので、暗い面には載せない（→ 先頭の「コードの面」） */
+pre.code-plain { color: var(--text); }
 
 .tok-keyword    { color: var(--tok-keyword); }
 .tok-type       { color: var(--tok-type); }
@@ -3286,81 +3058,49 @@ pre.code-plain { color: var(--text-dim); }
 
 /* ── サンプル ───────────────────────────────────────────────────────── */
 
-.card-sample { padding: 16px 18px; background: var(--bg-elev-2); }
-.sample-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 11px;
-}
-.sample-caption { font-size: 13px; font-weight: 600; color: var(--text-dim); }
+.sample-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 11px; }
+.sample-caption { font-weight: 700; }
 .sample-out { margin-top: 12px; }
 
 /* ── 練習問題のケース表 ─────────────────────────────────────────────── */
 
-.cases { margin-top: 16px; }
-.cases-title { font-size: 12px; color: var(--text-faint); margin-bottom: 7px; }
-.case-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.case-table th {
-  text-align: left;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text-faint);
-  padding: 5px 10px;
-  border-bottom: 1px solid var(--border-soft);
-}
-.case-table td.io { padding: 7px 10px; vertical-align: top; border-bottom: 1px solid var(--border-soft); }
-.case-table td.io pre {
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-.case-hidden-note {
-  margin: 12px 0 0;
-  font-size: 12.5px;
-  color: var(--text-dim);
-  line-height: 1.7;
-}
-.case-hidden-note b { color: var(--accent); }
+.cases { margin-top: 20px; }
+.cases-title { margin-bottom: 6px; color: var(--text-dim); font-size: 14px; }
+.case-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.case-table th { padding: 0 12px 6px 0; color: var(--text-dim); font-size: 13px; font-weight: 500; text-align: left; }
+.case-table td.io { padding: 9px 12px 9px 0; border-top: 1px solid var(--border-soft); vertical-align: top; }
+.case-table td.io pre { margin: 0; font-family: var(--mono); font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-all; }
+.case-hidden-note { margin: 12px 0 0; color: var(--text-dim); font-size: 14px; line-height: 1.7; }
+.case-hidden-note b { color: var(--text); }
 
 /* ── エディタ ───────────────────────────────────────────────────────── */
 
+/* コード欄の見出し。エディタのタブの段と同じで、ファイル名と操作だけを置く */
 .code-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 44px;
+  padding: 0 8px 0 24px;
+  background: var(--bg-elev);
 }
-.code-head .card-h { margin-bottom: 14px; }
-
-.artifact-file-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: -2px 0 10px;
+.code-file { min-width: 0; margin: 0; overflow: hidden; color: var(--text); font-size: 14px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.code-file code { font-family: var(--mono); }
+.code-head-actions { display: flex; flex: none; justify-content: flex-end; gap: 2px; }
+.code-head-btn,
+.code-head .task-focus-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: 13.5px;
 }
-.artifact-file-head code {
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-.artifact-format {
-  margin-left: auto;
-  padding: 2px 7px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-}
+.code-head-btn:hover,
+.code-head .task-focus-btn:hover:not(:disabled) { background: var(--bg-elev-2); color: var(--text); }
+
 .artifact-requirements ul { margin: 8px 0 0; padding-left: 22px; }
 .artifact-requirements li + li { margin-top: 5px; }
 
@@ -3369,7 +3109,8 @@ pre.code-plain { color: var(--text-dim); }
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 14px;
-  margin: -2px 0 12px;
+  padding: 10px 24px;
+  background: var(--bg-elev);
   color: var(--text-dim);
   font-size: 13px;
 }
@@ -3379,12 +3120,10 @@ pre.code-plain { color: var(--text-dim); }
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
-  margin: 0 0 10px;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--accent) 7%, var(--bg-elev-2));
-  font-size: .86rem;
+  padding: 10px 24px;
+  background: var(--bg-elev);
+  color: var(--text-dim);
+  font-size: 13px;
 }
 
 .runtime-lab-head > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -3392,13 +3131,12 @@ pre.code-plain { color: var(--text-dim); }
 .runtime-capability {
   padding: 2px 7px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--accent) 14%, var(--bg-elev-2));
-  color: var(--accent);
-  font-size: .74rem;
+  background: var(--bg-elev-2);
+  color: var(--text);
+  font-size: 13px;
   font-weight: 700;
 }
 
-.runtime-verification { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
 .runtime-check-results { margin-top: 12px; }
 .project-head code {
   padding: 3px 7px;
@@ -3417,7 +3155,9 @@ pre.code-plain { color: var(--text-dim); }
   border-radius: 8px;
   background: var(--bg-code);
 }
+/* 高さは隣の編集欄に合わせる（そこで止まり、長い一覧は中でスクロールする） */
 .project-file-list {
+  min-height: 100%;
   max-height: 520px;
   overflow: auto;
   border-right: 1px solid var(--border);
@@ -3511,7 +3251,7 @@ pre.code-plain { color: var(--text-dim); }
   padding: 0 5px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 20%, transparent);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 /* 右の列は、見えている1つのpaneで埋める（gridなので pane 側の指定なしに行を埋める）。
@@ -3524,7 +3264,7 @@ pre.code-plain { color: var(--text-dim); }
   padding: 7px 10px;
   border-bottom: 1px solid var(--border);
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 12px;
 }
 .project-file-bar code { overflow-wrap: anywhere; color: var(--text); }
 .project-file-pane { display: flex; flex-direction: column; min-height: 0; }
@@ -3569,7 +3309,7 @@ pre.code-plain { color: var(--text-dim); }
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 .concept-lead { margin: 12px 0 0; color: var(--text-dim); }
@@ -3588,7 +3328,7 @@ pre.code-plain { color: var(--text-dim); }
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 .preflight-lead { margin: 12px 0; color: var(--text-dim); }
@@ -3616,7 +3356,7 @@ pre.code-plain { color: var(--text-dim); }
 .preflight-check.is-fail { border-color: var(--ng); }
 .preflight-check.is-fail .preflight-mark { background: var(--ng-bg); color: var(--ng); }
 .preflight-check.is-optional .preflight-mark { color: var(--accent); }
-.preflight-requirement { margin-left: 8px; color: var(--text-faint); font-size: 11px; }
+.preflight-requirement { margin-left: 8px; color: var(--text-dim); font-size: 13px; }
 .preflight-check p { margin: 4px 0 0; color: var(--text-dim); font-size: 13px; }
 .preflight-check p > span { display: block; margin-top: 3px; white-space: pre-line; }
 .preflight-help { color: var(--text); }
@@ -3629,6 +3369,7 @@ pre.code-plain { color: var(--text-dim); }
   .project-editor { grid-template-columns: 1fr; }
   /* 一覧は上に回る。横に並べる形にはしない（フォルダの木は縦に読むもの） */
   .project-file-list {
+    min-height: 0;
     max-height: 184px;
     border-right: 0;
     border-bottom: 1px solid var(--border);
@@ -3667,8 +3408,7 @@ pre.code-plain { color: var(--text-dim); }
   line-height: var(--ed-line-height);
   white-space: pre;
   user-select: none;
-  background: var(--bg-elev);
-  border-right: 1px solid var(--border-soft);
+  background: var(--bg-code);
   overflow: hidden;
 }
 
@@ -3713,7 +3453,7 @@ pre.code-plain { color: var(--text-dim); }
 
    上限を vh で書いてあるのは、窓の高さに追随させたいため（JSで測ると窓を変えたときに
    古い値が残る）。上限を超えたぶんは今までどおり中でスクロールする。
-   3分の2ほどに抑えているのは、編集欄と「✓ 提出して採点」を同時に見えるようにするため。
+   3分の2ほどに抑えているのは、編集欄と「提出する」を同時に見えるようにするため。
    入力欄（.try-input）が下に付く問題では、そのぶん上限を下げる（下の has-try-input）。 */
 .editor-input {
   position: relative;
@@ -3724,37 +3464,37 @@ pre.code-plain { color: var(--text-dim); }
   resize: vertical;
   background: transparent;
   color: transparent;         /* 文字は裏の <pre> が描く */
-  caret-color: var(--accent);
+  caret-color: var(--text);
   outline: none;
   overflow: auto;
 }
-.editor-input::selection { background: rgba(232, 163, 61, 0.28); }
+.editor-input::selection { background: rgba(80, 140, 200, 0.45); }
 
 /* ── 「試しに実行」の入力欄 ─────────────────────────────────────────
    入力を読む問題だけに出る（app.js の tryInputHtml）。ボタンの上に置くぶん、
    コード欄の上限を同じだけ下げて「編集欄とボタンが同時に見える」を保つ。 */
 .card-code.has-try-input .editor-input { max-height: min(56vh, 760px); }
-.try-input { display: flex; flex-direction: column; gap: 5px; margin-top: 12px; }
-.try-input-label { color: var(--text-faint); font-size: 11.5px; }
+.try-input { display: flex; flex-direction: column; gap: 6px; padding: 14px 24px 0; }
+.try-input-label { font-size: 14px; }
+.try-input-label small { margin-left: 10px; color: var(--text-dim); font-size: 13px; }
 .try-stdin {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--outline);
   border-radius: 8px;
-  background: var(--bg-elev-2);
+  background: var(--bg-elev);
   color: var(--text);
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   resize: vertical;
 }
 .try-stdin:focus { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); outline: none; }
 
 /* 試しに実行した結果。採点の結果と同じ枠に出すので、採点でないことを見出しで言う */
-.card-result.card-try { border-color: var(--border-soft); }
 .try-result-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 8px; }
-.try-result-head b { font-size: 13.5px; }
-.try-result-head small { color: var(--text-faint); font-size: 11.5px; }
+.try-result-head b { font-size: 16px; }
+.try-result-head small { color: var(--text-dim); font-size: 14px; }
 
 /* ── コード補完の候補 ───────────────────────────────────────────────
    エディタの箱は overflow:hidden なので、その中に候補を置くと切れてしまう。
@@ -3795,8 +3535,8 @@ pre.code-plain { color: var(--text-dim); }
   white-space: nowrap;
   cursor: pointer;
 }
-.cmp-item:hover { background: rgba(232, 163, 61, 0.08); }
-.cmp-item.is-selected { background: rgba(232, 163, 61, 0.16); }
+.cmp-item:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.cmp-item.is-selected { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 
 /* 種類を表す1文字の印。色はコードの色付けと合わせてある
    （メソッドは黄、型は水色、キーワードは桃色…） */
@@ -3813,8 +3553,8 @@ pre.code-plain { color: var(--text-dim); }
   text-align: center;
 }
 .cmp-icon-method { background: var(--tok-fn); }
-.cmp-icon-field { background: var(--info); }
-.cmp-icon-var { background: var(--ok); }
+.cmp-icon-field { background: var(--tok-string); }
+.cmp-icon-var { background: var(--tok-number); }
 .cmp-icon-class,
 .cmp-icon-type { background: var(--tok-type); }
 .cmp-icon-keyword,
@@ -3853,20 +3593,55 @@ pre.code-plain { color: var(--text-dim); }
 .actions {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 14px;
   flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px 14px 24px;
 }
-.actions .spacer { flex: 1; }
-.shortcut-note { margin-top: 9px; font-size: 11.5px; color: var(--text-faint); }
+.shortcut-note { flex: 1 1 180px; color: var(--text-dim); font-size: 13px; }
+.actions .primary-btn { min-width: 150px; }
+/* 通ったあとの主役は「次へ進む」。出し直すボタンは輪郭まで下げる */
+.task-work:has(.pass-next) .actions .primary-btn { border-color: var(--outline); background: transparent; color: var(--text); font-weight: 500; }
 
 /* ── 実行結果・採点結果 ─────────────────────────────────────────────── */
 
-.card-result.ok { border-color: var(--ok); }
-.card-result.ng { border-color: var(--ng); }
-.result-lead { margin: 0 0 14px; font-size: 13.5px; color: var(--text-dim); }
+.result-lead { margin: 0 0 14px; font-size: 15px; color: var(--text-dim); }
 
-.spinner { padding: 10px 0; color: var(--text-dim); font-size: 13.5px; }
+/* 合格の1枚。紙に判を押す */
+.pass-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  padding: 20px 24px;
+  background: var(--paper) url("stamp/paper.webp?v=1") 0 0 / 200px 200px;
+  color: var(--paper-text);
+}
+.task-work .result > .card:has(> .pass-panel) { padding: 0; }
+.card:has(> .pass-panel) > :not(.pass-panel) { margin-right: 24px; margin-left: 24px; }
+.card:has(> .pass-panel) > :last-child:not(.pass-panel) { margin-bottom: 20px; }
+.pass-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 104px;
+  height: 104px;
+  border: 1.5px solid var(--paper-line);
+  border-radius: 50%;
+}
+.pass-ring .stamp { flex: none; width: 112px; height: 112px; transform: rotate(-9deg); }
+.pass-panel.is-fresh .stamp { animation: press 0.34s cubic-bezier(0.3, 0, 0.2, 1); }
+@keyframes press {
+  0%   { opacity: 0; transform: scale(1.55) rotate(4deg); }
+  70%  { opacity: 1; transform: scale(0.95) rotate(-9deg); }
+  100% { transform: rotate(-9deg); }
+}
+.pass-copy { flex: 1 1 200px; }
+.pass-copy h3 { margin: 0; font-size: 21px; font-weight: 900; line-height: 1.5; }
+.pass-copy p { margin: 0; color: var(--paper-dim); }
+.pass-next { min-height: 52px; padding: 0 32px; font-size: 17px; background: #5a3a29; color: #ffffff; }
+
+.spinner { padding: 6px 0; color: var(--text-dim); font-size: 15px; }
 .spinner::after {
   content: '';
   display: inline-block;
@@ -3880,201 +3655,111 @@ pre.code-plain { color: var(--text-dim); }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.out-label {
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-faint);
-  margin: 12px 0 5px;
-}
-.out-label-err { color: var(--ng); }
+.out-label { margin: 12px 0 5px; color: var(--text-dim); font-size: 13px; }
+.out-label-err { color: var(--ng); font-weight: 700; }
 .out-pre {
   margin: 0;
   padding: 12px 15px;
   border-radius: 8px;
   background: var(--bg-code);
-  border: 1px solid var(--border-soft);
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-all;
   max-height: 320px;
   overflow: auto;
 }
-.out-pre-err { color: var(--ng); border-color: var(--ng); background: var(--ng-bg); }
-.out-pre em { color: var(--text-faint); }
-.out-note { margin: 10px 0 0; font-size: 12px; color: var(--text-faint); }
+.out-pre-err { background: var(--ng-bg); color: var(--ng); }
+.out-pre em { color: var(--text-dim); }
+.out-note { margin: 10px 0 0; color: var(--text-dim); font-size: 13.5px; }
 .out-note code { font-family: var(--mono); }
-.err { color: var(--ng); font-size: 13.5px; }
+.err { color: var(--ng); font-size: 15px; }
 
-.hint-box {
-  margin-top: 11px;
-  padding: 11px 14px;
-  border-radius: 8px;
-  background: var(--bg-elev-2);
-  border-left: 3px solid var(--accent);
-  font-size: 13px;
-  line-height: 1.75;
-}
+.hint-box { margin: 12px 0; padding: 12px 18px; border-radius: 8px; background: var(--now); font-size: 15px; line-height: 1.75; }
 
 /* コンパイル診断 */
 .diag-list { list-style: none; margin: 0; padding: 0; }
-.diag {
-  display: grid;
-  gap: 3px;
-  padding: 11px 14px;
-  margin-bottom: 8px;
-  border-radius: 8px;
-  background: var(--ng-bg);
-  border-left: 3px solid var(--ng);
-}
-.diag-warning { background: var(--bg-elev-2); border-left-color: var(--accent); }
-.diag-loc { font-family: var(--mono); font-size: 11.5px; color: var(--accent); font-weight: 700; }
-.diag-msg { font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; }
-.diag-hint { font-size: 13px; color: var(--text); line-height: 1.75; margin-top: 4px; }
+.diag { display: grid; gap: 3px; margin-bottom: 8px; padding: 12px 18px; border-radius: 8px; background: var(--ng-bg); }
+.diag-warning { background: var(--bg-elev-2); }
+.diag-loc { color: var(--accent); font-family: var(--mono); font-size: 13px; font-weight: 700; }
+.diag-msg { font-family: var(--mono); font-size: 14px; white-space: pre-wrap; }
+.diag-hint { margin-top: 4px; font-size: 15px; line-height: 1.75; }
 
-/* ケースごとの結果 */
+/* ケースごとの結果。直す相手だけを開き、合っていたものは1行に畳む */
 .case-results { list-style: none; margin: 0; padding: 0; }
-.case-result {
-  padding: 12px 14px;
-  margin-bottom: 9px;
-  border-radius: 9px;
-  background: var(--bg-elev-2);
-  border-left: 3px solid var(--border);
-}
-.case-result.pass { border-left-color: var(--ok); background: var(--ok-bg); }
-.case-result.fail { border-left-color: var(--ng); background: var(--ng-bg); }
-.case-result-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-.case-mark { font-size: 13px; }
-.case-label { font-size: 13.5px; font-weight: 600; }
-.case-detail { margin-top: 11px; }
-.diff-input { font-size: 12.5px; color: var(--text-dim); margin-bottom: 8px; }
+.case-result { padding: 12px 0; border-top: 1px solid var(--border-soft); }
+.case-result:first-child { padding-top: 0; border-top: 0; }
+.case-result-head { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.case-result.pass .check-icon { color: var(--ok); }
+.case-mark { flex: none; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.case-result.pass .case-mark { background: var(--ok-bg); color: var(--ok); }
+.case-result.fail .case-mark { background: var(--now-strong); color: var(--on-now); }
+.case-label { font-size: 15px; font-weight: 700; }
+.case-detail { margin-top: 8px; }
+.case-passed { margin-top: 12px; }
+.case-passed > summary { padding: 8px 0; color: var(--text-dim); font-size: 14px; cursor: pointer; }
+.case-passed > summary:hover { color: var(--text); }
+.case-passed .case-result { padding: 7px 0; border: 0; }
+.case-passed .case-label { font-weight: 400; }
+.pass-panel + .case-passed { margin-top: 4px; margin-bottom: 10px; }
+
+.diff-input { margin-bottom: 8px; color: var(--text-dim); font-size: 14px; }
 .diff-input code { font-family: var(--mono); }
 /* 複数行の入力は行のまま出す（「試されること」の表と同じ見せ方） */
-.diff-stdin {
-  margin: 3px 0 0;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-all;
-  color: var(--text);
-}
-
-.diff-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  background: var(--bg-code);
-  border-radius: 8px;
-  overflow: hidden;
-}
-.diff-table th {
-  text-align: left;
-  font-family: var(--sans);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-faint);
-  padding: 6px 11px;
-  border-bottom: 1px solid var(--border);
-}
-.diff-table td { padding: 5px 11px; vertical-align: top; }
-.diff-no { width: 30px; color: var(--text-faint); text-align: right; }
-.diff-cell { white-space: pre-wrap; word-break: break-all; width: 45%; }
-.diff-table tr.differ { background: rgba(239, 107, 107, 0.12); }
-.diff-table tr.differ .diff-cell:last-child { color: var(--ng); }
-.diff-missing { color: var(--text-faint); font-style: italic; font-family: var(--sans); font-size: 11.5px; }
-
-.all-done { margin-top: 16px; font-size: 14px; color: var(--ok); font-weight: 600; }
+.diff-stdin { margin: 3px 0 0; color: var(--text); font-family: var(--mono); font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-all; }
+.diff-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 14.5px; }
+.diff-table th { padding: 4px 12px 6px 0; color: var(--text-dim); font-family: var(--sans); font-size: 13px; font-weight: 500; text-align: left; }
+.diff-table td { padding: 6px 12px 6px 0; border-top: 1px solid var(--border-soft); vertical-align: top; }
+.diff-no { width: 34px; color: var(--text-dim); font-size: 13px; }
+.diff-cell { width: 45%; white-space: pre-wrap; word-break: break-all; }
+.diff-line .diff-cell { width: 33%; }
+/* 食い違った値にだけ色を敷く。行ごと塗ると、どちらの列を見ればよいのか分からない */
+.diff-table tr.differ .diff-cell:last-child > span { padding: 2px 8px; border-radius: 5px; background: var(--now-strong); color: var(--on-now); font-weight: 600; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.diff-missing { font-family: var(--sans); font-size: 13px; font-style: normal; font-weight: 400; }
+.diff-table tr:not(.differ) .diff-missing { color: var(--text-dim); }
 
 .lesson-next {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  margin-top: 34px;
-  padding: 20px 22px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  margin-top: 16px;
+  padding: 18px 24px;
+  border-radius: var(--radius-panel);
   background: var(--bg-elev);
 }
 .lesson-next-copy { min-width: 0; }
-.lesson-next-copy small { display: block; color: var(--text-faint); font-size: 11px; }
-.lesson-next-copy b {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 2px;
-  font-size: 14px;
-}
-.lesson-next-copy b span {
-  flex: none;
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: var(--bg-elev-2);
-  color: var(--accent);
-  font: 700 11px var(--mono);
-}
+.lesson-next-copy small { display: block; color: var(--text-dim); font-size: 13px; }
+.lesson-next-copy b { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.lesson-next-copy b span { flex: none; color: var(--text-dim); font-weight: 500; font-variant-numeric: tabular-nums; }
 .lesson-next-btn { flex: none; }
-/* 次へ進む主ボタンと「🎓 もう理解した」を1つの塊にする。ばらばらに折り返すと、
+/* 次へ進む主ボタンと「もう理解した」を1つの塊にする。ばらばらに折り返すと、
    狭い画面で「もう理解した」だけが下に取り残される（復習の帯と同じ手当て）。 */
-.lesson-next-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  flex: none;
-  flex-wrap: wrap;
-}
-/* 寄り道の操作なので主ボタンより弱く見せる（ghost のまま少し詰める）。
-   押したあとは ✅ の側だけ色を持たせて、いま何が起きているかを分かるようにする。 */
-.lesson-next-ease { white-space: nowrap; }
-/* 「← 前の問題へ」。進む主ボタンより弱く、寄り道の「もう理解した」と同じ重さで置く。 */
-.lesson-next-back { white-space: nowrap; }
-.lesson-next-ease.done {
-  border-color: var(--ok);
-  color: var(--ok);
-  background: var(--ok-bg);
-}
-.lesson-next-ease.done:hover:not(:disabled) { color: var(--ok); border-color: var(--ok); }
+.lesson-next-actions { display: flex; align-items: center; justify-content: flex-end; flex: none; flex-wrap: wrap; gap: 10px; }
+.lesson-next-ease,
+.lesson-next-back { min-height: 48px; white-space: nowrap; }
+.lesson-next-ease.done,
+.lesson-next-ease.done:hover:not(:disabled) { border-color: transparent; background: var(--ok-bg); color: var(--ok); }
 
 /* ── ヒントと模範解答 ───────────────────────────────────────────────── */
 
-.card-hint {
-  padding: 14px 18px;
-  background: var(--bg-elev-2);
-  border-left: 3px solid var(--info);
-}
-.hint-no { font-size: 11px; letter-spacing: 0.06em; color: var(--info); margin-bottom: 4px; }
+.hints > .card,
+.card-hint { margin: 0; padding: 14px 18px; border-radius: 8px; background: var(--now); }
+.hint-no { margin-bottom: 2px; color: var(--text-dim); font-size: 13px; font-weight: 700; }
+.hint-text .md-p { font-size: 15px; }
 .hint-text .md-p:last-child { margin-bottom: 0; }
-.hint-text .md-p { font-size: 13.5px; }
 
 /* 復習で出す開示済みのヒントは畳んである（→ renderRevealedHints）。
-   見出し（.hint-no）が開閉のつまみになる。畳んでいるあいだは下の余白を持たせない。
-   つまみの三角は既定のまま使う（解説の .review-explain > summary と同じ見え方）。 */
+   見出し（.hint-no）が開閉のつまみになる。畳んでいるあいだは下の余白を持たせない。 */
 .card-hint-fold > summary { cursor: pointer; margin-bottom: 0; }
 .card-hint-fold > summary:hover { color: var(--text); }
 .card-hint-fold[open] > summary { margin-bottom: 4px; }
 
-.solution-area { margin-top: 4px; }
-.solution-row {
-  margin-bottom: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border-soft);
-}
-.card-solution { padding: 16px 18px; }
-.solution-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 13px;
-  font-weight: 700;
-  margin-bottom: 11px;
-}
-.solution-note { margin: 11px 0 0; font-size: 12.5px; color: var(--text-dim); }
+.solution-row { margin: 0; }
+.card-solution { margin: 0; padding: 16px 0 0; border-top: 1px solid var(--border-soft); border-radius: 0; }
+.solution-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 11px; font-weight: 700; }
+.solution-note { margin: 11px 0 0; color: var(--text-dim); font-size: 14px; }
 
 /* 保存できていないあいだの警告。打っている行を隠さないよう、画面の下に1本だけ出す */
 .save-alert {
@@ -4108,32 +3793,26 @@ pre.code-plain { color: var(--text-dim); }
   overflow-y: auto;
   transform: translateX(28px);
   padding: 13px 14px 12px;
-  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
-  border-left: 4px solid var(--accent);
   border-radius: 12px;
   background: var(--bg-elev);
   color: var(--text);
   font-size: 13px;
   line-height: 1.45;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 14px 36px rgba(30, 16, 8, 0.28);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.28s, transform 0.28s cubic-bezier(0.2, 0.9, 0.2, 1);
   z-index: 120;
 }
 .toast.show { opacity: 1; transform: translateX(0); pointer-events: auto; }
-.toast.toast-jackpot {
-  border-color: rgba(232, 163, 61, 0.85);
-  border-left-width: 5px;
-  box-shadow: 0 14px 36px rgba(232, 163, 61, 0.25), 0 0 0 1px rgba(232, 163, 61, 0.25);
-}
+.toast.toast-jackpot { box-shadow: 0 14px 36px rgba(30, 16, 8, 0.28), 0 0 0 2px var(--bar-mark); }
 .toast-multiplier {
   margin-top: 3px;
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: 12px;
   font-family: var(--mono);
 }
-.toast-multiplier b { color: var(--accent); font-size: 11px; }
+.toast-multiplier b { color: var(--accent); font-size: 12px; }
 .toast > * { min-width: 0; }
 .toast-head,
 .toast-message-body {
@@ -4147,9 +3826,8 @@ pre.code-plain { color: var(--text-dim); }
   display: block;
   margin-bottom: 1px;
   color: var(--accent);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.1em;
   line-height: 1.3;
 }
 .toast-title strong {
@@ -4211,7 +3889,7 @@ pre.code-plain { color: var(--text-dim); }
   display: block;
   margin-bottom: 1px;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.3;
 }
@@ -4229,7 +3907,7 @@ pre.code-plain { color: var(--text-dim); }
   font: 800 clamp(19px, 5vw, 24px)/1.15 var(--mono);
   letter-spacing: -0.04em;
 }
-.toast-earned strong span { flex: none; font-size: 11.5px; font-weight: 800; }
+.toast-earned strong span { flex: none; font-size: 12px; font-weight: 800; }
 .toast-balance {
   display: flex;
   align-items: baseline;
@@ -4239,7 +3917,7 @@ pre.code-plain { color: var(--text-dim); }
   padding-top: 8px;
   border-top: 1px solid var(--border-soft);
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .toast-balance b { color: var(--text); font-size: 12px; text-align: right; }
@@ -4264,11 +3942,11 @@ pre.code-plain { color: var(--text-dim); }
 .toast-stat small {
   min-width: 0;
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.35;
   overflow-wrap: break-word;
 }
-.toast-stat b { color: var(--text); font-size: 11px; white-space: nowrap; }
+.toast-stat b { color: var(--text); font-size: 12px; white-space: nowrap; }
 .toast-events {
   display: flex;
   gap: 5px;
@@ -4280,7 +3958,7 @@ pre.code-plain { color: var(--text-dim); }
   border-radius: 6px;
   background: color-mix(in srgb, var(--accent) 11%, transparent);
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 .toast-events {
@@ -4305,7 +3983,7 @@ pre.code-plain { color: var(--text-dim); }
   background: color-mix(in srgb, var(--accent) 13%, transparent);
 }
 .toast-chapter span,
-.toast-level-up span { font-size: 11px; font-weight: 800; }
+.toast-level-up span { font-size: 12px; font-weight: 800; }
 .toast-chapter span { color: var(--accent); }
 .toast-level-up span { color: var(--ok); }
 .toast-chapter b,
@@ -4313,7 +3991,7 @@ pre.code-plain { color: var(--text-dim); }
 /* 章クリアで増えたもの（ボーナス額・ブランド倍率）の内訳。320px幅で2行に折り返す前提。 */
 .toast-chapter em {
   margin-top: 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 700;
   line-height: 1.4;
@@ -4329,7 +4007,6 @@ pre.code-plain { color: var(--text-dim); }
   border-radius: 9px;
   font-size: 12.5px;
 }
-.toast-message { border-left-color: var(--info); }
 .toast-message-body > span { padding: 2px 0; font-weight: 700; overflow-wrap: anywhere; }
 @media (max-width: 560px) {
   .toast {
@@ -4349,7 +4026,7 @@ pre.code-plain { color: var(--text-dim); }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(10, 11, 14, 0.78);
+  background: rgba(28, 18, 12, 0.72);
   backdrop-filter: blur(3px);
   z-index: 100;
 }
@@ -4403,164 +4080,82 @@ pre.code-plain { color: var(--text-dim); }
   * { animation: none !important; transition: none !important; }
 }
 
-/* ── 狭い画面 ───────────────────────────────────────────────────────── */
-
 /* ── 確認クイズ（4択） ─────────────────────────────────────────────── */
 
-.card-quiz { border-left: 3px solid var(--info); }
-.quiz-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.quiz-head .card-h { margin-bottom: 0; }
-.quiz-score {
-  font-size: 12.5px;
-  color: var(--text-dim);
-  font-variant-numeric: tabular-nums;
-}
-.quiz-note {
-  margin: 6px 0 18px;
-  font-size: 12px;
-  color: var(--text-faint);
-}
+.quiz-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.quiz-head .card-h { margin: 0; font-size: 24px; font-weight: 900; }
+.quiz-score { color: var(--text-dim); font-size: 14px; font-variant-numeric: tabular-nums; }
+.quiz-note { margin: 4px 0 24px; color: var(--text-dim); font-size: 14px; }
+.quiz-note:empty { display: none; }
 
-.quiz-item {
-  padding-top: 16px;
-  margin-top: 16px;
-  border-top: 1px solid var(--border-soft);
-}
-.quiz-item:first-of-type { border-top: none; margin-top: 0; padding-top: 0; }
+.quiz-item { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--border-soft); }
+.quiz-item:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
 /* 復習ホームのしおりから飛んできた問い。どこへ着いたのかが分かるよう、少しの間だけ光らせる */
 .quiz-item.is-target {
   border-radius: 10px;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 0 0 10px var(--now);
   transition: box-shadow 0.4s;
 }
 
 /* 問い文としおりボタンを横並びに。問い文だけが伸びる */
 .quiz-item-head { display: flex; align-items: flex-start; gap: 10px; }
 .quiz-item-head .quiz-q { flex: 1 1 auto; min-width: 0; }
-
-.quiz-q { display: block; }
+.quiz-q { display: block; font-size: 17px; font-weight: 700; }
+.quiz-q .code-block { font-weight: 400; }
 .quiz-q > .md-p:first-child { display: inline; }
 .quiz-q .md-p { margin-bottom: 10px; }
-.quiz-no {
-  display: inline-block;
-  margin-right: 8px;
-  padding: 1px 7px;
-  border-radius: 5px;
-  background: var(--bg-elev-2);
-  color: var(--info);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  font-weight: 600;
-  vertical-align: 1px;
-}
+.quiz-no { margin-right: 10px; color: var(--text-dim); font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
-.quiz-choices {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 14px 0 0;
-}
+.quiz-choices { display: flex; flex-direction: column; gap: 10px; margin: 16px 0 0; }
 .quiz-choice {
   display: flex;
-  align-items: flex-start;
-  gap: 11px;
+  align-items: center;
+  gap: 14px;
   width: 100%;
-  padding: 11px 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-elev-2);
+  min-height: 54px;
+  padding: 10px 18px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: transparent;
   color: var(--text);
-  font-family: var(--sans);
-  font-size: 13.5px;
+  font-size: 15.5px;
   line-height: 1.6;
   text-align: left;
-  cursor: pointer;
   transition: border-color 0.12s, background 0.12s;
 }
-.quiz-choice:hover { border-color: var(--accent-dim); }
-.quiz-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.quiz-choice:hover { border-color: var(--text-dim); background: var(--bg-elev-2); }
 /* 復習で答えたあとの選択肢は押せなくする。**薄くはしない** ―― 選んだ答え（is-picked-ok /
    is-picked-ng）と正解（is-answer）の色は、答え合わせそのものなので読めないと困る。 */
-.quiz-choice:disabled { cursor: default; }
-.quiz-choice:disabled:hover { border-color: var(--border); }
-.quiz-choice.is-picked-ok:disabled:hover { border-color: var(--ok); }
-.quiz-choice.is-picked-ng:disabled:hover { border-color: var(--ng); }
-.quiz-choice.is-answer:disabled:hover { border-color: var(--ok); }
+.quiz-choice:disabled { cursor: default; opacity: 1; }
+.quiz-choice:disabled:hover { border-color: var(--outline); background: transparent; }
 
-.quiz-mark {
-  flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
-  margin-top: 1px;
-  border-radius: 50%;
-  background: var(--bg);
-  color: var(--text-dim);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 20px;
-  text-align: center;
-}
+.quiz-mark { flex: 0 0 auto; width: 22px; color: var(--text-dim); font-size: 15px; font-weight: 700; text-align: center; }
 .quiz-choice-text { flex: 1 1 auto; min-width: 0; }
 .quiz-choice-text .md-p { margin: 0; }
 .quiz-choice-text .code-block { margin: 6px 0 0; }
 
-.quiz-choice.is-picked-ok {
-  border-color: var(--ok);
-  background: var(--ok-bg);
-}
-.quiz-choice.is-picked-ok .quiz-mark { background: var(--ok); color: var(--bg-elev); }
-.quiz-choice.is-picked-ng {
-  border-color: var(--ng);
-  background: var(--ng-bg);
-}
-.quiz-choice.is-picked-ng .quiz-mark { background: var(--ng); color: var(--bg-elev); }
-.quiz-choice.is-answer { border-color: var(--ok); }
-.quiz-choice.is-answer .quiz-mark { background: var(--ok); color: var(--bg-elev); }
+/* 正解は「選んだ」塗りつぶし、選んで外したものはキャラメル色 */
+.quiz-choice.is-picked-ok,
+.quiz-choice.is-picked-ok:hover,
+.quiz-choice.is-answer,
+.quiz-choice.is-answer:hover { border-color: var(--pick); background: var(--pick); color: var(--on-pick); }
+.quiz-choice.is-picked-ok .quiz-mark,
+.quiz-choice.is-answer .quiz-mark { color: var(--pick-dim); }
+.quiz-choice.is-picked-ng,
+.quiz-choice.is-picked-ng:hover { border-color: var(--now-strong); background: var(--now); }
+.quiz-choice.is-picked-ok .inline-code,
+.quiz-choice.is-answer .inline-code { background: color-mix(in srgb, var(--on-pick) 16%, transparent); color: inherit; }
 
-.quiz-feedback {
-  margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--bg);
-  border: 1px solid var(--border-soft);
-}
-.quiz-verdict { font-size: 13px; font-weight: 600; }
+.quiz-feedback { margin-top: 14px; padding: 14px 18px; border-radius: 8px; background: var(--bg-code); }
+.quiz-verdict { font-size: 15px; font-weight: 700; }
 .quiz-ok { color: var(--ok); }
 .quiz-ng { color: var(--ng); }
-.quiz-explain { margin-top: 9px; font-size: 13px; color: var(--text-dim); }
+.quiz-explain { margin-top: 6px; font-size: 15px; }
 .quiz-explain .md-p:last-child { margin-bottom: 0; }
 
 /* ── 復習モード ─────────────────────────────────────────────────────
    .card や .lesson-next の見た目を上書きするところがあるので、
    それらより後ろに置いてある（同じ強さのセレクタは後ろが勝つため）。 */
-
-/* 「続ける」と「復習する」は縦に並べる。横並びにすると、どちらが本命の動線か
-   分からなくなる。幅を揃えて下に付けることで、次点の入口だと分かる。 */
-.hero-buttons {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 156px;
-}
-.review-cta {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 8px 20px;
-  border-radius: 11px;
-  font-size: 13.5px;
-}
-.review-cta small { color: var(--text-faint); font-size: 10.5px; }
-.review-cta:disabled { opacity: 0.55; }
 
 /* ── 復習ホーム ──────────────────────────────────────────────────── */
 
@@ -4576,23 +4171,24 @@ pre.code-plain { color: var(--text-dim); }
   margin: 0 0 12px;
 }
 .review-select { display: flex; min-width: 0; align-items: center; gap: 7px; }
-.review-select-label { flex: none; color: var(--text-dim); font-size: 12px; }
+.review-select-label { flex: none; color: var(--text-dim); font-size: 14px; }
 /* 選択そのものはブラウザのものを使う（自作の一覧より、キーボードでも触りやすい）。
    見た目だけ他の枠に合わせる */
 .review-select select {
   max-width: 100%;
   padding: 6px 9px;
-  border: 1px solid var(--border-soft);
-  border-radius: 9px;
-  background: var(--bg-elev-2);
+  min-height: 40px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--bg-elev);
   color: var(--text);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .review-select select:hover { border-color: var(--text-faint); }
 .review-select select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* 表示件数は右端へ。絞り込みを変えたときに動く数字なので、選択のとなりに置く */
-.review-toolbar-count { margin-left: auto; color: var(--text-dim); font-size: 12.5px; }
+.review-toolbar-count { margin-left: auto; color: var(--text-dim); font-size: 14px; }
 
 /* ページ送り。番号は並べない（20ページを超えると帯が一覧より長くなる） */
 .review-pager {
@@ -4602,7 +4198,7 @@ pre.code-plain { color: var(--text-dim); }
   gap: 12px;
   margin-top: 14px;
 }
-.review-pager-at { color: var(--text-dim); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.review-pager-at { color: var(--text-dim); font-size: 14px; font-variant-numeric: tabular-nums; }
 
 .review-resume,
 .review-empty {
@@ -4610,16 +4206,13 @@ pre.code-plain { color: var(--text-dim); }
   align-items: center;
   gap: 16px;
   padding: 18px 22px;
-  border: 1px solid var(--border-soft);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--bg-elev);
 }
-.review-resume-icon,
-.review-empty-icon { flex: none; font-size: 28px; }
 .review-resume strong,
 .review-empty strong { font-size: 14px; }
 .review-resume p,
-.review-empty p { margin: 4px 0 0; color: var(--text-dim); font-size: 12.5px; }
+.review-empty p { margin: 4px 0 0; color: var(--text-dim); font-size: 14px; }
 /* 途中のセットへ戻る道。「続きから」と「はじめから」を横に並べる。 */
 .review-resume-actions { display: flex; flex: none; gap: 8px; margin-left: auto; }
 .review-resume-actions .primary-btn,
@@ -4633,58 +4226,52 @@ pre.code-plain { color: var(--text-dim); }
   align-items: center;
   gap: 1px;
 }
-.stacked-cta small { font-size: 10.5px; opacity: 0.75; }
+.stacked-cta small { font-size: 13px; opacity: 0.75; }
 
 .review-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   margin: 4px 0 0;
-  padding: 0;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--bg-elev);
   list-style: none;
 }
-.review-row { display: flex; align-items: stretch; gap: 6px; }
+.review-list:empty { display: none; }
+.review-row { display: flex; align-items: center; gap: 6px; }
+.review-row + .review-row { border-top: 1px solid var(--border-soft); }
 .review-row-main {
   display: flex;
   flex: 1;
   min-width: 0;
   align-items: center;
   gap: 12px;
-  padding: 10px 13px;
-  border: 1px solid var(--border-soft);
-  border-radius: 10px;
-  background: var(--bg-elev);
+  min-height: 60px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   color: var(--text);
   text-align: left;
-  transition: border-color 0.15s;
 }
-.review-row-main:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.review-row-main:hover { background: var(--bg-elev-2); }
 .review-row-id {
   flex: none;
   min-width: 42px;
   color: var(--text-dim);
-  font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
-/* 行の種類（📝 問題 / 🧠 クイズ）。混ざった一覧でどちらなのかを言葉と絵で出す。
+/* 行の種類（問題 / クイズ）。混ざった一覧でどちらなのかを言葉で出す。
    色は分けない ―― 右の札が期限と苦手度で色を使っているので、ここまで色を足すと
    どの色が何の意味なのか読めなくなる。幅を決めてあるのは題名の始まりを揃えるため。 */
 .review-row-kind {
-  position: relative;   /* 狭い幅で隠す言葉（下の .review-row-kind-text）の位置の基準 */
-  display: flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 6.1em;   /* 「🧠 クイズ」の実測 75px（12.5px時）より広く取り、題名の始まりを揃える */
-  padding: 2px 8px;
-  border: 1px solid var(--border-soft);
-  border-radius: 7px;
+  min-width: 3.4em;   /* 「クイズ」が入る幅。題名の始まりを揃える */
   color: var(--text-dim);
-  font-size: 11.5px;
+  font-size: 13px;
   white-space: nowrap;
 }
-.review-row-kind-icon { display: flex; align-items: center; line-height: 1; }
 .review-row-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .review-row-copy strong {
   overflow: hidden;
@@ -4693,7 +4280,7 @@ pre.code-plain { color: var(--text-dim); }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.review-row-copy small { color: var(--text-faint); font-size: 11px; }
+.review-row-copy small { color: var(--text-dim); font-size: 13px; }
 /* 行の右端の枠。**寄せ方を決めるのはここだけ**にする。
    以前は札それぞれに margin-left:auto が付いていて、札が2つ並ぶクイズの行では
    余白が半分ずつ配られ、期限の札が行の真ん中あたりへ浮いていた
@@ -4709,70 +4296,67 @@ pre.code-plain { color: var(--text-dim); }
 .review-due {
   flex: none;
   padding: 3px 9px;
-  border: 1px solid var(--border-soft);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 13px;
   white-space: nowrap;
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 /* 回答済みクイズの答え合わせの状態。同じ形のピルで、こちらは期限ではなく正誤を出す */
 .quiz-bookmark-state {
   flex: none;
   padding: 3px 9px;
-  border: 1px solid var(--border-soft);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 13px;
   white-space: nowrap;
-  color: var(--text-faint);
+  color: var(--text-dim);
 }
 /* 一覧の中だけ、2つの札の幅を決めて縦の列にする。右端が揃っているだけでは、
-   期限の札の長さ（「⏰ 12日 過ぎている」〜「あと3日」）のぶん左端が行ごとにずれて、
+   期限の札の長さ（「12日 過ぎている」〜「あと3日」）のぶん左端が行ごとにずれて、
    100行を超える一覧では期限を目で追えない。幅は em で持つので、
    下の「読みやすい文字寸法」で字を大きくしても札の比率は変わらない。 */
 .review-row .review-due { min-width: 10.6em; text-align: center; }
 .review-row .review-weight,
 .review-row .quiz-bookmark-state { min-width: 9.2em; text-align: center; }
 .quiz-bookmark-state.is-ok {
-  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+  background: var(--ok-bg);
   color: var(--ok);
 }
 .quiz-bookmark-state.is-ng {
-  border-color: color-mix(in srgb, var(--ng) 45%, var(--border));
+  background: var(--ng-bg);
   color: var(--ng);
 }
 
 .review-due.overdue {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  color: var(--accent);
-  font-weight: 600;
+  color: var(--text);
+  font-weight: 700;
 }
 
 /* 苦手度。色だけで示すと分からない人がいるので、必ず言葉も入れる。 */
 .review-weight {
   flex: none;
   padding: 3px 9px;
-  border: 1px solid var(--border-soft);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 13px;
   white-space: nowrap;
 }
-.review-weight[data-level="0"] { color: var(--text-faint); }
-/* 間隔を飛ばしている問題。合格の色（--ok）を薄く使う ―― 苦手度の赤系と別の意味だと分かるように */
+.review-weight[data-level="0"] { color: var(--text-dim); }
+/* 間隔を飛ばしている問題。合格の色（--ok）を使う ―― 苦手度のキャラメル色と別の意味だと分かるように */
 .review-weight.review-fast {
-  border-color: color-mix(in srgb, var(--ok) 40%, var(--border));
+  background: var(--ok-bg);
   color: var(--ok);
 }
 .review-weight[data-level="1"] {
-  border-color: color-mix(in srgb, var(--info) 40%, var(--border));
-  color: var(--info);
+  background: var(--bg-elev-2);
+  color: var(--text);
 }
 .review-weight[data-level="2"] {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  color: var(--accent);
+  background: var(--now);
+  color: var(--text);
 }
 .review-weight[data-level="3"] {
-  border-color: color-mix(in srgb, var(--ng) 45%, var(--border));
-  color: var(--ng);
+  background: var(--now-strong);
+  color: var(--on-now);
+  font-weight: 700;
 }
 
 /* ── ブックマーク ────────────────────────────────────────────────── */
@@ -4784,22 +4368,21 @@ pre.code-plain { color: var(--text-dim); }
   align-items: center;
   justify-content: center;
   gap: 5px;
+  min-width: 40px;
+  min-height: 40px;
   padding: 6px 10px;
-  border: 1px solid var(--border-soft);
-  border-radius: 9px;
+  border: 0;
+  border-radius: 8px;
   background: transparent;
-  color: var(--text-faint);
-  transition: color 0.15s, border-color 0.15s;
+  color: var(--text-dim);
+  transition: color 0.15s, background 0.15s;
 }
-.bookmark-btn:hover:not(:disabled) { border-color: var(--text-dim); color: var(--text-dim); }
-.bookmark-btn.on {
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
-  color: var(--accent);
-}
+.bookmark-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+.bookmark-btn.on { color: var(--accent); }
 /* しおりは現在の文字色で描くSVG（.bookmark-btn.on ならアクセント色になる） */
 .bookmark-mark { display: flex; align-items: center; line-height: 1; }
 .bookmark-icon { display: block; }
-.bookmark-label { font-size: 11px; }
+.bookmark-label { font-size: 13px; }
 /* 問題の見出しと一覧の行は幅が足りないので、印だけにして文字は読み上げ用に残す。
    位置の基準はボタン自身（.bookmark-btn の position:relative）。基準が無いと画面全体が
    基準になり、この1pxが .content のはみ出し切り取りから逃げて、ページの終わりより先へ
@@ -4825,31 +4408,29 @@ pre.code-plain { color: var(--text-dim); }
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-bottom: 16px;
-  padding: 10px 14px;
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border-soft));
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--accent) 8%, var(--bg-elev));
+  max-width: 1440px;
+  margin: 0 auto 12px;
+  padding: 0 4px;
 }
 .review-bar .spacer { flex: 1; }
 /* 帯のボタン（前の問題へ・飛ばす・終える）はひとまとめに折り返す（→ reviewBarHtml） */
 .review-bar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.review-bar-title { color: var(--accent); font-size: 12.5px; font-weight: 600; }
+.review-bar-title { font-weight: 700; }
 .review-bar-progress {
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--bg-elev-2);
   color: var(--text-dim);
-  font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
-.review-bar-note { color: var(--text-faint); font-size: 11px; }
+.review-bar-note { color: var(--text-dim); font-size: 13px; }
 
-.review-explain { padding: 0; margin-bottom: 16px; }
+.review-explain { max-width: 1440px; margin: 0 auto 12px; padding: 0; }
 .review-explain > summary {
   padding: 12px 16px;
   color: var(--text-dim);
-  font-size: 12.5px;
+  font-size: 14px;
   cursor: pointer;
 }
 .review-explain > summary:hover { color: var(--text); }
@@ -4868,14 +4449,6 @@ pre.code-plain { color: var(--text-dim); }
 /* ── 読みやすい文字寸法 ──────────────────────────────────────────────────
    情報量の多い画面でも、学習に必要な文字は12px未満にしない。
    狭い画面の上書き（@media）より前に置き、モバイル向けの調整を打ち消さないようにする。 */
-
-.brand-name { font-size: 16px; }
-.top-nav-btn,
-.overall-text,
-.run-btn.small,
-.ghost-btn { font-size: 14px; }
-.stat { font-size: 14px; }
-.stat b { font-size: 15.5px; }
 
 .side-part-title { font-size: 14px; }
 .side-part-count,
@@ -4898,51 +4471,22 @@ pre.code-plain { color: var(--text-dim); }
 .side-hits-more { font-size: 12px; }
 .side-hits-empty { font-size: 13px; }
 
-.menu-h2 { font-size: 20px; }
-.menu-note,
-.screen-heading p,
-.hero-sub,
-.cta-lead { font-size: 14px; }
-.screen-eyebrow { font-size: 12px; }
-.hero-milestone small,
-.cta-id { font-size: 12.5px; }
-.primary-btn.big { font-size: 15.5px; }
-.cta-target { font-size: 14.5px; }
-
-.stat-value { font-size: 18px; }
-.stat-unit,
-.stat-label { font-size: 12px; }
-.part-tab-title { font-size: 14.5px; }
-.part-tab-sub,
-.part-tab-progress { font-size: 12px; }
-.chapter-list-kicker { font-size: 12px; }
-.chapter-list-copy strong { font-size: 14px; }
-.chapter-list-count { font-size: 12px; }
-.chapter-detail-title p { font-size: 13.5px; }
-.part-prerequisite { font-size: 13px; }
-.chapter-lesson-status { font-size: 12px; }
-.chapter-lesson-copy strong { font-size: 14.5px; }
-.chapter-lesson-copy small { font-size: 12.5px; }
-kbd { font-size: 12.5px; }
-
 /* 復習モード。苦手度と件数は判断に使う文字なので、飾りより大きめに保つ。 */
-.review-cta small,
 .review-row-copy small,
-.review-bar-note { font-size: 12px; }
+.review-bar-note { font-size: 13px; }
 .review-row-copy strong,
 .review-bar-title,
 .review-resume strong,
-.review-empty strong { font-size: 14px; }
+.review-empty strong { font-size: 15px; }
 .review-weight,
 .review-due,
 /* 期限と同じ列に並ぶ札なので、同じ寸法にする（外すと列の高さと幅が食い違う） */
 .quiz-bookmark-state,
 .review-row-kind,
 .review-row-id,
-.review-bar-progress { font-size: 12.5px; }
-.review-cta { font-size: 15px; }
+.review-bar-progress { font-size: 13px; }
 .review-resume p,
-.review-empty p { font-size: 13px; }
+.review-empty p { font-size: 14px; }
 
 /* カフェの飾り文字は縮尺を保ち、操作と説明の文字だけを大きくする。 */
 .cafe-balance small,
@@ -4968,15 +4512,6 @@ kbd { font-size: 12.5px; }
 .cafe-workspace-tab strong,
 .equipment-help-title { font-size: 14px; }
 
-.crumb { font-size: 14px; }
-.crumb-home { font-size: 13.5px; }
-.lesson-h1-id { font-size: 16px; }
-.badge { font-size: 13px; }
-.card-h { font-size: 16.5px; }
-.task-no { font-size: 15px; }
-.task-kind { font-size: 13px; }
-.task-head-status { font-size: 13.5px; }
-
 .md-h1,
 .md-h2 { font-size: 21px; }
 .md-h3 { font-size: 18px; }
@@ -4985,104 +4520,49 @@ kbd { font-size: 12.5px; }
 .md-table { font-size: 15px; }
 .md-table th { font-size: 13.5px; }
 .md-figure-caption { font-size: 13.5px; }
-.code-lang { font-size: 12.5px; }
 .sample-caption { font-size: 14.5px; }
-.cases-title { font-size: 13.5px; }
-.case-table { font-size: 14.5px; }
-.case-table th { font-size: 13px; }
-.case-table td.io pre,
-.case-hidden-note { font-size: 14px; }
 .editor-gutter { font-size: 13.5px; }
-.shortcut-note { font-size: 13px; }
-
-.result-lead,
-.spinner,
-.err { font-size: 15px; }
-.out-label { font-size: 12.5px; }
-.out-pre { font-size: 14px; }
-.out-note { font-size: 13.5px; }
-.hint-box { font-size: 15px; }
-.diag-loc { font-size: 13px; }
-.diag-msg { font-size: 14px; }
-.diag-hint { font-size: 15px; }
-.case-mark,
-.case-label { font-size: 14.5px; }
-.diff-input,
-.diff-stdin,
-.diff-table { font-size: 14px; }
-.diff-table th,
-.diff-missing { font-size: 12.5px; }
-.all-done { font-size: 15px; }
-.lesson-next-copy small,
-.lesson-next-copy b span,
-.hint-no { font-size: 12.5px; }
-.lesson-next-copy b { font-size: 15.5px; }
-.hint-text .md-p { font-size: 15px; }
-.solution-head { font-size: 14.5px; }
-.solution-note { font-size: 14px; }
 .toast { font-size: 13px; }
 .overlay-body { font-size: 15.5px; }
-
-.quiz-score,
-.quiz-note { font-size: 14px; }
-.quiz-no,
-.quiz-mark { font-size: 13px; }
-.quiz-choice { font-size: 15px; }
-.quiz-verdict,
-.quiz-explain { font-size: 14.5px; }
 
 /* ── レスポンシブ（狭い画面の上書き） ──────────────────────────────────── */
 
 @media (max-width: 900px) {
   :root { --sidebar-w: 0px; }
-  .menu-hero { padding: 20px; gap: 20px; justify-content: center; text-align: center; }
-  .learning-hero { grid-template-columns: 100px minmax(0, 1fr); text-align: left; }
-  .home-learning-hero {
-    grid-template-columns: 100px minmax(220px, 1fr) minmax(180px, 210px);
-    gap: 20px;
-  }
-  .home-learning-hero .learning-hero-actions { padding-left: 20px; }
-  .hero-milestone { width: 100px; height: 100px; }
   .menu-hero.cafe-hero { padding: 0; text-align: left; }
   .cafe-expansion-content { grid-template-columns: 1fr; }
   .cafe-workspace-body { padding: 18px; }
-  .hero-body { text-align: left; }
-  /* 768px 付近で横はみ出しさせず、自然な折り返しグリッドにする */
-  .stat-grid {
-    grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
-    gap: 1px;
-    overflow: hidden;
-    background: var(--border-soft);
-  }
-  .stat-tile {
-    border: 0;
-    background: var(--bg-elev);
-  }
-  /* 768px 付近では 3 列だとタイトルが窮屈に折り返すため 2 列へ切り替える */
-  .part-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .chapter-browser { grid-template-columns: 260px minmax(0, 1fr); }
-  .part-tab { align-items: flex-start; }
-  .part-tab-progress { padding-top: 3px; }
+  .chapter-browser { grid-template-columns: 240px minmax(0, 1fr); }
+  .chapter-detail { padding: 24px 16px 20px; }
+  .next-copy { padding: 26px 28px; }
   .sidebar {
     position: static;
     width: 100%;
     height: auto;
-    border-right: none;
+    border-left: none;
     border-bottom: 1px solid var(--border);
     max-height: 40vh;
   }
   .layout { flex-direction: column; }
-  .content { margin-left: 0; height: auto; padding: 20px 16px 24px; }
-  .overall { display: none; }
-  .card { padding: 18px; }
-  .quiz-choice { font-size: 13.5px; padding: 10px 12px; }
-  .task-block-head { padding: 11px 18px; }
-  .task-block-body > * { padding: 16px 18px; }
+  .content { margin-right: 0; height: auto; padding: 16px 16px 24px; }
+  .topbar { gap: 24px; }
 }
 
 @media (max-width: 700px) {
-  .task-block-head { padding: 10px 16px; }
-  .task-block-body > * { padding: 14px 16px; }
+  .topbar,
+  body.view-lesson .topbar,
+  body.view-task .topbar { gap: 16px; padding: 0 12px; }
+  .top-nav { gap: 18px; }
+  .bar-search { width: 44px; padding: 0; border-color: transparent; }
+  .bar-search span { display: none; }
+  /* レッスンの中は2段にする。1段目に戻る道と道具、2段目に「レッスンの流れ」。
+     高さは変数を変えるだけで、本文の始まり・一覧・通知の位置がそろって下がる */
+  body.view-lesson { --topbar-h: 100px; }
+  body.view-lesson .topbar { flex-wrap: wrap; gap: 0 8px; align-content: stretch; }
+  body.view-lesson .lesson-back { height: 52px; }
+  body.view-lesson .bar-end { flex: none; height: 52px; }
+  body.view-lesson .lesson-steps { order: 3; flex: 1 0 100%; height: 48px; margin: 0 -12px; padding: 0 4px; max-width: calc(100% + 24px); }
+  .lesson-step { padding: 0 14px; font-size: 15px; }
   .onboarding-tour-card {
     right: 12px;
     bottom: 12px;
@@ -5090,37 +4570,39 @@ kbd { font-size: 12.5px; }
     width: auto;
     padding: 20px 20px 18px;
   }
-  .home-learning-hero { grid-template-columns: 92px minmax(0, 1fr); }
-  .home-learning-hero .hero-milestone { width: 92px; height: 92px; }
-  .home-learning-hero .learning-hero-actions {
-    grid-column: 1 / -1;
-    grid-template-columns: minmax(0, 1fr) minmax(190px, 220px);
-    align-items: center;
-    padding: 16px 0 0;
-    border-top: 1px solid var(--border-soft);
-    border-left: 0;
-  }
-  /* 狭い画面でも「学習の記録」は横スクロールさせず2列グリッドで完結させる */
-  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .stat-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .part-tabs { display: flex; overflow-x: auto; scroll-snap-type: x proximity; }
-  .part-tab { flex: 0 0 220px; scroll-snap-align: start; }
-  .chapter-browser { display: block; height: auto; min-height: 0; }
+  .home-page { gap: 32px; }
+  .next-card { grid-template-columns: minmax(0, 1fr); }
+  .next-copy { order: 2; padding: 22px 20px 24px; }
+  .next-cafe { min-height: 0; aspect-ratio: 16 / 7; }
+  .next-title { font-size: 23px; }
+  .next-actions > * { flex: 1 1 auto; }
+  .part-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .part-tab { min-height: 0; }
+  /* 章は横に並べ、選んだ章のレッスンがすぐ下に見えるようにする */
+  .chapter-browser { display: block; }
   .chapter-list {
-    display: flex;
-    max-height: none;
+    flex-direction: row;
     gap: 4px;
+    padding: 10px;
     overflow-x: auto;
-    overflow-y: hidden;
-    border-right: 0;
-    border-bottom: 1px solid var(--border-soft);
-    scrollbar-gutter: auto;
     scroll-snap-type: x proximity;
   }
-  .chapter-list-item { flex: 0 0 220px; margin: 0; scroll-snap-align: start; }
-  .chapter-detail { display: block; overflow: visible; padding: 20px 18px; }
-  .chapter-start-btn { align-self: auto; }
-  .chapter-lesson-list { overflow: visible; scrollbar-gutter: auto; }
+  .chapter-list-item { flex: 0 0 220px; scroll-snap-align: start; }
+  .chapter-detail { padding: 20px 8px 12px; }
+  .chapter-sheet { position: static; }
+  .task-lesson { display: none; }
+  .task-read > .card-task { padding: 22px 20px 0; }
+  .task-read > .hints { padding: 18px 20px 0; }
+  .task-read > .hint-row { padding: 18px 20px 22px; }
+  .task-read > .solution-area { padding: 0 20px 22px; }
+  .actions { padding: 14px 16px; }
+  .shortcut-note { display: none; }
+  .actions .outline-btn,
+  .actions .primary-btn { flex: 1 1 130px; min-width: 0; }
+  .task-work .result > .card { padding: 18px 16px 20px; }
+  .code-head { padding-left: 16px; }
+  .step-read,
+  .lesson-view > .quiz:not(:empty) { padding: 26px 20px; }
   /* この幅から札の幅を列に揃えない。揃えたままだと題名に残るのが12文字ぶんしかない
      （実測：700pxで168px）。右端は .review-row-tail が揃えるので、
      期限の位置が行の種類で変わることはこの幅でも起きない */
@@ -5138,29 +4620,22 @@ kbd { font-size: 12.5px; }
   .onboarding-tour-actions button { min-width: 96px; }
   .cmp-popup { min-width: 0; max-width: calc(100vw - 20px); }
   .cmp-list { max-height: 180px; }
-  .topbar { gap: 8px; padding: 0 10px; }
-  .brand { padding-right: 5px; }
-  .brand-name { display: none; }
-  .top-nav-btn { padding: 5px 9px; font-size: 12.5px; }
-  .stats { gap: 8px; }
-  .stat:not(.stat-cafe) { display: none; }
-  .stat-cafe { display: none; }
-  .section-heading { align-items: flex-start; flex-direction: column; gap: 3px; }
-  .section-heading .menu-note { text-align: left; }
-  .learning-hero { display: block; text-align: center; }
-  .learning-hero .hero-milestone { width: 92px; height: 92px; margin: 0 auto 12px; }
-  .learning-hero .hero-body { min-width: 0; text-align: left; }
-  .home-learning-hero .learning-hero-actions {
-    grid-template-columns: 1fr;
-    align-items: stretch;
-    margin-top: 16px;
-    padding-top: 14px;
-  }
+  .brand-logo { height: 25px; }
+  .topbar, body.view-task:not(.view-lesson) .topbar { gap: 12px; }
+  .top-nav { gap: 14px; }
+  .top-nav-btn { font-size: 15px; }
+  /* 題名に1行を使い、期限と苦手度は次の行へ回す */
+  .review-row-main { flex-wrap: wrap; }
+  .review-row-copy { flex: 1 1 calc(100% - 116px); }
+  .review-row-tail { flex: 1 0 100%; margin-left: 0; }
+  .review-row .review-due { padding-left: 0; }
+  body.view-cafe .stats { display: none; }   /* コインは店の絵の上の札（.cafe-balance）で読める */
+  .learning-hero { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .hero-milestone { padding: 0; border: 0; }
+  .hero-body { min-width: 0; }
+  .menu-hero { padding: 22px 20px; }
   .hero-action { align-items: stretch; flex-direction: column; gap: 12px; }
   .primary-btn.big { width: 100%; }
-  .hero-buttons { min-width: 0; }
-  /* 480px 前後でも編タブが途中で「編」だけ落ちない幅にする */
-  .part-tab { flex: 0 0 240px; }
   /* 選択は縦に積んで横幅いっぱいにする（横に並べたままだと選択肢の字が読めない） */
   .review-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
   .review-select { justify-content: space-between; }
@@ -5174,21 +4649,8 @@ kbd { font-size: 12.5px; }
   .review-resume-actions .ghost-btn { flex: 1 1 auto; }
   .review-row-main { gap: 8px; padding: 9px 11px; }
   .review-row-id { min-width: 0; }
-  /* 種類は絵だけにする。札ごと消すと問題とクイズが見分けられなくなるので、言葉は
-     読み上げ用に残す（しおりのラベルと同じ手 → .review-row .bookmark-label）。
-     位置の基準は札自身（.review-row-kind の position:relative）―― 基準が無いと
-     この1pxが .content の切り取りから逃げて、ページの終わりより先へスクロールできてしまう */
-  .review-row-kind { min-width: 0; padding: 2px 5px; }
-  .review-row-kind-text {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+  /* 種類の言葉は残す。消すと問題とクイズが見分けられない */
+  .review-row-kind { min-width: 0; }
   .review-bar-note { display: none; }
   .part-tab-sub { display: none; }
   .screen-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
