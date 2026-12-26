@@ -53,6 +53,8 @@ public final class JavaRunner {
                     + "|sealed\\s+|non-sealed\\s+|strictfp\\s+)*(?:class|record|enum|interface)\\s+(\\w+)");
     private static final Pattern MAIN_METHOD =
             Pattern.compile("\\bstatic\\s+(?:public\\s+)?void\\s+main\\s*\\(");
+    private static final Pattern PACKAGE_DECL =
+            Pattern.compile("\\bpackage\\s+(\\w+(?:\\s*\\.\\s*\\w+)*)\\s*;");
 
     /**
      * コンパイル済みのコード。使い終わったら必ず {@link #close()} する（try-with-resources 推奨）。
@@ -120,8 +122,8 @@ public final class JavaRunner {
             return failed("コードが長すぎます（上限 " + SOURCE_LIMIT_CHARS + " 文字）。");
         }
 
-        String className = detectMainClassName(code);
-        if (className == null) {
+        Entry entry = detectEntry(code);
+        if (entry == null) {
             return failed("class の宣言が見つかりません。"
                     + "`public class Main { public static void main(String[] args) { ... } }` の形になっているか確かめましょう。");
         }
@@ -131,12 +133,12 @@ public final class JavaRunner {
             return failed("Javaコンパイラが見つかりません。JRE ではなく JDK で起動してください。");
         }
 
-        String userFileName = className + ".java";
+        String userFileName = entry.fileBase() + ".java";
         // 同梱ライブラリと同じファイル名だと、学習者のコードが上書きされて消える。
         // 原因の分かりにくい不具合になるので、その場で名前を変えてもらう。
         for (SourceFile sf : support) {
             if (sf.path().equals(userFileName)) {
-                return failed("クラス名 " + className + " は同梱ライブラリのファイルと重なっています。"
+                return failed("クラス名 " + entry.fileBase() + " は同梱ライブラリのファイルと重なっています。"
                         + "別のクラス名にしてください。");
             }
         }
@@ -194,9 +196,9 @@ public final class JavaRunner {
             if (diagnostics.isEmpty()) {
                 return failed("コンパイルできませんでした。");
             }
-            return new Compiled(null, className, diagnostics, false, Set.copyOf(libFileNames));
+            return new Compiled(null, entry.mainClass(), diagnostics, false, Set.copyOf(libFileNames));
         }
-        return new Compiled(workDir, className, diagnostics, true, Set.copyOf(libFileNames));
+        return new Compiled(workDir, entry.mainClass(), diagnostics, true, Set.copyOf(libFileNames));
     }
 
     /**
@@ -242,7 +244,7 @@ public final class JavaRunner {
 
         Process process;
         try {
-            process = pb.start();
+            process = RunningProcesses.start(pb, workDir);
         } catch (IOException e) {
             throw new UncheckedIOException("実行プロセスを起動できません", e);
         }
@@ -281,6 +283,8 @@ public final class JavaRunner {
             Thread.currentThread().interrupt();
             timedOut = true;
             exitCode = -1;
+        } finally {
+            RunningProcesses.finished(process);
         }
 
         out.finish();
@@ -356,47 +360,90 @@ public final class JavaRunner {
     }
 
     /**
-     * ソースを保存するファイル名（＝ public クラス名、なければ main を持つクラス名）を決める。
+     * 保存するファイル名と、起動するクラス名。
      *
-     * javac は「public なトップレベル型はファイル名と一致していること」を要求する。
-     * そこで public 宣言があればそれを最優先で採る。ファイル内で最初に現れる public 宣言が
-     * トップレベルのものなので、先頭から探して最初に見つかったものを使う。
-     *
-     * public が1つもない場合はファイル名は自由なので、main の直前の宣言を採用する
-     * （見つからなければ最初の宣言）。
+     * @param fileBase  拡張子を除いたファイル名
+     * @param mainClass {@code java} に渡す名前（{@code package} があれば付ける）
      */
-    static String detectMainClassName(String source) {
+    record Entry(String fileBase, String mainClass) {
+    }
+
+    /**
+     * ソースを保存するファイル名と、起動するクラスを決める。
+     *
+     * <p>見るのは<b>いちばん外側の型だけ</b>。{@code class Main { public static class Node … }} の
+     * {@code Node} は public でもファイル名と関係がなく、これを拾うと正しいコードが
+     * {@code ClassNotFoundException: Node} になる。</p>
+     *
+     * <p>ファイル名は、javac が「public な型はファイル名と一致していること」を要求するので
+     * public な型の名前にする。起動するのは main を持つ型で、両者は違ってもよい
+     * （{@code public enum Color} と {@code class Main} を1つのファイルに書いた場合など）。</p>
+     *
+     * @return 型の宣言が1つも無ければ null
+     */
+    static Entry detectEntry(String source) {
         // コメントや文字列の中に書かれた "class Foo" を拾わないよう、先に潰しておく
         String code = JavaText.blankOutCommentsAndStrings(source);
+        int[] depth = braceDepth(code);
 
-        List<int[]> declarations = new ArrayList<>(); // {開始位置}
+        List<Integer> starts = new ArrayList<>();
         List<String> names = new ArrayList<>();
+        int publicAt = -1;
         Matcher m = CLASS_DECL.matcher(code);
         while (m.find()) {
-            if (m.group().contains("public")) {
-                // public な型はファイル名が決まっている。ここで確定できる
-                return m.group(1);
+            if (depth[m.start()] != 0) {
+                continue;
             }
-            declarations.add(new int[]{m.start()});
+            if (publicAt < 0 && m.group().contains("public")) {
+                publicAt = names.size();
+            }
+            starts.add(m.start());
             names.add(m.group(1));
         }
         if (names.isEmpty()) {
             return null;
         }
+
+        int mainAt = -1;
         Matcher mainMatcher = MAIN_METHOD.matcher(code);
-        if (mainMatcher.find()) {
-            int mainAt = mainMatcher.start();
-            int best = -1;
-            for (int i = 0; i < declarations.size(); i++) {
-                if (declarations.get(i)[0] < mainAt) {
-                    best = i;
-                }
+        while (mainMatcher.find()) {
+            if (depth[mainMatcher.start()] != 1) {
+                continue;   // 入れ子の型の main は起動の入口にしない
             }
-            if (best >= 0) {
-                return names.get(best);
+            int owner = -1;
+            for (int i = 0; i < starts.size() && starts.get(i) < mainMatcher.start(); i++) {
+                owner = i;
+            }
+            // main が複数あるときは、public な型のものを優先し、無ければ最初のもの
+            if (owner >= 0 && (mainAt < 0 || owner == publicAt)) {
+                mainAt = owner;
             }
         }
-        return names.get(0);
+        int file = publicAt >= 0 ? publicAt : Math.max(mainAt, 0);
+        String mainClass = names.get(mainAt >= 0 ? mainAt : file);
+
+        Matcher pkg = PACKAGE_DECL.matcher(code);
+        if (pkg.find() && pkg.start() < starts.get(0)) {
+            mainClass = pkg.group(1).replaceAll("\\s+", "") + "." + mainClass;
+        }
+        return new Entry(names.get(file), mainClass);
+    }
+
+    /** 各文字の位置が、波括弧の何重の内側にあるか。 */
+    private static int[] braceDepth(String code) {
+        int[] depth = new int[code.length()];
+        int now = 0;
+        for (int i = 0; i < code.length(); i++) {
+            char c = code.charAt(i);
+            if (c == '}' && now > 0) {
+                now--;
+            }
+            depth[i] = now;
+            if (c == '{') {
+                now++;
+            }
+        }
+        return depth;
     }
 
     /**
@@ -516,8 +563,8 @@ public final class JavaRunner {
                     // 消せなくても致命的ではない（OSの一時領域なので後で片付く）
                 }
             });
-        } catch (IOException ignored) {
-            // 同上
+        } catch (IOException | UncheckedIOException ignored) {
+            // 同上（終了時は、実行を頼んだスレッドと同時に消しに来ることがある）
         }
     }
 

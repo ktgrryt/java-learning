@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -68,6 +70,12 @@ public final class UpdateCheck {
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
+
+    /**
+     * 本文を読み終えるまでの上限。{@link #REQUEST_TIMEOUT} は<b>ヘッダが届くまで</b>しか
+     * 見ていないので、本文の途中で相手が黙ると、これが無ければいつまでも待つ。
+     */
+    private static final Duration BODY_TIMEOUT = Duration.ofSeconds(5);
 
     /** README は3KB弱。嘘の Content-Length を書かれても、ここで頭打ちにする。 */
     private static final int MAX_BODY_BYTES = 64 * 1024;
@@ -173,10 +181,25 @@ public final class UpdateCheck {
         }
     }
 
-    /** 本文を {@link #MAX_BODY_BYTES} で打ち切って読む。 */
+    /** 本文を {@link #MAX_BODY_BYTES} と {@link #BODY_TIMEOUT} で打ち切って読む。 */
     private static String readCapped(HttpResponse<InputStream> response) throws Exception {
-        try (InputStream in = response.body()) {
-            return new String(in.readNBytes(MAX_BODY_BYTES), StandardCharsets.UTF_8);
+        return readCapped(response.body(), BODY_TIMEOUT);
+    }
+
+    /** 時間切れなら例外を投げる。閉じると、読んでいる側の待ちも解ける。 */
+    static String readCapped(InputStream body, Duration timeout) throws Exception {
+        CompletableFuture<byte[]> read = new CompletableFuture<>();
+        Thread reader = new Thread(() -> {
+            try {
+                read.complete(body.readNBytes(MAX_BODY_BYTES));
+            } catch (Throwable e) {
+                read.completeExceptionally(e);
+            }
+        }, "jq-update-body");
+        reader.setDaemon(true);
+        reader.start();
+        try (body) {
+            return new String(read.get(timeout.toMillis(), TimeUnit.MILLISECONDS), StandardCharsets.UTF_8);
         }
     }
 

@@ -911,7 +911,10 @@ public final class ApiHandler implements HttpHandler {
         } else {
             progress.saveCode(Lesson.taskKey(lessonId, taskId), requireCode(body));
         }
-        return Map.of("ok", true);
+        // 書き出してから返す。溜めたまま ok と返すと、空き容量や権限のせいで書けなかったときに
+        // 画面が「保存できた」と思い込み、書いたコードが次の起動で消えて初めて分かる
+        progress.flushNow();
+        return Map.of("ok", true, "saveFailed", progress.saveFailed());
     }
 
     /** 初回案内の完了を、応答を返す前にセーブデータへ書き出す。 */

@@ -2486,13 +2486,69 @@ const HELPERS = `window.__t = {
   const errors = await ev(`window.__jqErrors || []`);
   check(errors.length === 0, '画面のJavaScriptが例外を出していない', errors);
 
+  // ── 自動保存の取りこぼし（他の検査が見る下書きを変えないよう、最後に行う）────────
+  // 保存は打鍵の0.8秒後なので、その前に別のレッスンへ移る・読み直す、のどちらでも
+  // 消えないことを見る。画面には出ない失敗なので、サーバの中身で確かめる。
+  const pair = await ev(`(async () => {
+    const state = await (await fetch('/api/state')).json();
+    const ids = [];
+    state.chapters.forEach(ch => ch.lessons.forEach(l => {
+      const first = (l.tasks || [])[0];
+      if (first && first.id === '${TASK}' && first.type === 'single-file') { ids.push(l.id); }
+    }));
+    return ids.slice(-2);
+  })()`);
+  const savedCodes = () => ev(`(async () => {
+    const state = await (await fetch('/api/state')).json();
+    const out = {};
+    state.chapters.forEach(ch => ch.lessons.forEach(l => {
+      if (${JSON.stringify(pair)}.indexOf(l.id) >= 0) { out[l.id] = l.tasks[0].savedCode || ''; }
+    }));
+    return out;
+  })()`);
+  await open(`#${pair[0]}`);
+  await ev(`(async () => {
+    window.__t.type('// 移る前の下書き');
+    const before = window.__t.editor();
+    location.hash = '#${pair[1]}';
+    await window.__t.until(() => window.__t.editor() && window.__t.editor() !== before);
+    window.__t.type('// 移った先の下書き');
+    await window.__t.sleep(1800);
+  })()`);
+  const both = await savedCodes();
+  check(both[pair[0]] === '// 移る前の下書き' && both[pair[1]] === '// 移った先の下書き',
+    '打ってすぐ別のレッスンの同じ番号の問題を打っても、両方とも保存される', both);
+
+  await ev(`window.__t.type('// 読み直す直前の下書き')`);
+  await open(`#${pair[1]}`);
+  const reloaded = await ev(`window.__t.editor().value`);
+  check(reloaded === '// 読み直す直前の下書き', '打ってすぐ読み直しても保存される', reloaded);
+
+  const alertState = await ev(`(async () => {
+    const el = document.getElementById('saveAlert');
+    const real = window.fetch;
+    window.fetch = (input, init) => String(input).indexOf('/api/save') >= 0
+      ? Promise.reject(new TypeError('Failed to fetch')) : real(input, init);
+    const before = el.hidden;
+    window.__t.type('// つながらない間の下書き');
+    await window.__t.until(() => !el.hidden, 20);
+    const shown = !el.hidden && el.textContent;
+    window.fetch = real;
+    await window.__t.until(() => el.hidden, 40);
+    return { before, shown, after: el.hidden };
+  })()`);
+  check(alertState.before && /保存できていません/.test(alertState.shown || '') && alertState.after,
+    '保存できない間は警告が出続け、つながったら自動で保存して消える', alertState);
+  check((await savedCodes())[pair[1]] === '// つながらない間の下書き',
+    'つながらない間に書いた下書きも、あとから保存される');
+
   close();
   if (failures > 0) {
     console.log(`\n${RED}学習画面の検査に失敗しました（${failures}件）${RESET}`);
     process.exit(1);
   }
   console.log(`\n${GREEN}LEARN UI OK: 誤答・コンパイルエラー・ヒント・模範解答・`
-    + `★と報酬・1問1枚のパネル・獲得の履歴・自動保存・カフェへの寄り道と位置の復元`
+    + `★と報酬・1問1枚のパネル・獲得の履歴・自動保存（すぐ移る・読み直す・つながらない場合も）・カフェへの寄り道と位置の復元`
     + `（レッスンと復習の両方）・復習の出題・`
     + `途中で抜けたセットの「続きから」・1つ前の項目へ戻る・問題と混在するクイズ・`
     + `復習の絞り込み（状態と種類の2軸・一覧と出題の両方に効くこと）・`

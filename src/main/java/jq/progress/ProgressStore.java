@@ -217,6 +217,9 @@ public final class ProgressStore {
     /** ディスクに書けていない変更があるか。 */
     private boolean dirty;
 
+    /** 最後の書き出しが失敗したままか。画面へ伝えるために覚える（{@link #saveFailed()}）。 */
+    private boolean saveFailed;
+
     /**
      * 書き出しを永久に止める札。読み込みが途中で落ちたときに立てる（{@link #load()}）。
      *
@@ -550,6 +553,14 @@ public final class ProgressStore {
     // ------------------------------------------------------------------ read
 
     /**
+     * 進捗をディスクへ書けていない状態か。空き容量や権限が原因で、続けて書けないことが多い。
+     * 書き直しは定期便（{@link #TRICKLE_SAVE_INTERVAL_SEC}）が続け、書けたら false に戻る。
+     */
+    public synchronized boolean saveFailed() {
+        return saveFailed;
+    }
+
+    /**
      * 進捗の保存先。設定パネルに出すためのもので、書き込みには使わない
      * （書き出しは全てこのクラスの中で行う）。
      */
@@ -771,6 +782,7 @@ public final class ProgressStore {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("onboardingRequired", isOnboardingRequired());
         m.put("onboardingCompleted", onboardingCompleted);
+        m.put("saveFailed", saveFailed);
         m.put("starCount", cleared.size());
         m.put("streak", streak());
         // 1日の区切り（時）。画面も「今日ぶん」を同じ境目で数える必要があるので、
@@ -2287,10 +2299,14 @@ public final class ProgressStore {
                 Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
                 writeDurably(tmp, json);
                 replace(tmp, file);
+                synchronized (this) {
+                    saveFailed = false;
+                }
             } catch (IOException e) {
                 System.err.println("進捗を保存できませんでした: " + e.getMessage());
                 synchronized (this) {
                     dirty = true;   // 次の機会に書き直す
+                    saveFailed = true;
                 }
             }
         }

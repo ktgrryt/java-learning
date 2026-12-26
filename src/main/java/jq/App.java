@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer;
 import jq.content.ContentLoader;
 import jq.progress.ProgressLock;
 import jq.progress.ProgressStore;
+import jq.runner.RunningProcesses;
 import jq.web.ApiHandler;
 import jq.web.EnvironmentInfo;
 import jq.web.StaticHandler;
@@ -85,6 +86,9 @@ public final class App {
             server.stop(0);
             // 進捗の書き出しはまとめて遅らせているので、終了前に必ず1回吐き出す
             progress.flushNow();
+            // 実行中のコードを止める。5秒の制限を数えているのはこのプロセスなので、
+            // 残すと無限ループが動き続ける。記録の書き出しを待たせないよう、そのあとに行う
+            RunningProcesses.stopAll();
             // 錠を手放すのは書き出したあと。先に手放すと、書いている途中に次のプロセスが入れる
             lock.close();
             System.out.println("Java Café を終了しました。おつかれさまでした。");

@@ -143,7 +143,7 @@ public final class ProjectRunner {
 
         Process process;
         try {
-            process = builder.start();
+            process = RunningProcesses.start(builder, workDir);
         } catch (IOException e) {
             return new Result(false, false, false, -1, "", false,
                     toolError(spec.command().get(0), e), elapsedMs(startedAt));
@@ -167,6 +167,8 @@ public final class ProjectRunner {
             Thread.currentThread().interrupt();
             timedOut = true;
             exitCode = -1;
+        } finally {
+            RunningProcesses.finished(process);
         }
         pump.finish();
         return new Result(true, !timedOut && exitCode == 0, timedOut, exitCode,

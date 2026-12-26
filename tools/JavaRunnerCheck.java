@@ -1,6 +1,7 @@
 import jq.runner.Diagnostic;
 import jq.runner.JavaRunner;
 import jq.runner.RunResult;
+import jq.runner.RunningProcesses;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,7 +20,11 @@ public final class JavaRunnerCheck {
         stackTraceKeepsTheLearnersLine();
         normalExitCleansUpChild();
         timeoutCleansUpChild();
-        System.out.println("java runner（入出力・import忘れのヒント・自分の行が残るstack trace・子プロセス回収）"
+        entryPointIsTheOuterClass();
+        // 以後の起動を断る状態になるので、必ず最後に行う
+        appShutdownStopsRunningCode();
+        System.out.println("java runner（入出力・import忘れのヒント・自分の行が残るstack trace・子プロセス回収・"
+                + "起動するクラスの見分け・アプリ終了時の停止）"
                 + ": すべて合格");
     }
 
@@ -263,6 +268,65 @@ public final class JavaRunnerCheck {
             Thread.sleep(1_000);
             require(!Files.exists(marker),
                     "timeout後も子Javaプロセスが動作を続けています");
+        } finally {
+            Files.deleteIfExists(marker);
+        }
+    }
+
+    /** 入れ子の public な型や package 宣言があっても、main を持つ外側のクラスを起動する。 */
+    private static void entryPointIsTheOuterClass() throws Exception {
+        String main = "public static void main(String[] args) { System.out.println(\"entry ok\"); }";
+        requireEntry("class Main { public static class Node { int v; } " + main + " }", "入れ子の public class");
+        requireEntry("class Main { public enum Color { RED } " + main + " }", "入れ子の public enum");
+        requireEntry("public enum Color { RED }\nclass Main { " + main + " }", "mainを持たない public な型");
+        requireEntry("package com.example;\npublic class Main { " + main + " }", "package 宣言");
+        requireEntry("class Helper { }\nclass Main { " + main + " }", "public が無いコード");
+        requireEntry("class Main { " + main + " }\nclass Tail { static class In { "
+                + "static void main(String[] a) { } } }", "入れ子の型にある main");
+    }
+
+    private static void requireEntry(String source, String what) throws Exception {
+        JavaRunner runner = new JavaRunner();
+        try (JavaRunner.Compiled compiled = runner.compile(source)) {
+            require(compiled.success(), what + "のコードをコンパイルできませんでした: " + compiled.diagnostics());
+            RunResult result = runner.run(compiled, "");
+            require(result.exitCode() == 0 && result.stdout().contains("entry ok"),
+                    what + "のコードを起動できませんでした（" + compiled.mainClass() + "）: " + result);
+        }
+    }
+
+    /**
+     * アプリが終わるとき、実行中のコードも止める。5秒の制限を数えているのはアプリ自身なので、
+     * 残すと無限ループがCPUを使い切ったまま動き続ける。
+     */
+    private static void appShutdownStopsRunningCode() throws Exception {
+        Path marker = Files.createTempFile("jq-java-shutdown-", ".marker");
+        Files.delete(marker);
+        String source = """
+                public class Main {
+                    public static void main(String[] args) throws Exception {
+                        java.nio.file.Path marker = java.nio.file.Path.of("%s");
+                        while (true) {
+                            java.nio.file.Files.writeString(marker, "alive");
+                            Thread.sleep(50);
+                        }
+                    }
+                }
+                """.formatted(marker.toString().replace("\\", "\\\\"));
+        try {
+            JavaRunner runner = new JavaRunner();
+            try (JavaRunner.Compiled compiled = runner.compile(source)) {
+                require(compiled.success(), "終了検査用コードをコンパイルできませんでした: " + compiled.diagnostics());
+                Thread request = new Thread(() -> runner.run(compiled, ""));
+                request.start();
+                for (int i = 0; i < 80 && !Files.exists(marker); i++) Thread.sleep(50);
+                require(Files.exists(marker), "終了検査用コードが動き始めませんでした");
+                RunningProcesses.stopAll();
+                Files.deleteIfExists(marker);
+                Thread.sleep(500);
+                require(!Files.exists(marker), "アプリの終了後も、実行中のコードが動き続けています");
+                request.join();
+            }
         } finally {
             Files.deleteIfExists(marker);
         }
