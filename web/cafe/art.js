@@ -9,7 +9,7 @@
  * reliefs: 画素ごとの高さと日の当たり方の絵（relief-….webp）がある背景。人の影を物の形に沿って曲げるのに使う
  * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */
 window.CAFE_ART = {
-  v: 'f9963b6c31',
+  v: 'df61ec5c34',
   props: {
     day: {
       pots: [0, 2551, 841, 692, 286, 81, 746],
@@ -588,7 +588,7 @@ window.CAFE_ART = {
     15: [[441, 0, 1146, 501, 138, 168, 648], [77, 184, 1099, 412, 29, 114, 531], [1226, 0, 1192, 358, 44, 134, 647], [1272, 0, 928, 297, 59, 118, 415], [224, 0, 850, 512, 215, 174, 646], [0, 0, 457, 536, 222, 182, 670], [808, 0, 595, 480, 137, 143, 602], [947, 0, 700, 434, 138, 137, 550], [669, 0, 698, 682, 137, 144, 805], [1087, 0, 791, 743, 137, 137, 859], [581, 0, 1015, 730, 86, 157, 860], [0, 184, 1234, 654, 75, 116, 768]],
     16: [[442, 0, 1146, 501, 138, 168, 648], [186, 211, 1099, 412, 29, 114, 531], [1265, 0, 1192, 352, 44, 140, 647], [125, 211, 928, 297, 59, 118, 415], [0, 0, 839, 462, 191, 209, 635], [193, 0, 419, 541, 247, 181, 668], [961, 0, 560, 478, 157, 148, 604], [670, 0, 644, 529, 144, 149, 656], [816, 0, 695, 678, 143, 149, 805], [1120, 0, 788, 732, 143, 148, 859], [582, 0, 1015, 723, 86, 164, 860], [0, 211, 1213, 657, 123, 128, 767], [217, 211, 992, 415, 127, 100, 705]]
   },
-  reliefs: ["shop-02"],
+  reliefs: ["room-02", "room-03", "room-04", "room-05", "room-06", "room-07", "room-08", "room-09", "room-10", "room-11", "room-12", "room-13", "room-14", "room-15", "room-16", "shop-01", "shop-02", "shop-03", "shop-04", "shop-05", "shop-06", "shop-07", "shop-08", "shop-09", "shop-10", "shop-11", "shop-12", "shop-13", "shop-14", "shop-15", "shop-16"],
   icons: ["mat", "menuboard", "grindstand", "espressobar", "roaster", "pos", "cupstatue", "flagroaster", "airboard", "globe", "holosign", "goldcup", "cloudtower", "orrery", "hourglass", "altar", "mugs", "handmill", "brew", "barseats", "kitchen", "mobile", "delivery", "robot", "smartkitchen", "lab", "orbitroaster", "planetbrew", "cluster", "sunball", "singularity", "omega", "stampdesk", "dripstand", "pastry", "livestage", "longtable", "beancrates", "packline", "catering", "festbar", "ferris", "summit", "roundtable", "galaxybar", "musicbox", "portal", "genesis", "tipjar", "cookies", "latte", "cakes", "flight", "school", "vipseat", "concierge", "sofa", "champagne", "chest", "trophy", "oracle", "starbar", "wisdom", "throne", "refill", "memoboard", "shelfcase", "herbs", "siphon", "journal", "bell", "archive", "clock", "library", "bookcase", "memroaster", "neural", "corridor", "memory", "immortal", "warmpot", "selfbar", "kiosk", "brewline", "checkout", "server", "forecast", "control", "vending", "autocafe", "grid", "aicore", "cloudcore", "dronedock", "quantum", "eternalai", "drip_statue", "tamper", "stampbook", "luckycoin", "madeleine", "megaphone", "rushbell", "boostblend", "truck", "holecake", "mapboard", "invitation", "toolbox", "droplet", "goldencoin", "notebook", "lifetrophy", "ooroaster", "pipeline", "threads", "hq", "triblend", "ctltower", "blueprint", "crown"],
   decorIcons: ["boardsign", "cupsign", "neonsign", "woodbench", "terrace", "swing", "flowerbed", "fountain", "doghouse", "painting", "cuckoo", "stainedglass", "striperug", "persian", "starrug", "gramophone", "aquarium", "grandpiano"]
 };

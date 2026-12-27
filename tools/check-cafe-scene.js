@@ -49,6 +49,9 @@ for (var near = 1; near <= scene.maxLevel; near++) {
   ok('ランク' + near + 'の店・店内・家具に、2倍の細かさの絵がある', is('2x/shop-' + two(near), 3840, 2160)
     && (near === 1 || is('2x/room-' + two(near), 3840, 2160)) && is('2x/front-' + two(near), sheet[0] * 2, sheet[1] * 2));
 }
+// 人の影を柵や家具の形に沿って曲げるための、画素ごとの高さの絵。背景と1画素でもずれると影が物から外れる
+ok('すべての外観と店内に、影を曲げるための高さの絵がある', index.reliefs.length === scene.maxLevel * 2 - 1
+  && index.reliefs.every(function (name) { return is('relief-' + name, 1920, 1080) && is(name, 1920, 1080); }));
 ['props', 'decor'].forEach(function (kind) {
   LIGHTS.forEach(function (light) {
     var all = index[kind][light];

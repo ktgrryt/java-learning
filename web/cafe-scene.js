@@ -843,6 +843,10 @@
     var c = document.createElement('canvas');
     c.width = img.width;
     c.height = img.height;
+    // 高さの絵は1枚8MBほどになる。店を着せ替えても増え続けないよう、いまの店の外と中だけを持つ
+    if (name.indexOf('relief-') === 0) {
+      Object.keys(pixels).forEach(function (old) { if (old.indexOf('relief-') === 0 && old.slice(-2) !== name.slice(-2)) { delete pixels[old]; } });
+    }
     var g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(img, 0, 0);
     try { pixels[name] = g.getImageData(0, 0, c.width, c.height); } catch (e) { pixels[name] = null; }
@@ -859,7 +863,7 @@
         for (var x = 0; x < W; x += 2) {
           var q = (y * W + x) * 4;
           // 敷石の目地のような細い筋は数えない
-          if (land.data[q] > 25 || !land.data[q + 1]) { land.rough[(y / PATCH | 0) * cols + (x / PATCH | 0)]++; }
+          if (land.data[q] > 45 || !land.data[q + 1]) { land.rough[(y / PATCH | 0) * cols + (x / PATCH | 0)]++; }
         }
       }
     }
@@ -874,7 +878,7 @@
   var bent = null;           // 曲げた影を1人ぶんずつ作る下書き
   /** 影を背景の物の形に沿わせて描く。高さの絵がまだ無いときは false。 */
   function drawBentShade(ctx, m, light, relief) {
-    var land = relief && pixelsOf(relief);
+    var land = relief && !stage.heavy && pixelsOf(relief);     // 描くのが間に合わない機械では、平らな影のまま
     var flat = land && pixelsOf('shades-' + light);
     if (!flat) { return false; }
     var foot = heightAt(m);
@@ -899,8 +903,11 @@
       bent = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       bent.canvas.width = Math.max(w, 320);
       bent.canvas.height = Math.max(h, 260);
+      bent.sheet = bent.createImageData(bent.canvas.width, bent.canvas.height);
     }
-    var out = bent.createImageData(w, h);
+    var out = bent.sheet;
+    var wide = out.width;
+    out.data.fill(0, 0, wide * h * 4);
     var fine = SHADE[4];
     var cell = poseCell(m, SHADE);
     var cw = SHADE[0] * fine;
@@ -911,11 +918,18 @@
       var y = top + j;
       var row = (y * W + left) * 4;
       for (var i = 0; i < w; i++, row += 4) {
-        var lit = map[row + 1];
-        if (!lit) { continue; }
-        var rise = map[row] / 100 - foot;
-        if (rise > RISE) { continue; }
         var x = left + i;
+        var lit = map[row + 1];
+        var rise = map[row] ? map[row] / 100 - 0.2 - foot : 0;      // 0.2 は render.py が足した分
+        // 歩道・縁石・敷石くらいの段差では、影の向きを変えない（人の足元の高さも、段差までは追っていない）
+        rise = rise < -0.09 ? rise + 0.09 : rise < 0.06 ? 0 : rise < 0.26 ? (rise - 0.06) * 1.3 : rise;
+        if (rise < 0.12 && lit < 255) {     // 日陰に立っていても、足元のすぐまわりだけは暗い
+          var dx = x - at[0];
+          var dy = (y - at[1]) * 2;
+          var near = 1 - Math.sqrt(dx * dx + dy * dy) / 30;
+          if (near > 0) { lit += (255 - lit) * near; }
+        }
+        if (!lit || rise > RISE) { continue; }
         var u = (x + rise * vx - at[0] + SHADE[2]) * fine;
         var v = (y + rise * vy - at[1] + SHADE[3]) * fine;
         if (u < 0 || v < 0 || u >= cw - 1 || v >= ch - 1) { continue; }
@@ -933,14 +947,14 @@
         var q2 = q + flat.width * 4;
         var dark = (src[q + 3] * (1 - a) + src[q + 7] * a) * (1 - b) + (src[q2 + 3] * (1 - a) + src[q2 + 7] * a) * b;
         if (dark < 1) { continue; }
-        var to = (j * w + i) * 4;
+        var to = (j * wide + i) * 4;
         out.data[to] = src[q];
         out.data[to + 1] = src[q + 1];
         out.data[to + 2] = src[q + 2];
         out.data[to + 3] = dark * lit / 255;
       }
     }
-    bent.putImageData(out, 0, 0);
+    bent.putImageData(out, 0, 0, 0, 0, w, h);
     ctx.globalAlpha = alpha;
     ctx.drawImage(bent.canvas, 0, 0, w, h, left, top, w, h);
     ctx.globalAlpha = 1;

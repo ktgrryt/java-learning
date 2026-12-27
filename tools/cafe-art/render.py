@@ -123,10 +123,10 @@ def one_shop(n, a):
 def relief(name, a):
     """いま場にある物の、画素ごとの高さ(赤)と日の当たり方(緑)。人の影を物の形に沿って曲げるのに画面が使う。
 
-    赤は 1/100 単位。日陰と、人の影が届かない 1.8 より高い所は両方 0 にして、ファイルを小さくする。緑は、地面と比べた日光の強さ。
+    赤は 1/100 単位で、車道は敷地より低いので 0.2 足してある。日陰と、人の影が届かない 1.8 より高い所は両方 0 にして、ファイルを小さくする。緑は、地面と比べた日光の強さ。
     もう日陰の所や日に背を向けた面では、人の影が重なっても暗くならない。"""
     import numpy as np
-    from PIL import Image
+    from PIL import Image, ImageFilter
     b = kit.bpy
     sc = b.context.scene
     sc.cycles.use_denoising = sc.cycles.use_adaptive_sampling = False
@@ -152,10 +152,12 @@ def relief(name, a):
         return v.reshape(h, w, 4)[::-1]
 
     def height(t):
-        pos, sep, k, e = (t.nodes.new('ShaderNode' + n) for n in ('NewGeometry', 'SeparateXYZ', 'Math', 'Emission'))
+        pos, sep, up, k, e = (t.nodes.new('ShaderNode' + n) for n in ('NewGeometry', 'SeparateXYZ', 'Math', 'Math', 'Emission'))
+        up.operation, up.inputs[1].default_value = 'ADD', .2
         k.operation, k.inputs[1].default_value = 'MULTIPLY', 1 / 2.55
         t.links.new(pos.outputs['Position'], sep.inputs[0])
-        t.links.new(sep.outputs[2], k.inputs[0])
+        t.links.new(sep.outputs[2], up.inputs[0])
+        t.links.new(up.outputs[0], k.inputs[0])
         t.links.new(k.outputs[0], e.inputs[0])
         return e.outputs[0]
 
@@ -172,10 +174,20 @@ def relief(name, a):
     sc.cycles.max_bounces = 0
     sun = shoot(white, 16, 1.2)[:, :, 0] / math.cos(math.radians(stage.LIGHTS[LIGHT[int(name[-2:])]]['rot'][0]))
     out = np.zeros((*z.shape, 3), np.uint8)
-    out[:, :, 0] = np.clip(z * 255 + .5, 0, 255)
-    out[:, :, 1] = np.clip(np.round(sun * 15), 0, 15) * 17
-    out[(out[:, :, 1] == 0) | (z > 1.8 / 2.55)] = 0
+    # 敷石のすき間の底まで拾うと、そこだけ影がずれて筋になる。2画素より細いすき間は、まわりの高さで埋める
+    top = Image.fromarray(np.clip(z * 255 + .5, 0, 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
+    out[:, :, 0] = np.asarray(top)
+    # 敷石の目地や縁石の角のような細い筋まで日陰に数えると、影に白い線が入る。日向を1画素ぶん広げて埋める
+    lit = Image.fromarray((np.clip(sun, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.6))
+    out[:, :, 1] = np.round(np.asarray(lit) / 17) * 17
+    out[(out[:, :, 1] == 0) | (out[:, :, 0] > 200)] = 0
     Image.fromarray(out).save(os.path.join(a.out, 'relief-%s.webp' % name), lossless=True, quality=100, method=6)
+
+
+def reliefs(n, a):
+    one_shop(n, a)
+    if n > 1:
+        one_room(n, a)
 
 
 # 外観の建物の広さ (左の壁x, 右の壁x, 手前の壁y, 奥の壁y)。shops.py の Plan と同じ値
@@ -238,6 +250,8 @@ def one_room(n, a):
             if k not in decor.ITEMS:
                 stand(k, old, n)
     crop(a)
+    if a.what == 'relief':
+        return relief('room-%02d' % n, a)
     p = os.path.join(a.work, 'room-%02d.png' % n)
     stage.render(p)
     dst = os.path.join(a.out, 'room-%02d.webp' % n)
@@ -860,4 +874,4 @@ if __name__ == '__main__':
     if a.what == 'index':
         index(a)
     for i in a.ids if a.what != 'icons' else ():
-        dict(shop=one_shop, room=one_room, relief=one_shop, thumb=thumb, network=net, props=one_prop, decor=one_decor, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
+        dict(shop=one_shop, room=one_room, relief=reliefs, thumb=thumb, network=net, props=one_prop, decor=one_decor, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
