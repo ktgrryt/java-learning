@@ -4634,7 +4634,7 @@
         renderCafe();
         if (item.placed) { return; }
         CafeScene.spotlight(id);
-        if (!item.owned) { toast(res.decor.emoji + ' 「' + res.decor.name + '」を' + (item.inside ? cafeInsideName() : '店の外') + 'に置きました。居心地 +'
+        if (!item.owned) { shopToast(res.decor.emoji + ' 「' + res.decor.name + '」を' + (item.inside ? cafeInsideName() : '店の外') + 'に置きました。居心地 +'
           + numberText(cafeState().comfortPercent) + '%'); }
       })
       .catch(toastError)
@@ -4650,7 +4650,7 @@
         renderCafe();
         showCafePurchase(null, cafeState().upgrades, id);
         // 前の設備が店に残ることもあるので「〜から〜へ」とは言わない
-        toast(res.upgrade.emoji + ' 「' + res.upgrade.name + '」を導入しました');
+        shopToast(res.upgrade.emoji + ' 「' + res.upgrade.name + '」を導入しました');
       })
       .catch(toastError);
   }
@@ -4664,7 +4664,7 @@
         renderCafe();
         showCafePurchase('auto', cafeState().automation, id);
         syncCafePassiveMode();
-        toast(res.automation.emoji + ' 「' + res.automation.name + '」が自動営業を始めました');
+        shopToast(res.automation.emoji + ' 「' + res.automation.name + '」が自動営業を始めました');
       })
       .catch(toastError);
   }
@@ -4676,7 +4676,7 @@
         renderHeader();
         renderCafe();
         showCafeCollected(id);
-        toast(res.item.emoji + ' 「' + res.item.name + '」を獲得しました');
+        shopToast(res.item.emoji + ' 「' + res.item.name + '」を獲得しました');
       })
       .catch(toastError);
   }
@@ -4687,7 +4687,7 @@
         applyDelta(res.delta);
         renderHeader();
         renderCafe();
-        toast('+' + numberText(res.expansion.addedStores) + '店舗オープン！ 全'
+        shopToast('+' + numberText(res.expansion.addedStores) + '店舗オープン！ 全'
           + numberText(res.expansion.storeCount) + '店舗になりました');
       })
       .catch(toastError);
@@ -4699,7 +4699,7 @@
         applyDelta(res.delta);
         renderHeader();
         renderCafe();
-        toast(res.investment.emoji + ' 「' + res.investment.name + '」へ投資しました');
+        shopToast(res.investment.emoji + ' 「' + res.investment.name + '」へ投資しました');
       })
       .catch(toastError);
   }
@@ -7302,6 +7302,17 @@
   /** 従来の短い操作結果も同じ右上通知へ送り、同時発生時の上書きを防ぐ。 */
   function toast(message) {
     enqueueNotification({ type: 'message', message: String(message), duration: 5000 });
+  }
+
+  /**
+   * カフェの買い物の結果。続けて買ったときは最後の1件だけを出す。
+   * 全部を順番に出すと、あとの大事な通知（報酬など）が何十秒も待たされるため。
+   */
+  function shopToast(message) {
+    notificationQueue = notificationQueue.filter(function (each) { return !each.shop; });
+    var last = activeNotification && activeNotification.shop;
+    enqueueNotification({ type: 'message', message: String(message), duration: 5000, shop: true });
+    if (last) { dismissNotification(); }
   }
 
   function enqueueNotification(notification) {

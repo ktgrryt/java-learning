@@ -214,7 +214,7 @@ function connect(url) {
     const cafe = async () => (await (await fetch('/api/state')).json()).progress.cafe;
     const card = id => document.querySelector('#cafePaneldecor [data-id="' + id + '"]');
     const label = () => document.querySelector('#cafeSceneSlot [aria-label]').getAttribute('aria-label');
-    const placed = c => c.decor.filter(d => d.placed).map(d => d.id).join();
+    const placed = c => c.decor.filter(d => d.placed && !d.inside).map(d => d.id).join();
     document.querySelector('.cafe-view [data-view="inside"]').click();
     document.getElementById('cafeTabdecor').click();
     await wait(300);
@@ -223,7 +223,9 @@ function connect(url) {
     const allInside = offered.length === 9 && offered.every(id => start.decor.find(d => d.id === id).inside);
     card('painting').click(); await wait(500);
     const insideLabel = label();
-    document.querySelector('.cafe-decor-sides [data-view="outside"]').click();
+    const toOutside = document.querySelector('.cafe-decor-sides [data-view="outside"]');
+    toOutside.focus();
+    toOutside.click();
     await wait(300);
     const outside = document.querySelector('.cafe-view [data-view="outside"]').getAttribute('aria-pressed')
       + (document.activeElement.closest('.cafe-decor-sides') ? '' : ' フォーカスが外れた');
