@@ -809,11 +809,13 @@
      数字は render.py の CELL・SCELL と同じ [幅, 高さ, 足元x, 足元y, シートの細かさ]。 */
   var BODY = [84, 136, 42, 116, 1.5];
   var SHADE = [200, 72, 36, 52, 0.75];
+  var presence = 1;     // 外と店内を重ねて描く間だけ、外の人をこの濃さにする
   function drawPose(ctx, sheet, box, m, light) {
     var img = pic(sheet + light);
     if (!img) { return; }
     var at = project(m.x, m.y, heightAt(m));
-    var alpha = clearView([at[0], at[1] - 45], 30);
+    var alpha = clearView([at[0], at[1] - 45], 30) * presence;
+    if (alpha <= 0) { return; }
     var frame = m.still > 0.12 ? WALK_FRAMES : Math.floor(m.step / STRIDE * WALK_FRAMES) % WALK_FRAMES;
     var w = box[0] * box[4];
     var h = box[1] * box[4];
@@ -1028,7 +1030,7 @@
   }
 
   /** 外か店内のどちらか一方を、奥から手前へ描く。 */
-  function drawSide(ctx, s, inside) {
+  function drawSide(ctx, s, inside, trim) {
     var light = lightOf(s.view.level);
     var open = openAir(s.view.level);
     inside = inside && !open;
@@ -1042,6 +1044,7 @@
     }
     ctx.drawImage(shop.img, 0, 0, W, H);
     ctx.globalAlpha = 1;
+    if (trim) { trim(); }     // 背景だけを整える。人や物はこのあと、薄くせずに描く
 
     var crowd = inside ? s.room : s.out;
     if (!inside) { drawDoor(ctx, crowd, shop, light, s.view.level); }
@@ -1141,10 +1144,10 @@
     if (!s.zoom) { drawCoins(ctx, s); }
   }
 
-  /** 画面の x0..x1, y0..y1 に描いた絵の四辺を、内側へ幅 band だけ透けさせる。 */
-  function feather(ctx, x0, y0, x1, y1, band) {
+  /** 画面の x0..x1 に描いた絵の左右と、下端 y1 を、内側へ幅 band だけ透けさせる。 */
+  function feather(ctx, x0, x1, y1, band) {
     ctx.globalCompositeOperation = 'destination-out';
-    [[x0, 0, 1, 0], [x1, 0, -1, 0], [0, y0, 0, 1], [0, y1, 0, -1]].forEach(function (e) {
+    [[x0, 0, 1, 0], [x1, 0, -1, 0], [0, y1, 0, -1]].forEach(function (e) {
       var g = ctx.createLinearGradient(e[0], e[1], e[0] + e[2] * band, e[1] + e[3] * band);
       g.addColorStop(0, 'rgba(0,0,0,1)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -1156,11 +1159,14 @@
 
   /** 近づきながら、外の絵の上に店内を mix の濃さで重ねる。まだ何も描けないときは false。 */
   function drawBoth(ctx, s) {
+    var ready = !!pic(backdrop(s.view.level, true));
     ctx.save();
     approach(ctx, s, false);
+    presence = ready ? 1 - ease(s.mix) : 1;     // 店内の絵には店内側の通行人が出るので、外の人は入れ替わりに消す
     var drawn = drawSide(ctx, s, false);
+    presence = 1;
     ctx.restore();
-    if (s.mix <= 0 || !pic(backdrop(s.view.level, true))) { return drawn; }
+    if (s.mix <= 0 || !ready) { return drawn; }
     if (!s.layer) {
       s.layer = document.createElement('canvas');
       s.layer.width = s.canvas.width;
@@ -1171,15 +1177,21 @@
     over.clearRect(0, 0, W, H);
     over.save();
     approach(over, s, true);
-    drawSide(over, s, true);
-    over.restore();
-    // 着く前の店内の絵は画面より少し小さい。四角い縁が見えないよう、まわりを外の絵へなじませる
     var a = approachOf(s, true);
-    if (a.k < 1) {
+    drawSide(over, s, true, a.k < 1 && function () {
+      // 上の余りに外の絵を見せると、外したはずの屋根や塔が浮いて残る。店内の絵を上下に折り返して埋める
+      over.save();
+      over.scale(1, -1);
+      over.drawImage(best(backdrop(s.view.level, true)).img, 0, -1, W, H);
+      over.restore();
+      // 着く前の店内の絵は画面より少し小さい。四角い縁が見えないよう、左右と下を外の絵へなじませる
+      over.save();
+      over.setTransform(s.density, 0, 0, s.density, 0, 0);
       var left = a.x * (1 - a.k);
-      var top = a.y * (1 - a.k);
-      feather(over, left, top, left + W * a.k, top + H * a.k, 130 * Math.min(1, (1 - s.cam.at) * 6) + 1);
-    }
+      feather(over, left, left + W * a.k, a.y * (1 - a.k) + H * a.k, 130 * Math.min(1, (1 - s.cam.at) * 6) + 1);
+      over.restore();
+    });
+    over.restore();
     ctx.globalAlpha = ease(s.mix);
     ctx.drawImage(s.layer, 0, 0, W, H);
     ctx.globalAlpha = 1;
