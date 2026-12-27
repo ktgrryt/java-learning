@@ -809,6 +809,11 @@
      数字は render.py の CELL・SCELL と同じ [幅, 高さ, 足元x, 足元y, シートの細かさ]。 */
   var BODY = [84, 136, 42, 116, 1.5];
   var SHADE = [200, 72, 36, 52, 0.75];
+  /** その人の、いまの向きとコマの絵が、シートのどこにあるか。 */
+  function poseCell(m, box) {
+    var frame = m.still > 0.12 ? WALK_FRAMES : Math.floor(m.step / STRIDE * WALK_FRAMES) % WALK_FRAMES;
+    return [(m.kind % 2 * (WALK_FRAMES + 1) + frame) * box[0] * box[4], (Math.floor(m.kind / 2) * 6 + m.dir) * box[1] * box[4]];
+  }
   var presence = 1;     // 外と店内を重ねて描く間だけ、外の人をこの濃さにする
   function drawPose(ctx, sheet, box, m, light) {
     var img = pic(sheet + light);
@@ -816,22 +821,139 @@
     var at = project(m.x, m.y, heightAt(m));
     var alpha = clearView([at[0], at[1] - 45], 30) * presence;
     if (alpha <= 0) { return; }
-    var frame = m.still > 0.12 ? WALK_FRAMES : Math.floor(m.step / STRIDE * WALK_FRAMES) % WALK_FRAMES;
-    var w = box[0] * box[4];
-    var h = box[1] * box[4];
-    var col = m.kind % 2 * (WALK_FRAMES + 1) + frame;
-    var row = Math.floor(m.kind / 2) * 6 + m.dir;
+    var cell = poseCell(m, box);
     ctx.globalAlpha = alpha;
-    ctx.drawImage(img, col * w, row * h, w, h, at[0] - box[2], at[1] - box[3], box[0], box[1]);
+    ctx.drawImage(img, cell[0], cell[1], box[0] * box[4], box[1] * box[4], at[0] - box[2], at[1] - box[3], box[0], box[1]);
     ctx.globalAlpha = 1;
   }
+  // ------------------------------------------------------------ 物の形に沿って曲がる影
+
+  /* 人の影のシートは「平らな地面に落ちた形」。柵や街灯に当たった所は、地面と同じ形のままだと貼り付けたように見える。
+     背景の絵には、画素ごとの高さと日の当たり方を描いた絵（relief-…。render.py の relief）が対になっている。
+     カメラは正投影で日光は平行なので、高さ h の点に届くはずの光が地面に着く場所は、画面では h に比例してずれるだけになる。
+     そこで、出したい画素ごとに h だけずらした所の平らな影を読めば、柵では折れて立ち上がり、街灯では幹を上る。 */
+  var SUNS = { day: [47, -22], dusk: [66, -38], night: [48, -30], space: [54, -34] };   // stage.py の LIGHTS の rot と同じ
+  var RISE = 1.7;            // 影が上る高さの上限（人の背の高さ）
+  var pixels = {};
+  /** 絵の画素。絵が届いたら1度だけ読み出す。読めなければ null。 */
+  function pixelsOf(name) {
+    if (pixels[name] !== undefined) { return pixels[name]; }
+    var img = pic(name);
+    if (!img) { return null; }
+    var c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    var g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    try { pixels[name] = g.getImageData(0, 0, c.width, c.height); } catch (e) { pixels[name] = null; }
+    return pixels[name];
+  }
+
+  /* 物も日陰も無い平らな所では、曲げても同じ形になる。先に升目ごとに調べておき、その場所では計算を省く。 */
+  var PATCH = 24;
+  function rough(land, left, top, w, h) {
+    var cols = Math.ceil(W / PATCH);
+    if (!land.rough) {
+      land.rough = new Uint8Array(cols * Math.ceil(H / PATCH));
+      for (var y = 0; y < H; y += 2) {
+        for (var x = 0; x < W; x += 2) {
+          var q = (y * W + x) * 4;
+          // 敷石の目地のような細い筋は数えない
+          if (land.data[q] > 25 || !land.data[q + 1]) { land.rough[(y / PATCH | 0) * cols + (x / PATCH | 0)]++; }
+        }
+      }
+    }
+    for (var j = top / PATCH | 0; j <= (top + h - 1) / PATCH | 0; j++) {
+      for (var i = left / PATCH | 0; i <= (left + w - 1) / PATCH | 0; i++) {
+        if (land.rough[j * cols + i] > 14) { return true; }
+      }
+    }
+    return false;
+  }
+
+  var bent = null;           // 曲げた影を1人ぶんずつ作る下書き
+  /** 影を背景の物の形に沿わせて描く。高さの絵がまだ無いときは false。 */
+  function drawBentShade(ctx, m, light, relief) {
+    var land = relief && pixelsOf(relief);
+    var flat = land && pixelsOf('shades-' + light);
+    if (!flat) { return false; }
+    var foot = heightAt(m);
+    var at = project(m.x, m.y, foot);
+    var alpha = clearView([at[0], at[1] - 45], 30) * presence;
+    if (alpha <= 0) { return true; }
+    var sin = Math.sin(CAM.elev);
+    var cos = Math.cos(CAM.elev);
+    var tilt = Math.tan(SUNS[light][0] * Math.PI / 180);
+    var turn = SUNS[light][1] * Math.PI / 180;
+    var sx = -Math.sin(turn) * tilt;      // 高さ1の点の影が落ちる向き（世界の座標）
+    var sy = Math.cos(turn) * tilt;
+    var vx = K * (sx + sy) / Math.SQRT2;                          // それを画面でのずれに直したもの
+    var vy = K * (cos - sin * (sy - sx) / Math.SQRT2);
+    var left = Math.max(0, Math.floor(at[0] - SHADE[2] - Math.max(0, vx) * 0.1));
+    var top = Math.max(0, Math.floor(at[1] - SHADE[3] - Math.max(0, vy) * RISE));
+    var w = Math.min(W, Math.ceil(at[0] - SHADE[2] + SHADE[0])) - left;
+    var h = Math.min(H, Math.ceil(at[1] - SHADE[3] + SHADE[1])) - top;
+    if (w <= 0 || h <= 0) { return true; }
+    if (!rough(land, left, top, w, h)) { return false; }
+    if (!bent || bent.canvas.width < w || bent.canvas.height < h) {
+      bent = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      bent.canvas.width = Math.max(w, 320);
+      bent.canvas.height = Math.max(h, 260);
+    }
+    var out = bent.createImageData(w, h);
+    var fine = SHADE[4];
+    var cell = poseCell(m, SHADE);
+    var cw = SHADE[0] * fine;
+    var ch = SHADE[1] * fine;
+    var src = flat.data;
+    var map = land.data;
+    for (var j = 0; j < h; j++) {
+      var y = top + j;
+      var row = (y * W + left) * 4;
+      for (var i = 0; i < w; i++, row += 4) {
+        var lit = map[row + 1];
+        if (!lit) { continue; }
+        var rise = map[row] / 100 - foot;
+        if (rise > RISE) { continue; }
+        var x = left + i;
+        var u = (x + rise * vx - at[0] + SHADE[2]) * fine;
+        var v = (y + rise * vy - at[1] + SHADE[3]) * fine;
+        if (u < 0 || v < 0 || u >= cw - 1 || v >= ch - 1) { continue; }
+        if (rise > 0.1) {     // 人より日の側にある物には、影は落ちない
+          var across = (x - at[0]) / K;
+          var along = ((at[1] - y) / K - cos * rise) / sin;
+          if ((across - along) * sx + (across + along) * sy < 0) { continue; }
+        }
+        // 影のシートは画面より粗いので、隣の画素となめらかにつなぐ
+        var u0 = u | 0;
+        var v0 = v | 0;
+        var a = u - u0;
+        var b = v - v0;
+        var q = ((cell[1] + v0) * flat.width + cell[0] + u0) * 4;
+        var q2 = q + flat.width * 4;
+        var dark = (src[q + 3] * (1 - a) + src[q + 7] * a) * (1 - b) + (src[q2 + 3] * (1 - a) + src[q2 + 7] * a) * b;
+        if (dark < 1) { continue; }
+        var to = (j * w + i) * 4;
+        out.data[to] = src[q];
+        out.data[to + 1] = src[q + 1];
+        out.data[to + 2] = src[q + 2];
+        out.data[to + 3] = dark * lit / 255;
+      }
+    }
+    bent.putImageData(out, 0, 0);
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(bent.canvas, 0, 0, w, h, left, top, w, h);
+    ctx.globalAlpha = 1;
+    return true;
+  }
+
   /** 足元の高さ。扉の前の石段を上る。 */
   function heightAt(m) {
     return m.lock && m.lock.key === 'door' ? 0.06 + 0.12 * clamp((DOORSTEP + 1.75 - (m.x - m.y)) / 0.5, 0, 1) : 0.06;
   }
 
   /** 人と影を、奥行きの順の並びへ足す。影は体より少し奥に敷き、隣の人の体の上へはかからないようにする。 */
-  function addPeople(list, ctx, crowd, light) {
+  function addPeople(list, ctx, crowd, light, relief) {
     var gate = crowd.road.gate;
     crowd.people.forEach(function (m) {
       if (indoors(crowd, m)) { return; }      // 扉の向こうの人は drawDoor が描く
@@ -840,12 +962,16 @@
       if (gate && m.y < -m.x && m.x < gate.x + 1) { edge = [project(gate.x, m.y)[0], W * 2]; }
       if (gate && m.y > -m.x && m.y > gate.y - 1) { edge = [-W, project(m.x, gate.y)[0]]; }
       function paint(sheet, box) {
-        if (!edge) { drawPose(ctx, sheet, box, m, light); return; }
+        var pose = function () {
+          if (box === SHADE && drawBentShade(ctx, m, light, relief)) { return; }
+          drawPose(ctx, sheet, box, m, light);
+        };
+        if (!edge) { pose(); return; }
         ctx.save();
         ctx.beginPath();
         ctx.rect(edge[0], -H, edge[1] - edge[0], H * 3);
         ctx.clip();
-        drawPose(ctx, sheet, box, m, light);
+        pose();
         ctx.restore();
       }
       list.push({ y: y - 30, draw: function () { paint('shades-', SHADE); } });
@@ -1055,7 +1181,7 @@
     var list = names.map(function (n) {
       return { y: depth(n), draw: function () { drawProp(ctx, s, n, light); } };
     });
-    addPeople(list, ctx, crowd, light);
+    addPeople(list, ctx, crowd, light, 'relief-' + backdrop(s.view.level, inside));
     addGates(list, ctx, crowd, s.clock);
     var tables = (inside || open) && best('front-' + two(s.view.level));
     if (tables) {
@@ -1574,6 +1700,10 @@
       });
     });
     load(FINE + 'front-' + two(s.view.level), wake);
+    [false, true].forEach(function (inside) {
+      var name = backdrop(s.view.level, inside);
+      if ((ART.reliefs || []).indexOf(name) >= 0) { load('relief-' + name, wake); }
+    });
   }
 
   /** 自動売上が入ったときだけ呼ばれる。店内ではレジから、外では入口からコインが浮かぶ。 */

@@ -110,12 +110,72 @@ def one_shop(n, a):
         if k:
             (decor.ITEMS.get(k) or props.SETS[k])[0](g)
     crop(a)
+    if a.what == 'relief':
+        return relief('shop-%02d' % n, a)
     p = os.path.join(a.work, 'shop-%02d.png' % n)
     stage.render(p)
     dst = os.path.join(a.out, 'shop-%02d.webp' % n)
     stage.finish(p, dst, back, tilt=n <= 11, light=lt)
     if n == 1 and not a.put:        # 屋台は外から見た絵に設備も並ぶので、ここで荷車と席を切り出す
         fronts(n, a, dst)
+
+
+def relief(name, a):
+    """いま場にある物の、画素ごとの高さ(赤)と日の当たり方(緑)。人の影を物の形に沿って曲げるのに画面が使う。
+
+    赤は 1/100 単位。日陰と、人の影が届かない 1.8 より高い所は両方 0 にして、ファイルを小さくする。緑は、地面と比べた日光の強さ。
+    もう日陰の所や日に背を向けた面では、人の影が重なっても暗くならない。"""
+    import numpy as np
+    from PIL import Image
+    b = kit.bpy
+    sc = b.context.scene
+    sc.cycles.use_denoising = sc.cycles.use_adaptive_sampling = False
+    sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure = 'Raw', 'None', 0
+    sc.render.image_settings.color_depth = '16'
+
+    def shoot(build, samples, width):
+        m = b.data.materials.new('relief')
+        m.use_nodes = True
+        t = m.node_tree
+        t.nodes.clear()
+        t.links.new(build(t), t.nodes.new('ShaderNodeOutputMaterial').inputs[0])
+        b.context.view_layer.material_override = m
+        sc.cycles.samples, sc.cycles.filter_width = samples, width
+        p = os.path.join(a.work, 'relief-%s.png' % name)
+        stage.render(p)
+        im = b.data.images.load(p, check_existing=False)
+        im.colorspace_settings.name = 'Non-Color'
+        w, h = im.size
+        v = np.empty(w * h * 4, np.float32)
+        im.pixels.foreach_get(v)
+        b.data.images.remove(im)
+        return v.reshape(h, w, 4)[::-1]
+
+    def height(t):
+        pos, sep, k, e = (t.nodes.new('ShaderNode' + n) for n in ('NewGeometry', 'SeparateXYZ', 'Math', 'Emission'))
+        k.operation, k.inputs[1].default_value = 'MULTIPLY', 1 / 2.55
+        t.links.new(pos.outputs['Position'], sep.inputs[0])
+        t.links.new(sep.outputs[2], k.inputs[0])
+        t.links.new(k.outputs[0], e.inputs[0])
+        return e.outputs[0]
+
+    def white(t):
+        d = t.nodes.new('ShaderNodeBsdfDiffuse')
+        d.inputs[0].default_value = 1, 1, 1, 1
+        return d.outputs[0]
+
+    z = shoot(height, 1, .01)[:, :, 0]          # 縁で高さが混ざらないよう、1画素1点だけを見る
+    sc.world.node_tree.nodes['Background'].inputs[1].default_value = 0
+    for o in sc.objects:
+        if o.type == 'LIGHT':
+            o.data.energy = math.pi if o.name == 'sun' else 0
+    sc.cycles.max_bounces = 0
+    sun = shoot(white, 16, 1.2)[:, :, 0] / math.cos(math.radians(stage.LIGHTS[LIGHT[int(name[-2:])]]['rot'][0]))
+    out = np.zeros((*z.shape, 3), np.uint8)
+    out[:, :, 0] = np.clip(z * 255 + .5, 0, 255)
+    out[:, :, 1] = np.clip(np.round(sun * 15), 0, 15) * 17
+    out[(out[:, :, 1] == 0) | (z > 1.8 / 2.55)] = 0
+    Image.fromarray(out).save(os.path.join(a.out, 'relief-%s.webp' % name), lossless=True, quality=100, method=6)
 
 
 # 外観の建物の広さ (左の壁x, 右の壁x, 手前の壁y, 奥の壁y)。shops.py の Plan と同じ値
@@ -758,6 +818,7 @@ def index(a):
         x, y = stage.project(FOOT_[n][1] - shops.CC / 2, FOOT_[n][2] + shops.CC / 2, z)     # 角を落とした面の中央
         k = stage.W / stage.CAM['ortho']
         doors[n] = [round(x - wide / 2 * k, 1), round(y - tall * k * math.cos(math.radians(stage.CAM['elev'])), 1), round(x + wide / 2 * k, 1), round(y, 1), 2 if two else 1]
+    reliefs = sorted(f[7:-5] for f in os.listdir(a.out) if re.match(r'relief-.*\.webp$', f))
     with open(dst, 'w', encoding='utf-8') as f:
         f.write('/* tools/cafe-art/render.py index が書き出す。手で直さない。\n'
                 ' * v: 絵の版（中身が変わると変わる）\n'
@@ -767,14 +828,15 @@ def index(a):
                 ' * doors: ランク → 店の扉の、舞台での [左, 上, 右, 下, 扉の枚数]（ランク1と2には無い）\n'
                 ' * spots: ランク → 系統（か品の名前） → 絵を props・decor の位置から動かす量 [x, y]（間取りごとに置き場所が違う）\n'
                 ' * fronts: ランク → 店内の家具 [front-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]。設備・人と奥行き順に重ねる\n'
+                ' * reliefs: 画素ごとの高さと日の当たり方の絵（relief-….webp）がある背景。人の影を物の形に沿って曲げるのに使う\n'
                 ' * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */\n'
-                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  doors: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  icons: %s,\n  decorIcons: %s\n};\n"
-                % (h.hexdigest()[:10], props_, decor_, enter, lines(doors), lines(shift), lines(fronts_), json.dumps(ICONS), json.dumps(list(decor.ITEMS))))
+                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  doors: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  reliefs: %s,\n  icons: %s,\n  decorIcons: %s\n};\n"
+                % (h.hexdigest()[:10], props_, decor_, enter, lines(doors), lines(shift), lines(fronts_), json.dumps(reliefs), json.dumps(ICONS), json.dumps(list(decor.ITEMS))))
 
 
 if __name__ == '__main__':
     q = argparse.ArgumentParser()
-    q.add_argument('what', choices=['shop', 'room', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index'])
+    q.add_argument('what', choices=['shop', 'room', 'relief', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index'])
     q.add_argument('ids', nargs='*', help='shop/room/thumb はランク、props/decor/actors は day dusk night space、icons は空か decor')
     q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
     q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
@@ -798,4 +860,4 @@ if __name__ == '__main__':
     if a.what == 'index':
         index(a)
     for i in a.ids if a.what != 'icons' else ():
-        dict(shop=one_shop, room=one_room, thumb=thumb, network=net, props=one_prop, decor=one_decor, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
+        dict(shop=one_shop, room=one_room, relief=one_shop, thumb=thumb, network=net, props=one_prop, decor=one_decor, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
