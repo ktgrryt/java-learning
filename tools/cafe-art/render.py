@@ -218,14 +218,39 @@ def fronts(n, a, src):
             continue
         x0, y0 = round(b[0] * a.scale) + q[0], round(b[1] * a.scale) + q[1]
         m = m.crop(q)
+        if a.fine:
+            now = art(a.now)['fronts'][str(n)][i]
+            ims.append((now, same_place(room, now[2:6], (m, x0, y0))))
+            continue
         im = room.crop((x0, y0, x0 + m.width, y0 + m.height))
         im.putalpha(m)
         k = str(i)
         ims.append((k, im))
         at[k] = [round(x0 / a.scale), round(y0 / a.scale), im.width, im.height, round(stage.project(x, y, 0)[1])]
+    if a.fine:      # いまのシートと同じ並びのまま、縦横2倍にする
+        im = Image.new('RGBA', (1400 * FINE, max(q[1] + q[5] for q, _ in ims) * FINE))
+        for q, c in ims:
+            im.paste(c, (q[0] * FINE, q[1] * FINE))
+        save_layer(im, os.path.join(a.out, 'front-%02d.webp' % n))
+        return
     im, pos = pack(ims, 1400)
     save_layer(im, os.path.join(a.out, 'front-%02d.webp' % n))
     json.dump([[*pos[k], *v] for k, v in at.items()], open(os.path.join(a.work, 'front-%02d.json' % n), 'w'))
+
+
+FINE = 2        # 寄ったときに使う絵（web/cafe/2x）の細かさ
+
+
+def same_place(im, box, mask=None):
+    """いまの絵の box（舞台での x, y, 幅, 高さ）と同じ範囲を、FINE 倍の絵から切り出す。mask は (形, 左, 上)。"""
+    from PIL import Image
+    x, y, w, h = (v * FINE for v in box)
+    out = im.crop((x, y, x + w, y + h))
+    if mask:
+        m = Image.new('L', (w, h))
+        m.paste(mask[0], (mask[1] - x, mask[2] - y))
+        out.putalpha(m)
+    return out
 
 
 def thumb(n, a):
@@ -435,11 +460,18 @@ def sheet(lt, a, kind, sets, gear=()):
         if not (a.keep and os.path.exists(p)):
             stage.render(p)
         im = stage.layer(Image.open(p), lt, a.scale)
+        if a.fine:      # 1品ずつ別の絵にする。店に並んでいる品だけを読めば済む
+            stagewide = Image.new('RGBA', (stage.W * FINE, stage.H * FINE))
+            stagewide.paste(im, (math.floor(b[0] * FINE), math.floor(b[1] * FINE)))
+            save_layer(same_place(stagewide, art(a.now)[kind][lt][k][2:6]), os.path.join(a.out, '%s-%s-%s.webp' % (kind, lt, k)))
+            continue
         n = im.getchannel('A').point(lambda v: 255 if v > 5 else 0).getbbox()
         im = im.crop(n)
         ims.append((k, im))
         X, Y = stage.project(base[0], base[1], 0)
         at[k] = [round(math.floor(b[0]) + n[0] / a.scale), round(math.floor(b[1]) + n[1] / a.scale), im.width, im.height, round(Y)]
+    if a.fine:
+        return
     im, pos = pack(ims, 2048)
     save_layer(im, os.path.join(a.out, '%s-%s.webp' % (kind, lt)))
     json.dump({k: [*pos[k], *v] for k, v in at.items()}, open(os.path.join(a.work, '%s-%s.json' % (kind, lt)), 'w'))
@@ -690,9 +722,10 @@ def index(a):
     """小物の切り出し位置と版を web/cafe/art.js へ書き出す。"""
     import hashlib
     h = hashlib.sha1()
-    for f in sorted(os.listdir(a.out)):
-        if f.endswith('.webp'):
-            h.update(open(os.path.join(a.out, f), 'rb').read())
+    for d in (a.out, os.path.join(a.out, '2x')):
+        for f in sorted(os.listdir(d)):
+            if f.endswith('.webp'):
+                h.update(open(os.path.join(d, f), 'rb').read())
     dst = os.path.join(a.out, 'art.js')
     old = art(dst)
 
@@ -749,9 +782,13 @@ if __name__ == '__main__':
     q.add_argument('--keep', action='store_true', help='props/icons: work に絵が残っている品は描き直さない')
     q.add_argument('--samples', type=int, default=96)
     q.add_argument('--scale', type=float, default=1.0)
+    q.add_argument('--fine', action='store_true', help='shop/room/props/decor: 寄ったときに使う2倍の絵を web/cafe/2x へ描く。位置はいまの art.js に合わせる')
     q.add_argument('--work', default='/tmp/cafe-art')
     q.add_argument('--out', default=os.path.join(HERE, '..', '..', 'web', 'cafe'))
     a = q.parse_args()
+    a.now = os.path.join(a.out, 'art.js')
+    if a.fine:
+        a.scale, a.out, a.work = FINE, os.path.join(a.out, '2x'), os.path.join(a.work, '2x')
     os.makedirs(a.work, exist_ok=True)
     os.makedirs(a.out, exist_ok=True)
     if a.what == 'coin':

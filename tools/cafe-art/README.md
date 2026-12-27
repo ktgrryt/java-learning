@@ -35,6 +35,7 @@ $P render.py actors day --samples 20      # 人・影・車と、宇宙の転送
 $P render.py coin --samples 48
 $P render.py icons --samples 64           # 買い物の画面に出す品の絵（props と同じ形を1つずつ）
 $P render.py icons decor --samples 64     # 飾りの、買い物の画面に出す絵
+$P render.py room 4 --fine --samples 8    # 寄ったときに使う2倍の絵（web/cafe/2x）。shop・room・props・decor にある
 $P render.py index                        # 最後に必ず。小物の位置と絵の版を web/cafe/art.js へ書く
 ```
 
@@ -51,6 +52,10 @@ $P render.py index                        # 最後に必ず。小物の位置と
 `prop-<光>-<名前>.png`（`icons` は `icon-<名前>.png`）だけ消してから付ければ、数分で済みます。
 `--put a,b,c --work 同じ場所 --out 仮の場所` で品を分けて何本か同時に描き、最後に `--keep` だけで
 まとめる使い方もできます（光ごとに100品ほどあるので、1本で描くと時間がかかります）。
+
+**`--fine` は、普通の絵を描いて `index` まで終えてから**使います。いまの `art.js` の位置どおりに切り出し、普通の絵へ
+ぴったり重なる2倍の絵を書き出します（最後にもう一度 `index`）。店や品を直したら、2倍の絵も描き直してください。
+忘れると、寄ったときだけ前の姿に戻って見えます。画素が4倍あるので、サンプルは8〜12で足ります（店1枚が3分ほど、品は1点が数秒）。
 
 描いたら `node tools/check-cafe-scene.js` で、素材の抜けと位置を確かめます。
 

@@ -3981,7 +3981,7 @@
 
   /**
    * 店の絵を、スクロールかピンチで寄せたり離したりする。「店の外 → 店内 → 店内のアップ」が一続きで、
-   * 上へ回すと近づき、下へ回すと離れる（地図と同じ向き）。寄っている間は、つかんで動かせる。
+   * 上へ回すと近づき、下へ回すと離れる（地図と同じ向き）。どこで止めてもよく、寄っている間はつかんで動かせる。
    */
   function bindCafeZoom(root) {
     var slot = document.getElementById('cafeSceneSlot');
@@ -3991,7 +3991,7 @@
       event.preventDefault();
       var delta = event.deltaY * (event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? 120 : 1);
       // トラックパッドのピンチは ctrl 付きの小さな値で届く
-      zoomCafe(Math.max(-0.3, Math.min(0.3, -delta * (event.ctrlKey ? 0.01 : 0.0018))), event.clientX, event.clientY);
+      CafeScene.travel(Math.max(-0.3, Math.min(0.3, -delta * (event.ctrlKey ? 0.01 : 0.0015))), event.clientX, event.clientY);
     }, { passive: false });
     slot.addEventListener('pointerdown', function (event) {
       if (event.pointerType === 'mouse' && event.button !== 0) { return; }
@@ -4009,35 +4009,13 @@
         var other = fingers[ids.filter(function (id) { return id !== String(event.pointerId); })[0]];
         var before = Math.hypot(was.x - other.x, was.y - other.y);
         var after = Math.hypot(now.x - other.x, now.y - other.y);
-        if (before > 0 && after > 0) { zoomCafe(Math.log(after / before), (now.x + other.x) / 2, (now.y + other.y) / 2); }
+        if (before > 0 && after > 0) { CafeScene.travel(Math.log(after / before), (now.x + other.x) / 2, (now.y + other.y) / 2); }
       }
       fingers[event.pointerId] = now;
     });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (type) {
       slot.addEventListener(type, function (event) { delete fingers[event.pointerId]; });
     });
-  }
-
-  var CAFE_ZOOM_QUIET_MS = 160;   // これだけ手が止まったら、次の操作とみなす
-  var CAFE_ZOOM_CROSS = 0.12;     // 外と店内を行き来するのに要る、寄せる（離す）量
-  var cafeZoom = { at: 0, pull: 0, hold: false };
-
-  /** amount だけ寄せる（負なら離す）。外と店内の境目と、店内の全体が見えたところでは、手が止まるまで先へ進まない。 */
-  function zoomCafe(amount, x, y) {
-    var now = Date.now();
-    if (now - cafeZoom.at > CAFE_ZOOM_QUIET_MS) { cafeZoom.hold = false; cafeZoom.pull = 0; }
-    cafeZoom.at = now;
-    if (!amount || cafeZoom.hold) { return; }
-    var closer = amount > 0;
-    if (closer !== cafeInside && (!cafeInside || CafeScene.magnification() <= 1)) {
-      cafeZoom.pull += amount;
-      if (Math.abs(cafeZoom.pull) < CAFE_ZOOM_CROSS) { return; }
-      cafeZoom.hold = true;
-      showCafeSide(closer);
-    } else if (cafeInside && !cafeWalkingIn) {
-      var was = CafeScene.magnification();
-      if (CafeScene.magnify(Math.exp(amount), x, y) <= 1 && was > 1) { cafeZoom.hold = true; }
-    }
   }
 
   /** 店の外と中を行き来する。 */
@@ -4109,11 +4087,12 @@
     view.walk = wait;
     view.onSide = function (inside) {
       startCafeTour();
-      if (!inside || !cafeWalkingIn) { return; }
+      if (inside === cafeInside && !cafeWalkingIn) { return; }
+      var turned = inside !== cafeInside;
       cafeWalkingIn = false;
-      document.querySelectorAll('#cafeView [data-view]').forEach(function (button) {
-        button.setAttribute('aria-pressed', String(button.dataset.view === 'inside'));
-      });
+      cafeInside = inside;
+      paintCafe();
+      if (turned) { paintCafeScene(false); }     // スクロールで外と店内の境目を越えた
     };
     placeCafeScene(slot, view);
     // 縦長の画面で絵の上下に空く所へ、同じ絵をぼかして敷く

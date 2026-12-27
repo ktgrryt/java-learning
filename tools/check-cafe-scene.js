@@ -43,6 +43,20 @@ function is(name, w, h) {
 }
 
 // ---- 素材がそろっていること
+// 寄ったときに使う2倍の絵は、普通の絵とまったく同じ範囲でないと、差し替わった瞬間にずれて見える
+for (var near = 1; near <= scene.maxLevel; near++) {
+  var sheet = size('front-' + two(near));
+  ok('ランク' + near + 'の店・店内・家具に、2倍の細かさの絵がある', is('2x/shop-' + two(near), 3840, 2160)
+    && (near === 1 || is('2x/room-' + two(near), 3840, 2160)) && is('2x/front-' + two(near), sheet[0] * 2, sheet[1] * 2));
+}
+['props', 'decor'].forEach(function (kind) {
+  LIGHTS.forEach(function (light) {
+    var all = index[kind][light];
+    ok(kind + '（' + light + '）の' + Object.keys(all).length + '品すべてに、2倍の細かさの絵がある', Object.keys(all).every(function (name) {
+      return is('2x/' + kind + '-' + light + '-' + name, all[name][4] * 2, all[name][5] * 2);
+    }));
+  });
+});
 for (var level = 1; level <= scene.maxLevel; level++) {
   ok('ランク' + level + 'の外観と店内（1920×1080）と一覧用の小さな絵がある',
     is('shop-' + two(level), 1920, 1080) && (level === 1 || is('room-' + two(level), 1920, 1080)) && is('thumb-' + two(level), 480, 440));

@@ -220,12 +220,12 @@ function connect(url) {
     const side = () => document.querySelector('.cafe-view [aria-pressed="true"]').dataset.view;
     const k = () => Math.round(CafeScene.magnification() * 100) / 100;
     const box = slot.getBoundingClientRect();
-    const roll = async (node, delta, times) => {
+    const roll = async (node, delta, times, after = 250) => {
       for (let i = 0; i < times; i++) {
         node.dispatchEvent(new WheelEvent('wheel', { deltaY: delta, bubbles: true, cancelable: true, clientX: box.left + box.width * 0.3, clientY: box.top + box.height * 0.5 }));
         await wait(20);
       }
-      await wait(250);
+      await wait(after);
     };
     const drag = (type, x) => slot.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', bubbles: true, clientX: x, clientY: 300 }));
     slot.setPointerCapture = () => {};      // 作り物の指はつかめないので、つかむ所だけ飛ばす
@@ -234,11 +234,16 @@ function connect(url) {
     await roll(slot, -100, 3); out.near = side() + ' ' + (k() > 1.4 && k() < 2.2);
     await roll(slot, -100, 12); out.max = k();
     drag('pointerdown', 300); drag('pointermove', 340); drag('pointerup', 340); out.grab = !!slot.querySelector('.cafe-scene.closer');
-    await roll(slot, 100, 15); out.whole = side() + k();
-    await roll(slot, 100, 3); out.outside = side() + k();
-    await wait(3000);
-    await roll(slot, -100, 12); out.back = side() + k();
-    await wait(3500); out.arrived = side() + k();
+    // 店の外まで少しずつ離す。境目で飛んだり止まったりせず、止めた近さに留まる
+    const steps = [CafeScene.depth()];
+    for (let i = 0; i < 60 && steps[steps.length - 1] > 0; i++) { await roll(slot, 30, 1, 0); steps.push(CafeScene.depth()); }
+    out.outside = side() + CafeScene.depth();
+    out.biggest = Math.max(...steps.slice(1).map((d, i) => steps[i] - d));
+    out.between = steps.filter(d => d > 0 && d < 1).length;
+    await roll(slot, -100, 2); const rest = CafeScene.depth(); await wait(700);
+    out.stays = rest > 0.1 && rest < 0.95 && CafeScene.depth() === rest;
+    await roll(slot, -40, 8); out.back = side();
+    document.querySelector('.cafe-view [data-view="inside"]').click(); await wait(300); out.arrived = side() + CafeScene.depth();
     if (document.getElementById('cafePanel').hidden) { document.getElementById('cafeTabrecord').click(); await wait(300); }
     await roll(document.getElementById('cafePanelBody'), -100, 3); out.panel = side() + k();
     delete slot.setPointerCapture;
@@ -246,8 +251,9 @@ function connect(url) {
   })()`);
   check(zoom.start === 'inside1' && zoom.near === 'inside true' && zoom.max === 2.2 && zoom.grab,
     '店内でスクロールすると、上限まで寄れる', zoom);
-  check(zoom.whole === 'inside1' && zoom.outside === 'outside1' && zoom.back === 'inside1' && zoom.arrived === 'inside1',
-    '離していくと全体で一度止まり、もう一度で外へ出る。寄せると店内へ戻る', zoom);
+  check(zoom.outside === 'outside0' && zoom.biggest < 0.12 && zoom.between >= 5 && zoom.stays,
+    '離していくと、店内から店の外まで途切れず少しずつ動き、途中で止めればそこに留まる', zoom);
+  check(zoom.back === 'inside' && zoom.arrived === 'inside1', '寄せると店内へ戻り、「店内」を押すと全体が見える', zoom);
   check(zoom.panel === 'inside1', '開いている画面の上でのスクロールでは、店の絵は動かない', zoom);
 
   // ── 設備と飾りは1つのボタンにまとまり、画面の上で切り替える ──────────────
