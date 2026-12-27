@@ -45,15 +45,15 @@ function is(name, w, h) {
 // ---- 素材がそろっていること
 for (var level = 1; level <= scene.maxLevel; level++) {
   ok('ランク' + level + 'の外観と店内（1920×1080）と一覧用の小さな絵がある',
-    is('shop-' + two(level), 1920, 1080) && is('room-' + two(level), 1920, 1080) && is('thumb-' + two(level), 480, 440));
+    is('shop-' + two(level), 1920, 1080) && (level === 1 || is('room-' + two(level), 1920, 1080)) && is('thumb-' + two(level), 480, 440));
 }
 for (var step = 0; step < 12; step++) {
   ok('店舗網 ' + Math.pow(2, step) + '店の絵がある', is('network-' + two(step), 960, 600));
 }
-for (var hall = 2; hall <= scene.maxLevel; hall++) {   // ランク1は屋台で、家具は背景の絵のまま
+for (var hall = 1; hall <= scene.maxLevel; hall++) {
   var pieces = index.fronts[hall] || [];
   var frame = size('front-' + two(hall));
-  ok('ランク' + hall + 'の家具' + pieces.length + '個を切り出した絵があり、シートと舞台の中に収まる', pieces.length >= 6 && pieces.every(function (f) {
+  ok('ランク' + hall + 'の家具' + pieces.length + '個を切り出した絵があり、シートと舞台の中に収まる', pieces.length >= (hall === 1 ? 4 : 6) && pieces.every(function (f) {
     return f.length === 7 && f.every(isFinite) && f[4] > 0 && f[5] > 0
       && f[0] >= 0 && f[1] >= 0 && f[0] + f[4] <= frame[0] && f[1] + f[5] <= frame[1]
       && f[2] >= 0 && f[3] >= 0 && f[2] + f[4] <= 1920 && f[3] + f[5] <= 1080;
@@ -61,10 +61,10 @@ for (var hall = 2; hall <= scene.maxLevel; hall++) {   // ランク1は屋台で
 }
 ok('間取りはランクごとに違う（家具の並びが同じ店が無い）', (function () {
   var seen = {};
-  for (var n = 2; n <= scene.maxLevel; n++) {
+  for (var n = 1; n <= scene.maxLevel; n++) {
     seen[index.fronts[n].map(function (f) { return f[2] + ',' + f[3]; }).join('|')] = true;
   }
-  return Object.keys(seen).length === scene.maxLevel - 1;
+  return Object.keys(seen).length === scene.maxLevel;
 })());
 ok('コインが8コマ', is('coin', 768, 96));
 LIGHTS.forEach(function (light) {
@@ -98,7 +98,7 @@ ok('画面側の投影が、絵を描いたカメラと一致する',
 /* 店内の絵は、外観と同じ街を nearer() の倍率で大きくして描いてある。画面側が同じ値で近づかないと、
    入った瞬間に建物だけが膨らんで見える（利用者の指摘）。値の写しは art.js の enter が持つ。 */
 var renderer = fs.readFileSync(path.join(root, 'tools/cafe-art/render.py'), 'utf8');
-ok('店内の街を外観と同じ倍率で大きくして描いている（この検査の前提）', /\n        bring_nearer\(n\)\n        rooms\.room\(n, g\)/.test(renderer));
+ok('店内の街を外観と同じ倍率で大きくして描いている（この検査の前提）', /\n +bring_nearer\(n\)\n +rooms\.room\(n, g\)/.test(renderer));
 for (var rank = 1; rank <= scene.maxLevel; rank++) {
   var enter = index.enter[rank];
   var e = scene.entry(rank);
@@ -110,6 +110,26 @@ for (var rank = 1; rank <= scene.maxLevel; rank++) {
     && (rank === 1 ? enter.join() === '1,0,0'
       : enter[0] > 1.3 && enter[0] < 2.2 && still[0] > 0 && still[0] < 1920 && still[1] > 0 && still[1] < 1080));
 }
+
+// ---- 屋台（ランク1）は、外観と客席で配置が変わらないこと
+/* 別々の絵だったころは、切り替えた途端に荷車も席も動いて見えた（利用者の指摘）。
+   同じ1枚の絵に、同じ物を同じ場所で重ねていれば、食い違いようがない。 */
+(function () {
+  function stall(inside) {
+    return { level: 1, inside: inside, interior: 3, tiers: { sales: 1, cups: 1, chapter: 2, tips: 1, review: 2, auto: 1 },
+      decor: ['boardsign', 'woodbench'], decorInside: ['painting', 'striperug'] };
+  }
+  var out = scene.propsFor(stall(false));
+  ok('屋台は外観も客席も同じ1枚の絵で、設備と飾りが両方に同じだけ出る',
+    scene.picture(1, true) === scene.picture(1, false) && scene.picture(2, true) !== scene.picture(2, false)
+    && !fs.existsSync(path.join(art, 'room-01.webp'))
+    && out.join() === scene.propsFor(stall(true)).join()
+    && ['mat', 'mugs', 'boardsign', 'painting', 'striperug', 'pots'].every(function (name) { return out.indexOf(name) >= 0; }));
+  ok('屋台の敷物とフロアの飾りも、舞台の中に収まる', ['striperug', 'persian', 'starrug', 'gramophone', 'aquarium', 'grandpiano', 'mat'].every(function (name) {
+    var b = scene.placed(name, 'day', 1);
+    return b.x >= 0 && b.y >= 0 && b.x + b.w <= 1920 && b.y + b.h <= 1080;
+  }));
+})();
 
 // ---- 買うたびに店内が変わり、店の外も育つこと
 function shown(tiers) {   // 店内に立つ設備
@@ -151,8 +171,9 @@ tracks.forEach(function (track) {
     return true;
   }));
 });
-ok('入口の敷物は、間取りが変わっても入口から動かない', (function () {
-  for (var n = 1; n <= 5; n++) {
+ok('入口の敷物は、間取りが変わっても入口から動かない（入口の無い屋台だけは荷車の前）', (function () {
+  if (scene.placed('mat', 'day', 1).y >= index.props.day.mat[3]) { return false; }
+  for (var n = 2; n <= 5; n++) {
     if (scene.placed('mat', 'day', n).x !== index.props.day.mat[2] || scene.placed('mat', 'day', n).y !== index.props.day.mat[3]) { return false; }
   }
   return true;

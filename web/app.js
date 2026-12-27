@@ -34,7 +34,7 @@
   var currentView = 'menu'; // menu / cafe / lesson / review / reviewTask / reviewQuiz
   // 解いていた場所へ戻すための3つ。カフェへ寄り道しても、読んでいた位置ごと再開できるように。
   var paintedLessonId = null;    // いま #content に描いてあるレッスンID（位置の持ち主）
-  var lessonScroll = null;       // 直前に離れたレッスンで読んでいた位置 { lessonId, step, top }
+  var lessonScroll = null;       // 直前に離れたレッスンで見ていた位置 { lessonId, step, tops: stepScroll }
   // レッスンは「解説 → 問題1 → 問題2 → クイズ」の段に分けて1つずつ出す（→ showLessonStep）。
   var lessonStep = null;         // いま出している段の鍵（read / task-<問題ID> / quiz）
   var wantedStep = null;         // 次に開くレッスンで出したい段（selectLesson が置く）
@@ -1583,8 +1583,8 @@
       '  <section class="home-section">' +
       '    <header class="home-heading">' +
       '      <h2 class="home-h2">カリキュラム</h2>' +
-      '      <p>全' + parts.length + '編 ' + state.chapters.length + '章　' + numberText(state.totalTasks)
-               + '問中 <strong>' + numberText(stars) + '問</strong>クリア</p>' +
+      '      <p>全' + parts.length + '編 ' + state.chapters.length + '章' + (stars
+               ? '　これまでに<strong>' + numberText(stars) + '問</strong>クリア' : '') + '</p>' +
       '    </header>' +
       '    <div class="part-grid" id="partTabs" role="tablist" aria-label="カリキュラムの編"></div>' +
       '  </section>' +
@@ -4004,8 +4004,9 @@
       .finally(function () { cafeItemsSeenBusy = false; });
   }
 
-  /** 店の中の呼び名。屋台（ランク1）には建物が無いので「店先」と呼ぶ。 */
-  function cafeInsideName() { return cafeLevel().level === 1 ? '店先' : '店内'; }
+  /** 店の中と外の呼び名。屋台（ランク1）には建物が無いので、中は「客席」、外は「店のまわり」と呼ぶ。 */
+  function cafeInsideName() { return cafeLevel().level === 1 ? '客席' : '店内'; }
+  function cafeOutsideName() { return cafeLevel().level === 1 ? '店のまわり' : '店の外'; }
 
   /** 店の外と中を切り替えるボタン。 */
   function renderCafeView() {
@@ -4073,9 +4074,9 @@
       tiers: tiers,
       decor: decorOn(false).map(function (item) { return item.id; }),
       decorInside: decorOn(true).map(function (item) { return item.id; }),
-      label: (inside ? '現在のJava Caféの店内。' : '現在のJava Café。') + level.title + '（店構えLv.' + level.level
+      label: (inside ? '現在のJava Caféの' + cafeInsideName() + '。' : '現在のJava Café。') + level.title + '（店構えLv.' + level.level
         + '・内装' + furnishing + '）。置いてある設備' + Object.keys(tiers).length + '点'
-        + (seen.length ? '。' + (inside ? cafeInsideName() : '店の外') + 'の飾り: ' + seen.map(function (item) { return item.name; }).join('、') : '')
+        + (seen.length ? '。' + (inside ? cafeInsideName() : cafeOutsideName()) + 'の飾り: ' + seen.map(function (item) { return item.name; }).join('、') : '')
     };
   }
 
@@ -4322,8 +4323,7 @@
     // 空の枠は、いま埋めている段（6つ）の分だけ。全部見せると、買える品が画面の外へ押し出される
     var shown = Math.min(totalCount, (Math.floor(owned.length / 6) + 1) * 6);
     for (var i = owned.length; i < shown; i++) { cells.push('<li class="empty" aria-hidden="true"></li>'); }
-    return '<ul class="cafe-shelf" aria-label="コレクション棚（' + numberText(owned.length) + ' / '
-      + numberText(totalCount) + '個）">' + cells.join('') + '</ul>';
+    return '<ul class="cafe-shelf" aria-label="コレクション棚（' + numberText(owned.length) + '個）">' + cells.join('') + '</ul>';
   }
 
   /** 手に入れた品が、棚とカードに現れるところを見せる。 */
@@ -4382,8 +4382,8 @@
     return '<section class="cafe-section cafe-item-shop" id="cafePanelitems">' +
       '<header class="cafe-section-heading"><div><p>学習の節目や各編のクリアで手に入る、特別な品です。</p></div>' +
       '<div class="cafe-item-summary">' +
-      '<span>発見 ' + numberText(items.length) + ' / ' + numberText(totalCount) + '個</span>' +
-      '<span>所持 ' + numberText(ownedCount) + ' / ' + numberText(totalCount) + '個</span>' +
+      '<span>発見 ' + numberText(items.length) + '個</span>' +
+      '<span>所持 ' + numberText(ownedCount) + '個</span>' +
       '<span title="正確な累計 ' + numberText(cafe.lifetimeCash) + 'コイン">累計獲得 '
         + cafeNumberText(cafe.lifetimeCash) + 'コイン</span></div></header>' +
       renderCafeShelf(items, totalCount) +
@@ -4391,7 +4391,8 @@
         ? '<div class="cafe-item-grid">' + discoveredCards + '</div>'
         : '<p class="menu-note cafe-section-note">まだ発見したアイテムはありません。下のヒントを頼りに最初の1品を見つけましょう！</p>') +
       (lockedItems.length
-        ? '<h3 class="cafe-mystery-heading">未発見のスペシャルアイテム（残り ' + numberText(lockedItems.length) + '種）</h3>'
+        ? '<h3 class="cafe-mystery-heading">次のアイテムのヒント</h3>'
+          + '<p class="menu-note cafe-section-note">アイテムを見つけていくと、ここに出るヒントも増えていきます。</p>'
           + '<div class="cafe-item-grid">' + lockedCards + '</div>'
         : '') +
       '</section>';
@@ -4633,7 +4634,7 @@
         + '%ずつ増えます。効果はどれも同じで、しまっても減りません。</p></div>' +
       '<span class="cafe-section-status"><b>+' + numberText(cafe.comfortPercent || 0) + '%</b>居心地<small>'
         + numberText(owned) + ' / ' + numberText(all.length) + '個</small></span></header>' +
-      '<div class="cafe-decor-sides" role="group" aria-label="飾る場所">' + [['inside', cafeInsideName()], ['outside', '店の外']].map(function (side) {
+      '<div class="cafe-decor-sides" role="group" aria-label="飾る場所">' + [['inside', cafeInsideName()], ['outside', cafeOutsideName()]].map(function (side) {
         return '<button type="button" data-view="' + side[0] + '" aria-pressed="' + ((side[0] === 'inside') === cafeInside) + '">' + side[1] + '</button>';
       }).join('') + '</div>' +
       slots.map(function (slot) {
@@ -4668,7 +4669,7 @@
         renderCafe();
         if (item.placed) { return; }
         CafeScene.spotlight(id);
-        if (!item.owned) { shopToast(res.decor.emoji + ' 「' + res.decor.name + '」を' + (item.inside ? cafeInsideName() : '店の外') + 'に置きました。居心地 +'
+        if (!item.owned) { shopToast(res.decor.emoji + ' 「' + res.decor.name + '」を' + (item.inside ? cafeInsideName() : cafeOutsideName()) + 'に置きました。居心地 +'
           + numberText(cafeState().comfortPercent) + '%'); }
       })
       .catch(toastError)
@@ -4823,12 +4824,12 @@
       return n + (t.cleared ? t.totalCaseCount : (t.passedCount || 0));
     }, 0);
     return '<div class="settings-rows">' +
-      settingsRow('スター', numberText(state.progress.starCount) + ' / ' + numberText(state.totalTasks)) +
+      settingsRow('スター', numberText(state.progress.starCount) + '個') +
       settingsRow('連続学習', numberText(state.progress.streak) + '日') +
       settingsRow('通過テスト', numberText(casesPassed) + '件') +
       settingsRow('実行した回数', numberText(sumValues(state.progress.attempts)) + '回') +
       (state.quizTotal
-        ? settingsRow('クイズ正解', numberText(state.quizCorrect) + ' / ' + numberText(state.quizTotal) + '問')
+        ? settingsRow('クイズ正解', numberText(state.quizCorrect) + '問')
         : '') +
       '</div>';
   }
@@ -4886,7 +4887,7 @@
       + STAMP_ANGLES[index % STAMP_ANGLES.length] + 'deg">';
   }
 
-  /** レッスンの行の右端。終わったら判を押し、途中なら進み具合、まだなら中身の量を出す。 */
+  /** レッスンの行の右端。終わったら判を押し、途中なら「学習中」、まだなら中身の量を出す。 */
   function lessonRowMark(lesson, index) {
     if (lesson.cleared) { return stampHtml(index); }
     if (lesson.type === 'preflight') { return '<span class="lesson-slot">環境</span>'; }
@@ -4894,7 +4895,7 @@
       return '<span class="lesson-slot">クイズ</span>';
     }
     return lesson.clearedCount
-      ? '<span class="lesson-slot going">' + lesson.clearedCount + ' / ' + lesson.taskCount + '</span>'
+      ? '<span class="lesson-slot going">学習中</span>'
       : '<span class="lesson-slot">' + lesson.taskCount + '問</span>';
   }
 
@@ -4925,13 +4926,8 @@
         '<span class="part-tab-copy"><span class="part-tab-title">' + esc(part.title) + '</span>' +
         '<span class="part-tab-sub">' + esc(part.subtitle) + '</span></span>' +
         '<span class="part-tab-progress"><span>' + chaptersOfPart(part).length + '章</span><span>'
-          + (progress.cleared ? numberText(progress.cleared) + ' / ' : '')
-          + numberText(progress.total) + '問</span></span>' +
-        // 棒は手を付けた編にだけ出す。空の棒が並ぶと、進んでいる編が埋もれる
-        (progress.cleared
-          ? '<span class="part-tab-bar" aria-hidden="true"><i style="width:'
-            + Math.max(2, Math.round(progress.cleared / progress.total * 100)) + '%"></i></span>'
-          : '');
+          // 何問あるかは出さず、解いた数だけを積み上げて見せる。先の長さが見えると続ける気が削がれるため
+          + (progress.cleared ? numberText(progress.cleared) + '問クリア' : '') + '</span></span>';
       button.addEventListener('click', function () {
         activePartId = part.id;
         renderChapterCards();
@@ -4974,10 +4970,9 @@
         '<span class="chapter-list-no">' + displayChapterNumber(ch) + '</span>' +
         '<span class="chapter-list-name">' + esc(ch.title) + '</span>' +
         (ch.cleared ? CHECK_ICON
-          // 問題は解き終えてクイズだけ残っている章は「9 / 9」だと終わったように見える
           : (ch.clearedCount
-            ? '<span class="chapter-list-count">' + (ch.clearedCount >= ch.taskCount ? 'クイズ'
-              : ch.clearedCount + ' / ' + ch.taskCount) + '</span>' : ''));
+            ? '<span class="chapter-list-count">' + (ch.clearedCount >= ch.taskCount ? 'クイズ' : '学習中')
+              + '</span>' : ''));
       button.addEventListener('click', function () {
         selectedChapterByPart[activePart.id] = ch.id;
         renderChapterCards();
@@ -5085,9 +5080,10 @@
     if (!lessonSteps(lesson).some(function (item) { return item.key === step; })) { step = 'read'; }
     history.replaceState({ jqLesson: lesson.id, jqStep: step }, '');
     paintLessonStep(lesson, step);
-    // 直前に離れたレッスンの同じ段へ帰ってきたときだけ、読んでいた位置から再開する。
+    // 直前に離れたレッスンへ帰ってきたときだけ、段ごとに見ていた位置から再開する。
     // 中身の高さが足りなければ入れた値は縮められるが、それはその窓での行き止まりなので任せる。
-    main.scrollTop = back && back.step === step ? back.top : 0;
+    stepScroll = back ? back.tops : {};
+    restoreStepScroll(step);
     // 目次の印は、位置を戻したあとの見え方で決める（戻す前に測ると必ず先頭になる）
     updateTocCurrent();
   }
@@ -5155,11 +5151,38 @@
     if (!lesson || currentView !== 'lesson') { return; }
     if (key !== lessonStep) {
       history.pushState({ jqLesson: lesson.id, jqStep: key }, '');
+      moveLessonStep(lesson, key);
+      return;
     }
+    document.getElementById('content').scrollTop = 0;   // いま居る段をもう一度押したら、先頭へ
+    updateTocCurrent();
+  }
+
+  /**
+   * 別の段へ移る。離れる段の位置を控え、行き先は前に見ていた位置から見せる。問題を解いている途中で
+   * 解説へ戻ったときに、読んでいた所をまた探さなくて済むようにするため。初めて開く段は先頭から。
+   */
+  function moveLessonStep(lesson, key) {
+    keepStepScroll();
     paintLessonStep(lesson, key);
-    document.getElementById('content').scrollTop = 0;
+    restoreStepScroll(key);
     window.scrollTo(0, 0);
     updateTocCurrent();
+  }
+
+  /* 段 → [本文の位置, 問題の段なら課題・コードと結果・コード欄の位置…]。いま開いているレッスンのぶんだけ持つ */
+  var stepScroll = {};
+  function stepScrollers(key) {
+    var block = key.indexOf('task-') === 0 && document.getElementById(key);
+    return [document.getElementById('content')].concat(block
+      ? [].slice.call(block.querySelectorAll('.task-read, .task-work, .editor-input')) : []);
+  }
+  function keepStepScroll() {
+    stepScroll[lessonStep] = stepScrollers(lessonStep).map(function (el) { return el.scrollTop; });
+  }
+  function restoreStepScroll(key) {
+    var tops = stepScroll[key] || [];
+    stepScrollers(key).forEach(function (el, i) { el.scrollTop = tops[i] || 0; });
   }
 
   window.addEventListener('popstate', function (e) {
@@ -5168,9 +5191,7 @@
     // 別の画面へ戻るときは、続けて起きる hashchange の側が描く
     if (!lesson || !to || to.jqLesson !== currentId || location.hash.replace(/^#/, '') !== currentId) { return; }
     leaveTaskFocus();
-    paintLessonStep(lesson, to.jqStep);
-    document.getElementById('content').scrollTop = 0;
-    window.scrollTo(0, 0);
+    moveLessonStep(lesson, to.jqStep);
   });
 
   function paintLessonStep(lesson, key) {
@@ -5194,7 +5215,7 @@
     renderToc(lesson);
   }
 
-  /** レッスン中のヘッダ。章へ戻る道・レッスンの流れ・章の進み具合。 */
+  /** レッスン中のヘッダ。章へ戻る道とレッスンの流れ。残りの問題数は、遠さばかりが見えるので出さない。 */
   function renderLessonBar() {
     var inLesson = currentView === 'lesson';
     document.body.classList.toggle('view-lesson', inLesson);
@@ -5203,8 +5224,6 @@
     var chapter = chapterOf(currentId);
     document.getElementById('lessonBackLabel').textContent =
       '第' + displayChapterNumber(chapter) + '章 ' + chapter.title;
-    document.getElementById('lessonCount').innerHTML =
-      '<strong>' + chapter.clearedCount + '</strong> / ' + chapter.taskCount + '問';
 
     var host = document.getElementById('lessonSteps');
     var focused = host.contains(document.activeElement);
@@ -6738,11 +6757,15 @@
     if (!result || taskFocus || !result.offsetParent) { return; }
     var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var box = result.getBoundingClientRect();
-    var hidden = Math.min(box.bottom, box.top + window.innerHeight * 0.5) - window.innerHeight + 24;
+    // 2枚並びの窓では右の枠の中だけが、1列の窓ではページごとスクロールする
+    var work = result.closest('.task-work');
+    var panel = getComputedStyle(work).overflowY === 'auto' ? work.getBoundingClientRect() : null;
+    var floor = panel ? panel.bottom : window.innerHeight - 24;
+    var room = panel ? panel.height : window.innerHeight;
+    var hidden = Math.min(box.bottom, box.top + room * 0.5) - floor;
     if (hidden <= 0) { return; }
-    // 狭い窓ではページごと、広い窓では #content の中だけがスクロールする
     var main = document.getElementById('content');
-    var scroller = main.scrollHeight > main.clientHeight + 1 ? main : window;
+    var scroller = panel ? work : main.scrollHeight > main.clientHeight + 1 ? main : window;
     scroller.scrollBy({ top: hidden, behavior: calm ? 'auto' : 'smooth' });
   }
 
@@ -7919,9 +7942,8 @@
     cafeReturnLessonId = painted && currentView === 'cafe' ? painted : null;
     cafeReturnReview = review && currentView === 'cafe' ? review : null;
     if (!painted) { return; }
-    lessonScroll = {
-      lessonId: painted, step: lessonStep, top: document.getElementById('content').scrollTop
-    };
+    keepStepScroll();
+    lessonScroll = { lessonId: painted, step: lessonStep, tops: stepScroll };
   }
 
   /** 現在の画面状態に合わせて描く。 */
@@ -8264,8 +8286,7 @@
     }
   }
   document.getElementById('sidebarToggle').addEventListener('click', function () {
-    // 虫眼鏡のボタンなので、開いたらそのまま打てるようにする
-    if (isSidebarHidden()) { focusSidebarSearch(); } else { setSidebarHidden(true); }
+    setSidebarHidden(!isSidebarHidden());
   });
   applySidebarVisibility();
   bindSidebarSearch();

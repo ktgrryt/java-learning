@@ -77,6 +77,10 @@ final class CafeEconomy {
     private static final int RUSH_DURATION_TASKS = 3;
 
     /** アイテム解放しきい値。序盤〜終盤まで自然な学習で出会える設定。 */
+    /** 未発見アイテムのヒント: 最初の数・何個見つけるごとに1つ増えるか・上限。 */
+    private static final int ITEM_HINTS_START = 3;
+    private static final int ITEM_HINTS_STEP = 2;
+    private static final int ITEM_HINTS_MAX = 6;
     private static final int CONBO_STARS_UNLOCK = 20;
     private static final int SAME_DAY_UNLOCK = 5;
     private static final int STREAK_UNLOCK_DAYS = 3;
@@ -608,7 +612,7 @@ final class CafeEconomy {
         cafe.put("comfortPercentPerDecor", CafeCatalog.COMFORT_PERCENT_PER_DECOR);
 
         List<Object> items = new ArrayList<>();
-        List<Object> lockedItems = new ArrayList<>();
+        List<Map<String, Object>> undiscovered = new ArrayList<>();
         int unseenItemCount = 0;
         for (CafeItem item : CafeCatalog.ITEMS) {
             boolean owned = cafeItems.contains(item.id());
@@ -617,7 +621,7 @@ final class CafeEconomy {
                 Map<String, Object> locked = new LinkedHashMap<>();
                 locked.put("hint", itemUnlockHint(item));
                 locked.put("partRelic", item.unlockAchievement().startsWith("part:"));
-                lockedItems.add(locked);
+                undiscovered.add(locked);
                 continue;
             }
             boolean unseen = !cafeSeenItems.contains(item.id());
@@ -647,10 +651,17 @@ final class CafeEconomy {
             items.add(value);
         }
         cafe.put("items", items);
-        cafe.put("lockedItems", lockedItems);
+        // 残りを全部は渡さない。何種類あるかも、先のヒントも、見つけるまでの楽しみにする
+        cafe.put("lockedItems", undiscovered.subList(
+                0, Math.min(undiscovered.size(), itemHintCount(items.size()))));
         cafe.put("totalItemCount", CafeCatalog.ITEMS.size());
         cafe.put("unseenItemCount", unseenItemCount);
         return cafe;
+    }
+
+    /** 一度に見せる入手ヒントの数。はじめは少しだけにして、アイテムを見つけるほど増やす。 */
+    private static int itemHintCount(int discovered) {
+        return Math.min(ITEM_HINTS_MAX, ITEM_HINTS_START + discovered / ITEM_HINTS_STEP);
     }
 
     private static String itemUnlockHint(CafeItem item) {

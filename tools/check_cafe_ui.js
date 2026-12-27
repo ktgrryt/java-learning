@@ -186,6 +186,17 @@ function connect(url) {
   await send('Emulation.clearDeviceMetricsOverride');
   check(Object.values(shelves).every(s => s.empty <= 6 && s.buy && s.buy <= s.body),
     'アイテムの画面を開いてすぐ、買える品のボタンが見えている', shelves);
+  // ── アイテムの入手ヒントは少しだけ。残りの種類数も明かさない ────────────
+  const hints = await ev(`(() => {
+    const tab = document.getElementById('cafeTabitems');
+    if (tab.getAttribute('aria-expanded') !== 'true') { tab.click(); }
+    const panel = document.getElementById('cafePanelitems');
+    return { found: panel.querySelectorAll('.cafe-item-card:not(.mystery)').length,
+             hints: panel.querySelectorAll('.cafe-item-card.mystery').length, totals: panel.innerText.match(/\\d+\\s*\\/\\s*\\d+|残り/g) || [] };
+  })()`);
+  check(hints.hints === Math.min(6, 3 + Math.floor(hints.found / 2)) && hints.totals.length === 0,
+    '入手のヒントは見つけた数に応じて少しずつ出し、残りの種類数は出さない', hints);
+
   const words = await ev(`(async () => {
     const found = [];
     for (const id of ['equipment', 'network', 'items', 'record']) {
@@ -248,7 +259,7 @@ function connect(url) {
     check(buy.toast.length > 0, '購入の通知が出る', buy.toast);
     check(buy.shown.length > 0, '買った物が店に置かれるところへ、店の絵が寄る',
       { 買った設備: buy.name, 演出: buy.shown });
-    check(buy.icons > 0, '設備カードに、店先と同じ3Dの絵が出る', buy.icons);
+    check(buy.icons > 0, '設備カードに、店に並ぶ物と同じ3Dの絵が出る', buy.icons);
     check(buy.stillBuyable === false,
       '購入した設備が、再読み込みせずに買えない状態へ変わる（差分が画面へ届いている）',
       { 買った設備: buy.id, まだ買えるままか: buy.stillBuyable });

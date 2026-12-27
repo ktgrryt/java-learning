@@ -4,7 +4,7 @@
 奥の右の壁（y=+A）がカウンター、奥の左の壁（x=-A）が窓と席、手前が客席、角が入口。
 ここにあるのは床・壁・窓・カウンターと、どのランクにも共通の物だけで、席の並びと見どころは interiors.py が決める。
 設備の置き場所（render.spot_of）は空けておき、家具はその間を埋める。
-ランク1は屋台なので部屋を作らず、荷車の前の青空席を描く（yard）。
+ランク1は屋台なので部屋が無い。外から見た絵がそのまま店のすべてになる（stall.py）。
 いす・テーブル・照明などの家具は furniture.py にあり、ランクごとに格が上がる。
 """
 import math
@@ -13,7 +13,6 @@ import random
 import kit
 from furniture import chair_, glow, gold, marble, pendant_, plant_, rug_, table_
 from kit import *  # noqa: F401,F403
-from shops import cart
 
 A = 5.65          # 部屋の半分の幅
 Z = .16           # 床の高さ
@@ -96,15 +95,6 @@ def blend(a, b, k):
 def frame(F, x, z, w, h, t, draw):
     box(F, (x, -.03, z), (w, .06, h), wood(t['trim'], 'x'), .012)
     box(F, (x, -.065, z), (w - .12, .02, h - .12), mat(draw, .8, var=.25), 0)
-
-
-def guests(P, n, t, looks, angle=100):
-    """丸テーブルと、向かい合って座るお客さん（屋台の店先で使う）。"""
-    table_(P @ R(angle - 60), n, t)
-    for i in range(2):
-        chair_(P @ R(angle + i * 180) @ T((0, .74, 0)), n, t)
-    for i, (c, hr, st) in enumerate(looks):
-        person(P @ R(angle + i * 180) @ T((0, .72, -.22)), c, hair=hr, style=st, sit=True)
 
 
 # ---- 窓。壁に四角い穴を開け、形はその中で作る
@@ -479,55 +469,6 @@ def pastry(D, n, t):
                 cyl(P @ T((-.27 + i * .135, y, z + .02)), .045, 0, .07, mat(('#f49ab0', '#8a4a2a', '#fbf4e6', '#e6b56a', '#a8c86a')[(i + (y > 0) * 2) % 5], .5), 12)
     boxes([((sx * .35, sy * .21, .23), (.018, .018, .48)) for sx in (-1, 1) for sy in (-1, 1)] + [((0, sy * .21, .47), (.72, .018, .018)) for sy in (-1, 1)] + [((sx * .35, 0, .47), (.018, .42, .018)) for sx in (-1, 1)], m, P, .002)
     box(P, (0, 0, .24), (.69, .41, .46), glass(), 0)
-
-
-# 屋台の店先: 設備を置くすのこ (中心x, y, 幅, 奥行き)。真ん中は render.SPOTS に合わせる
-PADS = ((-4.3, 3.6, 1.9, 2.5), (-3.95, -.1, 2.0, 2.4), (-1.75, -3.7, 2.5, 2.0), (0, 2.9, 2.5, 1.9), (4.2, 2.9, 2.2, 1.9), (3.7, -1.2, 2.1, 2.5))
-
-
-def yard_bare(x, y):
-    """すのこの下には芝を植えない（葉が板を突き抜けるため）。"""
-    hit = x * 0 > 1
-    for px, py, w, d in PADS:
-        hit = hit | ((abs(x - px) < w / 2 + .02) & (abs(y - py) < d / 2 + .02))
-    return hit
-
-
-def yard(g):
-    """ランク1の店先。屋台に建物は無いので、外観と同じ原っぱで、荷車の前に席と設備を並べる。"""
-    t, n = THEMES[1], 1
-    base = T((0, 0, .06))
-    for px, py, w, d in PADS:
-        k = round(w / .24)
-        boxes([((px - w / 2 + (i + .5) * w / k, py, Z - .03), (w / k - .03, d, .05)) for i in range(k)], wood('#c79a68', 'y', .6), I, .008, .14)
-        boxes([((px, py + s * d * .36, Z - .08), (w - .06, .1, .06)) for s in (-1, 0, 1)], wood('#8a5b3a', 'x', .7), I, .006)
-    cart(base @ T((2.05, 4.55, 0)), g)
-    person(base @ T((2.5, 2.75, 0)) @ R(178), '#4f86a8', hair='#201a1c', style='bob')
-    # 客席: 木箱のテーブルと丸いす。日よけは設備と重ならない所だけに立てる
-    guests(base @ T((-1.15, .2, 0)), n, t, (('#e4b04c', '#3a2720', 'short'), ('#8a6db0', '#a5672f', 'bob')), 60)
-    guests(base @ T((.95, -3.75, 0)), n, t, (('#5f9a72', '#201a1c', 'short'),), 100)
-    guests(base @ T((-4.4, -3.9, 0)), n, t, (('#d9694f', '#5a3a28', 'bun'),), -80)
-    parasol(base @ T((-4.95, -4.5, 0)), '#d2583f', '#fdf1da', 1.25, 2.5)
-    # 裏手の柵と、電球の紐
-    fence((-6, 6), (5.9, 6), .05, '#c7a47c', .6)
-    fence((-6, -2.6), (-6, 6), .05, '#c7a47c', .6)
-    P = [(-5.75, -2.5), (-5.75, 1.7), (-5.75, 5.75), (-.4, 5.75), (5.6, 5.75)]
-    for x, y in P:
-        box(T((x, y, 1.5)), (0, 0, 0), (.09, .09, 3.0), wood('#8a5b3a', 'z'))
-    string_lights([(x, y, 2.95) for x, y in P], 9, .4, 3)
-    # 壁の飾り（decor.WALL）を掛ける板塀
-    F = T((-A - .06, 3.95, .05)) @ R(90)
-    boxes([((-1.2 + (i + .5) * .24, .03, 1.58), (.225, .045, 2.75)) for i in range(10)], wood('#c79a68', 'z', .6), F, .01, .12)
-    boxes([((s * 1.22, .06, 1.6), (.12, .12, 3.2)) for s in (-1, 1)] + [((0, .02, z), (2.5, .1, .09)) for z in (.35, 2.95)], wood('#8a5b3a', 'x', .6), F, .012)
-    # 豆の袋と木箱、鉢
-    for x, y, s in ((4.55, 4.75, .46), (5.2, 4.5, .4)):
-        N = T((x, y, .05)) @ R(20)
-        ball(N @ T((0, 0, s * .8)), s, mat('#c7ab7f', .95, var=.12, scale=14, bump=.5), 3, (1, .8, 1.05))
-        ball(N @ T((0, 0, s * 1.75)), s * .3, mat('#c7ab7f', .95), 2)
-    for x, y, s in ((-2.6, 5.3, 1.1), (5.3, .75, 1.0), (.1, 5.35, .9)):
-        pot(T((x, y, .05)), s, ['#f49ab0', '#fff', '#ffd95e'])
-    tree(T((-1.3, 5.35, .05)), .95, SAKURA)
-    bicycle(T((5.35, -3.5, .06)) @ R(90), '#c9543c')
 
 
 def trim(M, w, n, t):

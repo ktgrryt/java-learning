@@ -88,14 +88,24 @@
     };
   }
 
-  /** いま並ぶ物の名前。店の中には設備、外には花や街灯が出る。買った飾りは、置いた側だけに出る。 */
+  /** いま並ぶ物の名前。店の中には設備、外には花や街灯が出る。買った飾りは、置いた側だけに出る（屋台は全部が両方に出る）。 */
   function propsFor(view) {
     var tiers = tiersOf(view);
-    if (!view.inside) { return INTERIOR.slice(0, tiers.interior).concat(view.decor || []); }
-    return Object.keys(TRACKS).map(function (track) {
+    var outside = INTERIOR.slice(0, tiers.interior).concat(view.decor || []);
+    if (!view.inside && !openAir(view.level)) { return outside; }
+    var gear = Object.keys(TRACKS).map(function (track) {
       return TRACKS[track][Math.min(tiers[track], MAX_LEVEL) - 1];
     }).filter(Boolean).concat(view.decorInside || []);
+    // 屋台には自前の柵があるので、生垣は植えない（席と重なる）
+    return openAir(view.level) ? outside.filter(function (name) { return name !== 'hedge'; }).concat(gear) : gear;
   }
+
+  /**
+   * 壁の無い店（ランク1の屋台）か。外から見た姿が店のすべてなので、外観と客席で同じ1枚の絵を使い、
+   * 設備も飾りも両方に出す。客席を見るときは、同じ場面に近づくだけにする。
+   */
+  function openAir(level) { return level === 1; }
+  var NEAR = { k: 1.4, x: 960, y: 560 };   // 屋台に近づく倍率と、そのとき動かない1点（敷地の真ん中）
 
   var TRACK_OF = {};
   Object.keys(TRACKS).forEach(function (track) { TRACKS[track].forEach(function (name) { TRACK_OF[name] = track; }); });
@@ -103,14 +113,15 @@
   delete TRACK_OF.mat;
   /** 間取りごとの設備の置き場所。絵のシートの位置から [横, 縦] にどれだけ動かすか。 */
   function shiftOf(name, level) {
-    return ((ART.spots || {})[level] || {})[TRACK_OF[name]] || [0, 0];
+    var spots = (ART.spots || {})[level] || {};
+    return spots[name] || spots[TRACK_OF[name]] || [0, 0];
   }
 
   /** 店内の家具の絵。設備や人と奥行き順に重ねるため、背景とは別に1つずつ切り出してある。 */
   function furniture(level) { return (ART.fronts || {})[level] || []; }
 
-  /** 背景の絵。外は店構え、中は同じ場所で屋根と手前の壁を外した店内（屋台のランク1だけは荷車の前の青空席）。 */
-  function backdrop(level, inside) { return (inside ? 'room-' : 'shop-') + two(level); }
+  /** 背景の絵。外は店構え、中は同じ場所で屋根と手前の壁を外した店内。屋台は1枚だけ。 */
+  function backdrop(level, inside) { return (inside && !openAir(level) ? 'room-' : 'shop-') + two(level); }
 
   /** その品の絵の名前。track は設備の系統（店内に置かれる物と同じ）か 'item'。まだ絵が無ければ null。 */
   function propOf(track, item) {
@@ -171,7 +182,7 @@
 
   /* 湯気の出どころ [x, y, z, 大きさ]。店のカップや煙突の口。 */
   var STEAM = {
-    1: [[-0.9, 0.35, 2.0, 0.6]],
+    1: [[-0.7, 2.7, 2.0, 0.6]],
     2: [[-1.2, 1.2, 5.6, 1]],
     3: [[-2.7, 2.6, 5.7, 1.1]],
     4: [[1.35, -1.35, 5.75, 1.3], [-4.2, 0.6, 6.0, 0.9]],
@@ -307,15 +318,15 @@
   }
 
   /** 店へ入るお客さん（帰りは同じ道を戻る）。 */
-  function doorPath(space) {
+  function doorPath(level) {
+    var space = lightOf(level) === 'space';
     var r = space ? 6.6 : 7.3;
     var start = space ? 6.6 : 14.5;
-    return [Math.random() < 0.5 ? [-start, -r] : [r, start], [r, -r], [DOOR[0] + 0.55, DOOR[1] - 0.55]];
+    return [Math.random() < 0.5 ? [-start, -r] : [r, start], [r, -r]]
+      .concat(openAir(level) ? [[0.7, -0.7], [0.1, 1.4]] : [[DOOR[0] + 0.55, DOOR[1] - 0.55]]);   // 屋台は荷車の前まで
   }
-  /** 店内のお客さんは、入口から注文台の前まで歩く。屋台（ランク1）は、歩道から荷車の前まで。 */
-  function counterPath(level) {
-    return (level === 1 ? doorPath(false).slice(0, 2) : [[7.2, -7.2]]).concat([[1.6, -1.6], [1.6, 1.8]]);
-  }
+  /** 店内のお客さんは、入口から注文台の前まで歩く。 */
+  function counterPath() { return [[7.2, -7.2], [1.6, -1.6], [1.6, 1.8]]; }
 
   /** 外を歩く人の数。店内の絵には、これとは別に queueSize 人までいる。 */
   function crowdSize(view) {
@@ -336,16 +347,16 @@
     var space = lightOf(s.view.level) === 'space';
     var guest = Math.random() < 0.4;
     var back = Math.random() < 0.5;
-    var m = walker(guest ? doorPath(space) : streetPath(space, back ? 0 : 1), space, guest && back, scatter);
+    var m = walker(guest ? doorPath(s.view.level) : streetPath(space, back ? 0 : 1), space, guest && back, scatter);
     m.guest = guest;
     m.fadeIn = space || (guest && back);
     m.fadeOut = space || (guest && !back);
     s.walkers.push(m);
   }
-  /** 店内の絵に出る人。お客さんのほかに、店のすぐ前の広場を通る人もいる（屋台は外の通りがそのまま見える）。 */
+  /** 店内の絵に出る人。お客さんのほかに、店のすぐ前の広場を通る人もいる。 */
   function spawnGuest(s, scatter) {
-    var passing = s.view.level > 1 && Math.random() < 0.45;
-    var path = passing ? [[-7.6, -7.3], [7.3, -7.3], [7.3, 7.6]] : counterPath(s.view.level);
+    var passing = Math.random() < 0.45;
+    var path = passing ? [[-7.6, -7.3], [7.3, -7.3], [7.3, 7.6]] : counterPath();
     var m = walker(path, lightOf(s.view.level) === 'space', Math.random() < 0.5, scatter);
     m.fadeIn = m.fadeOut = true;
     s.guests.push(m);
@@ -378,7 +389,7 @@
     var view = s.view;
     var space = lightOf(view.level) === 'space';
     walkThrough(s, dt);
-    var inside = s.mix > 0.5;      // 湯気や花びらは、いま濃く見えている側に合わせる
+    var inside = s.mix > 0.5 && !openAir(view.level);      // 湯気や花びらは、いま濃く見えている側に合わせる
     s.fade = Math.min(1, s.fade + dt / 0.9);
     if (s.zoom) {
       s.zoom.t += dt;
@@ -623,6 +634,8 @@
   /** 外か店内のどちらか一方を、奥から手前へ描く。 */
   function drawSide(ctx, s, inside) {
     var light = lightOf(s.view.level);
+    var open = openAir(s.view.level);
+    inside = inside && !open;
     var shop = pic(backdrop(s.view.level, inside));
     if (!shop) { return false; }
     var old = s.fade < 1 && s.oldLevel && pic(backdrop(s.oldLevel, inside));
@@ -638,14 +651,14 @@
     var out = s.walkers.filter(function (m) { return m.guest && Math.abs(m.x) < 6.5 && Math.abs(m.y) < 6.5; });
     var street = s.walkers.filter(function (m) { return out.indexOf(m) < 0; });
     var depth = function (n) { return (placed(n, light, s.view.level) || { depth: 0 }).depth; };
-    var names = inside === s.view.inside ? s.props
+    var names = open || inside === s.view.inside ? s.props
       : propsFor({ level: s.view.level, inside: inside, interior: s.view.interior, tiers: s.view.tiers, decor: s.view.decor, decorInside: s.view.decorInside });
     var list = names.map(function (n) {
       return { y: depth(n), draw: function () { drawProp(ctx, s, n, light); } };
     }).concat((inside ? s.guests : out).map(function (m) {
       return { y: project(m.x, m.y)[1], draw: function () { drawWalker(ctx, m, light); } };
     }));
-    var tables = inside && pic('front-' + two(s.view.level));
+    var tables = (inside || open) && pic('front-' + two(s.view.level));
     if (tables) {
       furniture(s.view.level).forEach(function (f) {
         list.push({ y: f[6], draw: function () {
@@ -686,7 +699,9 @@
       x = e[1] / (1 - e[0]);     // どちらの絵でも動かない1点
       y = e[2] / (1 - e[0]);
     } else {
-      k = 1 + 0.3 * Math.sin(Math.PI * clamp(c, 0, 1));   // 屋台は外も中も同じ原っぱ。少し寄って戻るだけ
+      k = Math.pow(NEAR.k, c);
+      x = NEAR.x;
+      y = NEAR.y;
     }
     ctx.transform(k, 0, 0, k, x * (1 - k), y * (1 - k));
   }
@@ -699,9 +714,11 @@
     ctx.globalAlpha = 1;
     ctx.save();
     zoomIn(ctx, s);
+    if (openAir(s.view.level)) { approach(ctx, s); }     // 屋台は1枚の絵に近づくだけ。着いたあとも近いまま
     // 出入りの途中は、外と店内を同じカメラで描いて重ねる。屋根と手前の壁が溶けるように見える
-    if (!(s.walk ? drawBoth(ctx, s) : drawSide(ctx, s, s.mix > 0))) { ctx.restore(); return; }
-    if (s.walk) { approach(ctx, s, s.mix > 0.5); }
+    var both = s.walk && !openAir(s.view.level);
+    if (!(both ? drawBoth(ctx, s) : drawSide(ctx, s, s.mix > 0))) { ctx.restore(); return; }
+    if (both) { approach(ctx, s, s.mix > 0.5); }
 
     if (light !== 'day') { ctx.globalCompositeOperation = 'lighter'; }
     s.fx.forEach(function (p) { if (p.kind !== 'petal') { drawFx(ctx, p); } });
@@ -782,7 +799,7 @@
       var was = s.mix > 0.5;
       s.mix = to ? Math.min(1, s.mix + dt / WALK_FADE) : Math.max(0, s.mix - dt / WALK_FADE);
       if (was !== s.mix > 0.5) {
-        s.fx = [];
+        if (!openAir(s.view.level)) { s.fx = []; }
         if (s.onSide) { s.onSide(!!to); }
       }
     }
@@ -807,6 +824,12 @@
     var box = placed(name, light, level);
     if (!box) { return null; }
     return { x: box.x + box.w * 0.4, y: box.y + box.h * 0.5, size: Math.max(box.w * 0.62, box.h) };
+  }
+
+  /** 屋台に近づいているとき、絵の上の点が画面のどこに見えるか。 */
+  function onScreen(s, at) {
+    var k = openAir(s.view.level) ? Math.pow(NEAR.k, s.cam.at) : 1;
+    return [NEAR.x + (at[0] - NEAR.x) * k, NEAR.y + (at[1] - NEAR.y) * k];
   }
 
   /** 店の絵を、買った物へ寄せて戻す。 */
@@ -834,12 +857,16 @@
     var focus = focusOf(name, lightOf(s.view.level), s.view.level);
     if (!focus) { return false; }
     arrive(s);
+    if (openAir(s.view.level)) {     // 近づいた分だけ、画面での位置と大きさが変わっている
+      var near = onScreen(s, [focus.x, focus.y]);
+      focus = { x: near[0], y: near[1], size: focus.size * Math.pow(NEAR.k, s.cam.at) };
+    }
     endZoom(s);
     if (!reducedMotion()) {
       s.born[name] = s.clock + 0.5;
       s.births = s.births.filter(function (b) { return b.name !== name; });
       s.births.push({ name: name, at: s.born[name], big: true });
-      s.zoom = { x: focus.x, y: focus.y, size: focus.size, k: clamp(H * 0.42 / focus.size, 1.5, 2.3), t: 0, end: 3.4 };
+      s.zoom = { x: focus.x, y: focus.y, size: focus.size, k: clamp(H * 0.42 / focus.size, 1.3, 2.3), t: 0, end: 3.4 };
       s.node.classList.add('zooming');
     }
     wake();
@@ -932,7 +959,7 @@
       for (i = queueSize(view); i > 0; i--) { spawnGuest(s, true); }
     }
     load('coin');
-    if (furniture(level).length && (view.inside || s.walk)) { load('front-' + two(level), wake); }
+    if (furniture(level).length && (view.inside || s.walk || openAir(level))) { load('front-' + two(level), wake); }
     if (s.walk) { load(backdrop(level, !view.inside), shown); }
     load(backdrop(level, view.inside), function () {
       shown();
@@ -970,7 +997,8 @@
   function earn(label) {
     var s = stage;
     if (!s || !s.view || reducedMotion()) { return; }
-    var at = s.mix > 0.5 ? project(2.5, 3.1, 1.6) : project(DOOR[0], DOOR[1], 2.6);
+    var at = openAir(s.view.level) ? onScreen(s, project(-0.7, 2.7, 1.9))
+      : s.mix > 0.5 ? project(2.5, 3.1, 1.6) : project(DOOR[0], DOOR[1], 2.6);
     var n = clamp(3 + Math.floor(s.view.level / 3), 3, 8);
     for (var i = 0; i < n; i++) {
       s.coins.push({ x: at[0] + rnd(-150, 150), y: at[1] + rnd(-20, 60), size: rnd(46, 66), turn: rnd(0, 8), life: 0, wait: i * 0.07 });

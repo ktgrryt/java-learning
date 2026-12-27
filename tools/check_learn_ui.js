@@ -1884,7 +1884,7 @@ const HELPERS = `window.__t = {
     shortcut);
   check(shortcut.metaInEditor === true, 'コード欄からでも ⌘K は効く', shortcut);
 
-  // ── 検索ボタン（一覧の開閉） は、カフェ以外のどの画面でも出す ──────────────────────────
+  // ── 一覧のボタン（左上の三本線） は、カフェ以外のどの画面でも出す ──────────────────────────
   //
   // ホームでは以前隠していた。隠すと、章とレッスンの一覧を開く手立ても、
   // 開いたまま移ってきたときに閉じる手立ても無くなる。CSS1行で消える性質のものなので、
@@ -1904,9 +1904,9 @@ const HELPERS = `window.__t = {
   }
   const toggleNames = Object.keys(toggles);
   check(toggleNames.every(k => toggles[k].before.shown && toggles[k].shown),
-    'ホームと復習ホームでも検索ボタン（一覧の開閉）が出ている', toggles);
+    'ホームと復習ホームでも一覧のボタンが出ている', toggles);
   check(toggleNames.every(k => toggles[k].hidden !== toggles[k].before.hidden),
-    'どちらの画面でも検索ボタン（一覧の開閉）でサイドバーを開閉できる', toggles);
+    'どちらの画面でも一覧のボタンでサイドバーを開閉できる', toggles);
 
   const placed = await ev(`(() => {
     if (document.body.classList.contains('sidebar-hidden')) {
@@ -1934,9 +1934,11 @@ const HELPERS = `window.__t = {
     'サイドバーの開閉は読み込み直しても残り、はじめは閉じている', kept);
   const icon = await ev(`(() => {
     const b = document.getElementById('sidebarToggle');
-    return { text: b.textContent.trim(), label: b.getAttribute('aria-label'), width: Math.round(b.getBoundingClientRect().width) };
+    return { text: b.textContent.trim(), label: b.getAttribute('aria-label'), width: Math.round(b.getBoundingClientRect().width),
+             left: b.getBoundingClientRect().left, brand: document.getElementById('homeBtn').getBoundingClientRect().left };
   })()`);
-  check(icon.text === '' && icon.label && icon.width <= 48, '検索は虫眼鏡だけのボタン（読み上げの名前は残す）', icon);
+  check(icon.text === '' && icon.label && icon.width <= 48 && icon.left < 48 && icon.left + icon.width <= icon.brand,
+    '一覧のボタンはヘッダの左端にあり、開く一覧と同じ側に出る（読み上げの名前は残す）', icon);
 
   // 狭い画面では一覧が本文の上に重なるので、レッスンを選んだら閉じる
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -1963,6 +1965,61 @@ const HELPERS = `window.__t = {
   })()`);
   check(!inCafe.sidebar && !inCafe.toggle && inCafe.left === 0,
     '一覧を開いたままカフェへ移っても、店が画面いっぱいに出る', inCafe);
+
+  // ── 「2 / 9問」のような、残りの長さが見える数を出さない（利用者の指摘） ──────────
+  const totals = {};
+  for (const hash of ['#menu', `#${LESSON}`]) {
+    await open(hash);
+    totals[hash] = await ev(`(() => {
+      const main = document.querySelector('.home-page');
+      const text = document.querySelector('.topbar').innerText + ' ' + (main ? main.innerText : '');
+      return { shown: text.length > 0, found: text.match(/\\d+\\s*\\/\\s*\\d+|\\d+問中/g) || [] };
+    })()`);
+  }
+  check(Object.values(totals).every(t => t.shown && t.found.length === 0),
+    'ホームとヘッダに、残りの長さが見える数（n / m・m問中）を出さない', totals);
+
+  // ── 段を移っても見ていた位置が残ることと、課題とコードの枠の下端 ────────────
+  //
+  // 問題を解いている途中で解説へ戻ったとき、先頭からだと読んでいた所を探し直すことになる。
+  // 枠は、右だけがページごと伸びると左右の下端がずれて見える（どちらも利用者の指摘）。
+  await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 620, deviceScaleFactor: 1, mobile: false });
+  await open(`#${LESSON}`);
+  const steps = await ev(`(async () => {
+    const wait = () => window.__t.sleep(150);
+    const main = document.getElementById('content');
+    const go = key => document.querySelector('#lessonSteps [data-step="' + key + '"]').click();
+    const task = document.querySelector('.task-block').id;
+    const got = { task: task, room: main.scrollHeight - main.clientHeight };
+    main.scrollTop = 260; await wait();
+    go(task); await wait();
+    got.first = main.scrollTop;
+    const block = document.getElementById(task);
+    const work = block.querySelector('.task-work');
+    // 長い結果が出たときの高さで比べる
+    block.querySelector('.result').innerHTML = '<div class="card card-result"><div style="height:900px">結果</div></div>';
+    await wait();
+    const box = el => el.getBoundingClientRect();
+    got.bottoms = [box(block.querySelector('.task-read')).bottom, box(work).bottom].map(Math.round);
+    got.window = innerHeight;
+    got.workScrolls = work.scrollHeight - work.clientHeight;
+    work.scrollTop = 120; await wait();
+    go('read'); await wait();
+    got.back = main.scrollTop;
+    go(task); await wait();
+    got.work = work.scrollTop;
+    history.back(); await wait();
+    got.browserBack = main.scrollTop;
+    go('read'); await wait();
+    got.again = main.scrollTop;
+    return got;
+  })()`);
+  await send('Emulation.clearDeviceMetricsOverride');
+  check(steps.room > 260 && steps.first === 0 && steps.back === 260 && steps.browserBack === 260 && steps.work === 120,
+    '解説から問題へ移って戻ると、読んでいた位置から続けられる（初めて開く段は先頭から）', steps);
+  check(steps.again === 0, 'いま居る段をもう一度押すと先頭へ戻る', steps.again);
+  check(steps.bottoms[0] === steps.bottoms[1] && steps.bottoms[1] <= steps.window && steps.workScrolls > 300,
+    '結果が長くても、課題とコードの枠は下端がそろって窓に収まる', steps);
 
   // ── 貼り付いた編見出しの上に隙間ができていないか ────────────────────
   //

@@ -22,6 +22,7 @@ import rooms  # noqa: E402
 import shops  # noqa: E402
 import specials  # noqa: E402
 import stage  # noqa: E402
+import stall  # noqa: E402
 from kit import T, R  # noqa: E402
 
 # ランク → 光。小物（props）も同じ区分の光で描き、アプリ側もこの対応を使う
@@ -35,12 +36,12 @@ def crop(a):
         r.border_min_x, r.border_max_y, r.border_max_x, r.border_min_y = a.crop[0], 1 - a.crop[1], a.crop[2], 1 - a.crop[3]
 
 
-def surroundings(n, g, bare=None):
-    """店のまわり。戻り値は宇宙のときの背景画像。bare は芝を植えない場所（屋台の店先だけが使う）。"""
+def surroundings(n, g):
+    """店のまわり。戻り値は宇宙のときの背景画像。"""
     s = stage
     if n <= 11:
         s.roads()
-        s.lot('grass' if n <= 2 else 'tiles' if n <= 5 else 'stone', {2: 'plain', 6: '#cdbb9f', 7: '#c9b8a4', 8: '#8b939b', 9: '#b9bfca', 10: '#a89a94', 11: '#8f88a0'}.get(n), bare)
+        s.lot('grass' if n <= 2 else 'tiles' if n <= 5 else 'stone', {2: 'plain', 6: '#cdbb9f', 7: '#c9b8a4', 8: '#8b939b', 9: '#b9bfca', 10: '#a89a94', 11: '#8f88a0'}.get(n))
         s.verge()
         if n <= 3:
             s.back_village()
@@ -110,7 +111,10 @@ def one_shop(n, a):
     crop(a)
     p = os.path.join(a.work, 'shop-%02d.png' % n)
     stage.render(p)
-    stage.finish(p, os.path.join(a.out, 'shop-%02d.webp' % n), back, tilt=n <= 11, light=lt)
+    dst = os.path.join(a.out, 'shop-%02d.webp' % n)
+    stage.finish(p, dst, back, tilt=n <= 11, light=lt)
+    if n == 1 and not a.put:        # 屋台は外から見た絵に設備も並ぶので、ここで荷車と席を切り出す
+        fronts(n, a, dst)
 
 
 # 外観の建物の広さ (左の壁x, 右の壁x, 手前の壁y, 奥の壁y)。shops.py の Plan と同じ値
@@ -125,7 +129,7 @@ def nearer(n):
     家具と人を並べるため、部屋は外観の建物より広く作ってある。街をそのまま描くと、入った途端に
     建物だけが膨らんで見えるので、街のほうを同じ倍率で大きくして、建物の跡へ部屋をぴったり納める。
     画面側も同じ値で近づく（art.js の enter）。"""
-    if n == 1:      # 屋台の店先は、外観と同じ原っぱ
+    if n == 1:      # 屋台は外も中も同じ1枚（stall.py）
         return 1, 0, 0
     f = FOOT_[n]
     k = (ROOM[1] - ROOM[0]) / (f[1] - f[0])
@@ -145,22 +149,20 @@ def bring_nearer(n):
 
 
 def one_room(n, a):
-    """店内。外観と同じ街並み・光の中に、屋根を外した部屋を置く（ランク1だけは屋外の店先）。"""
+    """店内。外観と同じ街並み・光の中に、屋根を外した部屋を置く（ランク1の屋台には無い）。"""
+    if n == 1:
+        sys.exit('ランク1は屋台なので店内の絵はありません。shop 1 を描いてください')
     kit.reset(n * 11)
     lt = LIGHT[n]
     stage.config(a.samples, a.scale, transparent=n >= 12)
     stage.camera()
     g = stage.lights(lt)['glow']
-    if n == 1:      # 屋台には建物が無い。同じ原っぱで、荷車の前に席と設備を並べた店先を描く
-        back = surroundings(n, g, rooms.yard_bare)
-        rooms.yard(g)
-    else:
-        back = surroundings(n, g)
-        if n == 2:      # 敷石は店と一緒に描いているので、店内でも敷く
-            shops.ground2()
-        bring_nearer(n)
-        rooms.room(n, g)
-        rooms.lights(lt)
+    back = surroundings(n, g)
+    if n == 2:      # 敷石は店と一緒に描いているので、店内でも敷く
+        shops.ground2()
+    bring_nearer(n)
+    rooms.room(n, g)
+    rooms.lights(lt)
     stage.spill(lt)
     props.LIGHT = lt
     for k in a.put.split(','):   # 確認用: 設備をその場に置いて一緒に描く
@@ -175,7 +177,7 @@ def one_room(n, a):
     stage.render(p)
     dst = os.path.join(a.out, 'room-%02d.webp' % n)
     stage.finish(p, dst, back, tilt=n <= 11, light=lt)
-    if n > 1 and not a.put:
+    if not a.put:
         fronts(n, a, dst)
 
 
@@ -227,7 +229,8 @@ def thumb(n, a):
     kit.reset(n * 11)
     stage.config(max(24, a.samples // 2), a.scale, True, (480, 440))
     # 背の高い店は少し引いて、煙突や後光の先まで入れる
-    stage.camera(*((17.2, (-1.0, 1.0, 4.3)) if n in (5, 7, 16) else (15.5, (-1.0, 1.0, 3.6))))
+    # 屋台は敷地いっぱいに席があるので、柵の端まで入れる
+    stage.camera(*((17.2, (-1.0, 1.0, 4.3)) if n in (5, 7, 16) else (17.4, (-.6, 1.5, 2.6)) if n == 1 else (15.5, (-1.0, 1.0, 3.6))))
     g = stage.lights('day' if n <= 11 else 'space')['glow']
     if n == 1:
         g = 1
@@ -633,12 +636,18 @@ def index(a):
             at[lt] = json.load(open(p)) if os.path.exists(p) else old.get(kind, {}).get(lt, {})
         return ',\n'.join('    %s: {\n%s\n    }' % (lt, ',\n'.join('      %s: %s' % (k, json.dumps(v)) for k, v in t.items())) for lt, t in at.items())
     props_, decor_ = rows('props'), rows('decor')
-    shift = {}      # ランク → 系統 → 絵のシートの位置から動かす量
+    # ランク → 系統（か品の名前） → 絵のシートの位置から動かす量
+    slots = dict(rug=(decor.RUG, 'striperug persian starrug'), floor=(decor.FLOOR, 'gramophone aquarium grandpiano'), mat=(AWAY['mat'][0], 'mat'))
+    shift = {}
     for n in range(1, 17):
         o = stage.project(0, 0)
-        shift[n] = {t: [round(v - w) for v, w in zip(stage.project(p[0] - SPOTS[t][0], p[1] - SPOTS[t][1]), o)] for t, p in interiors.SPOTS.get(n, {}).items()}
+        shift[n] = {}
+        for t, p in interiors.SPOTS.get(n, {}).items():
+            was, names = slots.get(t) or (SPOTS[t], t)
+            q = stage.project(p[0] - was[0], p[1] - was[1], stall.GROUND.translation.z if n == 1 else 0)     # 絵は店内の床の高さで描いてある
+            shift[n].update({k: [round(v - w) for v, w in zip(q, o)] for k in names.split()})
     fronts_ = {}
-    for n in range(2, 17):
+    for n in range(1, 17):
         p = os.path.join(a.work, 'front-%02d.json' % n)
         fronts_[n] = json.load(open(p)) if os.path.exists(p) else old.get('fronts', {}).get(str(n), [])
     lines = lambda d: ',\n'.join('    %d: %s' % (k, json.dumps(v)) for k, v in d.items())
@@ -649,7 +658,7 @@ def index(a):
                 ' * props: 光 → 小物 → [シート上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]\n'
                 ' * decor: 買って置く飾り。書き方は props と同じ\n'
                 ' * enter: ランク → 外観の世界を店内の世界へ移す [倍率, x, y]（render.py の nearer）\n'
-                ' * spots: ランク → 系統 → 設備を props の位置から動かす量 [x, y]（間取りごとに置き場所が違う）\n'
+                ' * spots: ランク → 系統（か品の名前） → 絵を props・decor の位置から動かす量 [x, y]（間取りごとに置き場所が違う）\n'
                 ' * fronts: ランク → 店内の家具 [front-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]。設備・人と奥行き順に重ねる\n'
                 ' * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */\n'
                 "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  icons: %s,\n  decorIcons: %s\n};\n"

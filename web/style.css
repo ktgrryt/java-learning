@@ -278,8 +278,8 @@ pre.code:not(.code-plain) {
 }
 
 /* ── ヘッダ ───────────────────────────────────────────────────────────
-   1本の濃い帯。ふだんは「ロゴ・学習／復習・カフェ・検索・設定」、レッスンを開いている
-   あいだは「章へ戻る・レッスンの流れ・章の進み具合」に入れ替わる（body.view-lesson）。
+   1本の濃い帯。左端は一覧を開く三本線。ふだんは「ロゴ・学習／復習・カフェ・設定」、レッスンを開いている
+   あいだは「章へ戻る・レッスンの流れ」に入れ替わる（body.view-lesson）。
    解いているあいだに要るのは次の段と戻る道だけなので、両方は並べない。 */
 
 .topbar {
@@ -289,18 +289,19 @@ pre.code:not(.code-plain) {
   display: flex;
   align-items: center;
   gap: 36px;
-  /* 中身の左右を、下の本文（--page-w）の縁にそろえる */
+  /* 中身の左右を、下の本文（--page-w）の縁にそろえる。左端には一覧のボタン（.bar-menu）が入る */
   padding: 0 max(24px, calc((100vw - var(--page-w)) / 2 + 24px));
+  padding-left: max(72px, calc((100vw - var(--page-w)) / 2 + 24px));
   background: var(--bar);
   color: var(--bar-text);
   z-index: 40;
 }
 body.view-lesson .topbar,
-body.view-task .topbar { padding: 0 24px; }
+body.view-task .topbar { padding: 0 24px 0 72px; }
 body.view-cafe .topbar { padding: 0 24px; }
 /* カフェは画面いっぱいの舞台。一覧（サイドバー）は出さず、開くボタンも置かない */
 body.view-cafe .sidebar,
-body.view-cafe .bar-search { display: none; }
+body.view-cafe .bar-menu { display: none; }
 body.view-cafe .content {
   height: calc(100vh - var(--topbar-h));
   height: calc(100dvh - var(--topbar-h));
@@ -379,7 +380,6 @@ body.view-cafe .content {
 /* レッスンの中のヘッダ */
 .lesson-back,
 .lesson-steps,
-.lesson-count,
 .bar-icon.lesson-cafe { display: none; }
 body.view-lesson .brand,
 body.view-lesson .top-nav { display: none; }
@@ -410,22 +410,13 @@ body.view-lesson .lesson-steps {
 }
 .lesson-steps::-webkit-scrollbar { display: none; }
 .lesson-step { padding: 0 18px; }
-body.view-lesson .lesson-count {
-  display: block;
-  margin: 0 10px 0 0;
-  color: var(--bar-dim);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.lesson-count strong { color: var(--bar-text); }
 
 .bar-end { display: flex; align-items: center; flex: none; gap: 4px; }
 body.view-lesson .bar-end { flex: 1 1 0; justify-content: flex-end; }
 .bar-icon:not(.lesson-cafe),
-.bar-search { display: inline-flex; }
+.bar-menu { display: inline-flex; }
 .bar-icon,
-.bar-search {
+.bar-menu {
   align-items: center;
   justify-content: center;
   flex: none;
@@ -437,17 +428,17 @@ body.view-lesson .bar-end { flex: 1 1 0; justify-content: flex-end; }
   transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
 .bar-icon,
-.bar-search { position: relative; width: 44px; padding: 0; }
+.bar-menu { position: relative; width: 44px; padding: 0; }
 body.view-lesson .bar-icon.lesson-cafe { display: inline-flex; }
 .bar-icon .ui-icon,
-.bar-search .ui-icon { width: 21px; height: 21px; }
-/* 虫眼鏡。文字を付けると入力欄に見えるので、印だけにする。どの画面でも同じ場所に出し、左に章とレッスンの一覧を開く
-   （隠すのは初回案内の最中だけ → body.view-onboarding）。場所によって出たり消えたり
-   するボタンは、あることを覚えていられない。 */
+.bar-menu .ui-icon { width: 21px; height: 21px; }
+/* 章とレッスンの一覧を開く三本線。一覧は左から出るので、ボタンもヘッダの左端に置く（右に置くと、押した所と
+   反対側が動いて見える）。カフェと初回案内の最中のほかは、どの画面でも同じ場所に出す。 */
+.bar-menu { position: absolute; top: calc((var(--topbar-h) - 44px) / 2); left: 12px; }
 .bar-icon:hover,
-.bar-search:hover { background: color-mix(in srgb, var(--bar-text) 10%, transparent); color: var(--bar-text); }
+.bar-menu:hover { background: color-mix(in srgb, var(--bar-text) 10%, transparent); color: var(--bar-text); }
 .bar-icon[aria-expanded="true"],
-.bar-search[aria-expanded="true"] { background: color-mix(in srgb, var(--bar-text) 16%, transparent); color: var(--bar-text); }
+.bar-menu[aria-expanded="true"] { background: color-mix(in srgb, var(--bar-text) 16%, transparent); color: var(--bar-text); }
 
 /* ★・連続日数・コイン。コインはカフェで使うものなので、カフェ画面でだけ出す。
    他の2つは設定の「学習の記録」で読める。 */
@@ -1303,9 +1294,9 @@ body.sidebar-hidden .content { margin-left: 0; }
    初回オンボーディング
    ═══════════════════════════════════════════════════════════════════ */
 
-/* 「レッスンを検索」を隠すのはここだけ。案内の最中はサイドバー自体を出さないので、
+/* 一覧のボタンを隠すのは、ここと画面いっぱいのカフェだけ。案内の最中はサイドバー自体を出さないので、
    押しても何も起きないボタンを置かないためである（他の画面では常に出す）。 */
-body.view-onboarding .bar-search,
+body.view-onboarding .bar-menu,
 body.view-onboarding .sidebar { display: none; }
 body.view-onboarding .content { margin-right: 0; }
 
@@ -1541,12 +1532,9 @@ body.view-onboarding .content { margin-right: 0; }
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.part-tab-bar { height: 5px; margin-top: -4px; overflow: hidden; border-radius: 3px; background: var(--track); }
-.part-tab-bar i { display: block; height: 100%; border-radius: 3px; background: var(--bar-mark); }
 .part-tab.active { background: var(--pick); color: var(--on-pick); }
 .part-tab.active .part-tab-sub,
 .part-tab.active .part-tab-progress { color: var(--pick-dim); }
-.part-tab.active .part-tab-bar { background: var(--pick-track); }
 
 /* 選んだ編。左で章を選び、右にその章のレッスンが並ぶ。
    枠の中でスクロールさせない ―― 章の列とレッスンの列が別々に動くと、いま何章を
@@ -2712,8 +2700,8 @@ kbd {
 
 /* ── 練習問題 ───────────────────────────────────────────────────────
    左＝読むもの（課題・ヒント・模範解答）、右＝書くもの（コード・結果）の2枚。
-   左は窓の高さに貼り付けて中でスクロールさせるので、長いコードを書いていても
-   課題が見えたままになる。狭い窓では1列に戻す。 */
+   どちらも窓に収まる同じ高さにして、長いときはそれぞれの中でスクロールさせる。長いコードや
+   結果を見ていても課題が見えたままになり、2枚の下端もそろう。狭い窓では1列に戻す。 */
 
 .task-block { max-width: 1440px; margin: 0 auto; }
 .task-block-head {
@@ -2755,7 +2743,7 @@ kbd {
 @media (min-width: 1001px) {
   .task-block {
     /* 1問が窓にちょうど収まる高さ（窓 − ヘッダ − 本文の余白 − 問題の見出し） */
-    --task-h: max(460px, calc(100vh - var(--topbar-h) - 16px - 52px - 24px));
+    --task-h: max(360px, calc(100vh - var(--topbar-h) - 16px - 52px - 24px));
   }
   body.view-task .content { padding-top: 16px; padding-bottom: 24px; }
   .task-block:not(.task-focus) .task-block-body {
@@ -2763,15 +2751,19 @@ kbd {
     grid-template-columns: minmax(300px, 1fr) minmax(0, 1.6fr);
     align-items: start;
   }
-  .task-block:not(.task-focus) .task-read {
-    position: sticky;
-    top: 16px;
+  .task-block:not(.task-focus) .task-read,
+  .task-block:not(.task-focus) .task-work {
     display: flex;
     flex-direction: column;
     height: var(--task-h);
+    overflow-x: hidden;
     overflow-y: auto;
   }
-  .task-block:not(.task-focus) .task-read > * { flex: none; }
+  .task-block:not(.task-focus) .task-read > *,
+  .task-block:not(.task-focus) .task-work > * { flex: none; }
+  .task-block:not(.task-focus) .task-work > .card-code { flex: 1 0 auto; }
+  /* 提出と実行のボタンは、コードやファイルの一覧が長くてもいつも右下に見えている */
+  .task-block:not(.task-focus) .card-code > .actions { position: sticky; bottom: 0; z-index: 2; background: var(--bg-elev); }
   /* ヒントのボタンは、課題が長くてもいつも左下に見えている */
   .task-block:not(.task-focus) .hint-row {
     position: sticky;
@@ -2781,7 +2773,6 @@ kbd {
     padding-bottom: 18px;
     background: linear-gradient(transparent, var(--bg-elev) 14px);
   }
-  .task-block:not(.task-focus) .task-work { min-height: var(--task-h); }
   /* コードが短くても、書く面は下まで続いて見えるようにする。
      引いているのは見出し（44px）と下のボタンの段（77px） */
   .task-block:not(.task-focus) .card-code { --ed-room: calc(var(--task-h) - 121px); }
@@ -2791,7 +2782,7 @@ kbd {
     resize: none;
   }
   /* 結果が出たら、コードの空いた所を詰めて、書いたコードと結果を1画面に並べる */
-  .task-block:not(.task-focus) .task-work:has(> .result:not(:empty)) > .card-code { flex: 0 0 auto; }
+  .task-block:not(.task-focus) .task-work:has(> .result:not(:empty)) > .card-code { flex: none; }
   .task-block:not(.task-focus) .task-work:has(> .result:not(:empty)) > .card-code > .editor .editor-input {
     min-height: 200px;
     max-height: max(200px, calc(var(--task-h) * 0.5));
@@ -4635,15 +4626,18 @@ pre.code-plain { color: var(--text); }
 @media (max-width: 700px) {
   .topbar,
   body.view-lesson .topbar,
-  body.view-task .topbar { gap: 16px; padding: 0 12px; }
+  body.view-task .topbar { gap: 16px; padding: 0 12px 0 56px; }
+  body.view-cafe .topbar { gap: 16px; padding: 0 12px; }
+  .bar-menu { left: 6px; }
   .top-nav { gap: 18px; }
   /* レッスンの中は2段にする。1段目に戻る道と道具、2段目に「レッスンの流れ」。
      高さは変数を変えるだけで、本文の始まり・一覧・通知の位置がそろって下がる */
   body.view-lesson { --topbar-h: 100px; }
+  body.view-lesson .bar-menu { top: 4px; }
   body.view-lesson .topbar { flex-wrap: wrap; gap: 0 8px; align-content: stretch; }
   body.view-lesson .lesson-back { height: 52px; }
   body.view-lesson .bar-end { flex: none; height: 52px; }
-  body.view-lesson .lesson-steps { order: 3; flex: 1 0 100%; height: 48px; margin: 0 -12px; padding: 0 4px; max-width: calc(100% + 24px); }
+  body.view-lesson .lesson-steps { order: 3; flex: 1 0 100%; height: 48px; margin: 0 -12px 0 -56px; padding: 0 4px; max-width: calc(100% + 68px); }
   .lesson-step { padding: 0 14px; font-size: 15px; }
   .onboarding-tour-card {
     right: 12px;

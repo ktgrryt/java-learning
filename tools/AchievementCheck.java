@@ -124,6 +124,10 @@ public final class AchievementCheck {
                 .collect(java.util.stream.Collectors.joining(","));
     }
 
+    private static int hints(ProgressStore store) {
+        return ((List<?>) cafeOf(store).get("lockedItems")).size();
+    }
+
     private static void check(String label, boolean actual, boolean expected) {
         if (actual != expected) {
             throw new IllegalStateException("NG " + label + ": expected=" + expected);
@@ -140,8 +144,7 @@ public final class AchievementCheck {
             for (String id : ACHIEVEMENT_ITEMS) {
                 check("初期状態: " + id, has(fresh, id), false);
             }
-            check("初期状態でも未発見ヒント図鑑は25種並ぶ",
-                    ((List<?>) cafeOf(fresh).get("lockedItems")).size() == 25, true);
+            check("初期状態で見えるヒントは3つだけ", hints(fresh) == 3, true);
 
             // ── 2. ラッキーコイン: 3%抽選＋30回天井で確定解放 ──────────────
             Path luckyFile = dir.resolve("lucky.json");
@@ -157,6 +160,9 @@ public final class AchievementCheck {
                 lucky.markCleared("luck#" + i);
             }
             check("30問正解の天井で必ず解放: lucky_coin", has(lucky, "lucky_coin"), true);
+            int found = items(lucky).size();
+            check("ヒントは見つけた数に応じて増える（2個ごとに1つ・最大6つ）",
+                    found >= 2 && hints(lucky) == Math.min(6, 3 + found / 2), true);
             Map<String, Object> luckyItem = items(lucky).stream()
                     .filter(item -> "lucky_coin".equals(item.get("id")))
                     .findFirst().orElseThrow();
