@@ -90,8 +90,6 @@ final class CafeEconomy {
     private static final int REVIEW_BOOST_UNLOCK_TASKS = 10;
     private static final int REVIEW_MASTERY_ITEM_TASKS = 120;
     private static final int FLAWLESS_ITEM_RUN = 20;
-    private static final int RETRY_MID_ATTEMPTS = 3;
-    private static final int RETRY_HIGH_ATTEMPTS = 5;
     private static final int OVERCOME_UNLOCK_TASKS = 3;
     private static final int QUIZ_STREAK_ITEM_RUN = 8;
 
@@ -166,6 +164,8 @@ final class CafeEconomy {
     private final Set<String> cafeStumbledTasks = new LinkedHashSet<>();
     /** 一度失敗したあと、別の日に失敗せずに正解した問題（粘りのドリッパーの解放条件）。 */
     private final Set<String> cafeOvercomeTasks = new LinkedHashSet<>();
+    /** いまの提出で初めて克服した問題。直後の報酬で粘りのドリッパーを効かせるためだけに持ち、保存しない。 */
+    private String cafeJustOvercame = "";
     private String cafeMasteryDay = "";
     private final Set<String> cafeMasteryDayTasks = new LinkedHashSet<>();
     private String cafeReviewPaidDay = "";
@@ -212,12 +212,14 @@ final class CafeEconomy {
     boolean noteReviewSubmission(
             String taskKey, boolean passed, boolean alreadyCleared, boolean cleanOnAnotherDay) {
         boolean changed = false;
+        cafeJustOvercame = "";
         if (!passed && alreadyCleared) {
             changed |= cafeStumbledTasks.add(taskKey);
         }
         if (cleanOnAnotherDay && (!alreadyCleared || cafeStumbledTasks.contains(taskKey)
                 || learningRecord.cleared(taskKey).attempts() > 1)
                 && cafeOvercomeTasks.add(taskKey)) {
+            cafeJustOvercame = taskKey;
             refreshCafeAchievements();
             changed = true;
         }
@@ -762,14 +764,14 @@ final class CafeEconomy {
         resetCafePassiveClock();
         long cups = cupsPerNetworkOrderWithUpgrades();
         long cash = cafeCashForCups(cups, learning);
-        return addCafeReward("task", cash, cups, taskKey);
+        return addCafeReward("task", cash, cups, taskKey, false, taskKey.equals(cafeJustOvercame));
     }
 
     CafeAward rewardReview(CafeLearningProgress learning, String taskKey, boolean cleanRecall) {
         syncPartAchievements(learning);
         rollReviewPayDay();
         cafeReviewPaidTasks.add(taskKey);
-        return payReview(learning, REVIEW_REWARD_PERCENT, cleanRecall);
+        return payReview(learning, REVIEW_REWARD_PERCENT, cleanRecall, taskKey);
     }
 
     CafeAward rewardEarlyReview(
@@ -782,7 +784,7 @@ final class CafeEconomy {
         }
         cafeReviewEarlyPaid++;
         cafeReviewPaidTasks.add(taskKey);
-        return payReview(learning, REVIEW_EARLY_REWARD_PERCENT, cleanRecall);
+        return payReview(learning, REVIEW_EARLY_REWARD_PERCENT, cleanRecall, taskKey);
     }
 
     private void rollReviewPayDay() {
@@ -795,12 +797,13 @@ final class CafeEconomy {
     }
 
     private CafeAward payReview(
-            CafeLearningProgress learning, int percent, boolean cleanRecall) {
+            CafeLearningProgress learning, int percent, boolean cleanRecall, String taskKey) {
         long taskCash = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
         long base = applyPercent(taskCash, percent);
         long cash = applyPercent(base, 100L + cafeReviewBonusPercent());
         long cap = applyPercent(taskCash, REVIEW_REWARD_MAX_PERCENT);
-        return addCafeReward("review", Math.min(cash, cap), 0, null, cleanRecall);
+        return addCafeReward("review", Math.min(cash, cap), 0, null, cleanRecall,
+                taskKey.equals(cafeJustOvercame));
     }
 
     private int reviewEarlyRewardLeft() {
@@ -1171,15 +1174,11 @@ final class CafeEconomy {
     }
 
     private CafeAward addCafeReward(String trigger, long cash, long cups) {
-        return addCafeReward(trigger, cash, cups, null);
-    }
-
-    private CafeAward addCafeReward(String trigger, long cash, long cups, String taskKey) {
-        return addCafeReward(trigger, cash, cups, taskKey, false);
+        return addCafeReward(trigger, cash, cups, null, false, false);
     }
 
     private CafeAward addCafeReward(String trigger, long cash, long cups, String taskKey,
-                                    boolean cleanRecall) {
+                                    boolean cleanRecall, boolean justOvercame) {
         cafeRewardSequence = saturatedAdd(cafeRewardSequence, 1L);
         if (trigger.equals("task")) {
             cafeTaskRewardCount = saturatedAdd(cafeTaskRewardCount, 1L);
@@ -1293,16 +1292,13 @@ final class CafeEconomy {
             itemEvents.add(tamper.emoji() + " " + tamper.name() + "で一発クリア+" + percent + "%");
         }
 
-        // 9. 粘りのドリッパー（3回以上で×2.5、5回以上で×3.5）
-        CafeItem dripper = ownedItemWithEffect("retry_double");
-        if (trigger.equals("task") && dripper != null && clearedTask != null
-                && clearedTask.attempts() >= RETRY_MID_ATTEMPTS) {
-            int percent = clearedTask.attempts() >= RETRY_HIGH_ATTEMPTS
-                    ? dripper.effectValue("retry_double")
-                    : 250;
-            rewardedCash = applyPercent(rewardedCash, percent);
+        // 9. 粘りのドリッパー（失敗した問題を別の日に失敗なしで解いたとき×2。1問につき1回）
+        CafeItem dripper = ownedItemWithEffect("overcome_double");
+        if (justOvercame && dripper != null) {
+            int times = dripper.effectValue("overcome_double");
+            rewardedCash = saturatedMultiply(rewardedCash, times);
             itemEvents.add(dripper.emoji() + " " + dripper.name()
-                    + "で粘りボーナス×" + formatPercentAsMultiplier(percent));
+                    + "でつまずきを克服！ 獲得コイン×" + times);
         }
 
         // 10. ひらめきメガホン（クイズ×25）

@@ -65,6 +65,17 @@ public final class AchievementCheck {
         return items(p, lp).stream().anyMatch(i -> id.equals(i.get("id")));
     }
 
+    private static ProgressStore.CafeAward solve(ProgressStore p, String taskKey) {
+        p.recordAttempt(taskKey);
+        p.recordMasterySubmission(taskKey, true);
+        p.markCleared(taskKey);
+        return p.rewardTask(ZERO, taskKey);
+    }
+
+    private static boolean dripped(ProgressStore.CafeAward award) {
+        return award.itemEvents().stream().anyMatch(e -> e.contains("粘りのドリッパー"));
+    }
+
     /** 保存した日付をすべて1日前へずらして読み直す（＝次の日になった状態）。 */
     private static ProgressStore nextDay(ProgressStore p, Path file) throws Exception {
         p.flushNow();
@@ -295,6 +306,30 @@ public final class AchievementCheck {
                     has(comeBack, "persistence_dripper"), false);
             comeBack.recordMasterySubmission("z-1#3", true);
             check("別の日に3問クリアで解放: persistence_dripper", has(comeBack, "persistence_dripper"), true);
+
+            // 効果: 克服した提出だけが2倍。提出の回数では増えず、同じ問題では1回きり
+            comeBack.recordMasterySubmission("z-1#5", false);
+            for (int i = 0; i < 9; i++) {
+                comeBack.recordAttempt("z-1#6");
+            }
+            comeBack.flushNow();
+            Files.writeString(comeBackFile, Files.readString(comeBackFile)
+                    .replaceFirst("\"cash\":\\d+", "\"cash\":12000"));
+            comeBack = new ProgressStore(comeBackFile);
+            check("ドリッパーを買える", comeBack.purchaseCafeItem("persistence_dripper").purchased(), true);
+            comeBack = nextDay(comeBack, comeBackFile);
+            check("何度も提出してもドリッパーは効かない", dripped(solve(comeBack, "z-1#6")), false);
+            check("別の日に戻ってクリアするとドリッパーが効く", dripped(solve(comeBack, "z-1#5")), true);
+            comeBack.recordMasterySubmission("z-1#4", false, true);
+            comeBack = nextDay(comeBack, comeBackFile);
+            comeBack.recordMasterySubmission("z-1#4", true, true);
+            ProgressStore.CafeAward overcame = comeBack.rewardReview(ZERO, "z-1#4", false);
+            check("復習で克服してもドリッパーが効く", dripped(overcame), true);
+            check("増えるのは2倍", overcame.cash() == overcame.baseCash() * 2, true);
+            comeBack.recordMasterySubmission("z-1#4", false, true);
+            comeBack = nextDay(comeBack, comeBackFile);
+            comeBack.recordMasterySubmission("z-1#4", true, true);
+            check("同じ問題で2回目は効かない", dripped(comeBack.rewardReview(ZERO, "z-1#4", false)), false);
 
             // ── 5. クイズ8問連続（初回 or 復習） → ひらめきメガホン ────────
             for (int i = 0; i < 7; i++) {

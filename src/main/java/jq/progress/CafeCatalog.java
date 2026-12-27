@@ -290,9 +290,9 @@ final class CafeCatalog {
     static final List<CafeItem> ITEMS = List.of(
             // ── 序盤〜基礎編（すぐ出会えて楽しいコア機構） ──
             new CafeItem("persistence_dripper", "粘りのドリッパー", "💧",
-                    "3回以上提出してクリアで×2.5倍、5回以上なら×3.5倍！",
+                    "一度失敗した問題を、別の日に失敗なしで解くと獲得コインが×2倍（1問につき1回）",
                     12_000L, 0, 0L, "persistent_clear",
-                    List.of(fx("retry_double", 350))),
+                    List.of(fx("overcome_double", 2))),
             new CafeItem("first_try_tamper", "一発仕上げのタンパー", "🥄",
                     "ヒントなし・1回の提出でクリアした問題の獲得コインが+50%",
                     18_000L, 0, 0L, "chapter_no_hint",
