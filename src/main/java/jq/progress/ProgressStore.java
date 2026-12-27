@@ -784,16 +784,6 @@ public final class ProgressStore {
         }
 
         @Override
-        public int maxAttemptsOnAnyTask() {
-            int most = 0;
-            for (Map.Entry<String, Cleared> entry : cleared.entrySet()) {
-                most = Math.max(most, Math.max(
-                        entry.getValue().attempts(), attempts(entry.getKey())));
-            }
-            return most;
-        }
-
-        @Override
         public int busiestDayClears() {
             Map<String, Integer> clearsPerDay = new LinkedHashMap<>();
             for (Cleared c : cleared.values()) {
@@ -1001,6 +991,12 @@ public final class ProgressStore {
         boolean stumbled = planBefore != null
                 && LearningDay.todayText().equals(planBefore.lastFailAt());
         boolean recalled = passed && fromReview && cleared.containsKey(taskKey);
+        // 失敗した問題へ別の日に戻ってきて、その日は失敗せずに解けたか（粘りのドリッパーの条件）。
+        // クリア済みなら復習からの提出だけ。通常の画面には前の解答が入っている
+        boolean cleanOnAnotherDay = passed && !stumbled && (cleared.containsKey(taskKey)
+                ? fromReview && !LearningDay.todayText().equals(
+                        planBefore == null ? clearedDate(taskKey) : planBefore.lastAt())
+                : planBefore != null && !planBefore.lastFailAt().isEmpty());
         boolean overdue = recalled && reviewDue(taskKey).overdue();
         // 期限が来ていれば満額、来ていなければ「早めの復習」ぶん（1日の本数に上限あり）
         ReviewOutcome outcome = recalled
@@ -1016,7 +1012,8 @@ public final class ProgressStore {
                 : addReviewWeight(taskKey, REVIEW_WEIGHT_PER_FAIL);
         changed |= updateReviewPlan(taskKey, passed, fromReview);
         // カフェは「復習で通したか」だけを見る。★も報酬もここでは動かさない
-        changed |= cafe.noteReviewSubmission(taskKey, passed, cleared.containsKey(taskKey));
+        changed |= cafe.noteReviewSubmission(
+                taskKey, passed, cleared.containsKey(taskKey), cleanOnAnotherDay);
         if (changed) {
             saveSoon();
         }
@@ -1283,8 +1280,6 @@ public final class ProgressStore {
 
     public synchronized int recordAttempt(String taskKey) {
         int n = attempts.merge(taskKey, 1, Integer::sum);
-        // 初クリア時の回数だけでなく、クリア後に粘って復習した回数も達成条件に含める。
-        cafe.refreshCafeAchievements();
         saveSoon();
         return n;
     }

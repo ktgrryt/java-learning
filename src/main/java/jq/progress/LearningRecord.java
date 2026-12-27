@@ -37,13 +37,6 @@ interface LearningRecord {
     /** ヒントを使わず1回の提出で通した問題が、最も長く続いた数。 */
     int bestFlawlessRun();
 
-    /**
-     * クリア済みの問題1問へ費やした提出回数の最大。
-     *
-     * クリア時に記録した回数と、その後の解き直しを含む現在の提出回数の大きい方で数える。
-     */
-    int maxAttemptsOnAnyTask();
-
     /** 1日に初クリアした問題数の最大。 */
     int busiestDayClears();
 

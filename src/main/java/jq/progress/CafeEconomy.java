@@ -92,7 +92,7 @@ final class CafeEconomy {
     private static final int FLAWLESS_ITEM_RUN = 20;
     private static final int RETRY_MID_ATTEMPTS = 3;
     private static final int RETRY_HIGH_ATTEMPTS = 5;
-    private static final int RETRY_ACHIEVEMENT_ATTEMPTS = 5;
+    private static final int OVERCOME_UNLOCK_TASKS = 3;
     private static final int QUIZ_STREAK_ITEM_RUN = 8;
 
     /** ラッキーコイン解放抽選: 正解ごと3%（千分率30）、30回で必ず確定解放（天井）。 */
@@ -162,6 +162,10 @@ final class CafeEconomy {
     private final Set<String> cafeMasteryTaskRun = new LinkedHashSet<>();
     private final Set<String> cafeQuizMasteryRun = new LinkedHashSet<>();
     private final Set<String> cafeMasteryTasks = new LinkedHashSet<>();
+    /** クリアした後の提出で失敗した問題。クリアまでの失敗は、クリア記録の提出回数で分かるので入れない。 */
+    private final Set<String> cafeStumbledTasks = new LinkedHashSet<>();
+    /** 一度失敗したあと、別の日に失敗せずに正解した問題（粘りのドリッパーの解放条件）。 */
+    private final Set<String> cafeOvercomeTasks = new LinkedHashSet<>();
     private String cafeMasteryDay = "";
     private final Set<String> cafeMasteryDayTasks = new LinkedHashSet<>();
     private String cafeReviewPaidDay = "";
@@ -201,8 +205,22 @@ final class CafeEconomy {
         return true;
     }
 
-    boolean noteReviewSubmission(String taskKey, boolean passed, boolean alreadyCleared) {
+    /**
+     * @param cleanOnAnotherDay 前に解いた（未クリアなら前に失敗した）のとは別の日に、その日は一度も
+     *                          失敗せずに正解したか。クリア済みなら復習からの提出だけを数える
+     */
+    boolean noteReviewSubmission(
+            String taskKey, boolean passed, boolean alreadyCleared, boolean cleanOnAnotherDay) {
         boolean changed = false;
+        if (!passed && alreadyCleared) {
+            changed |= cafeStumbledTasks.add(taskKey);
+        }
+        if (cleanOnAnotherDay && (!alreadyCleared || cafeStumbledTasks.contains(taskKey)
+                || learningRecord.cleared(taskKey).attempts() > 1)
+                && cafeOvercomeTasks.add(taskKey)) {
+            refreshCafeAchievements();
+            changed = true;
+        }
         if (passed) {
             changed |= drawLuckyCoinUnlock();
         }
@@ -328,6 +346,16 @@ final class CafeEconomy {
                 cafeMasteryTasks.add(taskKeyMigration.apply(s));
             }
         }
+        for (Object o : MiniJson.list(cafe, "stumbledTasks")) {
+            if (o instanceof String s) {
+                cafeStumbledTasks.add(taskKeyMigration.apply(s));
+            }
+        }
+        for (Object o : MiniJson.list(cafe, "overcomeTasks")) {
+            if (o instanceof String s) {
+                cafeOvercomeTasks.add(taskKeyMigration.apply(s));
+            }
+        }
         cafeReviewPaidDay = MiniJson.str(cafe, "reviewPaidDay", "");
         for (Object o : MiniJson.list(cafe, "reviewPaidTasks")) {
             if (o instanceof String s2) {
@@ -390,6 +418,8 @@ final class CafeEconomy {
         cafe.put("masteryTaskRun", new ArrayList<>(cafeMasteryTaskRun));
         cafe.put("quizMasteryRun", new ArrayList<>(cafeQuizMasteryRun));
         cafe.put("masteryTasks", new ArrayList<>(cafeMasteryTasks));
+        cafe.put("stumbledTasks", new ArrayList<>(cafeStumbledTasks));
+        cafe.put("overcomeTasks", new ArrayList<>(cafeOvercomeTasks));
         cafe.put("reviewPaidDay", cafeReviewPaidDay);
         cafe.put("reviewPaidTasks", new ArrayList<>(cafeReviewPaidTasks));
         cafe.put("reviewEarlyPaid", cafeReviewEarlyPaid);
@@ -428,6 +458,8 @@ final class CafeEconomy {
         cafeMasteryTaskRun.clear();
         cafeQuizMasteryRun.clear();
         cafeMasteryTasks.clear();
+        cafeStumbledTasks.clear();
+        cafeOvercomeTasks.clear();
         cafeMasteryDay = "";
         cafeMasteryDayTasks.clear();
         cafeReviewPaidDay = "";
@@ -1402,8 +1434,7 @@ final class CafeEconomy {
                 cafeQuizFirstStreak >= QUIZ_STREAK_ITEM_RUN
                         || cafeQuizMasteryRun.size() >= QUIZ_STREAK_ITEM_RUN);
         changed |= award("store_5", cafeStores >= 5);
-        changed |= award("persistent_clear",
-                learningRecord.maxAttemptsOnAnyTask() >= RETRY_ACHIEVEMENT_ATTEMPTS);
+        changed |= award("persistent_clear", cafeOvercomeTasks.size() >= OVERCOME_UNLOCK_TASKS);
         changed |= award("rush_unlock", clearedCount >= RUSH_UNLOCK_STARS);
         changed |= award("review_10", cafeMasteryTasks.size() >= REVIEW_BOOST_UNLOCK_TASKS);
         changed |= award("review_200", cafeMasteryTasks.size() >= REVIEW_MASTERY_ITEM_TASKS);

@@ -65,6 +65,16 @@ public final class AchievementCheck {
         return items(p, lp).stream().anyMatch(i -> id.equals(i.get("id")));
     }
 
+    /** 保存した日付をすべて1日前へずらして読み直す（＝次の日になった状態）。 */
+    private static ProgressStore nextDay(ProgressStore p, Path file) throws Exception {
+        p.flushNow();
+        String shifted = java.util.regex.Pattern.compile("\"(\\d{4}-\\d{2}-\\d{2})\"")
+                .matcher(Files.readString(file))
+                .replaceAll(m -> "\"" + LocalDate.parse(m.group(1)).minusDays(1) + "\"");
+        Files.writeString(file, shifted);
+        return new ProgressStore(file);
+    }
+
     /** 全25種が見えている状態を作る。 */
     private static ProgressStore everything() throws Exception {
         Path dir = Files.createTempDirectory("jq-all-items-");
@@ -78,9 +88,6 @@ public final class AchievementCheck {
         p.ensureCafeCompletionCatchUp(400, 400);
         for (int i = 0; i < 8; i++) {
             p.recordQuiz("allq", i, 0, true, ZERO);
-        }
-        for (int i = 0; i < 5; i++) {
-            p.recordAttempt("all#1");
         }
         p.noteChapterAchievements(List.of("all#1", "all#2"));
         ProgressStore.CafeLearningProgress allParts =
@@ -108,7 +115,8 @@ public final class AchievementCheck {
             days.append(i == 0 ? "\"" : ",\"").append(day.plusDays(i)).append("\"");
         }
         Files.writeString(file, json.replaceFirst("\"clearDates\":\\[[^\\]]*\\]",
-                "\"clearDates\":[" + days + "]"));
+                "\"clearDates\":[" + days + "]")
+                .replace("\"overcomeTasks\":[]", "\"overcomeTasks\":[\"all#1\",\"all#2\",\"all#3\"]"));
         ProgressStore reloaded = new ProgressStore(file);
         Files.deleteIfExists(file);
         Files.deleteIfExists(dir);
@@ -232,15 +240,61 @@ public final class AchievementCheck {
             fresh.markCleared("x-1#20");
             check("20問連続無傷で解放: lifelong_trophy", has(fresh, "lifelong_trophy"), true);
 
-            // ── 4. 累計5回提出 → 粘りのドリッパー ──────────────────────────
-            check("まだ出ない: persistence_dripper", has(fresh, "persistence_dripper"), false);
-            for (int i = 0; i < 4; i++) {
-                fresh.recordAttempt("y-1#1");
+            // ── 4. 失敗した問題を別の日に失敗なしで正解（異なる3問） → 粘りのドリッパー ──
+            Path stumbleFile = dir.resolve("stumble.json");
+            ProgressStore stumble = new ProgressStore(stumbleFile);
+            for (int i = 1; i <= 5; i++) {
+                for (int n = 0; n < (i <= 2 ? 3 : 1); n++) {   // 1・2は3回目でクリア、3〜5は一発
+                    stumble.recordAttempt("y-1#" + i);
+                }
+                stumble.markCleared("y-1#" + i);
             }
-            fresh.markCleared("y-1#1");
-            check("4回では出ない: persistence_dripper", has(fresh, "persistence_dripper"), false);
-            fresh.recordAttempt("y-1#1");
-            check("累計5回提出で解放: persistence_dripper", has(fresh, "persistence_dripper"), true);
+            for (int i = 0; i < 10; i++) {
+                stumble.recordAttempt("y-1#1");
+                stumble.recordMasterySubmission("y-1#1", false, true);
+            }
+            for (int i = 1; i <= 5; i++) {
+                stumble.recordMasterySubmission("y-1#" + i, true, true);
+            }
+            check("何度も提出したり、クリアした日に復習しただけでは出ない: persistence_dripper",
+                    has(stumble, "persistence_dripper"), false);
+
+            stumble = nextDay(stumble, stumbleFile);
+            stumble.recordMasterySubmission("y-1#1", true, true);
+            stumble.recordMasterySubmission("y-1#2", true, false);   // 通常の画面（前の解答が入っている）
+            stumble.recordMasterySubmission("y-1#3", false, true);   // 一発だった問題に、復習で失敗
+            stumble.recordMasterySubmission("y-1#3", true, true);
+            stumble.recordMasterySubmission("y-1#3", true, true);
+            stumble.recordMasterySubmission("y-1#4", true, true);
+            stumble.recordMasterySubmission("y-1#5", true, true);
+            check("失敗した当日・通常の画面・一発の問題は数えない: persistence_dripper",
+                    has(stumble, "persistence_dripper"), false);
+
+            stumble = nextDay(stumble, stumbleFile);
+            stumble.recordMasterySubmission("y-1#1", true, true);
+            stumble.recordMasterySubmission("y-1#2", true, true);
+            check("同じ問題は1回だけ数え、2問では出ない: persistence_dripper",
+                    has(stumble, "persistence_dripper"), false);
+            stumble.recordMasterySubmission("y-1#3", true, true);
+            check("異なる3問の克服で解放: persistence_dripper", has(stumble, "persistence_dripper"), true);
+
+            // 復習をしない人も、解けなかった問題へ別の日に戻れば取れる
+            Path comeBackFile = dir.resolve("come-back.json");
+            ProgressStore comeBack = new ProgressStore(comeBackFile);
+            for (int i = 1; i <= 4; i++) {
+                comeBack.recordMasterySubmission("z-1#" + i, false);
+            }
+            comeBack.recordMasterySubmission("z-1#4", true);
+            comeBack.markCleared("z-1#4");
+            comeBack = nextDay(comeBack, comeBackFile);
+            for (int i = 1; i <= 2; i++) {
+                comeBack.recordMasterySubmission("z-1#" + i, true);
+                comeBack.markCleared("z-1#" + i);
+            }
+            check("失敗した当日のクリアは数えない: persistence_dripper",
+                    has(comeBack, "persistence_dripper"), false);
+            comeBack.recordMasterySubmission("z-1#3", true);
+            check("別の日に3問クリアで解放: persistence_dripper", has(comeBack, "persistence_dripper"), true);
 
             // ── 5. クイズ8問連続（初回 or 復習） → ひらめきメガホン ────────
             for (int i = 0; i < 7; i++) {
@@ -266,11 +320,11 @@ public final class AchievementCheck {
             check("復習8問連続で解放: quiz_crown", has(exhausted, "quiz_crown"), true);
 
             // ── 6. ★45 → 満席ラッシュベル ────────────────────────────────
-            for (int i = 21; i <= 43; i++) {
+            for (int i = 21; i <= 44; i++) {
                 fresh.markCleared("x-2#" + i);
             }
             check("★44では出ない: rush_bell", has(fresh, "rush_bell"), false);
-            fresh.markCleared("x-2#44");
+            fresh.markCleared("x-2#45");
             check("★45で解放: rush_bell", has(fresh, "rush_bell"), true);
 
             // ── 7. 復習10問 → 復習ブーストブレンド / 復習120問 → 復習ノート ─
@@ -403,6 +457,7 @@ public final class AchievementCheck {
         } finally {
             for (String name : new String[] {
                     "progress.json", "lucky.json", "exhausted.json",
+                    "stumble.json", "come-back.json",
                     "review.json", "parts.json", "catch-up.json" }) {
                 Files.deleteIfExists(dir.resolve(name));
             }

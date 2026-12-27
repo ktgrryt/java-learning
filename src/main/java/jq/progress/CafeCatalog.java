@@ -404,7 +404,7 @@ final class CafeCatalog {
             Map.entry("chapter_no_hint", "1つの章をヒントなしで初制覇、または復習で全問に再正解"),
             Map.entry("chapter_one_day", "1つの章を同じ日に初制覇、または同じ日に全問復習"),
             Map.entry("store_5", "店舗を5店まで広げる"),
-            Map.entry("persistent_clear", "クリア済みの1問へ累計5回以上提出"),
+            Map.entry("persistent_clear", "一度失敗した問題を、別の日に失敗なしで正解する（異なる3問。クリア済みの問題は復習で）"),
             Map.entry("rush_unlock", "★45に到達する"),
             Map.entry("review_10", "復習で異なる10問に正解する"),
             Map.entry("review_200", "復習で異なる120問に正解する"),

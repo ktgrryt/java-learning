@@ -172,7 +172,6 @@ public final class CafeBalanceSimulation {
         try {
             seedProgress(progressFile, streakDays, luckyUnlockSeed);
             ProgressStore progress = new ProgressStore(progressFile);
-            boolean firstTask = true;
             List<Integer> earlyFacilities = new ArrayList<>();
             long[] decorByStar = new long[curriculum.totalTaskCount() + 1];
 
@@ -185,12 +184,6 @@ public final class CafeBalanceSimulation {
                     for (Task task : lesson.tasks()) {
                         if (!task.required()) continue;
                         String key = Lesson.taskKey(lesson.id(), task.id());
-                        if (firstTask) {
-                            for (int i = 0; i < 5; i++) {
-                                progress.recordAttempt(key);
-                            }
-                            firstTask = false;
-                        }
                         progress.recordMasterySubmission(key, true);
                         progress.markCleared(key);
                         ProgressStore.CafeLearningProgress learning = learning(curriculum, progress);
@@ -284,6 +277,7 @@ public final class CafeBalanceSimulation {
                 "同じ問題へ期限ぶんと早めぶんの両方が払われています: " + key);
     }
 
+    /** 粘りのドリッパーの条件は日をまたぐので、1日で走り切るこの計算では起きない。達成した形で始める。 */
     private static void seedProgress(Path progressFile, int days, long luckyUnlockSeed)
             throws Exception {
         StringBuilder dates = new StringBuilder();
@@ -294,7 +288,8 @@ public final class CafeBalanceSimulation {
         Files.writeString(progressFile,
                 "{\"clearDates\":[" + dates + "],\"cafe\":{" +
                         "\"economyVersion\":41,\"luckyCoinUnlockSeed\":"
-                        + luckyUnlockSeed + "}}",
+                        + luckyUnlockSeed
+                        + ",\"overcomeTasks\":[\"past#1\",\"past#2\",\"past#3\"]}}",
                 StandardCharsets.UTF_8);
     }
 
