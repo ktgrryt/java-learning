@@ -1,9 +1,11 @@
 /* tools/cafe-art/render.py index が書き出す。手で直さない。
  * v: 絵の版（中身が変わると変わる）
  * props: 光 → 小物 → [シート上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]
- * icons: icons.webp に並ぶ品（左上から横へ8個ずつ） */
+ * decor: 店の外の飾り。書き方は props と同じ
+ * enter: ランク → 外観の世界を店内の世界へ移す [倍率, x, y]（render.py の nearer）
+ * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */
 window.CAFE_ART = {
-  v: '4761a723c0',
+  v: '0e07a0edb3',
   props: {
     day: {
       pots: [0, 2557, 841, 692, 286, 81, 746],
@@ -430,5 +432,70 @@ window.CAFE_ART = {
       eternalai: [295, 1814, 1268, 550, 274, 177, 705]
     }
   },
-  icons: ["mat", "menuboard", "grindstand", "espressobar", "roaster", "pos", "cupstatue", "flagroaster", "airboard", "globe", "holosign", "goldcup", "cloudtower", "orrery", "hourglass", "altar", "mugs", "handmill", "brew", "barseats", "kitchen", "mobile", "delivery", "robot", "smartkitchen", "lab", "orbitroaster", "planetbrew", "cluster", "sunball", "singularity", "omega", "stampdesk", "dripstand", "pastry", "livestage", "longtable", "beancrates", "packline", "catering", "festbar", "ferris", "summit", "roundtable", "galaxybar", "musicbox", "portal", "genesis", "tipjar", "cookies", "latte", "cakes", "flight", "school", "vipseat", "concierge", "sofa", "champagne", "chest", "trophy", "oracle", "starbar", "wisdom", "throne", "refill", "memoboard", "shelfcase", "herbs", "siphon", "journal", "bell", "archive", "clock", "library", "bookcase", "memroaster", "neural", "corridor", "memory", "immortal", "warmpot", "selfbar", "kiosk", "brewline", "checkout", "server", "forecast", "control", "vending", "autocafe", "grid", "aicore", "cloudcore", "dronedock", "quantum", "eternalai", "drip_statue", "tamper", "stampbook", "luckycoin", "madeleine", "megaphone", "rushbell", "boostblend", "truck", "holecake", "mapboard", "invitation", "toolbox", "droplet", "goldencoin", "notebook", "lifetrophy", "ooroaster", "pipeline", "threads", "hq", "triblend", "ctltower", "blueprint", "crown"]
+  decor: {
+    day: {
+      boardsign: [1704, 0, 653, 682, 198, 137, 795],
+      cupsign: [681, 0, 646, 613, 282, 205, 795],
+      neonsign: [965, 0, 646, 629, 264, 190, 795],
+      woodbench: [0, 237, 1152, 678, 216, 135, 778],
+      terrace: [338, 0, 1135, 606, 341, 223, 778],
+      swing: [0, 0, 1159, 582, 336, 235, 778],
+      flowerbed: [218, 237, 442, 629, 221, 127, 713],
+      fountain: [1459, 0, 465, 576, 243, 170, 713],
+      doghouse: [1231, 0, 447, 573, 226, 177, 713]
+    },
+    dusk: {
+      boardsign: [1237, 247, 648, 681, 318, 148, 795],
+      cupsign: [1105, 0, 624, 605, 531, 214, 795],
+      neonsign: [0, 247, 639, 623, 469, 196, 795],
+      woodbench: [1557, 247, 1143, 678, 299, 143, 778],
+      terrace: [561, 0, 1124, 599, 542, 238, 778],
+      swing: [0, 0, 1140, 572, 559, 245, 778],
+      flowerbed: [0, 445, 435, 622, 287, 139, 713],
+      fountain: [862, 247, 446, 595, 373, 161, 713],
+      doghouse: [471, 247, 425, 558, 389, 193, 713]
+    },
+    night: {
+      boardsign: [0, 271, 612, 682, 245, 185, 795],
+      cupsign: [711, 0, 636, 613, 303, 249, 795],
+      neonsign: [1369, 0, 641, 623, 278, 196, 795],
+      woodbench: [247, 271, 1145, 678, 226, 171, 778],
+      terrace: [357, 0, 1135, 606, 352, 266, 778],
+      swing: [0, 0, 1152, 582, 355, 269, 778],
+      flowerbed: [475, 271, 410, 629, 256, 138, 713],
+      fountain: [1016, 0, 394, 594, 351, 211, 713],
+      doghouse: [1649, 0, 406, 573, 273, 196, 713]
+    },
+    space: {
+      boardsign: [260, 250, 653, 682, 234, 135, 795],
+      cupsign: [0, 0, 640, 570, 405, 248, 795],
+      neonsign: [1205, 0, 641, 623, 330, 195, 795],
+      woodbench: [496, 250, 1153, 678, 232, 131, 778],
+      terrace: [810, 0, 1136, 605, 393, 223, 778],
+      swing: [407, 0, 1156, 576, 401, 241, 778],
+      flowerbed: [730, 250, 442, 626, 239, 129, 713],
+      fountain: [0, 250, 460, 594, 258, 152, 713],
+      doghouse: [1537, 0, 434, 564, 282, 186, 713]
+    }
+  },
+  enter: {
+    1: [1, 0, 0],
+    2: [1.9828, 2.2793, -2.2793],
+    3: [1.8548, 1.3839, -1.3839],
+    4: [1.5972, 1.9764, -1.9764],
+    5: [1.5753, 2.0267, -2.0267],
+    6: [1.5753, 2.0267, -2.0267],
+    7: [1.5753, 2.0267, -2.0267],
+    8: [1.5753, 2.0267, -2.0267],
+    9: [1.5753, 2.0267, -2.0267],
+    10: [1.6667, 1.9833, -1.9833],
+    11: [1.5753, 2.0267, -2.0267],
+    12: [1.7164, 1.7022, -1.7022],
+    13: [1.7164, 1.7022, -1.7022],
+    14: [1.6667, 1.8167, -1.8167],
+    15: [1.6197, 1.9246, -1.9246],
+    16: [1.5972, 1.9764, -1.9764]
+  },
+  icons: ["mat", "menuboard", "grindstand", "espressobar", "roaster", "pos", "cupstatue", "flagroaster", "airboard", "globe", "holosign", "goldcup", "cloudtower", "orrery", "hourglass", "altar", "mugs", "handmill", "brew", "barseats", "kitchen", "mobile", "delivery", "robot", "smartkitchen", "lab", "orbitroaster", "planetbrew", "cluster", "sunball", "singularity", "omega", "stampdesk", "dripstand", "pastry", "livestage", "longtable", "beancrates", "packline", "catering", "festbar", "ferris", "summit", "roundtable", "galaxybar", "musicbox", "portal", "genesis", "tipjar", "cookies", "latte", "cakes", "flight", "school", "vipseat", "concierge", "sofa", "champagne", "chest", "trophy", "oracle", "starbar", "wisdom", "throne", "refill", "memoboard", "shelfcase", "herbs", "siphon", "journal", "bell", "archive", "clock", "library", "bookcase", "memroaster", "neural", "corridor", "memory", "immortal", "warmpot", "selfbar", "kiosk", "brewline", "checkout", "server", "forecast", "control", "vending", "autocafe", "grid", "aicore", "cloudcore", "dronedock", "quantum", "eternalai", "drip_statue", "tamper", "stampbook", "luckycoin", "madeleine", "megaphone", "rushbell", "boostblend", "truck", "holecake", "mapboard", "invitation", "toolbox", "droplet", "goldencoin", "notebook", "lifetrophy", "ooroaster", "pipeline", "threads", "hq", "triblend", "ctltower", "blueprint", "crown"],
+  decorIcons: ["boardsign", "cupsign", "neonsign", "woodbench", "terrace", "swing", "flowerbed", "fountain", "doghouse"]
 };

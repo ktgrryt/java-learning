@@ -78,6 +78,23 @@ ok('画面側の投影が、絵を描いたカメラと一致する',
   Math.abs(scene.project(-1.75, -3.7)[1] - index.props.day.menuboard[6]) <= 1
   && Math.abs(scene.project(4.2, 2.9)[1] - index.props.day.kiosk[6]) <= 1);
 
+// ---- 外から店内へ近づいても、建物の広さが街に対して変わらないこと
+/* 店内の絵は、外観と同じ街を nearer() の倍率で大きくして描いてある。画面側が同じ値で近づかないと、
+   入った瞬間に建物だけが膨らんで見える（利用者の指摘）。値の写しは art.js の enter が持つ。 */
+var renderer = fs.readFileSync(path.join(root, 'tools/cafe-art/render.py'), 'utf8');
+ok('店内の街を外観と同じ倍率で大きくして描いている（この検査の前提）', /\n        bring_nearer\(n\)\n        rooms\.room\(n, g\)/.test(renderer));
+for (var rank = 1; rank <= scene.maxLevel; rank++) {
+  var enter = index.enter[rank];
+  var e = scene.entry(rank);
+  var here = scene.project(2.3, -2.3, 0);
+  var there = scene.project(enter[0] * 2.3 + enter[1], enter[0] * -2.3 + enter[2], 0);
+  var still = [e[1] / (1 - e[0]), e[2] / (1 - e[0])];
+  ok('ランク' + rank + 'は、外観を' + enter[0] + '倍に近づくと店内の絵にぴったり重なる',
+    Math.abs(e[0] * here[0] + e[1] - there[0]) < 0.01 && Math.abs(e[0] * here[1] + e[2] - there[1]) < 0.01
+    && (rank === 1 ? enter.join() === '1,0,0'
+      : enter[0] > 1.3 && enter[0] < 2.2 && still[0] > 0 && still[0] < 1920 && still[1] > 0 && still[1] < 1080));
+}
+
 // ---- 買うたびに店内が変わり、店の外も育つこと
 function shown(tiers) {   // 店内に立つ設備
   return scene.propsFor({ level: 8, inside: true, interior: 8, tiers: tiers }).slice().sort().join(',');
@@ -151,6 +168,34 @@ ok('光ごとのシートに、使わない小物が混ざっていない', LIGH
 }));
 ok('絵の無い品（後から足した品など）は空で返し、画面が絵文字へ戻せる',
   scene.icon(scene.propOf('sales', { tier: 99 })) === '' && scene.icon(scene.propOf('item', { id: 'no_such_item' })) === '');
+
+// ---- 店の外の飾り: 買える物すべてに4つの光の絵があり、店の外にだけ出ること
+var decor = listed(/new CafeDecor\("(\w+)", "([^"]+)", "[^"]+", "[^"]*", [\d_]+L, "(\w+)"\)/g)
+  .map(function (m) { return { id: m[1], name: m[2], slot: m[3] }; });
+var slots = {};
+decor.forEach(function (each) { (slots[each.slot] = slots[each.slot] || []).push(each.id); });
+ok('飾りを3か所に3種ずつ読めた（この検査の前提）', decor.length === 9
+  && Object.keys(slots).length === 3 && Object.keys(slots).every(function (slot) { return slots[slot].length === 3; }));
+ok('飾りの絵のシートが、並びの数と合う', index.decorIcons.length === decor.length
+  && is('decor-icons', 160 * 8, 160 * Math.ceil(decor.length / 8)));
+decor.forEach(function (each) {
+  ok('「' + each.name + '」は店の外にだけ出て、買い物の画面にも同じ絵が出る',
+    scene.propsFor({ level: 4, decor: [each.id] }).join() === each.id
+    && scene.propsFor({ level: 4, inside: true, decor: [each.id] }).length === 0
+    && !names[each.id] && /decor-icons/.test(scene.icon(each.id)));
+});
+LIGHTS.forEach(function (light) {
+  var sheet = size('decor-' + light);
+  ok(light + 'の飾りが全部あり、シートと舞台の中に収まる', Object.keys(index.decor[light]).length === decor.length
+    && decor.every(function (each) {
+      var b = index.decor[light][each.id];
+      return b && b.length === 7 && b[0] + b[4] <= sheet[0] && b[1] + b[5] <= sheet[1]
+        && b[2] >= 0 && b[3] >= 0 && b[2] + b[4] <= 1920 && b[3] + b[5] <= 1080;
+    }));
+});
+ok('同じ場所の飾りは同じ所に立つ', Object.keys(slots).every(function (slot) {
+  return new Set(slots[slot].map(function (id) { return index.decor.day[id][6]; })).size === 1;
+}));
 
 // ---- 光と店舗網
 ok('ランクが上がるほど 昼 → 夕 → 夜 → 宇宙 と進む', (function () {

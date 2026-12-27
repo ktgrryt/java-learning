@@ -465,6 +465,15 @@ public final class ProgressStore {
     public record CafeItemEffect(String type, int value) {
     }
 
+    /** 店の外の飾り。slot は置く場所（{@link CafeCatalog#DECOR_SLOTS}）。 */
+    public record CafeDecor(
+            String id, String name, String emoji, String description, long cost, String slot) {
+    }
+
+    /** 飾りの購入・付け替えの結果。decor は、外したときと見つからないときは null。 */
+    public record DecorResult(boolean done, String error, CafeDecor decor) {
+    }
+
     public record ItemPurchaseResult(boolean purchased, String error, CafeItem item) {
     }
 
@@ -903,6 +912,14 @@ public final class ProgressStore {
 
     public synchronized ItemPurchaseResult purchaseCafeItem(String id) {
         return cafe.purchaseCafeItem(id);
+    }
+
+    public synchronized DecorResult purchaseCafeDecor(String id) {
+        return cafe.purchaseCafeDecor(id);
+    }
+
+    public synchronized DecorResult placeCafeDecor(String slot, String id) {
+        return cafe.placeCafeDecor(slot, id);
     }
 
     public synchronized void markCafeItemsSeen() {

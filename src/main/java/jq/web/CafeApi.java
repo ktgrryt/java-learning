@@ -210,6 +210,31 @@ final class CafeApi {
         return m;
     }
 
+    /** 店の外の飾りを買って置く。 */
+    Object purchaseDecor(Map<String, Object> body) {
+        return decorResponse(progress.purchaseCafeDecor(ApiHandler.requireString(body, "id")));
+    }
+
+    /** 持っている飾りへ付け替える。id が空文字なら、その場所の物をしまう。 */
+    Object placeDecor(Map<String, Object> body) {
+        return decorResponse(progress.placeCafeDecor(
+                ApiHandler.requireString(body, "slot"), ApiHandler.requireString(body, "id")));
+    }
+
+    private Object decorResponse(ProgressStore.DecorResult result) {
+        if (!result.done()) {
+            throw new BadRequest(result.error());
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (result.decor() != null) {
+            m.put("decor", Map.of("id", result.decor().id(), "name", result.decor().name(),
+                    "emoji", result.decor().emoji()));
+        }
+        m.put("delta", Map.of("progress", progress.toClientJson(
+                learningProgress(curriculum.get(), progress.clearedIds()))));
+        return m;
+    }
+
     Object markItemsSeen() {
         Curriculum c = curriculum.get();
         progress.markCafeItemsSeen();

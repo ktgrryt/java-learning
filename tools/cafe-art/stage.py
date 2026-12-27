@@ -167,7 +167,7 @@ def lot(kind='tiles', col=None, bare=None):
                     it.append(((t + q * .36, -t + q * .36, .06), (random.uniform(.44, .52), random.uniform(.44, .52), .05), R(random.uniform(-14, 14))))
         if col != 'plain':
             boxes(it, mat('#cdbfa6', .9, var=.12, scale=5, bump=.3), I, .03, .1)
-        hole = path if col != 'plain' else lambda x, y: (x > -3) & (y < 3)
+        hole = path if col != 'plain' else lambda x, y: (x > -4.9) & (y < 4.9)
         grass(-6.1, 6.1, -6.1, 6.1, .05, 90, hole=(lambda x, y: hole(x, y) | bare(x, y)) if bare else hole)
         flowers([(random.uniform(-5.8, 5.8), random.choice([random.uniform(2.5, 5.8), random.uniform(-5.8, -3)]), .06) for _ in range(46)], ('#ffffff', '#ffd95e', '#f49ab0'))
         return

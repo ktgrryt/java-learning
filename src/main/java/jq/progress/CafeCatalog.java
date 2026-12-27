@@ -1,17 +1,19 @@
 package jq.progress;
 
 import jq.progress.ProgressStore.CafeAutomation;
+import jq.progress.ProgressStore.CafeDecor;
 import jq.progress.ProgressStore.CafeItem;
 import jq.progress.ProgressStore.CafeItemEffect;
 import jq.progress.ProgressStore.CafeUpgrade;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * カフェに「何が存在するか」の定義。
  *
- * <p>設備・スペシャルアイテム・自動営業設備・店のレベル・全系統覚醒・桁突破マイルストーン・
+ * <p>設備・スペシャルアイテム・自動営業設備・店の外の飾り・店のレベル・全系統覚醒・桁突破マイルストーン・
  * アイテム解放条件文をデータとして並べる置き場。<b>状態を持たず、規則も持たない。</b>
  * 売上計算や価格調整のつまみは {@link CafeEconomy} が持つ。</p>
  */
@@ -454,6 +456,39 @@ final class CafeCatalog {
                     "需要を先読みして瞬時提供 · 学習1回分の4.7%/分", 28_000_000_000_000_000L, 15, 470),
             new CafeAutomation("eternal_mastery_ai", "永遠のマスタリーAI", "🌌",
                     "宇宙規模の全店舗を完全自律運営 · 学習1回分の5%/分", 130_000_000_000_000_000L, 16, 500));
+
+    /** 店の外で飾りを置ける場所。id → 画面に出す名前。1か所に1つだけ置ける。 */
+    static final Map<String, String> DECOR_SLOTS = new LinkedHashMap<>();
+    static {
+        DECOR_SLOTS.put("sign", "看板");
+        DECOR_SLOTS.put("seat", "くつろぎ");
+        DECOR_SLOTS.put("yard", "庭");
+    }
+
+    /**
+     * 店の外の飾り。見た目だけの品で、売上には影響しない。
+     * id は絵の名前（tools/cafe-art/decor.py の ITEMS）と同じにする。
+     */
+    static final List<CafeDecor> DECOR = List.of(
+            new CafeDecor("boardsign", "黒板の立て看板", "🪧", "今日のおすすめを手書きで。", 5_000L, "sign"),
+            new CafeDecor("cupsign", "カップの看板", "☕", "遠くからでも見つかる大きなカップ。", 90_000L, "sign"),
+            new CafeDecor("neonsign", "ネオンの看板", "💡", "暗くなるほどよく光ります。", 3_000_000L, "sign"),
+            new CafeDecor("woodbench", "木のベンチ", "🪑", "焼き上がりを待つ人の特等席。", 3_000L, "seat"),
+            new CafeDecor("terrace", "パラソルのテラス席", "⛱️", "晴れた日は外で一杯。", 150_000L, "seat"),
+            new CafeDecor("swing", "ブランコのベンチ", "🎠", "ゆらゆら揺れて、つい長居。", 5_000_000L, "seat"),
+            new CafeDecor("flowerbed", "れんがの花壇", "🌷", "季節の花でお出迎え。", 8_000L, "yard"),
+            new CafeDecor("fountain", "小さな噴水", "⛲", "水音の聞こえる店先に。", 240_000L, "yard"),
+            new CafeDecor("doghouse", "看板犬の小屋", "🐕", "おすわりして、お客さんを待っています。", 8_000_000L, "yard"));
+
+    /** その飾り。無ければ null。 */
+    static CafeDecor decorOf(String id) {
+        for (CafeDecor decor : DECOR) {
+            if (decor.id().equals(id)) {
+                return decor;
+            }
+        }
+        return null;
+    }
 
     /** その系統の指定ランクの設備。無ければ null。 */
     static CafeUpgrade upgradeAt(String effectType, int tier) {

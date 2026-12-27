@@ -30,13 +30,16 @@ $P render.py room 4 --samples 56          # 店内（1〜16）。外観と同じ
 $P render.py thumb 4 --samples 64         # 「カフェのあゆみ」用の小さな絵（1〜16）
 $P render.py network 0 11 --samples 48    # 店舗網（0〜11 = 1, 2, 4, … 2048店）
 $P render.py props day --samples 40       # 小物（day / dusk / night / space）
+$P render.py decor day --samples 64       # 店の外の飾り（同上）
 $P render.py actors day --samples 24      # 人と車（同上）
 $P render.py coin --samples 48
 $P render.py icons --samples 64           # 買い物の画面に出す品の絵（props と同じ形を1つずつ）
+$P render.py icons decor --samples 64     # 飾りの、買い物の画面に出す絵
 $P render.py index                        # 最後に必ず。小物の位置と絵の版を web/cafe/art.js へ書く
 ```
 
-`props` は切り出し位置を `--work`（既定 `/tmp/cafe-art`）に置き、`index` がそれを読みます。
+`props` と `decor` は切り出し位置を `--work`（既定 `/tmp/cafe-art`）に置き、`index` がそれを読みます。
+今回描いていない光の位置は、いまの `art.js` から引き継ぎます。
 **`index` を忘れると、小物の位置がずれたり、ブラウザが古い絵を使い続けたりします。**
 小物を1種類だけ直すときも、シートは光ごとに1枚なので `props` をその光で丸ごと描き直してください。
 `--keep` を付けると、`--work` に絵が残っている品は描かずに使い回します。直した品の
@@ -57,6 +60,7 @@ $P render.py index                        # 最後に必ず。小物の位置と
 | `rooms.py` | ランク1〜16の店内。家具・照明と、設備を空けておく場所。ランク1だけは `yard()`（屋台の店先）で、荷車は `shops.cart()` を外観と共用する |
 | `furniture.py` | 店内のいす・テーブル・長いす・照明・敷物。ランク1の木箱からランク16の金の席まで、16段階 |
 | `props.py` | 店内に立つ設備と、店の外の飾り |
+| `decor.py` | コインで買って店の外に置く飾り（看板・くつろぎ・庭） |
 | `grand.py` | ランク6〜16の設備（`props.py` の続き） |
 | `indoor.py` | 屋外の物や建物になりがちな設備を、室内の家具や什器として作ったもの |
 | `specials.py` | コレクション棚に並ぶスペシャルアイテムの品（店内には置かない） |
@@ -75,6 +79,11 @@ $P render.py index                        # 最後に必ず。小物の位置と
 - **品は壁と平行に置きます。** `render.FACE` に系統ごとの正面を書いてあり、`stand()` が `at()` に渡した角度を見て自動で回します。
   カメラの正面を向けると、斜めの部屋の中でそこだけ浮いて見えます（入口の敷物は、斜めに切った入口に合わせた例外）。
 - **店内に置いて自然な物だけにします。** 旗・日よけ・車輪・建物は屋外に見えます。実物が店へ入らない物は、台に載せた卓上の飾りにします。
+- **店内の絵は、街ごと大きくして描きます**（`render.nearer`）。部屋は外観の建物より広く作ってあるので、街をそのままにすると
+  入った瞬間に建物だけが膨らんで見えます。倍率は「部屋の幅 ÷ 外観の建物の幅」で、建物の幅は `render.FOOT_` に書いてあります。
+  `shops.py` の `Plan` を変えたら `FOOT_` も直し、その店の `room` を描き直して `index` を実行してください（画面が近づく倍率も変わります）。
+- **飾り（`decor.py`）は場所ごとに1つだけ立ちます。** 場所（`SIGN`・`SEAT`・`YARD`）は、どのランクの店の前でも、
+  自動で増える外の飾り（`render.INTERIOR`）が全部出ていても空いている所です。名前は `CafeCatalog.DECOR` の id と同じにします。
 - ランクと光の対応は `render.LIGHT` と `cafe-scene.js` の `lightOf()` の2か所にあります。
 - **設備は1系統1か所**です。`render.GEAR` に系統ごとのランク1〜16を並べ、`cafe-scene.js` の `TRACKS` と同じ内容にします。
   置き場所は `render.SPOTS` で、`stand()` が品の中心をそこへ移します。作る側は、品の座標を気にしなくて構いません

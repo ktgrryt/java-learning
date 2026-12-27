@@ -5,12 +5,14 @@ import jq.json.MiniJson;
 import jq.progress.ProgressStore.AutomationPurchaseResult;
 import jq.progress.ProgressStore.CafeAutomation;
 import jq.progress.ProgressStore.CafeAward;
+import jq.progress.ProgressStore.CafeDecor;
 import jq.progress.ProgressStore.CafeInvestment;
 import jq.progress.ProgressStore.CafeItem;
 import jq.progress.ProgressStore.CafeItemEffect;
 import jq.progress.ProgressStore.CafeLearningProgress;
 import jq.progress.ProgressStore.CafeUpgrade;
 import jq.progress.ProgressStore.Cleared;
+import jq.progress.ProgressStore.DecorResult;
 import jq.progress.ProgressStore.ExpansionResult;
 import jq.progress.ProgressStore.InvestmentPurchaseResult;
 import jq.progress.ProgressStore.ItemPurchaseResult;
@@ -139,6 +141,9 @@ final class CafeEconomy {
     private final Set<String> cafeAutomationUpgrades = new LinkedHashSet<>();
     private final Set<String> cafeItems = new LinkedHashSet<>();
     private final Set<String> cafeSeenItems = new LinkedHashSet<>();
+    /** 買った店の外の飾りと、いま置いてある物（場所 → 飾り）。売上の計算には使わない。 */
+    private final Set<String> cafeDecor = new LinkedHashSet<>();
+    private final Map<String, String> cafePlacedDecor = new LinkedHashMap<>();
     private final Set<String> cafeAchievements = new LinkedHashSet<>();
     private int cafeQuizFirstStreak;
     private final Set<String> cafeMasteryTaskRun = new LinkedHashSet<>();
@@ -269,6 +274,18 @@ final class CafeEconomy {
                 cafeSeenItems.add(s);
             }
         }
+        for (Object o : MiniJson.list(cafe, "ownedDecor")) {
+            if (o instanceof String s && CafeCatalog.decorOf(s) != null) {
+                cafeDecor.add(s);
+            }
+        }
+        Map<String, Object> placedDecor = MiniJson.obj(cafe, "placedDecor");
+        for (String slot : CafeCatalog.DECOR_SLOTS.keySet()) {
+            if (placedDecor.get(slot) instanceof String s && cafeDecor.contains(s)
+                    && CafeCatalog.decorOf(s).slot().equals(slot)) {
+                cafePlacedDecor.put(slot, s);
+            }
+        }
         for (Object o : MiniJson.list(cafe, "achievements")) {
             if (o instanceof String s && CafeCatalog.ACHIEVEMENT_NOTES.containsKey(s)) {
                 cafeAchievements.add(s);
@@ -343,6 +360,8 @@ final class CafeEconomy {
         cafe.put("ownedAutomation", new ArrayList<>(cafeAutomationUpgrades));
         cafe.put("ownedItems", new ArrayList<>(cafeItems));
         cafe.put("seenItems", new ArrayList<>(cafeSeenItems));
+        cafe.put("ownedDecor", new ArrayList<>(cafeDecor));
+        cafe.put("placedDecor", new LinkedHashMap<>(cafePlacedDecor));
         cafe.put("achievements", new ArrayList<>(cafeAchievements));
         cafe.put("quizFirstStreak", cafeQuizFirstStreak);
         cafe.put("masteryTaskRun", new ArrayList<>(cafeMasteryTaskRun));
@@ -377,6 +396,8 @@ final class CafeEconomy {
         cafeAutomationUpgrades.clear();
         cafeItems.clear();
         cafeSeenItems.clear();
+        cafeDecor.clear();
+        cafePlacedDecor.clear();
         cafeAchievements.clear();
         cafeQuizFirstStreak = 0;
         cafeMasteryTaskRun.clear();
@@ -569,6 +590,21 @@ final class CafeEconomy {
             automation.add(value);
         }
         cafe.put("automation", automation);
+
+        List<Object> decor = new ArrayList<>();
+        for (CafeDecor each : CafeCatalog.DECOR) {
+            Map<String, Object> value = new LinkedHashMap<>();
+            value.put("id", each.id());
+            value.put("name", each.name());
+            value.put("description", each.description());
+            value.put("cost", each.cost());
+            value.put("slot", each.slot());
+            value.put("slotName", CafeCatalog.DECOR_SLOTS.get(each.slot()));
+            value.put("owned", cafeDecor.contains(each.id()));
+            value.put("placed", each.id().equals(cafePlacedDecor.get(each.slot())));
+            decor.add(value);
+        }
+        cafe.put("decor", decor);
 
         List<Object> items = new ArrayList<>();
         List<Object> lockedItems = new ArrayList<>();
@@ -878,6 +914,47 @@ final class CafeEconomy {
         resetCafePassiveClock();
         saver.soon();
         return new ItemPurchaseResult(true, null, item);
+    }
+
+    /** 店の外の飾りを買って、その場所へ置く。前に置いてあった物は手元に残り、いつでも戻せる。 */
+    DecorResult purchaseCafeDecor(String id) {
+        CafeDecor decor = CafeCatalog.decorOf(id);
+        if (decor == null) {
+            return new DecorResult(false, "その飾りはありません", null);
+        }
+        if (cafeDecor.contains(id)) {
+            return new DecorResult(false, "その飾りは購入済みです", decor);
+        }
+        if (cafeCash < decor.cost()) {
+            return new DecorResult(false, "コインが足りません", decor);
+        }
+        cafeCash -= decor.cost();
+        cafeDecor.add(id);
+        cafePlacedDecor.put(decor.slot(), id);
+        saver.soon();
+        return new DecorResult(true, null, decor);
+    }
+
+    /** 持っている飾りを場所へ置く。id が空なら、その場所の物をしまう。 */
+    DecorResult placeCafeDecor(String slot, String id) {
+        if (!CafeCatalog.DECOR_SLOTS.containsKey(slot)) {
+            return new DecorResult(false, "その場所はありません", null);
+        }
+        if (id.isEmpty()) {
+            cafePlacedDecor.remove(slot);
+            saver.soon();
+            return new DecorResult(true, null, null);
+        }
+        CafeDecor decor = CafeCatalog.decorOf(id);
+        if (decor == null || !decor.slot().equals(slot)) {
+            return new DecorResult(false, "その場所に置ける飾りではありません", null);
+        }
+        if (!cafeDecor.contains(id)) {
+            return new DecorResult(false, "その飾りはまだ持っていません", decor);
+        }
+        cafePlacedDecor.put(slot, id);
+        saver.soon();
+        return new DecorResult(true, null, decor);
     }
 
     void markCafeItemsSeen() {

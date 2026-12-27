@@ -4,12 +4,14 @@ import json
 import math
 import os
 import random
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 
+import decor  # noqa: E402
 import grand  # noqa: E402,F401  props.SETS へランク6〜16の設備を足す
 import indoor  # noqa: E402,F401  屋外の物を室内向けに作り直した設備
 import kit  # noqa: E402
@@ -103,11 +105,42 @@ def one_shop(n, a):
     props.LIGHT = lt
     for k in a.put.split(','):   # 確認用: 小物をその場に置いて一緒に描く
         if k:
-            props.SETS[k][0](g)
+            (decor.ITEMS.get(k) or props.SETS[k])[0](g)
     crop(a)
     p = os.path.join(a.work, 'shop-%02d.png' % n)
     stage.render(p)
     stage.finish(p, os.path.join(a.out, 'shop-%02d.webp' % n), back, tilt=n <= 11, light=lt)
+
+
+# 外観の建物の広さ (左の壁x, 右の壁x, 手前の壁y, 奥の壁y)。shops.py の Plan と同じ値
+FOOT_ = {2: (-4.1, 1.7, -1.7, 4.1), 3: (-3.9, 2.3, -2.3, 3.9), 4: (-4.9, 2.3, -2.3, 4.9), **{n: (-5.0, 2.3, -2.3, 5.0) for n in (5, 6, 7, 8, 9, 11)},
+         10: (-4.7, 2.2, -2.2, 4.7), 12: (-4.4, 2.3, -2.3, 4.4), 13: (-4.4, 2.3, -2.3, 4.4), 14: (-4.6, 2.3, -2.3, 4.6), 15: (-4.8, 2.3, -2.3, 4.8), 16: (-4.9, 2.3, -2.3, 4.9)}
+ROOM = (-rooms.A - .2, rooms.A, -rooms.A, rooms.A + .2)
+
+
+def nearer(n):
+    """外観の世界 → 店内の世界。(倍率, 移動x, 移動y)。
+
+    家具と人を並べるため、部屋は外観の建物より広く作ってある。街をそのまま描くと、入った途端に
+    建物だけが膨らんで見えるので、街のほうを同じ倍率で大きくして、建物の跡へ部屋をぴったり納める。
+    画面側も同じ値で近づく（art.js の enter）。"""
+    if n == 1:      # 屋台の店先は、外観と同じ原っぱ
+        return 1, 0, 0
+    f = FOOT_[n]
+    k = (ROOM[1] - ROOM[0]) / (f[1] - f[0])
+    return round(k, 4), round(ROOM[1] - k * f[1], 4), round(ROOM[2] - k * f[2], 4)
+
+
+def bring_nearer(n):
+    """いま場にある街を nearer() のとおりに大きくする。"""
+    k, x, y = nearer(n)
+    M = T((x, y, 0)) @ kit.Matrix.Scale(k, 4)
+    for o in kit.bpy.context.scene.objects:
+        if o.parent is None and movable(o):
+            o.matrix_world = M @ o.matrix_world
+            if o.type == 'LIGHT':
+                o.data.energy *= k * k
+    kit.bpy.context.view_layer.update()
 
 
 def one_room(n, a):
@@ -122,6 +155,9 @@ def one_room(n, a):
         rooms.yard(g)
     else:
         back = surroundings(n, g)
+        if n == 2:      # 敷石は店と一緒に描いているので、店内でも敷く
+            shops.ground2()
+        bring_nearer(n)
         rooms.room(n, g)
         rooms.lights(lt)
     stage.spill(lt)
@@ -276,13 +312,21 @@ def stand(k, keep=()):
 
 
 def one_prop(lt, a):
-    """小物を1つずつ影つきで描き、1枚にまとめる。位置は work/props-<光>.json へ。"""
+    gear = [k for t in GEAR.values() for k in t]
+    sheet(lt, a, 'props', {k: props.SETS[k] for k in INTERIOR + gear}, gear)
+
+
+def one_decor(lt, a):
+    """店の外の飾り（コインで買う物）。"""
+    sheet(lt, a, 'decor', decor.ITEMS)
+
+
+def sheet(lt, a, kind, sets, gear=()):
+    """小物を1つずつ影つきで描き、1枚にまとめる。位置は work/<kind>-<光>.json へ。"""
     from PIL import Image
     ims, at = [], {}
     props.LIGHT = lt
-    gear = [k for t in GEAR.values() for k in t]
-    for k in INTERIOR + gear:
-        fn, base, *floor = props.SETS[k]
+    for k, (fn, base, *floor) in sets.items():
         if a.put and k not in a.put.split(','):
             continue
         p = os.path.join(a.work, 'prop-%s-%s.png' % (lt, k))
@@ -322,9 +366,9 @@ def one_prop(lt, a):
         ims.append((k, im))
         X, Y = stage.project(base[0], base[1], 0)
         at[k] = [round(math.floor(b[0]) + n[0] / a.scale), round(math.floor(b[1]) + n[1] / a.scale), im.width, im.height, round(Y)]
-    sheet, pos = pack(ims, 2048)
-    save_layer(sheet, os.path.join(a.out, 'props-%s.webp' % lt))
-    json.dump({k: [*pos[k], *v] for k, v in at.items()}, open(os.path.join(a.work, 'props-%s.json' % lt), 'w'))
+    im, pos = pack(ims, 2048)
+    save_layer(im, os.path.join(a.out, '%s-%s.webp' % (kind, lt)))
+    json.dump({k: [*pos[k], *v] for k, v in at.items()}, open(os.path.join(a.work, '%s-%s.json' % (kind, lt)), 'w'))
 
 
 ICON, ICON_COLS = 160, 8
@@ -335,17 +379,24 @@ ICONS = [k for t in GEAR.values() for k in t] + (
 
 
 def icons(a):
-    """買い物の画面に出す品の絵。店内に置く物と同じ形を、1つずつ枠いっぱいに描く。"""
+    """買い物の画面に出す品の絵。店に置く物と同じ形を、1つずつ枠いっぱいに描く。"""
+    if 'decor' in a.ids:
+        icon_sheet(a, list(decor.ITEMS), decor.ITEMS, 'decor-icons')
+    else:
+        icon_sheet(a, ICONS, {**specials.ITEMS, **props.SETS}, 'icons')
+
+
+def icon_sheet(a, names, sets, name):
     import numpy as np
     from PIL import Image
-    rows = -(-len(ICONS) // ICON_COLS)
+    rows = -(-len(names) // ICON_COLS)
     out = Image.new('RGBA', (ICON * ICON_COLS, ICON * rows))
     e, r2 = math.radians(stage.CAM['elev']), math.sqrt(2)
     props.LIGHT = 'day'
-    for n, k in enumerate(ICONS):
+    for n, k in enumerate(names):
         if a.put and k not in a.put.split(','):
             continue
-        fn, base, *floor = props.SETS.get(k) or specials.ITEMS[k]
+        fn, base, *floor = sets[k]
         kit.reset(sum(map(ord, k)))
         stage.config(a.samples, 1, True, (ICON, ICON))
         g = stage.lights('day')['glow']
@@ -372,7 +423,7 @@ def icons(a):
         t = np.clip(t, 0, 1)
         q[:, :, 3] *= t[None, :] * t[:, None]
         out.paste(Image.fromarray(q.astype(np.uint8)), (n % ICON_COLS * ICON, n // ICON_COLS * ICON))
-    save_layer(out, os.path.join(a.out, 'icons.webp'))
+    save_layer(out, os.path.join(a.out, name + '.webp'))
 
 
 # ------------------------------------------------------------------ 人・車・コイン
@@ -499,24 +550,33 @@ def index(a):
     for f in sorted(os.listdir(a.out)):
         if f.endswith('.webp'):
             h.update(open(os.path.join(a.out, f), 'rb').read())
-    at = {}
-    for lt in stage.LIGHTS:
-        p = os.path.join(a.work, 'props-%s.json' % lt)
-        if os.path.exists(p):
-            at[lt] = json.load(open(p))
-    rows = ',\n'.join('    %s: {\n%s\n    }' % (lt, ',\n'.join('      %s: %s' % (k, json.dumps(v)) for k, v in t.items())) for lt, t in at.items())
-    with open(os.path.join(a.out, 'art.js'), 'w', encoding='utf-8') as f:
+    dst = os.path.join(a.out, 'art.js')
+    old = json.loads(re.sub(r'^( *)([\w]+):', r'\1"\2":', re.sub(r'/\*.*?\*/|window.CAFE_ART =|;\s*$', '', open(dst, encoding='utf-8').read(), flags=re.S), flags=re.M).replace("'", '"')) if os.path.exists(dst) else {}
+
+    def rows(kind):
+        """今回描いていない光の位置は、前の art.js から引き継ぐ。"""
+        at = {}
+        for lt in stage.LIGHTS:
+            p = os.path.join(a.work, '%s-%s.json' % (kind, lt))
+            at[lt] = json.load(open(p)) if os.path.exists(p) else old.get(kind, {}).get(lt, {})
+        return ',\n'.join('    %s: {\n%s\n    }' % (lt, ',\n'.join('      %s: %s' % (k, json.dumps(v)) for k, v in t.items())) for lt, t in at.items())
+    props_, decor_ = rows('props'), rows('decor')
+    enter = ',\n'.join('    %d: %s' % (n, json.dumps(nearer(n))) for n in range(1, 17))
+    with open(dst, 'w', encoding='utf-8') as f:
         f.write('/* tools/cafe-art/render.py index が書き出す。手で直さない。\n'
                 ' * v: 絵の版（中身が変わると変わる）\n'
                 ' * props: 光 → 小物 → [シート上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]\n'
-                ' * icons: icons.webp に並ぶ品（左上から横へ8個ずつ） */\n'
-                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  icons: %s\n};\n" % (h.hexdigest()[:10], rows, json.dumps(ICONS)))
+                ' * decor: 店の外の飾り。書き方は props と同じ\n'
+                ' * enter: ランク → 外観の世界を店内の世界へ移す [倍率, x, y]（render.py の nearer）\n'
+                ' * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */\n'
+                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  icons: %s,\n  decorIcons: %s\n};\n"
+                % (h.hexdigest()[:10], props_, decor_, enter, json.dumps(ICONS), json.dumps(list(decor.ITEMS))))
 
 
 if __name__ == '__main__':
     q = argparse.ArgumentParser()
-    q.add_argument('what', choices=['shop', 'room', 'thumb', 'network', 'props', 'actors', 'coin', 'icons', 'index'])
-    q.add_argument('ids', nargs='*', help='shop/thumb はランク、props/actors は day dusk night space')
+    q.add_argument('what', choices=['shop', 'room', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index'])
+    q.add_argument('ids', nargs='*', help='shop/room/thumb はランク、props/decor/actors は day dusk night space、icons は空か decor')
     q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
     q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
     q.add_argument('--keep', action='store_true', help='props/icons: work に絵が残っている品は描き直さない')
@@ -533,5 +593,5 @@ if __name__ == '__main__':
         icons(a)
     if a.what == 'index':
         index(a)
-    for i in a.ids:
-        dict(shop=one_shop, room=one_room, thumb=thumb, network=net, props=one_prop, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
+    for i in a.ids if a.what != 'icons' else ():
+        dict(shop=one_shop, room=one_room, thumb=thumb, network=net, props=one_prop, decor=one_decor, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
