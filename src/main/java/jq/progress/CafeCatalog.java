@@ -472,6 +472,12 @@ final class CafeCatalog {
         DECOR_SLOTS.put("yard", new DecorSlot("庭", false));
     }
 
+    /** 見た目を選べる場所。店の建物と、店内に立つ設備の6か所（5系統と自動営業）。 */
+    static final String SHOP_LOOK = "shop";
+    static final String AUTO_LOOK = "auto";
+    static final List<String> LOOK_SLOTS =
+            List.of(SHOP_LOOK, "sales", "cups", "chapter", "tips", "review", AUTO_LOOK);
+
     /** 飾り1つで上がる居心地（%）。入るコインすべてに、持っている数だけ足して掛かる。 */
     static final int COMFORT_PERCENT_PER_DECOR = 2;
 

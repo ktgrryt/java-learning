@@ -108,6 +108,8 @@ progress = {
         'storeCount': 3,
         'ownedUpgrades': ['espresso', 'signboard'],
         'ownedAutomation': ['warming_pot'],   # 自動売上のtickを回すため
+        'looks': {'shop': 2},                 # 昔の店に固定している間に、ランクが上がった人
+        'shopLookRank': 3,
     },
 }
 json.dump(progress, open(f'{work}/progress.json', 'w'), ensure_ascii=False)

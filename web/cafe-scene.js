@@ -453,11 +453,11 @@
     });
   }
 
-  /** 外を歩く人の数。店内の絵には、これとは別に queueSize 人までいる。 */
+  /** 外を歩く人の数。店内の絵には、これとは別に queueSize 人までいる。view.bustle があれば、見た目ではなくその育ち具合で決める。 */
   function crowdSize(view) {
-    var t = tiersOf(view);
+    var t = view.bustle || tiersOf(view);
     // 宇宙の足場は街の歩道より狭いので、少なめに抑える
-    return clamp(Math.round(2 + view.level * 0.45 + (t.sales + t.chapter) * 0.12), 2, lightOf(view.level) === 'space' ? 8 : 12);
+    return clamp(Math.round(2 + (view.bustle || view).level * 0.45 + (t.sales + t.chapter) * 0.12), 2, lightOf(view.level) === 'space' ? 8 : 12);
   }
   function queueSize(view) { return clamp(Math.round(crowdSize(view) * 0.6), 2, 6); }
 
@@ -1253,7 +1253,7 @@
   // ------------------------------------------------------------ 外から使う口
 
   function signature(view) {
-    return JSON.stringify([!!view.inside, view.level, view.interior || 0, propsFor(view).sort(), view.decor, view.decorInside, tiersOf(view).chapter >= FIREWORK_TIER]);
+    return JSON.stringify([!!view.inside, view.level, view.interior || 0, propsFor(view).sort(), view.decor, view.decorInside, tiersOf(view).chapter >= FIREWORK_TIER, crowdSize(view)]);
   }
 
   /**
@@ -1261,13 +1261,15 @@
    * view.inside なら店内、無ければ外観。view.walk を付けると、前に見ていた側から歩いて移る
    * （秒数を入れると、歩き出す前にその間だけ立ち止まって見せる）。無ければその場で切り替わる。
    * view.onSide は、見えている側が外と店内で入れ替わったときに呼ぶ（引数は店内なら true）。
+   * view.opened は、新しい店の開店を祝うとき。見た目を選び直しただけのときは付けず、静かに入れ替える。
    * 自動売上のたびに呼ばれるので、同じ店なら動いている人や車をそのまま続ける。
    */
   function render(node, view) {
     var walk = view.walk;
     var onSide = view.onSide;
+    var opened = !!view.opened;
     var level = clamp(Math.round(view.level) || 1, 1, MAX_LEVEL);
-    view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), decor: view.decor || [], decorInside: view.decorInside || [], from: view.from, inside: !!view.inside };
+    view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), bustle: view.bustle, decor: view.decor || [], decorInside: view.decorInside || [], from: view.from, inside: !!view.inside };
     if (!stage || stage.node !== node) {
       if (stage && stage.watch) { stage.watch.disconnect(); }
       stage = newStage(node);
@@ -1320,7 +1322,7 @@
       shown();
       if (stage === s && opening) {
         s.fade = 0;
-        if (!reducedMotion()) {
+        if (opened && !reducedMotion()) {
           for (var b = 0; b < 5; b++) { burst(s, rnd(400, W - 400), rnd(160, 460), rnd(160, 300), 40); }
         }
         if (reducedMotion()) { s.fade = 1; }

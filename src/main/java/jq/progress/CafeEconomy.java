@@ -148,6 +148,13 @@ final class CafeEconomy {
     /** 買った店の外の飾りと、いま置いてある物（場所 → 飾り）。売上の計算には使わない。 */
     private final Set<String> cafeDecor = new LinkedHashSet<>();
     private final Map<String, String> cafePlacedDecor = new LinkedHashMap<>();
+    /**
+     * 見た目を固定した所（場所 → 店のランクか設備のLv.）。無い場所は「いつも最新」。
+     * 変わるのは店の絵だけで、売上の計算には使わない。
+     */
+    private final Map<String, Integer> cafeLooks = new LinkedHashMap<>();
+    /** 店の見た目を最後に選んだときの、実際のランク。これより上がったら、新しい店を一度見せる。 */
+    private int cafeShopLookRank;
     private final Set<String> cafeAchievements = new LinkedHashSet<>();
     private int cafeQuizFirstStreak;
     private final Set<String> cafeMasteryTaskRun = new LinkedHashSet<>();
@@ -290,6 +297,14 @@ final class CafeEconomy {
                 cafePlacedDecor.put(slot, s);
             }
         }
+        Map<String, Object> looks = MiniJson.obj(cafe, "looks");
+        for (String slot : CafeCatalog.LOOK_SLOTS) {
+            int tier = MiniJson.intOf(looks, slot, 0);
+            if (tier > 0) {
+                cafeLooks.put(slot, tier);
+            }
+        }
+        cafeShopLookRank = MiniJson.intOf(cafe, "shopLookRank", 0);
         for (Object o : MiniJson.list(cafe, "achievements")) {
             if (o instanceof String s && CafeCatalog.ACHIEVEMENT_NOTES.containsKey(s)) {
                 cafeAchievements.add(s);
@@ -366,6 +381,8 @@ final class CafeEconomy {
         cafe.put("seenItems", new ArrayList<>(cafeSeenItems));
         cafe.put("ownedDecor", new ArrayList<>(cafeDecor));
         cafe.put("placedDecor", new LinkedHashMap<>(cafePlacedDecor));
+        cafe.put("looks", new LinkedHashMap<>(cafeLooks));
+        cafe.put("shopLookRank", cafeShopLookRank);
         cafe.put("achievements", new ArrayList<>(cafeAchievements));
         cafe.put("quizFirstStreak", cafeQuizFirstStreak);
         cafe.put("masteryTaskRun", new ArrayList<>(cafeMasteryTaskRun));
@@ -402,6 +419,8 @@ final class CafeEconomy {
         cafeSeenItems.clear();
         cafeDecor.clear();
         cafePlacedDecor.clear();
+        cafeLooks.clear();
+        cafeShopLookRank = 0;
         cafeAchievements.clear();
         cafeQuizFirstStreak = 0;
         cafeMasteryTaskRun.clear();
@@ -613,6 +632,16 @@ final class CafeEconomy {
             decor.add(value);
         }
         cafe.put("decor", decor);
+
+        // 店の絵に出す見た目。固定していない所は、いちばん新しい物のランク
+        Map<String, Object> looks = new LinkedHashMap<>();
+        for (String slot : CafeCatalog.LOOK_SLOTS) {
+            looks.put(slot, shownLook(slot));
+        }
+        cafe.put("looks", looks);
+        // 店を固定している間にランクが上がった。新しい店を見せて、どちらにするか選んでもらう
+        cafe.put("shopLookAsk", shownLook(CafeCatalog.SHOP_LOOK) < level.level()
+                && cafeShopLookRank < level.level());
         cafe.put("comfortPercent", cafeComfortPercent());
         cafe.put("comfortPercentPerDecor", CafeCatalog.COMFORT_PERCENT_PER_DECOR);
 
@@ -996,6 +1025,51 @@ final class CafeEconomy {
         cafePlacedDecor.put(slot, id);
         saver.soon();
         return new DecorResult(true, null, decor);
+    }
+
+    /** その場所で選べる、いちばん新しい見た目（店のランクか設備のLv.）。設備がまだ無ければ0。 */
+    private int newestLook(String slot) {
+        if (slot.equals(CafeCatalog.SHOP_LOOK)) {
+            return CafeCatalog.levelFor(learningRecord.clearedTaskCount()).level();
+        }
+        if (slot.equals(CafeCatalog.AUTO_LOOK)) {
+            CafeAutomation automation = currentCafeAutomation();
+            return automation == null ? 0 : automation.tier();
+        }
+        CafeUpgrade upgrade = currentCafeUpgrade(slot);
+        return upgrade == null ? 0 : upgrade.tier();
+    }
+
+    /** いま店の絵に出す見た目。 */
+    private int shownLook(String slot) {
+        return Math.min(newestLook(slot), cafeLooks.getOrDefault(slot, Integer.MAX_VALUE));
+    }
+
+    /**
+     * 店の建物か設備の見た目を選ぶ。変わるのは絵だけで、効果はいつも一番上のランクのまま。
+     * いちばん新しい物（または0）を選ぶと「いつも最新」に戻り、次に手に入れた物へ自動で替わる。
+     *
+     * @return 選べない理由。選べたら null
+     */
+    String chooseCafeLook(String slot, int tier) {
+        if (!CafeCatalog.LOOK_SLOTS.contains(slot)) {
+            return "その場所はありません";
+        }
+        int newest = newestLook(slot);
+        if (tier < 0 || tier > newest) {
+            return slot.equals(CafeCatalog.SHOP_LOOK)
+                    ? "その店はまだ開店していません" : "その設備はまだ持っていません";
+        }
+        if (tier == 0 || tier == newest) {
+            cafeLooks.remove(slot);
+        } else {
+            cafeLooks.put(slot, tier);
+        }
+        if (slot.equals(CafeCatalog.SHOP_LOOK)) {
+            cafeShopLookRank = newest;
+        }
+        saver.soon();
+        return null;
     }
 
     void markCafeItemsSeen() {

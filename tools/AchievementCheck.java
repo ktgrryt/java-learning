@@ -115,6 +115,22 @@ public final class AchievementCheck {
         return reloaded;
     }
 
+    /** 店の絵に出す見た目（店・注文売上・杯数・章・チップ・復習・自動の順）。 */
+    private static String looks(ProgressStore p) {
+        Map<String, Object> looks = jq.json.MiniJson.obj(cafeOf(p), "looks");
+        return String.join(",", java.util.stream.Stream.of("shop", "sales", "cups", "chapter", "tips", "review", "auto")
+                .map(slot -> String.valueOf(looks.get(slot))).toList());
+    }
+
+    /** ★stars 個ぶんをクリアした、設備のある進捗。 */
+    private static String lookProgress(int stars, String looks) {
+        String cleared = String.join(",", java.util.stream.IntStream.range(0, stars)
+                .mapToObj(i -> "\"t" + i + "#1\":{\"clearedAt\":\"2026-08-10\",\"hintsUsed\":0,\"attempts\":1}").toList());
+        return "{\"cleared\":{" + cleared + "},\"cafe\":{\"economyVersion\":41,\"cash\":0," + looks
+                + "\"ownedUpgrades\":[\"welcome_mat\",\"signboard\",\"extra_mugs\"],"
+                + "\"ownedAutomation\":[\"warming_pot\"]}}";
+    }
+
     /** 置いてある飾りのid（一覧の並び順）。 */
     @SuppressWarnings("unchecked")
     private static String placedDecor(ProgressStore p) {
@@ -349,7 +365,38 @@ public final class AchievementCheck {
             decor.resetAll();
             check("リセットで飾りも消える", placedDecor(decor).isEmpty(), true);
 
-            System.out.println("\nACHIEVEMENTS OK: 全25種の解放条件・天井付き抽選・編制覇レリック・新メカニクス・飾りを確認しました");
+            // ── 12. 模様替え: 見た目だけを前の物に替えられ、効果は変わらず、新しい店が開いたら一度聞く ──
+            Path lookFile = Files.createTempDirectory("jq-look-").resolve("progress.json");
+            Files.writeString(lookFile, lookProgress(18, "\"looks\":{\"tips\":3,\"roof\":2},"));
+            ProgressStore look = new ProgressStore(lookFile);
+            check("最初は、いつも最新の見た目", looks(look).equals("3,2,1,0,0,0,1"), true);
+            long lookCash = number(cafeOf(look).get("nextOrderCash"));
+            check("店を前の見た目にできる", look.chooseCafeLook("shop", 2) == null, true);
+            check("設備を前の見た目にできる", look.chooseCafeLook("sales", 1) == null, true);
+            check("選んだ見た目が出る", looks(look).equals("2,1,1,0,0,0,1"), true);
+            check("見た目を替えてもランクと売上は変わらない", number(cafeOf(look).get("level")) == 3L
+                    && number(cafeOf(look).get("nextOrderCash")) == lookCash, true);
+            check("まだ開いていない店は選べない", look.chooseCafeLook("shop", 4) != null, true);
+            check("持っていない設備は選べない", look.chooseCafeLook("chapter", 1) != null, true);
+            check("知らない場所は選べない", look.chooseCafeLook("roof", 1) != null, true);
+            check("同じランクの間は、新しい店を見せない", cafeOf(look).get("shopLookAsk").equals(true), false);
+            look.flushNow();
+            String saved = Files.readString(lookFile);
+            check("保存して読み直しても同じ見た目", looks(new ProgressStore(lookFile)).equals("2,1,1,0,0,0,1"), true);
+            check("見た目の記録が進捗に入る", saved.contains("\"looks\"") && saved.contains("\"shopLookRank\""), true);
+            Files.writeString(lookFile, lookProgress(40, "\"looks\":{\"shop\":2},\"shopLookRank\":3,"));
+            ProgressStore risen = new ProgressStore(lookFile);
+            check("店を固定したままランクが上がったら、新しい店を見せる", cafeOf(risen).get("shopLookAsk").equals(true), true);
+            check("今のままを選べる", risen.chooseCafeLook("shop", 2) == null
+                    && looks(risen).startsWith("2,") && cafeOf(risen).get("shopLookAsk").equals(false), true);
+            check("最新を選ぶと固定が外れる", risen.chooseCafeLook("shop", 4) == null, true);
+            risen.flushNow();
+            check("固定していない人の店は、最新のまま", looks(new ProgressStore(lookFile)).startsWith("4,"), true);
+            risen.chooseCafeLook("shop", 1);
+            risen.resetAll();
+            check("リセットで模様替えも消える", looks(risen).equals("1,0,0,0,0,0,0"), true);
+
+            System.out.println("\nACHIEVEMENTS OK: 全25種の解放条件・天井付き抽選・編制覇レリック・新メカニクス・飾り・模様替えを確認しました");
         } finally {
             for (String name : new String[] {
                     "progress.json", "lucky.json", "exhausted.json",

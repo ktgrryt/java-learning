@@ -922,6 +922,11 @@ public final class ProgressStore {
         return cafe.placeCafeDecor(slot, id);
     }
 
+    /** 店の建物か設備の見た目を選ぶ（tier が0なら、いつも最新）。選べない理由か、選べたら null を返す。 */
+    public synchronized String chooseCafeLook(String slot, int tier) {
+        return cafe.chooseCafeLook(slot, tier);
+    }
+
     public synchronized void markCafeItemsSeen() {
         cafe.markCafeItemsSeen();
     }

@@ -104,7 +104,7 @@ function connect(url) {
   check(head.hash === '#cafe', 'カフェ画面を開ける', head.hash);
   check(head.title.length > 0, '店構えの称号が出る', head.title);
   check(head.coin.length > 0, 'ヘッダにコインが出る', head.coin);
-  check(head.tabs === 5, '設備・飾り・店舗・アイテム・成長記録のボタンがある', head.tabs);
+  check(head.tabs === 6, '設備・飾り・模様替え・店舗・アイテム・成長記録のボタンがある', head.tabs);
   check(head.panel === false && head.stage >= 99,
     '開いた直後は店の絵だけが画面いっぱいに出る', head);
   check(head.scrolls <= 0, 'カフェ画面は縦にスクロールしない（一画面で完結する）', head.scrolls);
@@ -119,6 +119,26 @@ function connect(url) {
   })()`);
   check([...layout.view, ...layout.name, layout.dock].every(d => d >= 0 && d <= 20) && layout.gap > 0,
     '外観と店内の切り替えは左上の角、店の名前と次の店までは右上の角、メニューは下の端にある', layout);
+
+  // ── 店の見た目を固定している間にランクが上がったら、新しい店を見せて選んでもらう ────────
+  const ask = await ev(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const cafe = async () => (await (await fetch('/api/state')).json()).progress.cafe;
+    const label = () => document.querySelector('#cafeSceneSlot [aria-label]').getAttribute('aria-label');
+    const before = await cafe();
+    const trying = { ask: (document.querySelector('.cafe-ask') || {}).innerText || '', label: label() };
+    document.querySelector('.cafe-ask [data-id="ask-keep"]').click();
+    await wait(600);
+    const after = await cafe();
+    return { level: before.level, looks: [before.looks.shop, after.looks.shop], asked: [before.shopLookAsk, after.shopLookAsk],
+             trying, label: label(), title: document.querySelector('.hero-title').textContent, rank: after.levelTitle,
+             note: (document.querySelector('.cafe-hud-look') || {}).textContent || '', left: !!document.querySelector('.cafe-ask') };
+  })()`);
+  check(ask.asked.join() === 'true,false' && ask.trying.ask.indexOf('開店しました') >= 0 && ask.trying.label.indexOf('見た目は') < 0,
+    '昔の店に固定していても、新しい店が開いたら一度見せて「この店にする／今のまま」を聞く', ask);
+  check(ask.looks.join() === '2,2' && !ask.left && ask.label.indexOf('見た目はLv.2') >= 0
+    && ask.title === ask.rank && ask.note.indexOf('街角のコーヒースタンド') >= 0,
+    '「今のまま」を選ぶと昔の店に戻り、称号とランクは実際のまま出る', ask);
 
   // ── 外観と店内 ──────────────────────────────────────────
   // 押した側が選ばれた状態になり、店の絵の説明（aria-label）もその側へ変わること
@@ -153,7 +173,7 @@ function connect(url) {
   check(walkIn.first === 'outside' && walkIn.then === 'inside',
     'カフェに入った直後は「外観」、店内へ移ったら「店内」が選ばれている', walkIn);
 
-  for (const tab of ['equipment', 'decor', 'network', 'items', 'record']) {
+  for (const tab of ['equipment', 'decor', 'look', 'network', 'items', 'record']) {
     const panel = await ev(`(() => {
       const b = document.getElementById('cafeTab${tab}');
       if (!b) { return 'ボタンが無い'; }
@@ -274,6 +294,45 @@ function connect(url) {
       '購入した設備が、再読み込みせずに買えない状態へ変わる（差分が画面へ届いている）',
       { 買った設備: buy.id, まだ買えるままか: buy.stillBuyable });
   }
+
+  // ── 模様替え（見た目だけが変わり、売上は変わらない）────────────────
+  const look = await ev(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const cafe = async () => (await (await fetch('/api/state')).json()).progress.cafe;
+    const label = () => document.querySelector('#cafeSceneSlot [aria-label]').getAttribute('aria-label');
+    const cards = () => [...document.querySelectorAll('#cafePanellook [data-look]')];
+    const pressed = () => cards().filter(c => c.getAttribute('aria-pressed') === 'true').map(c => c.dataset.tier).join();
+    const earn = c => [c.nextOrderCash, c.passiveCashPerMinute, c.salesBonusPercent].join();
+    const start = await cafe();
+    document.getElementById('cafeTablook').click(); await wait(300);
+    const text = document.getElementById('cafePanellook').innerText;
+    const shops = cards().map(c => c.dataset.tier).join();
+    cards()[0].click(); await wait(600);
+    const newest = await cafe(), newestLabel = label();
+    const slot = document.querySelector('#cafePanellook [data-look-slot]:not([data-look-slot="shop"])');
+    const track = slot.dataset.lookSlot;
+    slot.click(); await wait(300);
+    const gear = cards().map(c => c.dataset.tier).join();
+    cards()[cards().length - 1].click(); await wait(600);
+    const old = await cafe(), oldPressed = pressed();
+    document.getElementById('cafeTabequipment').click(); await wait(300);
+    const note = (document.querySelector('.equipment-look') || {}).innerText || '';
+    document.querySelector('.equipment-look button').click(); await wait(600);
+    const back = await cafe();
+    const refuse = async body => (await fetch('/api/cafe/look', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).status;
+    return { text, shops, level: start.level, newest: newest.looks.shop, newestLabel, track, gear, owned: old.upgrades.concat(old.automation).filter(u => u.equipped
+        && (u.effectType || 'auto') === track).map(u => u.tier).join(), old: old.looks[track], oldPressed, note, back: back.looks[track],
+      earn: [earn(start), earn(newest), earn(old), earn(back)].filter((e, i, all) => all.indexOf(e) === i).length,
+      refused: [await refuse({ slot: 'shop', tier: start.level + 1 }), await refuse({ slot: 'roof', tier: 1 }), await refuse({ slot: 'shop' })].join() };
+  })()`);
+  check(look.text.indexOf('見た目だけが変わります。売上は変わりません。') >= 0 && look.shops === '4,3,2,1',
+    '模様替えには開店済みの店だけが並び、見た目だけが変わると書いてある', look);
+  check(look.newest === look.level && look.newestLabel.indexOf('見た目は') < 0, '最新の店を選ぶと、いまのランクの店に戻る', look);
+  check(look.gear.split(',')[0] === look.owned && look.gear.endsWith('2,1') && look.old === 1 && look.oldPressed === '1' && look.note.indexOf('店に置いているのは') === 0
+    && String(look.back) === look.owned, '設備は前の物の見た目に替えられ、設備の画面から最新へ戻せる', look);
+  check(look.earn === 1, '見た目を替えても、売上はどれも変わらない', look);
+  check(look.refused === '400,400,400', 'まだ開いていない店や、知らない場所は選べない', look);
 
   // ── 飾り（店内で買う → 外へ切り替えて買う → 付け替える → しまう）────────
   const decor = await ev(`(async () => {

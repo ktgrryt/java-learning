@@ -3,6 +3,7 @@ package jq.web;
 import jq.content.Chapter;
 import jq.content.Curriculum;
 import jq.content.CurriculumPart;
+import jq.json.MiniJson;
 import jq.progress.ProgressStore;
 
 import java.util.LinkedHashMap;
@@ -233,6 +234,17 @@ final class CafeApi {
         m.put("delta", Map.of("progress", progress.toClientJson(
                 learningProgress(curriculum.get(), progress.clearedIds()))));
         return m;
+    }
+
+    /** 店の建物か設備の見た目を選ぶ。tier が0なら、いつも最新にする。 */
+    Object chooseLook(Map<String, Object> body) {
+        String error = progress.chooseCafeLook(
+                ApiHandler.requireString(body, "slot"), MiniJson.intOf(body, "tier", -1));
+        if (error != null) {
+            throw new BadRequest(error);
+        }
+        return Map.of("delta", Map.of("progress", progress.toClientJson(
+                learningProgress(curriculum.get(), progress.clearedIds()))));
     }
 
     Object markItemsSeen() {

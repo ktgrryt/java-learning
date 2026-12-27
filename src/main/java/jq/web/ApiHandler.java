@@ -64,6 +64,7 @@ import java.util.function.Supplier;
  *   <li>{@code POST /api/cafe/item/purchase} … スペシャルアイテムを購入</li>
  *   <li>{@code POST /api/cafe/decor/purchase} … 店の外の飾りを購入して置く</li>
  *   <li>{@code POST /api/cafe/decor/place} … 持っている飾りへ付け替える・しまう</li>
+ *   <li>{@code POST /api/cafe/look} … 店の建物・設備の見た目を選ぶ（効果は変わらない）</li>
  *   <li>{@code POST /api/cafe/items/seen} … 解放済みアイテムの通知を既読にする</li>
  *   <li>{@code POST /api/cafe/expand} … カフェの店舗網を拡大</li>
  *   <li>{@code POST /api/cafe/investment/purchase} … 終盤の任意改装へ投資</li>
@@ -225,6 +226,7 @@ public final class ApiHandler implements HttpHandler {
                 case "/api/cafe/item/purchase" -> sendJson(exchange, 200, cafeApi.purchaseItem(body));
                 case "/api/cafe/decor/purchase" -> sendJson(exchange, 200, cafeApi.purchaseDecor(body));
                 case "/api/cafe/decor/place" -> sendJson(exchange, 200, cafeApi.placeDecor(body));
+                case "/api/cafe/look" -> sendJson(exchange, 200, cafeApi.chooseLook(body));
                 case "/api/cafe/items/seen" -> sendJson(exchange, 200, cafeApi.markItemsSeen());
                 case "/api/cafe/expand" -> sendJson(exchange, 200, cafeApi.expand());
                 case "/api/cafe/investment/purchase" ->
