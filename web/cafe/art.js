@@ -8,7 +8,7 @@
  * fronts: ランク → 店内の家具 [front-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]。設備・人と奥行き順に重ねる
  * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */
 window.CAFE_ART = {
-  v: '5b957426df',
+  v: '5135269b56',
   props: {
     day: {
       pots: [0, 2551, 841, 692, 286, 81, 746],
