@@ -5,7 +5,7 @@
  * enter: ランク → 外観の世界を店内の世界へ移す [倍率, x, y]（render.py の nearer）
  * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */
 window.CAFE_ART = {
-  v: '0e07a0edb3',
+  v: 'c48a49d4af',
   props: {
     day: {
       pots: [0, 2557, 841, 692, 286, 81, 746],
