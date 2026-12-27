@@ -3835,6 +3835,7 @@
         '</div>';
       root = document.getElementById('cafeStage');
       root.addEventListener('click', onCafeClick);
+      bindCafeZoom(root);
       document.getElementById('content').scrollTop = 0;
     }
     cafeTrying = !!cafeState().shopLookAsk && (entering || cafeTrying);
@@ -3856,6 +3857,7 @@
         document.getElementById('cafePanelBody').scrollTop = 0;
       }
     } else if (button.dataset.view) {
+      CafeScene.widen();
       showCafeSide(button.dataset.view === 'inside');
     } else if (button.id === 'cafeExpandBtn') {
       expandCafeNetwork();
@@ -3878,7 +3880,7 @@
     }
   }
 
-  /** その画面を開くボタン。設備と飾りは「設備・飾り」の1つにまとまっていて、画面の上で切り替える。 */
+  /** その画面を開くボタン。設備と飾りは「店づくり」の1つにまとまっていて、画面の上で切り替える。 */
   function cafeDockOf(panel) { return panel === 'decor' ? 'equipment' : panel; }
 
   /** 設備と飾りを切り替える見出し。それ以外の画面では出さない。 */
@@ -3917,6 +3919,67 @@
     } else {
       var back = document.getElementById('cafeTab' + cafeDockOf(from));
       if (back) { back.focus({ preventScroll: true }); }
+    }
+  }
+
+  /**
+   * 店の絵を、スクロールかピンチで寄せたり離したりする。「店の外 → 店内 → 店内のアップ」が一続きで、
+   * 上へ回すと近づき、下へ回すと離れる（地図と同じ向き）。寄っている間は、つかんで動かせる。
+   */
+  function bindCafeZoom(root) {
+    var slot = document.getElementById('cafeSceneSlot');
+    var fingers = {};    // 絵に触れている指（マウスなら1本）の位置
+    root.addEventListener('wheel', function (event) {
+      if (event.target.closest('.cafe-panel')) { return; }    // 開いている画面は、いつもどおりスクロールする
+      event.preventDefault();
+      var delta = event.deltaY * (event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? 120 : 1);
+      // トラックパッドのピンチは ctrl 付きの小さな値で届く
+      zoomCafe(Math.max(-0.3, Math.min(0.3, -delta * (event.ctrlKey ? 0.01 : 0.0018))), event.clientX, event.clientY);
+    }, { passive: false });
+    slot.addEventListener('pointerdown', function (event) {
+      if (event.pointerType === 'mouse' && event.button !== 0) { return; }
+      fingers[event.pointerId] = { x: event.clientX, y: event.clientY };
+      slot.setPointerCapture(event.pointerId);
+    });
+    slot.addEventListener('pointermove', function (event) {
+      var was = fingers[event.pointerId];
+      if (!was) { return; }
+      var ids = Object.keys(fingers);
+      var now = { x: event.clientX, y: event.clientY };
+      if (ids.length === 1) {
+        CafeScene.pan(now.x - was.x, now.y - was.y);
+      } else {
+        var other = fingers[ids.filter(function (id) { return id !== String(event.pointerId); })[0]];
+        var before = Math.hypot(was.x - other.x, was.y - other.y);
+        var after = Math.hypot(now.x - other.x, now.y - other.y);
+        if (before > 0 && after > 0) { zoomCafe(Math.log(after / before), (now.x + other.x) / 2, (now.y + other.y) / 2); }
+      }
+      fingers[event.pointerId] = now;
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (type) {
+      slot.addEventListener(type, function (event) { delete fingers[event.pointerId]; });
+    });
+  }
+
+  var CAFE_ZOOM_QUIET_MS = 160;   // これだけ手が止まったら、次の操作とみなす
+  var CAFE_ZOOM_CROSS = 0.12;     // 外と店内を行き来するのに要る、寄せる（離す）量
+  var cafeZoom = { at: 0, pull: 0, hold: false };
+
+  /** amount だけ寄せる（負なら離す）。外と店内の境目と、店内の全体が見えたところでは、手が止まるまで先へ進まない。 */
+  function zoomCafe(amount, x, y) {
+    var now = Date.now();
+    if (now - cafeZoom.at > CAFE_ZOOM_QUIET_MS) { cafeZoom.hold = false; cafeZoom.pull = 0; }
+    cafeZoom.at = now;
+    if (!amount || cafeZoom.hold) { return; }
+    var closer = amount > 0;
+    if (closer !== cafeInside && (!cafeInside || CafeScene.magnification() <= 1)) {
+      cafeZoom.pull += amount;
+      if (Math.abs(cafeZoom.pull) < CAFE_ZOOM_CROSS) { return; }
+      cafeZoom.hold = true;
+      showCafeSide(closer);
+    } else if (cafeInside && !cafeWalkingIn) {
+      var was = CafeScene.magnification();
+      if (CafeScene.magnify(Math.exp(amount), x, y) <= 1 && was > 1) { cafeZoom.hold = true; }
     }
   }
 
@@ -4084,7 +4147,7 @@
     return side('outside', '外観') + side('inside', cafeInsideName());
   }
 
-  /** 舞台の下に並ぶ、設備・飾り・店舗・アイテム・成長記録の入口。いま買える物の数を印に出す。 */
+  /** 舞台の下に並ぶ、店づくり・店舗・アイテム・模様替え・成長記録の入口。いま買える物の数を印に出す。 */
   function renderCafeDock() {
     var cafe = cafeState();
     function button(id, picture, label, count, notify) {
@@ -4094,7 +4157,7 @@
         + '<span class="cafe-dock-pic" aria-hidden="true">' + picture + '</span><strong>' + label + '</strong>'
         + (count ? '<em class="cafe-dock-count" aria-label="買えるもの' + count + '件">' + count + '</em>' : '') + '</button>';
     }
-    return button('equipment', CafeScene.icon('grindstand'), '設備・飾り', cafeBuyableGear() + cafeBuyableDecor()) +
+    return button('equipment', CafeScene.icon('grindstand'), '店づくり', cafeBuyableGear() + cafeBuyableDecor()) +
       (cafeNetworkUnlocked()
         ? button('network', '<img src="' + CafeScene.thumb(cafeLook('shop')) + '" width="480" height="440" alt="">', '店舗',
           cafe.expansionCost != null && cafe.cash >= cafe.expansionCost ? 1 : 0)

@@ -105,7 +105,7 @@ function connect(url) {
   check(head.hash === '#cafe', 'カフェ画面を開ける', head.hash);
   check(head.title.length > 0, '店構えの称号が出る', head.title);
   check(head.coin.length > 0, 'ヘッダにコインが出る', head.coin);
-  check(head.tabs === 5, '設備・飾り、店舗、アイテム、模様替え、成長記録のボタンがある', head.tabs);
+  check(head.tabs === 5, '店づくり、店舗、アイテム、模様替え、成長記録のボタンがある', head.tabs);
   check(head.lastTabs === '模様替え,成長記録', '模様替えは右から2番目にある', head.lastTabs);
   check(head.panel === false && head.stage >= 99,
     '開いた直後は店の絵だけが画面いっぱいに出る', head);
@@ -189,6 +189,43 @@ function connect(url) {
       `「${tab}」の画面が中身つきで開く`, panel);
   }
 
+  // ── スクロールで「店の外 ⇔ 店内 ⇔ 店内のアップ」を行き来する ──────────────
+  const zoom = await ev(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const slot = document.getElementById('cafeSceneSlot');
+    const side = () => document.querySelector('.cafe-view [aria-pressed="true"]').dataset.view;
+    const k = () => Math.round(CafeScene.magnification() * 100) / 100;
+    const box = slot.getBoundingClientRect();
+    const roll = async (node, delta, times) => {
+      for (let i = 0; i < times; i++) {
+        node.dispatchEvent(new WheelEvent('wheel', { deltaY: delta, bubbles: true, cancelable: true, clientX: box.left + box.width * 0.3, clientY: box.top + box.height * 0.5 }));
+        await wait(20);
+      }
+      await wait(250);
+    };
+    const drag = (type, x) => slot.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', bubbles: true, clientX: x, clientY: 300 }));
+    slot.setPointerCapture = () => {};      // 作り物の指はつかめないので、つかむ所だけ飛ばす
+    document.querySelector('.cafe-view [data-view="inside"]').click(); await wait(3500);
+    const out = { start: side() + k() };
+    await roll(slot, -100, 3); out.near = side() + ' ' + (k() > 1.4 && k() < 2.2);
+    await roll(slot, -100, 12); out.max = k();
+    drag('pointerdown', 300); drag('pointermove', 340); drag('pointerup', 340); out.grab = !!slot.querySelector('.cafe-scene.closer');
+    await roll(slot, 100, 15); out.whole = side() + k();
+    await roll(slot, 100, 3); out.outside = side() + k();
+    await wait(3000);
+    await roll(slot, -100, 12); out.back = side() + k();
+    await wait(3500); out.arrived = side() + k();
+    if (document.getElementById('cafePanel').hidden) { document.getElementById('cafeTabrecord').click(); await wait(300); }
+    await roll(document.getElementById('cafePanelBody'), -100, 3); out.panel = side() + k();
+    delete slot.setPointerCapture;
+    return out;
+  })()`);
+  check(zoom.start === 'inside1' && zoom.near === 'inside true' && zoom.max === 2.2 && zoom.grab,
+    '店内でスクロールすると、上限まで寄れる', zoom);
+  check(zoom.whole === 'inside1' && zoom.outside === 'outside1' && zoom.back === 'inside1' && zoom.arrived === 'inside1',
+    '離していくと全体で一度止まり、もう一度で外へ出る。寄せると店内へ戻る', zoom);
+  check(zoom.panel === 'inside1', '開いている画面の上でのスクロールでは、店の絵は動かない', zoom);
+
   // ── 設備と飾りは1つのボタンにまとまり、画面の上で切り替える ──────────────
   const merged = await ev(`(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -209,7 +246,7 @@ function connect(url) {
     return out;
   })()`);
   check(merged.first && merged.decor && merged.open === 'true' && merged.focus === 'cafeTabdecor' && merged.pressed.indexOf('飾り') === 0
-    && merged.closed && merged.tabsElsewhere === 0, '「設備・飾り」の画面の上で設備と飾りを切り替えられ、同じボタンで閉じる', merged);
+    && merged.closed && merged.tabsElsewhere === 0, '「店づくり」の画面の上で設備と飾りを切り替えられ、同じボタンで閉じる', merged);
   check(merged.total > 0 && merged.total === merged.parts[0] + merged.parts[1], 'メニューの数字は、買える設備と飾りの合計になる', merged);
 
   // ── 成長記録は、通ってきた店と次の店だけ ────────────────────
@@ -380,9 +417,14 @@ function connect(url) {
     const secrets = () => [...document.querySelectorAll('#cafePaneldecor .cafe-decor-card.secret')];
     const secretBefore = secrets().map(c => c.dataset.id).join();
     const secretText = secrets().map(c => c.innerText.trim()).filter((t, i, all) => all.indexOf(t) === i).join();
+    // 自動売上（2.5秒ごと）の描き直しで目印は消えるので、付いた瞬間を控えておく
+    let mark = '';
+    const watch = new MutationObserver(() => { if (card('cuckoo').classList.contains('just-revealed')) { mark = 'just-revealed '; } });
+    watch.observe(document.getElementById('cafePanelBody'), { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
     card('painting').click(); await wait(500);
+    watch.disconnect();
     const secretAfter = secrets().map(c => c.dataset.id).join();
-    const opened = card('cuckoo').className + ' ' + card('cuckoo').innerText.replace(/\\s+/g, ' ');
+    const opened = mark + card('cuckoo').innerText.replace(/\\s+/g, ' ');
     const insideLabel = label();
     const toOutside = document.querySelector('.cafe-decor-sides [data-view="outside"]');
     toOutside.focus();
