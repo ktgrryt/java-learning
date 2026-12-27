@@ -58,15 +58,15 @@ final class CafeEconomy {
         this.saver = saver;
     }
 
-    private static final int CAFE_ECONOMY_VERSION = 40;
+    private static final int CAFE_ECONOMY_VERSION = 41;
     private static final int CUP_PRICE = 500;
     private static final int MAX_CAFE_STORES = 2_048;
 
-    /** 複利ブランド倍率の初回クリア1問あたり伸び率（0.28%/問の複利 + 0.8%/問の線形基礎）。 */
-    private static final double FIRST_CLEAR_BRAND_COMPOUND_RATE = 1.0028;
+    /** 複利ブランド倍率の初回クリア1問あたり伸び率（0.25%/問の複利 + 0.8%/問の線形基礎）。 */
+    private static final double FIRST_CLEAR_BRAND_COMPOUND_RATE = 1.0025;
     private static final long FIRST_CLEAR_BRAND_LINEAR_BP = 80L;
     /** 復習1問あたりのブランド伸び率（復習ノート×4でも初回クリアを下回る）。 */
-    private static final double REVIEW_BRAND_COMPOUND_RATE = 1.00065;
+    private static final double REVIEW_BRAND_COMPOUND_RATE = 1.00055;
     private static final long REVIEW_BRAND_LINEAR_BP = 18L;
 
     /** 復習で戻せる自動売上の枠の上限（問題数ぶん）。 */
@@ -465,7 +465,7 @@ final class CafeEconomy {
         cafe.put("passiveRateBasisPoints", activeAutomation == null
                 ? 0 : activeAutomation.rateBasisPointsPerMinute());
 
-        // 全報酬へ掛かるのは販売戦略系統のみ（check invariant維持）
+        // 設備のうち、全報酬へ掛かるのは販売戦略系統のみ（check invariant維持）
         cafe.put("bonusPercent", cafeSalesBonusPercent());
         cafe.put("salesBonusPercent", cafeSalesBonusPercent());
         cafe.put("reviewBonusPercent", cafeReviewBonusPercent());
@@ -599,12 +599,15 @@ final class CafeEconomy {
             value.put("description", each.description());
             value.put("cost", each.cost());
             value.put("slot", each.slot());
-            value.put("slotName", CafeCatalog.DECOR_SLOTS.get(each.slot()));
+            value.put("slotName", CafeCatalog.DECOR_SLOTS.get(each.slot()).name());
+            value.put("inside", CafeCatalog.DECOR_SLOTS.get(each.slot()).inside());
             value.put("owned", cafeDecor.contains(each.id()));
             value.put("placed", each.id().equals(cafePlacedDecor.get(each.slot())));
             decor.add(value);
         }
         cafe.put("decor", decor);
+        cafe.put("comfortPercent", cafeComfortPercent());
+        cafe.put("comfortPercentPerDecor", CafeCatalog.COMFORT_PERCENT_PER_DECOR);
 
         List<Object> items = new ArrayList<>();
         List<Object> lockedItems = new ArrayList<>();
@@ -916,7 +919,7 @@ final class CafeEconomy {
         return new ItemPurchaseResult(true, null, item);
     }
 
-    /** 店の外の飾りを買って、その場所へ置く。前に置いてあった物は手元に残り、いつでも戻せる。 */
+    /** 飾りを買って、その場所へ置く。前に置いてあった物は手元に残り、いつでも戻せる。 */
     DecorResult purchaseCafeDecor(String id) {
         CafeDecor decor = CafeCatalog.decorOf(id);
         if (decor == null) {
@@ -931,6 +934,7 @@ final class CafeEconomy {
         cafeCash -= decor.cost();
         cafeDecor.add(id);
         cafePlacedDecor.put(decor.slot(), id);
+        resetCafePassiveClock();
         saver.soon();
         return new DecorResult(true, null, decor);
     }
@@ -1493,7 +1497,13 @@ final class CafeEconomy {
         long baseCash = saturatedMultiply(cups, CUP_PRICE);
         long cashWithEquipment = applyPercent(baseCash, 100L + cafeSalesBonusPercent());
         long cashWithSynergy = applyBasisPoints(cashWithEquipment, synergyMultiplierBasisPoints());
-        return applyBasisPoints(cashWithSynergy, cafeBrandMultiplierBasisPoints(learning));
+        long cashWithBrand = applyBasisPoints(cashWithSynergy, cafeBrandMultiplierBasisPoints(learning));
+        return applyPercent(cashWithBrand, 100L + cafeComfortPercent());
+    }
+
+    /** 飾りが上げた店の居心地（%）。どれを置いているかには関係なく、持っている数で決まる。 */
+    private int cafeComfortPercent() {
+        return cafeDecor.size() * CafeCatalog.COMFORT_PERCENT_PER_DECOR;
     }
 
     /**

@@ -337,7 +337,8 @@ def ring(M, r, t, m, n=48):
 def text(M, s, size, m, depth=.03, spacing=1.0):
     """壁に沿って立てた文字（M の xz 面、手前が -y）。"""
     c = bpy.data.curves.new('tx', 'FONT')
-    c.body, c.size, c.extrude, c.bevel_depth = s, size, depth, .008
+    c.body, c.size, c.extrude = s, size, depth
+    c.bevel_depth = min(.008, size * .014)      # 小さな文字を同じ太さで縁取ると、線どうしがくっついて読めなくなる
     c.space_character = spacing
     c.align_x, c.align_y = 'CENTER', 'CENTER'
     c.font = bpy.data.fonts.load(FONT, check_existing=True)
@@ -848,15 +849,25 @@ def fence(p, q, z=.07, col='#a97b52', h=.66):
 
 
 def aboard(M, title='Coffee'):
+    """A型の立て看板。2枚の板が上でつながり、足もとで前後に開く。"""
+    w, a, foot = wood('#9a683f', 'z'), 14, .27
+    gd = mat('#c9a25a', .4, .8)
     for s in (-1, 1):
-        N = M @ T((0, s * .19, 0)) @ R(-s * 13, 'X')
-        boxes([((q * .33, 0, .52), (.07, .05, 1.04)) for q in (-1, 1)], wood('#9a683f', 'z'), N)
-        boxes([((0, 0, 1.0), (.72, .05, .08)), ((0, 0, .22), (.72, .05, .08))], wood('#9a683f', 'x'), N)
-        box(N, (0, 0, .61), (.6, .03, .74), mat('#2d3a36', .85, var=.12, scale=12), .003)
-    N = M @ T((0, -.19, 0)) @ R(13, 'X')
-    text(N @ T((0, -.025, .78)), title, .2, mat('#fff6e2', .8, var=0, ao=0), .002)
-    cup(N @ T((0, -.05, .42)) @ R(0), .2, saucer=False, seg=18)
-    boxes([((0, -.022, .34 - i * .06), (.34 - i * .1, .006, .018)) for i in range(2)], mat('#f2c879', .8), N, 0)
+        N = M @ T((0, s * foot, 0)) @ R(s * a, 'X')
+        boxes([((q * .35, 0, .54), (.075, .05, 1.08)) for q in (-1, 1)], w, N)
+        boxes([((0, 0, 1.04), (.77, .05, .08)), ((0, 0, .2), (.77, .05, .08))], wood('#9a683f', 'x'), N)
+        box(N, (0, 0, .62), (.64, .03, .78), mat('#2d3a36', .85, var=.12, scale=12), .003)
+    for q in (-1, 1):       # 上の蝶番と、開きすぎを止める鎖
+        box(M, (q * .22, 0, 1.05), (.1, .1, .03), gd, .008)
+        tube([(q * .35, -.17, .4), (q * .35, 0, .36), (q * .35, .17, .4)], .009, gd, M)
+    N = M @ T((0, -foot, 0)) @ R(-a, 'X')
+    chalk = mat('#fff6e2', .8, var=0, ao=0)
+    text(N @ T((0, -.02, .86)), title, .22, chalk, .002)
+    prism([(-.13, .12), (.13, .12), (.1, -.03), (.06, -.08), (-.06, -.08), (-.1, -.03)], 0, .006, chalk, N @ T((-.02, -.016, .5)) @ R(90, 'X'), 0)
+    tube([(.1, -.02, .59), (.18, -.02, .59), (.19, -.02, .52), (.08, -.02, .47)], .012, chalk, N)
+    for i in (-1, 0, 1):    # 湯気
+        tube([(-.02 + i * .07, -.02, .64), (.0 + i * .07, -.02, .67), (-.03 + i * .07, -.02, .7)], .007, chalk, N)
+    boxes([((0, -.018, .35 - i * .06), (.42 - i * .12, .006, .02)) for i in range(2)], mat('#f2c879', .8), N, 0)
 
 
 def bench(M, col='#9a683f'):

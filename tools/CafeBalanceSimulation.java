@@ -46,7 +46,9 @@ public final class CafeBalanceSimulation {
         CHEAPEST,
         PRICIEST,
         RUSH_CUPS,
-        RUSH_SALES
+        RUSH_SALES,
+        /** 飾りを1つも買わない。飾りに得があり、それでいて必須ではないことを確かめる */
+        NO_DECOR
     }
 
     private record Outcome(
@@ -56,7 +58,9 @@ public final class CafeBalanceSimulation {
             int clearedTasks,
             int investments,
             boolean reviewMode,
-            List<Integer> earlyFacilities) {
+            List<Integer> earlyFacilities,
+            /** ★の数 → そのとき持っていた飾りの数 */
+            long[] decorByStar) {
 
         long lifetime() {
             return number(cafe.get("lifetimeCash"));
@@ -84,6 +88,7 @@ public final class CafeBalanceSimulation {
         verifyContentReachable(curriculum, plain);
         verifyLearningStaysAhead(plain);
         verifyEarlyPacing(curriculum, plain);
+        verifyDecorPacing(plain);
         require(plain.spendPercent() >= 20.0 && plain.spendPercent() <= 60.0,
                 "復習なしの投資率が目標20〜60%を外れています: " + plain.spendPercent() + "%");
         require(number(plain.cafe().get("reviewBrandBasisPoints")) == 0,
@@ -104,6 +109,7 @@ public final class CafeBalanceSimulation {
                 curriculum, "reviewer", true, 7, false, STANDARD_LUCKY_UNLOCK_SEED);
         verifyContentReachable(curriculum, reviewer);
         verifyLearningStaysAhead(reviewer);
+        verifyDecorPacing(reviewer);
         require(reviewer.spendPercent() <= 60.0,
                 "復習ありの投資率が上限60%を超えています: " + reviewer.spendPercent() + "%");
         require(reviewer.spendPercent() >= 8.0,
@@ -168,10 +174,11 @@ public final class CafeBalanceSimulation {
             ProgressStore progress = new ProgressStore(progressFile);
             boolean firstTask = true;
             List<Integer> earlyFacilities = new ArrayList<>();
+            long[] decorByStar = new long[curriculum.totalTaskCount() + 1];
 
             if (printRows) {
                 System.out.println("star\tchapters\tcash\tlifetime\tnextTask\tstores"
-                        + "\tupgrades\tauto\titems\tinv\tsyn");
+                        + "\tupgrades\tauto\titems\tdecor\tinv\tsyn");
             }
             for (Chapter chapter : curriculum.chapters()) {
                 for (Lesson lesson : chapter.lessons()) {
@@ -197,6 +204,8 @@ public final class CafeBalanceSimulation {
                                     chapter.id(), learning, curriculum.taskCount(chapter));
                         }
                         buyAllAffordable(progress, learning(curriculum, progress), strategy);
+                        decorByStar[progress.clearedIds().size()] =
+                                ownedDecor(cafe(progress, learning(curriculum, progress)));
                         if (earlyFacilities.size() < EARLY_TRACE_STARS) {
                             earlyFacilities.add(facilityCount(
                                     cafe(progress, learning(curriculum, progress))));
@@ -228,6 +237,8 @@ public final class CafeBalanceSimulation {
                                     chapter.id(), learning, curriculum.taskCount(chapter));
                         }
                         buyAllAffordable(progress, learning(curriculum, progress), strategy);
+                        decorByStar[progress.clearedIds().size()] =
+                                ownedDecor(cafe(progress, learning(curriculum, progress)));
                         if (earlyFacilities.size() < EARLY_TRACE_STARS) {
                             earlyFacilities.add(facilityCount(
                                     cafe(progress, learning(curriculum, progress))));
@@ -251,7 +262,7 @@ public final class CafeBalanceSimulation {
             progress.flushNow();
             return new Outcome(label, cafe, spendPercent,
                     progress.clearedIds().size(), expectedInvestments, review && streakDays >= 3,
-                    List.copyOf(earlyFacilities));
+                    List.copyOf(earlyFacilities), decorByStar);
         } finally {
             Files.deleteIfExists(progressFile);
             Files.deleteIfExists(tempDir);
@@ -282,7 +293,7 @@ public final class CafeBalanceSimulation {
         }
         Files.writeString(progressFile,
                 "{\"clearDates\":[" + dates + "],\"cafe\":{" +
-                        "\"economyVersion\":40,\"luckyCoinUnlockSeed\":"
+                        "\"economyVersion\":41,\"luckyCoinUnlockSeed\":"
                         + luckyUnlockSeed + "}}",
                 StandardCharsets.UTF_8);
     }
@@ -326,6 +337,13 @@ public final class CafeBalanceSimulation {
             List<Candidate> candidates = new ArrayList<>();
             collectPurchases(candidates, list(cafe.get("upgrades")), "upgrade", cash);
             collectPurchases(candidates, list(cafe.get("automation")), "automation", cash);
+            for (Map<String, Object> decor : list(cafe.get("decor"))) {
+                if (strategy != Strategy.NO_DECOR
+                        && !bool(decor.get("owned")) && number(decor.get("cost")) <= cash) {
+                    candidates.add(new Candidate("decor", String.valueOf(decor.get("id")),
+                            number(decor.get("cost"))));
+                }
+            }
             for (Map<String, Object> item : list(cafe.get("items"))) {
                 if (!bool(item.get("owned")) && number(item.get("cost")) <= cash) {
                     candidates.add(new Candidate("item", String.valueOf(item.get("id")),
@@ -347,6 +365,7 @@ public final class CafeBalanceSimulation {
                 case "upgrade" -> progress.purchaseCafeUpgrade(next.id());
                 case "automation" -> progress.purchaseCafeAutomation(next.id());
                 case "item" -> progress.purchaseCafeItem(next.id());
+                case "decor" -> progress.purchaseCafeDecor(next.id());
                 case "expansion" -> progress.expandCafeNetwork();
                 case "investment" -> progress.purchaseCafeInvestment();
                 default -> throw new IllegalStateException(next.kind());
@@ -398,13 +417,17 @@ public final class CafeBalanceSimulation {
     private static void printRow(
             ProgressStore progress, ProgressStore.CafeLearningProgress learning) {
         Map<String, Object> cafe = cafe(progress, learning);
-        System.out.printf("%d\t%d\t%,d\t%,d\t%,d\t%d\t%d\t%d\t%d\t%d\tx%.2f%n",
+        System.out.printf("%d\t%d\t%,d\t%,d\t%,d\t%d\t%d\t%d\t%d\t%d\t%d\tx%.2f%n",
                 progress.clearedIds().size(), learning.clearedChapters(),
                 number(cafe.get("cash")), number(cafe.get("lifetimeCash")),
                 number(cafe.get("nextOrderCash")), number(cafe.get("storeCount")),
                 list(cafe.get("ownedUpgrades")).size(), list(cafe.get("ownedAutomation")).size(),
-                list(cafe.get("ownedItems")).size(), number(cafe.get("investmentLevel")),
+                list(cafe.get("ownedItems")).size(), ownedDecor(cafe), number(cafe.get("investmentLevel")),
                 number(cafe.get("synergyMultiplierBasisPoints")) / 10_000.0);
+    }
+
+    private static long ownedDecor(Map<String, Object> cafe) {
+        return list(cafe.get("decor")).stream().filter(d -> bool(d.get("owned"))).count();
     }
 
     private static boolean isMilestone(int stars, int totalStars) {
@@ -429,6 +452,23 @@ public final class CafeBalanceSimulation {
         require(list(cafe.get("ownedItems")).size() == outcome.expectedItems(),
                 at + "到達可能なスペシャルアイテム" + outcome.expectedItems() + "個を全購入できません ("
                         + list(cafe.get("ownedItems")).size() + "/" + outcome.expectedItems() + ")");
+    }
+
+    /** 飾りは序盤・中盤・終盤のどこでも買える物が残っていて、最後には全部そろう。 */
+    private static void verifyDecorPacing(Outcome outcome) {
+        String at = "[" + outcome.label() + "] ";
+        Map<String, Object> cafe = outcome.cafe();
+        int total = list(cafe.get("decor")).size();
+        require(ownedDecor(cafe) == total, at + "飾りを全部は買えません (" + ownedDecor(cafe) + "/" + total + ")");
+        require(number(cafe.get("comfortPercent")) == total * number(cafe.get("comfortPercentPerDecor")),
+                at + "居心地が、持っている飾りの数と合いません");
+        long[] seen = outcome.decorByStar();
+        int stars = seen.length - 1;
+        require(seen[stars / 10] >= 1, at + "序盤（1割まで）に飾りが1つも買えません");
+        for (int part = 1; part < 6; part++) {
+            require(seen[stars * (part + 1) / 6] > seen[stars * part / 6],
+                    at + "飾りの楽しみが途切れます（★" + stars * part / 6 + "〜" + stars * (part + 1) / 6 + "で1つも増えない）");
+        }
     }
 
     private static void verifyEarlyPacing(Curriculum curriculum, Outcome outcome) {
@@ -510,6 +550,15 @@ public final class CafeBalanceSimulation {
             require(ratio >= 0.25,
                     "買い方 " + strategy + " が安い順の2.5割を下回ります（" + ratio + "倍）");
         }
+
+        // 飾りは「あるとうれしい」もの。買えば得で、買わなくても最後まで遊べる
+        Outcome bare = simulate(curriculum, "plain/NO_DECOR", false, 0, false, Strategy.NO_DECOR);
+        double gain = baseline.lifetime() * 1.0 / bare.lifetime();
+        System.out.printf("  飾りを買わない      lifetime=%,d spend=%.2f%% → 飾りをそろえると %.2f倍%n",
+                bare.lifetime(), bare.spendPercent(), gain);
+        verifyContentReachable(curriculum, bare);
+        require(gain >= 1.15, "飾りを買っても得になりません（" + gain + "倍）");
+        require(gain <= 1.5, "飾りが必須になっています（" + gain + "倍）");
     }
 
     private static void require(boolean condition, String message) {

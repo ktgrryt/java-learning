@@ -104,7 +104,7 @@ function connect(url) {
   check(head.hash === '#cafe', 'カフェ画面を開ける', head.hash);
   check(head.title.length > 0, '店構えの称号が出る', head.title);
   check(head.coin.length > 0, 'ヘッダにコインが出る', head.coin);
-  check(head.tabs === 5, '設備・飾り・店舗・アイテム・あゆみのボタンがある', head.tabs);
+  check(head.tabs === 5, '設備・飾り・店舗・アイテム・成長記録のボタンがある', head.tabs);
   check(head.panel === false && head.stage >= 99,
     '開いた直後は店の絵だけが画面いっぱいに出る', head);
   check(head.scrolls <= 0, 'カフェ画面は縦にスクロールしない（一画面で完結する）', head.scrolls);
@@ -142,7 +142,7 @@ function connect(url) {
       `「${tab}」の画面が中身つきで開く`, panel);
   }
 
-  // ── あゆみは、通ってきた店と次の店だけ ────────────────────
+  // ── 成長記録は、通ってきた店と次の店だけ ────────────────────
   // 先のランクまで必要★を並べると、残りの遠さばかりが見える（利用者の指摘で外した）。
   const journey = await ev(`(async () => {
     const level = (await (await fetch('/api/state')).json()).progress.cafe.level;
@@ -150,7 +150,7 @@ function connect(url) {
     return { level: level, cards: cards, needs: cards.filter(t => t.indexOf('★') >= 0).length };
   })()`);
   check(journey.cards.length === journey.level + 1 && journey.needs === 1,
-    'カフェのあゆみは「次の店・いまの店・これまでの店」だけで、必要★は次の1つだけ', journey);
+    'お店の成長記録は「次の店・いまの店・これまでの店」だけで、必要★は次の1つだけ', journey);
 
   const closed = await ev(`(async () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -208,7 +208,7 @@ function connect(url) {
       { 買った設備: buy.id, まだ買えるままか: buy.stillBuyable });
   }
 
-  // ── 店の外の飾り（買う → 外に出る → 付け替える → しまう）────────
+  // ── 飾り（店内で買う → 外へ切り替えて買う → 付け替える → しまう）────────
   const decor = await ev(`(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const cafe = async () => (await (await fetch('/api/state')).json()).progress.cafe;
@@ -218,7 +218,16 @@ function connect(url) {
     document.querySelector('.cafe-view [data-view="inside"]').click();
     document.getElementById('cafeTabdecor').click();
     await wait(300);
-    const outside = document.querySelector('.cafe-view [data-view="outside"]').getAttribute('aria-pressed');
+    const start = await cafe();
+    const offered = [...document.querySelectorAll('#cafePaneldecor .cafe-decor-card')].map(c => c.dataset.id);
+    const allInside = offered.length === 9 && offered.every(id => start.decor.find(d => d.id === id).inside);
+    card('painting').click(); await wait(500);
+    const insideLabel = label();
+    document.querySelector('.cafe-decor-sides [data-view="outside"]').click();
+    await wait(300);
+    const outside = document.querySelector('.cafe-view [data-view="outside"]').getAttribute('aria-pressed')
+      + (document.activeElement.closest('.cafe-decor-sides') ? '' : ' フォーカスが外れた');
+    const outLabel = label();
     const before = await cafe();
     card('cupsign').click();
     let shown = false;
@@ -234,20 +243,25 @@ function connect(url) {
     const pressed = card('cupsign').getAttribute('aria-pressed') + card('boardsign').getAttribute('aria-pressed');
     card('cupsign').click(); await wait(500);
     const none = await cafe();
-    return { outside, shown, cost: before.decor.find(d => d.id === 'cupsign').cost, paid: before.cash - bought.cash,
+    const shownPercent = document.querySelector('#cafePaneldecor .cafe-section-status b').textContent;
+    return { allInside, insideLabel, outLabel, shownPercent, comfort: none.comfortPercent, outside, shown, cost: before.decor.find(d => d.id === 'cupsign').cost, paid: before.cash - bought.cash,
       passive: before.passiveCashPerMinute, first: placed(bought), boughtLabel, second, back: placed(back), pressed,
       swapPaid: mid.cash - back.cash, none: placed(none), noneLabel: label(),
-      kept: none.decor.filter(d => d.owned).map(d => d.id).join(), sales: [before.nextOrderCash, none.nextOrderCash] };
+      kept: none.decor.filter(d => d.owned).map(d => d.id).join(), sales: [start.nextOrderCash, none.nextOrderCash] };
   })()`);
-  check(decor.outside === 'true', '「飾り」を開くと、店の外を見ながら選べる', decor.outside);
+  check(decor.allInside && decor.insideLabel.indexOf('夕暮れの港の絵') >= 0,
+    '店内を見ながら「飾り」を開くと店内の飾りが並び、買うと店内に置かれる', decor);
+  check(decor.outside === 'true' && decor.outLabel.indexOf('夕暮れの港の絵') < 0,
+    '飾りの画面の中で店の外へ切り替えられ、店内の飾りは外に出ない', decor);
   check(decor.first === 'cupsign' && decor.paid <= decor.cost && decor.paid >= decor.cost - decor.passive - 1
     && decor.boughtLabel.indexOf('カップの看板') >= 0 && decor.shown,
     '飾りを買うと価格ぶん減り、店の外に置かれて、そこへ寄る', decor);
   check(decor.second === 'boardsign' && decor.back === 'cupsign' && decor.swapPaid <= 0 && decor.pressed === 'truefalse',
     '1か所に1つだけ置かれ、持っている飾りへは無料で付け替えられる', decor);
-  check(decor.none === '' && decor.kept === 'boardsign,cupsign' && decor.noneLabel.indexOf('看板') < 0,
+  check(decor.none === '' && decor.kept === 'painting,boardsign,cupsign' && decor.noneLabel.indexOf('看板') < 0,
     'もう一度押すとしまえて、手元には残る', decor);
-  check(decor.sales[0] === decor.sales[1], '飾りは売上を変えない', decor.sales);
+  check(decor.comfort === 6 && decor.shownPercent === '+6%' && Math.abs(decor.sales[1] / decor.sales[0] - 1.06) < 0.002,
+    '飾りを3つ買うと居心地が+6%になり、入るコインも6%増える。しまっても減らない', decor);
 
   // ── 自動売上（tickが回って加算されるか）────────────────────
   const passive = await ev(`(async () => {
@@ -419,7 +433,7 @@ function connect(url) {
     console.log(`\n${RED}カフェ画面の検査に失敗しました（${failures}件）${RESET}`);
     process.exit(1);
   }
-  console.log(`\n${GREEN}CAFE UI OK: 描画・一画面の構成・外観と店内・あゆみ・購入・自動売上・復習手当スロット・期限ぶんの復習報酬（通知と履歴）・学習画面への復帰を確認しました${RESET}`);
+  console.log(`\n${GREEN}CAFE UI OK: 描画・一画面の構成・外観と店内・成長記録・購入・自動売上・復習手当スロット・期限ぶんの復習報酬（通知と履歴）・学習画面への復帰を確認しました${RESET}`);
 })().catch(e => {
   console.error(`${RED}検査を実行できませんでした: ${e.message}${RESET}`);
   process.exit(1);

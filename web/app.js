@@ -532,7 +532,7 @@
 
   function cafeState() {
     return state.progress.cafe || {
-      cash: 0, cups: 0, cupPrice: 500, bonusPercent: 0, salesBonusPercent: 0,
+      cash: 0, cups: 0, cupPrice: 500, bonusPercent: 0, salesBonusPercent: 0, comfortPercent: 0, comfortPercentPerDecor: 0,
       reviewBonusPercent: 0, reviewRewardPercent: 50,
       reviewEarlyRewardPercent: 12, reviewEarlyRewardPerDay: 6, reviewEarlyRewardLeft: 6,
       extraCups: 0, chapterBonusPercent: 0,
@@ -3839,7 +3839,7 @@
     }
   }
 
-  /** 設備・飾り・店舗・アイテム・あゆみの画面を開く。null なら閉じて、店の絵だけにする。 */
+  /** 設備・飾り・店舗・アイテム・成長記録の画面を開く。null なら閉じて、店の絵だけにする。 */
   function openCafePanel(section) {
     var from = cafePanel;
     cafePanel = section;
@@ -3848,7 +3848,6 @@
       document.getElementById('cafePanelBody').scrollTop = 0;
       document.getElementById('cafePanel').focus({ preventScroll: true });
       if (section === 'items') { acknowledgeCafeItems(); }
-      if (section === 'decor') { showCafeSide(false); }   // 飾りは店の外に置くので、外から見ながら選ぶ
     } else {
       var back = document.getElementById('cafeTab' + from);
       if (back) { back.focus({ preventScroll: true }); }
@@ -3880,8 +3879,8 @@
     var top = body.scrollTop;
 
     var panels = {
-      equipment: ['設備', renderCafeShop], decor: ['店の外の飾り', renderCafeDecor], network: ['店舗ネットワーク', renderCafeExpansion],
-      items: ['スペシャルアイテム', renderCafeItems], record: ['カフェのあゆみ', renderCafeRecord]
+      equipment: ['設備', renderCafeShop], decor: ['飾り', renderCafeDecor], network: ['店舗ネットワーク', renderCafeExpansion],
+      items: ['スペシャルアイテム', renderCafeItems], record: ['お店の成長記録', renderCafeRecord]
     };
     document.getElementById('cafeHud').innerHTML = renderCafeHud();
     document.getElementById('cafeView').innerHTML = renderCafeView();
@@ -3893,7 +3892,7 @@
     body.scrollTop = top;
 
     if (held && !root.contains(held)) {
-      var again = key && root.querySelector(key);
+      var again = key && (inPanel ? body : root).querySelector(key);
       if (again && !again.disabled) {
         again.focus({ preventScroll: true });
       } else if (inPanel && cafePanel) {
@@ -3974,16 +3973,19 @@
       .finally(function () { cafeItemsSeenBusy = false; });
   }
 
-  /** 店の外と中を切り替えるボタン。屋台（ランク1）には建物が無いので「店先」と呼ぶ。 */
+  /** 店の中の呼び名。屋台（ランク1）には建物が無いので「店先」と呼ぶ。 */
+  function cafeInsideName() { return cafeLevel().level === 1 ? '店先' : '店内'; }
+
+  /** 店の外と中を切り替えるボタン。 */
   function renderCafeView() {
     function side(id, label) {
       var on = (id === 'inside') === cafeInside;
       return '<button type="button" data-view="' + id + '" aria-pressed="' + on + '">' + label + '</button>';
     }
-    return side('outside', '外観') + side('inside', cafeLevel().level === 1 ? '店先' : '店内');
+    return side('outside', '外観') + side('inside', cafeInsideName());
   }
 
-  /** 舞台の下に並ぶ、設備・飾り・店舗・アイテム・あゆみの入口。いま買える物の数を印に出す。 */
+  /** 舞台の下に並ぶ、設備・飾り・店舗・アイテム・成長記録の入口。いま買える物の数を印に出す。 */
   function renderCafeDock() {
     var cafe = cafeState();
     function buyable(list) {
@@ -3999,7 +4001,9 @@
         + (count ? '<em class="cafe-dock-count" aria-label="買えるもの' + count + '件">' + count + '</em>' : '') + '</button>';
     }
     return button('equipment', CafeScene.icon('grindstand'), '設備', buyable(cafe.upgrades) + buyable(cafe.automation)) +
-      button('decor', CafeScene.icon('terrace'), '飾り') +
+      button('decor', CafeScene.icon('terrace'), '飾り', (cafe.decor || []).filter(function (item) {
+        return !item.owned && cafe.cash >= item.cost;
+      }).length) +
       (cafeNetworkUnlocked()
         ? button('network', '<img src="' + CafeScene.thumb(cafeLevel().level) + '" width="480" height="440" alt="">', '店舗',
           cafe.expansionCost != null && cafe.cash >= cafe.expansionCost ? 1 : 0)
@@ -4009,7 +4013,7 @@
           return !item.owned && cafe.cash >= item.cost;
         }).length, cafe.unseenItemCount > 0)
         : '') +
-      button('record', CafeScene.icon('memoboard'), 'あゆみ');
+      button('record', CafeScene.icon('memoboard'), '成長記録');
   }
 
   /** 店の飾りの段階（0〜8）。全80設備に合わせ、終盤まで伸びが残るようにしてある。 */
@@ -4026,17 +4030,21 @@
     var tiers = {};   // 系統ごとの現在ランク。店内に立つ設備はこれで決まる
     (cafe.upgrades || []).forEach(function (item) { if (item.equipped) { tiers[item.effectType] = item.tier; } });
     (cafe.automation || []).forEach(function (item) { if (item.equipped) { tiers.auto = item.tier; } });
-    var placed = (cafe.decor || []).filter(function (item) { return item.placed; });
+    function decorOn(side) {
+      return (cafe.decor || []).filter(function (item) { return item.placed && !!item.inside === side; });
+    }
+    var seen = decorOn(inside);
     return {
       level: Math.min(level.level, CafeScene.maxLevel),
       title: level.title,
       interior: furnishing,
       inside: inside,
       tiers: tiers,
-      decor: placed.map(function (item) { return item.id; }),
+      decor: decorOn(false).map(function (item) { return item.id; }),
+      decorInside: decorOn(true).map(function (item) { return item.id; }),
       label: (inside ? '現在のJava Caféの店内。' : '現在のJava Café。') + level.title + '（店構えLv.' + level.level
         + '・内装' + furnishing + '）。置いてある設備' + Object.keys(tiers).length + '点'
-        + (placed.length ? '。店の外の飾り: ' + placed.map(function (item) { return item.name; }).join('、') : '')
+        + (seen.length ? '。' + (inside ? cafeInsideName() : '店の外') + 'の飾り: ' + seen.map(function (item) { return item.name; }).join('、') : '')
     };
   }
 
@@ -4117,7 +4125,7 @@
       '</div>';
   }
 
-  /** あゆみの画面。通ってきた店と、店の成績をまとめて見返す。 */
+  /** 成長記録の画面。通ってきた店と、店の成績をまとめて見返す。 */
   function renderCafeRecord() {
     var cafe = cafeState();
     var stars = state.progress.starCount;
@@ -4137,13 +4145,14 @@
         + cell('ブランド倍率', '×' + multiplierText(cafe.brandMultiplierBasisPoints)) : '') +
       ((cafe.synergyMultiplierBasisPoints || 10000) > 10000
         ? cell('系統覚醒', '×' + multiplierText(cafe.synergyMultiplierBasisPoints)) : '') +
+      ((cafe.comfortPercent || 0) > 0 ? cell('居心地', '+' + numberText(cafe.comfortPercent) + '%', '飾りをそろえるほど、入るコインが増えます') : '') +
       ((cafe.investmentLevel || 0) > 0
         ? cell('終盤プロジェクト', 'Lv.' + numberText(cafe.investmentLevel)) : '') +
       '</div></section>';
   }
 
   /**
-   * カフェのあゆみ。次の店（影だけ）・いまの店・通ってきた店を、新しい順に並べる。
+   * お店の成長記録。次の店（影だけ）・いまの店・通ってきた店を、新しい順に並べる。
    * その先の店は、数も必要な★も出さない。先の長さが見えると、次の1歩が小さく見えてしまうため。
    */
   function renderCafeJourney(level, stars) {
@@ -4572,19 +4581,27 @@
   }
 
   /**
-   * 店の外の飾り。場所ごとに1つを選ぶ。持っている物は押すだけで付け替わり、
-   * 置いてある物をもう一度押すとしまう。売上には影響しないので、好みだけで選べる。
+   * 飾り。いま見ている側（店内か店の外）の場所ごとに、1つを選んで置く。持っている物は押すだけで付け替わり、
+   * 置いてある物をもう一度押すとしまう。居心地は持っている数だけで決まるので、どれを置くかは好みで選べる。
    */
   function renderCafeDecor() {
     var cafe = cafeState();
     var slots = [];
-    (cafe.decor || []).forEach(function (item) {
+    var all = cafe.decor || [];
+    var owned = all.filter(function (item) { return item.owned; }).length;
+    all.filter(function (item) { return !!item.inside === cafeInside; }).forEach(function (item) {
       var slot = slots.filter(function (s) { return s.id === item.slot; })[0];
       if (!slot) { slots.push(slot = { id: item.slot, name: item.slotName, items: [] }); }
       slot.items.push(item);
     });
     return '<section class="cafe-section" id="cafePaneldecor">' +
-      '<header class="cafe-section-heading"><div><p>場所ごとに1つ選んで置けます。見た目だけの品で、売上は変わりません。<br>置いた物をもう一度押すと、しまえます。</p></div></header>' +
+      '<header class="cafe-section-heading"><div><p>飾りを1つ買うごとに店の居心地が上がり、入るコインが' + numberText(cafe.comfortPercentPerDecor || 0)
+        + '%ずつ増えます。効果はどれも同じで、しまっても減りません。</p></div>' +
+      '<span class="cafe-section-status"><b>+' + numberText(cafe.comfortPercent || 0) + '%</b>居心地<small>'
+        + numberText(owned) + ' / ' + numberText(all.length) + '個</small></span></header>' +
+      '<div class="cafe-decor-sides" role="group" aria-label="飾る場所">' + [['inside', cafeInsideName()], ['outside', '店の外']].map(function (side) {
+        return '<button type="button" data-view="' + side[0] + '" aria-pressed="' + ((side[0] === 'inside') === cafeInside) + '">' + side[1] + '</button>';
+      }).join('') + '</div>' +
       slots.map(function (slot) {
         return '<h3 class="cafe-subheading">' + esc(slot.name) + '</h3><div class="cafe-decor-grid">' +
           slot.items.map(function (item) {
@@ -4613,11 +4630,12 @@
         applyDelta(res.delta);
         renderHeader();
         if (currentView !== 'cafe') { return; }
-        cafeInside = false;   // 外に置く物なので、店内を見ていたら外へ移して見せる
+        cafeInside = !!item.inside;
         renderCafe();
         if (item.placed) { return; }
         CafeScene.spotlight(id);
-        if (!item.owned) { toast(res.decor.emoji + ' 「' + res.decor.name + '」を店の外に置きました'); }
+        if (!item.owned) { toast(res.decor.emoji + ' 「' + res.decor.name + '」を' + (item.inside ? cafeInsideName() : '店の外') + 'に置きました。居心地 +'
+          + numberText(cafeState().comfortPercent) + '%'); }
       })
       .catch(toastError)
       .finally(function () { cafeDecorBusy = false; });

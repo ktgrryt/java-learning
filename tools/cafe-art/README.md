@@ -27,10 +27,10 @@ $P render.py shop 4 --crop .3 .3 .7 .7 --out /tmp/cafe-art                      
 # 本番（web/cafe へ書き出す）
 $P render.py shop 4 --samples 56          # 店（1〜16）
 $P render.py room 4 --samples 56          # 店内（1〜16）。外観と同じ場所で、屋根と手前の壁を外した姿（1は屋台の青空席）
-$P render.py thumb 4 --samples 64         # 「カフェのあゆみ」用の小さな絵（1〜16）
+$P render.py thumb 4 --samples 64         # 「お店の成長記録」用の小さな絵（1〜16）
 $P render.py network 0 11 --samples 48    # 店舗網（0〜11 = 1, 2, 4, … 2048店）
 $P render.py props day --samples 40       # 小物（day / dusk / night / space）
-$P render.py decor day --samples 64       # 店の外の飾り（同上）
+$P render.py decor day --samples 64       # コインで買う飾り。店内と店の外（同上）
 $P render.py actors day --samples 24      # 人と車（同上）
 $P render.py coin --samples 48
 $P render.py icons --samples 64           # 買い物の画面に出す品の絵（props と同じ形を1つずつ）
@@ -38,10 +38,14 @@ $P render.py icons decor --samples 64     # 飾りの、買い物の画面に出
 $P render.py index                        # 最後に必ず。小物の位置と絵の版を web/cafe/art.js へ書く
 ```
 
-`props` と `decor` は切り出し位置を `--work`（既定 `/tmp/cafe-art`）に置き、`index` がそれを読みます。
-今回描いていない光の位置は、いまの `art.js` から引き継ぎます。
+`room` は、背景の絵と一緒に**家具だけを1つずつ切り出した `front-NN.webp`** も書き出します（ランク1を除く）。
+画面はこれを設備・人と奥行き順に重ねます。`--put` を付けた下描きでは作りません。
+
+`props`・`decor`・`room` の `front` は切り出し位置を `--work`（既定 `/tmp/cafe-art`）に置き、`index` がそれを読みます。
+今回描いていない光やランクの位置は、いまの `art.js` から引き継ぎます。
 **`index` を忘れると、小物の位置がずれたり、ブラウザが古い絵を使い続けたりします。**
-小物を1種類だけ直すときも、シートは光ごとに1枚なので `props` をその光で丸ごと描き直してください。
+小物を何種類かだけ直すときは `--only a,b,c` を付けます。その品だけを描き、残りはいまのシートから引き継ぎます
+（`props` は4つの光すべてと `icons` で行ってください）。
 `--keep` を付けると、`--work` に絵が残っている品は描かずに使い回します。直した品の
 `prop-<光>-<名前>.png`（`icons` は `icon-<名前>.png`）だけ消してから付ければ、数分で済みます。
 `--put a,b,c --work 同じ場所 --out 仮の場所` で品を分けて何本か同時に描き、最後に `--keep` だけで
@@ -57,10 +61,11 @@ $P render.py index                        # 最後に必ず。小物の位置と
 | `stage.py` | カメラ・光・道路・まわりの街・宇宙の足場と背景・仕上げ（にじみ・ぼけ・色） |
 | `building.py` | 角を落とした建物の壁と階、看板、屋上の部品 |
 | `shops.py` | ランク1〜16の店 |
-| `rooms.py` | ランク1〜16の店内。家具・照明と、設備を空けておく場所。ランク1だけは `yard()`（屋台の店先）で、荷車は `shops.cart()` を外観と共用する |
+| `interiors.py` | ランク2〜16の間取り。壁と窓の仕立て（`SHELL`）、席と家具（`ROOMS`）、設備の置き場所のずらし（`SPOTS`） |
+| `rooms.py` | 店内の壁・床・窓・カウンターを建て、`interiors.py` の間取りを並べる。ランク1だけは `yard()`（屋台の店先）で、荷車は `shops.cart()` を外観と共用する |
 | `furniture.py` | 店内のいす・テーブル・長いす・照明・敷物。ランク1の木箱からランク16の金の席まで、16段階 |
 | `props.py` | 店内に立つ設備と、店の外の飾り |
-| `decor.py` | コインで買って店の外に置く飾り（看板・くつろぎ・庭） |
+| `decor.py` | コインで買って置く飾り。店内（壁・足もと・フロア）と店の外（看板・くつろぎ・庭） |
 | `grand.py` | ランク6〜16の設備（`props.py` の続き） |
 | `indoor.py` | 屋外の物や建物になりがちな設備を、室内の家具や什器として作ったもの |
 | `specials.py` | コレクション棚に並ぶスペシャルアイテムの品（店内には置かない） |
@@ -82,13 +87,18 @@ $P render.py index                        # 最後に必ず。小物の位置と
 - **店内の絵は、街ごと大きくして描きます**（`render.nearer`）。部屋は外観の建物より広く作ってあるので、街をそのままにすると
   入った瞬間に建物だけが膨らんで見えます。倍率は「部屋の幅 ÷ 外観の建物の幅」で、建物の幅は `render.FOOT_` に書いてあります。
   `shops.py` の `Plan` を変えたら `FOOT_` も直し、その店の `room` を描き直して `index` を実行してください（画面が近づく倍率も変わります）。
-- **飾り（`decor.py`）は場所ごとに1つだけ立ちます。** 場所（`SIGN`・`SEAT`・`YARD`）は、どのランクの店の前でも、
-  自動で増える外の飾り（`render.INTERIOR`）が全部出ていても空いている所です。名前は `CafeCatalog.DECOR` の id と同じにします。
+- **飾り（`decor.py`）は場所ごとに1つだけ立ちます。** 外の場所（`SIGN`・`SEAT`・`YARD`）は、どのランクの店の前でも、
+  自動で増える外の飾り（`render.INTERIOR`）が全部出ていても空いている所です。店内の場所（`WALL`・`RUG`・`FLOOR`）も
+  全ランク共通なので、`interiors.py` で家具や窓を置くときに空けておきます（ランク1は壁の代わりに板塀へ掛けます）。名前は `CafeCatalog.DECOR` の id と同じにします。
 - ランクと光の対応は `render.LIGHT` と `cafe-scene.js` の `lightOf()` の2か所にあります。
 - **設備は1系統1か所**です。`render.GEAR` に系統ごとのランク1〜16を並べ、`cafe-scene.js` の `TRACKS` と同じ内容にします。
   置き場所は `render.SPOTS` で、`stand()` が品の中心をそこへ移します。作る側は、品の座標を気にしなくて構いません
   （入口の敷物のように別の場所へ置く品だけ、`render.AWAY` に書きます）。店の外の飾り（`render.INTERIOR`）だけは `props.py` に書いた座標のまま置きます。
-  `rooms.py` の家具を動かすときは、`SPOTS` に重ねないでください。設備は後から重ねるので、真上に照明を吊るのも避けます。
+  間取りの都合で動かしたい系統だけ、`interiors.SPOTS` にランクごとの場所を書きます。正投影なので絵は描き直さずに済み、
+  `index` が動かす量を `art.js` の `spots` へ書きます。家具はこれらの場所に重ねないでください。真上に照明を吊るのも避けます。
+- **床に立つ家具は `with interiors.group(x, y)` の中で作ります。** その単位で切り出され、`(x, y)` が奥行きの基準になります。
+  壁に付く物と吊るす物は入れません（背景の絵のままで、いつも一番奥に見えて構わないため）。
+- **入口（1.45, -1.45 の手前）から注文台（1.6, 1.8）までは空けます。** 歩くお客さんの道筋は `cafe-scene.js` の `counterPath()` です。
 - 品を足すときは `props.SETS`（ランク6以降は `grand.py` の末尾）に加えます。
   スペシャルアイテムの品は `specials.ITEMS` と `ITEM_PROPS` で、店内には置かず `icons` だけに描きます。
 - 水平な面に使う金は `props.gold()` です。鏡のような金（`metal=1`）は、上から見ると黒く沈みます。

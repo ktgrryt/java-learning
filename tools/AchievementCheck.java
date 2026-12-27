@@ -70,7 +70,7 @@ public final class AchievementCheck {
         Path dir = Files.createTempDirectory("jq-all-items-");
         Path file = dir.resolve("progress.json");
         Files.writeString(file,
-                "{\"cafe\":{\"economyVersion\":40,\"luckyCoinUnlockSeed\":77777}}");
+                "{\"cafe\":{\"economyVersion\":41,\"luckyCoinUnlockSeed\":77777}}");
         ProgressStore p = new ProgressStore(file);
         for (int i = 1; i <= 400; i++) {
             p.markCleared("all#" + i);
@@ -146,7 +146,7 @@ public final class AchievementCheck {
             // ── 2. ラッキーコイン: 3%抽選＋30回天井で確定解放 ──────────────
             Path luckyFile = dir.resolve("lucky.json");
             Files.writeString(luckyFile,
-                    "{\"cafe\":{\"economyVersion\":40,\"luckyCoinUnlockSeed\":47}}");
+                    "{\"cafe\":{\"economyVersion\":41,\"luckyCoinUnlockSeed\":47}}");
             ProgressStore lucky = new ProgressStore(luckyFile);
             for (int i = 0; i < 20; i++) {
                 lucky.recordMasterySubmission("luck#failed", false);
@@ -288,17 +288,17 @@ public final class AchievementCheck {
                         effects.size() == allowed, true);
             }
 
-            // ── 11. 店の外の飾り: 買う・付け替える・しまうが保存され、売上は変わらない ──
+            // ── 11. 飾り: 買う・付け替える・しまうが保存され、持っている数だけ居心地（コイン）が上がる ──
             Path decorDir = Files.createTempDirectory("jq-decor-");
             Path decorFile = decorDir.resolve("progress.json");
-            Files.writeString(decorFile, "{\"cafe\":{\"economyVersion\":40,\"cash\":20000,"
+            Files.writeString(decorFile, "{\"cafe\":{\"economyVersion\":41,\"cash\":20000,"
                     + "\"ownedDecor\":[\"woodbench\",\"no_such\"],"
                     + "\"placedDecor\":{\"seat\":\"woodbench\",\"yard\":\"fountain\",\"sign\":\"woodbench\"}}}");
             ProgressStore decor = new ProgressStore(decorFile);
             check("持っていない飾り・違う場所の飾りは読み込まない", placedDecor(decor).equals("woodbench"), true);
             long orderCash = number(cafeOf(decor).get("nextOrderCash"));
             check("飾りを買って置ける", decor.purchaseCafeDecor("flowerbed").done(), true);
-            check("価格ぶんだけ減る", number(cafeOf(decor).get("cash")) == 12_000L, true);
+            check("価格ぶんだけ減る", number(cafeOf(decor).get("cash")) == 6_000L, true);
             check("同じ飾りは2度買えない", decor.purchaseCafeDecor("flowerbed").done(), false);
             check("コインが足りないと買えない", decor.purchaseCafeDecor("doghouse").done(), false);
             check("持っていない飾りは置けない", decor.placeCafeDecor("yard", "fountain").done(), false);
@@ -308,14 +308,20 @@ public final class AchievementCheck {
                     && placedDecor(decor).equals("flowerbed"), true);
             check("しまった飾りをまた置ける", decor.placeCafeDecor("seat", "woodbench").done()
                     && placedDecor(decor).equals("woodbench,flowerbed"), true);
-            check("飾りで売上は変わらない", number(cafeOf(decor).get("nextOrderCash")) == orderCash, true);
+            check("飾り2つで居心地は+4%", number(cafeOf(decor).get("comfortPercent")) == 4L, true);
+            check("居心地のぶんだけコインが増える（+2% → +4%）",
+                    Math.abs(number(cafeOf(decor).get("nextOrderCash")) - orderCash * 104.0 / 102.0) <= 1.0, true);
+            long cosy = number(cafeOf(decor).get("nextOrderCash"));
+            check("しまっても居心地は下がらない", decor.placeCafeDecor("yard", "").done()
+                    && number(cafeOf(decor).get("nextOrderCash")) == cosy, true);
+            check("しまった庭の飾りを戻せる", decor.placeCafeDecor("yard", "flowerbed").done(), true);
             decor.flushNow();
             check("保存して読み直しても同じ飾りが並ぶ",
                     placedDecor(new ProgressStore(decorFile)).equals("woodbench,flowerbed"), true);
             decor.resetAll();
             check("リセットで飾りも消える", placedDecor(decor).isEmpty(), true);
 
-            System.out.println("\nACHIEVEMENTS OK: 全25種の解放条件・天井付き抽選・編制覇レリック・新メカニクス・店の外の飾りを確認しました");
+            System.out.println("\nACHIEVEMENTS OK: 全25種の解放条件・天井付き抽選・編制覇レリック・新メカニクス・飾りを確認しました");
         } finally {
             for (String name : new String[] {
                     "progress.json", "lucky.json", "exhausted.json",

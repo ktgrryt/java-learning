@@ -3,7 +3,7 @@
  * 絵そのものは tools/cafe-art（Blender）で描いて web/cafe/ に置いた画像で、
  * ここは「どれを、どこへ、どの順で重ねるか」と「動き」だけを受け持つ。
  *
- *   店の絵（外 shop-NN・中 room-NN。行き来の間は両方を重ねる）＋ 買った設備（props-光）＋ 外の飾り（decor-光）＋ 人（people-光）＋ 車（cars-光）＋ 湯気・花火・コイン
+ *   店の絵（外 shop-NN・中 room-NN。行き来の間は両方を重ねる）＋ 買った設備（props-光）＋ 買った飾り（decor-光）＋ 店内の家具（front-NN。設備や人の手前にも来る）＋ 人（people-光）＋ 車（cars-光）＋ 湯気・花火・コイン
  *
  * すべて同じカメラ（等角の正投影）で描いてあるので、地面の座標 (x, y) から
  * 画面の位置を project() で求めれば、店の絵の上へずれずに重なる。
@@ -88,14 +88,26 @@
     };
   }
 
-  /** いま並ぶ物の名前。店の中には設備、外には花や街灯と、買って置いた飾りが出る。 */
+  /** いま並ぶ物の名前。店の中には設備、外には花や街灯が出る。買った飾りは、置いた側だけに出る。 */
   function propsFor(view) {
     var tiers = tiersOf(view);
     if (!view.inside) { return INTERIOR.slice(0, tiers.interior).concat(view.decor || []); }
     return Object.keys(TRACKS).map(function (track) {
       return TRACKS[track][Math.min(tiers[track], MAX_LEVEL) - 1];
-    }).filter(Boolean);
+    }).filter(Boolean).concat(view.decorInside || []);
   }
+
+  var TRACK_OF = {};
+  Object.keys(TRACKS).forEach(function (track) { TRACKS[track].forEach(function (name) { TRACK_OF[name] = track; }); });
+  /* 入口の敷物だけは、間取りが変わっても入口にある（render.py の AWAY）。 */
+  delete TRACK_OF.mat;
+  /** 間取りごとの設備の置き場所。絵のシートの位置から [横, 縦] にどれだけ動かすか。 */
+  function shiftOf(name, level) {
+    return ((ART.spots || {})[level] || {})[TRACK_OF[name]] || [0, 0];
+  }
+
+  /** 店内の家具の絵。設備や人と奥行き順に重ねるため、背景とは別に1つずつ切り出してある。 */
+  function furniture(level) { return (ART.fronts || {})[level] || []; }
 
   /** 背景の絵。外は店構え、中は同じ場所で屋根と手前の壁を外した店内（屋台のランク1だけは荷車の前の青空席）。 */
   function backdrop(level, inside) { return (inside ? 'room-' : 'shop-') + two(level); }
@@ -374,7 +386,7 @@
     }
     s.births = s.births.filter(function (b) {
       if (s.clock < b.at) { return true; }
-      var box = placed(b.name, lightOf(view.level));
+      var box = placed(b.name, lightOf(view.level), view.level);
       if (box) { burst(s, box.x + box.w * 0.35, box.y + box.h * 0.5, 130, b.big ? 30 : 16); }
       return false;
     });
@@ -571,8 +583,8 @@
     ctx.globalAlpha = 1;
   }
 
-  /** 小物の、シート上の切り出し位置と舞台での位置。 */
-  function placed(name, light) {
+  /** 小物の、シート上の切り出し位置と舞台での位置。level は店のランク。 */
+  function placed(name, light, level) {
     var sheet = 'props-';
     var box = (ART.props[light] || {})[name];
     if (!box) {
@@ -580,11 +592,12 @@
       box = ((ART.decor || {})[light] || {})[name];
     }
     if (!box) { return null; }
-    return { sheet: sheet + light, sx: box[0], sy: box[1], x: box[2], y: box[3], w: box[4], h: box[5], depth: box[6] };
+    var by = shiftOf(name, level);
+    return { sheet: sheet + light, sx: box[0], sy: box[1], x: box[2] + by[0], y: box[3] + by[1], w: box[4], h: box[5], depth: box[6] + by[1] };
   }
 
   function drawProp(ctx, s, name, light) {
-    var box = placed(name, light);
+    var box = placed(name, light, s.view.level);
     var img = box && pic(box.sheet);
     if (!img) { return; }
     var x = box.x;
@@ -624,14 +637,24 @@
     // 敷地の中: 奥から手前へ。お客さんも小物の間を通る
     var out = s.walkers.filter(function (m) { return m.guest && Math.abs(m.x) < 6.5 && Math.abs(m.y) < 6.5; });
     var street = s.walkers.filter(function (m) { return out.indexOf(m) < 0; });
-    var depth = function (n) { return (placed(n, light) || { depth: 0 }).depth; };
+    var depth = function (n) { return (placed(n, light, s.view.level) || { depth: 0 }).depth; };
     var names = inside === s.view.inside ? s.props
-      : propsFor({ level: s.view.level, inside: inside, interior: s.view.interior, tiers: s.view.tiers, decor: s.view.decor });
+      : propsFor({ level: s.view.level, inside: inside, interior: s.view.interior, tiers: s.view.tiers, decor: s.view.decor, decorInside: s.view.decorInside });
     var list = names.map(function (n) {
       return { y: depth(n), draw: function () { drawProp(ctx, s, n, light); } };
     }).concat((inside ? s.guests : out).map(function (m) {
       return { y: project(m.x, m.y)[1], draw: function () { drawWalker(ctx, m, light); } };
     }));
+    var tables = inside && pic('front-' + two(s.view.level));
+    if (tables) {
+      furniture(s.view.level).forEach(function (f) {
+        list.push({ y: f[6], draw: function () {
+          ctx.globalAlpha = s.fade;
+          ctx.drawImage(tables, f[0], f[1], f[4], f[5], f[2], f[3], f[4], f[5]);
+          ctx.globalAlpha = 1;
+        } });
+      });
+    }
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (o) { o.draw(); });
 
@@ -776,8 +799,8 @@
   function ease(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 
   /** 影は右奥へ長く伸びるので、絵の枠の中心ではなく物そのものの中心へ寄る。 */
-  function focusOf(name, light) {
-    var box = placed(name, light);
+  function focusOf(name, light, level) {
+    var box = placed(name, light, level);
     if (!box) { return null; }
     return { x: box.x + box.w * 0.4, y: box.y + box.h * 0.5, size: Math.max(box.w * 0.62, box.h) };
   }
@@ -804,7 +827,7 @@
   function spotlight(name) {
     var s = stage;
     if (!s || !s.view || !name || s.props.indexOf(name) < 0) { return false; }
-    var focus = focusOf(name, lightOf(s.view.level));
+    var focus = focusOf(name, lightOf(s.view.level), s.view.level);
     if (!focus) { return false; }
     arrive(s);
     endZoom(s);
@@ -846,7 +869,7 @@
   // ------------------------------------------------------------ 外から使う口
 
   function signature(view) {
-    return JSON.stringify([!!view.inside, view.level, view.interior || 0, propsFor(view).sort(), view.decor, tiersOf(view).chapter >= FIREWORK_TIER]);
+    return JSON.stringify([!!view.inside, view.level, view.interior || 0, propsFor(view).sort(), view.decor, view.decorInside, tiersOf(view).chapter >= FIREWORK_TIER]);
   }
 
   /**
@@ -858,7 +881,7 @@
   function render(node, view) {
     var walk = view.walk;
     var level = clamp(Math.round(view.level) || 1, 1, MAX_LEVEL);
-    view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), decor: view.decor || [], from: view.from, inside: !!view.inside };
+    view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), decor: view.decor || [], decorInside: view.decorInside || [], from: view.from, inside: !!view.inside };
     if (!stage || stage.node !== node) {
       if (stage && stage.watch) { stage.watch.disconnect(); }
       stage = newStage(node);
@@ -902,6 +925,7 @@
       for (i = queueSize(view); i > 0; i--) { spawnGuest(s, true); }
     }
     load('coin');
+    if (furniture(level).length && (view.inside || s.walk)) { load('front-' + two(level), wake); }
     if (s.walk) { load(backdrop(level, !view.inside), shown); }
     load(backdrop(level, view.inside), function () {
       shown();
@@ -913,11 +937,11 @@
         if (reducedMotion()) { s.fade = 1; }
       }
     });
-    ['props-', 'people-', 'cars-'].concat(view.decor.length ? ['decor-'] : []).forEach(function (kind) {
+    ['props-', 'people-', 'cars-'].concat(view.decor.length + view.decorInside.length ? ['decor-'] : []).forEach(function (kind) {
       load(kind + light, function () {
         if (stage !== s) { return; }
         if (!reducedMotion()) {
-          fresh.filter(function (n) { return (placed(n, light) || {}).sheet === kind + light; }).forEach(function (n, k) {
+          fresh.filter(function (n) { return (placed(n, light, level) || {}).sheet === kind + light; }).forEach(function (n, k) {
             s.born[n] = s.clock + 0.15 + k * 0.12;
             s.births.push({ name: n, at: s.born[n] });
           });
@@ -975,6 +999,7 @@
     maxLevel: MAX_LEVEL,
     // 検査用（tools/check-cafe-scene.js）
     propsFor: propsFor,
+    placed: placed,
     lightOf: lightOf,
     networkStage: networkStage,
     project: project,

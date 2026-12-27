@@ -465,7 +465,7 @@ public final class ProgressStore {
     public record CafeItemEffect(String type, int value) {
     }
 
-    /** 店の外の飾り。slot は置く場所（{@link CafeCatalog#DECOR_SLOTS}）。 */
+    /** 店の飾り。slot は置く場所（{@link CafeCatalog#DECOR_SLOTS}）。 */
     public record CafeDecor(
             String id, String name, String emoji, String description, long cost, String slot) {
     }

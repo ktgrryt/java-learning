@@ -50,6 +50,22 @@ for (var level = 1; level <= scene.maxLevel; level++) {
 for (var step = 0; step < 12; step++) {
   ok('店舗網 ' + Math.pow(2, step) + '店の絵がある', is('network-' + two(step), 960, 600));
 }
+for (var hall = 2; hall <= scene.maxLevel; hall++) {   // ランク1は屋台で、家具は背景の絵のまま
+  var pieces = index.fronts[hall] || [];
+  var frame = size('front-' + two(hall));
+  ok('ランク' + hall + 'の家具' + pieces.length + '個を切り出した絵があり、シートと舞台の中に収まる', pieces.length >= 6 && pieces.every(function (f) {
+    return f.length === 7 && f.every(isFinite) && f[4] > 0 && f[5] > 0
+      && f[0] >= 0 && f[1] >= 0 && f[0] + f[4] <= frame[0] && f[1] + f[5] <= frame[1]
+      && f[2] >= 0 && f[3] >= 0 && f[2] + f[4] <= 1920 && f[3] + f[5] <= 1080;
+  }));
+}
+ok('間取りはランクごとに違う（家具の並びが同じ店が無い）', (function () {
+  var seen = {};
+  for (var n = 2; n <= scene.maxLevel; n++) {
+    seen[index.fronts[n].map(function (f) { return f[2] + ',' + f[3]; }).join('|')] = true;
+  }
+  return Object.keys(seen).length === scene.maxLevel - 1;
+})());
 ok('コインが8コマ', is('coin', 768, 96));
 LIGHTS.forEach(function (light) {
   var space = light === 'space';
@@ -116,8 +132,8 @@ tracks.forEach(function (track) {
   var list = scene.tracks[track];
   ok(track + 'は16ランクすべてで1点だけが立ち、買うたびに入れ替わる',
     list.length === 16 && list.every(function (name, i) { return only(track, i + 1) === name; }));
-  // 置き場所は系統ごとに1つ。奥行きの基準点が全ランクで同じことで確かめる（入口に敷くマットだけは別）
-  ok(track + 'は全ランクで同じ場所に立つ', LIGHTS.every(function (light) {
+  // シートの上では系統ごとに1か所。奥行きの基準点が全ランクで同じことで確かめる（入口に敷くマットだけは別）
+  ok(track + 'のシートの位置がそろっていて、店の間取りに合わせて動かせる', LIGHTS.every(function (light) {
     return new Set(list.filter(function (name) { return name !== 'mat'; })
       .map(function (name) { return index.props[light][name][6]; })).size === 1;
   }));
@@ -126,6 +142,21 @@ tracks.forEach(function (track) {
     return Math.max(b[4], b[5]) >= 120 && Math.max(b[4], b[5]) <= 420;
   }));
 });
+tracks.forEach(function (track) {
+  ok(track + 'は、どのランクの間取りでも舞台の中に立つ', scene.tracks[track].every(function (name) {
+    for (var n = 1; n <= scene.maxLevel; n++) {
+      var b = scene.placed(name, scene.lightOf(n), n);
+      if (b.x < -2 || b.y < -2 || b.x + b.w > 1922 || b.y + b.h > 1082) { return false; }
+    }
+    return true;
+  }));
+});
+ok('入口の敷物は、間取りが変わっても入口から動かない', (function () {
+  for (var n = 1; n <= 5; n++) {
+    if (scene.placed('mat', 'day', n).x !== index.props.day.mat[2] || scene.placed('mat', 'day', n).y !== index.props.day.mat[3]) { return false; }
+  }
+  return true;
+})());
 var full = shown({ sales: 16, cups: 16, chapter: 16, tips: 16, review: 16, auto: 16 }).split(',');
 ok('最後まで買っても、設備は1系統1点の計6点', full.length === 6 && tracks.length === 6);
 
@@ -169,19 +200,24 @@ ok('光ごとのシートに、使わない小物が混ざっていない', LIGH
 ok('絵の無い品（後から足した品など）は空で返し、画面が絵文字へ戻せる',
   scene.icon(scene.propOf('sales', { tier: 99 })) === '' && scene.icon(scene.propOf('item', { id: 'no_such_item' })) === '');
 
-// ---- 店の外の飾り: 買える物すべてに4つの光の絵があり、店の外にだけ出ること
+// ---- 買って置く飾り: すべてに4つの光の絵があり、置く側（店内か店の外）にだけ出ること
 var decor = listed(/new CafeDecor\("(\w+)", "([^"]+)", "[^"]+", "[^"]*", [\d_]+L, "(\w+)"\)/g)
   .map(function (m) { return { id: m[1], name: m[2], slot: m[3] }; });
 var slots = {};
 decor.forEach(function (each) { (slots[each.slot] = slots[each.slot] || []).push(each.id); });
-ok('飾りを3か所に3種ずつ読めた（この検査の前提）', decor.length === 9
-  && Object.keys(slots).length === 3 && Object.keys(slots).every(function (slot) { return slots[slot].length === 3; }));
+var inner = {};
+listed(/DECOR_SLOTS\.put\("(\w+)", new DecorSlot\("[^"]+", (true|false)\)/g).forEach(function (m) { inner[m[1]] = m[2] === 'true'; });
+ok('飾りを店内3か所・店の外3か所に3種ずつ読めた（この検査の前提）', decor.length === 18
+  && Object.keys(inner).filter(function (slot) { return inner[slot]; }).length === 3
+  && Object.keys(slots).length === 6 && Object.keys(slots).every(function (slot) { return slot in inner; }) && Object.keys(slots).every(function (slot) { return slots[slot].length === 3; }));
 ok('飾りの絵のシートが、並びの数と合う', index.decorIcons.length === decor.length
   && is('decor-icons', 160 * 8, 160 * Math.ceil(decor.length / 8)));
 decor.forEach(function (each) {
-  ok('「' + each.name + '」は店の外にだけ出て、買い物の画面にも同じ絵が出る',
-    scene.propsFor({ level: 4, decor: [each.id] }).join() === each.id
-    && scene.propsFor({ level: 4, inside: true, decor: [each.id] }).length === 0
+  var here = inner[each.slot];
+  var view = here ? { decorInside: [each.id] } : { decor: [each.id] };
+  ok('「' + each.name + '」は' + (here ? '店内' : '店の外') + 'にだけ出て、買い物の画面にも同じ絵が出る',
+    scene.propsFor(Object.assign({ level: 4, inside: here }, view)).join() === each.id
+    && scene.propsFor(Object.assign({ level: 4, inside: !here }, view)).length === 0
     && !names[each.id] && /decor-icons/.test(scene.icon(each.id)));
 });
 LIGHTS.forEach(function (light) {

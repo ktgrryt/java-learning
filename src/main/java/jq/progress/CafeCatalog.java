@@ -457,30 +457,53 @@ final class CafeCatalog {
             new CafeAutomation("eternal_mastery_ai", "永遠のマスタリーAI", "🌌",
                     "宇宙規模の全店舗を完全自律運営 · 学習1回分の5%/分", 130_000_000_000_000_000L, 16, 500));
 
-    /** 店の外で飾りを置ける場所。id → 画面に出す名前。1か所に1つだけ置ける。 */
-    static final Map<String, String> DECOR_SLOTS = new LinkedHashMap<>();
-    static {
-        DECOR_SLOTS.put("sign", "看板");
-        DECOR_SLOTS.put("seat", "くつろぎ");
-        DECOR_SLOTS.put("yard", "庭");
+    /** 飾りを置ける場所。inside なら店内。 */
+    record DecorSlot(String name, boolean inside) {
     }
 
+    /** 飾りを置ける場所。1か所に1つだけ置ける。 */
+    static final Map<String, DecorSlot> DECOR_SLOTS = new LinkedHashMap<>();
+    static {
+        DECOR_SLOTS.put("wall", new DecorSlot("壁", true));
+        DECOR_SLOTS.put("rug", new DecorSlot("足もと", true));
+        DECOR_SLOTS.put("floor", new DecorSlot("フロア", true));
+        DECOR_SLOTS.put("sign", new DecorSlot("看板", false));
+        DECOR_SLOTS.put("seat", new DecorSlot("くつろぎ", false));
+        DECOR_SLOTS.put("yard", new DecorSlot("庭", false));
+    }
+
+    /** 飾り1つで上がる居心地（%）。入るコインすべてに、持っている数だけ足して掛かる。 */
+    static final int COMFORT_PERCENT_PER_DECOR = 2;
+
     /**
-     * 店の外の飾り。見た目だけの品で、売上には影響しない。
-     * id は絵の名前（tools/cafe-art/decor.py の ITEMS）と同じにする。
+     * 店の飾り。1つ持つごとに店の「居心地」が上がり、入るコインが少し増える。
+     *
+     * <p>効くのは持っている数だけで、どれも同じ効き目にする。品ごとに差を付けたり、置いてある物だけに
+     * 効かせたりすると「強い飾り」を選ぶことになり、好みで選べなくなるため。
+     * 値段は、設備の合間に1つずつ手が届くよう序盤から終盤まで散らしてある。</p>
+     *
+     * <p>id は絵の名前（tools/cafe-art/decor.py の ITEMS）と同じにする。</p>
      */
     static final List<CafeDecor> DECOR = List.of(
-            new CafeDecor("boardsign", "黒板の立て看板", "🪧", "今日のおすすめを手書きで。", 5_000L, "sign"),
-            new CafeDecor("cupsign", "カップの看板", "☕", "遠くからでも見つかる大きなカップ。", 90_000L, "sign"),
-            new CafeDecor("neonsign", "ネオンの看板", "💡", "暗くなるほどよく光ります。", 3_000_000L, "sign"),
+            new CafeDecor("painting", "夕暮れの港の絵", "🖼️", "眺めていると、旅に出たくなります。", 30_000L, "wall"),
+            new CafeDecor("cuckoo", "からくり時計", "🕰️", "毎正時に、小鳥が顔を出します。", 400_000_000L, "wall"),
+            new CafeDecor("stainedglass", "カップのステンドグラス", "🪟", "差しこむ光まで、コーヒー色に。", 20_000_000_000_000L, "wall"),
+            new CafeDecor("striperug", "しましまの敷物", "🧶", "足もとから明るい気分に。", 4_500L, "rug"),
+            new CafeDecor("persian", "手織りの絨毯", "🟥", "何年もかけて織り上げた一枚。", 2_000_000_000L, "rug"),
+            new CafeDecor("starrug", "星空の敷物", "🌙", "夜空の上を歩いているみたい。", 4_000_000_000_000_000L, "rug"),
+            new CafeDecor("gramophone", "ラッパの蓄音機", "📯", "少しかすれた音が、店になじみます。", 120_000L, "floor"),
+            new CafeDecor("aquarium", "熱帯魚の水そう", "🐠", "待ち時間も、あっという間。", 150_000_000_000L, "floor"),
+            new CafeDecor("grandpiano", "グランドピアノ", "🎹", "週末は、生演奏の夜。", 100_000_000_000_000_000L, "floor"),
+            new CafeDecor("boardsign", "黒板の立て看板", "🪧", "今日のおすすめを手書きで。", 8_000L, "sign"),
+            new CafeDecor("cupsign", "カップの看板", "☕", "遠くからでも見つかる大きなカップ。", 700_000L, "sign"),
+            new CafeDecor("neonsign", "ネオンの看板", "💡", "暗くなるほどよく光ります。", 15_000_000_000L, "sign"),
             new CafeDecor("woodbench", "木のベンチ", "🪑", "焼き上がりを待つ人の特等席。", 3_000L, "seat"),
-            new CafeDecor("terrace", "パラソルのテラス席", "⛱️", "晴れた日は外で一杯。", 150_000L, "seat"),
-            new CafeDecor("swing", "ブランコのベンチ", "🎠", "ゆらゆら揺れて、つい長居。", 5_000_000L, "seat"),
-            new CafeDecor("flowerbed", "れんがの花壇", "🌷", "季節の花でお出迎え。", 8_000L, "yard"),
-            new CafeDecor("fountain", "小さな噴水", "⛲", "水音の聞こえる店先に。", 240_000L, "yard"),
-            new CafeDecor("doghouse", "看板犬の小屋", "🐕", "おすわりして、お客さんを待っています。", 8_000_000L, "yard"));
+            new CafeDecor("terrace", "パラソルのテラス席", "⛱️", "晴れた日は外で一杯。", 8_000_000L, "seat"),
+            new CafeDecor("swing", "ブランコのベンチ", "🎠", "ゆらゆら揺れて、つい長居。", 2_000_000_000_000L, "seat"),
+            new CafeDecor("flowerbed", "れんがの花壇", "🌷", "季節の花でお出迎え。", 14_000L, "yard"),
+            new CafeDecor("doghouse", "看板犬の小屋", "🐕", "おすわりして、お客さんを待っています。", 80_000_000L, "yard"),
+            new CafeDecor("fountain", "小さな噴水", "⛲", "水音の聞こえる店先に。", 200_000_000_000_000L, "yard"));
 
-    /** その飾り。無ければ null。 */
     static CafeDecor decorOf(String id) {
         for (CafeDecor decor : DECOR) {
             if (decor.id().equals(id)) {
