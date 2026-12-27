@@ -105,7 +105,7 @@ function connect(url) {
   check(head.hash === '#cafe', 'カフェ画面を開ける', head.hash);
   check(head.title.length > 0, '店構えの称号が出る', head.title);
   check(head.coin.length > 0, 'ヘッダにコインが出る', head.coin);
-  check(head.tabs === 6, '設備・飾り・模様替え・店舗・アイテム・成長記録のボタンがある', head.tabs);
+  check(head.tabs === 5, '設備・飾り、店舗、アイテム、模様替え、成長記録のボタンがある', head.tabs);
   check(head.lastTabs === '模様替え,成長記録', '模様替えは右から2番目にある', head.lastTabs);
   check(head.panel === false && head.stage >= 99,
     '開いた直後は店の絵だけが画面いっぱいに出る', head);
@@ -188,6 +188,29 @@ function connect(url) {
     check(typeof panel === 'object' && panel.heading.length > 0 && panel.nodes > 10,
       `「${tab}」の画面が中身つきで開く`, panel);
   }
+
+  // ── 設備と飾りは1つのボタンにまとまり、画面の上で切り替える ──────────────
+  const merged = await ev(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const dock = () => document.getElementById('cafeTabequipment');
+    const count = n => Number((n.querySelector('em') || {}).textContent || 0);
+    const was = [...document.querySelectorAll('.cafe-dock-btn')].find(b => b.getAttribute('aria-expanded') === 'true');
+    dock().click(); await wait(300);
+    const first = !!document.getElementById('cafePanelequipment');
+    const total = count(dock()), parts = [...document.querySelectorAll('#cafePanelTabs button')].map(count);
+    const decor = document.getElementById('cafeTabdecor');
+    decor.focus(); decor.click(); await wait(300);
+    const out = { first, total, parts, decor: !!document.getElementById('cafePaneldecor'), open: dock().getAttribute('aria-expanded'),
+      focus: document.activeElement.id, pressed: [...document.querySelectorAll('#cafePanelTabs [aria-pressed="true"]')].map(b => b.textContent).join() };
+    dock().click(); await wait(300);
+    out.closed = document.getElementById('cafePanel').hidden;
+    if (was) { document.getElementById(was.id).click(); await wait(300); }
+    out.tabsElsewhere = document.getElementById('cafePanelTabs').childElementCount;
+    return out;
+  })()`);
+  check(merged.first && merged.decor && merged.open === 'true' && merged.focus === 'cafeTabdecor' && merged.pressed.indexOf('飾り') === 0
+    && merged.closed && merged.tabsElsewhere === 0, '「設備・飾り」の画面の上で設備と飾りを切り替えられ、同じボタンで閉じる', merged);
+  check(merged.total > 0 && merged.total === merged.parts[0] + merged.parts[1], 'メニューの数字は、買える設備と飾りの合計になる', merged);
 
   // ── 成長記録は、通ってきた店と次の店だけ ────────────────────
   // 先のランクまで必要★を並べると、残りの遠さばかりが見える（利用者の指摘で外した）。
@@ -347,6 +370,7 @@ function connect(url) {
     const label = () => document.querySelector('#cafeSceneSlot [aria-label]').getAttribute('aria-label');
     const placed = c => c.decor.filter(d => d.placed && !d.inside).map(d => d.id).join();
     document.querySelector('.cafe-view [data-view="inside"]').click();
+    if (!document.getElementById('cafeTabdecor')) { document.getElementById('cafeTabequipment').click(); await wait(300); }
     document.getElementById('cafeTabdecor').click();
     await wait(300);
     const start = await cafe();
@@ -458,7 +482,7 @@ function connect(url) {
   // どれか1つを直し忘れると「設備が出ない」「?の説明が注文売上になる」で気づく。
   await ev(`location.hash = '#cafe'`);
   await sleep(1200);
-  await ev(`document.getElementById('cafePanelequipment') || document.getElementById('cafeTabequipment').click()`);
+  await ev(`document.getElementById('cafePanelequipment') || (document.getElementById('cafeTabgear') || document.getElementById('cafeTabequipment')).click()`);
   await sleep(300);
   const reviewTrack = await ev(`(() => {
     const labels = [...document.querySelectorAll('#cafePanelequipment .equipment-title-row > b')]
@@ -564,6 +588,7 @@ function connect(url) {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const cafe = async () => (await (await fetch('/api/state')).json()).progress.cafe;
     const open = async id => {
+      if (id === 'decor') { document.getElementById('cafeTabdecor').click(); await wait(300); return; }
       const tab = document.getElementById('cafeTab' + id);
       if (tab.getAttribute('aria-expanded') !== 'true') { tab.click(); await wait(300); }
     };

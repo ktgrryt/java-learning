@@ -3828,6 +3828,7 @@
         '  </div>' +
         '  <section class="cafe-panel" id="cafePanel" role="dialog" aria-labelledby="cafePanelTitle" tabindex="-1" hidden>' +
         '    <header class="cafe-panel-head"><h2 id="cafePanelTitle"></h2>' +
+        '      <div class="cafe-panel-tabs" id="cafePanelTabs" role="group" aria-label="買う物の種類"></div>' +
         '      <button class="cafe-panel-close" type="button" data-panel="" aria-label="閉じて店を見る">×</button></header>' +
         '    <div class="cafe-panel-body" id="cafePanelBody"></div>' +
         '  </section>' +
@@ -3846,7 +3847,14 @@
     if (!button || button.disabled) { return; }
     var id = button.dataset.id;
     if (button.dataset.panel != null) {
-      openCafePanel(button.dataset.panel === cafePanel ? null : button.dataset.panel || null);
+      // 設備と飾りは1つのボタンにまとまっているので、飾りを見ているときも同じボタンで閉じる
+      openCafePanel(button.dataset.panel === cafeDockOf(cafePanel) ? null : button.dataset.panel || null);
+    } else if (button.dataset.shelf) {
+      if (button.dataset.shelf !== cafePanel) {
+        cafePanel = button.dataset.shelf;
+        paintCafe();
+        document.getElementById('cafePanelBody').scrollTop = 0;
+      }
     } else if (button.dataset.view) {
       showCafeSide(button.dataset.view === 'inside');
     } else if (button.id === 'cafeExpandBtn') {
@@ -3870,7 +3878,34 @@
     }
   }
 
-  /** 設備・飾り・店舗・アイテム・成長記録の画面を開く。null なら閉じて、店の絵だけにする。 */
+  /** その画面を開くボタン。設備と飾りは「設備・飾り」の1つにまとまっていて、画面の上で切り替える。 */
+  function cafeDockOf(panel) { return panel === 'decor' ? 'equipment' : panel; }
+
+  /** 設備と飾りを切り替える見出し。それ以外の画面では出さない。 */
+  function renderCafePanelTabs() {
+    if (cafeDockOf(cafePanel) !== 'equipment') { return ''; }
+    return [['equipment', '設備', cafeBuyableGear()], ['decor', '飾り', cafeBuyableDecor()]].map(function (tab) {
+      return '<button type="button" id="cafeTab' + (tab[0] === 'decor' ? 'decor' : 'gear') + '" data-shelf="' + tab[0]
+        + '" aria-pressed="' + (cafePanel === tab[0]) + '">' + tab[1]
+        + (tab[2] ? '<em aria-label="買えるもの' + tab[2] + '件">' + tab[2] + '</em>' : '') + '</button>';
+    }).join('');
+  }
+
+  /** いま買える設備（自動営業を含む）と、飾りの数。 */
+  function cafeBuyableGear() {
+    var cafe = cafeState();
+    return (cafe.upgrades || []).concat(cafe.automation || []).filter(function (item) {
+      return item.available && !item.owned && cafe.cash >= item.cost;
+    }).length;
+  }
+  function cafeBuyableDecor() {
+    var cafe = cafeState();
+    return (cafe.decor || []).filter(function (item) {
+      return item.revealed && !item.owned && cafe.cash >= item.cost;
+    }).length;
+  }
+
+  /** 設備・飾り・店舗・アイテム・模様替え・成長記録の画面を開く。null なら閉じて、店の絵だけにする。 */
   function openCafePanel(section) {
     var from = cafePanel;
     cafePanel = section;
@@ -3880,7 +3915,7 @@
       document.getElementById('cafePanel').focus({ preventScroll: true });
       if (section === 'items') { acknowledgeCafeItems(); }
     } else {
-      var back = document.getElementById('cafeTab' + from);
+      var back = document.getElementById('cafeTab' + cafeDockOf(from));
       if (back) { back.focus({ preventScroll: true }); }
     }
   }
@@ -3926,11 +3961,12 @@
     root.classList.toggle('panel-open', !!cafePanel);
     document.getElementById('cafePanel').hidden = !cafePanel;
     document.getElementById('cafePanelTitle').textContent = cafePanel ? panels[cafePanel][0] : '';
+    document.getElementById('cafePanelTabs').innerHTML = renderCafePanelTabs();
     body.innerHTML = cafePanel ? panels[cafePanel][1]() : '';
     body.scrollTop = top;
 
     if (held && !root.contains(held)) {
-      var again = key && (inPanel ? body : root).querySelector(key);
+      var again = key && (inPanel ? document.getElementById('cafePanel') : root).querySelector(key);
       if (again && !again.disabled) {
         again.focus({ preventScroll: true });
       } else if (inPanel && cafePanel) {
@@ -4051,22 +4087,14 @@
   /** 舞台の下に並ぶ、設備・飾り・店舗・アイテム・成長記録の入口。いま買える物の数を印に出す。 */
   function renderCafeDock() {
     var cafe = cafeState();
-    function buyable(list) {
-      return (list || []).filter(function (item) {
-        return item.available && !item.owned && cafe.cash >= item.cost;
-      }).length;
-    }
     function button(id, picture, label, count, notify) {
-      var open = cafePanel === id;
+      var open = cafeDockOf(cafePanel) === id;
       return '<button type="button" class="cafe-dock-btn' + (open ? ' active' : '') + (notify ? ' has-notification' : '')
         + '" id="cafeTab' + id + '" data-panel="' + id + '" aria-expanded="' + open + '" aria-controls="cafePanel">'
         + '<span class="cafe-dock-pic" aria-hidden="true">' + picture + '</span><strong>' + label + '</strong>'
         + (count ? '<em class="cafe-dock-count" aria-label="買えるもの' + count + '件">' + count + '</em>' : '') + '</button>';
     }
-    return button('equipment', CafeScene.icon('grindstand'), '設備', buyable(cafe.upgrades) + buyable(cafe.automation)) +
-      button('decor', CafeScene.icon('terrace'), '飾り', (cafe.decor || []).filter(function (item) {
-        return item.revealed && !item.owned && cafe.cash >= item.cost;
-      }).length) +
+    return button('equipment', CafeScene.icon('grindstand'), '設備・飾り', cafeBuyableGear() + cafeBuyableDecor()) +
       (cafeNetworkUnlocked()
         ? button('network', '<img src="' + CafeScene.thumb(cafeLook('shop')) + '" width="480" height="440" alt="">', '店舗',
           cafe.expansionCost != null && cafe.cash >= cafe.expansionCost ? 1 : 0)
