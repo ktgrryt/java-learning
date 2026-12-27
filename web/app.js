@@ -4067,7 +4067,6 @@
       button('decor', CafeScene.icon('terrace'), '飾り', (cafe.decor || []).filter(function (item) {
         return item.revealed && !item.owned && cafe.cash >= item.cost;
       }).length) +
-      (cafeLookChoices().length ? button('look', CafeScene.icon('painting'), '模様替え') : '') +
       (cafeNetworkUnlocked()
         ? button('network', '<img src="' + CafeScene.thumb(cafeLook('shop')) + '" width="480" height="440" alt="">', '店舗',
           cafe.expansionCost != null && cafe.cash >= cafe.expansionCost ? 1 : 0)
@@ -4077,6 +4076,7 @@
           return !item.owned && cafe.cash >= item.cost;
         }).length, cafe.unseenItemCount > 0)
         : '') +
+      (cafeLookChoices().length ? button('look', CafeScene.icon('painting'), '模様替え') : '') +
       button('record', CafeScene.icon('memoboard'), '成長記録');
   }
 
@@ -4802,6 +4802,7 @@
       ? api('cafe/decor/place', { slot: item.slot, id: item.placed ? '' : id })
       : api('cafe/decor/purchase', { id: id }))
       .then(function (res) {
+        var was = cafeState();
         applyDelta(res.delta);
         renderHeader();
         if (currentView !== 'cafe') { return; }
@@ -4810,8 +4811,7 @@
         if (!item.owned) { showCafeDecorRevealed(before); }
         if (item.placed) { return; }
         CafeScene.spotlight(id);
-        if (!item.owned) { shopToast(res.decor.emoji + ' 「' + res.decor.name + '」を' + (item.inside ? cafeInsideName() : cafeOutsideName()) + 'に置きました。居心地 +'
-          + numberText(cafeState().comfortPercent) + '%'); }
+        if (!item.owned) { shopToast(res.decor.emoji + ' 「' + res.decor.name + '」を' + (item.inside ? cafeInsideName() : cafeOutsideName()) + 'に置きました', was); }
       })
       .catch(toastError)
       .finally(function () { cafeDecorBusy = false; });
@@ -4820,13 +4820,14 @@
   function purchaseCafeUpgrade(id) {
     api('cafe/purchase', { id: id })
       .then(function (res) {
+        var was = cafeState();
         applyDelta(res.delta);
         renderHeader();
         cafeInside = true;   // 設備は店内に並ぶので、外を見ていたら中へ移して見せる
         renderCafe();
         showCafePurchase(null, cafeState().upgrades, id);
         // 前の設備が店に残ることもあるので「〜から〜へ」とは言わない
-        shopToast(res.upgrade.emoji + ' 「' + res.upgrade.name + '」を導入しました');
+        shopToast(res.upgrade.emoji + ' 「' + res.upgrade.name + '」を導入しました', was);
       })
       .catch(toastError);
   }
@@ -4834,13 +4835,14 @@
   function purchaseCafeAutomation(id) {
     api('cafe/automation/purchase', { id: id })
       .then(function (res) {
+        var was = cafeState();
         applyDelta(res.delta);
         renderHeader();
         cafeInside = true;   // 設備は店内に並ぶので、外を見ていたら中へ移して見せる
         renderCafe();
         showCafePurchase('auto', cafeState().automation, id);
         syncCafePassiveMode();
-        shopToast(res.automation.emoji + ' 「' + res.automation.name + '」が自動営業を始めました');
+        shopToast(res.automation.emoji + ' 「' + res.automation.name + '」が自動営業を始めました', was);
       })
       .catch(toastError);
   }
@@ -4848,11 +4850,13 @@
   function purchaseCafeItem(id) {
     api('cafe/item/purchase', { id: id })
       .then(function (res) {
+        var was = cafeState();
         applyDelta(res.delta);
         renderHeader();
         renderCafe();
         showCafeCollected(id);
-        shopToast(res.item.emoji + ' 「' + res.item.name + '」を獲得しました');
+        shopToast(res.item.emoji + ' 「' + res.item.name + '」を獲得しました', was,
+          ((cafeState().items || []).filter(function (each) { return each.id === id; })[0] || {}).description);
       })
       .catch(toastError);
   }
@@ -4860,11 +4864,11 @@
   function expandCafeNetwork() {
     api('cafe/expand', {})
       .then(function (res) {
+        var was = cafeState();
         applyDelta(res.delta);
         renderHeader();
         renderCafe();
-        shopToast('+' + numberText(res.expansion.addedStores) + '店舗オープン！ 全'
-          + numberText(res.expansion.storeCount) + '店舗になりました');
+        shopToast('+' + numberText(res.expansion.addedStores) + '店舗オープン！', was);
       })
       .catch(toastError);
   }
@@ -4872,10 +4876,11 @@
   function purchaseCafeInvestment() {
     api('cafe/investment/purchase', {})
       .then(function (res) {
+        var was = cafeState();
         applyDelta(res.delta);
         renderHeader();
         renderCafe();
-        shopToast(res.investment.emoji + ' 「' + res.investment.name + '」へ投資しました');
+        shopToast(res.investment.emoji + ' 「' + res.investment.name + '」へ投資しました', was);
       })
       .catch(toastError);
   }
@@ -7516,12 +7521,53 @@
   /**
    * カフェの買い物の結果。続けて買ったときは最後の1件だけを出す。
    * 全部を順番に出すと、あとの大事な通知（報酬など）が何十秒も待たされるため。
+   * was は買う前のカフェの状態。いまと比べて、買ったことで上がった効果を並べる。effect は、数字に出ない効果の説明。
    */
-  function shopToast(message) {
+  function shopToast(message, was, effect) {
+    var gains = cafeGains(was, cafeState());
     notificationQueue = notificationQueue.filter(function (each) { return !each.shop; });
     var last = activeNotification && activeNotification.shop;
-    enqueueNotification({ type: 'message', message: String(message), duration: 5000, shop: true });
+    enqueueNotification({ type: 'message', message: String(message), effect: effect || '', gains: gains,
+      duration: 8000, shop: true });
     if (last) { dismissNotification(); }
+  }
+
+  /** 買う前と買ったあとを比べて、上がった効果だけを返す（{ label, before, after, percent }）。 */
+  function cafeGains(was, now) {
+    function plusPercent(value) { return '+' + numberText(value) + '%'; }
+    function times(value) { return '×' + multiplierText(value); }
+    function trophy(cafe) {   // 生涯学習トロフィーは、アイテムの数だけ学習報酬を増やす
+      var owned = (cafe.items || []).filter(function (item) { return item.owned; });
+      return owned.reduce(function (sum, item) {
+        return sum + (item.effects || []).filter(function (e) { return e.type === 'item_count_bonus'; })
+          .reduce(function (total, e) { return total + e.value * owned.length; }, 0);
+      }, 0);
+    }
+    var gains = [];
+    function add(label, before, after, text, percent) {
+      before = Number(before || 0);
+      after = Number(after || 0);
+      if (after <= before) { return; }
+      var up = percent && before > 0 ? (after / before - 1) * 100 : 0;
+      gains.push({ label: label, before: before > 0 ? text(before) : 'なし', after: text(after),
+        percent: up >= 0.1 ? '+' + up.toLocaleString('ja-JP', { maximumFractionDigits: up < 10 ? 1 : 0 }) + '%' : '' });
+    }
+    add('注文売上', was.salesBonusPercent, now.salesBonusPercent, plusPercent);
+    add('1回の杯数', was.extraCups, now.extraCups, function (value) { return '+' + numberText(value) + '杯'; });
+    add('章ボーナス', was.chapterBonusPercent, now.chapterBonusPercent, plusPercent);
+    add('正解チップ', was.quizTipPercent, now.quizTipPercent, plusPercent);
+    add('復習報酬', was.reviewBonusPercent, now.reviewBonusPercent, plusPercent);
+    add('そろえボーナス', was.synergyMultiplierBasisPoints || 10000, now.synergyMultiplierBasisPoints || 10000, times);
+    add('居心地', was.comfortPercent, now.comfortPercent, plusPercent);
+    add('店舗数', was.storeCount, now.storeCount, function (value) { return numberText(value) + '店舗'; });
+    add('投資の上乗せ', was.investmentBonusPercent, now.investmentBonusPercent, plusPercent);
+    add('トロフィーの上乗せ', trophy(was), trophy(now), plusPercent);
+    add('1問売上', was.nextOrderCash, now.nextOrderCash, cafeNumberText, true);
+    // 自動売上は1問売上に比例して動く。両方並べても同じ伸びなので、自動売上だけが上がったときに出す
+    if (now.nextOrderCash === was.nextOrderCash) {
+      add('自動売上 / 分', was.passiveCashPerMinute, now.passiveCashPerMinute, cafeNumberText, true);
+    }
+    return gains;
   }
 
   function enqueueNotification(notification) {
@@ -7630,7 +7676,14 @@
         + actionHtml;
     } else {
       el.innerHTML = '<div class="toast-message-body"><span>' + esc(notification.message) + '</span>'
-        + toastCloseButtonHtml() + '</div>';
+        + toastCloseButtonHtml() + '</div>'
+        + (notification.effect ? '<p class="toast-effect">' + esc(notification.effect) + '</p>' : '')
+        + ((notification.gains || []).length
+          ? '<dl class="toast-gains">' + notification.gains.map(function (gain) {
+            return '<div><dt>' + esc(gain.label) + '</dt><dd>' + esc(gain.before) + ' → <b>' + esc(gain.after) + '</b>'
+              + (gain.percent ? '<em>' + esc(gain.percent) + '</em>' : '') + '</dd></div>';
+          }).join('') + '</dl>'
+          : '');
     }
     bindNotificationEvents(el, notification);
   }

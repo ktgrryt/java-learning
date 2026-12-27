@@ -95,6 +95,7 @@ function connect(url) {
              title: (q('.hero-title') || {}).textContent || '',
              coin: (q('#statCafe b') || {}).textContent || '',
              tabs: document.querySelectorAll('.cafe-dock-btn').length,
+             lastTabs: [...document.querySelectorAll('.cafe-dock-btn strong')].slice(-2).map(n => n.textContent).join(),
              panel: !document.getElementById('cafePanel').hidden,
              sidebar: getComputedStyle(document.querySelector('.sidebar')).display,
              scrolls: q('#content').scrollHeight - q('#content').clientHeight,
@@ -105,6 +106,7 @@ function connect(url) {
   check(head.title.length > 0, '店構えの称号が出る', head.title);
   check(head.coin.length > 0, 'ヘッダにコインが出る', head.coin);
   check(head.tabs === 6, '設備・飾り・模様替え・店舗・アイテム・成長記録のボタンがある', head.tabs);
+  check(head.lastTabs === '模様替え,成長記録', '模様替えは右から2番目にある', head.lastTabs);
   check(head.panel === false && head.stage >= 99,
     '開いた直後は店の絵だけが画面いっぱいに出る', head);
   check(head.scrolls <= 0, 'カフェ画面は縦にスクロールしない（一画面で完結する）', head.scrolls);
@@ -452,7 +454,7 @@ function connect(url) {
   // ── 復習手当の設備が設備の画面に出ているか ────────────────
   //
   // 常連サービス系統（今日の1杯目）を差し替えた系統。系統の一覧は
-  // `web/app.js` の trackOrder / effectLabel / EQUIPMENT_HELP の3か所に散っているので、
+  // `web/app.js` の trackOrder / EQUIPMENT_LABEL / EQUIPMENT_HELP の3か所に散っているので、
   // どれか1つを直し忘れると「設備が出ない」「?の説明が注文売上になる」で気づく。
   await ev(`location.hash = '#cafe'`);
   await sleep(1200);
@@ -554,6 +556,51 @@ function connect(url) {
   })()`);
   check(second.added === 0, '同じ日の2回目はコインが入らない', second);
   check(!second.toastShown, '2回目は通知も出ない', second);
+
+  // ── 買い物の通知に、上がった効果が「前 → 後」で出る ───────────────
+  await ev(`location.hash = '#cafe'`);
+  await sleep(1200);
+  const gains = await ev(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const cafe = async () => (await (await fetch('/api/state')).json()).progress.cafe;
+    const open = async id => {
+      const tab = document.getElementById('cafeTab' + id);
+      if (tab.getAttribute('aria-expanded') !== 'true') { tab.click(); await wait(300); }
+    };
+    const num = text => Number(text.replace(/[^0-9.]/g, ''));
+    const buy = async button => {
+      button.click(); await wait(1100);
+      const rows = {};
+      document.querySelectorAll('#toast .toast-gains > div').forEach(row => {
+        rows[row.querySelector('dt').textContent] = row.querySelector('dd').textContent; });
+      return { rows, effect: (document.querySelector('#toast .toast-effect') || {}).textContent || '' };
+    };
+    const out = {};
+    await open('equipment');
+    const c0 = await cafe();
+    out.chapter = await buy(document.querySelector('.effect-chapter .cafe-buy'));
+    const c1 = await cafe();
+    out.chapterRight = out.chapter.rows['章ボーナス'] === (c0.chapterBonusPercent ? '+' + c0.chapterBonusPercent.toLocaleString('ja-JP') + '%' : 'なし')
+      + ' → +' + c1.chapterBonusPercent.toLocaleString('ja-JP') + '%';
+    out.sales = await buy(document.querySelector('.effect-sales .cafe-buy'));
+    const c2 = await cafe();
+    out.salesRight = (out.sales.rows['注文売上'] || '').endsWith('→ +' + c2.salesBonusPercent.toLocaleString('ja-JP') + '%')
+      && /→ .*\\+[0-9.]+%$/.test(out.sales.rows['1問売上'] || '');
+    out.auto = await buy(document.querySelector('.cafe-automation-buy'));
+    await open('decor');
+    out.decor = await buy([...document.querySelectorAll('.cafe-decor-card')].find(b => !b.disabled && !b.classList.contains('owned') && !b.classList.contains('secret')));
+    await open('items');
+    const itemButton = document.querySelector('#cafePanelitems .cafe-item-buy:not(:disabled)');
+    const item = c2.items.find(i => i.id === itemButton.dataset.id);
+    out.item = await buy(itemButton);
+    out.itemRight = out.item.effect === item.description;
+    return out;
+  })()`);
+  check(gains.chapterRight && Object.keys(gains.chapter.rows).length === 1 && gains.salesRight,
+    '設備を買った通知に、上がった効果だけが「前 → 後」で出る', gains);
+  check('自動売上 / 分' in gains.auto.rows && '居心地' in gains.decor.rows && '1問売上' in gains.decor.rows,
+    '自動営業と飾りを買った通知にも、上がった効果が出る', gains);
+  check(gains.itemRight, 'アイテムを買った通知に、その効果の説明が出る', gains.item);
 
   // ── 学習画面へ戻れるか（振り分けが壊れていないか）──────────
   await ev(`location.hash = '#1-1'`);
