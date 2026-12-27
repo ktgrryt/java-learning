@@ -128,6 +128,21 @@ function connect(url) {
     && sides.outside.label && sides.outside.label !== sides.inside.label,
     '外観と店内をボタンで行き来できる', sides);
 
+  // 入った直後に映るのは外観。その間は「外観」が選ばれていて、店内へ入ったら「店内」に変わる
+  const walkIn = await ev(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const pressed = () => [...document.querySelectorAll('#cafeView [aria-pressed="true"]')].map(b => b.dataset.view).join();
+    location.hash = '#menu';
+    await wait(500);
+    location.hash = '#cafe';
+    await wait(400);
+    const first = pressed();
+    for (let i = 0; i < 40 && pressed() !== 'inside'; i++) { await wait(250); }
+    return { first: first, then: pressed() };
+  })()`);
+  check(walkIn.first === 'outside' && walkIn.then === 'inside',
+    'カフェに入った直後は「外観」、店内へ移ったら「店内」が選ばれている', walkIn);
+
   for (const tab of ['equipment', 'decor', 'network', 'items', 'record']) {
     const panel = await ev(`(() => {
       const b = document.getElementById('cafeTab${tab}');
@@ -151,6 +166,37 @@ function connect(url) {
   })()`);
   check(journey.cards.length === journey.level + 1 && journey.needs === 1,
     'お店の成長記録は「次の店・いまの店・これまでの店」だけで、必要★は次の1つだけ', journey);
+
+  // ── 狭い枠と、買える品の見え方 ─────────────────────────────
+  const cut = await ev(`[...document.querySelectorAll('.cafe-meta-row b')]
+    .filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent)`);
+  check(cut.length === 0, '成長記録の成績の数字が途中で切れない', cut);
+  const shelves = {};
+  for (const [name, width, height] of [['PC', 1440, 900], ['スマートフォン', 390, 844]]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    shelves[name] = await ev(`(async () => {
+      if (!document.getElementById('cafePanelitems')) { document.getElementById('cafeTabitems').click(); }
+      await new Promise(r => setTimeout(r, 700));
+      const body = document.getElementById('cafePanelBody').getBoundingClientRect();
+      const buy = document.querySelector('#cafePanelitems .cafe-item-buy:not(:disabled)');
+      return { empty: document.querySelectorAll('.cafe-shelf .empty').length,
+               buy: buy && Math.round(buy.getBoundingClientRect().bottom), body: Math.round(body.bottom) };
+    })()`);
+  }
+  await send('Emulation.clearDeviceMetricsOverride');
+  check(Object.values(shelves).every(s => s.empty <= 6 && s.buy && s.buy <= s.body),
+    'アイテムの画面を開いてすぐ、買える品のボタンが見えている', shelves);
+  const words = await ev(`(async () => {
+    const found = [];
+    for (const id of ['equipment', 'network', 'items', 'record']) {
+      if (!document.getElementById('cafePanel' + id)) { document.getElementById('cafeTab' + id).click(); }
+      await new Promise(r => setTimeout(r, 200));
+      const text = document.getElementById('cafePanelBody').textContent;
+      (text.match(/Rank|覚醒|シナジー|レリック|実効|スロット/g) || []).forEach(w => found.push(id + ':' + w));
+    }
+    return found;
+  })()`);
+  check(words.length === 0, 'カフェの説明に、内部の言葉（Rank・系統覚醒・シナジーなど）が出ない', words);
 
   const closed = await ev(`(async () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -311,17 +357,17 @@ function connect(url) {
   }
 
 
-  // ── 復習手当スロットが設備タブに出ているか ────────────────
+  // ── 復習手当の設備が設備の画面に出ているか ────────────────
   //
   // 常連サービス系統（今日の1杯目）を差し替えた系統。系統の一覧は
   // `web/app.js` の trackOrder / effectLabel / EQUIPMENT_HELP の3か所に散っているので、
-  // どれか1つを直し忘れると「スロットが出ない」「?の説明が販売戦略になる」で気づく。
+  // どれか1つを直し忘れると「設備が出ない」「?の説明が注文売上になる」で気づく。
   await ev(`location.hash = '#cafe'`);
   await sleep(1200);
   await ev(`document.getElementById('cafePanelequipment') || document.getElementById('cafeTabequipment').click()`);
   await sleep(300);
   const reviewTrack = await ev(`(() => {
-    const labels = [...document.querySelectorAll('#cafePanelequipment .upgrade-type')]
+    const labels = [...document.querySelectorAll('#cafePanelequipment .equipment-title-row > b')]
       .map(n => n.textContent.trim());
     const help = document.getElementById('equipmentHelp-review');
     const chips = [...document.querySelectorAll('#cafePanelequipment .cafe-effects span')]
@@ -333,7 +379,7 @@ function connect(url) {
     };
   })()`);
   check(reviewTrack.labels.indexOf('復習手当') >= 0,
-    '設備タブに復習手当スロットが出ている', reviewTrack.labels);
+    '設備の画面に復習手当が出ている', reviewTrack.labels);
   check(reviewTrack.labels.indexOf('常連サービス') < 0,
     '差し替えた常連サービスは残っていない', reviewTrack.labels);
   check(reviewTrack.helpTitle.indexOf('復習手当') >= 0,
@@ -435,7 +481,7 @@ function connect(url) {
     console.log(`\n${RED}カフェ画面の検査に失敗しました（${failures}件）${RESET}`);
     process.exit(1);
   }
-  console.log(`\n${GREEN}CAFE UI OK: 描画・一画面の構成・外観と店内・成長記録・購入・自動売上・復習手当スロット・期限ぶんの復習報酬（通知と履歴）・学習画面への復帰を確認しました${RESET}`);
+  console.log(`\n${GREEN}CAFE UI OK: 描画・一画面の構成・外観と店内・成長記録・購入・自動売上・復習手当・期限ぶんの復習報酬（通知と履歴）・学習画面への復帰を確認しました${RESET}`);
 })().catch(e => {
   console.error(`${RED}検査を実行できませんでした: ${e.message}${RESET}`);
   process.exit(1);

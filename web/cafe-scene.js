@@ -781,7 +781,10 @@
     if (!to || s.cam.at > 0.8) {
       var was = s.mix > 0.5;
       s.mix = to ? Math.min(1, s.mix + dt / WALK_FADE) : Math.max(0, s.mix - dt / WALK_FADE);
-      if (was !== s.mix > 0.5) { s.fx = []; }
+      if (was !== s.mix > 0.5) {
+        s.fx = [];
+        if (s.onSide) { s.onSide(!!to); }
+      }
     }
     if (s.mix === to && Math.abs(s.cam.at - to) < 0.001) { arrive(s); }
   }
@@ -790,6 +793,7 @@
     s.walk = null;
     s.mix = s.view.inside ? 1 : 0;
     s.cam = { at: s.mix, v: 0 };
+    if (s.onSide) { s.onSide(!!s.mix); }
   }
 
   // ------------------------------------------------------- 買った物を見せる
@@ -876,10 +880,12 @@
    * 店の絵を更新する。見た目が変わったときだけ true を返す。
    * view.inside なら店内、無ければ外観。view.walk を付けると、前に見ていた側から歩いて移る
    * （秒数を入れると、歩き出す前にその間だけ立ち止まって見せる）。無ければその場で切り替わる。
+   * view.onSide は、見えている側が外と店内で入れ替わったときに呼ぶ（引数は店内なら true）。
    * 自動売上のたびに呼ばれるので、同じ店なら動いている人や車をそのまま続ける。
    */
   function render(node, view) {
     var walk = view.walk;
+    var onSide = view.onSide;
     var level = clamp(Math.round(view.level) || 1, 1, MAX_LEVEL);
     view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), decor: view.decor || [], decorInside: view.decorInside || [], from: view.from, inside: !!view.inside };
     if (!stage || stage.node !== node) {
@@ -888,6 +894,7 @@
     }
     var s = stage;
     var sig = signature(view);
+    if (onSide || !view.inside) { s.onSide = onSide; }
     if (s.sig === sig) { wake(); return false; }
     var first = !s.view;
     var before = first ? (view.from && view.from < level ? { level: view.from, inside: view.inside } : null) : s.view;

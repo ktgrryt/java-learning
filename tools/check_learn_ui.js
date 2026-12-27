@@ -309,6 +309,16 @@ const HELPERS = `window.__t = {
     return Object.assign(r, { stars: window.__t.stars(), status: window.__t.status() });
   })()`);
   check(wrong.verdict === 'ng', '誤答が不合格として描かれる', wrong);
+  // 直すときに見比べるので、書いたコードの先頭と結果の見出しが、同じ1画面に入っていること
+  const together = await ev(`(async () => {
+    await window.__t.sleep(700);
+    const top = document.querySelector('.topbar').getBoundingClientRect().bottom;
+    const code = document.querySelector('#task-${TASK} .editor-input').getBoundingClientRect();
+    const head = document.querySelector('#result-${TASK} .card-h').getBoundingClientRect();
+    return { bar: Math.round(top), code: Math.round(code.top), result: Math.round(head.bottom), window: innerHeight };
+  })()`);
+  check(together.code >= together.bar - 1 && together.result <= together.window,
+    '不合格のとき、書いたコードと結果が1画面に並ぶ', together);
   check(wrong.failedCases >= 1 && wrong.details >= 1,
     '通らなかったケースと、その中身（差分）が出る', wrong);
   check(wrong.stars === '0' && wrong.status === '',
@@ -1908,6 +1918,43 @@ const HELPERS = `window.__t = {
   })()`);
   check(placed.side[0] === 0 && placed.side[1] <= placed.main[0] + 1,
     'サイドバーは左に出て、本文はその右に並ぶ', placed);
+
+  // ── 開閉は控えておき、次に開いたときも同じにする（控えが無ければ閉じる） ──────────
+  const sideHidden = () => ev(`document.body.classList.contains('sidebar-hidden')`);
+  const kept = {};
+  await open('#menu');
+  kept.open = await sideHidden();
+  await ev(`document.getElementById('sidebarToggle').click()`);
+  await open('#menu');
+  kept.closed = await sideHidden();
+  await ev(`localStorage.removeItem('jq-sidebar-hidden')`);
+  await open('#menu');
+  kept.fresh = await sideHidden();
+  check(kept.open === false && kept.closed === true && kept.fresh === true,
+    'サイドバーの開閉は読み込み直しても残り、はじめは閉じている', kept);
+  const icon = await ev(`(() => {
+    const b = document.getElementById('sidebarToggle');
+    return { text: b.textContent.trim(), label: b.getAttribute('aria-label'), width: Math.round(b.getBoundingClientRect().width) };
+  })()`);
+  check(icon.text === '' && icon.label && icon.width <= 48, '検索は虫眼鏡だけのボタン（読み上げの名前は残す）', icon);
+
+  // 狭い画面では一覧が本文の上に重なるので、レッスンを選んだら閉じる
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await open('#menu');
+  const picked = await ev(`(async () => {
+    document.getElementById('sidebarToggle').click();
+    await window.__t.sleep(150);
+    const before = document.body.classList.contains('sidebar-hidden');
+    const row = document.querySelector('#sidebarTree .lessons:not([hidden]) .lesson');
+    row.click();
+    await window.__t.sleep(600);
+    return { before: before, after: document.body.classList.contains('sidebar-hidden'), hash: location.hash };
+  })()`);
+  await send('Emulation.clearDeviceMetricsOverride');
+  check(!picked.before && picked.after && picked.hash !== '#menu',
+    'スマートフォンの幅では、一覧からレッスンを選ぶと一覧が閉じる', picked);
+  await open('#menu');
+  await ev(`document.getElementById('sidebarToggle').click()`);
   await open('#cafe');
   const inCafe = await ev(`(() => {
     const shown = id => getComputedStyle(document.getElementById(id)).display !== 'none';

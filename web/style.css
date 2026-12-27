@@ -436,15 +436,14 @@ body.view-lesson .bar-end { flex: 1 1 0; justify-content: flex-end; }
   color: var(--pick-dim);
   transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
-.bar-icon { position: relative; width: 44px; padding: 0; }
+.bar-icon,
+.bar-search { position: relative; width: 44px; padding: 0; }
 body.view-lesson .bar-icon.lesson-cafe { display: inline-flex; }
-.bar-icon .ui-icon { width: 21px; height: 21px; }
-/* 「レッスンを検索」。どの画面でも同じ場所に出し、右に章とレッスンの一覧を開く
+.bar-icon .ui-icon,
+.bar-search .ui-icon { width: 21px; height: 21px; }
+/* 虫眼鏡。文字を付けると入力欄に見えるので、印だけにする。どの画面でも同じ場所に出し、左に章とレッスンの一覧を開く
    （隠すのは初回案内の最中だけ → body.view-onboarding）。場所によって出たり消えたり
    するボタンは、あることを覚えていられない。 */
-.bar-search { gap: 10px; padding: 0 14px; border-color: var(--bar-line); font-size: 15px; }
-body.view-lesson .bar-search { width: 44px; padding: 0; border-color: transparent; }
-body.view-lesson .bar-search span { display: none; }
 .bar-icon:hover,
 .bar-search:hover { background: color-mix(in srgb, var(--bar-text) 10%, transparent); color: var(--bar-text); }
 .bar-icon[aria-expanded="true"],
@@ -1692,6 +1691,7 @@ body.view-onboarding .content { margin-right: 0; }
   color: #fffaf0;
   font-size: 23px;
   line-height: 1.3;
+  text-wrap: balance;
 }
 .cafe-level-label {
   margin-bottom: 3px;
@@ -2086,10 +2086,10 @@ body.view-onboarding .content { margin-right: 0; }
   font-weight: 600;
   white-space: nowrap;
 }
-/* コレクション棚。段の数は幅で変わるので、板は升目ごとに描いて横へつなげる */
+/* コレクション棚。1段に6つ（app.js の renderCafeShelf と同じ数）。板は升目ごとに描いて横へつなげる */
 .cafe-shelf {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px 0;
   margin: 14px 0 0;
   padding: 12px 14px 14px;
@@ -2108,7 +2108,7 @@ body.view-onboarding .content { margin-right: 0; }
   box-shadow: 0 3px 4px rgb(40 20 8 / 35%);
   font-size: 40px;
 }
-.cafe-shelf .cafe-icon { width: 70px; height: 70px; }
+.cafe-shelf .cafe-icon { width: 70px; max-width: 100%; height: 70px; object-fit: contain; }
 .cafe-shelf li.empty::before {
   width: 26px;
   height: 5px;
@@ -2524,8 +2524,8 @@ body.view-onboarding .content { margin-right: 0; }
   padding-top: 10px;
 }
 .equipment-upgrade-btn { min-width: 205px; }
-.equipment-upgrade-btn s { margin-right: 3px; color: var(--text-faint); font-weight: 500; }
-.equipment-shortage { color: var(--text-faint); font-size: 9.5px; }
+.cafe-buy s { margin-right: 3px; font-weight: 500; opacity: 0.75; }
+.equipment-shortage { color: var(--text-dim); font-size: 12px; }
 
 .upgrade-tiers { display: flex; flex-direction: column; gap: 14px; }
 .upgrade-tier {
@@ -2573,28 +2573,23 @@ body.view-onboarding .content { margin-right: 0; }
   font-size: 22px;
 }
 .upgrade-body { min-width: 0; }
-.upgrade-type {
-  display: block;
-  width: fit-content;
-  margin-bottom: 1px;
-  color: var(--text-faint);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
 .upgrade-body b { display: block; font-size: 12.5px; }
 .upgrade-body small { display: block; color: var(--text-faint); font-size: 10.5px; line-height: 1.45; }
 .cafe-buy {
   min-width: 82px;
-  padding: 7px 9px;
-  border: 1px solid var(--accent-dim);
+  min-height: 42px;
+  padding: 7px 16px;
+  border: 1px solid transparent;
   border-radius: 8px;
-  background: transparent;
-  color: var(--accent);
-  font-size: 10.5px;
+  background: var(--accent-surface);
+  color: var(--on-accent);
+  font-size: 14px;
   font-weight: 700;
+  transition: filter 0.15s;
 }
-.cafe-buy:hover:not(:disabled) { background: rgba(232, 163, 61, 0.12); }
+.cafe-buy:hover:not(:disabled) { filter: brightness(1.12); }
+/* 買えない間は塗らない。塗ったボタンが並ぶと、いま買える物が埋もれる */
+.cafe-buy:disabled { border-color: var(--border); background: transparent; color: var(--text-dim); opacity: 1; }
 .upgrade-card.owned .cafe-buy { border-color: var(--ok); color: var(--ok); }
 
 /* 見出しと右側のバッジは、横に並べきれないときは行を分ける。
@@ -2794,6 +2789,12 @@ kbd {
   .task-block:not(.task-focus) .card-code > .editor .editor-input {
     min-height: max(275px, var(--ed-room));
     resize: none;
+  }
+  /* 結果が出たら、コードの空いた所を詰めて、書いたコードと結果を1画面に並べる */
+  .task-block:not(.task-focus) .task-work:has(> .result:not(:empty)) > .card-code { flex: 0 0 auto; }
+  .task-block:not(.task-focus) .task-work:has(> .result:not(:empty)) > .card-code > .editor .editor-input {
+    min-height: 200px;
+    max-height: max(200px, calc(var(--task-h) * 0.5));
   }
 }
 
@@ -4636,8 +4637,6 @@ pre.code-plain { color: var(--text); }
   body.view-lesson .topbar,
   body.view-task .topbar { gap: 16px; padding: 0 12px; }
   .top-nav { gap: 18px; }
-  .bar-search { width: 44px; padding: 0; border-color: transparent; }
-  .bar-search span { display: none; }
   /* レッスンの中は2段にする。1段目に戻る道と道具、2段目に「レッスンの流れ」。
      高さは変数を変えるだけで、本文の始まり・一覧・通知の位置がそろって下がる */
   body.view-lesson { --topbar-h: 100px; }
@@ -4742,6 +4741,8 @@ pre.code-plain { color: var(--text); }
   .cafe-hud .hero-title { font-size: 16px; }
   .cafe-hud-side { top: 10px; right: 10px; gap: 6px; }
   .cafe-hud-side .cafe-hud { padding: 5px 10px 6px; }
+  /* 店の名前の札と並ぶよう、自動売上は見出しと数を縦に積んで幅を詰める */
+  .cafe-passive-metric { flex-direction: column; align-items: flex-end; gap: 0; }
   .cafe-buff { padding: 3px 9px; font-size: 12px; }
   .cafe-opening { padding: 10px 24px 12px; }
   .cafe-opening b { font-size: 18px; }
@@ -4751,6 +4752,10 @@ pre.code-plain { color: var(--text); }
   .cafe-item-grid { grid-template-columns: 1fr; }
   .cafe-item-action { align-items: stretch; flex-direction: column; }
   .cafe-item-buy { width: 100%; }
+  /* 買える品が最初の画面に入るよう、棚は低くする */
+  .cafe-shelf { padding: 8px 10px 10px; }
+  .cafe-shelf li { height: 60px; padding: 0 2px; border-bottom-width: 7px; font-size: 30px; }
+  .cafe-shelf .cafe-icon { height: 50px; }
   .equipment-paths { grid-template-columns: 1fr; }
   .equipment-swap { grid-template-columns: 1fr; }
   .equipment-arrow { transform: rotate(90deg); }

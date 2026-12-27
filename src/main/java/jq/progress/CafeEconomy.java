@@ -38,7 +38,7 @@ import java.util.function.UnaryOperator;
  * <ul>
  *   <li>全8編（672★〜）の最後までインフレが止まらない16段構成（店構え16段・設備5系統×16段・自動営業16段・最大2,048店舗）。</li>
  *   <li>複利ブランド倍率＋全5系統バランス覚醒により、500コインから京（10^16〜10^17）レンジまで痛快に成長。</li>
- *   <li>満席ラッシュ、VIP客、復習ブースト、同時発動シナジー爆発、超大当たり昇格、全8編制覇レリックなど全25種のスペシャルアイテム。</li>
+ *   <li>満席ラッシュ、VIP客、復習ブースト、同時発動ボーナス、超大当たり昇格、全8編制覇レリックなど全25種のスペシャルアイテム。</li>
  *   <li>「放置が学習を追い越さない」「復習が新規を追い越さない」「取り返しのつかない要素を作らない」の教育原則はすべて維持。</li>
  * </ul></p>
  */
@@ -485,11 +485,9 @@ final class CafeEconomy {
         // 系統バランス覚醒
         cafe.put("minEquipmentRank", minRank);
         cafe.put("synergyMultiplierBasisPoints", synergy == null ? 10_000 : synergy.multiplierBasisPoints());
-        cafe.put("synergyLabel", synergy == null ? "" : synergy.label());
         cafe.put("nextSynergyRank", nextSynergy == null ? null : nextSynergy.minRank());
         cafe.put("nextSynergyMultiplierBasisPoints",
                 nextSynergy == null ? null : nextSynergy.multiplierBasisPoints());
-        cafe.put("nextSynergyLabel", nextSynergy == null ? "" : nextSynergy.label());
         cafe.put("nextSynergyMissingTracks", nextSynergyMissing);
 
         // アクティブ効果（ラッシュ・VIP・コンボ・復習ブースト・大当たり確率）
@@ -1115,7 +1113,7 @@ final class CafeEconomy {
             int times = espressoSynergy.effectValue("combo_synergy");
             rewardedCash = saturatedMultiply(rewardedCash, times);
             itemEvents.add("⚡ " + espressoSynergy.name()
-                    + " シナジー爆発（" + synergyTriggerCount + "重発動）！ さらに×" + times);
+                    + " 同時発動ボーナス（" + synergyTriggerCount + "つ同時）！ さらに×" + times);
         }
 
         // 6. 復習ブーストブレンド（復習→新規の黄金ループで×2）

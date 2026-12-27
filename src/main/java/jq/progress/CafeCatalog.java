@@ -30,7 +30,7 @@ final class CafeCatalog {
     }
 
     /** 全5系統の最低ランクが一定に達したときの「系統バランス覚醒」倍率（basis points: 10,000 = ×1.0）。 */
-    record SynergyTier(int minRank, int multiplierBasisPoints, String label) {
+    record SynergyTier(int minRank, int multiplierBasisPoints) {
     }
 
     /** 累計売上の桁突破マイルストーン。初めて超えた瞬間に通知でお祝いする。 */
@@ -58,14 +58,14 @@ final class CafeCatalog {
 
     /** 全5系統の最低Rankが揃うと発動するバランス覚醒。横並び育成のご褒美。 */
     static final List<SynergyTier> SYNERGY_TIERS = List.of(
-            new SynergyTier(2, 11_500, "序盤バランス覚醒"),
-            new SynergyTier(4, 13_500, "街の名店シナジー"),
-            new SynergyTier(6, 16_500, "チェーン統合シナジー"),
-            new SynergyTier(8, 20_500, "グローバル共鳴"),
-            new SynergyTier(10, 26_000, "次世代ラボ共鳴"),
-            new SynergyTier(12, 33_000, "軌道ネットワーク覚醒"),
-            new SynergyTier(14, 42_000, "銀河ブリュー覚醒"),
-            new SynergyTier(16, 55_000, "完全制覇オーバードライブ"));
+            new SynergyTier(2, 11_500),
+            new SynergyTier(4, 13_500),
+            new SynergyTier(6, 16_500),
+            new SynergyTier(8, 20_500),
+            new SynergyTier(10, 26_000),
+            new SynergyTier(12, 33_000),
+            new SynergyTier(14, 42_000),
+            new SynergyTier(16, 55_000));
 
     /** 初めて超えた瞬間に通知で祝う、累計売上の大台。 */
     static final List<CashMilestone> CASH_MILESTONES = List.of(
@@ -285,7 +285,7 @@ final class CafeCatalog {
 
     /**
      * スペシャルアイテム25種。序盤〜全8編制覇の最後まで空白なく登場し、
-     * ラッシュ・VIP客・シナジー爆発・各編制覇レリックなど、学習行動と連動して爆発的な面白さを作る。
+     * ラッシュ・VIP客・同時発動ボーナス・各編制覇レリックなど、学習行動と連動して爆発的な面白さを作る。
      */
     static final List<CafeItem> ITEMS = List.of(
             // ── 序盤〜基礎編（すぐ出会えて楽しいコア機構） ──
@@ -330,7 +330,7 @@ final class CafeCatalog {
                     3_000_000L, 0, 0L, "chapter_one_day",
                     List.of(fx("chapter_percent", 500))),
 
-            // ── 中盤〜終盤（シナジー爆発・VIP・割引・やり込み） ──
+            // ── 中盤〜終盤（同時発動ボーナス・VIP・割引・やり込み） ──
             new CafeItem("fever_bell", "フランチャイズ地図", "🗺️",
                     "新店舗の出店費用がいつでも25%OFF",
                     25_000_000L, 140, 60_000_000L, "",
@@ -344,7 +344,7 @@ final class CafeCatalog {
                     1_200_000_000L, 240, 2_500_000_000L, "",
                     List.of(fx("equipment_discount", 20))),
             new CafeItem("espresso_synergy", "極上エスプレッソの雫", "⚡",
-                    "コンボ・ラッキー・ラッシュ・VIPが2つ以上同時発動すると、シナジー爆発でさらに×3倍！",
+                    "コンボ・ラッキー・ラッシュ・VIPが2つ以上同時発動すると、さらに×3倍！",
                     18_000_000_000L, 310, 40_000_000_000L, "",
                     List.of(fx("combo_synergy", 3))),
             new CafeItem("golden_lucky_coin", "黄金のラッキーコイン", "👑",
