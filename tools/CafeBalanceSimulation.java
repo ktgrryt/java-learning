@@ -339,6 +339,7 @@ public final class CafeBalanceSimulation {
             collectPurchases(candidates, list(cafe.get("automation")), "automation", cash);
             for (Map<String, Object> decor : list(cafe.get("decor"))) {
                 if (strategy != Strategy.NO_DECOR
+                        && bool(decor.get("revealed"))
                         && !bool(decor.get("owned")) && number(decor.get("cost")) <= cash) {
                     candidates.add(new Candidate("decor", String.valueOf(decor.get("id")),
                             number(decor.get("cost"))));

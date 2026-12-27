@@ -596,10 +596,15 @@ final class CafeEconomy {
         List<Object> decor = new ArrayList<>();
         for (CafeDecor each : CafeCatalog.DECOR) {
             Map<String, Object> value = new LinkedHashMap<>();
+            boolean revealed = cafeDecorRevealed(each);
             value.put("id", each.id());
-            value.put("name", each.name());
-            value.put("description", each.description());
-            value.put("cost", each.cost());
+            value.put("revealed", revealed);
+            // まだ影だけの品は、名前も値段も渡さない
+            if (revealed) {
+                value.put("name", each.name());
+                value.put("description", each.description());
+                value.put("cost", each.cost());
+            }
             value.put("slot", each.slot());
             value.put("slotName", CafeCatalog.DECOR_SLOTS.get(each.slot()).name());
             value.put("inside", CafeCatalog.DECOR_SLOTS.get(each.slot()).inside());
@@ -928,6 +933,26 @@ final class CafeEconomy {
         return new ItemPurchaseResult(true, null, item);
     }
 
+    /**
+     * 飾りの正体が見えているか。場所ごとに安い順で、1つ買うと次の1つが見える。
+     * 全部を最初から並べると、次は何だろうという楽しみが無くなるため。
+     */
+    private boolean cafeDecorRevealed(CafeDecor decor) {
+        if (cafeDecor.contains(decor.id())) {
+            return true;
+        }
+        CafeDecor before = null;
+        for (CafeDecor each : CafeCatalog.DECOR) {
+            if (each.id().equals(decor.id())) {
+                break;
+            }
+            if (each.slot().equals(decor.slot())) {
+                before = each;
+            }
+        }
+        return before == null || cafeDecor.contains(before.id());
+    }
+
     /** 飾りを買って、その場所へ置く。前に置いてあった物は手元に残り、いつでも戻せる。 */
     DecorResult purchaseCafeDecor(String id) {
         CafeDecor decor = CafeCatalog.decorOf(id);
@@ -936,6 +961,9 @@ final class CafeEconomy {
         }
         if (cafeDecor.contains(id)) {
             return new DecorResult(false, "その飾りは購入済みです", decor);
+        }
+        if (!cafeDecorRevealed(decor)) {
+            return new DecorResult(false, "同じ場所の1つ前の飾りを買うと選べます", null);
         }
         if (cafeCash < decor.cost()) {
             return new DecorResult(false, "コインが足りません", decor);

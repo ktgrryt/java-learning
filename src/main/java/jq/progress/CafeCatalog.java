@@ -482,6 +482,8 @@ final class CafeCatalog {
      * 効かせたりすると「強い飾り」を選ぶことになり、好みで選べなくなるため。
      * 値段は、設備の合間に1つずつ手が届くよう序盤から終盤まで散らしてある。</p>
      *
+     * <p>同じ場所の品は安い順に並べる。1つ買うごとに次の1つの正体が見えるため、この並びがそのまま順番になる。</p>
+     *
      * <p>id は絵の名前（tools/cafe-art/decor.py の ITEMS）と同じにする。</p>
      */
     static final List<CafeDecor> DECOR = List.of(

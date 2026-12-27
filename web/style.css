@@ -1673,7 +1673,6 @@ body.view-onboarding .content { margin-right: 0; }
   -webkit-backdrop-filter: blur(9px);
   backdrop-filter: blur(9px);
 }
-.cafe-hud-name { position: absolute; top: 16px; left: 16px; width: min(290px, 50% - 24px); }
 .cafe-hud .hero-title {
   margin: 0;
   color: #fffaf0;
@@ -1687,7 +1686,7 @@ body.view-onboarding .content { margin-right: 0; }
   font: 700 11px var(--mono);
   letter-spacing: 0.05em;
 }
-/* 右上に縦に積む札（残高は狭い画面だけ・自動売上・いま効いている演出） */
+/* 右上に縦に積む札（店の名前と次の店まで・残高は狭い画面だけ・自動売上・いま効いている演出） */
 .cafe-hud-side {
   position: absolute;
   z-index: 2;
@@ -1697,10 +1696,11 @@ body.view-onboarding .content { margin-right: 0; }
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
-  max-width: calc(50% - 24px);
+  width: min(290px, 100% - var(--cafe-side) - 190px);
   transition: right 0.35s ease;
 }
-.cafe-hud-side .cafe-hud { padding: 7px 13px 8px; border-radius: 11px; }
+.cafe-hud-name { align-self: stretch; }
+.cafe-hud-side .cafe-hud:not(.cafe-hud-name) { padding: 7px 13px 8px; border-radius: 11px; }
 .cafe-balance { display: none; }
 .cafe-balance b { color: #ffd479; font: 800 16px/1.3 var(--mono); white-space: nowrap; }
 .cafe-balance em { margin-left: 4px; font: 600 11px var(--sans); }
@@ -1724,7 +1724,10 @@ body.view-onboarding .content { margin-right: 0; }
   background: linear-gradient(90deg, #e8963d, #ffd479);
 }
 
-/* 下の並び: 見る場所の切り替えと、設備・店舗・アイテム・成長記録の入口 */
+/* 左上: 見る場所の切り替え。開いた画面は右か下から出るので、ここは隠れない */
+.cafe-view { position: absolute; z-index: 3; top: 16px; left: 16px; }
+
+/* 下の並び: 設備・飾り・店舗・アイテム・成長記録の入口 */
 .cafe-controls {
   position: absolute;
   z-index: 3;
@@ -2262,6 +2265,19 @@ body.view-onboarding .content { margin-right: 0; }
 }
 .cafe-decor-card em i { margin-left: 1px; font-size: 11px; font-style: normal; }
 .cafe-decor-card:disabled em { color: var(--text-dim); }
+/* まだ分からない飾りは影だけを見せる。1つ手前を買うと、影から浮かび上がる */
+.cafe-decor-card.secret { border-style: dashed; background: transparent; }
+.cafe-decor-card.secret strong { color: var(--text-dim); letter-spacing: 0.08em; }
+.cafe-decor-card.secret .cafe-icon { filter: brightness(0); opacity: 0.42; }
+.cafe-decor-card.just-revealed .cafe-icon { animation: cafe-decor-reveal 1.3s ease both; }
+@keyframes cafe-decor-reveal {
+  0%, 25% { filter: brightness(0); opacity: 0.42; transform: scale(0.94); }
+  60%     { transform: scale(1.06); }
+  100%    { filter: brightness(1); opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cafe-decor-card.just-revealed .cafe-icon { animation: none; }
+}
 
 /* 見出しの隣に入らないときは1行を使い切って並べ直す（末尾に1個だけ残さない）。 */
 .cafe-effects { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -4731,12 +4747,13 @@ pre.code-plain { color: var(--text); }
   .review-bar-note { display: none; }
   .part-tab-sub { display: none; }
   .screen-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
-  .cafe-hud-name { top: 10px; left: 10px; padding: 8px 12px 10px; }
+  .cafe-view { top: 10px; left: 10px; }
+  .cafe-hud-name { padding: 8px 12px 10px; }
   .cafe-hud .hero-title { font-size: 16px; }
   .cafe-hud-side { top: 10px; right: 10px; gap: 6px; }
-  .cafe-hud-side .cafe-hud { padding: 5px 10px 6px; }
-  /* 店の名前の札と並ぶよう、自動売上は見出しと数を縦に積んで幅を詰める */
-  .cafe-passive-metric { flex-direction: column; align-items: flex-end; gap: 0; }
+  .cafe-hud-side .cafe-hud:not(.cafe-hud-name) { padding: 5px 10px 6px; }
+  /* 札が縦に伸びて店を隠さないよう、自動売上は入る限り1行に収める */
+  .cafe-passive-metric { flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; }
   .cafe-buff { padding: 3px 9px; font-size: 12px; }
   .cafe-opening { padding: 10px 24px 12px; }
   .cafe-opening b { font-size: 18px; }
@@ -4795,6 +4812,8 @@ pre.code-plain { color: var(--text); }
   .cafe-stage.panel-open .cafe-controls { display: none; }
   .cafe-stage.panel-open .cafe-hud-name { display: none; }
   .cafe-stage.panel-open .cafe-active-buffs { display: none; }
+  /* 右に積み続けると店に重なる。切り替えボタンの下の空きへ出す */
+  .cafe-active-buffs { position: absolute; top: 62px; right: calc(100% + 10px); width: 160px; align-items: flex-start; }
   .cafe-panel {
     top: auto;
     left: 0;

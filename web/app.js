@@ -3803,6 +3803,7 @@
 
   /**
    * カフェは、店の絵が画面いっぱいに広がる1つの舞台。設備や店舗の画面は、下の並びのボタンで舞台の上に開く。
+   * 左上は見る場所（操作）、右上は店のいまの様子（数字）、下は買い物などのメニュー、と役目で分ける。
    * 骨組みは入ったときに1度だけ作り、あとは中身だけを描き替える（自動売上のたびに通るので、
    * 作り直すと、開いている画面のスクロールとフォーカスが飛んでしまう）。
    */
@@ -3817,8 +3818,8 @@
         '<div class="cafe-page cafe-stage" id="cafeStage">' +
         '  <div class="cafe-scene-slot" id="cafeSceneSlot"></div>' +
         '  <div id="cafeHud"></div>' +
+        '  <div class="cafe-view" id="cafeView" role="group" aria-label="見る場所"></div>' +
         '  <div class="cafe-controls">' +
-        '    <div class="cafe-view" id="cafeView" role="group" aria-label="見る場所"></div>' +
         '    <nav class="cafe-dock" id="cafeDock" aria-label="カフェのメニュー"></nav>' +
         '  </div>' +
         '  <section class="cafe-panel" id="cafePanel" role="dialog" aria-labelledby="cafePanelTitle" tabindex="-1" hidden>' +
@@ -4008,7 +4009,7 @@
   function cafeInsideName() { return cafeLevel().level === 1 ? '客席' : '店内'; }
   function cafeOutsideName() { return cafeLevel().level === 1 ? '店のまわり' : '店の外'; }
 
-  /** 店の外と中を切り替えるボタン。 */
+  /** 店の外と中を切り替えるボタン。左上に置く。 */
   function renderCafeView() {
     function side(id, label) {
       var on = (id === 'inside') === (cafeInside && !cafeWalkingIn);
@@ -4034,7 +4035,7 @@
     }
     return button('equipment', CafeScene.icon('grindstand'), '設備', buyable(cafe.upgrades) + buyable(cafe.automation)) +
       button('decor', CafeScene.icon('terrace'), '飾り', (cafe.decor || []).filter(function (item) {
-        return !item.owned && cafe.cash >= item.cost;
+        return item.revealed && !item.owned && cafe.cash >= item.cost;
       }).length) +
       (cafeNetworkUnlocked()
         ? button('network', '<img src="' + CafeScene.thumb(cafeLevel().level) + '" width="480" height="440" alt="">', '店舗',
@@ -4136,7 +4137,7 @@
       ? '<div class="cafe-active-buffs">' + buffs.join('') + '</div>'
       : '';
 
-    return '' +
+    return '<div class="cafe-hud-side">' +
       '<div class="cafe-hud cafe-hud-name">' +
       '  <div class="cafe-level-label">Lv.' + level.level + '</div>' +
       '  <h1 class="hero-title">' + esc(level.title) + '</h1>' +
@@ -4144,7 +4145,6 @@
         ? '次の店まで あと <b>★' + numberText(level.next - stars) + '</b>' : finalLevelMessage) + '</p>' +
       '  <div class="cafe-level-progress"><i style="width:' + levelPct + '%"></i></div>' +
       '</div>' +
-      '<div class="cafe-hud-side">' +
       // 広い画面では残高はヘッダに出ている。ヘッダに入らない狭い画面だけ、ここに出す
       '  <div class="cafe-hud cafe-balance" title="正確な残高 ' + numberText(cafe.cash) + 'コイン"><b>'
         + cafeNumberText(cafe.cash) + '<em>コイン</em></b></div>' +
@@ -4617,7 +4617,7 @@
 
   /**
    * 飾り。いま見ている側（店内か店の外）の場所ごとに、1つを選んで置く。持っている物は押すだけで付け替わり、
-   * 置いてある物をもう一度押すとしまう。居心地は持っている数だけで決まるので、どれを置くかは好みで選べる。
+   * 置いてある物をもう一度押すとしまう。正体が分かるのは、場所ごとに次の1つまで。その先は影だけを見せる。居心地は持っている数だけで決まるので、どれを置くかは好みで選べる。
    */
   function renderCafeDecor() {
     var cafe = cafeState();
@@ -4631,15 +4631,21 @@
     });
     return '<section class="cafe-section" id="cafePaneldecor">' +
       '<header class="cafe-section-heading"><div><p>飾りを1つ買うごとに店の居心地が上がり、入るコインが' + numberText(cafe.comfortPercentPerDecor || 0)
-        + '%ずつ増えます。効果はどれも同じで、しまっても減りません。</p></div>' +
+        + '%ずつ増えます。効果はどれも同じで、しまっても減りません。'
+        + (all.every(function (item) { return item.revealed; }) ? '' : '1つ買うと、その次の飾りの正体が分かります。') + '</p></div>' +
       '<span class="cafe-section-status"><b>+' + numberText(cafe.comfortPercent || 0) + '%</b>居心地<small>'
-        + numberText(owned) + ' / ' + numberText(all.length) + '個</small></span></header>' +
+        + numberText(owned) + '個</small></span></header>' +
       '<div class="cafe-decor-sides" role="group" aria-label="飾る場所">' + [['inside', cafeInsideName()], ['outside', cafeOutsideName()]].map(function (side) {
         return '<button type="button" data-view="' + side[0] + '" aria-pressed="' + ((side[0] === 'inside') === cafeInside) + '">' + side[1] + '</button>';
       }).join('') + '</div>' +
       slots.map(function (slot) {
         return '<h3 class="cafe-subheading">' + esc(slot.name) + '</h3><div class="cafe-decor-grid">' +
           slot.items.map(function (item) {
+            if (!item.revealed) {
+              return '<div class="cafe-decor-card secret" data-id="' + esc(item.id) + '">'
+                + '<span class="cafe-decor-pic" aria-hidden="true">' + CafeScene.icon(item.id) + '</span>'
+                + '<strong aria-label="まだ分からない飾り">？？？</strong></div>';
+            }
             var short = !item.owned && cafe.cash < item.cost;
             var status = item.placed ? '置いています' : item.owned ? 'これに替える' : cafeNumberText(item.cost) + '<i>コイン</i>';
             return '<button type="button" class="cafe-decor-card' + (item.owned ? ' owned' : '') + '" data-id="' + esc(item.id) + '"'
@@ -4653,10 +4659,26 @@
       }).join('') + '</section>';
   }
 
+  /** まだ影だけの飾りの id。 */
+  function cafeSecretDecor() {
+    return (cafeState().decor || []).filter(function (item) { return !item.revealed; })
+      .map(function (item) { return item.id; });
+  }
+
+  /** 買ったことで正体が分かった飾りが、影から浮かび上がるところを見せる。 */
+  function showCafeDecorRevealed(before) {
+    var still = cafeSecretDecor();
+    before.filter(function (id) { return still.indexOf(id) < 0; }).forEach(function (id) {
+      var card = document.querySelector('#cafePaneldecor [data-id="' + CSS.escape(id) + '"]');
+      if (card) { card.classList.add('just-revealed'); }
+    });
+  }
+
   /** 飾りのカードを押したとき。まだ無ければ買って置き、持っていれば付け替え、置いてあればしまう。 */
   function chooseCafeDecor(id) {
     var item = (cafeState().decor || []).filter(function (each) { return each.id === id; })[0];
     if (!item || cafeDecorBusy) { return; }
+    var before = cafeSecretDecor();
     cafeDecorBusy = true;
     (item.owned
       ? api('cafe/decor/place', { slot: item.slot, id: item.placed ? '' : id })
@@ -4667,6 +4689,7 @@
         if (currentView !== 'cafe') { return; }
         cafeInside = !!item.inside;
         renderCafe();
+        if (!item.owned) { showCafeDecorRevealed(before); }
         if (item.placed) { return; }
         CafeScene.spotlight(id);
         if (!item.owned) { shopToast(res.decor.emoji + ' 「' + res.decor.name + '」を' + (item.inside ? cafeInsideName() : cafeOutsideName()) + 'に置きました。居心地 +'

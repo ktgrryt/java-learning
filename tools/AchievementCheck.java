@@ -124,6 +124,23 @@ public final class AchievementCheck {
                 .collect(java.util.stream.Collectors.joining(","));
     }
 
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> decorOf(ProgressStore store) {
+        return (List<Map<String, Object>>) (List<?>) cafeOf(store).get("decor");
+    }
+
+    private static String revealedDecor(ProgressStore store) {
+        return decorOf(store).stream().filter(d -> Boolean.TRUE.equals(d.get("revealed")))
+                .map(d -> String.valueOf(d.get("id"))).collect(java.util.stream.Collectors.joining(","));
+    }
+
+    private static boolean hiddenDecorIsSecret(ProgressStore store) {
+        List<Map<String, Object>> hidden = decorOf(store).stream()
+                .filter(d -> !Boolean.TRUE.equals(d.get("revealed"))).toList();
+        return !hidden.isEmpty() && hidden.stream().noneMatch(d ->
+                d.containsKey("name") || d.containsKey("description") || d.containsKey("cost"));
+    }
+
     private static int hints(ProgressStore store) {
         return ((List<?>) cafeOf(store).get("lockedItems")).size();
     }
@@ -307,6 +324,11 @@ public final class AchievementCheck {
             check("価格ぶんだけ減る", number(cafeOf(decor).get("cash")) == 6_000L, true);
             check("同じ飾りは2度買えない", decor.purchaseCafeDecor("flowerbed").done(), false);
             check("コインが足りないと買えない", decor.purchaseCafeDecor("doghouse").done(), false);
+            check("見えているのは、持っている物と場所ごとの次の1つだけ",
+                    revealedDecor(decor).equals("painting,striperug,gramophone,boardsign,woodbench,terrace,flowerbed,doghouse"), true);
+            check("影だけの飾りは、名前も値段も渡さない", hiddenDecorIsSecret(decor), true);
+            check("影だけの飾りは買えない",
+                    decor.purchaseCafeDecor("fountain").error().contains("1つ前の飾り"), true);
             check("持っていない飾りは置けない", decor.placeCafeDecor("yard", "fountain").done(), false);
             check("違う場所には置けない", decor.placeCafeDecor("sign", "flowerbed").done(), false);
             check("知らない場所には置けない", decor.placeCafeDecor("roof", "flowerbed").done(), false);
