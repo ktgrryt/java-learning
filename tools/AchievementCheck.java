@@ -126,7 +126,7 @@ public final class AchievementCheck {
     private static String lookProgress(int stars, String looks) {
         String cleared = String.join(",", java.util.stream.IntStream.range(0, stars)
                 .mapToObj(i -> "\"t" + i + "#1\":{\"clearedAt\":\"2026-08-10\",\"hintsUsed\":0,\"attempts\":1}").toList());
-        return "{\"cleared\":{" + cleared + "},\"cafe\":{\"economyVersion\":41,\"cash\":0," + looks
+        return "{\"cleared\":{" + cleared + "},\"cafe\":{\"economyVersion\":41,\"cash\":1000000," + looks
                 + "\"ownedUpgrades\":[\"welcome_mat\",\"signboard\",\"extra_mugs\"],"
                 + "\"ownedAutomation\":[\"warming_pot\"]}}";
     }
@@ -369,7 +369,7 @@ public final class AchievementCheck {
             Path lookFile = Files.createTempDirectory("jq-look-").resolve("progress.json");
             Files.writeString(lookFile, lookProgress(18, "\"looks\":{\"tips\":3,\"roof\":2},"));
             ProgressStore look = new ProgressStore(lookFile);
-            check("最初は、いつも最新の見た目", looks(look).equals("3,2,1,0,0,0,1"), true);
+            check("最初は、いちばん新しい見た目", looks(look).equals("3,2,1,0,0,0,1"), true);
             long lookCash = number(cafeOf(look).get("nextOrderCash"));
             check("店を前の見た目にできる", look.chooseCafeLook("shop", 2) == null, true);
             check("設備を前の見た目にできる", look.chooseCafeLook("sales", 1) == null, true);
@@ -380,6 +380,9 @@ public final class AchievementCheck {
             check("持っていない設備は選べない", look.chooseCafeLook("chapter", 1) != null, true);
             check("知らない場所は選べない", look.chooseCafeLook("roof", 1) != null, true);
             check("同じランクの間は、新しい店を見せない", cafeOf(look).get("shopLookAsk").equals(true), false);
+            check("前の見た目にしていても、新しい設備を買うとそれが置かれる",
+                    look.purchaseCafeUpgrade("grinder").purchased() && looks(look).equals("2,3,1,0,0,0,1"), true);
+            check("買ったあとも、また前の見た目に戻せる", look.chooseCafeLook("sales", 1) == null, true);
             look.flushNow();
             String saved = Files.readString(lookFile);
             check("保存して読み直しても同じ見た目", looks(new ProgressStore(lookFile)).equals("2,1,1,0,0,0,1"), true);

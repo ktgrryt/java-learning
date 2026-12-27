@@ -132,12 +132,12 @@ function connect(url) {
     const after = await cafe();
     return { level: before.level, looks: [before.looks.shop, after.looks.shop], asked: [before.shopLookAsk, after.shopLookAsk],
              trying, label: label(), title: document.querySelector('.hero-title').textContent, rank: after.levelTitle,
-             note: (document.querySelector('.cafe-hud-look') || {}).textContent || '', left: !!document.querySelector('.cafe-ask') };
+             left: !!document.querySelector('.cafe-ask') };
   })()`);
   check(ask.asked.join() === 'true,false' && ask.trying.ask.indexOf('開店しました') >= 0 && ask.trying.label.indexOf('見た目は') < 0,
     '昔の店に固定していても、新しい店が開いたら一度見せて「この店にする／今のまま」を聞く', ask);
   check(ask.looks.join() === '2,2' && !ask.left && ask.label.indexOf('見た目はLv.2') >= 0
-    && ask.title === ask.rank && ask.note.indexOf('街角のコーヒースタンド') >= 0,
+    && ask.title === ask.rank,
     '「今のまま」を選ぶと昔の店に戻り、称号とランクは実際のまま出る', ask);
 
   // ── 外観と店内 ──────────────────────────────────────────
@@ -316,21 +316,24 @@ function connect(url) {
     cards()[cards().length - 1].click(); await wait(600);
     const old = await cafe(), oldPressed = pressed();
     document.getElementById('cafeTabequipment').click(); await wait(300);
-    const note = (document.querySelector('.equipment-look') || {}).innerText || '';
-    document.querySelector('.equipment-look button').click(); await wait(600);
+    // 前の見た目にしている系統でも、新しい設備を買ったら、それがそのまま店に置かれる
+    const buy = old.upgrades.concat(old.automation).find(u => (u.effectType || 'auto') === track && u.available);
+    const button = document.querySelector('#cafePanelequipment .cafe-buy[data-id="' + buy.id + '"]');
+    const able = !button.disabled;
+    button.click(); await wait(700);
     const back = await cafe();
     const refuse = async body => (await fetch('/api/cafe/look', { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).status;
     return { text, shops, level: start.level, newest: newest.looks.shop, newestLabel, track, gear, owned: old.upgrades.concat(old.automation).filter(u => u.equipped
-        && (u.effectType || 'auto') === track).map(u => u.tier).join(), old: old.looks[track], oldPressed, note, back: back.looks[track],
-      earn: [earn(start), earn(newest), earn(old), earn(back)].filter((e, i, all) => all.indexOf(e) === i).length,
+        && (u.effectType || 'auto') === track).map(u => u.tier).join(), old: old.looks[track], oldPressed, able, bought: buy.tier, back: back.looks[track],
+      earn: [earn(start), earn(newest), earn(old)].filter((e, i, all) => all.indexOf(e) === i).length,
       refused: [await refuse({ slot: 'shop', tier: start.level + 1 }), await refuse({ slot: 'roof', tier: 1 }), await refuse({ slot: 'shop' })].join() };
   })()`);
   check(look.text.indexOf('見た目だけが変わります。売上は変わりません。') >= 0 && look.shops === '4,3,2,1',
     '模様替えには開店済みの店だけが並び、見た目だけが変わると書いてある', look);
   check(look.newest === look.level && look.newestLabel.indexOf('見た目は') < 0, '最新の店を選ぶと、いまのランクの店に戻る', look);
-  check(look.gear.split(',')[0] === look.owned && look.gear.endsWith('2,1') && look.old === 1 && look.oldPressed === '1' && look.note.indexOf('店に置いているのは') === 0
-    && String(look.back) === look.owned, '設備は前の物の見た目に替えられ、設備の画面から最新へ戻せる', look);
+  check(look.gear.split(',')[0] === look.owned && look.gear.endsWith('2,1') && look.old === 1 && look.oldPressed === '1'
+    && look.able && look.back === look.bought, '設備は前の物の見た目に替えられ、新しい設備を買うとそれが店に置かれる', look);
   check(look.earn === 1, '見た目を替えても、売上はどれも変わらない', look);
   check(look.refused === '400,400,400', 'まだ開いていない店や、知らない場所は選べない', look);
 

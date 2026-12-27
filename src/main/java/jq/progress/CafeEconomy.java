@@ -149,7 +149,8 @@ final class CafeEconomy {
     private final Set<String> cafeDecor = new LinkedHashSet<>();
     private final Map<String, String> cafePlacedDecor = new LinkedHashMap<>();
     /**
-     * 見た目を固定した所（場所 → 店のランクか設備のLv.）。無い場所は「いつも最新」。
+     * 模様替えで前の見た目に戻した所（場所 → 店のランクか設備のLv.）。無い場所は、いちばん新しい物を出す。
+     * 設備は、同じ系統の新しい物を買うとそれが置かれるので、ここから消える。
      * 変わるのは店の絵だけで、売上の計算には使わない。
      */
     private final Map<String, Integer> cafeLooks = new LinkedHashMap<>();
@@ -633,13 +634,13 @@ final class CafeEconomy {
         }
         cafe.put("decor", decor);
 
-        // 店の絵に出す見た目。固定していない所は、いちばん新しい物のランク
+        // 店の絵に出す見た目。模様替えしていない所は、いちばん新しい物のランク
         Map<String, Object> looks = new LinkedHashMap<>();
         for (String slot : CafeCatalog.LOOK_SLOTS) {
             looks.put(slot, shownLook(slot));
         }
         cafe.put("looks", looks);
-        // 店を固定している間にランクが上がった。新しい店を見せて、どちらにするか選んでもらう
+        // 前の店の見た目にしている間にランクが上がった。新しい店を見せて、どちらにするか選んでもらう
         cafe.put("shopLookAsk", shownLook(CafeCatalog.SHOP_LOOK) < level.level()
                 && cafeShopLookRank < level.level());
         cafe.put("comfortPercent", cafeComfortPercent());
@@ -843,6 +844,7 @@ final class CafeEconomy {
         }
         cafeCash -= cost;
         cafeUpgrades.add(id);
+        cafeLooks.remove(upgrade.effectType());   // 買った物は、そのまま店に置く
         resetCafePassiveClock();
         saver.soon();
         return new PurchaseResult(true, null, upgrade, equipped);
@@ -874,6 +876,7 @@ final class CafeEconomy {
         }
         cafeCash -= cost;
         cafeAutomationUpgrades.add(id);
+        cafeLooks.remove(CafeCatalog.AUTO_LOOK);
         resetCafePassiveClock();
         saver.soon();
         return new AutomationPurchaseResult(true, null, automation, equipped);
@@ -1047,7 +1050,7 @@ final class CafeEconomy {
 
     /**
      * 店の建物か設備の見た目を選ぶ。変わるのは絵だけで、効果はいつも一番上のランクのまま。
-     * いちばん新しい物（または0）を選ぶと「いつも最新」に戻り、次に手に入れた物へ自動で替わる。
+     * いちばん新しい店（または0）を選んでいれば、次の店が開いたときに自動で替わる。
      *
      * @return 選べない理由。選べたら null
      */

@@ -236,7 +236,7 @@ final class CafeApi {
         return m;
     }
 
-    /** 店の建物か設備の見た目を選ぶ。tier が0なら、いつも最新にする。 */
+    /** 店の建物か設備の見た目を選ぶ。tier が0なら、いちばん新しい物にする。 */
     Object chooseLook(Map<String, Object> body) {
         String error = progress.chooseCafeLook(
                 ApiHandler.requireString(body, "slot"), MiniJson.intOf(body, "tier", -1));
