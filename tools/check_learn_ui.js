@@ -1939,6 +1939,16 @@ const HELPERS = `window.__t = {
   })()`);
   check(icon.text === '' && icon.label && icon.width <= 48 && icon.left < 48 && icon.left + icon.width <= icon.brand,
     '一覧のボタンはヘッダの左端にあり、開く一覧と同じ側に出る（読み上げの名前は残す）', icon);
+  // 本文の幅に合わせて内側へ寄せると、画面が広いほど設定だけが右端から離れて見える
+  const edges = {};
+  for (const [name, width] of [['広い画面', 1920], ['ふつうの画面', 1280], ['スマートフォン', 390]]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: width < 700 });
+    await open('#menu');
+    edges[name] = await ev(`[document.getElementById('sidebarToggle').getBoundingClientRect().left,
+      document.documentElement.clientWidth - document.getElementById('settingsBtn').getBoundingClientRect().right].map(Math.round)`);
+  }
+  check(Object.values(edges).every(([left, right]) => left === right && left <= 12),
+    '設定のボタンは、左の三本線と同じだけ画面の右端に寄っている', edges);
 
   // 狭い画面では一覧が本文の上に重なるので、レッスンを選んだら閉じる
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
