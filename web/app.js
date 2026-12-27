@@ -62,7 +62,8 @@
   var SIDE_HIT_LIMIT = 40; // 検索結果に並べる上限。残りは件数だけ知らせる
   var activePartId = null; // メニューで表示中の大区分（Java基礎編 / Web・Jakarta EE編など）
   var selectedChapterByPart = {}; // ホームの編ごとに、最後に見ていた章を覚える
-  var onboardingTourStep = 0; // 初回だけホーム上に重ねる操作ガイドの現在位置
+  var onboardingTour = null;  // 画面に重ねている案内（最初の案内かカフェの案内）。出していなければ null
+  var onboardingTourStep = 0; // その案内の現在位置
 
   // 右上通知。同時に複数の成果が発生しても上書きせず、読める時間を確保して順番に出す。
   var notificationQueue = [];
@@ -1357,8 +1358,17 @@
   // -------------------------------------------------------- 学習ホーム描画
 
   /** 初回だけ、実際のホーム画面に重ねて操作する場所を順番に案内する。 */
-  function onboardingTourSteps() {
-    return [
+  function homeTour() {
+    return { label: 'はじめての案内', note: '学習の進捗と書いたコードは自動で保存されます。', api: 'onboarding/complete', done: function () {
+      currentId = null;
+      reviewTaskId = null;
+      reviewQuizIndex = null;
+      currentView = 'menu';
+      removeOnboardingTour();
+      if (location.hash !== '#menu') { location.hash = 'menu'; }
+      render();
+      document.getElementById('content').scrollTop = 0;
+    }, steps: [
       {
         selector: '#continueBtn',
         title: 'ここから学習を始めます',
@@ -1379,7 +1389,41 @@
         title: '問題を解いて、あなただけのカフェを育てます',
         body: '問題を解くとコインがもらえます。「カフェ」をクリックすると自分のお店に入れるので、コインで設備を買い、小さな屋台から大きくしていきましょう。'
       }
-    ];
+    ] };
+  }
+
+  /** カフェに初めて入ったときの案内。見る場所・買い物・店の成長の3つだけを、画面の役目の順に。 */
+  function cafeTour() {
+    var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    return { label: 'カフェの案内', note: '', near: true, api: 'cafe/guide/complete', done: function () {
+      removeOnboardingTour();
+      var next = document.getElementById('cafeTabequipment');
+      if (next) { next.focus({ preventScroll: true }); }
+    }, steps: [
+      {
+        selector: '#cafeView',
+        title: 'ここがあなたのお店です',
+        body: 'このボタンで、店の外と中を行き来できます。店の絵の上で' + (touch ? '2本指を広げたり閉じたり' : 'スクロール') + 'しても、近づいたり離れたりできます。'
+      },
+      {
+        selector: '#cafeTabequipment',
+        title: 'コインで店を育てます',
+        body: '「店づくり」で設備や飾りを買うと、そのまま店に並び、もらえるコインも増えます。赤い数字は、いま買える物の数です。'
+      },
+      {
+        selector: '.cafe-hud-name',
+        title: '問題を解くと、店が大きくなります',
+        body: '次の店まであといくつかは、ここで分かります。店が育つと、下のメニューも増えていきます。'
+      }
+    ] };
+  }
+
+  /** まだ見ていなければ、カフェの案内を始める。買い物などの画面を開いている間は、次の機会まで待つ。 */
+  function startCafeTour() {
+    if (!state.progress.cafeGuideRequired) { return; }
+    setTimeout(function () {
+      if (currentView === 'cafe' && !cafePanel && !onboardingTour && state.progress.cafeGuideRequired) { mountOnboardingTour(cafeTour()); }
+    }, 700);
   }
 
   var onboardingInertNodes = [];
@@ -1400,14 +1444,15 @@
     }
   }
 
-  function mountOnboardingTour() {
+  function mountOnboardingTour(tour) {
     removeOnboardingTour();
+    onboardingTour = tour;
     closeSettings();
     closeCoinLog();
     onboardingTourStep = 0;
     setOnboardingBackgroundInert(true);
     document.body.insertAdjacentHTML('beforeend',
-      '<div class="onboarding-tour" id="onboardingTour" role="dialog" aria-modal="true"' +
+      '<div class="onboarding-tour' + (tour.near ? ' near' : '') + '" id="onboardingTour" role="dialog" aria-modal="true"' +
       ' aria-labelledby="onboardingTourTitle" aria-describedby="onboardingTourBody">' +
       '  <div class="onboarding-tour-shade" aria-hidden="true"></div>' +
       '  <div class="onboarding-tour-spotlight" id="onboardingSpotlight" aria-hidden="true"></div>' +
@@ -1419,7 +1464,7 @@
       '    <div class="onboarding-tour-dots" id="onboardingTourDots" aria-hidden="true"></div>' +
       '    <h2 id="onboardingTourTitle"></h2>' +
       '    <p id="onboardingTourBody"></p>' +
-      '    <p class="onboarding-tour-note">学習の進捗と書いたコードは自動で保存されます。</p>' +
+      (tour.note ? '    <p class="onboarding-tour-note">' + tour.note + '</p>' : '') +
       '    <p class="onboarding-tour-error" id="onboardingTourError" role="alert"></p>' +
       '    <footer class="onboarding-tour-actions">' +
       '      <button class="ghost-btn" id="onboardingBack" type="button">← 戻る</button>' +
@@ -1436,7 +1481,7 @@
       }
     });
     document.getElementById('onboardingNext').addEventListener('click', function () {
-      if (onboardingTourStep + 1 < onboardingTourSteps().length) {
+      if (onboardingTourStep + 1 < onboardingTour.steps.length) {
         onboardingTourStep++;
         showOnboardingTourStep();
       } else {
@@ -1450,12 +1495,12 @@
 
   function showOnboardingTourStep() {
     var root = document.getElementById('onboardingTour');
-    var steps = onboardingTourSteps();
+    if (!root || !onboardingTour) { return; }
+    var steps = onboardingTour.steps;
     var step = steps[onboardingTourStep];
-    if (!root || !step) { return; }
 
     document.getElementById('onboardingTourCount').textContent =
-      'はじめての案内  ' + (onboardingTourStep + 1) + ' / ' + steps.length;
+      onboardingTour.label + '  ' + (onboardingTourStep + 1) + ' / ' + steps.length;
     document.getElementById('onboardingTourTitle').textContent = step.title;
     document.getElementById('onboardingTourBody').textContent = step.body;
     document.getElementById('onboardingTourError').textContent = '';
@@ -1499,10 +1544,27 @@
     spotlight.style.top = top + 'px';
     spotlight.style.width = Math.max(0, right - left) + 'px';
     spotlight.style.height = Math.max(0, bottom - top) + 'px';
+    if (onboardingTour.near) { placeTourCard(card, { left: left, top: top, right: right, bottom: bottom }); }
+  }
+
+  /** 店の絵を隠しすぎないよう、指している物のすぐ下か上に札を添える。低い画面で入らなければ横に置く。 */
+  function placeTourCard(card, hole) {
+    var space = 14;
+    var wide = card.offsetWidth;
+    var tall = card.offsetHeight;
+    var x = (hole.left + hole.right - wide) / 2;
+    var y = hole.bottom + space;
+    if (y + tall + space > window.innerHeight) { y = hole.top - tall - space; }
+    if (y < space) {
+      y = hole.top;
+      x = hole.right + space + wide <= window.innerWidth ? hole.right + space : hole.left - wide - space;
+    }
+    card.style.top = Math.max(space, Math.min(window.innerHeight - tall - space, y)) + 'px';
+    card.style.left = Math.max(space, Math.min(window.innerWidth - wide - space, x)) + 'px';
   }
 
   function repositionOnboardingTour() {
-    var step = onboardingTourSteps()[onboardingTourStep];
+    var step = onboardingTour && onboardingTour.steps[onboardingTourStep];
     var target = step && document.querySelector(step.selector);
     if (target) { positionOnboardingSpotlight(target); }
   }
@@ -1533,6 +1595,7 @@
 
   function removeOnboardingTour() {
     setOnboardingBackgroundInert(false);
+    onboardingTour = null;
     var root = document.getElementById('onboardingTour');
     if (root) { root.remove(); }
   }
@@ -1542,23 +1605,17 @@
     var button = document.getElementById('onboardingNext');
     var error = document.getElementById('onboardingTourError');
     if (!button || button.disabled) { return; }
+    var tour = onboardingTour;
     var buttons = root ? root.querySelectorAll('button') : [];
     Array.prototype.forEach.call(buttons, function (item) { item.disabled = true; });
     var previousLabel = button.textContent;
     button.textContent = '保存しています…';
     error.textContent = '';
 
-    api('onboarding/complete', {})
+    api(tour.api, {})
       .then(function (res) {
         applyDelta(res.delta);
-        currentId = null;
-        reviewTaskId = null;
-        reviewQuizIndex = null;
-        currentView = 'menu';
-        removeOnboardingTour();
-        if (location.hash !== '#menu') { location.hash = 'menu'; }
-        render();
-        document.getElementById('content').scrollTop = 0;
+        if (onboardingTour === tour) { tour.done(); }
       })
       .catch(function (e) {
         Array.prototype.forEach.call(buttons, function (item) { item.disabled = false; });
@@ -4051,6 +4108,7 @@
     var view = cafeSceneView(cafeInside);
     view.walk = wait;
     view.onSide = function (inside) {
+      startCafeTour();
       if (!inside || !cafeWalkingIn) { return; }
       cafeWalkingIn = false;
       document.querySelectorAll('#cafeView [data-view]').forEach(function (button) {
@@ -8293,7 +8351,7 @@
       renderLesson();
     }
     if (onboarding) {
-      mountOnboardingTour();
+      mountOnboardingTour(homeTour());
     } else {
       removeOnboardingTour();
     }

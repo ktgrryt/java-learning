@@ -58,6 +58,7 @@ import java.util.function.Supplier;
  *   <li>{@code POST /api/bookmark} … 問題のブックマーク、または確認クイズのしおりを付け外し
  *       （{@code quizIndex} を入れるとクイズ側。問題は復習モードで絞り込み、クイズは一覧に出す）</li>
  *   <li>{@code POST /api/onboarding/complete} … 初回案内の完了を保存</li>
+ *   <li>{@code POST /api/cafe/guide/complete} … カフェの案内の完了を保存</li>
  *   <li>{@code POST /api/cafe/purchase} … カフェ設備を購入</li>
  *   <li>{@code POST /api/cafe/automation/purchase} … 自動営業設備を購入</li>
  *   <li>{@code POST /api/cafe/passive/*} … 画面表示中の自動売上を開始・精算・停止</li>
@@ -212,7 +213,9 @@ public final class ApiHandler implements HttpHandler {
                 case "/api/bookmark" -> sendJson(exchange, 200, doBookmark(body));
                 case "/api/review/ease" -> sendJson(exchange, 200, doReviewEase(body));
                 case "/api/onboarding/complete" ->
-                        sendJson(exchange, 200, doOnboardingComplete());
+                        sendJson(exchange, 200, guideDone(progress::completeOnboarding));
+                case "/api/cafe/guide/complete" ->
+                        sendJson(exchange, 200, guideDone(progress::completeCafeGuide));
                 // カフェの経営はまとめて CafeApi が受ける（採点の入口と混ぜない）
                 case "/api/cafe/purchase" -> sendJson(exchange, 200, cafeApi.purchaseUpgrade(body));
                 case "/api/cafe/automation/purchase" ->
@@ -958,9 +961,9 @@ public final class ApiHandler implements HttpHandler {
         return Map.of("ok", true, "saveFailed", progress.saveFailed());
     }
 
-    /** 初回案内の完了を、応答を返す前にセーブデータへ書き出す。 */
-    private Object doOnboardingComplete() {
-        progress.completeOnboarding();
+    /** 案内（最初・カフェ）の完了を、応答を返す前にセーブデータへ書き出す。 */
+    private Object guideDone(Runnable complete) {
+        complete.run();
         progress.flushNow();
         Curriculum c = curriculum.get();
         Set<String> cleared = progress.clearedIds();

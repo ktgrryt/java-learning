@@ -36,10 +36,16 @@ public final class OnboardingCheck {
             ok("再起動後も完了状態を維持", completed.isOnboardingCompleted());
             ok("完了後の画面用stateでは案内不要", !clientFlag(completed, "onboardingRequired"));
 
+            ok("カフェの案内は、最初の案内とは別に残る", clientFlag(completed, "cafeGuideRequired"));
+            completed.completeCafeGuide();
+            completed.flushNow();
+            ok("カフェの案内の完了を保存", !clientFlag(new ProgressStore(freshFile), "cafeGuideRequired"));
+
             completed.resetAll();
             completed.flushNow();
             ProgressStore reset = new ProgressStore(freshFile);
             ok("進捗リセット後は初回状態へ戻る", reset.isOnboardingRequired());
+            ok("進捗リセット後はカフェの案内も戻る", clientFlag(reset, "cafeGuideRequired"));
 
             Path emptyFile = dir.resolve("empty.json");
             Files.writeString(emptyFile, "{}");

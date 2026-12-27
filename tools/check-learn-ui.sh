@@ -100,7 +100,7 @@ ln -s "$ROOT/labs" "$WORK/labs"
 # ★が付く瞬間（初回クリアの報酬と通知）はこれまでどおり見られる。
 # `economyVersion` を2以上にしておくのは、1だと初版とみなされて残高が50倍に換算されるためである
 # （`CafeEconomy` の読み込み）。
-echo '{"onboardingCompleted":true,"cafe":{"cash":20000,"economyVersion":2}}' > "$WORK/progress.json"
+echo '{"onboardingCompleted":true,"cafeGuideCompleted":true,"cafe":{"cash":20000,"economyVersion":2}}' > "$WORK/progress.json"
 
 # exec で java に置き換える。付けないと $! はサブシェルのPIDになり、kill しても
 # java が生き残ってポートを掴み続ける（以降の実行が古いビルドを検査してしまう）。
@@ -157,7 +157,7 @@ ln -s "$ROOT/labs" "$WORK/owned/labs"
 # クリア済みの問題を1問入れてある（期限切れになる古い日付）。これが無いと復習ホームが
 # 「復習できる問題はまだありません」の分岐へ行き、案内（.review-quiz-note）自体が出ない
 cat > "$WORK/owned/progress.json" <<'JSON'
-{"onboardingCompleted":true,
+{"onboardingCompleted":true,"cafeGuideCompleted":true,
  "cleared":{"1-1#1":{"clearedAt":"2026-07-01","hintsUsed":0,"attempts":1}},
  "attempts":{"1-1#1":1},"bestPassed":{"1-1#1":1},"clearDates":["2026-07-01"],
  "quizChoices":{"1-3#0":0},
@@ -206,7 +206,7 @@ for lesson in chapter['lessons']:
     for index, _ in enumerate(tasks, start=1):
         cleared[f"{lesson['id']}#{index}"] = {
             'clearedAt': '2026-08-10', 'hintsUsed': 0, 'attempts': 1}
-json.dump({'onboardingCompleted': True, 'cleared': cleared, 'clearDates': ['2026-08-10'],
+json.dump({'onboardingCompleted': True, 'cafeGuideCompleted': True, 'cleared': cleared, 'clearDates': ['2026-08-10'],
            'cafe': {'economyVersion': 2, 'cash': 0}},
           open(f'{work}/progress.json', 'w'), ensure_ascii=False)
 SEED

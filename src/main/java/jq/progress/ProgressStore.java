@@ -211,7 +211,7 @@ public final class ProgressStore {
             "clearDates", "bookmarks", "quizBookmarks",
             "appliedTaskMoves", "appliedQuizMoves", "appliedQuizSwaps", "appliedQuizResets");
     private static final Set<String> KNOWN_PROGRESS_KEYS = Set.of(
-            "onboardingCompleted", "cleared", "codes", "hintsRevealed", "attempts", "bestPassed",
+            "onboardingCompleted", "cafeGuideCompleted", "cleared", "codes", "hintsRevealed", "attempts", "bestPassed",
             "quizChoices", "layerCompletions", "clearDates", "reviewWeightScale", "reviewWeight",
             "reviewPlans", "quizPlans", "bookmarks", "quizBookmarks", "cafe",
             "appliedTaskMoves", "appliedQuizMoves", "appliedQuizSwaps", "appliedQuizResets");
@@ -251,6 +251,9 @@ public final class ProgressStore {
 
     /** 初回オンボーディングを最後まで完了したか。 */
     private boolean onboardingCompleted;
+
+    /** カフェに初めて入ったときの案内を見終えたか。 */
+    private boolean cafeGuideCompleted;
 
     /** 遅延書き出し用。1本のデーモンスレッドなので、書き出しが交錯しない。 */
     private final ScheduledExecutorService saver = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -831,6 +834,7 @@ public final class ProgressStore {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("onboardingRequired", isOnboardingRequired());
         m.put("onboardingCompleted", onboardingCompleted);
+        m.put("cafeGuideRequired", !cafeGuideCompleted);
         m.put("saveFailed", saveFailed);
         m.put("starCount", cleared.size());
         m.put("streak", streak());
@@ -1530,10 +1534,12 @@ public final class ProgressStore {
                         "進捗ファイルの形が正しくありません（\"" + key + "\" が配列ではありません）。");
             }
         }
-        Object onboarding = root.get("onboardingCompleted");
-        if (onboarding != null && !(onboarding instanceof Boolean)) {
-            throw new IllegalArgumentException(
-                    "進捗ファイルの形が正しくありません（\"onboardingCompleted\" が真偽値ではありません）。");
+        for (String key : List.of("onboardingCompleted", "cafeGuideCompleted")) {
+            Object flag = root.get(key);
+            if (flag != null && !(flag instanceof Boolean)) {
+                throw new IllegalArgumentException(
+                        "進捗ファイルの形が正しくありません（\"" + key + "\" が真偽値ではありません）。");
+            }
         }
         Object weightScale = root.get("reviewWeightScale");
         if (weightScale != null && !(weightScale instanceof Number)) {
@@ -1575,6 +1581,15 @@ public final class ProgressStore {
         saveSoon();
     }
 
+    /** カフェの案内を見終えたことを記録する。何度呼ばれても状態は変わらない。 */
+    public synchronized void completeCafeGuide() {
+        if (cafeGuideCompleted) {
+            return;
+        }
+        cafeGuideCompleted = true;
+        saveSoon();
+    }
+
     /**
      * 保持している状態を全て初期値へ戻す。
      *
@@ -1588,6 +1603,7 @@ public final class ProgressStore {
      */
     private void clearAllState() {
         onboardingCompleted = false;
+        cafeGuideCompleted = false;
         cleared.clear();
         codes.clear();
         hintsRevealed.clear();
@@ -2203,6 +2219,7 @@ public final class ProgressStore {
         boolean hasCafeState = root.get("cafe") instanceof Map;
         onboardingCompleted = root.get("onboardingCompleted") instanceof Boolean completed
                 && completed;
+        cafeGuideCompleted = Boolean.TRUE.equals(root.get("cafeGuideCompleted"));
 
         readCleared(root);
         MiniJson.obj(root, "codes").forEach((id, v) -> {
@@ -2538,6 +2555,7 @@ public final class ProgressStore {
     private Object toJsonRaw() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("onboardingCompleted", onboardingCompleted);
+        m.put("cafeGuideCompleted", cafeGuideCompleted);
         Map<String, Object> clearedJson = new LinkedHashMap<>();
         cleared.forEach((id, c) -> {
             Map<String, Object> cm = new LinkedHashMap<>();

@@ -88,6 +88,30 @@ function connect(url) {
     return r.result.value;
   };
 
+  // ── カフェに初めて入ったときの案内（以降の検査は、これを終えた状態で進む）──────
+  const guide = await ev(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const at = () => document.getElementById('onboardingTour');
+    for (let i = 0; i < 60 && !at(); i++) { await wait(200); }
+    if (!at()) { return { shown: false }; }
+    const steps = [];
+    for (let i = 0; i < 3; i++) {
+      await wait(350);
+      const card = document.querySelector('.onboarding-tour-card').getBoundingClientRect();
+      const hole = document.getElementById('onboardingSpotlight').getBoundingClientRect();
+      steps.push({ title: document.getElementById('onboardingTourTitle').textContent,
+        clear: card.bottom <= hole.top || card.top >= hole.bottom || card.right <= hole.left || card.left >= hole.right,
+        inWindow: card.top >= 0 && card.left >= 0 && card.bottom <= innerHeight && card.right <= innerWidth });
+      document.getElementById('onboardingNext').click();
+    }
+    await wait(600);
+    const later = (await (await fetch('/api/state')).json()).progress.cafeGuideRequired;
+    return { shown: true, steps, gone: !at(), later, inert: document.querySelector('.layout').inert, view: location.hash };
+  })()`);
+  check(guide.shown && guide.steps.length === 3 && guide.steps.every(s => s.title && s.clear && s.inWindow),
+    '初めて入ると、指している物に重ならない3枚の案内が出る', guide);
+  check(guide.gone && guide.later === false && !guide.inert && guide.view === '#cafe', '案内を終えるとカフェに残り、次からは出ない', guide);
+
   // ── 描画 ────────────────────────────────────────────────
   const head = await ev(`(() => {
     const q = s => document.querySelector(s);
