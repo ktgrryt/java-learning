@@ -324,8 +324,8 @@ FACE = dict(review=90, tips=90, sales=0, cups=0, auto=0, chapter=90)
 AWAY = dict(mat=((3.97, -3.97), (3.2, -3.2)))
 
 
-def spot(k, n=1):
-    """その設備を置く場所と、奥行きの基準点。n はランク（間取りごとに置き場所が違う）。"""
+def spot(k, n=0):
+    """その設備を置く場所と、奥行きの基準点。n はランク（間取りごとに置き場所が違う）。0 は絵のシートの、共通の置き場所。"""
     t = next(t for t in GEAR if k in GEAR[t])
     p = interiors.SPOTS.get(n, {}).get(t, SPOTS[t])
     return AWAY.get(k, (p, p))
@@ -348,8 +348,8 @@ def movable(o):
     return o.type != 'CAMERA' and not (o.type == 'LIGHT' and o.data.type == 'SUN')
 
 
-def stand(k, keep=(), n=1):
-    """設備を壁と平行に向け、その系統の置き場所の中央へ移す。絵のシートは間取り1で描き、画面側がランクごとにずらす。"""
+def stand(k, keep=(), n=0):
+    """設備を壁と平行に向け、その系統の置き場所の中央へ移す。絵のシートは共通の置き場所（n=0）で描き、画面側がランクごとにずらす。"""
     obs = [o for o in kit.bpy.context.scene.objects if o not in keep]
     turn = 0 if k in AWAY or not props.TURNS else FACE[next(t for t in GEAR if k in GEAR[t])] - props.TURNS[0]
     props.TURNS.clear()
