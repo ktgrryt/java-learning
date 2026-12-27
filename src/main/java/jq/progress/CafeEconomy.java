@@ -76,11 +76,12 @@ final class CafeEconomy {
     private static final int RUSH_TRIGGER_TASKS = 3;
     private static final int RUSH_DURATION_TASKS = 3;
 
-    /** アイテム解放しきい値。序盤〜終盤まで自然な学習で出会える設定。 */
     /** 未発見アイテムのヒント: 最初の数・何個見つけるごとに1つ増えるか・上限。 */
     private static final int ITEM_HINTS_START = 3;
     private static final int ITEM_HINTS_STEP = 2;
     private static final int ITEM_HINTS_MAX = 6;
+
+    /** アイテム解放しきい値。序盤〜終盤まで自然な学習で出会える設定。 */
     private static final int CONBO_STARS_UNLOCK = 20;
     private static final int SAME_DAY_UNLOCK = 5;
     private static final int STREAK_UNLOCK_DAYS = 3;
