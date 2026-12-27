@@ -17,6 +17,7 @@ import indoor  # noqa: E402,F401  屋外の物を室内向けに作り直した�
 import interiors  # noqa: E402
 import kit  # noqa: E402
 import network  # noqa: E402
+import people  # noqa: E402
 import props  # noqa: E402
 import rooms  # noqa: E402
 import shops  # noqa: E402
@@ -120,6 +121,10 @@ def one_shop(n, a):
 # 外観の建物の広さ (左の壁x, 右の壁x, 手前の壁y, 奥の壁y)。shops.py の Plan と同じ値
 FOOT_ = {2: (-4.1, 1.7, -1.7, 4.1), 3: (-3.9, 2.3, -2.3, 3.9), 4: (-4.9, 2.3, -2.3, 4.9), **{n: (-5.0, 2.3, -2.3, 5.0) for n in (5, 6, 7, 8, 9, 11)},
          10: (-4.7, 2.2, -2.2, 4.7), 12: (-4.4, 2.3, -2.3, 4.4), 13: (-4.4, 2.3, -2.3, 4.4), 14: (-4.6, 2.3, -2.3, 4.6), 15: (-4.8, 2.3, -2.3, 4.8), 16: (-4.9, 2.3, -2.3, 4.9)}
+# 扉 (幅, 高さ, 敷居の高さ, 両開きか)。shops.py の door() と同じ値。画面はこの枠の中だけで扉を開け、人を出入りさせる
+DOORS = {3: (1.15, 2.15, .1, 0), 4: (1.2, 2.2, .08, 0), 5: (1.35, 2.3, .08, 1), 6: (1.35, 2.35, .08, 1), 7: (1.35, 2.3, .08, 1), 8: (1.6, 2.6, .06, 1),
+         9: (1.45, 2.6, .08, 1), 10: (1.45, 2.4, .08, 1), 11: (1.6, 2.45, .06, 1), 12: (1.4, 2.35, .06, 1), 13: (1.4, 2.3, .06, 1),
+         14: (1.4, 2.3, .06, 1), 15: (1.4, 2.3, .06, 1), 16: (1.5, 2.4, .02, 1)}
 ROOM = (-rooms.A - .2, rooms.A, -rooms.A, rooms.A + .2)
 
 
@@ -504,24 +509,27 @@ def icon_sheet(a, names, sets, name):
 # ------------------------------------------------------------------ 人・車・コイン
 
 PEOPLE = [
-    dict(shirt='#d9694f', pants='#46506b', hair='#3a2720', style='short', bag='pack'),
+    dict(shirt='#d9694f', pants='#46506b', hair='#3a2720', style='short', bag='pack', top='hoodie'),
     dict(shirt='#f0b94a', pants='#5b6f8f', hair='#6b3f22', style='long', skirt='#3f7f86', bag='#a3522f'),
-    dict(shirt='#4f86a8', pants='#d8c39c', hair='#20191a', style='short', skin='#c98d62', cupheld=True),
-    dict(shirt='#f3e9d8', pants='#6a4a3a', hair='#b06a34', style='pony', scarf='#c9543c', cupheld=True),
-    dict(shirt='#5f9a6a', pants='#3a3f4c', hair='#d9b06a', style='bob', bag='pack', skin='#f3c9a4'),
+    dict(shirt='#4f86a8', pants='#c4a878', hair='#20191a', style='short', skin='#c98d62', cupheld=True, top='stripe'),
+    dict(shirt='#7f8c5a', pants='#5a4038', hair='#b06a34', style='pony', scarf='#c9543c', cupheld=True, top='jacket'),
+    dict(shirt='#5f9a6a', pants='#3a3f4c', hair='#c99a50', style='bob', bag='pack', skin='#f3c9a4', top='jacket'),
     dict(shirt='#7a6ab0', pants='#2f3442', hair='#1f1a1c', style='bun', skirt='#d98aa0', skin='#a86f48'),
-    dict(shirt='#39455f', pants='#2f3442', hair='#8d8a88', style='short', hat='#c98a3c', bag='#5a3420'),
-    dict(shirt='#e88f9a', pants='#4f6f9a', hair='#4a2c1e', style='bob', hat='#f3e6cd', s=.82),
+    dict(shirt='#39455f', pants='#6b5a4c', hair='#8d8a88', style='short', hat='#c98a3c', bag='#5a3420', top='jacket'),
+    dict(shirt='#e88f9a', pants='#4f6f9a', hair='#4a2c1e', style='bob', hat='#f0d9a8', cap='beanie', s=.82, top='hoodie'),
 ]
 SUITS = ['#e8743b', '#4fa3d9', '#e2b04a', '#d95a8a']
 DIRS = (90, 180, 270, 0, 225, 45)      # +x, +y, -x, -y, 店へ入る, 店から出る
-CELL, COLS, FOOT = (132, 132), 16, (44, 112)   # 影が右へ伸びるので足元は左寄り
+POSES = people.FRAMES + 1               # 歩き12コマ ＋ 立ち止まった姿
+# 体と影は別のシートにする。体の絵に影を焼き込むと、すれ違う人の体の上へ影がかぶって透けて見える
+CELL, FOOT, CK = (84, 136), (42, 116), 1.5      # 体。小さく写るので、画面の1.5倍の細かさで描いておく
+SCELL, SFOOT, SK = (200, 72), (36, 52), .75     # 影。右へ長く伸びる。ぼけているので粗くてよい
 CARS = [('#d9543c', None, 'mini'), ('#f0b93f', '#fff6e2', 'mini'), ('#3f8f88', '#fff6e2', 'mini'), ('#7a4c30', None, 'van'), ('#e9ecee', None, 'mini')]
 CCELL, CFOOT = (320, 250), (130, 165)
 
 
-def grid(cols, rows, gw, gh, a, lt, put, floor=True, foot=.78):
-    """格子の中心に1つずつ置いて、まとめて1回で描く。"""
+def grid(cols, rows, gw, gh, a, lt, put, floor=True, foot=.78, only=None):
+    """格子の中心に1つずつ置いて、まとめて1回で描く。only='body' は影を除き、only='shadow' は影だけにする。"""
     from PIL import Image
     k = stage.W / stage.CAM['ortho']
     stage.config(a.samples, a.scale, True, (cols * gw, rows * gh))
@@ -537,8 +545,11 @@ def grid(cols, rows, gw, gh, a, lt, put, floor=True, foot=.78):
             u = ((i + .5) * gw - cols * gw / 2) / k * math.sqrt(2)
             v = (rows * gh / 2 - (j + foot) * gh) / k * math.sqrt(2) / e
             put(T(((u - v) / 2, (u + v) / 2, 0)), i, j, g)
+    if only == 'shadow':
+        for o in kit.bpy.context.scene.objects:
+            o.visible_camera = False
     if floor:
-        stage.catcher(0, lt)
+        stage.catcher(0, lt, only != 'body')
     p = os.path.join(a.work, 'grid.%d.png' % os.getpid())
     stage.render(p)
     im = stage.layer(Image.open(p), lt, a.scale)
@@ -556,33 +567,90 @@ def fade(im):
     return Image.fromarray(p.astype(np.uint8))
 
 
-def actors(lt, a):
+def walkers(lt, a, only):
+    """歩く人のシート。1行に2人ぶん（それぞれ POSES コマ）、1人につき向きの数だけ行がある。"""
     from PIL import Image
     sp = lt == 'space'
     kinds = SUITS if sp else PEOPLE
-    gw, gh = {'dusk': 330, 'space': 230}.get(lt, 190), 200      # 影が長い時間帯は、隣の枠へ入らないよう間を空ける
-    cg = 600 if lt == 'dusk' else 420
-    z = a.scale
-    cw, ch = int(CELL[0] * z), int(CELL[1] * z)
-    rows = len(kinds) * len(DIRS) * 8 // COLS
-    out = Image.new('RGBA', (COLS * cw, rows * ch))
+    body = only == 'body'
+    cell, foot, z = (CELL, FOOT, CK) if body else (SCELL, SFOOT, SK)
+    gw = cell[0] + 6 if body else {'dusk': 330, 'space': 235}.get(lt, 206)      # 影が長い時間帯は、隣の枠へ入らないよう間を空ける
+    gh = cell[1] + (6 if body else 40)
+    z *= a.scale
+    cw, ch, cols, dirs = round(cell[0] * z), round(cell[1] * z), 2 * POSES, len(DIRS)
+    out = Image.new('RGBA', (cols * cw, len(kinds) // 2 * dirs * ch))
+    b = argparse.Namespace(**{**vars(a), 'scale': z})
     for k0 in range(0, len(kinds), 2):
         kit.reset(k0)
 
         def put(M, i, j, g):
-            n = j * COLS + i
-            kd, dr, ph = kinds[k0 + n // 48], DIRS[n % 48 // 8], n % 8 / 8 * 2 * math.pi
+            kd, ph = kinds[k0 + i // POSES], i % POSES
+            ph = None if ph == people.FRAMES else ph / people.FRAMES
             if sp:
-                kit.astronaut(M @ R(dr), kd, ph)
+                people.astronaut(M @ R(DIRS[j]), kd, ph)
             else:
-                kit.person(M @ R(dr), phase=ph, **kd)
-        im = grid(COLS, 6, gw, gh, a, lt, put)
-        for j in range(6):
-            for i in range(COLS):
-                x, y = (i + .5) * gw - FOOT[0], (j + .78) * gh - FOOT[1]
-                c = im.crop((round(x * z), round(y * z), round(x * z) + cw, round(y * z) + ch))
-                out.paste(fade(c), (i * cw, (k0 // 2 * 6 + j) * ch))
-    save_layer(fade_right(out, 132), os.path.join(a.out, 'people-%s.webp' % lt))
+                people.person(M @ R(DIRS[j]), phase=ph, **kd)
+        im = grid(cols, dirs, gw, gh, b, lt, put, only=only)
+        for j in range(dirs):
+            for i in range(cols):
+                x, y = round(((i + .5) * gw - foot[0]) * z), round(((j + .78) * gh - foot[1]) * z)
+                c = im.crop((x, y, x + cw, y + ch))
+                out.paste(c if body else fade_right(c, cw, cw * .5), (i * cw, (k0 // 2 * dirs + j) * ch))
+    save_layer(out, os.path.join(a.out, '%s-%s.webp' % ('people' if body else 'shades', lt)))
+
+
+# 宇宙の足場の両端に立つ転送ゲート。歩いてきた人が光の膜から出入りする（画面側の GATES と同じ場所）
+GCELL, GFOOT = (220, 250), (110, 194)
+
+
+def gate(M, g):
+    """通り道（x 方向）をまたぐ輪。膜の向こう側に人が隠れるので、途中で現れたり消えたりして見えない。"""
+    w, k, c = kit.mat('#e9e6df', .3, var=.03, coat=.5), kit.mat('#59626f', .4, .4), kit.mat('#6fe3ff', .4, emit=g * 1.1)
+    arch = lambda r, x, n=40: [(x, -r * math.cos(math.pi * i / n), .1 + 1.15 + r * 1.02 * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    path = lambda r, x: [(x, -r, .1), (x, -r, .7)] + arch(r, x) + [(x, r, .7), (x, r, .1)]
+    kit.tube(path(.98, 0), .115, w, M, res=5)
+    for x in (-.1, .1):
+        kit.tube(path(.93, x), .03, c, M, res=3)
+    for i in range(7):
+        t = math.pi * (i + .5) / 7
+        kit.box(M @ T((0, -1.03 * math.cos(t), 1.25 + 1.05 * math.sin(t))) @ R(90 - math.degrees(t), 'X'), (0, 0, 0), (.27, .2, .13), k, .03)
+    for y in (-.98, .98):
+        kit.box(M, (0, y, .13), (.52, .4, .26), k, .05)
+        kit.box(M, (0, y, .28), (.4, .3, .06), c, .02)
+    kit.prism([(-.5, -.95), (.5, -.95), (.5, .95), (-.5, .95)], 0, .035, k, M, .012)
+    for x in (-.44, .44):
+        kit.box(M, (x, 0, .037), (.05, 1.7, .01), c, 0)
+    # 光の膜。向こうが透けると人の切れ目が見えるので、すりガラスのように塞ぐ
+    v = [(0, y * .9, z) for _, y, z in path(.98, 0)]
+    kit.obj(v, [tuple(range(len(v)))], kit.mat('#2a86c4', .5, emit=.75), M)
+
+
+def gates(lt, a):
+    from PIL import Image
+    kit.reset(2)
+    im = grid(2, 1, 420, 330, a, lt, lambda M, i, j, g: gate(M @ R(90 * i), g), foot=.8)
+    z = a.scale
+    out = Image.new('RGBA', (round(2 * GCELL[0] * z), round(GCELL[1] * z)))
+    for i in range(2):
+        x, y = (i + .5) * 420 - GFOOT[0], .8 * 330 - GFOOT[1]
+        out.paste(fade(im.crop((round(x * z), round(y * z), round((x + GCELL[0]) * z), round((y + GCELL[1]) * z)))), (round(i * GCELL[0] * z), 0))
+    save_layer(out, os.path.join(a.out, 'gate-%s.webp' % lt))
+
+
+def actors(lt, a):
+    """人と車。宇宙では転送ゲートも。人だけ・影だけなどを描き直すときは --only body / shadow / gate / cars。"""
+    from PIL import Image
+    sp = lt == 'space'
+    only = a.only.split(',') if a.only else ('body', 'shadow', 'gate', 'cars')
+    for k in ('body', 'shadow'):
+        if k in only:
+            walkers(lt, a, k)
+    if sp and 'gate' in only:
+        gates(lt, a)
+    if 'cars' not in only:
+        return
+    cg = 600 if lt == 'dusk' else 420
+    z = a.scale
     kit.reset(1)
 
     def putc(M, i, j, g):
@@ -652,17 +720,23 @@ def index(a):
         fronts_[n] = json.load(open(p)) if os.path.exists(p) else old.get('fronts', {}).get(str(n), [])
     lines = lambda d: ',\n'.join('    %d: %s' % (k, json.dumps(v)) for k, v in d.items())
     enter = ',\n'.join('    %d: %s' % (n, json.dumps(nearer(n))) for n in range(1, 17))
+    doors = {}
+    for n, (wide, tall, z, two) in DOORS.items():
+        x, y = stage.project(FOOT_[n][1] - shops.CC / 2, FOOT_[n][2] + shops.CC / 2, z)     # 角を落とした面の中央
+        k = stage.W / stage.CAM['ortho']
+        doors[n] = [round(x - wide / 2 * k, 1), round(y - tall * k * math.cos(math.radians(stage.CAM['elev'])), 1), round(x + wide / 2 * k, 1), round(y, 1), 2 if two else 1]
     with open(dst, 'w', encoding='utf-8') as f:
         f.write('/* tools/cafe-art/render.py index が書き出す。手で直さない。\n'
                 ' * v: 絵の版（中身が変わると変わる）\n'
                 ' * props: 光 → 小物 → [シート上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]\n'
                 ' * decor: 買って置く飾り。書き方は props と同じ\n'
                 ' * enter: ランク → 外観の世界を店内の世界へ移す [倍率, x, y]（render.py の nearer）\n'
+                ' * doors: ランク → 店の扉の、舞台での [左, 上, 右, 下, 扉の枚数]（ランク1と2には無い）\n'
                 ' * spots: ランク → 系統（か品の名前） → 絵を props・decor の位置から動かす量 [x, y]（間取りごとに置き場所が違う）\n'
                 ' * fronts: ランク → 店内の家具 [front-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]。設備・人と奥行き順に重ねる\n'
                 ' * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */\n'
-                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  icons: %s,\n  decorIcons: %s\n};\n"
-                % (h.hexdigest()[:10], props_, decor_, enter, lines(shift), lines(fronts_), json.dumps(ICONS), json.dumps(list(decor.ITEMS))))
+                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  doors: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  icons: %s,\n  decorIcons: %s\n};\n"
+                % (h.hexdigest()[:10], props_, decor_, enter, lines(doors), lines(shift), lines(fronts_), json.dumps(ICONS), json.dumps(list(decor.ITEMS))))
 
 
 if __name__ == '__main__':

@@ -17,6 +17,7 @@ from building import sign
 from furniture import chair_, table_
 from interiors import group
 from kit import *  # noqa: F401,F403
+from people import person
 
 DECK, PLANK = '#8a5b3a', '#c79a68'
 GROUND = T((0, 0, .06 - rooms.Z))      # group() は店内の床の高さで渡してくるので、地面まで下ろす

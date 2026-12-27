@@ -3,7 +3,7 @@
  * 絵そのものは tools/cafe-art（Blender）で描いて web/cafe/ に置いた画像で、
  * ここは「どれを、どこへ、どの順で重ねるか」と「動き」だけを受け持つ。
  *
- *   店の絵（外 shop-NN・中 room-NN。行き来の間は両方を重ねる）＋ 買った設備（props-光）＋ 買った飾り（decor-光）＋ 店内の家具（front-NN。設備や人の手前にも来る）＋ 人（people-光）＋ 車（cars-光）＋ 湯気・花火・コイン
+ *   店の絵（外 shop-NN・中 room-NN。行き来の間は両方を重ねる）＋ 買った設備（props-光）＋ 買った飾り（decor-光）＋ 店内の家具（front-NN。設備や人の手前にも来る）＋ 人（people-光。影は shades-光）＋ 車（cars-光）＋ 湯気・花火・コイン
  *
  * すべて同じカメラ（等角の正投影）で描いてあるので、地面の座標 (x, y) から
  * 画面の位置を project() で求めれば、店の絵の上へずれずに重なる。
@@ -212,11 +212,11 @@
     node.appendChild(canvas);
     var s = {
       node: node, canvas: canvas, ctx: canvas.getContext('2d'),
-      view: null, props: [], born: {}, births: [], zoom: null, walkers: [], guests: [], cars: [], fx: [], coins: [],
+      view: null, props: [], born: {}, births: [], zoom: null, out: null, room: null, cars: [], fx: [], coins: [],
       // mix: 0 = 外から見た店、1 = 店内。cam: どこまで近づいたか（0 = 外、1 = 店内）とその速さ。walk: 出入りの途中
       mix: 0, cam: { at: 0, v: 0 }, walk: null, layer: null,
       oldLevel: 0, fade: 1, visible: true, running: false,
-      last: 0, clock: 0, nextWalker: 0, nextGuest: 0, nextCar: 0, nextFirework: 2, nextStar: 3, puff: 0
+      last: 0, clock: 0, nextCar: 0, nextFirework: 2, nextStar: 3, puff: 0
     };
     if (window.IntersectionObserver) {
       s.watch = new IntersectionObserver(function (entries) {
@@ -261,8 +261,8 @@
   // -------------------------------------------------------------- 人と車
 
   var DIR = { '+x': 0, '+y': 1, '-x': 2, '-y': 3, 'in': 4, 'out': 5 };
-  var WALK_FRAMES = 8;
-  var STRIDE = 1.15;     // 1周（8コマ）で進む距離
+  var WALK_FRAMES = 12;  // この次の1コマは立ち止まった姿
+  var STRIDE = 1.1;      // 1周（12コマ）で進む距離。絵の歩幅（tools/cafe-art/people.py）と違うと足が滑る
 
   function facing(dx, dy) {
     if (dx < -0.01 && dy > 0.01) { return DIR['in']; }
@@ -300,33 +300,158 @@
       m.y = a[1] + dy * m.at / len;
     }
   }
-  function lengthOf(path) {
-    var sum = 0;
-    for (var i = 1; i < path.length; i++) {
-      sum += Math.sqrt(Math.pow(path[i][0] - path[i - 1][0], 2) + Math.pow(path[i][1] - path[i - 1][1], 2));
-    }
-    return sum;
-  }
+  // ------------------------------------------------------------------ 人の流れ
 
-  function streetPath(space, lane) {
-    var r = space ? 7.05 + lane * 0.35 : 7.3 + lane * 0.4;
-    var end = space ? 6.6 : 14.5;
-    var path = space
-      ? [[-end, -r], [13.5 - r, -r], [r, r - 13.5], [r, end]]
-      : [[-end, -r], [r, -r], [r, end]];
-    return lane ? path.reverse() : path;
-  }
+  /* 人は、何もない所で現れたり消えたりしない。出入りするのは次の3つだけ（薄くして消すこともしない）。
+       ・画面の外（街の歩道の先）
+       ・店の扉（開いてから通り、入った人は閉まった扉の向こうに隠れる）
+       ・宇宙の足場の両端に立つ転送ゲート（光の膜の向こうに隠れる）
+     体が重ならないよう、向きごとに道を分けて左側を歩く。道どうしが近づく所（survey が割り出す）は
+     信号の無い交差点と同じで、先に入った人が抜けるまで、あとの人が手前で待つ。
+     tools/check-cafe-scene.js が全ランクを動かして、この2つを確かめている。 */
 
-  /** 店へ入るお客さん（帰りは同じ道を戻る）。 */
-  function doorPath(level) {
+  var LANE = 0.6;         // 店先の道で、入る列と出る列を中心からずらす量（x + y の値）
+  var GATE = 4.7;         // 転送ゲートの位置（足場の角から見た道のり。左右とも同じ）
+  var DOORSTEP = 2.9;     // 扉の位置の x - y（render.py の DOORS と同じ面）
+
+  /** x + y = c の斜めの道の上で、x - y = t になる点。t が小さいほど店に近い。 */
+  function slant(c, t) { return [(c + t) / 2, (c - t) / 2]; }
+
+  /**
+   * その店の道。side は外観か店内。
+   *   pass: 通り過ぎる人の道、visit: お客さんの道（来る向きと帰る向きの組み合わせを全部並べる）。
+   *   どれも {path, stop, lock} で、stop は立ち止まって注文する場所（path の何番目の点か）と向き、
+   *   lock はその区間（path の何番目から何番目まで）に1人しか入れないことを表す。
+   */
+  function roads(level, inside) {
     var space = lightOf(level) === 'space';
-    var r = space ? 6.6 : 7.3;
-    var start = space ? 6.6 : 14.5;
-    return [Math.random() < 0.5 ? [-start, -r] : [r, start], [r, -r]]
-      .concat(openAir(level) ? [[0.7, -0.7], [0.1, 1.4]] : [[DOOR[0] + 0.55, DOOR[1] - 0.55]]);   // 屋台は荷車の前まで
+    var near = space ? 6.3 : 6.8;        // 店側を歩く人（画面の左から右へ）
+    var far = space ? 7.05 : 7.55;       // 車道側を歩く人（右から左へ）
+    var gate = space ? { x: -GATE, y: GATE, r: (near + far) / 2 } : null;
+    var from = space ? GATE + 0.9 : 17;
+    var to = space ? GATE + 0.9 : 15.5;
+    var cut = space ? 13.4 : 2 * far;    // 足場は角が落ちているので、車道側の道も角を落とす
+    var e = (ART.enter || {})[level] || [1, 0, 0];
+    if (inside && !openAir(level)) {     // 店内の絵では街が大きい。歩道の場所だけを合わせ、人の間隔は変えない
+      var mid = e[0] * (near + far) / 2 + e[1];
+      near = mid - 0.42;
+      far = mid + 0.42;
+      if (gate) { gate = { x: e[0] * gate.x + e[1], y: e[0] * gate.y - e[1], r: mid }; }
+      from = gate ? 0.9 - gate.x : 17;
+      to = gate ? gate.y + 0.9 : 17;
+      cut = 2 * far;
+    }
+    var left = [-from, -near];
+    var right = [far, to];
+    var corner = [slant(0, cut)];
+    if (cut < 2 * far) { corner = [[far, far - cut], [cut - far, -far]]; }
+    var road = {
+      gate: gate,
+      pass: [
+        { path: [left, [near, -near], [near, to]] },
+        { path: [right].concat(corner, [[-from, -far]]) }
+      ]
+    };
+    // 店の前の道へ入るまで（左から・右から）と、道を出てから（右へ・左へ）
+    var come;
+    var leave;
+    if (inside && !openAir(level)) {
+      come = [[left, [5.2, -near], [5.2, -LANE - 5.2]], [right, [far, -6.1], [6.1 - LANE, -6.1]]];
+      leave = [[[5.2 + LANE, -5.2], [near, -5.2], [near, to]], [[6.1, LANE - 6.1], [6.1, -far], [-from, -far]]];
+    } else {
+      come = [[left, [near - LANE, -near]], cut < 2 * far ? [right, corner[0], slant(-LANE, cut)] : [right, corner[0], [far - LANE, -far]]];
+      leave = [[[near, LANE - near], [near, to]], cut < 2 * far ? [slant(LANE, cut), corner[1], [-from, -far]] : [[far, LANE - far], corner[0], [-from, -far]]];
+    }
+    road.visit = [];
+    /** 来た道 → 注文する所 → 帰り道。ahead は、前の人が済むまで何点手前から先へ入れないか。 */
+    function errand(until, after, dir, ahead, behind) {
+      come.forEach(function (c) {
+        leave.forEach(function (l) {
+          var way = c.concat(until);
+          road.visit.push({ path: way.concat(after, l), stop: way.length - 1, dir: DIR[dir],
+            lock: { key: 'counter', from: way.length - 1 - ahead, to: way.length - 1 + behind } });
+        });
+      });
+    }
+    if (openAir(level)) {
+      errand([[-0.35, 0.35 - LANE], [-0.35, 1.45]], [[0.45, 1.45], [0.45, LANE - 0.45]], '+y', 0, 1);
+    } else if (inside) {
+      errand([[1.3, -LANE - 1.3], [1.3, 1.95]], [[2.15, 1.95], [2.15, LANE - 2.15]], '+y', 0, 1);
+    } else if (level === 2) {            // 扉の無いコーヒースタンド。左右どちらかの窓口で受け取って帰る
+      var wait = slant(-LANE, 8.4);      // 前の人が帰るまで、ここより手前に並ぶ
+      errand([wait, [3.1, -LANE - 3.1], [3.1, 1.5], [2.85, 1.5]], [[3.1, 1.5], [3.1, LANE - 3.1]], '-x', 3, 2);
+      errand([wait, [3.1 - LANE, -3.1], [-1.5, -3.1], [-1.5, -2.85]], [[-1.5, -3.1], [3.1 + LANE, -3.1]], '+y', 3, 2);
+    } else {
+      var sill = [slant(0, DOORSTEP + 1), slant(0, DOORSTEP - 1.3)];
+      road.door = true;
+      come.forEach(function (c) {
+        var way = c.concat([slant(-LANE, DOORSTEP + 2.4)], sill);
+        road.visit.push({ path: way, lock: { key: 'door', from: way.length - 3, to: way.length - 1 } });
+      });
+      leave.forEach(function (l) {
+        road.visit.push({ path: [sill[1], sill[0], slant(LANE, DOORSTEP + 2.4)].concat(l), back: true, lock: { key: 'door', from: 0, to: 2 } });
+      });
+    }
+    survey(road.pass.concat(road.visit));
+    return road;
   }
-  /** 店内のお客さんは、入口から注文台の前まで歩く。 */
-  function counterPath() { return [[7.2, -7.2], [1.6, -1.6], [1.6, 1.8]]; }
+
+  var PACE = 0.2;         // 道を調べる細かさ
+
+  /** 画面で見た2人の間隔。奥行きは縮んで見えるぶん軽く数える。体の幅がおよそ0.5。 */
+  function gapOf(ax, ay, bx, by) {
+    var across = (ax - bx + ay - by) / Math.SQRT2;
+    var deep = (ax - bx - ay + by) / Math.SQRT2;
+    return Math.sqrt(across * across + 0.36 * deep * deep);
+  }
+  /** その2か所に同時に人がいると、体が重なって見えるか。同じ列の前後は、間を空けて付いていくので数えない。
+      spare は、道を調べるときの余裕（待っている所が、ほかの人の道にぎりぎりかかって固まらないように）。 */
+  function clash(a, b, spare) {
+    var along = a.hx * b.hx + a.hy * b.hy;
+    if (along > 0.95 && Math.abs((b.x - a.x) * a.hy - (b.y - a.y) * a.hx) < 0.05) { return false; }
+    return gapOf(a.x, a.y, b.x, b.y) < (along < -0.95 ? 0.5 : 0.72) + (spare || 0);
+  }
+  /** 道ごとに、ほかの道と近づく区間（junctions: [始まり, 終わり] の道のり）を割り出す。 */
+  function survey(ways) {
+    ways.forEach(function (w) {
+      w.marks = milestones(w.path);
+      w.total = w.marks[w.marks.length - 1];
+      w.dots = [];
+      for (var d = 0, seg = 0; d <= w.total; d += PACE) {
+        var at = placeOn(w, d, seg);
+        seg = at.seg;
+        w.dots.push(at);
+      }
+    });
+    // 近くの点だけを比べられるよう、升目に分けておく（全部を総当たりにすると、開くときに秒単位で固まる）
+    var BIN = 1.4;       // clash が届く距離（0.76 ÷ 0.6）より広く
+    var bins = {};
+    function bin(x, y) { return Math.floor(x / BIN) * 1000 + Math.floor(y / BIN); }
+    ways.forEach(function (w) {
+      w.dots.forEach(function (p, i) { (bins[bin(p.x, p.y)] = bins[bin(p.x, p.y)] || []).push({ way: w, i: i, p: p }); });
+    });
+    function near(w, p, i) {
+      for (var dx = -BIN; dx <= BIN; dx += BIN) {
+        for (var dy = -BIN; dy <= BIN; dy += BIN) {
+          var here = bins[bin(p.x + dx, p.y + dy)] || [];
+          for (var j = 0; j < here.length; j++) {
+            // 同じ道の、角の手前と先は数えない（自分とはぶつからない）
+            if ((here[j].way !== w || Math.abs(i - here[j].i) * PACE > 2.4) && clash(p, here[j].p, 0.04)) { return true; }
+          }
+        }
+      }
+      return false;
+    }
+    ways.forEach(function (w) {
+      w.junctions = [];
+      w.dots.forEach(function (p, i) {
+        if (!near(w, p, i)) { return; }
+        var last = w.junctions[w.junctions.length - 1];
+        // 間が短くて立って待てないときは、1つにつなげる
+        if (last && i * PACE - last[1] < 1.6) { last[1] = i * PACE; } else { w.junctions.push([i * PACE, i * PACE]); }
+      });
+    });
+  }
 
   /** 外を歩く人の数。店内の絵には、これとは別に queueSize 人までいる。 */
   function crowdSize(view) {
@@ -334,32 +459,175 @@
     // 宇宙の足場は街の歩道より狭いので、少なめに抑える
     return clamp(Math.round(2 + view.level * 0.45 + (t.sales + t.chapter) * 0.12), 2, lightOf(view.level) === 'space' ? 8 : 12);
   }
-  function queueSize(view) { return clamp(Math.round(crowdSize(view) * 0.6), 1, 6); }
+  function queueSize(view) { return clamp(Math.round(crowdSize(view) * 0.6), 2, 6); }
 
-  function walker(path, space, back, scatter) {
-    var m = mover(back ? path.reverse() : path, rnd(0.95, 1.3));
-    m.kind = Math.floor(Math.random() * (space ? 4 : 8));
-    m.total = lengthOf(m.path);
-    if (scatter) { advance(m, Math.random() * m.total * 0.9 / m.speed); }
-    return m;
+  /** 折れ線の、各点までの道のり。 */
+  function milestones(path) {
+    var sum = 0;
+    return path.map(function (p, i) {
+      if (i) { sum += Math.sqrt(Math.pow(p[0] - path[i - 1][0], 2) + Math.pow(p[1] - path[i - 1][1], 2)); }
+      return sum;
+    });
   }
-  function spawnWalker(s, scatter) {
-    var space = lightOf(s.view.level) === 'space';
-    var guest = Math.random() < 0.4;
-    var back = Math.random() < 0.5;
-    var m = walker(guest ? doorPath(s.view.level) : streetPath(space, back ? 0 : 1), space, guest && back, scatter);
-    m.guest = guest;
-    m.fadeIn = space || (guest && back);
-    m.fadeOut = space || (guest && !back);
-    s.walkers.push(m);
+  /** 道のり d の場所と向き。seg は、分かっていれば今の区間（探す手間を省く）。 */
+  function placeOn(way, d, seg) {
+    var i = seg || 0;
+    while (i < way.path.length - 2 && way.marks[i + 1] <= d) { i++; }
+    while (i > 0 && way.marks[i] > d) { i--; }
+    var a = way.path[i];
+    var b = way.path[i + 1];
+    var len = way.marks[i + 1] - way.marks[i];
+    var t = clamp((d - way.marks[i]) / len, 0, 1);
+    return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, hx: (b[0] - a[0]) / len, hy: (b[1] - a[1]) / len, seg: i };
   }
-  /** 店内の絵に出る人。お客さんのほかに、店のすぐ前の広場を通る人もいる。 */
-  function spawnGuest(s, scatter) {
-    var passing = Math.random() < 0.45;
-    var path = passing ? [[-7.6, -7.3], [7.3, -7.3], [7.3, 7.6]] : counterPath();
-    var m = walker(path, lightOf(s.view.level) === 'space', Math.random() < 0.5, scatter);
-    m.fadeIn = m.fadeOut = true;
-    s.guests.push(m);
+  function settle(m) {
+    var at = placeOn(m.way, m.dist, m.seg);
+    m.x = at.x;
+    m.y = at.y;
+    m.hx = at.hx;
+    m.hy = at.hy;
+    m.seg = at.seg;
+    if (!m.ordering) { m.dir = facing(at.hx, at.hy); }
+  }
+
+  /**
+   * 1つの絵（外観か店内）を歩く人たち。描くこととは切り離してあるので、画面が無くても動かせる。
+   * 始めから人がいるように、しばらく歩かせてから渡す。
+   */
+  function newCrowd(level, inside, size) {
+    var c = { level: level, inside: inside, size: size, road: roads(level, inside), people: [], held: {}, door: 0, next: 0, id: 0, clock: 0 };
+    for (var i = 0; i < 500; i++) { stepCrowd(c, 0.1); }
+    return c;
+  }
+
+  function join(c) {
+    var road = c.road;
+    var visitors = c.people.filter(function (m) { return m.visitor; }).length;
+    // 店内の絵では、歩道を通る人は隅に少し見えるだけ。中へ入ってくる人を多くする
+    var visitor = Math.random() < (c.inside ? 0.7 : 0.45) && visitors < (c.inside ? 4 : 5);
+    var ways = visitor ? road.visit : road.pass;
+    var way = ways[Math.floor(Math.random() * ways.length)];
+    if (way.back && c.held.door) { return; }
+    // 並ぶ人が歩道まであふれないよう、店へ向かう人は一度に2人まで
+    if (way.lock && !way.back && c.people.filter(function (m) { return m.lock && !m.lock.past; }).length > 1) { return; }
+    var start = way.path[0];
+    var crowded = c.people.some(function (m) { return Math.abs(m.x - start[0]) + Math.abs(m.y - start[1]) < 2.6; });
+    if (crowded) { return; }
+    // いま歩いている人と、なるべく違う見た目の人を出す
+    var used = [];
+    for (var k = lightOf(c.level) === 'space' ? 4 : 8; k > 0; k--) { used.push(0); }
+    c.people.forEach(function (m) { used[m.kind]++; });
+    var least = Math.min.apply(null, used);
+    var free = used.map(function (n, i) { return n === least ? i : -1; }).filter(function (i) { return i >= 0; });
+    var kind = free[Math.floor(Math.random() * free.length)];
+    var m = {
+      id: ++c.id, way: way, seg: 0, dist: 0, claim: 0, step: 0, v: 0, speed: rnd(0.95, 1.25), kind: kind,
+      visitor: visitor, wait: way.back ? 0.5 : 0, still: 0, x: 0, y: 0, hx: 0, hy: 0, dir: 0, back: !!way.back
+    };
+    if (way.stop) { m.stop = { at: way.marks[way.stop], dir: way.dir, time: rnd(2.6, 4.6) }; }
+    if (way.lock) {
+      m.lock = { key: way.lock.key, from: way.marks[way.lock.from], to: way.marks[way.lock.to] };
+      if (way.lock.from === way.stop) { m.lock.from -= 0.05; }
+      if (way.back) { c.held[m.lock.key] = m; }
+    }
+    settle(m);
+    if (way.back && !mayEnter(c, m, way.junctions[0])) { c.held.door = null; return; }
+    c.people.push(m);
+  }
+
+  /** 相手がいま居る所と、通り抜けると決めた先。交差点の外にいれば、居る所だけ。 */
+  function claimed(m) {
+    var out = [m];
+    for (var i = Math.ceil(m.dist / PACE); i * PACE <= m.claim; i++) { out.push(m.way.dots[i]); }
+    return out;
+  }
+  /** 道の区間 zone を、抜けるまで誰とも重ならずに歩けるか。長く待っている人がいれば譲る。 */
+  function mayEnter(c, m, zone) {
+    if (!zone) { return true; }
+    var mine = m.way.dots.slice(Math.floor(m.dist / PACE), Math.ceil(zone[1] / PACE) + 1);
+    return c.people.every(function (o) {
+      if (o === m) { return true; }
+      var theirs = claimed(o);
+      if (o.queued && o.still > m.still + 1.5) { theirs = theirs.concat(o.way.dots.slice(Math.floor(o.queued[0] / PACE), Math.ceil(o.queued[1] / PACE) + 1)); }
+      return !theirs.some(function (b) { return mine.some(function (a) { return clash(a, b); }); });
+    });
+  }
+  /** 同じ列の前の人に近づきすぎているか。 */
+  function tooClose(c, m) {
+    var here = m.way.dots.slice(Math.floor(m.dist / PACE) + 1, Math.floor(m.dist / PACE) + 11);
+    return c.people.some(function (o) {
+      return o !== m && gapOf(m.x, m.y, o.x, o.y) < 1
+        && here.some(function (p) { return Math.abs(p.x - o.x) + Math.abs(p.y - o.y) < 0.24; });
+    });
+  }
+
+  function stepCrowd(c, dt) {
+    c.clock += dt;
+    c.people.forEach(function (m) {
+      var go = m.speed;
+      m.ordering = false;
+      if (m.wait > 0) {
+        m.wait -= dt;
+        m.ordering = !!m.stop && m.stop.done;
+        go = 0;
+      } else if (tooClose(c, m)) { go = 0; }
+      // 歩き出しと止まり際を滑らかにする
+      m.v = go > m.v ? Math.min(go, m.v + 4 * dt) : Math.max(go, m.v - 7 * dt);
+      var to = m.dist + m.v * dt;
+      // 道が近づく区間へは、抜けるまで誰とも重ならないと分かってから入る
+      var zone = m.way.junctions.filter(function (z) { return z[1] > m.claim; })[0];
+      m.queued = null;
+      if (zone && m.v && to >= zone[0] - 0.3) {
+        if (mayEnter(c, m, zone)) {
+          m.claim = zone[1];
+        } else {
+          m.queued = zone;
+          to = Math.max(m.dist, Math.min(to, zone[0] - PACE));
+          m.v = Math.min(m.v, (to - m.dist) / dt);
+        }
+      }
+      var lock = m.lock;
+      if (lock && !lock.past && to >= lock.from) {
+        if (c.held[lock.key] && c.held[lock.key] !== m) {      // 前の人が終わるまで、手前で待つ
+          to = Math.max(m.dist, Math.min(to, lock.from - 0.9));
+          m.v = Math.min(m.v, (to - m.dist) / dt);
+        } else {
+          c.held[lock.key] = m;
+          lock.past = true;
+        }
+      } else if (lock && !lock.past && to >= lock.from - 0.9 && c.held[lock.key] && c.held[lock.key] !== m) {
+        to = m.dist;
+        m.v = 0;
+      }
+      if (m.stop && !m.stop.done && to >= m.stop.at) {
+        to = m.stop.at;
+        m.stop.done = true;
+        m.wait = m.stop.time;
+        m.dir = m.stop.dir;
+        m.ordering = true;
+        m.v = 0;
+      }
+      m.step += to - m.dist;
+      m.still = to - m.dist > 0.1 * dt ? 0 : m.still + dt;
+      m.dist = to;
+      settle(m);
+      if (m.dist >= m.way.total) { m.done = true; }
+      if (lock && c.held[lock.key] === m && (m.dist > lock.to || (m.done && lock.key !== 'door'))) { c.held[lock.key] = null; }
+    });
+    // 扉: 人が前に来たら開き、通り終えたら閉まる。閉まり切るまでは、入った人がまだ中に見えている
+    if (c.road.door) {
+      var user = c.held.door;
+      var reach = user ? user.x - user.y - DOORSTEP : 9;
+      var open = !!user && !user.done && reach < (user.back ? 1.2 : 1.9) && (user.back || reach > -1.1);
+      c.door = clamp(c.door + (open ? dt : -dt) / 0.4, 0, 1);
+      if (user && user.done && c.door === 0) { c.held.door = null; }
+    }
+    c.people = c.people.filter(function (m) { return !m.done || (c.held.door === m && c.door > 0); });
+    c.next -= dt;
+    if (c.next <= 0) {
+      if (c.people.length < c.size) { join(c); }
+      c.next = rnd(0.7, 2.2);
+    }
   }
 
   /** 車は通りごとに時間をずらして流す。交差点で重ならないようにするため。 */
@@ -402,21 +670,8 @@
       return false;
     });
 
-    s.walkers.forEach(function (m) { advance(m, dt); });
-    s.walkers = s.walkers.filter(function (m) { return !m.done; });
-    s.nextWalker -= dt;
-    if (s.nextWalker <= 0) {
-      if (s.walkers.length < crowdSize(view)) { spawnWalker(s, false); }
-      s.nextWalker = rnd(0.7, 2.2);
-    }
-
-    s.guests.forEach(function (m) { advance(m, dt); });
-    s.guests = s.guests.filter(function (m) { return !m.done; });
-    s.nextGuest -= dt;
-    if (s.nextGuest <= 0) {
-      if (s.guests.length < queueSize(view)) { spawnGuest(s, false); }
-      s.nextGuest = rnd(1.6, 4.5);
-    }
+    stepCrowd(s.out, dt);
+    if (s.room) { stepCrowd(s.room, dt); }
 
     s.cars.forEach(function (m) { advance(m, dt); });
     s.cars = s.cars.filter(function (m) { return !m.done; });
@@ -515,14 +770,116 @@
     return clamp(0.12 + d / 70, 0.12, 1);
   }
 
-  function drawWalker(ctx, m, light) {
-    var at = project(m.x, m.y, 0.05);
-    var a = clearView([at[0], at[1] - 45], 30);
-    if (m.fadeIn) { a = Math.min(a, m.dist / 0.8); }
-    if (m.fadeOut) { a = Math.min(a, (m.total - m.dist) / 0.8); }
-    var frame = Math.floor(m.dist / STRIDE * WALK_FRAMES) % WALK_FRAMES;
-    var n = (m.kind * 6 + m.dir) * WALK_FRAMES + frame;
-    sprite(ctx, 'people-' + light, n % 16, Math.floor(n / 16), 132, 132, 44, 112, at, clamp(a, 0, 1));
+  /* 人の絵のシート。1行に2人ぶん（歩き12コマ＋立ち姿）が並び、1人につき向きの数だけ行がある。
+     数字は render.py の CELL・SCELL と同じ [幅, 高さ, 足元x, 足元y, シートの細かさ]。 */
+  var BODY = [84, 136, 42, 116, 1.5];
+  var SHADE = [200, 72, 36, 52, 0.75];
+  function drawPose(ctx, sheet, box, m, light) {
+    var img = pic(sheet + light);
+    if (!img) { return; }
+    var at = project(m.x, m.y, heightAt(m));
+    var alpha = clearView([at[0], at[1] - 45], 30);
+    var frame = m.still > 0.12 ? WALK_FRAMES : Math.floor(m.step / STRIDE * WALK_FRAMES) % WALK_FRAMES;
+    var w = box[0] * box[4];
+    var h = box[1] * box[4];
+    var col = m.kind % 2 * (WALK_FRAMES + 1) + frame;
+    var row = Math.floor(m.kind / 2) * 6 + m.dir;
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img, col * w, row * h, w, h, at[0] - box[2], at[1] - box[3], box[0], box[1]);
+    ctx.globalAlpha = 1;
+  }
+  /** 足元の高さ。扉の前の石段を上る。 */
+  function heightAt(m) {
+    return m.lock && m.lock.key === 'door' ? 0.06 + 0.12 * clamp((DOORSTEP + 1.75 - (m.x - m.y)) / 0.5, 0, 1) : 0.06;
+  }
+
+  /** 人と影を、奥行きの順の並びへ足す。影は体より少し奥に敷き、隣の人の体の上へはかからないようにする。 */
+  function addPeople(list, ctx, crowd, light) {
+    var gate = crowd.road.gate;
+    crowd.people.forEach(function (m) {
+      if (indoors(crowd, m)) { return; }      // 扉の向こうの人は drawDoor が描く
+      var y = project(m.x, m.y)[1];
+      var edge = null;                        // ゲートの膜より向こうにいる部分は見えない
+      if (gate && m.y < -m.x && m.x < gate.x + 1) { edge = [project(gate.x, m.y)[0], W * 2]; }
+      if (gate && m.y > -m.x && m.y > gate.y - 1) { edge = [-W, project(m.x, gate.y)[0]]; }
+      function paint(sheet, box) {
+        if (!edge) { drawPose(ctx, sheet, box, m, light); return; }
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(edge[0], -H, edge[1] - edge[0], H * 3);
+        ctx.clip();
+        drawPose(ctx, sheet, box, m, light);
+        ctx.restore();
+      }
+      list.push({ y: y - 30, draw: function () { paint('shades-', SHADE); } });
+      list.push({ y: y, draw: function () { paint('people-', BODY); } });
+    });
+  }
+  function indoors(crowd, m) { return !!crowd.road.door && m.x - m.y < DOORSTEP + 0.1; }
+
+  /**
+   * 店の扉。閉まっている間は店の絵のまま。開くときは、絵から扉の板だけを取って奥へ回し、
+   * 空いた所に店内の明かりと、出入りする人を描く。扉は正面を向いているので、枠は長方形になる。
+   */
+  function drawDoor(ctx, crowd, shop, light, level) {
+    var d = (ART.doors || {})[level];
+    if (!d || crowd.door <= 0) { return; }
+    var w = d[2] - d[0];
+    var h = d[3] - d[1];
+    var floor = Math.min(46, h * 0.36);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(d[0], d[1], w, h);
+    ctx.clip();
+    var g = ctx.createLinearGradient(0, d[1], 0, d[3] - floor);
+    g.addColorStop(0, '#7c4526');
+    g.addColorStop(0.45, '#e39a52');
+    g.addColorStop(1, '#a8622f');
+    ctx.fillStyle = g;
+    ctx.fillRect(d[0], d[1], w, h - floor);
+    g = ctx.createLinearGradient(0, d[3] - floor, 0, d[3]);
+    g.addColorStop(0, '#8a5230');
+    g.addColorStop(1, '#c98a55');
+    ctx.fillStyle = g;
+    ctx.fillRect(d[0], d[3] - floor, w, floor);
+    crowd.people.forEach(function (m) { if (indoors(crowd, m)) { drawPose(ctx, 'people-', BODY, m, light); } });
+    var turn = ease(crowd.door) * 1.42;       // 開ききっても板の厚みが少し見える角度
+    var leaf = w / d[4];
+    for (var i = 0; i < d[4]; i++) {
+      var hinge = i ? d[2] : d[0];
+      var way = i ? -1 : 1;
+      ctx.save();
+      // 蝶番の側を軸に、横は縮み、奥へ行くほど上へずれる
+      ctx.transform(Math.cos(turn), -way * Math.sin(turn) * 0.5, 0, 1, hinge, d[1]);
+      ctx.drawImage(shop, i ? d[2] - leaf : d[0], d[1], leaf, h, i ? -leaf : 0, 0, leaf, h);
+      ctx.fillStyle = 'rgba(30,14,6,' + 0.35 * crowd.door + ')';
+      ctx.fillRect(i ? -leaf : 0, 0, leaf, h);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /** 転送ゲート。near は店内の絵で街を大きくする倍率（entry）。人が通ると膜が明るくなる。 */
+  var GATE_BOX = [220, 250, 110, 194];
+  function addGates(list, ctx, crowd, clock) {
+    var gate = crowd.road.gate;
+    if (!gate) { return; }
+    var k = crowd.inside ? entry(crowd.level)[0] : 1;
+    [[gate.x, -gate.r], [gate.r, gate.y]].forEach(function (p, i) {
+      var at = project(p[0], p[1]);
+      list.push({ y: at[1] - 24 * k, draw: function () {
+        var img = pic('gate-space');
+        if (!img) { return; }
+        ctx.drawImage(img, i * GATE_BOX[0], 0, GATE_BOX[0], GATE_BOX[1], at[0] - GATE_BOX[2] * k, at[1] - GATE_BOX[3] * k, GATE_BOX[0] * k, GATE_BOX[1] * k);
+        var close = crowd.people.reduce(function (n, m) { return Math.max(n, 1 - Math.abs(m.x - p[0]) - Math.abs(m.y - p[1]) * 0.5); }, 0);
+        var glow = 90 * k;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.16 + 0.06 * Math.sin(clock * 1.8 + i * 2) + 0.4 * close;
+        ctx.drawImage(dot('110,215,255'), at[0] - glow, at[1] - 80 * k - glow, glow * 2, glow * 2);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+      } });
+    });
   }
 
   function drawCar(ctx, m, light, clock) {
@@ -647,17 +1004,17 @@
     ctx.drawImage(shop, 0, 0, W, H);
     ctx.globalAlpha = 1;
 
-    // 敷地の中: 奥から手前へ。お客さんも小物の間を通る
-    var out = s.walkers.filter(function (m) { return m.guest && Math.abs(m.x) < 6.5 && Math.abs(m.y) < 6.5; });
-    var street = s.walkers.filter(function (m) { return out.indexOf(m) < 0; });
+    var crowd = inside ? s.room : s.out;
+    if (!inside) { drawDoor(ctx, crowd, shop, light, s.view.level); }
+    // 奥から手前へ。人も小物の間を通る
     var depth = function (n) { return (placed(n, light, s.view.level) || { depth: 0 }).depth; };
     var names = open || inside === s.view.inside ? s.props
       : propsFor({ level: s.view.level, inside: inside, interior: s.view.interior, tiers: s.view.tiers, decor: s.view.decor, decorInside: s.view.decorInside });
     var list = names.map(function (n) {
       return { y: depth(n), draw: function () { drawProp(ctx, s, n, light); } };
-    }).concat((inside ? s.guests : out).map(function (m) {
-      return { y: project(m.x, m.y)[1], draw: function () { drawWalker(ctx, m, light); } };
-    }));
+    });
+    addPeople(list, ctx, crowd, light);
+    addGates(list, ctx, crowd, s.clock);
     var tables = (inside || open) && pic('front-' + two(s.view.level));
     if (tables) {
       furniture(s.view.level).forEach(function (f) {
@@ -672,15 +1029,11 @@
     list.forEach(function (o) { o.draw(); });
 
     // 店内から見える外の車は、街と同じだけ大きくして、外観で見ていた所にそのまま続ける。
-    // 通行人は店内の人と並んで見えるので大きくせず、広場を歩く人（s.guests）に代わる
+    // 人は店内の人と並んで見えるので大きくせず、店内の絵の歩道を歩く人（s.room）が代わりに出る
     var near = entry(s.view.level);
     ctx.save();
-    if (inside) {
-      ctx.transform(near[0], 0, 0, near[0], near[1], near[2]);
-      if (near[0] > 1) { street = []; }
-    }
+    if (inside) { ctx.transform(near[0], 0, 0, near[0], near[1], near[2]); }
     var byDepth = function (a, b) { return (a.x - a.y) - (b.x - b.y); };
-    street.sort(byDepth).forEach(function (m) { drawWalker(ctx, m, light); });
     s.cars.sort(byDepth).forEach(function (m) { drawCar(ctx, m, light, s.clock); });
     ctx.restore();
     return true;
@@ -951,13 +1304,15 @@
       if (first) { load(backdrop(before.level, view.inside)); }
     }
     if (first || (before && lightOf(before.level) !== light)) {
-      s.walkers = [];
-      s.guests = [];
       s.cars = [];
       s.fx = [];
-      for (var i = crowdSize(view); i > 0; i--) { spawnWalker(s, true); }
-      for (i = queueSize(view); i > 0; i--) { spawnGuest(s, true); }
     }
+    if (first || opening) {      // 店が変わると道も変わるので、歩く人を入れ替える（建て替えの光に紛れる）
+      s.out = newCrowd(level, false, crowdSize(view));
+      s.room = openAir(level) ? null : newCrowd(level, true, queueSize(view));
+    }
+    s.out.size = crowdSize(view);
+    if (s.room) { s.room.size = queueSize(view); }
     load('coin');
     if (furniture(level).length && (view.inside || s.walk || openAir(level))) { load('front-' + two(level), wake); }
     if (s.walk) { load(backdrop(level, !view.inside), shown); }
@@ -971,7 +1326,8 @@
         if (reducedMotion()) { s.fade = 1; }
       }
     });
-    ['props-', 'people-', 'cars-'].concat(view.decor.length + view.decorInside.length ? ['decor-'] : []).forEach(function (kind) {
+    if (light === 'space') { load('gate-space', wake); }
+    ['props-', 'shades-', 'people-', 'cars-'].concat(view.decor.length + view.decorInside.length ? ['decor-'] : []).forEach(function (kind) {
       load(kind + light, function () {
         if (stage !== s) { return; }
         if (!reducedMotion()) {
@@ -1039,7 +1395,10 @@
     networkStage: networkStage,
     project: project,
     entry: entry,
+    crowd: newCrowd,
+    stepCrowd: stepCrowd,
+    gapOf: gapOf,
     tracks: TRACKS,
-    itemProps: ITEM_PROPS, interior: INTERIOR, placed: placed
+    itemProps: ITEM_PROPS, interior: INTERIOR
   };
 })();

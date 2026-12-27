@@ -13,6 +13,7 @@ import random
 import kit
 from furniture import bench_, blend_, chair_, cloth, glow, gold, marble, pendant_, plant_, rug_, table_
 from kit import *  # noqa: F401,F403
+from people import person
 
 A, Z = 5.65, .16
 GROUPS = []             # (手前の基準点 x, y, 物の一覧)。render.fronts() が切り出す
@@ -96,7 +97,7 @@ LOOKS = (('#d9694f', '#5a3a28', 'bun'), ('#e4b04c', '#3a2720', 'short'), ('#8a6d
 def look(i):
     c, h, s = LOOKS[i % len(LOOKS)]
     skin = ('#eebc92', '#f3c9a4', '#c98d62', '#eebc92', '#a86f48')[i % 5]
-    return dict(shirt=c, hair=h, style=s, skin=skin)
+    return dict(shirt=c, hair=h, style=s, skin=skin, top=('knit', 'hoodie', 'jacket', 'stripe', 'knit', 'shirt', 'knit', 'hoodie')[i % 8])
 
 
 def sit(M, i, up=0, **k):

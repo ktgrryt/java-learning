@@ -8,6 +8,7 @@ import random
 
 import kit
 from kit import *  # noqa: F401,F403
+from people import person
 from building import *  # noqa: F401,F403
 import stage
 from stage import pavers, slab

@@ -13,6 +13,7 @@ import random
 import kit
 from furniture import chair_, glow, gold, marble, pendant_, plant_, rug_, table_
 from kit import *  # noqa: F401,F403
+from people import person
 
 A = 5.65          # 部屋の半分の幅
 Z = .16           # 床の高さ
@@ -440,8 +441,6 @@ def room(n, g):
     if n > 3:
         with group(-1.3, 4.35) as P:
             person(P @ R(160), '#fff8ea', hair='#a5672f', style='short', apron=t['seat'])
-    with group(2.6, 1.95) as P:
-        person(P @ R(178), '#4f86a8', hair='#201a1c', style='bob')
     with group(2.05, 3.06):
         pendant_(2.05, 3.0, 2.75, H + .1, n, t, g)
 

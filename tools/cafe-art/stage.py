@@ -414,11 +414,11 @@ def tone(im, light):
     return im
 
 
-def catcher(z, light='day'):
-    """影だけを受ける床。すぐ下に、カメラには映らない本物の地面を敷く
+def catcher(z, light='day', shadows=True):
+    """影だけを受ける床。shadows=False なら影は写さず、床からの照り返しだけを残す。すぐ下に、カメラには映らない本物の地面を敷く
     （無いと下からも空の光が当たり、店の絵より色が浅くなる）。"""
     col = {'day': '#c8a585', 'dusk': '#cdbb9f', 'night': '#9a9cac', 'space': '#a9acc0'}[light]
-    for dz, shadow in ((0, True), (-.02, False)):
+    for dz, shadow in ((0, True), (-.02, False))[0 if shadows else 1:]:
         me = bpy.data.meshes.new('floor')
         me.from_pydata([(-60, -60, z + dz), (60, -60, z + dz), (60, 60, z + dz), (-60, 60, z + dz)], [], [(0, 1, 2, 3)])
         o = link(bpy.data.objects.new('floor', me))

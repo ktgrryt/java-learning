@@ -69,9 +69,12 @@ ok('間取りはランクごとに違う（家具の並びが同じ店が無い�
 ok('コインが8コマ', is('coin', 768, 96));
 LIGHTS.forEach(function (light) {
   var space = light === 'space';
-  ok(light + 'の人と車のシートの大きさが切り出し方と合う',
-    is('people-' + light, 132 * 16, 132 * (space ? 12 : 24)) && is('cars-' + light, 320 * 4, 250 * (space ? 3 : 5)));
+  ok(light + 'の人・影・車のシートの大きさが切り出し方と合う',
+    is('people-' + light, 126 * 26, 204 * (space ? 12 : 24)) && is('shades-' + light, 150 * 26, 54 * (space ? 12 : 24))
+      && is('cars-' + light, 320 * 4, 250 * (space ? 3 : 5)));
 });
+
+ok('宇宙の転送ゲートの絵がある', is('gate-space', 220 * 2, 250));
 
 // ---- 小物: 系統のどの段階で並ぶ物も、4つの光すべてにあり、シートからはみ出さないこと
 var names = {};
@@ -253,6 +256,67 @@ LIGHTS.forEach(function (light) {
 ok('同じ場所の飾りは同じ所に立つ', Object.keys(slots).every(function (slot) {
   return new Set(slots[slot].map(function (id) { return index.decor.day[id][6]; })).size === 1;
 }));
+
+// ---- 歩く人: 体が重ならず、何もない所で現れたり消えたりしないこと（利用者の指摘）
+/* 全ランクの外観と店内で、人の流れを実際に動かして見る。乱数は毎回同じ並びにして、
+   通ったり落ちたりしないようにする。 */
+var dice = 20261227;
+vm.runInContext('Math', context).random = function () {
+  dice = dice * 16807 % 2147483647;
+  return dice / 2147483647;
+};
+/** 人が出入りしてよい所か: 画面の外・開いた扉の奥・転送ゲートの膜の向こう。 */
+function hidden(crowd, m) {
+  var at = scene.project(m.x, m.y, 0);
+  var gate = crowd.road.gate;
+  return at[0] < -45 || at[0] > 1965 || at[1] > 1080 + 118
+    || (!!crowd.road.door && m.x - m.y < 2.1)
+    || (!!gate && (m.x < gate.x - 0.7 || m.y > gate.y + 0.7));
+}
+for (var store = 1; store <= scene.maxLevel; store++) {
+  [false, true].forEach(function (inside) {
+    if (inside && store === 1) { return; }      // 屋台は外も中も同じ1枚
+    var crowd = scene.crowd(store, inside, inside ? 6 : store >= 12 ? 8 : 12);
+    var closest = 9;
+    var popped = 0;
+    var jumped = 0;
+    var longest = 0;
+    var passed = 0;
+    var stuck = {};
+    for (var time = 0; time < 40; time += 0.05) {
+      var before = crowd.people.map(function (m) { return { m: m, x: m.x, y: m.y }; });
+      scene.stepCrowd(crowd, 0.05);
+      before.forEach(function (b) {
+        if (crowd.people.indexOf(b.m) < 0) { passed++; if (!hidden(crowd, b.m)) { popped++; } }
+        if (Math.abs(b.m.x - b.x) + Math.abs(b.m.y - b.y) > 0.15) { jumped++; }
+      });
+      crowd.people.forEach(function (m, i) {
+        if (!before.some(function (b) { return b.m === m; }) && !hidden(crowd, m)) { popped++; }
+        stuck[m.id] = m.v < 0.05 && !(m.wait > 0) ? (stuck[m.id] || 0) + 0.05 : 0;
+        longest = Math.max(longest, stuck[m.id]);
+        crowd.people.slice(0, i).forEach(function (o) { closest = Math.min(closest, scene.gapOf(m.x, m.y, o.x, o.y)); });
+      });
+    }
+    ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'を歩く人は重ならず（最も近くて' + closest.toFixed(2) + '）、途中で現れたり消えたりしない',
+      closest >= 0.5 && popped === 0 && jumped === 0 && passed > 0);
+    ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'で、人が待ち合ったまま動けなくならない', longest < 20);
+  });
+}
+ok('扉のある店の扉の位置が、入口の上にある', (function () {
+  for (var n = 3; n <= scene.maxLevel; n++) {
+    var d = index.doors[n];
+    var foot = scene.project(1.45, -1.45, 0.08);
+    if (!d || Math.abs((d[0] + d[2]) / 2 - foot[0]) > 1 || Math.abs(d[3] - foot[1]) > 8 || d[3] - d[1] < 120) { return false; }
+  }
+  return !index.doors[1] && !index.doors[2];
+})());
+/* 絵の歩幅と、画面で進む距離が違うと、足が地面を滑って見える。 */
+var figures = fs.readFileSync(path.join(root, 'tools/cafe-art/people.py'), 'utf8');
+var gait = /STEP, STANCE = ([\d.]+), ([\d.]+)/.exec(figures);
+var walk = fs.readFileSync(path.join(root, 'web/cafe-scene.js'), 'utf8');
+ok('人の絵の歩幅とコマ数が、画面側と一致する',
+  Math.abs(gait[1] / gait[2] - Number(/var STRIDE = ([\d.]+)/.exec(walk)[1])) < 0.01
+  && /FRAMES = (\d+)/.exec(figures)[1] === /var WALK_FRAMES = (\d+)/.exec(walk)[1]);
 
 // ---- 光と店舗網
 ok('ランクが上がるほど 昼 → 夕 → 夜 → 宇宙 と進む', (function () {

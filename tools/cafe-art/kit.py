@@ -1,4 +1,4 @@
-"""カフェのジオラマを組む部品（素材・基本形・建具・植物・人・車・街並み）。
+"""カフェのジオラマを組む部品（素材・基本形・建具・植物・車・街並み）。
 
 座標は1単位がおよそ1m。カメラは (+x, -y) の角を正面に見る等角で、
 画面の左に見える壁が -y 面、右に見える壁が +x 面になる。
@@ -923,101 +923,7 @@ def espresso(M, s=1.0, body='#c8553d'):
     ball(N @ T((0, 0, .62)), .06, mat('#e2b04a', .2, 1), 2)
 
 
-# ---------------------------------------------------------------- 人と乗り物
-
-def person(M, shirt='#d9694f', pants='#46506b', hair='#3a2720', skin='#eebc92', shoes='#4a3426', phase=None,
-           style='short', apron=None, bag=None, hat=None, skirt=None, scarf=None, sit=False, cupheld=False, s=1.0):
-    """頭を少し大きくした人形。phase を渡すと歩く姿勢（1周 = 2π）になる。"""
-    N = M @ S(s)
-    sk, sh, pa, hr = mat(skin, .55, var=.02), mat(shirt, .85, var=.06, scale=8), mat(pants, .85, var=.06, scale=8), mat(hair, .6, var=.12, scale=14)
-    so = mat(shoes, .5)
-    walk = phase is not None
-    p = phase or 0
-    bob = .025 * abs(math.cos(p)) if walk else 0
-    N = N @ T((0, 0, bob))
-    for side in (-1, 1):
-        sw = math.sin(p + (0 if side > 0 else math.pi)) if walk else 0
-        lift = max(0, math.cos(p + (0 if side > 0 else math.pi))) if walk else 0
-        hip_ = N @ T((side * .088, 0, .78)) @ R(sw * 27 if not sit else -85, 'X')
-        lathe(hip_, [(0, .03), (.09, .02), (.095, -.1), (.075, -.38), (0, -.4)], pa, 14)
-        knee = hip_ @ T((0, 0, -.37)) @ R((lift * 38 if not sit else 80), 'X')
-        lathe(knee, [(0, .03), (.075, .01), (.07, -.15), (.06, -.34), (0, -.35)], pa, 14)
-        ball(knee @ T((0, -.05, -.385)), .1, so, 2, (.72, 1.35, .5))
-        arm = N @ T((side * .205, 0, 1.2)) @ R(side * -7, 'Y') @ R(-sw * 26 if not (cupheld and side > 0) else -38, 'X')
-        lathe(arm, [(0, .05), (.066, .02), (.06, -.2), (.052, -.27), (0, -.28)], sh, 12)
-        fore = arm @ T((0, 0, -.26)) @ R(-14 if not (cupheld and side > 0) else -60, 'X')
-        lathe(fore, [(0, .02), (.052, 0), (.046, -.2), (0, -.21)], sh, 12)
-        ball(fore @ T((0, 0, -.25)), .052, sk, 2, (.9, .9, 1.15))
-        if cupheld and side > 0:
-            cyl(fore @ T((0, -.03, -.3)) @ R(98, 'X'), .04, -.06, .08, mat('#fbf4e6', .4), 12, .05)
-    lathe(N, [(0, .72), (.15, .72), (.165, .8), (.15, .95), (.175, 1.12), (.15, 1.24), (.07, 1.29), (0, 1.3)], sh, 20).scale = (s, s * .78, s)
-    if skirt:
-        lathe(N, [(.14, .98), (.18, .8), (.27, .52), (.26, .5), (.0, .7)], mat(skirt, .85, var=.06), 20)
-    if apron:
-        am = mat(apron, .8, var=.05)
-        lathe(N @ R(200), [(.172, .5), (.18, .8), (.165, .95), (.168, 1.13)], am, 12, 140)
-    cyl(N, .052, 1.27, 1.37, sk, 12)
-    if scarf:
-        ring(N @ T((0, 0, 1.31)), .085, .045, mat(scarf, .9), 20)
-    H = N @ T((0, -.01, 1.5))
-    ball(H, .165, sk, 3, (.94, .97, 1.08))
-    ball(H @ T((0, -.165, -.02)), .022, sk, 2)
-    for side in (-1, 1):
-        ball(H @ T((side * .062, -.148, .012)), .017, mat('#2b1d18', .25, var=0, ao=0), 2, (1, .6, 1.3))
-        ball(H @ T((side * .155, 0, -.01)), .032, sk, 2)
-    def cap(rr, cut_y, cut_z, off=(0, .02, .025)):
-        o = ball(H @ T(off), rr, hr, 4, (1, 1.02, 1.05))
-        bm = bmesh.new()
-        bm.from_mesh(o.data)
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if (v.co.y < cut_y and v.co.z < cut_z + .3 * abs(v.co.x)) or v.co.z < -rr * .62], context='VERTS')
-        bm.to_mesh(o.data)
-        bm.free()
-        o.modifiers.new('s', 'SOLIDIFY').thickness = .02
-    cap(.182, -.045, .06)
-    if style in ('bob', 'long'):
-        lo = -.16 if style == 'bob' else -.34
-        lathe(H @ R(-20), [(.178, .06), (.192, -.05), (.185, lo), (.15, lo - .02)], hr, 24, 220)
-    if style == 'pony':
-        ball(H @ T((0, .22, .02)) @ R(25, 'X'), .075, hr, 2, (.8, .8, 1.9))
-    if style == 'bun':
-        ball(H @ T((0, .11, .2)), .085, hr, 2)
-    if hat:
-        hm = mat(hat, .85, var=.05)
-        lathe(H @ T((0, .01, .05)), [(.19, .0), (.19, .05), (.17, .12), (.1, .17), (0, .18)], hm, 20)
-        ball(H @ T((0, -.17, .055)), .13, hm, 2, (.95, .8, .13))
-    if bag == 'pack':
-        box(N, (0, .19, 1.03), (.26, .15, .36), mat('#c98a3c', .8, var=.08), .05)
-    elif bag:
-        b = N @ T((-.25, 0, .72))
-        box(b, (0, 0, -.02), (.09, .22, .22), mat(bag, .8, var=.06), .02)
-        tube([(0, -.07, .08), (0, -.05, .2), (0, .05, .2), (0, .07, .08)], .01, mat('#4a3426', .6), b)
-
-
-def astronaut(M, accent='#e8743b', phase=None, s=1.0):
-    N = M @ S(s)
-    w, g = mat('#f1efe9', .5, var=.03), mat('#9aa3ad', .5)
-    a = mat(accent, .5)
-    p = phase or 0
-    N = N @ T((0, 0, .05 * abs(math.cos(p)) if phase is not None else 0))
-    for side in (-1, 1):
-        sw = math.sin(p + (0 if side > 0 else math.pi)) if phase is not None else 0
-        L = N @ T((side * .11, 0, .68)) @ R(sw * 26, 'X')
-        lathe(L, [(0, .04), (.12, .02), (.125, -.2), (.1, -.24), (.12, -.28), (.115, -.5), (0, -.52)], w, 16)
-        ring(L @ T((0, 0, -.25)), .11, .02, a, 20)
-        ball(L @ T((0, -.05, -.56)), .13, g, 2, (.85, 1.3, .6))
-        A = N @ T((side * .24, 0, 1.12)) @ R(side * -12, 'Y') @ R(-sw * 26, 'X')
-        lathe(A, [(0, .06), (.095, .03), (.09, -.2), (.075, -.24), (.09, -.28), (.08, -.44), (0, -.46)], w, 14)
-        ball(A @ T((0, 0, -.5)), .078, a, 2)
-    lathe(N, [(0, .62), (.19, .62), (.21, .75), (.22, 1.0), (.19, 1.18), (0, 1.24)], w, 22)
-    box(N, (0, -.2, .95), (.2, .08, .15), g, .03)
-    for i, c in enumerate(('#e85d4a', '#58c98b', '#f2c14e')):
-        ball(N @ T((-.055 + i * .055, -.245, .97)), .018, mat(c, .4, emit=1), 1)
-    box(N, (0, .23, .98), (.32, .2, .46), g, .06)
-    H = N @ T((0, 0, 1.4))
-    ball(H, .245, w, 3)
-    ball(H @ T((0, -.075, .0)), .2, mat('#2b4a78', .06, .5, coat=1, ao=0), 3, (.98, .95, .82))
-    ring(H @ T((0, 0, -.2)), .16, .03, a, 24)
-
+# ---------------------------------------------------------------- 乗り物（人は people.py）
 
 def _profile(M, side, width, m, bevel=.09, taper=.0):
     n = len(side)

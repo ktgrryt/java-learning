@@ -4,6 +4,7 @@ import random
 
 import kit
 from kit import *  # noqa: F401,F403
+from people import person
 
 
 class Plan:

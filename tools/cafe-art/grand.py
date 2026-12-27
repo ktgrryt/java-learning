@@ -8,6 +8,7 @@ import math
 import random
 
 import kit
+import people
 import props
 from kit import *  # noqa: F401,F403
 from props import AUTO_A, AUTO_B, COUNTER, EVENT, MACHINE, REVIEW, REVIEW_B, TIPS, at, counter, dripper, gold
@@ -107,7 +108,7 @@ def arm(M, pts, col='#e8743b', hand=True):
 
 def staff(M, shirt, **k):
     """店の人。店の中なので、宇宙でも宇宙服は着ない。"""
-    kit.person(M, shirt, **k)
+    people.person(M, shirt, **k)
 
 
 def flask(P, r, c, e=.5):
