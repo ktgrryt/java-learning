@@ -112,6 +112,8 @@ def one_shop(n, a):
     crop(a)
     if a.what == 'relief':
         return relief('shop-%02d' % n, a)
+    if a.what == 'seats':
+        return covers(n, a, os.path.join(a.out, 'shop-%02d.webp' % n))
     p = os.path.join(a.work, 'shop-%02d.png' % n)
     stage.render(p)
     dst = os.path.join(a.out, 'shop-%02d.webp' % n)
@@ -279,6 +281,11 @@ def casts(lt, a):
         Image.fromarray(sheet).save(dst, lossless=True, quality=100, method=6)
 
 
+def seats(n, a):
+    """店の絵はそのままで、席の切り出し（seats-NN.webp）だけをやり直す。"""
+    one_shop(n, a) if n == 1 else one_room(n, a)
+
+
 def reliefs(n, a):
     one_shop(n, a)
     if n > 1:
@@ -347,6 +354,8 @@ def one_room(n, a):
     crop(a)
     if a.what == 'relief':
         return relief('room-%02d' % n, a)
+    if a.what == 'seats':
+        return covers(n, a, os.path.join(a.out, 'room-%02d.webp' % n))
     p = os.path.join(a.work, 'room-%02d.png' % n)
     stage.render(p)
     dst = os.path.join(a.out, 'room-%02d.webp' % n)
@@ -530,9 +539,12 @@ def covers(n, a, src):
         k = next(k for k, g in enumerate(interiors.GROUPS) if g[:2] == (x, y))
         P = [stage.project(*(o.matrix_world @ kit.Vector(c))) for o in body for c in o.bound_box]
         b = [math.floor(min(q[0] for q in P)) - 2, math.floor(min(q[1] for q in P)) - 2, math.ceil(max(q[0] for q in P)) + 2, math.ceil(max(q[1] for q in P)) + 2]
-        m = ImageChops.multiply(alpha(b, set(interiors.GROUPS[k][2]), set(body)), alpha(b, set(body), set()).point(lambda v: 255 if v > 127 else 2 * v))
+        near = alpha(b, set(interiors.GROUPS[k][2]), set(body))
+        m = ImageChops.multiply(near, alpha(b, set(body), set()).point(lambda v: 255 if v > 127 else 2 * v))
         w = 5 if a.fine else 3          # 体の輪郭には、後ろの家具が細い線になって残る。それだけを落とす
         m = ImageChops.darker(m, m.filter(ImageFilter.MinFilter(w)).filter(ImageFilter.MaxFilter(w + 2)))
+        # 体の輪郭ちょうどで切ると、画面で重ねたときに体のふちがはみ出して線に見える。手前の家具の分だけ少し外へ広げる
+        m = ImageChops.lighter(m, ImageChops.darker(near, m.filter(ImageFilter.MaxFilter(w + 2)).filter(ImageFilter.MaxFilter(w))))
         s = [round(v * a.scale) for v in b]
         im = room.crop((s[0], s[1], s[0] + m.width, s[1] + m.height))
         im.putalpha(m)
@@ -1130,7 +1142,7 @@ def index(a):
 
 if __name__ == '__main__':
     q = argparse.ArgumentParser()
-    q.add_argument('what', choices=['shop', 'room', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index', 'paths'])
+    q.add_argument('what', choices=['shop', 'room', 'seats', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index', 'paths'])
     q.add_argument('ids', nargs='*', help='shop/room/thumb はランク、props/decor/casts/actors は day dusk night space、icons は空か decor')
     q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
     q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
@@ -1156,4 +1168,4 @@ if __name__ == '__main__':
     if a.what == 'paths':
         paths([int(i) for i in a.ids] or range(1, 17), a)
     for i in a.ids if a.what not in ('icons', 'paths') else ():
-        dict(shop=one_shop, room=one_room, relief=reliefs, thumb=thumb, network=net, props=one_prop, decor=one_decor, casts=casts, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
+        dict(shop=one_shop, room=one_room, seats=seats, relief=reliefs, thumb=thumb, network=net, props=one_prop, decor=one_decor, casts=casts, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
