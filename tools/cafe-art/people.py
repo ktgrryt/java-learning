@@ -292,14 +292,14 @@ def _apron(N, col):
     ring(N @ T((0, .002, .902)) @ Matrix.Diagonal((1.0, .76, 1, 1)), .163, .013, d, 32)
 
 
-DRAWN = []      # 描いた人 (置いた所, 大きさ, 腰の下ろし具合, 店の人か)。render.folk() が読む
+DRAWN = []      # 描いた人 (置いた所, 大きさ, 腰の下ろし具合, 店の人か, 服の色, 髪型)。render.folk() が読む
 
 
 def person(M, shirt='#d9694f', pants='#46506b', hair='#3a2720', skin='#eebc92', shoes='#4a3426', phase=None,
            style='short', apron=None, bag=None, hat=None, skirt=None, scarf=None, sit=False, cupheld=False, s=1.0, top=None, inner='#fbf3e2', cap='cap'):
     """phase（0〜1）を渡すと歩く姿勢になる。top は上着の仕立て: knit / hoodie / jacket / shirt / stripe。
     sit は腰の下ろし具合（0〜1）。"""
-    DRAWN.append((M.copy(), s, sit, bool(apron)))
+    DRAWN.append((M.copy(), s, sit, bool(apron), shirt, style))
     keep = random.getstate()        # 人を描いても、店の中の乱数の並び（棚の品など）を変えない
     skin = {'#eebc92': '#e9ac7c', '#f3c9a4': '#f0ba90', '#c98d62': '#bd7c4f', '#a86f48': '#96603c'}.get(skin, skin)      # 日なたで白く飛ばない濃さ
     hair = {'#b06a34': '#80431f', '#a5672f': '#774222', '#6b3f22': '#5a321c'}.get(hair, hair)      # 茶色の髪も、日なたで橙に見えない濃さ

@@ -294,12 +294,12 @@ FOLK = os.path.join(HERE, 'folk.json')          # folk が書き出す、絵に�
 def folk(name):
     """店の絵に描き込まれていて動かない人（店の人・ソファ席の客など）の場所を folk.json へ書く。押すと喋るようにするため。
 
-    1人は、舞台での [頭の x, 頭の y, 足元の y, 店の人なら 1]。物や壁の陰で顔も胸も見えない人は入れない。"""
+    1人は、舞台での [頭の x, 頭の y, 足元の y, 誰か]。誰かは、画面側がその人のセリフを選ぶのに使う（web/cafe-talk.js の CAST。who を参照）。物や壁の陰で顔も胸も見えない人は入れない。"""
     kit.bpy.context.view_layer.update()
     sc, deps = kit.bpy.context.scene, kit.bpy.context.evaluated_depsgraph_get()
     toward = sc.camera.matrix_world.to_3x3() @ kit.Vector((0, 0, 1))       # カメラのある向き（正投影なので、どこでも同じ）
     rows = []
-    for M, s, sit, staff in people.DRAWN:
+    for M, s, sit, staff, shirt, style in people.DRAWN:
         head = M @ kit.Vector((0, 0, 1.5 * s))
         see = 0
         for dx, dz in ((0, 0), (0, .12), (-.08, .05), (.08, .05), (0, -.1), (-.08, -.35), (0, -.35), (.08, -.35)):
@@ -315,13 +315,22 @@ def folk(name):
             continue
         x, y = stage.project(*head)
         if 0 < x < stage.W and 0 < y < stage.H:
-            rows.append([round(x), round(y), round(stage.project(*(M @ kit.Vector((0, 0, .25 * s if sit else 0))))[1]), int(staff)])
+            rows.append([round(x), round(y), round(stage.project(*(M @ kit.Vector((0, 0, .25 * s if sit else 0))))[1]), who(staff, shirt, style, rows)])
     out = json.load(open(FOLK)) if os.path.exists(FOLK) else {}
     out[name] = rows
     with open(FOLK, 'w') as f:
         f.write('{\n%s\n}\n' % ',\n'.join('  "%s": %s' % (k, json.dumps(out[k])) for k in sorted(out)))
     print('人', name, len(rows), '/', len(people.DRAWN), flush=True)
     people.DRAWN.clear()
+
+
+def who(staff, shirt, style, rows):
+    """見た目 → 人の印。b0・b1 は店の人、g0〜g7 は interiors.LOOKS の順の客。外観の窓に見える、どれでもない人は、まだいない番号にする。"""
+    if staff:
+        return 'b0' if style == 'bun' else 'b1'
+    looks = [i for i, (c, _h, st) in enumerate(interiors.LOOKS) if (c, st) == (shirt, style)]
+    taken = [q[3] for q in rows]
+    return 'g%d' % (looks or [i for i in range(len(interiors.LOOKS)) if 'g%d' % i not in taken])[0]
 
 
 def clear(o):
@@ -1233,7 +1242,7 @@ def index(a):
                 ' * fronts: ランク → 店内の家具 [front-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]。設備・人と奥行き順に重ねる\n'
                 ' * seats: ランク → 客が入れ替わる席 [seats-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 家具の番号（fronts の何番目か）,\n'
                 ' *        座る場所の x, y（ここからは地面の座標）, 椅子の向き（45度単位）, 注文した所から椅子の横までの道, 椅子の横から帰りの列までの道, 席の高さの差, 立ち席なら 1]\n'
-                ' * folk: 背景の絵 → 絵に描き込まれていて動かない人 [頭の x, 頭の y, 足元の y, 店の人なら 1]\n'
+                ' * folk: 背景の絵 → 絵に描き込まれていて動かない人 [頭の x, 頭の y, 足元の y, 誰か（web/cafe-talk.js の CAST。b は店の人、g は客）]\n'
                 ' * reliefs: 画素ごとの高さと日の当たり方の絵（relief-….webp）がある背景。人の影を物の形に沿って曲げるのに使う\n'
                 ' * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */\n'
                 "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  doors: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  seats: {\n%s\n  },\n  folk: {\n%s\n  },\n  reliefs: %s,\n  icons: %s,\n  decorIcons: %s\n};\n"

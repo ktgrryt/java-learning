@@ -1683,7 +1683,7 @@
     if (light === 'space') { at[1] += Math.sin(clock * 1.6 + m.wave) * 7 - 44; }
     var a = light === 'space' ? clamp(Math.min(m.dist, 38 - m.dist) / 2, 0, 1) : 1;
     a = Math.min(a, clearView([at[0], at[1] - 40], 100));
-    m.at = at.slice();
+    m.spot = at.slice();      // 押された所を見分けるため。m.at は道をどこまで進んだか（mover）なので、使わない
     at[1] -= hop(m) * 0.8;
     sprite(ctx, 'cars-' + light, m.dir, m.kind, 320, 250, 130, 165, at, a);
   }
@@ -2303,16 +2303,20 @@
 
   /** いま見えている側。屋台は、近づいていても外の1枚。 */
   function sideOf(s) { return s.mix > 0.5 && !openAir(s.view.level) ? 1 : 0; }
-  /** 見えている側の人たち。{ key, x, y, k, tall, m（動く人だけ）, staff }。絵に描き込まれた動かない人（folk）も入る。 */
+  /** 絵に描き込まれていて動かない人。side は外なら 0、店内なら 1。 */
+  function painted(s, side) { return (ART.folk || {})[backdrop(s.view.level, !!side)] || []; }
+  /** 動いている人の見た目（セリフを選ぶ印。web/cafe-talk.js の CAST）。 */
+  function lookOf(s, m) { return (lightOf(s.view.level) === 'space' ? 's' : 'p') + m.kind; }
+  /** 見えている側の人たち。{ key, look（誰か）, x, y, k, tall, m（動く人だけ） }。絵に描き込まれた動かない人も入る。 */
   function folkIn(s) {
     var side = sideOf(s);
     var now = sightings[side];
     var out = s.cast < 0.5 && !reducedMotion() ? [] : s.crowd.people.filter(function (m) { return now[m.id]; }).map(function (m) {
-      return Object.assign({ key: 'm' + m.id, m: m }, now[m.id]);
+      return Object.assign({ key: 'm' + m.id, m: m, look: lookOf(s, m) }, now[m.id]);
     });
     if (s.fade < 1) { return out; }
-    ((ART.folk || {})[backdrop(s.view.level, !!side)] || []).forEach(function (p, i) {
-      out.push({ key: 'f' + side + '-' + i, x: p[0], y: p[2], k: 1, tall: p[2] - p[1] + 12, staff: !!p[3], still: true });
+    painted(s, side).forEach(function (p, i) {
+      out.push({ key: 'f' + side + '-' + i, x: p[0], y: p[2], k: 1, tall: p[2] - p[1] + 12, look: p[3], still: true });
     });
     return out;
   }
@@ -2353,9 +2357,9 @@
     if (prop) { return { prop: prop.name }; }
     var e = side ? entry(s.view.level) : [1, 0, 0];
     var car = s.cars.filter(function (m) {
-      if (!m.at) { return false; }
-      var dx = (at.x - m.at[0] * e[0] - e[1]) / (105 * e[0]);
-      var dy = (at.y - (m.at[1] - 40) * e[0] - e[2]) / (78 * e[0]);
+      if (!m.spot) { return false; }
+      var dx = (at.x - m.spot[0] * e[0] - e[1]) / (105 * e[0]);
+      var dy = (at.y - (m.spot[1] - 40) * e[0] - e[2]) / (78 * e[0]);
       return dx * dx + dy * dy < 1;
     }).pop();
     return car ? { car: car } : null;
@@ -2389,7 +2393,7 @@
   /** セリフを選ぶ手がかり。その人がいま何をしているところか。 */
   function doingOf(s, p) {
     var m = p.m;
-    if (p.staff) { return 'staff'; }
+    if (p.look[0] === 'b') { return 'staff'; }
     if (!m) { return sideOf(s) || openAir(s.view.level) ? 'seated' : 'inside'; }
     if (m.sit) { return m.sit.phase === 'on' ? 'seated' : m.sit.phase === 'up' ? 'leaving' : 'found'; }
     if (!m.visitor) { return 'passing'; }
@@ -2398,7 +2402,11 @@
     return m.cup && m.seat ? 'served' : 'leaving';
   }
   function speak(s, p) {
-    var text = s.talk && s.talk({ doing: doingOf(s, p), space: lightOf(s.view.level) === 'space', level: s.view.level });
+    // いま店のまわりにいる人。別の人が言ったことを、また言わせないために渡す。番号は店が替わると使い回すので、見た目も添えて1人ずつ見分ける
+    var here = s.crowd.people.map(function (m) { return { key: 'm' + m.id, look: lookOf(s, m) }; });
+    (openAir(s.view.level) ? [0] : [0, 1]).forEach(function (side) { painted(s, side).forEach(function (o, i) { here.push({ key: 'f' + side + '-' + i, look: o[3] }); }); });
+    var text = s.talk && s.talk({ key: p.key + p.look, look: p.look, doing: doingOf(s, p), space: lightOf(s.view.level) === 'space', level: s.view.level,
+      here: here.map(function (o) { return o.key + o.look; }), alike: here.filter(function (o) { return o.look === p.look; }).length });
     if (text) { say(s, p, text); }
   }
   /** 吹き出しを出す。文字がはっきり読めるよう、絵には描かず上に重ねる。同じ人・重なる所の前の吹き出しは消す。 */
@@ -2717,9 +2725,10 @@
       var from = onCanvas(s, box.left, box.top);
       return folkIn(s).map(function (p) {
         var at = toStage(s, p.x, p.y - p.tall * p.k * 0.6);
-        return { key: p.key, doing: doingOf(s, p), x: box.left + (at[0] - from.x) * from.k, y: box.top + (at[1] - from.y) * from.k };
+        return { key: p.key, look: p.look, doing: doingOf(s, p), x: box.left + (at[0] - from.x) * from.k, y: box.top + (at[1] - from.y) * from.k };
       });
     },
+    cars: function () { return stage ? stage.cars.map(function (m) { return { way: m.dist, x: m.x, y: m.y }; }) : []; },       // 走っている車
     gear: function () {        // いま並んでいる品と、押す所（画面の座標）、揺れているか
       var s = stage;
       if (!s || !s.view) { return []; }

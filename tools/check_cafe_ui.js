@@ -295,6 +295,34 @@ function connect(url) {
     document.getElementById('cafeTabrecord').click(); await wait(300);
     return out;
   })()`);
+  // 車は通りを端まで走る（押す所を覚えるつもりで進み具合を上書きし、出たとたんに消えていたことがある）
+  const drive = await ev(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    let far = 0;
+    for (let i = 0; i < 100 && far < 12; i++) { await wait(200); far = Math.max(far, ...CafeScene.cars().map(c => c.way), 0); }
+    return far;
+  })()`);
+  check(drive >= 12, '車が道の途中で消えずに走る', drive);
+  // 見えている全員を何度か押す
+  const voices = await ev(`(async () => {
+    for (let i = 0; i < 40 && CafeScene.depth() < 1; i++) { await new Promise(r => setTimeout(r, 250)); }      // 店内へ歩いて入る途中は押せない
+    // 重なって立っていると手前の人が答えるので、押した相手ではなく、実際に喋った人で数える
+    const by = {}; const people = new Set(); const same = [];
+    const real = CafeTalk.line;
+    CafeTalk.line = (who, now) => {
+      const text = real(who, now);
+      if (by[text] && by[text] !== who.key) { same.push(text); }
+      by[text] = who.key; people.add(who.key);
+      return text;
+    };
+    for (let round = 0; round < 6; round++) {
+      CafeScene.folk().forEach(p => CafeScene.poke(p.x, p.y));
+      await new Promise(r => setTimeout(r, 200));
+    }
+    CafeTalk.line = real;
+    return { people: people.size, lines: Object.keys(by).length, same };
+  })()`);
+  check(voices.people > 3 && voices.lines > voices.people * 2 && !voices.same.length, '1人がいくつもセリフを持ち、別々の人が同じことを言わない', voices);
   await send('Emulation.clearDeviceMetricsOverride');
   await sleep(300);
   check(touch.gear > 0 && touch.shook === touch.gear && touch.settled, '店の設備を押すと揺れ、すぐに収まる', touch);
