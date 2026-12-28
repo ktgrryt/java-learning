@@ -156,13 +156,15 @@
         entry.ready = true;
         entry.wait.splice(0).forEach(function (fn) { fn(); });
       };
-      entry.img.onload = function () {
-        var use = function () { slice(name, entry, arrived); };
-        // 画面を止めないよう、裏で展開してから使う
-        if (entry.img.decode) { entry.img.decode().then(use, use); } else { use(); }
+      var asImage = function () {
+        entry.img.onload = function () {
+          // 画面を止めないよう、裏で展開してから使う
+          if (entry.img.decode) { entry.img.decode().then(arrived, arrived); } else { arrived(); }
+        };
+        entry.img.onerror = function () { entry.failed = true; entry.wait.length = 0; };
+        entry.img.src = src(name);
       };
-      entry.img.onerror = function () { entry.failed = true; entry.wait.length = 0; };
-      entry.img.src = src(name);
+      if (STRIPS[name.split('-')[0]] && window.createImageBitmap && window.fetch) { slice(name, entry, arrived, asImage); } else { asImage(); }
     }
     if (done) {
       if (entry.ready) { done(); } else { entry.wait.push(done); }
@@ -186,17 +188,20 @@
   /* 人の絵は、向きごとの細い帯に切っておく。1コマで使うのは1人につき1帯なので、画面へ運ぶ量がわずかで済む
      （大きな1枚のまま使うと、1人ぶんを描くだけでも丸ごと運ばれ、人が増えるほど画面がカクつく）。 */
   var STRIPS = { people: 204, carry: 204, sitters: 204 };
-  function slice(name, entry, done) {
+  /** 届いた中身を裏で1度だけ展開し、帯に切る。Image から直に切ると、1帯ごとに画面を止めて展開し直してしまう。 */
+  function slice(name, entry, done, asImage) {
     var tall = STRIPS[name.split('-')[0]];
-    if (!tall || !window.createImageBitmap) { done(); return; }
-    var img = entry.img;
-    var jobs = [];
-    for (var y = 0; y < img.height; y += tall) { jobs.push(window.createImageBitmap(img, 0, y, img.width, tall)); }
-    Promise.all(jobs).then(function (strips) {
-      entry.strips = strips;
-      entry.img = null;      // 元の1枚は、もう要らない
-      done();
-    }, done);
+    window.fetch(src(name)).then(function (res) {
+      if (!res.ok) { throw new Error(res.status); }
+      return res.blob();
+    }).then(function (blob) { return window.createImageBitmap(blob); }).then(function (whole) {
+      var jobs = [];
+      for (var y = 0; y < whole.height; y += tall) { jobs.push(window.createImageBitmap(whole, 0, y, whole.width, tall)); }
+      return Promise.all(jobs).then(function (strips) {
+        whole.close();      // 元の1枚は、もう要らない
+        entry.strips = strips;
+      });
+    }).then(done, asImage);
   }
   /** 絵のうち、上から row 段目（1段は tall 画素）。{ img, y: その段の始まり }。まだなら null。 */
   function strip(name, row, tall) {
@@ -1146,14 +1151,22 @@
         }
       }
     }); });
-    here.forEach(function (o) { land.todo.push(function () { land.props[o.name] = bendProp(land.data, o, light); }); });
+    here.forEach(function (o) {
+      var work = null;
+      land.todo.push(function (due) {
+        work = work || bendProp(land.data, o, light);
+        if (!work.step(due)) { return true; }      // 大きな品は、続きを次のコマで
+        land.props[o.name] = work.end();
+      });
+    });
     return prepare(land);
   }
   /** 地面の準備を進める。全部で0.1秒ほどかかるので、画面が引っかからないよう1コマに少しずつ片づける。 */
   function prepare(land) {
     if (!land.todo.length) { return land; }
     var from = performance.now();
-    do { land.todo.shift()(); } while (land.todo.length && (reducedMotion() || performance.now() - from < 5));
+    var due = reducedMotion() ? Infinity : from + 5;
+    do { if (!land.todo[0](due)) { land.todo.shift(); } } while (land.todo.length && performance.now() < due);
     land.rough = null;
     if (land.todo.length) { wake(); }
     return land;
@@ -1161,7 +1174,7 @@
 
   /**
    * 品の絵には、平らな床に落ちた影が一緒に描いてある。壁や棚など平らでない所と、もう日陰の所では、その影を絵から抜き（cut）、
-   * 物の形に沿わせた影（bent）を代わりに敷く。直す所が無ければ null。
+   * 物の形に沿わせた影（bent）を代わりに敷く。step(締め切り) で計算を進め、終われば true。end() が結果で、直す所が無ければ null。
    */
   function bendProp(map, o, light) {
     var box = o.box;
@@ -1170,13 +1183,14 @@
     var to = castOf(light);
     var full = 0;
     for (var n = 2; n < o.shape.length; n += 4) { full = Math.max(full, o.shape[n]); }
-    if (!full) { return null; }
+    var none = { step: function () { return true; }, end: function () { return null; } };
+    if (!full) { return none; }
     var tall = 2.6;          // 影が上る高さの上限。その上の看板は自分で光っているので、手前でだんだん消す
     var left = Math.max(0, box.x - Math.ceil(to.vx * tall));
     var top = Math.max(0, box.y - Math.ceil(to.vy * tall));
     var w = Math.min(W, box.x + bw) - left;
     var h = Math.min(H, box.y + bh) - top;
-    if (w <= 0 || h <= 0) { return null; }
+    if (w <= 0 || h <= 0) { return none; }
     var bent = new ImageData(w, h);
     var cut = new ImageData(bw, bh);
     var color = DARK[light];
@@ -1197,7 +1211,7 @@
       }
       return low;
     };
-    for (var j = 0; j < h; j++) {
+    var line = function (j) {
       for (var i = 0; i < w; i++) {
         var x = left + i - box.x;
         var y = top + j - box.y;
@@ -1240,7 +1254,7 @@
         }
         if (now) { map[q + 1] = lit * (1 - Math.min(1, now / full)); }
       }
-    }
+    };
     // 物のまわりの薄い影が、絵の端で四角く切れている品がある。端での濃さのぶんを、端へ向けて引いていく。濃い影には触らない
     var rim = 26;
     var alone = function (x, y) { return !body(x, y) && !body(x - 1, y) && !body(x + 1, y) && !body(x, y - 1) && !body(x, y + 1); };
@@ -1254,14 +1268,23 @@
         any += 5;
       }
     };
-    for (n = 0; n < bh; n++) { fadeFrom(0, n, 1, 0); fadeFrom(bw - 1, n, -1, 0); }
-    for (n = 0; n < bw; n++) { fadeFrom(n, 0, 0, 1); fadeFrom(n, bh - 1, 0, -1); }
-    if (any < 400) { return null; }
-    var under = sheetOf(w, h);
-    under.putImageData(bent, 0, 0);
-    var hole = sheetOf(bw, bh);
-    hole.putImageData(cut, 0, 0);
-    return { left: left, top: top, bent: under.canvas, hole: hole.canvas };
+    var j = 0;
+    return { step: function (due) {
+      while (j < h) {
+        line(j++);
+        if (j % 8 === 0 && performance.now() >= due) { break; }
+      }
+      return j >= h;
+    }, end: function () {
+      for (n = 0; n < bh; n++) { fadeFrom(0, n, 1, 0); fadeFrom(bw - 1, n, -1, 0); }
+      for (n = 0; n < bw; n++) { fadeFrom(n, 0, 0, 1); fadeFrom(n, bh - 1, 0, -1); }
+      if (any < 400) { return null; }
+      var under = sheetOf(w, h);
+      under.putImageData(bent, 0, 0);
+      var hole = sheetOf(bw, bh);
+      hole.putImageData(cut, 0, 0);
+      return { left: left, top: top, bent: under.canvas, hole: hole.canvas };
+    } };
   }
   /** 品の絵から、直した分の平らな影を抜いたもの。細かい絵が届いたら作り直す。 */
   function trimmed(fix, img, box, k) {
