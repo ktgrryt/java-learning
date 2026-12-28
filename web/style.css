@@ -75,7 +75,6 @@
   --fx-streak:     #e59a6f;
   --fx-new:        #f0b95a;
   --fx-new-text:   #f0b95a;
-  --fx-caption:    #e8c78a;
 
   /* 店の絵を描く前に見えている下地。
      絵の空の色は店のランク（昼→夕→夜）で決まり、テーマとは無関係に変わるので、
@@ -187,10 +186,7 @@
 
   --bar:         #3a271d;
 
-  /* 暗い側の飾り色は、白地では淡すぎて字が読めない。色の系統だけ引き継いで濃くする。
-     --fx-caption はここで上書きしない。あれが乗る店舗網の枠だけは
-     テーマに関係なく暗いままなので（.cafe-network の背景は固定）、
-     ライトに合わせて濃くすると暗い枠の中で読めなくなる。 */
+  /* 暗い側の飾り色は、白地では淡すぎて字が読めない。色の系統だけ引き継いで濃くする。 */
   --fx-tips:     #965222;
   --fx-streak:   #9a4a20;
   --fx-new:      #b5721a;
@@ -2027,7 +2023,7 @@ body.view-onboarding .content { margin-right: 0; }
 
 .cafe-expansion-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px;
   margin-bottom: 14px;
 }
@@ -2045,16 +2041,11 @@ body.view-onboarding .content { margin-right: 0; }
   margin-top: 2px;
   overflow: hidden;
   color: var(--accent);
-  font: 700 14px var(--mono);
+  font: 700 20px/28px var(--mono);
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cafe-expansion-stats .discount-active {
-  border-color: color-mix(in srgb, var(--ok) 40%, var(--border-soft));
-  background: var(--ok-bg);
-}
-.cafe-expansion-stats .discount-active b { color: var(--ok); }
 .cafe-expand-btn { min-width: 240px; }
 .cafe-expansion-short {
   display: block;
@@ -2086,22 +2077,6 @@ body.view-onboarding .content { margin-right: 0; }
   height: auto;
   border-radius: 8px;
 }
-.cafe-network-caption {
-  margin-top: 10px;
-  text-align: center;
-}
-.cafe-network-caption b {
-  display: block;
-  color: var(--fx-caption);
-  font: 700 11px var(--mono);
-  letter-spacing: 0.1em;
-}
-.cafe-network-caption small {
-  display: block;
-  margin-top: 4px;
-  color: rgba(255, 255, 255, 0.56);
-  font-size: 11.5px;
-}
 .cafe-endgame-investment {
   display: grid;
   grid-template-columns: 54px minmax(0, 1fr);
@@ -2125,7 +2100,6 @@ body.view-onboarding .content { margin-right: 0; }
 }
 .cafe-investment-copy h3 { margin: 2px 0 3px; font-size: 15px; }
 .cafe-investment-copy p { margin: 0; color: var(--text-dim); font-size: 12.5px; }
-.cafe-investment-copy small { display: block; margin-top: 5px; color: var(--text-faint); font-size: 12px; }
 .cafe-investment-action { display: flex; grid-column: 1 / -1; flex-direction: column; gap: 6px; }
 .cafe-investment-action b { color: var(--accent); font: 700 11.5px var(--mono); letter-spacing: 0.03em; }
 .cafe-investment-action small { color: var(--text-faint); font-size: 12px; }
@@ -2271,21 +2245,7 @@ body.view-onboarding .content { margin-right: 0; }
 .cafe-item-card.owned .cafe-item-buy { border-color: var(--accent); color: var(--accent); }
 .cafe-item-shortage { color: var(--text-dim); font-size: 12px; }
 
-/* 店の外の飾り。カード全体が1つのボタンで、置いてある物に枠と色が付く */
-.cafe-decor-sides { display: flex; gap: 4px; margin-top: 4px; padding: 4px; border-radius: 999px; background: var(--bg-elev-2); }
-.cafe-decor-sides button {
-  flex: 1;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-dim);
-  font: 700 13.5px var(--sans);
-  cursor: pointer;
-}
-.cafe-decor-sides button:hover { color: var(--text); }
-.cafe-decor-sides button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
-.cafe-decor-sides button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 22%, var(--bg-elev-2)); color: var(--text); }
+/* 飾り。カード全体が1つのボタンで、置いてある物に枠と色が付く */
 .cafe-decor-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .cafe-decor-card {
   display: flex;
@@ -2362,21 +2322,6 @@ body.view-onboarding .content { margin-right: 0; }
   color: var(--text);
 }
 .cafe-decor-pic img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-
-/* 見出しの隣に入らないときは1行を使い切って並べ直す（末尾に1個だけ残さない）。 */
-.cafe-effects { display: flex; gap: 6px; flex-wrap: wrap; }
-/* 直下の span だけを丸札にする（子孫まで拾うと、中の単位表記にも枠が付くため）。 */
-.cafe-effects > span {
-  flex: none;
-  white-space: nowrap;
-  padding: 3px 9px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-elev-2);
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 600;
-}
 
 .cafe-active-buffs { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .cafe-buff {
@@ -2595,7 +2540,7 @@ body.view-onboarding .content { margin-right: 0; }
   white-space: normal;
 }
 .equipment-current em,
-.equipment-next em { color: var(--text-dim); font-size: 12px; font-style: normal; }
+.equipment-next em { color: var(--text-dim); font-size: 12px; font-style: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .equipment-next em { color: var(--accent); }
 .equipment-arrow {
   display: grid;

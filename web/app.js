@@ -164,6 +164,8 @@
   var cafePassiveBusy = false;
   var cafeItemsSeenBusy = false;
   var CAFE_PASSIVE_INTERVAL_MS = 2500;
+  var cafeLastGuestAt = 0;
+  var CAFE_STILL_GUEST_MS = 45000;   // 絵が動かない設定のとき、お客さんが1人来たことにする間隔
 
   // 店舗シーンの絵を載せる要素。カフェ画面を描き直すたびに作り直すのではなく、
   // 一度作ったものを使い回して新しい置き場所へ移し替える。
@@ -537,7 +539,7 @@
 
   function cafeState() {
     return state.progress.cafe || {
-      cash: 0, cups: 0, cupPrice: 500, bonusPercent: 0, salesBonusPercent: 0, comfortPercent: 0, comfortPercentPerDecor: 0,
+      cash: 0, cups: 0, cupPrice: 1, bonusPercent: 0, salesBonusPercent: 0, comfortPercent: 0, comfortPercentPerDecor: 0,
       reviewBonusPercent: 0, reviewRewardPercent: 50,
       reviewEarlyRewardPercent: 12, reviewEarlyRewardPerDay: 6, reviewEarlyRewardLeft: 6,
       extraCups: 0, chapterBonusPercent: 0,
@@ -643,7 +645,7 @@
       title: cafe.levelTitle || '屋台カフェ',
       threshold: cafe.levelThreshold || 0,
       next: cafe.nextLevelStars == null ? null : cafe.nextLevelStars,
-      cupsPerOrder: cafe.cupsPerOrder || 1
+      cupsPerOrder: cafe.cupsPerOrder || 500
     };
   }
 
@@ -2601,8 +2603,7 @@
     var main = document.getElementById('content');
     var head =
       '  <header class="screen-heading">' +
-      '    <div><h1>復習する</h1>' +
-      '    <p>クリアした問題と回答済みクイズを解き直します。</p></div>' +
+      '    <div><h1>復習する</h1></div>' +
       '    <button class="ghost-btn screen-back" id="backToLearningBtn">章を選ぶ</button>' +
       '  </header>';
 
@@ -2732,16 +2733,15 @@
    * 採点結果の1枚とセット結果の「🪙 N コイン」で分かる（→ [[review-pays-coins]]）。
    *
    * 残すのは倍率だけ ―― これは<b>この先の報酬に効き続ける</b>ので、他の画面を見ても
-   * 「復習で積み上がったぶん」だとは読めない。まだ0問の日は何も出さない
+   * 「復習で積み上がったぶん」だとは読めない。まだ +0.00 のうちは何も出さない
    * （起きていないことの説明になる）。
    */
   function reviewCafeNoteHtml() {
     var cafe = cafeState();
-    var reviewed = Number(cafe.reviewedTasks || 0);
     var brand = Number(cafe.reviewBrandBasisPoints || 0);
-    if (!reviewed || !brand) { return ''; }
-    return '      <p class="hero-sub review-cafe-note">ブランド倍率 +'
-      + multiplierText(brand) + '（復習で仕上げた ' + numberText(reviewed) + '問ぶん）</p>';
+    if (Math.round(brand / 100) < 1) { return ''; }   // 表示が +0.00 になる分
+    return '      <p class="hero-sub review-cafe-note">これまでの復習で、もらえるコインの倍率 +'
+      + multiplierText(brand) + '</p>';
   }
 
   /**
@@ -3255,7 +3255,7 @@
       '      <div class="quiz-head">' +
       '        <h2 class="card-h">確認クイズの復習</h2>' +
       '      </div>' +
-      '      <p class="quiz-note">チップは出ません。★と正解数も動きません。</p>' +
+      '      <p class="quiz-note">チップは出ません。</p>' +
              reviewQuizItemHtml(lesson, quiz, entry.index, answered) +
       '    </div>' +
       '  </section>' +
@@ -3439,9 +3439,7 @@
       '<span class="review-bar-progress">' + progress + '</span>' +
       // 問題の段の一言は短く保つ。この帯の幅は本文と同じ830pxしかない
       // （「← 前の項目へ」と「飛ばす」をフッタ側へ寄せたのはこれも理由）
-      '<span class="review-bar-note">' + (quizPhase
-        ? '答えと解説は答えたあとに出ます'
-        : taskNote) + '</span>' +
+      (quizPhase ? '' : '<span class="review-bar-note">' + taskNote + '</span>') +
       '<span class="spacer"></span>' +
       // ボタンはひとまとめにする。狭い画面では折り返しても1つにまとまる。
       //
@@ -3898,6 +3896,7 @@
     cafeTrying = !!cafeState().shopLookAsk && (entering || cafeTrying);
     paintCafe();
     paintCafeScene(entering);
+    if (entering) { reportAwaySales(); }
   }
 
   function onCafeClick(event) {
@@ -4094,6 +4093,7 @@
       paintCafe();
       if (turned) { paintCafeScene(false); }     // スクロールで外と店内の境目を越えた
     };
+    view.onSale = serveCafeGuest;
     placeCafeScene(slot, view);
     // 縦長の画面で絵の上下に空く所へ、同じ絵をぼかして敷く
     slot.style.setProperty('--cafe-around', 'url("' + CafeScene.picture(view.level, cafeInside) + '")');
@@ -4339,7 +4339,7 @@
         '基本の1問クリア売上 ' + numberText(cafe.nextOrderCash || 0) + 'コイン') +
       cell('提供したコーヒー', cafeNumberText(cafe.cups) + '杯') +
       (networkUnlocked ? cell('営業中', numberText(cafe.storeCount || 1) + '店舗')
-        + cell('ブランド倍率', '×' + multiplierText(cafe.brandMultiplierBasisPoints)) : '') +
+        + cell('ブランド倍率', '×' + multiplierText(cafe.brandMultiplierBasisPoints), '問題を解いたり復習したりするたびに上がり、もらえるコイン全体に掛かります') : '') +
       ((cafe.synergyMultiplierBasisPoints || 10000) > 10000
         ? cell('そろえボーナス', '×' + multiplierText(cafe.synergyMultiplierBasisPoints), '6種類のうち自動売上を除く5種類の設備をそろえると、すべての売上が増えます') : '') +
       ((cafe.comfortPercent || 0) > 0 ? cell('居心地', '+' + numberText(cafe.comfortPercent) + '%', '飾りをそろえるほど、入るコインが増えます') : '') +
@@ -4367,7 +4367,10 @@
     return cards ? '<ol class="cafe-journey" aria-label="これまでの店と次の店">' + cards + '</ol>' : '';
   }
 
-  /** 繰り返し投資でき、1回ごとの出店数も増えていくチェーン展開。 */
+  /**
+   * 繰り返し投資でき、1回ごとの出店数も増えていくチェーン展開。
+   * 出すのは店舗数と、それで得られた効果だけ。学習で育つブランド倍率は成長記録に出すので、ここには混ぜない。
+   */
   function renderCafeExpansion() {
     var cafe = cafeState();
     var storeCount = cafe.storeCount || 1;
@@ -4384,27 +4387,15 @@
     var buttonText = maximum ? 'すべて出店しました'
       : (progressLocked ? '★' + numberText(cafe.nextStoreUnlockStars) + 'で次の出店枠を解放'
         : '+' + numberText(cafe.nextStoreGain) + '店舗を出店 · '
-          + cafeNumberText(cafe.expansionCost) + 'コイン');
+          + cafeNumberText(cafe.expansionCost) + 'コイン' + (expansionDiscount ? '（25%OFF）' : ''));
 
     return '<section class="cafe-section" id="cafePanelnetwork">' +
-      '<header class="cafe-section-heading"><div><p>店舗が増えるほど、1回の学習でもらえるコインが増えます。</p></div>' +
-      '<span class="cafe-section-status"><b>' + numberText(storeCount) + '</b>店舗'
-        + (canExpand ? '<small>次は +' + numberText(cafe.nextStoreGain) + '店舗</small>'
-          : (!maximum ? '<small>現在の上限 ' + numberText(cafe.storeLimit) + '店舗</small>' : '')) + '</span></header>' +
+      (canExpand ? '<header class="cafe-section-heading"><div><p>店舗を増やせます。</p></div></header>' : '') +
       '<div class="cafe-expansion-content">' +
       '<div class="cafe-expansion-copy">' +
-      '<p class="menu-note">ブランド倍率は、問題を解いたり復習したりするたびに上がり、もらえるコイン全体に掛かります。</p>' +
       '<div class="cafe-expansion-stats">' +
-      '<span><small>現在</small><b>' + numberText(storeCount) + '店舗</b></span>' +
-      '<span><small>店舗の効果</small><b>×' + numberText(effectiveStores) + '</b></span>' +
-      '<span><small>いま出せる上限</small><b>' + numberText(cafe.storeLimit || 1) + '店舗</b></span>' +
-      '<span><small>ブランド倍率</small><b>×' + multiplierText(cafe.brandMultiplierBasisPoints) + '</b></span>' +
-      ((cafe.reviewBrandBasisPoints || 0) > 0
-        ? '<span><small>うち復習ぶん</small><b>+' + multiplierText(cafe.reviewBrandBasisPoints)
-          + '<em>（' + numberText(cafe.reviewedTasks || 0) + '問）</em></b></span>'
-        : '') +
-      (expansionDiscount ? '<span class="discount-active"><small>フランチャイズ地図</small><b>出店費 25%OFF</b></span>' : '') +
-      (canExpand ? '<span><small>出店後</small><b>' + numberText(cafe.nextStoreCount) + '店舗</b></span>' : '') +
+      '<span><small>営業中</small><b>' + numberText(storeCount) + '店舗</b></span>' +
+      '<span><small>もらえるコイン</small><b>×' + numberText(effectiveStores) + '</b></span>' +
       '</div>' +
       '<button class="primary-btn cafe-expand-btn" id="cafeExpandBtn"'
         + (!affordable ? ' disabled' : '') + '>' + buttonText + '</button>' +
@@ -4421,10 +4412,6 @@
         locked: progressLocked,
         maximum: maximum
       }) +
-      '</div>' +
-      '<div class="cafe-network-caption">' +
-      '<b>' + (maximum ? '世界中に出店しました' : (progressLocked ? '次の地域はまだ開いていません' : '出店の広がり')) + '</b>' +
-      '<small>' + (progressLocked ? '問題を解くと次の地域へ出店できます' : '1 → 2 → 4 → 8 → … → 2,048店舗と増えていきます') + '</small>' +
       '</div>' +
       '</div>' +
       '</div>' + renderCafeInvestment() + '</section>';
@@ -4444,14 +4431,13 @@
     var bonusPct = Number(cafe.investmentBonusPercent || 0);
     var status = (investment.completedLevel || 0) > 0
       ? 'プロジェクト Lv.' + numberText(investment.completedLevel) + '完了（全報酬 +' + numberText(bonusPct) + '%）'
-      : '★595から開始';
+      : '';
 
     return '<section class="cafe-endgame-investment">' +
       '<div class="cafe-investment-icon">' + esc(investment.emoji) + '</div>' +
       '<div class="cafe-investment-copy"><span class="screen-eyebrow">終盤プロジェクト</span>' +
-      '<h3>' + esc(investment.name) + '</h3><p>' + esc(investment.description) + '</p>' +
-      '<small>15問クリアするたびに次の大型プロジェクトが解放され、完了ごとに全報酬ボーナスが積み上がります。</small></div>' +
-      '<div class="cafe-investment-action"><b>' + status + '</b>' +
+      '<h3>' + esc(investment.name) + '</h3><p>' + esc(investment.description) + '</p></div>' +
+      '<div class="cafe-investment-action">' + (status ? '<b>' + status + '</b>' : '') +
       '<button class="primary-btn" id="cafeInvestmentBtn"' + (!affordable ? ' disabled' : '') + '>'
         + esc(buttonText) + '</button>' +
       (available && !affordable
@@ -4514,8 +4500,7 @@
     var current = choices.filter(function (each) { return each.slot === cafeLookSlot; })[0] || choices[0];
     var now = cafeLook(current.slot);
     return '<section class="cafe-section" id="cafePanellook">' +
-      '<header class="cafe-section-heading"><div><p><b>見た目だけが変わります。売上は変わりません。</b>'
-        + '効果はいつも、いちばん上のランクのものです。</p></div></header>' +
+      '<header class="cafe-section-heading"><div><p><b>見た目だけが変わります。売上は変わりません。</b></p></div></header>' +
       '<div class="cafe-look-slots" role="group" aria-label="模様替えする場所">' + choices.map(function (each) {
         return '<button type="button" data-id="slot-' + each.slot + '" data-look-slot="' + each.slot + '" aria-pressed="'
           + (each === current) + '">' + each.label + '</button>';
@@ -4527,10 +4512,7 @@
           + '<span class="cafe-decor-pic" aria-hidden="true">' + item.pic + '</span>'
           + '<strong>' + esc(item.name) + '</strong><small>Lv.' + item.tier + '</small>'
           + '<em>' + (on ? '使っています' : 'これに替える') + '</em></button>';
-      }).join('') + '</div>' +
-      '<p class="menu-note">' + (current.slot === 'shop'
-        ? 'いちばん新しい店にしていると、次の店が開いたとき自動で替わります。前の店にしていると、替えるかどうかを聞きます。'
-        : '新しい設備を買うと、その設備が店に置かれます。ここで、いつでも好きな物に戻せます。') + '</p></section>';
+      }).join('') + '</div></section>';
   }
 
   /** 店や設備の見た目を選ぶ。いま使っている物をもう一度押したときは、何もしない。 */
@@ -4634,8 +4616,7 @@
     }).join('');
 
     return '<section class="cafe-section cafe-item-shop" id="cafePanelitems">' +
-      '<header class="cafe-section-heading"><div><p>学習の節目や各編のクリアで手に入る、特別な品です。</p></div>' +
-      '<div class="cafe-item-summary">' +
+      '<header class="cafe-section-heading"><div class="cafe-item-summary">' +
       '<span>発見 ' + numberText(items.length) + '個</span>' +
       '<span>所持 ' + numberText(ownedCount) + '個</span>' +
       '<span title="正確な累計 ' + numberText(cafe.lifetimeCash) + 'コイン">累計獲得 '
@@ -4643,10 +4624,9 @@
       renderCafeShelf(items, totalCount) +
       (items.length
         ? '<div class="cafe-item-grid">' + discoveredCards + '</div>'
-        : '<p class="menu-note cafe-section-note">まだ発見したアイテムはありません。下のヒントを頼りに最初の1品を見つけましょう！</p>') +
+        : '<p class="menu-note cafe-section-note">まだ発見したアイテムはありません。</p>') +
       (lockedItems.length
         ? '<h3 class="cafe-mystery-heading">次のアイテムのヒント</h3>'
-          + '<p class="menu-note cafe-section-note">アイテムを見つけていくと、ここに出るヒントも増えていきます。</p>'
           + '<div class="cafe-item-grid">' + lockedCards + '</div>'
         : '') +
       '</section>';
@@ -4685,7 +4665,7 @@
     automation: {
       name: '自動売上',
       body: 'アプリを表示している間だけ、ゆっくり売上を作ります。'
-        + '次の★を取るまでの自動売上は最大5問分です。'
+        + '次の★を取るまでの自動売上は、来店したお客さんの会計と合わせて最大5問分です。'
     }
   };
 
@@ -4785,13 +4765,8 @@
       return '注文売上 +' + numberText(value) + '%';
     }
 
-    var activeAutomation = (cafe.automation || []).some(function (item) { return item.equipped; });
-    var equippedCount = upgrades.filter(function (u) { return u.equipped; }).length
-      + (activeAutomation ? 1 : 0);
-    var automationCount = (cafe.ownedAutomation || []).length;
     var baseOrderCash = Number(cafe.nextOrderCash || 0);
     return '<section class="cafe-section cafe-shop" id="cafePanelequipment">' +
-      '<header class="cafe-section-heading"><div><p>手持ちの設備を一段ずつ新しくします。買った設備は、そのまま店に並びます。</p></div></header>' +
       renderCafeSynergyBanner(cafe) +
       ((cafe.equipmentDiscountPercent || 0) > 0
         ? '<p class="menu-note cafe-section-note">マイスター工具箱の効果で、設備費は現在 '
@@ -4847,43 +4822,27 @@
           impactHtml +
           '<div class="equipment-action">' + button + shortage + '</div>' +
           '</article>';
-      }).join('') + renderCafeAutomation() + '</div>' +
-      '<h3 class="cafe-subheading">いまの効果</h3>' +
-      '<div class="cafe-effects">' +
-      '<span>使っている設備 ' + equippedCount + '種類</span>' +
-      '<span>買い替え ' + ((cafe.ownedUpgrades || []).length + automationCount) + '回</span>' +
-      '<span>注文売上 +' + numberText(cafe.salesBonusPercent || 0) + '%</span>' +
-      '<span>1回に +' + numberText(cafe.extraCups || 0) + '杯</span>' +
-      '<span>章ボーナス +' + numberText(cafe.chapterBonusPercent || 0) + '%</span>' +
-      '<span>正解チップ +' + numberText(cafe.quizTipPercent || 0) + '%</span>' +
-      '<span>復習報酬 +' + numberText(cafe.reviewBonusPercent || 0) + '%</span>' +
-      '<span>' + perMinuteText('自動 +' + cafeNumberText(cafe.passiveCashPerMinute), '') + '</span>' +
-      '</div></section>';
+      }).join('') + renderCafeAutomation() + '</div></section>';
   }
 
   /**
-   * 飾り。いま見ている側（店内か店の外）の場所ごとに、1つを選んで置く。持っている物は押すだけで付け替わり、
-   * 置いてある物をもう一度押すとしまう。正体が分かるのは、場所ごとに次の1つまで。その先は影だけを見せる。居心地は持っている数だけで決まるので、どれを置くかは好みで選べる。
+   * 飾り。店内と店の外の場所を1つの一覧に並べ、場所ごとに1つを選んで置く。押した飾りがある側へ、店の絵が切り替わる。
+   * 持っている物は押すだけで付け替わり、置いてある物をもう一度押すとしまう。正体が分かるのは、場所ごとに次の1つまで。その先は影だけを見せる。居心地は持っている数だけで決まるので、どれを置くかは好みで選べる。
    */
   function renderCafeDecor() {
     var cafe = cafeState();
     var slots = [];
     var all = cafe.decor || [];
     var owned = all.filter(function (item) { return item.owned; }).length;
-    all.filter(function (item) { return !!item.inside === cafeInside; }).forEach(function (item) {
+    all.forEach(function (item) {
       var slot = slots.filter(function (s) { return s.id === item.slot; })[0];
       if (!slot) { slots.push(slot = { id: item.slot, name: item.slotName, items: [] }); }
       slot.items.push(item);
     });
     return '<section class="cafe-section" id="cafePaneldecor">' +
-      '<header class="cafe-section-heading"><div><p>飾りを1つ買うごとに店の居心地が上がり、入るコインが' + numberText(cafe.comfortPercentPerDecor || 0)
-        + '%ずつ増えます。効果はどれも同じで、しまっても減りません。'
-        + (all.every(function (item) { return item.revealed; }) ? '' : '1つ買うと、その次の飾りの正体が分かります。') + '</p></div>' +
+      '<header class="cafe-section-heading"><div><p>飾りを1つ買うごとに、入るコインが' + numberText(cafe.comfortPercentPerDecor || 0) + '%増えます。</p></div>' +
       '<span class="cafe-section-status"><b>+' + numberText(cafe.comfortPercent || 0) + '%</b>居心地<small>'
         + numberText(owned) + '個</small></span></header>' +
-      '<div class="cafe-decor-sides" role="group" aria-label="飾る場所">' + [['inside', cafeInsideName()], ['outside', cafeOutsideName()]].map(function (side) {
-        return '<button type="button" data-view="' + side[0] + '" aria-pressed="' + ((side[0] === 'inside') === cafeInside) + '">' + side[1] + '</button>';
-      }).join('') + '</div>' +
       slots.map(function (slot) {
         return '<h3 class="cafe-subheading">' + esc(slot.name) + '</h3><div class="cafe-decor-grid">' +
           slot.items.map(function (item) {
@@ -5017,9 +4976,12 @@
     return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
   }
 
-  /** アプリが見えている間だけサーバへ定期連絡し、オフライン収益を作らない。 */
+  /**
+   * アプリが見えている間だけサーバへ定期連絡し、オフライン収益を作らない。
+   * 自動営業の設備が無くても、お客さんの会計があるので連絡は続ける。
+   */
   function syncCafePassiveMode() {
-    if (!state || document.hidden || !(cafeState().passiveCashPerMinute > 0)) {
+    if (!state || document.hidden || state.progress.onboardingRequired) {
       closeCafePassiveMode(true);
       return;
     }
@@ -5043,7 +5005,11 @@
     var sessionId = cafePassiveSessionId;
     if (!sessionId || cafePassiveBusy || document.hidden) { return; }
     cafePassiveBusy = true;
-    api('cafe/passive/collect', { sessionId: sessionId })
+    // 絵が動かない設定では会計の場面が無いので、時間で数えて同じように払う
+    if (currentView === 'cafe' && CafeScene.still() && Date.now() - cafeLastGuestAt > CAFE_STILL_GUEST_MS) {
+      serveCafeGuest();
+    }
+    api('cafe/passive/collect', cafePassiveBody(sessionId))
       .then(function (res) {
         if (cafePassiveSessionId !== sessionId) { return; }
         if (!res.passive.active) {
@@ -5073,6 +5039,54 @@
       });
   }
 
+  /** away: カフェ以外の画面にいる。その間の売上はサーバが数えておき、カフェへ入ったときに知らせる。 */
+  function cafePassiveBody(sessionId) {
+    return { sessionId: sessionId, away: currentView !== 'cafe' };
+  }
+
+  /** 店の絵の中でお客さんが1人コーヒーを買った。額と上限はサーバが決める。 */
+  function serveCafeGuest(spot) {
+    var sessionId = cafePassiveSessionId;
+    if (!sessionId || currentView !== 'cafe') { return; }
+    cafeLastGuestAt = Date.now();
+    api('cafe/passive/guest', { sessionId: sessionId })
+      .then(function (res) {
+        if (!(res.passive.cash > 0)) { return; }     // 次の★までの枠を使い切っている
+        applyDelta(res.delta);
+        renderHeader();
+        if (currentView !== 'cafe') { return; }
+        renderCafe();
+        CafeScene.earn('+' + cafeNumberText(res.passive.cash), spot);
+      })
+      .catch(function () { /* 1人ぶんの会計なので、取りこぼしても追いかけない */ });
+  }
+
+  /** カフェへ入ったときに、問題を解いている間の売上を知らせる。残高にはもう入っている。 */
+  function reportAwaySales() {
+    // 初めての案内と重ねない。数えたぶんはサーバに残るので、次に入ったときに出る
+    if (state.progress.cafeGuideRequired) { return; }
+    api('cafe/passive/away', { sessionId: cafePassiveSessionId || newCafePassiveSessionId() })
+      .then(function (res) {
+        applyDelta(res.delta);
+        renderHeader();
+        var away = res.away;
+        if (!(away.guests > 0) || !rewardToastOn || currentView !== 'cafe') { return; }
+        enqueueNotification({
+          type: 'reward',
+          kicker: '問題を解いている間の売上',
+          title: 'これだけ売り上げました！',
+          label: 'お客さんが' + cafeNumberText(away.guests) + '人来てくれました。'
+            + (away.autoCash > 0 ? 'うち自動売上は' + cafeNumberText(away.autoCash) + 'コインです。' : ''),
+          cash: away.guestCash + away.autoCash,
+          cups: away.guests,
+          balance: cafeState().cash,
+          events: [],
+          duration: 7000
+        });
+      })
+      .catch(function () { /* 数えたぶんはサーバに残っているので、次に入ったときに出る */ });
+  }
+
   function closeCafePassiveMode(sendStop) {
     var sessionId = cafePassiveSessionId;
     cafePassiveSessionId = null;
@@ -5082,7 +5096,7 @@
       cafePassiveTimer = null;
     }
     if (!sessionId || !sendStop) { return; }
-    api('cafe/passive/stop', { sessionId: sessionId })
+    api('cafe/passive/stop', cafePassiveBody(sessionId))
       .then(function (res) {
         applyDelta(res.delta);
         renderHeader();
@@ -5548,10 +5562,10 @@
   }
 
   /**
-   * 概念レッスンに提出課題が無い理由を、その場で書いておく。
+   * 概念レッスンに提出課題が無いことを、その場で書いておく。
    *
    * 何も書かないと「問題が抜けている」と読める。工程名や成果物の対応のように、
-   * 提出物にすると測る対象がずれてしまう論点をここで扱っていること、★はクイズで付くことを示す。
+   * 提出物にすると測る対象がずれてしまう論点を扱うためだが、その理由までは画面に出さない。
    */
   function renderConceptNote(lesson) {
     var host = document.getElementById('conceptNote');
@@ -5560,9 +5574,7 @@
       '<div class="concept-head"><div><span class="screen-eyebrow">概念レッスン</span>' +
       '<h2 class="card-h">このレッスンは用語と判断を扱います</h2></div>' +
       '<span class="concept-star">★はクイズ全問正解</span></div>' +
-      '<p class="concept-lead">提出するコードはありません。工程の名前・成果物・どちらを選ぶかの判断は、' +
-      'コードにすると測る対象がずれてしまうため、解説と確認クイズで身につけます。' +
-      'クイズに全問正解すると★が付き、章クリアの条件にも入ります。</p>' +
+      '<p class="concept-lead">提出するコードはありません。</p>' +
       '</div>';
   }
 
@@ -5574,7 +5586,7 @@
       '<div class="preflight-head"><div><span class="screen-eyebrow">事前確認</span>' +
       '<h2 class="card-h">ローカル環境を実測する</h2></div>' +
       '<span class="preflight-unscored">★対象外</span></div>' +
-      '<p class="preflight-lead">必須項目がそろっているか確認します。インストールや設定変更は自動では行いません。</p>' +
+      '<p class="preflight-lead">確認するだけで、インストールや設定変更は行いません。</p>' +
       '<ul class="preflight-list">' + spec.checks.map(function (check) {
         return '<li class="preflight-check is-pending" data-check="' + esc(check.id) + '">' +
           '<span class="preflight-mark">○</span><div><strong>' + esc(check.label) + '</strong>' +
@@ -5855,7 +5867,7 @@
     var rows = Math.min(5, Math.max(2, seed.split('\n').length));
     return '    <div class="try-input">' +
       '      <label class="try-input-label" for="tryStdin-' + task.id + '">' +
-      '入力<small>「試しに実行」だけで使います。提出は全ケースの入力で採点します</small></label>' +
+      '入力<small>「試しに実行」用です。提出には使いません</small></label>' +
       '      <textarea class="try-stdin" id="tryStdin-' + task.id + '" rows="' + rows + '"' +
       ' spellcheck="false" aria-label="試しに実行するときの入力">' + esc(seed) + '</textarea>' +
       '    </div>';
@@ -6693,10 +6705,7 @@
 
     var hiddenNote = task.hiddenCaseCount
       ? '<p class="case-hidden-note">このほかに <b>' + task.hiddenCaseCount
-        + '件</b> の隠しテストがあります（提出すると結果が見えます）。'
-        + (task.type === 'sql'
-          ? 'データを変えても正しい結果になるSQLを書きましょう。</p>'
-          : 'たまたま通るコードではなく、どんな入力でも正しく動くコードを書きましょう。</p>')
+        + '件</b> の隠しテストがあります。</p>'
       : '';
 
     // 問題文にもう同じ出力が書いてあるなら、表をくり返さない
@@ -8097,11 +8106,9 @@
       + '</div>'
       + (log.length
         ? '<ul class="coin-log-list">' + items + '</ul>'
-        : '<p class="coin-log-empty">まだ記録がありません。問題をクリアすると、'
-          + '受け取った報酬がここに残ります。</p>')
-      + '<p class="coin-log-note">学習で受け取ったぶんを新しい順に'
-      + numberText(COIN_LOG_LIMIT) + '件まで残します（使ったコインは含みません）。'
-      + 'この履歴はこのブラウザにだけ保存されます。</p>';
+        : '<p class="coin-log-empty">まだ記録がありません。</p>')
+      + '<p class="coin-log-note">新しい順に' + numberText(COIN_LOG_LIMIT)
+      + '件まで。使ったコインは含みません。</p>';
   }
 
   /** 開いている履歴を描き直す。閉じているときは何もしない。 */
@@ -8860,7 +8867,7 @@
       + '<b>新しい版 v' + esc(updateInfo.latest) + ' が公開されています。</b>'
       + 'ダウンロードした場所で <code>git pull</code> を実行すると更新できます'
       + '（ZIPで入れた場合は、あらためてダウンロードしてください）。'
-      + '★や書いたコードは progress.json に入っているので、更新しても残ります。'
+      + '★や書いたコードは、更新しても残ります。'
       + link
       + '</p>';
   }
@@ -8976,15 +8983,11 @@
       + '  </section>'
       + '  <section class="settings-group">'
       + settingsSwitchHtml('toast', '報酬の通知', rewardToastOn)
-      + '    <p class="settings-note">確認クイズに正解したときに右上へ出る「+○○コイン」です。'
-      + '切ってもコインは入り、カフェ画面の右上のコインから履歴を読み返せます'
-      + '（問題の報酬は採点結果の中に出ます。章クリアのお知らせは切っても出ます）。</p>'
+      + '    <p class="settings-note">確認クイズに正解したときや、カフェに入ったときに出る「+○○コイン」です。切ってもコインは入ります。</p>'
       + '  </section>'
       + '  <section class="settings-group">'
       + settingsSwitchHtml('update', '更新の確認', updateCheckOn)
-      + '    <p class="settings-note">GitHubに出ている版を読み、'
-      + '新しければヘッダの設定ボタンに印を出します。送るものはありません。'
-      + '切ればどこへも通信しません。</p>'
+      + '    <p class="settings-note">GitHubに新しい版が出ていないか確認します。送るものはありません。</p>'
       + '  </section>'
       + '  <section class="settings-group">'
       + '    <details class="settings-fold">'
@@ -9003,9 +9006,8 @@
       + '      <summary>学習データとリセット</summary>'
       + '      <div class="settings-fold-body">'
       + '        <div class="settings-rows" id="settingsStore">' + settingsStoreHtml() + '</div>'
-      + '        <p class="settings-note">★・書いたコード・復習の記録・カフェの資産は、'
-      + 'この端末の progress.json だけに入っています。どこにも送信されません。'
-      + '別の端末へ移すときはエクスポートしたJSONファイルをインポートします。</p>'
+      + '        <p class="settings-note">学習の記録はこの端末だけに保存されます。'
+      + '別の端末へは、エクスポートしたファイルをインポートすると移せます。</p>'
       + '        <div class="settings-data-actions">'
       + '          <button class="ghost-btn settings-data-btn" id="exportProgressBtn" type="button">エクスポート</button>'
       + '          <button class="ghost-btn settings-data-btn" id="importProgressBtn" type="button">インポート</button>'
@@ -9348,7 +9350,7 @@
       cafePassiveTimer = null;
     }
     if (!sessionId || !navigator.sendBeacon) { return; }
-    var payload = new Blob([JSON.stringify({ sessionId: sessionId })], { type: 'application/json' });
+    var payload = new Blob([JSON.stringify(cafePassiveBody(sessionId))], { type: 'application/json' });
     navigator.sendBeacon('/api/cafe/passive/stop', payload);
   }
 

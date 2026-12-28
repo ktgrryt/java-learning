@@ -304,9 +304,12 @@ for (var store = 1; store <= scene.maxLevel; store++) {
     var longest = 0;
     var passed = 0;
     var stuck = {};
+    var sales = [];
+    var odd = 0;
     for (var time = 0; time < 120; time += 0.05) {
       var before = crowd.people.map(function (m) { return { m: m, x: m.x, y: m.y }; });
       scene.stepCrowd(crowd, 0.05);
+      if (crowd.sold) { sales.push(time); if (!crowd.sold.visitor) { odd++; } }
       before.forEach(function (b) {
         if (crowd.people.indexOf(b.m) < 0) { passed++; if (!hidden(crowd, b.m)) { popped++; } }
         if (Math.abs(b.m.x - b.x) + Math.abs(b.m.y - b.y) > 0.15) { jumped++; }
@@ -321,6 +324,9 @@ for (var store = 1; store <= scene.maxLevel; store++) {
     }
     ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'を歩く人は重ならず（最も近くて' + closest.toFixed(2) + '）、途中で現れたり消えたりしない',
       closest >= 0.5 && popped === 0 && jumped === 0 && passed > 0);
+    // サーバは2秒より速い会計に払わないので、それより詰まるとコインの出ない人ができる
+    ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'の会計は、買いに来た人だけが、2秒以上の間を空けてする（2分で' + sales.length + '人）',
+      odd === 0 && sales.every(function (at, i) { return !i || at - sales[i - 1] > 2; }));
     ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'で、人が待ち合ったまま動けなくならない（最も長い待ちで' + longest.toFixed(0) + '秒）', longest < 45);      // 固まると、待ちが延び続ける
   });
 }

@@ -331,6 +331,18 @@ function connect(url) {
   })()`);
   check(words.length === 0, 'カフェの説明に、内部の言葉（Rank・系統覚醒・シナジーなど）が出ない', words);
 
+  // ── 店舗の画面は、店舗数と得られた効果だけ。学習で育つ倍率は混ぜない ────────────
+  const network = await ev(`(async () => {
+    if (!document.getElementById('cafePanelnetwork')) { document.getElementById('cafeTabnetwork').click(); }
+    await new Promise(r => setTimeout(r, 200));
+    const cafe = (await (await fetch('/api/state')).json()).progress.cafe;
+    const panel = document.getElementById('cafePanelnetwork');
+    const stats = [...panel.querySelectorAll('.cafe-expansion-stats b')].map(b => b.textContent).join();
+    return { stats, want: cafe.storeCount.toLocaleString('ja-JP') + '店舗,×' + cafe.effectiveStores.toLocaleString('ja-JP'),
+             brand: panel.textContent.indexOf('ブランド倍率') >= 0 };
+  })()`);
+  check(network.stats === network.want && !network.brand, '店舗の画面の数字は、店舗数と得られた効果の2つだけ', network);
+
   const closed = await ev(`(async () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await new Promise(r => setTimeout(r, 100));
@@ -445,7 +457,7 @@ function connect(url) {
   check(look.earn === 1, '見た目を替えても、売上はどれも変わらない', look);
   check(look.refused === '400,400,400', 'まだ開いていない店や、知らない場所は選べない', look);
 
-  // ── 飾り（店内で買う → 外へ切り替えて買う → 付け替える → しまう）────────
+  // ── 飾り（店内の物を買う → 同じ一覧から外の物を買う → 付け替える → しまう）────────
   const decor = await ev(`(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const cafe = async () => (await (await fetch('/api/state')).json()).progress.cafe;
@@ -458,7 +470,9 @@ function connect(url) {
     await wait(300);
     const start = await cafe();
     const offered = [...document.querySelectorAll('#cafePaneldecor .cafe-decor-card')].map(c => c.dataset.id);
-    const allInside = offered.length === 9 && offered.every(id => start.decor.find(d => d.id === id).inside);
+    const oneList = offered.join() === start.decor.map(d => d.id).join() && offered.length === 18
+      && !document.querySelector('#cafePaneldecor [data-view]');
+    const seen = () => document.querySelector('.cafe-view [aria-pressed="true"]').dataset.view;
     // 正体が見えるのは場所ごとに次の1つだけ。買うと、その次が影から変わる
     const secrets = () => [...document.querySelectorAll('#cafePaneldecor .cafe-decor-card.secret')];
     const secretBefore = secrets().map(c => c.dataset.id).join();
@@ -472,20 +486,17 @@ function connect(url) {
     const secretAfter = secrets().map(c => c.dataset.id).join();
     const opened = mark + card('cuckoo').innerText.replace(/\\s+/g, ' ');
     const insideLabel = label();
-    const toOutside = document.querySelector('.cafe-decor-sides [data-view="outside"]');
-    toOutside.focus();
-    toOutside.click();
-    await wait(300);
-    const outside = document.querySelector('.cafe-view [data-view="outside"]').getAttribute('aria-pressed')
-      + (document.activeElement.closest('.cafe-decor-sides') ? '' : ' フォーカスが外れた');
-    const outLabel = label();
+    const sides = [seen()];
     const before = await cafe();
+    card('boardsign').focus();
     card('boardsign').click();
     let shown = false;
     for (let i = 0; i < 25 && !shown; i++) { await wait(60); shown = !!document.querySelector('.cafe-scene.zooming'); }
     await wait(300);
     const bought = await cafe();
     const boughtLabel = label();
+    sides.push(seen());
+    const focused = (document.activeElement.dataset || {}).id;
     card('cupsign').click(); await wait(500);
     const second = placed(await cafe());
     const mid = await cafe();
@@ -495,18 +506,18 @@ function connect(url) {
     card('boardsign').click(); await wait(500);
     const none = await cafe();
     const shownPercent = document.querySelector('#cafePaneldecor .cafe-section-status b').textContent;
-    return { allInside, secretBefore, secretText, secretAfter, opened, insideLabel, outLabel, shownPercent, comfort: none.comfortPercent, outside, shown, cost: before.decor.find(d => d.id === 'boardsign').cost, paid: before.cash - bought.cash,
+    return { oneList, secretBefore, secretText, secretAfter, opened, insideLabel, shownPercent, comfort: none.comfortPercent, sides: sides.join(), focused, shown, cost: before.decor.find(d => d.id === 'boardsign').cost, paid: before.cash - bought.cash,
       passive: before.passiveCashPerMinute, first: placed(bought), boughtLabel, second, back: placed(back), pressed,
       swapPaid: mid.cash - back.cash, none: placed(none), noneLabel: label(),
       kept: none.decor.filter(d => d.owned).map(d => d.id).join(), sales: [start.nextOrderCash, none.nextOrderCash] };
   })()`);
-  check(decor.allInside && decor.insideLabel.indexOf('夕暮れの港の絵') >= 0,
-    '店内を見ながら「飾り」を開くと店内の飾りが並び、買うと店内に置かれる', decor);
-  check(decor.secretBefore === 'cuckoo,stainedglass,persian,starrug,aquarium,grandpiano' && decor.secretText === '？？？'
-    && decor.secretAfter === 'stainedglass,persian,starrug,aquarium,grandpiano' && /just-revealed.*からくり時計.*コイン/.test(decor.opened),
+  check(decor.oneList && decor.insideLabel.indexOf('夕暮れの港の絵') >= 0,
+    '「飾り」には店内と店の外の飾りが1つの一覧に並び、店内の物を買うと店内に置かれる', decor);
+  check(decor.secretBefore === 'cuckoo,stainedglass,persian,starrug,aquarium,grandpiano,cupsign,neonsign,terrace,swing,doghouse,fountain' && decor.secretText === '？？？'
+    && decor.secretAfter === 'stainedglass,persian,starrug,aquarium,grandpiano,cupsign,neonsign,terrace,swing,doghouse,fountain' && /just-revealed.*からくり時計.*コイン/.test(decor.opened),
     '飾りは場所ごとに次の1つだけ正体が見え、買うとその次が影から浮かび上がる', decor);
-  check(decor.outside === 'true' && decor.outLabel.indexOf('夕暮れの港の絵') < 0,
-    '飾りの画面の中で店の外へ切り替えられ、店内の飾りは外に出ない', decor);
+  check(decor.sides === 'inside,outside' && decor.focused === 'boardsign' && decor.boughtLabel.indexOf('夕暮れの港の絵') < 0,
+    '店の外の飾りを押すと絵が店の外へ切り替わり、店内の飾りは外に出ない', decor);
   check(decor.first === 'boardsign' && decor.paid <= decor.cost && decor.paid >= decor.cost - decor.passive - 1
     && decor.boughtLabel.indexOf('黒板の立て看板') >= 0 && decor.shown,
     '飾りを買うと価格ぶん減り、店の外に置かれて、そこへ寄る', decor);
@@ -551,6 +562,8 @@ function connect(url) {
     }
     for (const [path, body] of [['cafe/items/seen', {}],
                                 ['cafe/passive/start', { sessionId: 'ui-check' }],
+                                ['cafe/passive/guest', { sessionId: 'ui-check' }],
+                                ['cafe/passive/away', { sessionId: 'ui-check' }],
                                 ['cafe/passive/stop', { sessionId: 'ui-check' }]]) {
       const r = await post(path, body);
       out[path] = r.status === 200
@@ -562,6 +575,64 @@ function connect(url) {
     check(ok, `${path} の応答に delta.progress が入っている`);
   }
 
+
+  // ── お客さんが買うとコインが入り、離れていた間の売上は入ったときに知らせる ──────
+  //
+  // 会計は絵の中の人が注文を終えたときに起き、いつ来るかは決まっていない（毎分1〜5人）ので、
+  // 絵の時計だけを早回しして待つ。離れている間のほうは45秒に1人で、進捗に34秒ぶんを入れてある。
+  // 上の検査がセッションを張り替えたので、画面が気づいて手放すのを待ってから入り直す。
+  await ev(`location.hash = '#menu'`);
+  await sleep(3500);
+  await ev(`(() => {
+    window.__guests = [];
+    const real = window.fetch;
+    window.fetch = async function (url, options) {
+      const before = Number(window.__cups);
+      const res = await real.apply(this, arguments);
+      if (/cafe[/]passive[/]/.test(String(url))) {
+        window.__cups = (await res.clone().json()).delta.progress.cafe.cups;
+      }
+      if (/cafe[/]passive[/]guest$/.test(String(url))) {
+        res.clone().json().then(body => window.__guests.push(
+          { cash: body.passive.cash, cups: body.delta.progress.cafe.cups - before }));
+      }
+      return res;
+    };
+    const frame = window.requestAnimationFrame;
+    let clock = performance.now();
+    window.requestAnimationFrame = draw => frame.call(window, () => { clock += 100; draw(clock); });
+    window.__slowDown = () => { window.requestAnimationFrame = frame; };
+    location.hash = '#cafe';
+  })()`);
+  let guest = null;
+  for (let i = 0; i < 90 && !guest; i++) {
+    await sleep(1000);
+    guest = await ev(`window.__guests.find(g => g.cash > 0) || null`);
+  }
+  const oneTask = await ev(`(async () => (await (await fetch('/api/state')).json()).progress.cafe)()`);
+  check(guest && guest.cups === 1 && guest.cash === Math.floor(oneTask.nextOrderCash / oneTask.orderCups),
+    '店の絵の中でお客さんが買うと、コーヒーが1杯、問題と同じ値段で売れる',
+    { guest, 一問の売上: oneTask.nextOrderCash, 一問の杯数: oneTask.orderCups });
+
+  await ev(`window.__slowDown(); location.hash = '#1-1'`);
+  await sleep(12000);
+  const away = await ev(`(async () => {
+    const cash = async () => (await (await fetch('/api/state')).json()).progress.cafe.cash;
+    location.hash = '#cafe';
+    await new Promise(r => setTimeout(r, 1200));
+    const text = (document.getElementById('toast').innerText || '').replace(/\s+/g, ' ');
+    const shown = document.getElementById('toast').classList.contains('show');
+    const log = JSON.parse(localStorage.getItem('jq-coin-log') || '[]').length;
+    location.hash = '#menu';
+    await new Promise(r => setTimeout(r, 800));
+    location.hash = '#cafe';
+    await new Promise(r => setTimeout(r, 1200));
+    return { shown, text, cash: await cash(), log,
+      again: document.getElementById('toast').classList.contains('show') };
+  })()`);
+  check(away.shown && /問題を解いている間の売上/.test(away.text) && /お客さんが3人/.test(away.text) && /[+]3杯/.test(away.text) && /自動売上は/.test(away.text),
+    'レッスンからカフェへ入ると、その間の売上を知らせる（3店舗に1人ずつ）', away);
+  check(!away.again, '知らせた売上は、すぐ入り直しても繰り返さない', away);
 
   // ── 復習手当の設備が設備の画面に出ているか ────────────────
   //
@@ -576,12 +647,11 @@ function connect(url) {
     const labels = [...document.querySelectorAll('#cafePanelequipment .equipment-title-row > b')]
       .map(n => n.textContent.trim());
     const help = document.getElementById('equipmentHelp-review');
-    const chips = [...document.querySelectorAll('#cafePanelequipment .cafe-effects span')]
-      .map(n => n.textContent.trim());
+    const effect = document.querySelector('#cafePanelequipment .effect-review .equipment-next em');
     return {
       labels: labels,
       helpTitle: help ? (help.textContent || '').trim().slice(0, 40) : '',
-      chip: chips.find(t => t.indexOf('復習報酬') === 0) || ''
+      effect: effect ? effect.textContent.trim() : ''
     };
   })()`);
   check(reviewTrack.labels.indexOf('復習手当') >= 0,
@@ -590,7 +660,7 @@ function connect(url) {
     '差し替えた常連サービスは残っていない', reviewTrack.labels);
   check(reviewTrack.helpTitle.indexOf('復習手当') >= 0,
     '「?」の説明が復習手当のものになっている', reviewTrack.helpTitle);
-  check(reviewTrack.chip.length > 0, '概要に「復習報酬 +N%」が出ている', reviewTrack.chip);
+  check(/^復習報酬 \+\d+%$/.test(reviewTrack.effect), '復習手当のカードに「復習報酬 +N%」が出ている', reviewTrack.effect);
 
   // ── 期限が来た問題を復習で通すとコインが入り、通知と履歴に残るか ──────
   //

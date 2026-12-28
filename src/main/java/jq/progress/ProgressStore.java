@@ -500,6 +500,10 @@ public final class ProgressStore {
     public record PassiveSalesResult(long cash, long cashPerMinute, boolean active) {
     }
 
+    /** カフェ以外の画面にいる間の売上。来店した人数（1人1杯）・その会計・自動営業の売上。 */
+    public record AwaySales(long guests, long guestCash, long autoCash) {
+    }
+
     /**
      * カフェ計算に必要な、教材側で算出した学習進捗。
      *
@@ -895,13 +899,23 @@ public final class ProgressStore {
     }
 
     public synchronized PassiveSalesResult collectCafePassiveSales(
-            String sessionId, CafeLearningProgress learning) {
-        return cafe.collectCafePassiveSales(sessionId, learning);
+            String sessionId, CafeLearningProgress learning, boolean away) {
+        return cafe.collectCafePassiveSales(sessionId, learning, away);
     }
 
     public synchronized PassiveSalesResult stopCafePassiveSales(
+            String sessionId, CafeLearningProgress learning, boolean away) {
+        return cafe.stopCafePassiveSales(sessionId, learning, away);
+    }
+
+    public synchronized PassiveSalesResult serveCafeGuest(
             String sessionId, CafeLearningProgress learning) {
-        return cafe.stopCafePassiveSales(sessionId, learning);
+        return cafe.serveCafeGuest(sessionId, learning);
+    }
+
+    public synchronized AwaySales receiveAwaySales(
+            String sessionId, CafeLearningProgress learning) {
+        return cafe.receiveAwaySales(sessionId, learning);
     }
 
     public synchronized ItemPurchaseResult purchaseCafeItem(String id) {

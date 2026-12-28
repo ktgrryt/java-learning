@@ -3,6 +3,7 @@ package jq.progress;
 import jq.content.Lesson;
 import jq.json.MiniJson;
 import jq.progress.ProgressStore.AutomationPurchaseResult;
+import jq.progress.ProgressStore.AwaySales;
 import jq.progress.ProgressStore.CafeAutomation;
 import jq.progress.ProgressStore.CafeAward;
 import jq.progress.ProgressStore.CafeDecor;
@@ -58,8 +59,14 @@ final class CafeEconomy {
         this.saver = saver;
     }
 
-    private static final int CAFE_ECONOMY_VERSION = 41;
-    private static final int CUP_PRICE = 500;
+    private static final int CAFE_ECONOMY_VERSION = 42;
+    /**
+     * コーヒー1杯の値段。お客さん1人が買うのも、問題1問で売れるのも、同じこの1杯で数える。
+     * 値段を最小の1コインにし、問題1問では500杯単位でまとめて売れることにしてある。
+     */
+    private static final int CUP_PRICE = 1;
+    /** 問題の注文をまとめる単位。杯数はすべてこの倍数なので、章ボーナスの端数もこの単位で切り上げる。 */
+    private static final long CUPS_PER_BATCH = 500L;
     private static final int MAX_CAFE_STORES = 2_048;
 
     /** 複利ブランド倍率の初回クリア1問あたり伸び率（0.25%/問の複利 + 0.8%/問の線形基礎）。 */
@@ -105,6 +112,16 @@ final class CafeEconomy {
 
     /** 自動売上の上限（次の★まで学習5回分）。 */
     private static final int PASSIVE_CASH_CAP_BASIS_POINTS = 50_000;
+
+    /**
+     * カフェ以外の画面を見ている間は絵が動かないので、この間隔で各店舗に1人来たことにする。
+     *
+     * お客さんは1人1杯。問題1問は1店舗あたり500杯以上なので、10分解いていても1問売上の3%に届かない。
+     * 受け取った額は自動売上と同じ枠に入れるので、放置で稼げる最大額は、お客さんがいても増えない。
+     */
+    private static final long AWAY_GUEST_INTERVAL_MILLIS = 45_000L;
+    /** 絵の中の会計は、早くても3秒近く空く。それより速い連絡には払わない。 */
+    private static final long MIN_GUEST_INTERVAL_NANOS = 2_000_000_000L;
 
     /** 終盤の大型プロジェクト。★595から15問ごとに解放し、完了ごとに全報酬+15%。 */
     private static final int ENDGAME_INVESTMENT_START_STARS = 580;
@@ -176,6 +193,14 @@ final class CafeEconomy {
     private String cafePassiveSessionId;
     private long cafePassiveLastTickNanos;
     private long cafePassiveRemainder;
+    private long cafeLastGuestNanos;
+    private boolean cafeGuestServed;
+    /** カフェ以外の画面にいる間の売上。次にカフェへ入ったときに知らせて、0へ戻す（残高には入れてある）。 */
+    private long cafeAwayAutoCash;
+    private long cafeAwayGuestCash;
+    private long cafeAwayGuests;
+    /** 次のお客さんが来るまでに過ぎた時間。 */
+    private long cafeAwayMillis;
 
     // ------------------------------------------------- 学習側から届くできごと
 
@@ -262,6 +287,9 @@ final class CafeEconomy {
         Map<String, Object> cafe = MiniJson.obj(root, "cafe");
         cafeCash = longOf(cafe, "cash", 0);
         cafeCups = longOf(cafe, "cups", 0);
+        if (MiniJson.intOf(cafe, "economyVersion", 1) < 42) {
+            cafeCups = saturatedMultiply(cafeCups, 500L);   // 1杯を500コインから1コインへ数え直した
+        }
         cafeLifetimeCash = cafe.containsKey("lifetimeCash")
                 ? longOf(cafe, "lifetimeCash", cafeCash)
                 : Math.max(cafeCash, saturatedMultiply(cafeCups, CUP_PRICE));
@@ -274,6 +302,10 @@ final class CafeEconomy {
         cafePassiveCashSinceTask = longOf(cafe, "passiveCashSinceTask", 0);
         cafeReviewPassiveCredits = Math.min(MAX_REVIEW_PASSIVE_CREDITS,
                 Math.max(0, MiniJson.intOf(cafe, "reviewPassiveCredits", 0)));
+        cafeAwayAutoCash = longOf(cafe, "awayAutoCash", 0);
+        cafeAwayGuestCash = longOf(cafe, "awayGuestCash", 0);
+        cafeAwayGuests = longOf(cafe, "awayGuests", 0);
+        cafeAwayMillis = Math.min(AWAY_GUEST_INTERVAL_MILLIS, longOf(cafe, "awayMillis", 0));
         cafeStores = Math.min(MAX_CAFE_STORES,
                 Math.max(1, MiniJson.intOf(cafe, "storeCount", 1)));
         cafeInvestmentLevel = Math.min(1_000,
@@ -384,8 +416,8 @@ final class CafeEconomy {
     }
 
     void migrateFromLearning() {
-        cafeCash = learningRecord.clearedTaskCount() * 12L * CUP_PRICE;
-        cafeCups = learningRecord.clearedTaskCount() * 12L;
+        cafeCups = learningRecord.clearedTaskCount() * 12L * CUPS_PER_BATCH;
+        cafeCash = cafeCups * CUP_PRICE;
         cafeLifetimeCash = cafeCash;
         cafeTaskRewardCount = learningRecord.clearedTaskCount();
     }
@@ -402,6 +434,10 @@ final class CafeEconomy {
         cafe.put("taskRewardCount", cafeTaskRewardCount);
         cafe.put("passiveCashSinceTask", cafePassiveCashSinceTask);
         cafe.put("reviewPassiveCredits", cafeReviewPassiveCredits);
+        cafe.put("awayAutoCash", cafeAwayAutoCash);
+        cafe.put("awayGuestCash", cafeAwayGuestCash);
+        cafe.put("awayGuests", cafeAwayGuests);
+        cafe.put("awayMillis", cafeAwayMillis);
         cafe.put("storeCount", cafeStores);
         cafe.put("investmentLevel", cafeInvestmentLevel);
         cafe.put("rushCharge", cafeRushCharge);
@@ -472,6 +508,9 @@ final class CafeEconomy {
         cafePassiveSessionId = null;
         cafePassiveLastTickNanos = 0;
         cafePassiveRemainder = 0;
+        cafeGuestServed = false;
+        clearAwaySales();
+        cafeAwayMillis = 0;
     }
 
     Object toClientJson(CafeLearningProgress learning) {
@@ -828,8 +867,9 @@ final class CafeEconomy {
         }
         long chapterOrderCups = saturatedMultiply(
                 cupsPerNetworkOrderWithUpgrades(), Math.max(1, chapterTaskCount));
-        long baseCups = ceilDivide(chapterOrderCups, 4L);
-        long cups = applyPercent(baseCups, 100L + cafeChapterBonusPercent());
+        long baseBatches = ceilDivide(chapterOrderCups / CUPS_PER_BATCH, 4L);
+        long cups = saturatedMultiply(
+                applyPercent(baseBatches, 100L + cafeChapterBonusPercent()), CUPS_PER_BATCH);
         long cash = cafeCashForCups(cups, learning);
         CafeAward award = addCafeReward("chapter", cash, cups);
         if (rushTriggeredByChapter) {
@@ -926,8 +966,14 @@ final class CafeEconomy {
         return new PassiveSalesResult(0, cafePassiveCashPerMinute(learning), true);
     }
 
+    /**
+     * 前の連絡からの売上を精算する。
+     *
+     * @param away カフェ以外の画面を見ていたか。お客さんの会計も時間で数え、あとで知らせるぶんへ足す。
+     *             カフェを見ている間の会計は、絵に合わせて {@link #serveCafeGuest} が受ける
+     */
     PassiveSalesResult collectCafePassiveSales(
-            String sessionId, CafeLearningProgress learning) {
+            String sessionId, CafeLearningProgress learning, boolean away) {
         if (sessionId == null || !sessionId.equals(cafePassiveSessionId)) {
             return new PassiveSalesResult(0, cafePassiveCashPerMinute(learning), false);
         }
@@ -938,32 +984,100 @@ final class CafeEconomy {
 
         long ratePerMinute = cafePassiveCashPerMinute(learning);
         consumeReviewPassiveCredits(learning);
-        long remaining = Math.max(0L, cafePassiveCashCap(learning) - cafePassiveCashSinceTask);
-        if (ratePerMinute <= 0 || elapsedMillis <= 0 || remaining <= 0) {
-            return new PassiveSalesResult(0, ratePerMinute, true);
-        }
         long numerator = saturatedAdd(cafePassiveRemainder,
                 saturatedMultiply(ratePerMinute, elapsedMillis));
-        long earned = Math.min(remaining, numerator / 60_000L);
         cafePassiveRemainder = numerator % 60_000L;
-        if (earned > 0) {
-            cafeCash = saturatedAdd(cafeCash, earned);
-            cafeLifetimeCash = saturatedAdd(cafeLifetimeCash, earned);
-            cafePassiveCashSinceTask = saturatedAdd(cafePassiveCashSinceTask, earned);
-            saver.eventually();
+        long earned = takePassiveCash(numerator / 60_000L, learning);
+        if (away) {
+            cafeAwayAutoCash = saturatedAdd(cafeAwayAutoCash, earned);
+            cafeAwayMillis += elapsedMillis;
+            if (cafeAwayMillis >= AWAY_GUEST_INTERVAL_MILLIS) {
+                cafeAwayMillis -= AWAY_GUEST_INTERVAL_MILLIS;
+                long paid = sellToGuests(cafeStores, learning);
+                if (paid > 0) {
+                    cafeAwayGuests = saturatedAdd(cafeAwayGuests, cafeStores);
+                    cafeAwayGuestCash = saturatedAdd(cafeAwayGuestCash, paid);
+                    earned = saturatedAdd(earned, paid);
+                }
+            }
         }
         return new PassiveSalesResult(earned, ratePerMinute, true);
     }
 
     PassiveSalesResult stopCafePassiveSales(
-            String sessionId, CafeLearningProgress learning) {
-        PassiveSalesResult result = collectCafePassiveSales(sessionId, learning);
+            String sessionId, CafeLearningProgress learning, boolean away) {
+        PassiveSalesResult result = collectCafePassiveSales(sessionId, learning, away);
         if (sessionId != null && sessionId.equals(cafePassiveSessionId)) {
             cafePassiveSessionId = null;
             cafePassiveLastTickNanos = 0;
             cafePassiveRemainder = 0;
         }
         return new PassiveSalesResult(result.cash(), result.cashPerMinute(), false);
+    }
+
+    /** カフェ画面の絵の中で、お客さんが1人コーヒーを買った。 */
+    PassiveSalesResult serveCafeGuest(String sessionId, CafeLearningProgress learning) {
+        long ratePerMinute = cafePassiveCashPerMinute(learning);
+        if (sessionId == null || !sessionId.equals(cafePassiveSessionId)) {
+            return new PassiveSalesResult(0, ratePerMinute, false);
+        }
+        long now = System.nanoTime();
+        if (cafeGuestServed && now - cafeLastGuestNanos < MIN_GUEST_INTERVAL_NANOS) {
+            return new PassiveSalesResult(0, ratePerMinute, true);
+        }
+        cafeGuestServed = true;
+        cafeLastGuestNanos = now;
+        consumeReviewPassiveCredits(learning);
+        return new PassiveSalesResult(sellToGuests(1L, learning), ratePerMinute, true);
+    }
+
+    /**
+     * カフェへ入ったときに、離れていた間の売上を知らせて数え直す。
+     * まだ1人も来ていなければ、知らせるほどのことが無いので次の機会まで取っておく。
+     */
+    AwaySales receiveAwaySales(String sessionId, CafeLearningProgress learning) {
+        collectCafePassiveSales(sessionId, learning, true);
+        if (cafeAwayGuests <= 0) {
+            return new AwaySales(0, 0, 0);
+        }
+        AwaySales sales = new AwaySales(cafeAwayGuests, cafeAwayGuestCash, cafeAwayAutoCash);
+        clearAwaySales();
+        saver.soon();
+        return sales;
+    }
+
+    private void clearAwaySales() {
+        cafeAwayAutoCash = 0;
+        cafeAwayGuestCash = 0;
+        cafeAwayGuests = 0;
+    }
+
+    /** お客さんへ1人1杯ずつ売る。1杯の値段は、問題の報酬を杯数で割ったものと同じ。 */
+    private long sellToGuests(long guests, CafeLearningProgress learning) {
+        long paid = takePassiveCash(saturatedMultiply(guests, cafeCashPerCup(learning)), learning);
+        if (paid > 0) {
+            cafeCups = saturatedAdd(cafeCups, guests);
+        }
+        return paid;
+    }
+
+    private long cafeCashPerCup(CafeLearningProgress learning) {
+        long cups = cupsPerNetworkOrderWithUpgrades();
+        return Math.max(1L, cafeCashForCups(cups, learning) / cups);
+    }
+
+    /** 学習以外の売上を、次の★までの枠に収まるぶんだけ受け取る。受け取った額を返す。 */
+    private long takePassiveCash(long amount, CafeLearningProgress learning) {
+        long remaining = Math.max(0L, cafePassiveCashCap(learning) - cafePassiveCashSinceTask);
+        long earned = Math.min(remaining, amount);
+        if (earned <= 0) {
+            return 0L;
+        }
+        cafeCash = saturatedAdd(cafeCash, earned);
+        cafeLifetimeCash = saturatedAdd(cafeLifetimeCash, earned);
+        cafePassiveCashSinceTask = saturatedAdd(cafePassiveCashSinceTask, earned);
+        saver.eventually();
+        return earned;
     }
 
     private void consumeReviewPassiveCredits(CafeLearningProgress learning) {
@@ -1342,7 +1456,7 @@ final class CafeEconomy {
                     + "で全報酬+" + totalBonus + "%（" + cafeItems.size() + "個所持）");
         }
 
-        // 14. 終盤大型プロジェクトの記念ボーナス（完了1段階につき+20%）
+        // 14. 終盤大型プロジェクトの記念ボーナス（完了1段階につき+15%）
         if (cafeInvestmentLevel > 0) {
             long invBonus = (long) cafeInvestmentLevel * ENDGAME_INVESTMENT_BONUS_PERCENT_PER_LEVEL;
             rewardedCash = applyPercent(rewardedCash, 100L + invBonus);

@@ -122,17 +122,16 @@ final class CafeApi {
     }
 
     Object passiveSales(Map<String, Object> body, String action) {
-        String sessionId = ApiHandler.requireString(body, "sessionId");
-        if (sessionId.isBlank() || sessionId.length() > 100) {
-            throw new BadRequest("自動売上のセッションIDが不正です");
-        }
+        String sessionId = passiveSessionId(body);
+        boolean away = Boolean.TRUE.equals(body.get("away"));
         Curriculum c = curriculum.get();
         ProgressStore.CafeLearningProgress cafeLearning =
                 learningProgress(c, progress.clearedIds());
         ProgressStore.PassiveSalesResult passive = switch (action) {
             case "start" -> progress.startCafePassiveSales(sessionId, cafeLearning);
-            case "collect" -> progress.collectCafePassiveSales(sessionId, cafeLearning);
-            case "stop" -> progress.stopCafePassiveSales(sessionId, cafeLearning);
+            case "collect" -> progress.collectCafePassiveSales(sessionId, cafeLearning, away);
+            case "stop" -> progress.stopCafePassiveSales(sessionId, cafeLearning, away);
+            case "guest" -> progress.serveCafeGuest(sessionId, cafeLearning);
             default -> throw new IllegalArgumentException("unknown passive action: " + action);
         };
 
@@ -145,6 +144,26 @@ final class CafeApi {
         m.put("passive", passiveJson);
         m.put("delta", Map.of("progress", progress.toClientJson(cafeLearning)));
         return m;
+    }
+
+    private static String passiveSessionId(Map<String, Object> body) {
+        String sessionId = ApiHandler.requireString(body, "sessionId");
+        if (sessionId.isBlank() || sessionId.length() > 100) {
+            throw new BadRequest("自動売上のセッションIDが不正です");
+        }
+        return sessionId;
+    }
+
+    /** カフェへ入ったときに、離れていた間の売上を受け取る（残高には入金済みで、知らせるための内訳）。 */
+    Object awaySales(Map<String, Object> body) {
+        ProgressStore.CafeLearningProgress cafeLearning =
+                learningProgress(curriculum.get(), progress.clearedIds());
+        ProgressStore.AwaySales away =
+                progress.receiveAwaySales(passiveSessionId(body), cafeLearning);
+        return Map.of(
+                "away", Map.of("guests", away.guests(), "guestCash", away.guestCash(),
+                        "autoCash", away.autoCash()),
+                "delta", Map.of("progress", progress.toClientJson(cafeLearning)));
     }
 
     Object expand() {

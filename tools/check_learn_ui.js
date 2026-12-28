@@ -1572,7 +1572,7 @@ const HELPERS = `window.__t = {
   check(String(quizPhase.quizNote).indexOf('📣') < 0
       && String(quizPhase.quizNote).indexOf('連続') < 0
       && String(quizPhase.quizNote).indexOf('チップは出ません') >= 0,
-    'クイズの札に📣も連続も出さない（払わない・書き換えないだけ残る）', quizPhase.quizNote);
+    'クイズの札に📣も連続も出さない（払わないことだけ残る）', quizPhase.quizNote);
 
   const graded = await ev(`(async () => {
     const before = await (await fetch('/api/state')).json();
@@ -2611,9 +2611,9 @@ const HELPERS = `window.__t = {
       '復習ホームの案内から解放条件が消えている', owned.homeNote);
     check(owned.score === false, '所持していてもクイズ項目に連続を出さない', owned);
     check(owned.quizNote.indexOf('📣') < 0 && owned.quizNote.indexOf('解放') < 0,
-      '「解放されます」の一文も出さない（払わない・書き換えないは残る）', owned.quizNote);
+      '「解放されます」の一文も出さない（払わないことは残る）', owned.quizNote);
     check(owned.quizNote.indexOf('チップは出ません') >= 0,
-      '残る一文は「チップは出ません。★と正解数も動きません。」', owned.quizNote);
+      '残る一文は「チップは出ません。」', owned.quizNote);
     check(owned.answered && owned.toastShown === false,
       '答えたあとの通知（連続の数だけを足すもの）も出さない', owned);
     await open(`#${LESSON}`);
