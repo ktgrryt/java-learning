@@ -2601,8 +2601,7 @@
     var main = document.getElementById('content');
     var head =
       '  <header class="screen-heading">' +
-      '    <div><h1>復習する</h1>' +
-      '    <p>クリアした問題と回答済みクイズを解き直します。</p></div>' +
+      '    <div><h1>復習する</h1></div>' +
       '    <button class="ghost-btn screen-back" id="backToLearningBtn">章を選ぶ</button>' +
       '  </header>';
 
@@ -2732,16 +2731,15 @@
    * 採点結果の1枚とセット結果の「🪙 N コイン」で分かる（→ [[review-pays-coins]]）。
    *
    * 残すのは倍率だけ ―― これは<b>この先の報酬に効き続ける</b>ので、他の画面を見ても
-   * 「復習で積み上がったぶん」だとは読めない。まだ0問の日は何も出さない
+   * 「復習で積み上がったぶん」だとは読めない。まだ +0.00 のうちは何も出さない
    * （起きていないことの説明になる）。
    */
   function reviewCafeNoteHtml() {
     var cafe = cafeState();
-    var reviewed = Number(cafe.reviewedTasks || 0);
     var brand = Number(cafe.reviewBrandBasisPoints || 0);
-    if (!reviewed || !brand) { return ''; }
-    return '      <p class="hero-sub review-cafe-note">ブランド倍率 +'
-      + multiplierText(brand) + '（復習で仕上げた ' + numberText(reviewed) + '問ぶん）</p>';
+    if (Math.round(brand / 100) < 1) { return ''; }   // 表示が +0.00 になる分
+    return '      <p class="hero-sub review-cafe-note">これまでの復習で、もらえるコインの倍率 +'
+      + multiplierText(brand) + '</p>';
   }
 
   /**
@@ -3255,7 +3253,7 @@
       '      <div class="quiz-head">' +
       '        <h2 class="card-h">確認クイズの復習</h2>' +
       '      </div>' +
-      '      <p class="quiz-note">チップは出ません。★と正解数も動きません。</p>' +
+      '      <p class="quiz-note">チップは出ません。</p>' +
              reviewQuizItemHtml(lesson, quiz, entry.index, answered) +
       '    </div>' +
       '  </section>' +
@@ -3439,9 +3437,7 @@
       '<span class="review-bar-progress">' + progress + '</span>' +
       // 問題の段の一言は短く保つ。この帯の幅は本文と同じ830pxしかない
       // （「← 前の項目へ」と「飛ばす」をフッタ側へ寄せたのはこれも理由）
-      '<span class="review-bar-note">' + (quizPhase
-        ? '答えと解説は答えたあとに出ます'
-        : taskNote) + '</span>' +
+      (quizPhase ? '' : '<span class="review-bar-note">' + taskNote + '</span>') +
       '<span class="spacer"></span>' +
       // ボタンはひとまとめにする。狭い画面では折り返しても1つにまとまる。
       //
@@ -4339,7 +4335,7 @@
         '基本の1問クリア売上 ' + numberText(cafe.nextOrderCash || 0) + 'コイン') +
       cell('提供したコーヒー', cafeNumberText(cafe.cups) + '杯') +
       (networkUnlocked ? cell('営業中', numberText(cafe.storeCount || 1) + '店舗')
-        + cell('ブランド倍率', '×' + multiplierText(cafe.brandMultiplierBasisPoints)) : '') +
+        + cell('ブランド倍率', '×' + multiplierText(cafe.brandMultiplierBasisPoints), '問題を解いたり復習したりするたびに上がり、もらえるコイン全体に掛かります') : '') +
       ((cafe.synergyMultiplierBasisPoints || 10000) > 10000
         ? cell('そろえボーナス', '×' + multiplierText(cafe.synergyMultiplierBasisPoints), '6種類のうち自動売上を除く5種類の設備をそろえると、すべての売上が増えます') : '') +
       ((cafe.comfortPercent || 0) > 0 ? cell('居心地', '+' + numberText(cafe.comfortPercent) + '%', '飾りをそろえるほど、入るコインが増えます') : '') +
@@ -5510,10 +5506,10 @@
   }
 
   /**
-   * 概念レッスンに提出課題が無い理由を、その場で書いておく。
+   * 概念レッスンに提出課題が無いことを、その場で書いておく。
    *
    * 何も書かないと「問題が抜けている」と読める。工程名や成果物の対応のように、
-   * 提出物にすると測る対象がずれてしまう論点をここで扱っていること、★はクイズで付くことを示す。
+   * 提出物にすると測る対象がずれてしまう論点を扱うためだが、その理由までは画面に出さない。
    */
   function renderConceptNote(lesson) {
     var host = document.getElementById('conceptNote');
@@ -5522,9 +5518,7 @@
       '<div class="concept-head"><div><span class="screen-eyebrow">概念レッスン</span>' +
       '<h2 class="card-h">このレッスンは用語と判断を扱います</h2></div>' +
       '<span class="concept-star">★はクイズ全問正解</span></div>' +
-      '<p class="concept-lead">提出するコードはありません。工程の名前・成果物・どちらを選ぶかの判断は、' +
-      'コードにすると測る対象がずれてしまうため、解説と確認クイズで身につけます。' +
-      'クイズに全問正解すると★が付き、章クリアの条件にも入ります。</p>' +
+      '<p class="concept-lead">提出するコードはありません。</p>' +
       '</div>';
   }
 
@@ -5536,7 +5530,7 @@
       '<div class="preflight-head"><div><span class="screen-eyebrow">事前確認</span>' +
       '<h2 class="card-h">ローカル環境を実測する</h2></div>' +
       '<span class="preflight-unscored">★対象外</span></div>' +
-      '<p class="preflight-lead">必須項目がそろっているか確認します。インストールや設定変更は自動では行いません。</p>' +
+      '<p class="preflight-lead">確認するだけで、インストールや設定変更は行いません。</p>' +
       '<ul class="preflight-list">' + spec.checks.map(function (check) {
         return '<li class="preflight-check is-pending" data-check="' + esc(check.id) + '">' +
           '<span class="preflight-mark">○</span><div><strong>' + esc(check.label) + '</strong>' +
@@ -5817,7 +5811,7 @@
     var rows = Math.min(5, Math.max(2, seed.split('\n').length));
     return '    <div class="try-input">' +
       '      <label class="try-input-label" for="tryStdin-' + task.id + '">' +
-      '入力<small>「試しに実行」だけで使います。提出は全ケースの入力で採点します</small></label>' +
+      '入力<small>「試しに実行」用です。提出には使いません</small></label>' +
       '      <textarea class="try-stdin" id="tryStdin-' + task.id + '" rows="' + rows + '"' +
       ' spellcheck="false" aria-label="試しに実行するときの入力">' + esc(seed) + '</textarea>' +
       '    </div>';
@@ -6655,10 +6649,7 @@
 
     var hiddenNote = task.hiddenCaseCount
       ? '<p class="case-hidden-note">このほかに <b>' + task.hiddenCaseCount
-        + '件</b> の隠しテストがあります（提出すると結果が見えます）。'
-        + (task.type === 'sql'
-          ? 'データを変えても正しい結果になるSQLを書きましょう。</p>'
-          : 'たまたま通るコードではなく、どんな入力でも正しく動くコードを書きましょう。</p>')
+        + '件</b> の隠しテストがあります。</p>'
       : '';
 
     // 問題文にもう同じ出力が書いてあるなら、表をくり返さない
@@ -8059,11 +8050,9 @@
       + '</div>'
       + (log.length
         ? '<ul class="coin-log-list">' + items + '</ul>'
-        : '<p class="coin-log-empty">まだ記録がありません。問題をクリアすると、'
-          + '受け取った報酬がここに残ります。</p>')
-      + '<p class="coin-log-note">学習で受け取ったぶんを新しい順に'
-      + numberText(COIN_LOG_LIMIT) + '件まで残します（使ったコインは含みません）。'
-      + 'この履歴はこのブラウザにだけ保存されます。</p>';
+        : '<p class="coin-log-empty">まだ記録がありません。</p>')
+      + '<p class="coin-log-note">新しい順に' + numberText(COIN_LOG_LIMIT)
+      + '件まで。使ったコインは含みません。</p>';
   }
 
   /** 開いている履歴を描き直す。閉じているときは何もしない。 */
@@ -8822,7 +8811,7 @@
       + '<b>新しい版 v' + esc(updateInfo.latest) + ' が公開されています。</b>'
       + 'ダウンロードした場所で <code>git pull</code> を実行すると更新できます'
       + '（ZIPで入れた場合は、あらためてダウンロードしてください）。'
-      + '★や書いたコードは progress.json に入っているので、更新しても残ります。'
+      + '★や書いたコードは、更新しても残ります。'
       + link
       + '</p>';
   }
@@ -8938,15 +8927,11 @@
       + '  </section>'
       + '  <section class="settings-group">'
       + settingsSwitchHtml('toast', '報酬の通知', rewardToastOn)
-      + '    <p class="settings-note">確認クイズに正解したときに右上へ出る「+○○コイン」です。'
-      + '切ってもコインは入り、カフェ画面の右上のコインから履歴を読み返せます'
-      + '（問題の報酬は採点結果の中に出ます。章クリアのお知らせは切っても出ます）。</p>'
+      + '    <p class="settings-note">確認クイズに正解したときに右上へ出る「+○○コイン」です。切ってもコインは入ります。</p>'
       + '  </section>'
       + '  <section class="settings-group">'
       + settingsSwitchHtml('update', '更新の確認', updateCheckOn)
-      + '    <p class="settings-note">GitHubに出ている版を読み、'
-      + '新しければヘッダの設定ボタンに印を出します。送るものはありません。'
-      + '切ればどこへも通信しません。</p>'
+      + '    <p class="settings-note">GitHubに新しい版が出ていないか確認します。送るものはありません。</p>'
       + '  </section>'
       + '  <section class="settings-group">'
       + '    <details class="settings-fold">'
@@ -8965,9 +8950,8 @@
       + '      <summary>学習データとリセット</summary>'
       + '      <div class="settings-fold-body">'
       + '        <div class="settings-rows" id="settingsStore">' + settingsStoreHtml() + '</div>'
-      + '        <p class="settings-note">★・書いたコード・復習の記録・カフェの資産は、'
-      + 'この端末の progress.json だけに入っています。どこにも送信されません。'
-      + '別の端末へ移すときはエクスポートしたJSONファイルをインポートします。</p>'
+      + '        <p class="settings-note">学習の記録はこの端末だけに保存されます。'
+      + '別の端末へは、エクスポートしたファイルをインポートすると移せます。</p>'
       + '        <div class="settings-data-actions">'
       + '          <button class="ghost-btn settings-data-btn" id="exportProgressBtn" type="button">エクスポート</button>'
       + '          <button class="ghost-btn settings-data-btn" id="importProgressBtn" type="button">インポート</button>'
