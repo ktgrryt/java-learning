@@ -710,12 +710,16 @@ function connect(url) {
 
   await ev(`window.__slowDown(); location.hash = '#1-1'`);
   await sleep(12000);
-  // 通知の出る所にマウスを置いたまま入る。乗っていても5秒で消えること
-  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 100, y: 170 });
-  const away = await ev(`(async () => {
-    const cash = async () => (await (await fetch('/api/state')).json()).progress.cafe.cash;
+  // 出た通知の上へマウスを乗せる（出る所は窓の大きさで変わるので、測ってから動かす）
+  const spot = await ev(`(async () => {
     location.hash = '#cafe';
     await new Promise(r => setTimeout(r, 1200));
+    const box = document.getElementById('toast').getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  })()`);
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: spot.x, y: spot.y });
+  const away = await ev(`(async () => {
+    const cash = async () => (await (await fetch('/api/state')).json()).progress.cafe.cash;
     const text = (document.getElementById('toast').innerText || '').replace(/\s+/g, ' ');
     const shown = document.getElementById('toast').classList.contains('show');
     const under = document.getElementById('toast').matches(':hover');
@@ -733,6 +737,7 @@ function connect(url) {
     && !/残高|杯/.test(away.text),
     'レッスンからカフェへ入ると、その間の売上を知らせる（3店舗に1人ずつ）', away);
   check(away.under && away.gone, 'その間の売上の知らせは、マウスが乗っていても時間で消える', away);
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
   check(!away.again, '知らせた売上は、すぐ入り直しても繰り返さない', away);
 
   // ── 復習手当の設備が設備の画面に出ているか ────────────────
