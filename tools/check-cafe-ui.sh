@@ -108,6 +108,7 @@ progress = {
         'storeCount': 3,
         'ownedUpgrades': ['espresso', 'signboard'],
         'ownedAutomation': ['warming_pot'],   # 自動売上のtickを回すため
+        'awayMillis': 34_000,                 # 離れている間のお客さんを、45秒待たずに確かめるため
         'looks': {'shop': 2},                 # 昔の店に固定している間に、ランクが上がった人
         'shopLookRank': 3,
     },

@@ -62,6 +62,8 @@ import java.util.function.Supplier;
  *   <li>{@code POST /api/cafe/purchase} … カフェ設備を購入</li>
  *   <li>{@code POST /api/cafe/automation/purchase} … 自動営業設備を購入</li>
  *   <li>{@code POST /api/cafe/passive/*} … 画面表示中の自動売上を開始・精算・停止</li>
+ *   <li>{@code POST /api/cafe/passive/guest} … カフェの絵の中でお客さんが1人買った</li>
+ *   <li>{@code POST /api/cafe/passive/away} … カフェを離れていた間の売上を受け取る</li>
  *   <li>{@code POST /api/cafe/item/purchase} … スペシャルアイテムを購入</li>
  *   <li>{@code POST /api/cafe/decor/purchase} … 店の外の飾りを購入して置く</li>
  *   <li>{@code POST /api/cafe/decor/place} … 持っている飾りへ付け替える・しまう</li>
@@ -226,6 +228,10 @@ public final class ApiHandler implements HttpHandler {
                         sendJson(exchange, 200, cafeApi.passiveSales(body, "collect"));
                 case "/api/cafe/passive/stop" ->
                         sendJson(exchange, 200, cafeApi.passiveSales(body, "stop"));
+                case "/api/cafe/passive/guest" ->
+                        sendJson(exchange, 200, cafeApi.passiveSales(body, "guest"));
+                case "/api/cafe/passive/away" ->
+                        sendJson(exchange, 200, cafeApi.awaySales(body));
                 case "/api/cafe/item/purchase" -> sendJson(exchange, 200, cafeApi.purchaseItem(body));
                 case "/api/cafe/decor/purchase" -> sendJson(exchange, 200, cafeApi.purchaseDecor(body));
                 case "/api/cafe/decor/place" -> sendJson(exchange, 200, cafeApi.placeDecor(body));

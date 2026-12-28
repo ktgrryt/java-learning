@@ -105,16 +105,17 @@ public final class ReviewEconomyCheck {
             earlyReviewReward(dir.resolve("early-review.json"));
             reviewBrand(dir.resolve("brand.json"));
             reviewPassiveWindow(dir.resolve("passive.json"));
+            guestSales(dir.resolve("guest.json"));
             reviewEquipmentDiscount(dir.resolve("discount.json"));
             quizTipFirstAnswerOnly(dir.resolve("quiz.json"));
             quizReviewPaysNothing(dir.resolve("quiz-review.json"));
             System.out.println(
                     "\nREVIEW ECONOMY OK: 期限ぶんの報酬・早めの復習と1日の本数"
-                            + "・復習の3経路・クイズのチップ・復習のクイズを確認しました");
+                            + "・復習の3経路・お客さんの会計・クイズのチップ・復習のクイズを確認しました");
         } finally {
             for (String name : new String[] { "gate.json", "review-reward.json",
                     "early-review.json", "early-review-2.json", "early-review-3.json", "brand.json",
-                    "passive.json", "discount.json", "quiz.json", "quiz-review.json" }) {
+                    "passive.json", "guest.json", "discount.json", "quiz.json", "quiz-review.json" }) {
                 Files.deleteIfExists(dir.resolve(name));
             }
             Files.deleteIfExists(dir);
@@ -409,7 +410,7 @@ public final class ReviewEconomyCheck {
         // 実際に差し引くのは、1問分の売上額が分かる自動売上の集計時
         String session = "test-session";
         p.startCafePassiveSales(session, ZERO);
-        p.collectCafePassiveSales(session, ZERO);
+        p.collectCafePassiveSales(session, ZERO, false);
         p.flushNow();
         checkEquals("戻したぶんは集計時に使い切る", readNumber(file, "reviewPassiveCredits"), 0);
         check("戻った枠は残っている", value(p, "passiveCashRemaining") >= oneNow);
@@ -418,11 +419,81 @@ public final class ReviewEconomyCheck {
         for (int i = 1; i <= 6; i++) {
             p.recordMasterySubmission("c-1#" + i, true);
         }
-        p.collectCafePassiveSales(session, ZERO);
+        p.collectCafePassiveSales(session, ZERO, false);
         checkEquals("上限まで戻ったら満タン止まり",
                 value(p, "passiveCashRemaining"), value(p, "passiveCashCap"));
         checkEquals("枠そのものは1問売上の5倍のまま",
                 value(p, "passiveCashCap"), value(p, "nextOrderCash") * 5);
+    }
+
+    // ─── 3b. お客さんの会計はわずかで、自動売上と同じ枠に収まる ──────────────
+    private static void guestSales(Path file) throws Exception {
+        System.out.println("\n[お客さんの会計]");
+        ProgressStore p = new ProgressStore(file);
+        for (int i = 1; i <= 6; i++) {
+            p.markCleared("e-1#" + i);
+        }
+        p.rewardTask(ZERO, "e-1#1");
+        checkEquals("自動営業の設備は持っていない", value(p, "passiveCashPerMinute"), 0);
+        long oneGuest = value(p, "nextOrderCash") / value(p, "orderCups");
+        checkEquals("始めの店の1杯は1コイン", oneGuest, 1);
+        checkEquals("問題1問では500杯単位で売れる", value(p, "orderCups") % 500, 0);
+        long before = value(p, "cash");
+        long cups = value(p, "cups");
+        checkEquals("画面を開いた連絡が無ければ払わない", p.serveCafeGuest("s", ZERO).cash(), 0);
+        p.startCafePassiveSales("s", ZERO);
+        checkEquals("設備が無くても、1人が問題と同じ値段で1杯買う", p.serveCafeGuest("s", ZERO).cash(), oneGuest);
+        checkEquals("残高もその額だけ増える", value(p, "cash"), before + oneGuest);
+        checkEquals("提供したコーヒーは1杯増える", value(p, "cups"), cups + 1);
+        checkEquals("続けざまの連絡には払わない", p.serveCafeGuest("s", ZERO).cash(), 0);
+        checkEquals("別の画面からの連絡には払わない", p.serveCafeGuest("other", ZERO).cash(), 0);
+        checkEquals("自動売上と同じ枠から引く",
+                value(p, "passiveCashRemaining"), value(p, "passiveCashCap") - oneGuest);
+
+        // カフェを離れている間は45秒に1人。実時間を待たずに済むよう、あと少しで来る所から始める
+        checkEquals("誰も来ていなければ、知らせることは無い", p.receiveAwaySales("s", ZERO).guests(), 0);
+        p.flushNow();
+        rewriteNumber(file, "awayMillis", 44_999);
+        p = new ProgressStore(file);
+        before = value(p, "cash");
+        p.startCafePassiveSales("s", ZERO);
+        Thread.sleep(20);
+        checkEquals("カフェを見ている間は、時間では数えない",
+                p.collectCafePassiveSales("s", ZERO, false).cash(), 0);
+        Thread.sleep(20);
+        checkEquals("離れている間も、同じ額の会計がある",
+                p.collectCafePassiveSales("s", ZERO, true).cash(), oneGuest);
+        checkEquals("その場で残高に入る", value(p, "cash"), before + oneGuest);
+        p.flushNow();
+        p = new ProgressStore(file);
+        ProgressStore.AwaySales away = p.receiveAwaySales("later", ZERO);
+        check("閉じて開き直しても、カフェへ入ったときに知らせる",
+                away.guests() == 1 && away.guestCash() == oneGuest && away.autoCash() == 0);
+        checkEquals("知らせるだけで、二重には入らない", value(p, "cash"), before + oneGuest);
+        checkEquals("一度知らせたら数え直す", p.receiveAwaySales("later", ZERO).guests(), 0);
+
+        p.flushNow();
+        rewriteNumber(file, "passiveCashSinceTask", value(p, "passiveCashCap"));
+        rewriteNumber(file, "awayMillis", 44_999);
+        p = new ProgressStore(file);
+        p.startCafePassiveSales("s", ZERO);
+        Thread.sleep(20);
+        checkEquals("枠を使い切ったら、離れていても増えない",
+                p.collectCafePassiveSales("s", ZERO, true).cash(), 0);
+        checkEquals("枠を使い切ったら、会計でも増えない", p.serveCafeGuest("s", ZERO).cash(), 0);
+        p.rewardTask(ZERO, "e-1#2");
+        Thread.sleep(2_050);
+        check("次の★を取ると、また入る", p.serveCafeGuest("s", ZERO).cash() > 0);
+
+        // 1杯500コインで数えていた頃のファイルは、杯数だけを直す。読み直すたびに増えてもいけない
+        Files.writeString(file, "{\"cafe\":{\"economyVersion\":41,\"cash\":700,\"lifetimeCash\":900,\"cups\":3}}");
+        p = new ProgressStore(file);
+        checkEquals("前の数え方の3杯は1,500杯になる", value(p, "cups"), 1_500);
+        checkEquals("残高は動かない", value(p, "cash"), 700);
+        p.startCafePassiveSales("s", ZERO);
+        p.serveCafeGuest("s", ZERO);
+        p.flushNow();
+        checkEquals("直すのは一度だけ", value(new ProgressStore(file), "cups"), 1_501);
     }
 
     // ─── 4. 設備費の割引はアイテム1枚ぶんだけで、他の要素で動かない ──────────

@@ -596,12 +596,14 @@
 
   function stepCrowd(c, dt) {
     c.clock += dt;
+    c.sold = null;           // この1コマで買い物を終えた人（注文台を離れた人か、扉から出てきた人）
     c.people.forEach(function (m) {
       var go = m.speed;
       m.ordering = false;
       if (m.wait > 0) {
         m.wait -= dt;
         m.ordering = !!m.stop && m.stop.done;
+        if (m.wait <= 0 && (m.back || m.ordering)) { c.sold = m; }
         go = 0;
       } else if (tooClose(c, m)) { go = 0; }
       // 歩き出しと止まり際を滑らかにする
@@ -707,6 +709,8 @@
 
     stepCrowd(s.out, dt);
     if (s.room) { stepCrowd(s.room, dt); }
+    var buyer = (s.room && s.mix > 0.5 ? s.room : s.out).sold;     // 見えている側の会計だけを数える
+    if (buyer && s.onSale) { s.onSale([buyer.x, buyer.y]); }
 
     s.cars.forEach(function (m) { advance(m, dt); });
     s.cars = s.cars.filter(function (m) { return !m.done; });
@@ -1875,12 +1879,14 @@
    * view.inside なら店内、無ければ外観。view.walk を付けると、前に見ていた側から歩いて移る
    * （秒数を入れると、歩き出す前にその間だけ立ち止まって見せる）。無ければその場で切り替わる。
    * view.onSide は、見えている側が外と店内で入れ替わったときに呼ぶ（引数は店内なら true）。
+   * view.onSale は、見えている側でお客さんが1人買い終えるたびに呼ぶ（引数は、その人の立っている所）。
    * view.opened は、新しい店の開店を祝うとき。見た目を選び直しただけのときは付けず、静かに入れ替える。
    * 自動売上のたびに呼ばれるので、同じ店なら動いている人や車をそのまま続ける。
    */
   function render(node, view) {
     var walk = view.walk;
     var onSide = view.onSide;
+    var onSale = view.onSale;
     var opened = !!view.opened;
     var level = clamp(Math.round(view.level) || 1, 1, MAX_LEVEL);
     view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), bustle: view.bustle, decor: view.decor || [], decorInside: view.decorInside || [], from: view.from, inside: !!view.inside };
@@ -1890,7 +1896,7 @@
     }
     var s = stage;
     var sig = signature(view);
-    if (onSide || !view.inside) { s.onSide = onSide; }
+    if (onSide || !view.inside) { s.onSide = onSide; s.onSale = onSale; }
     if (!onSide && s.free) {     // カフェ画面を離れたら、途中で止めていた視点も元へ戻す
       arrive(s);
       setAim(s, fullLens());
@@ -1993,13 +1999,22 @@
     });
   }
 
-  /** 自動売上が入ったときだけ呼ばれる。店内ではレジから、外では入口からコインが浮かぶ。 */
-  function earn(label) {
+  /**
+   * 売上が入ったときだけ呼ばれる。自動売上は、店内ではレジから、外では入口からコインが浮かぶ。
+   * お客さんの会計は spot（買った人の立っている所）を渡し、その人の頭の上に1枚だけ出す。
+   */
+  function earn(label, spot) {
     var s = stage;
     if (!s || !s.view || reducedMotion()) { return; }
-    var at = onScreen(s, openAir(s.view.level) ? project(-0.7, 2.7, 1.9)
+    var at = onScreen(s, spot ? project(spot[0], spot[1], 2.4) : openAir(s.view.level) ? project(-0.7, 2.7, 1.9)
       : s.mix > 0.5 ? project(2.5, 3.1, 1.6) : project(DOOR[0], DOOR[1], 2.6));
     at = [(at[0] - s.lens.x) / s.lens.w, (at[1] - s.lens.y) / s.lens.w];
+    if (spot) {
+      s.coins.push({ x: at[0], y: at[1], size: 52, turn: rnd(0, 8), life: 0, wait: 0 });
+      if (label) { s.coins.push({ x: at[0], y: at[1] - 42, text: label, life: 0, wait: 0 }); }
+      wake();
+      return;
+    }
     var n = clamp(3 + Math.floor(s.view.level / 3), 3, 8);
     for (var i = 0; i < n; i++) {
       s.coins.push({ x: at[0] + rnd(-150, 150), y: at[1] + rnd(-20, 60), size: rnd(46, 66), turn: rnd(0, 8), life: 0, wait: i * 0.07 });
@@ -2027,6 +2042,7 @@
     picture: picture,
     render: render,
     earn: earn,
+    still: reducedMotion,      // 「視差効果を減らす」で、お客さんが動かない静止画になっているか
     spotlight: spotlight,
     magnification: magnification,
     travel: travel,

@@ -563,6 +563,8 @@ function connect(url) {
     }
     for (const [path, body] of [['cafe/items/seen', {}],
                                 ['cafe/passive/start', { sessionId: 'ui-check' }],
+                                ['cafe/passive/guest', { sessionId: 'ui-check' }],
+                                ['cafe/passive/away', { sessionId: 'ui-check' }],
                                 ['cafe/passive/stop', { sessionId: 'ui-check' }]]) {
       const r = await post(path, body);
       out[path] = r.status === 200
@@ -574,6 +576,64 @@ function connect(url) {
     check(ok, `${path} の応答に delta.progress が入っている`);
   }
 
+
+  // ── お客さんが買うとコインが入り、離れていた間の売上は入ったときに知らせる ──────
+  //
+  // 会計は絵の中の人が注文を終えたときに起き、いつ来るかは決まっていない（毎分1〜5人）ので、
+  // 絵の時計だけを早回しして待つ。離れている間のほうは45秒に1人で、進捗に34秒ぶんを入れてある。
+  // 上の検査がセッションを張り替えたので、画面が気づいて手放すのを待ってから入り直す。
+  await ev(`location.hash = '#menu'`);
+  await sleep(3500);
+  await ev(`(() => {
+    window.__guests = [];
+    const real = window.fetch;
+    window.fetch = async function (url, options) {
+      const before = Number(window.__cups);
+      const res = await real.apply(this, arguments);
+      if (/cafe[/]passive[/]/.test(String(url))) {
+        window.__cups = (await res.clone().json()).delta.progress.cafe.cups;
+      }
+      if (/cafe[/]passive[/]guest$/.test(String(url))) {
+        res.clone().json().then(body => window.__guests.push(
+          { cash: body.passive.cash, cups: body.delta.progress.cafe.cups - before }));
+      }
+      return res;
+    };
+    const frame = window.requestAnimationFrame;
+    let clock = performance.now();
+    window.requestAnimationFrame = draw => frame.call(window, () => { clock += 100; draw(clock); });
+    window.__slowDown = () => { window.requestAnimationFrame = frame; };
+    location.hash = '#cafe';
+  })()`);
+  let guest = null;
+  for (let i = 0; i < 90 && !guest; i++) {
+    await sleep(1000);
+    guest = await ev(`window.__guests.find(g => g.cash > 0) || null`);
+  }
+  const oneTask = await ev(`(async () => (await (await fetch('/api/state')).json()).progress.cafe)()`);
+  check(guest && guest.cups === 1 && guest.cash === Math.floor(oneTask.nextOrderCash / oneTask.orderCups),
+    '店の絵の中でお客さんが買うと、コーヒーが1杯、問題と同じ値段で売れる',
+    { guest, 一問の売上: oneTask.nextOrderCash, 一問の杯数: oneTask.orderCups });
+
+  await ev(`window.__slowDown(); location.hash = '#1-1'`);
+  await sleep(12000);
+  const away = await ev(`(async () => {
+    const cash = async () => (await (await fetch('/api/state')).json()).progress.cafe.cash;
+    location.hash = '#cafe';
+    await new Promise(r => setTimeout(r, 1200));
+    const text = (document.getElementById('toast').innerText || '').replace(/\s+/g, ' ');
+    const shown = document.getElementById('toast').classList.contains('show');
+    const log = JSON.parse(localStorage.getItem('jq-coin-log') || '[]').length;
+    location.hash = '#menu';
+    await new Promise(r => setTimeout(r, 800));
+    location.hash = '#cafe';
+    await new Promise(r => setTimeout(r, 1200));
+    return { shown, text, cash: await cash(), log,
+      again: document.getElementById('toast').classList.contains('show') };
+  })()`);
+  check(away.shown && /問題を解いている間の売上/.test(away.text) && /お客さんが3人/.test(away.text) && /[+]3杯/.test(away.text) && /自動売上は/.test(away.text),
+    'レッスンからカフェへ入ると、その間の売上を知らせる（3店舗に1人ずつ）', away);
+  check(!away.again, '知らせた売上は、すぐ入り直しても繰り返さない', away);
 
   // ── 復習手当の設備が設備の画面に出ているか ────────────────
   //
