@@ -64,6 +64,7 @@
   var selectedChapterByPart = {}; // ホームの編ごとに、最後に見ていた章を覚える
   var onboardingTour = null;  // 画面に重ねている案内（最初の案内かカフェの案内）。出していなければ null
   var onboardingTourStep = 0; // その案内の現在位置
+  var cafeTourWanted = false; // 設定から「カフェの案内」を選び、店に入って始まるのを待っている間だけ true
 
   // 右上通知。同時に複数の成果が発生しても上書きせず、読める時間を確保して順番に出す。
   var notificationQueue = [];
@@ -1359,9 +1360,15 @@
 
   // -------------------------------------------------------- 学習ホーム描画
 
-  /** 初回だけ、実際のホーム画面に重ねて操作する場所を順番に案内する。 */
+  /**
+   * 最初の案内。何のアプリかを1枚で伝えてから、実際のホーム画面に重ねて操作する場所を順番に示す。
+   * 設定から学習の途中でも見直せるので、続きのボタンと章の文は、いま画面に出ている物に合わせる。
+   */
   function homeTour() {
-    return { label: 'はじめての案内', note: '学習の進捗と書いたコードは自動で保存されます。', api: 'onboarding/complete', done: function () {
+    var goBtn = document.getElementById('continueBtn');
+    var goLabel = goBtn ? goBtn.textContent.trim() : '';
+    var fresh = goLabel === 'はじめる';
+    return { label: 'はじめての案内', note: '学習の進捗と書いたコードは自動で保存されます。', flag: 'onboardingRequired', api: 'onboarding/complete', done: function () {
       currentId = null;
       reviewTaskId = null;
       reviewQuizIndex = null;
@@ -1372,9 +1379,19 @@
       document.getElementById('content').scrollTop = 0;
     }, steps: [
       {
+        picture: '<img class="scene" src="' + CafeScene.picture(cafeLevel().level, false) + '" width="1920" height="1080" alt="">',
+        title: 'ようこそ、Java Caféへ',
+        body: [
+          'Java Caféは、手を動かしながらJavaを学べるアプリです。解説を読み、その場でコードを書いて実行すると、すぐに採点されます。',
+          'Javaの基礎からWeb開発や業務開発まで、自分のペースで進められます。学習を進めると、あなたのカフェも育っていきます。'
+        ]
+      },
+      {
         selector: '#continueBtn',
         title: 'ここから学習を始めます',
-        body: '「はじめる」をクリックすると、最初のレッスンが開きます。次回からは、中断したレッスンへ「続ける」で戻れます。'
+        body: fresh
+          ? '「はじめる」をクリックすると、最初のレッスンが開きます。次回からは、中断したレッスンへ「続ける」で戻れます。'
+          : '「' + goLabel + '」をクリックすると、ここに出ているレッスンが開きます。中断しても、いつでもここから戻れます。'
       },
       {
         selector: '.part-tab.active',
@@ -1382,9 +1399,10 @@
         body: '編の枠をクリックすると、Java基礎編やWeb・Jakarta EE編など、学びたい分野の章へ切り替わります。'
       },
       {
-        selector: '#chapterStartBtn',
+        selector: '#chapterStartBtn, .chapter-lesson-row',
         title: '章やレッスンを選べます',
-        body: '章を選んで、レッスン名または「この章を始める」をクリックすると、その教材が開きます。'
+        body: '章を選んで、レッスン名' + (document.getElementById('chapterStartBtn') ? 'または「この章を始める」' : '')
+          + 'をクリックすると、その教材が開きます。'
       },
       {
         selector: '#cafeBtn',
@@ -1394,17 +1412,31 @@
     ] };
   }
 
-  /** カフェに初めて入ったときの案内。見る場所・買い物・店の成長の3つだけを、画面の役目の順に。 */
+  /** カフェの説明に並べる店の絵。まだ建てていない店は、成長記録と同じく影だけにする。 */
+  function tourShopHtml(level) {
+    return '<img' + (level > cafeLevel().level ? ' class="unseen"' : '') + ' src="' + CafeScene.thumb(level)
+      + '" width="480" height="440" alt="">';
+  }
+
+  /** カフェに初めて入ったときの案内。どんなカフェかを伝えてから、見る場所・買い物・店の成長を画面の役目の順に。 */
   function cafeTour() {
     var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    return { label: 'カフェの案内', note: '', near: true, api: 'cafe/guide/complete', done: function () {
+    return { label: 'カフェの案内', note: '', near: true, flag: 'cafeGuideRequired', api: 'cafe/guide/complete', done: function () {
       removeOnboardingTour();
       var next = document.getElementById('cafeTabequipment');
       if (next) { next.focus({ preventScroll: true }); }
     }, steps: [
       {
+        picture: [1, 2, 4].map(tourShopHtml).join(ARROW_ICON),
+        title: 'ようこそ、あなたのカフェへ',
+        body: [
+          'ここは、Javaの学習を進めるほど発展していく、不思議なカフェです。',
+          '始まりは小さな屋台。問題を解くと店が大きくなり、もらったコインで設備や飾りも増やせます。どんな店に育つかは、お楽しみに。'
+        ]
+      },
+      {
         selector: '#cafeView',
-        title: 'ここがあなたのお店です',
+        title: '店の外と中を見られます',
         body: 'このボタンで、店の外と中を行き来できます。店の絵の上で' + (touch ? '2本指を広げたり閉じたり' : 'スクロール') + 'しても、近づいたり離れたりできます。'
       },
       {
@@ -1420,12 +1452,31 @@
     ] };
   }
 
-  /** まだ見ていなければ、カフェの案内を始める。買い物などの画面を開いている間は、次の機会まで待つ。 */
+  /** まだ見ていないか、設定から選ばれたときに、カフェの案内を始める。買い物などの画面を開いている間は、次の機会まで待つ。 */
   function startCafeTour() {
-    if (!state.progress.cafeGuideRequired) { return; }
+    var wanted = function () { return state.progress.cafeGuideRequired || cafeTourWanted; };
+    if (!wanted()) { return; }
     setTimeout(function () {
-      if (currentView === 'cafe' && !cafePanel && !onboardingTour && state.progress.cafeGuideRequired) { mountOnboardingTour(cafeTour()); }
+      if (currentView === 'cafe' && !cafePanel && !onboardingTour && wanted()) { mountOnboardingTour(cafeTour()); }
     }, 700);
+  }
+
+  /** 設定から、最初の案内をもう一度見る。案内は学習ホームの上で動くので、先にホームへ移る。 */
+  function replayHomeTour() {
+    goHome();
+    document.body.classList.add('view-onboarding');   // 初回と同じく、一覧を出さずに案内する（終えると render が外す）
+    mountOnboardingTour(homeTour());
+  }
+
+  /** 設定から、カフェの案内をもう一度見る。店の外から選んだときは、店内へ入ったところで始まる。 */
+  function replayCafeTour() {
+    if (currentView === 'cafe') {
+      openCafePanel(null);
+      mountOnboardingTour(cafeTour());
+      return;
+    }
+    cafeTourWanted = true;
+    goCafe();
   }
 
   var onboardingInertNodes = [];
@@ -1448,6 +1499,9 @@
 
   function mountOnboardingTour(tour) {
     removeOnboardingTour();
+    cafeTourWanted = false;
+    // 指す相手がいま画面に無い段は飛ばす（全部終えた人のホームなど、見直す時期によって出ていない物がある）
+    tour.steps = tour.steps.filter(function (step) { return !step.selector || document.querySelector(step.selector); });
     onboardingTour = tour;
     closeSettings();
     closeCoinLog();
@@ -1464,8 +1518,9 @@
       '      <button class="onboarding-tour-skip" id="onboardingSkip" type="button">スキップ</button>' +
       '    </header>' +
       '    <div class="onboarding-tour-dots" id="onboardingTourDots" aria-hidden="true"></div>' +
+      '    <div class="onboarding-tour-picture" id="onboardingTourPicture" aria-hidden="true"></div>' +
       '    <h2 id="onboardingTourTitle"></h2>' +
-      '    <p id="onboardingTourBody"></p>' +
+      '    <div class="onboarding-tour-body" id="onboardingTourBody"></div>' +
       (tour.note ? '    <p class="onboarding-tour-note">' + tour.note + '</p>' : '') +
       '    <p class="onboarding-tour-error" id="onboardingTourError" role="alert"></p>' +
       '    <footer class="onboarding-tour-actions">' +
@@ -1504,7 +1559,10 @@
     document.getElementById('onboardingTourCount').textContent =
       onboardingTour.label + '  ' + (onboardingTourStep + 1) + ' / ' + steps.length;
     document.getElementById('onboardingTourTitle').textContent = step.title;
-    document.getElementById('onboardingTourBody').textContent = step.body;
+    document.getElementById('onboardingTourBody').innerHTML = [].concat(step.body).map(function (text) {
+      return '<p>' + esc(text) + '</p>';
+    }).join('');
+    document.getElementById('onboardingTourPicture').innerHTML = step.picture || '';
     document.getElementById('onboardingTourError').textContent = '';
     document.getElementById('onboardingBack').hidden = onboardingTourStep === 0;
     document.getElementById('onboardingNext').textContent =
@@ -1513,15 +1571,24 @@
       return '<i class="' + (index === onboardingTourStep ? 'active' : '') + '"></i>';
     }).join('');
 
-    var target = document.querySelector(step.selector);
-    if (!target) { return; }
-    if (target.closest('#content')) {
+    // 指す相手の無い段は、画面全体を暗くして札を中央に大きく出す
+    root.classList.toggle('intro', !step.selector);
+    var target = onboardingTourTarget();
+    if (target && target.closest('#content')) {
       target.scrollIntoView({ block: 'center', inline: 'nearest' });
     }
     requestAnimationFrame(function () {
-      positionOnboardingSpotlight(target);
-      document.getElementById('onboardingNext').focus();
+      if (onboardingTour && onboardingTour.steps[onboardingTourStep] === step) {
+        repositionOnboardingTour();
+        document.getElementById('onboardingNext').focus();
+      }
     });
+  }
+
+  /** いまの段が指している物。説明だけの段なら null。 */
+  function onboardingTourTarget() {
+    var step = onboardingTour && onboardingTour.steps[onboardingTourStep];
+    return step && step.selector ? document.querySelector(step.selector) : null;
   }
 
   function positionOnboardingSpotlight(target) {
@@ -1566,8 +1633,7 @@
   }
 
   function repositionOnboardingTour() {
-    var step = onboardingTour && onboardingTour.steps[onboardingTourStep];
-    var target = step && document.querySelector(step.selector);
+    var target = onboardingTourTarget();
     if (target) { positionOnboardingSpotlight(target); }
   }
 
@@ -1608,6 +1674,7 @@
     var error = document.getElementById('onboardingTourError');
     if (!button || button.disabled) { return; }
     var tour = onboardingTour;
+    if (!state.progress[tour.flag]) { tour.done(); return; }   // 見直しただけなら、保存し直すものは無い
     var buttons = root ? root.querySelectorAll('button') : [];
     Array.prototype.forEach.call(buttons, function (item) { item.disabled = true; });
     var previousLabel = button.textContent;
@@ -5111,8 +5178,8 @@
 
   /** カフェへ入ったときに、問題を解いている間の売上を知らせる。残高にはもう入っている。 */
   function reportAwaySales() {
-    // 初めての案内と重ねない。数えたぶんはサーバに残るので、次に入ったときに出る
-    if (state.progress.cafeGuideRequired) { return; }
+    // カフェの案内と重ねない。数えたぶんはサーバに残るので、次に入ったときに出る
+    if (state.progress.cafeGuideRequired || cafeTourWanted) { return; }
     api('cafe/passive/away', { sessionId: cafePassiveSessionId || newCafePassiveSessionId() })
       .then(function (res) {
         applyDelta(res.delta);
@@ -8412,6 +8479,7 @@
       reviewQuizIndex = null;
     }
     if (!isReviewing()) { reviewSession = null; reviewInFocus = false; }
+    if (currentView !== 'cafe') { cafeTourWanted = false; }   // 始まる前に店を出たら、次に入ったときへ持ち越さない
 
     // 画面を移ったら、右上の通知は残さない（2026-08-27・利用者の指摘）。
     // 章クリアの通知は自動で消さない作り（`duration` なし。「次の章へ進む」の導線がここにしか
@@ -9038,6 +9106,13 @@
       + '    <p class="settings-note">GitHubに新しい版が出ていないか確認します。送るものはありません。</p>'
       + '  </section>'
       + '  <section class="settings-group">'
+      + '    <h3 class="settings-h">使い方の案内をもう一度見る</h3>'
+      + '    <div class="settings-data-actions settings-tours">'
+      + '      <button class="ghost-btn settings-data-btn" type="button" data-tour="home">はじめての案内</button>'
+      + '      <button class="ghost-btn settings-data-btn" type="button" data-tour="cafe">カフェの案内</button>'
+      + '    </div>'
+      + '  </section>'
+      + '  <section class="settings-group">'
       + '    <details class="settings-fold">'
       + '      <summary>学習の記録</summary>'
       + '      <div class="settings-fold-body">' + learningRecordHtml() + '</div>'
@@ -9142,6 +9217,12 @@
       var sizeOpt = e.target.closest ? e.target.closest('[data-code-size]') : null;
       if (sizeOpt && window.JQTheme && window.JQTheme.setCodeSize) {
         window.JQTheme.setCodeSize(sizeOpt.dataset.codeSize);
+        return;
+      }
+      var tour = e.target.closest ? e.target.closest('[data-tour]') : null;
+      if (tour) {
+        closeSettings();
+        if (tour.dataset.tour === 'cafe') { replayCafeTour(); } else { replayHomeTour(); }
         return;
       }
       var exp = e.target.closest ? e.target.closest('#exportProgressBtn') : null;
