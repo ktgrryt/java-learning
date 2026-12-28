@@ -5476,7 +5476,9 @@
     });
     document.getElementById('quiz').hidden = key !== 'quiz';
     var next = nextLessonStep(lesson, key);
-    document.getElementById('lessonNext').hidden = !!next;
+    // 問題の段には出さない。1画面に収まる段なのに、最後の問題だけ下へスクロールできてしまい、
+    // 合格の1枚が持つ「次のレッスンへ」とも重なる（2026-12・利用者の指摘）
+    document.getElementById('lessonNext').hidden = !!next || key.indexOf('task-') === 0;
     document.body.classList.toggle('view-task', key.indexOf('task-') === 0);
 
     var host = document.getElementById('readNext');
@@ -5756,6 +5758,12 @@
     });
   }
 
+  /** レッスンを終えたあとの行き先。次が無ければカフェ。 */
+  function goAfterLesson(lessonId) {
+    var next = nextLesson(lessonId);
+    if (next) { selectLesson(next.id); } else { goCafe(); }
+  }
+
   function renderLessonNext(lesson) {
     var host = document.getElementById('lessonNext');
     var next = nextLesson(lesson.id);
@@ -5764,7 +5772,7 @@
         '<div class="lesson-next-copy"><small>すべてのレッスンが終わりました</small>' +
         '<b>育てたカフェを見にいきましょう</b></div>' +
         '<button class="primary-btn lesson-next-btn" id="lessonNextBtn">カフェへ</button>';
-      document.getElementById('lessonNextBtn').addEventListener('click', goCafe);
+      document.getElementById('lessonNextBtn').addEventListener('click', function () { goAfterLesson(lesson.id); });
       return;
     }
 
@@ -5772,9 +5780,7 @@
       '<div class="lesson-next-copy"><small>次のレッスン</small>' +
       '<b><span>' + esc(displayLessonId(next)) + '</span>' + esc(next.title) + '</b></div>' +
       '<button class="primary-btn lesson-next-btn" id="lessonNextBtn">次のレッスンへ</button>';
-    document.getElementById('lessonNextBtn').addEventListener('click', function () {
-      selectLesson(next.id);
-    });
+    document.getElementById('lessonNextBtn').addEventListener('click', function () { goAfterLesson(lesson.id); });
   }
 
   // ------------------------------------------------------- 練習問題1問ぶん
@@ -6084,7 +6090,7 @@
   /**
    * 帯に出す移動。レッスンでは前後の問題へ全画面のまま移れる。
    *
-   * 最後の問題では、全画面を畳んで続き（確認クイズか次のレッスン）を見せる ――
+   * 最後の問題では、全画面を畳んで続き（確認クイズか次のレッスン）へ移る ――
    * ここに何も無いと、解き終えたあとの行き先が画面から消える。
    * 復習には出さない。あちらはセットの進み方を持つフッタを、そのまま下に敷く。
    */
@@ -6109,9 +6115,9 @@
       add('task-focus-next', taskName(after, at + 1) + ' →', function () { moveTaskFocus(after.id); });
     } else {
       var quiz = (lesson.quizzes || []).length > 0;
-      add('task-focus-next', quiz ? 'クイズへ →' : 'レッスンの続きへ →', function () {
+      add('task-focus-next', quiz ? 'クイズへ →' : nextLesson(lesson.id) ? '次のレッスンへ →' : 'カフェへ →', function () {
         leaveTaskFocus();
-        if (quiz) { showLessonStep('quiz'); } else { scrollToSection(document.getElementById('lessonNext')); }
+        if (quiz) { showLessonStep('quiz'); } else { goAfterLesson(lesson.id); }
       });
     }
     return nav;
@@ -7102,7 +7108,7 @@
     if (res.optionalComplete) { notes.push('任意の発展課題です。章クリアの条件には入りません'); }
     else if (res.allPass && !res.next && !review) { notes.push('これで全問完了です。おつかれさまでした'); }
     var next = review || !lesson ? null : nextLessonStep(lesson, 'task-' + taskId);
-    var label = review ? '' : (next ? next.label + 'へ進む' : (lesson && nextLesson(lesson.id) ? '次のレッスンへ' : ''));
+    var label = review ? '' : (next ? next.label + 'へ進む' : (lesson && nextLesson(lesson.id) ? '次のレッスンへ' : 'カフェへ'));
     return '<div class="pass-panel' + (fresh ? ' is-fresh' : '') + '">' +
       '<span class="pass-ring">' + stampHtml(task ? taskIndexOf(lesson, task) : 0) + '</span>' +
       '<div class="pass-copy"><h3>' + esc(title) + '</h3>' +
@@ -7120,7 +7126,7 @@
     button.addEventListener('click', function () {
       if (taskFocus) { leaveTaskFocus(); }
       if (button.dataset.step) { showLessonStep(button.dataset.step); return; }
-      selectLesson(nextLesson(currentId).id);
+      goAfterLesson(currentId);
     });
   }
 

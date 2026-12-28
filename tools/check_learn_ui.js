@@ -2522,6 +2522,10 @@ const HELPERS = `window.__t = {
     await open('#' + lastLesson.id, CLEAR_PORT);
     const byTask = await ev(`(async () => {
       window.__t.step('task-${lastTask}');
+      // クイズの無いレッスンの最後の問題でも、ほかの問題と同じく1画面に収まる
+      const page = document.getElementById('content');
+      const extra = page.scrollHeight - page.clientHeight;
+      const card = document.getElementById('lessonNext').checkVisibility();
       const ta = document.querySelector('#task-${lastTask} .editor-input');
       ta.value = ${JSON.stringify(lastLesson.extraTasks[lastTask - 2].solution)};
       ta.dispatchEvent(new Event('input', { bubbles: true }));
@@ -2530,6 +2534,8 @@ const HELPERS = `window.__t = {
       await window.__t.sleep(500);
       const text = sel => ((document.querySelector(sel) || {}).textContent || '').replace(/\\s+/g, ' ').trim();
       return {
+        extra, card, after: page.scrollHeight - page.clientHeight,
+        nextLesson: text('#result-${lastTask} [data-role="pass-next"]'),
         reward: text('#result-${lastTask} .pass-reward'),
         notes: text('#result-${lastTask} .pass-reward-notes'),
         chapter: text('#toast.show .toast-chapter'),
@@ -2537,6 +2543,9 @@ const HELPERS = `window.__t = {
         money: !!document.querySelector('#toast .toast-earned, #toast .toast-balance, #toast .toast-stats')
       };
     })()`);
+    check(byTask.extra <= 0 && byTask.after <= 0 && !byTask.card,
+      'レッスンの最後の問題も1画面に収まり、下に「次のレッスン」の札を足さない', byTask);
+    check(byTask.nextLesson === '次のレッスンへ', '次のレッスンへは、合格の1枚から進める', byTask.nextLesson);
     check(byTask.reward.indexOf('コイン') >= 0 && byTask.notes.indexOf('章制覇ボーナス') >= 0,
       '問題で章が終わった回は、章制覇ボーナスまで採点結果の1枚に出る', byTask);
     check(/^第\d+章クリア/.test(byTask.chapter) && byTask.next && !byTask.money,
