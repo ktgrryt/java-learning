@@ -69,4 +69,4 @@ GitHubの **Code → Download ZIP** からダウンロードし、展開した�
 [詳細ガイド](docs/guide.md)にまとめています。
 
 
-version 2.0.8
+version 2.0.9
