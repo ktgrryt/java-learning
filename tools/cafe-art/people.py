@@ -387,14 +387,14 @@ def person(M, shirt='#d9694f', pants='#46506b', hair='#3a2720', skin='#eebc92', 
 
 # ---------------------------------------------------------------- 宇宙飛行士
 
-def astronaut(M, accent='#e8743b', phase=None, s=1.0):
+def astronaut(M, accent='#e8743b', phase=None, s=1.0, sit=False, cupheld=False):
     keep = random.getstate()
     N = M @ S(s)
     dz = 0 if phase is None else .012 - .018 * math.cos(4 * math.pi * (phase - .03))
     B = N if phase is None else N @ T((0, 0, dz)) @ R(3 * math.sin(2 * math.pi * phase))
     w, g, dk = mat('#efece4', .5, var=.03), mat('#a4adb8', .42, var=.03, coat=.2), mat('#4a5361', .5)
     a = mat(accent, .42, var=.03, coat=.3)
-    for h, k, f, tilt, side in _legs(N, phase, False, .098, .70 + dz, .32, .3):
+    for h, k, f, tilt, side in _legs(N, phase, sit, .098, .70 + dz, .32, .3):
         limb(N, [h + Vector((0, 0, .02)), h.lerp(k, .5), k, k.lerp(f, .55), f + Vector((0, 0, .03))], [.122, .118, .096, .1, .092], w, 18)
         d = (h - k).normalized()
         limb(N, [k - d * .012, k + d * .012], [.107, .107], g, 18, 2)               # ひざの蛇腹
@@ -419,11 +419,20 @@ def astronaut(M, accent='#e8743b', phase=None, s=1.0):
         r1, r2 = math.radians(26 * t), math.radians(26 * t + 20)
         E = A + Vector((q * .085, -math.sin(r1) * .225, -math.cos(r1) * .225))
         W = E + Vector((q * .01, -math.sin(r2) * .195, -math.cos(r2) * .195))
+        if cupheld and q > 0:       # カップを胸の前に
+            E, W = Vector((.29, -.05, .915)), Vector((.2, -.25, .985))
+        elif sit:                   # 手はひざの上へ
+            E, W = E.lerp(Vector((q * .285, -.06, .9)), sit), W.lerp(Vector((q * .17, -.26, .84)), sit)
         limb(B, [A, A.lerp(E, .5) + Vector((q * .01, 0, 0)), E, E.lerp(W, .5), W], [.092, .092, .074, .078, .068], w, 16)
         d = (W - E).normalized()
         limb(B, [E - d * .01, E + d * .01], [.084, .084], g, 16, 2)
         limb(B, [W - d * .01, W + d * .02], [.077, .077], a, 16, 2)
         ball(B @ T(W + d * .078), .068, dk, 3, (.88, 1, 1.08))
+        if cupheld and q > 0:
+            C = B @ T(W + d * .08 + Vector((-.02, -.06, -.05)))
+            cyl(C, .038, 0, .125, mat('#fbf4e6', .45), 20, .048)
+            cyl(C, .0445, .038, .087, mat('#b07a4c', .7), 20, .0465)
+            cyl(C, .051, .123, .139, mat('#5b3a28', .4), 20)
         u = (A - E).normalized()
         limb(B, [A - u * .085, A - u * .062], [.0965, .0965], a, 16, 2)
     ring(B @ T((0, 0, 1.222)), .148, .032, a, 40)

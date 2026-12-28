@@ -385,6 +385,7 @@ def room(n, g):
     import interiors
     from interiors import SHELL, group
     interiors.GROUPS.clear()
+    interiors.FREE.clear()
     t = THEMES[n]
     BACK, SIDE = shell(n, g, t)
     H = SHELL[n][0]

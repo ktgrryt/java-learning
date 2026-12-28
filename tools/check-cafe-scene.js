@@ -91,7 +91,7 @@ ok('コインが8コマ', is('coin', 768, 96));
 LIGHTS.forEach(function (light) {
   var space = light === 'space';
   ok(light + 'の人・影・車のシートの大きさが切り出し方と合う',
-    is('people-' + light, 126 * 26, 204 * (space ? 12 : 24)) && is('shades-' + light, 150 * 26, 54 * (space ? 12 : 24))
+    is('people-' + light, 126 * 26, 204 * (space ? 12 : 24)) && is('carry-' + light, 126 * 26, 204 * (space ? 12 : 24)) && is('sitters-' + light, 126 * 28, 204 * (space ? 8 : 16)) && is('shades-' + light, 150 * 26, 54 * (space ? 12 : 24))
       && is('cars-' + light, 320 * 4, 250 * (space ? 3 : 5)) && (space || is('carshades-' + light, 240 * 4, 130 * 5)));
 });
 
@@ -324,18 +324,22 @@ for (var store = 1; store <= scene.maxLevel; store++) {
     ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'で、人が待ち合ったまま動けなくならない', longest < 20);
   });
 }
-// ---- 席の客: 店に来た人が空いた席に座り、しばらくして帰ること（利用者の要望）
+// ---- 席の客: 店に来た人がコーヒーを買ってから空いた席に座り、しばらくして帰ること（利用者の要望）
+ok('どの店にも、客の入れ替わる席がある', Object.keys(index.seats).length === scene.maxLevel);
 Object.keys(index.seats).forEach(function (n) {
   var list = index.seats[n];
   var sheet = size('seats-' + two(n));
   ok('ランク' + n + 'の入れ替わる席' + list.length + 'つの絵があり、席は店の中にあって、椅子の横からすぐ座れる',
-    is('2x/seats-' + two(n), sheet[0] * 2, sheet[1] * 2) && is('sitters-' + scene.lightOf(Number(n)), 126 * 32, 204 * 8) && list.every(function (q) {
+    is('2x/seats-' + two(n), sheet[0] * 2, sheet[1] * 2) && list.every(function (q) {
       var spot = q[10][q[10].length - 1];
       return q[0] >= 0 && q[1] >= 0 && q[0] + q[4] <= sheet[0] && q[1] + q[5] <= sheet[1] && q[6] < index.fronts[n].length
         && Math.abs(q[7]) < 5.6 && Math.abs(q[8]) < 5.6 && q[9] >= 0 && q[9] < 8
         && Math.sqrt(Math.pow(spot[0] - q[7], 2) + Math.pow(spot[1] - q[8], 2)) < 0.85;
     }));
-  var room = scene.crowd(Number(n), true, 5);
+  var room = scene.crowd(Number(n), Number(n) > 1, 5);
+  var bought = {};
+  var dry = 0;
+  room.people.forEach(function (m) { bought[m.id] = m.cup; });      // 見始める前に注文を済ませた人
   var sat = 0;
   var left = 0;
   var full = 0;
@@ -345,6 +349,9 @@ Object.keys(index.seats).forEach(function (n) {
     scene.stepCrowd(room, 0.1);
     room.people.forEach(function (m) {
       var now = m.sit ? m.sit.phase : '';
+      if (m.ordering) { bought[m.id] = true; }
+      if (now === 'down' && !phase[m.id] && !(bought[m.id] && m.cup)) { dry++; }
+      if (now === 'up' && m.cup) { dry++; }
       if (phase[m.id] === 'down' && now === 'on') { sat++; }
       if (phase[m.id] === 'on' && now === 'up') { left++; }
       phase[m.id] = now;
@@ -355,7 +362,8 @@ Object.keys(index.seats).forEach(function (n) {
     busy += taken.length * 0.1;
   }
   ok('ランク' + n + 'の席の客が入れ替わる（20分で' + sat + '人が座り、' + left + '人が帰る。平均' + (busy / 1200).toFixed(1) + '席が埋まり、満席にはならない）',
-    sat >= 10 && left >= 10 && full === 0 && busy / 1200 > list.length * 0.35);
+    sat >= Math.min(10, list.length) && left >= Math.min(10, list.length) && full === 0 && busy / 1200 > list.length * 0.35);
+  ok('ランク' + n + 'で席に着く人は、必ず先に注文し、カップを持って座り、手ぶらで立つ', dry === 0);
 });
 ok('扉のある店の扉の位置が、入口の上にある', (function () {
   for (var n = 2; n <= scene.maxLevel; n++) {

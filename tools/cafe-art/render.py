@@ -118,6 +118,7 @@ def one_shop(n, a):
     stage.finish(p, dst, back, tilt=n <= 11, light=lt)
     if n == 1 and not a.put:        # 屋台は外から見た絵に設備も並ぶので、ここで荷車と席を切り出す
         fronts(n, a, dst)
+        covers(n, a, dst)
 
 
 RISE = 70      # relief の赤の1目盛りは 1/70。車道は敷地より低いので 0.2 足してあり、3.4 の高さまで入る。画面側の LEVEL と同じ値
@@ -407,30 +408,110 @@ def fronts(n, a, src):
     json.dump([[*pos[k], *v] for k, v in at.items()], open(os.path.join(a.work, 'front-%02d.json' % n), 'w'))
 
 
-def seated(M, kind, k=1.0):
-    """席の客。M は椅子の原点、k は腰の下ろし具合。荷物は足元へ下ろし、受け取ったカップを持つ。"""
-    d = dict(PEOPLE[kind])
+def seated(M, kind, k=1.0, cup=True, sp=False):
+    """席の客。M は椅子の原点、k は腰の下ろし具合（0 なら立ち姿）。荷物は足元へ下ろし、買ったカップ（cup）を持つ。"""
+    if sp:
+        return people.astronaut(M @ T((0, -.1 * k, -.22 * k)), SUITS[kind], sit=k, cupheld=cup)
+    d = dict(PEOPLE[kind], cupheld=cup)
     if k > .3:
         d['bag'] = None
-    if k > .6:
-        d['cupheld'] = True
     people.person(M @ T((0, 0, -.22 * k)), sit=k, **d)
 
 
+SEATS = os.path.join(HERE, 'seats.json')        # paths が書き出す、客が入れ替わる席と道。ランク → [interiors.FREE の項, …, 行きの道, 帰りの道]
+
+
+def table_of(n):
+    """その店の、道が引けた席。間取りを変えたのに paths をやり直していなければ止める。"""
+    rows = json.load(open(SEATS))[str(n)]
+    now = [json.loads(json.dumps(q)) for q in interiors.FREE]
+    for q in rows:
+        assert not now or q[:5] in now, 'ランク%d の席が seats.json と違います。先に render.py paths %d を実行してください' % (n, n)
+    return rows
+
+
+def paths(ns, a):
+    """客が入れ替わる席への道を引き直し、seats.json に書く。置かれうる設備と飾りは、全部あるものとしてよける。"""
+    import numpy as np
+    import walkways
+    keep = os.path.join(a.work, 'gear.npz')       # 設備の分は、--keep なら前の回のものを使う
+    masks = dict(np.load(keep)) if a.keep and os.path.exists(keep) else {}
+    fresh = not masks
+
+    def look(key, build, z):
+        if not fresh:
+            return
+        kit.reset(7)
+        build()
+        kit.bpy.context.view_layer.update()
+        masks[key] = masks.get(key, False) | walkways.shadow(kit.bpy.context.scene.objects, z + .12, z + 1.7)
+    for t, ks in GEAR.items():
+        for k in ks:
+            if k not in AWAY:
+                look(t, lambda: (props.SETS[k][0](1), kit.bpy.context.view_layer.update(), stand(k)), rooms.Z)
+    for k, v in decor.ITEMS.items():
+        if v[1] is decor.FLOOR:
+            look('floor', lambda: v[0](1), rooms.Z)
+        elif v[1] in (decor.SIGN, decor.SEAT, decor.YARD):
+            look('yard', lambda: v[0](1), .06)
+    for k in INTERIOR:
+        if k != 'hedge':
+            look('yard', lambda: props.SETS[k][0](1), .06)
+    np.savez_compressed(keep, **masks)
+    out = json.load(open(SEATS)) if os.path.exists(SEATS) else {}
+    for n in ns:
+        kit.reset(n * 11)
+        g = stage.lights(LIGHT[n])['glow']
+        if n == 1:
+            shops.shop1(g)
+        else:
+            rooms.room(n, g)
+        kit.bpy.context.view_layer.update()
+        z = .06 if n == 1 else rooms.Z
+        full = walkways.shadow(kit.bpy.context.scene.objects, z + .12, z + 1.7)
+        for t, m in masks.items():
+            if t == 'yard':
+                full |= m if n == 1 else False
+                continue
+            was = decor.FLOOR if t == 'floor' else SPOTS[t]
+            now = interiors.SPOTS.get(n, {}).get(t, was)
+            full |= walkways.moved(m, now[0] - was[0], now[1] - was[1])
+        floor = walkways.Floor(full, (-.35, 1.45) if n == 1 else (1.3, 1.95), .45 if n == 1 else 2.15)
+        rows = []
+        for (x, y), turn, far, up, stand_ in interiors.FREE:
+            q = math.radians(turn)
+            way = floor.seat(x - far * math.sin(q), y + far * math.cos(q), turn, stand_)
+            print('席', n, (x, y), turn, way or '道が無い', flush=True)
+            if way:
+                rows.append([[x, y], turn, far, up, stand_, *way])
+        out[str(n)] = rows
+        if a.put:       # 確認用: ふさがった升目と道
+            from PIL import Image
+            im = np.full((*full.shape, 3), 255, np.uint8)
+            im[full] = 90, 90, 90
+            for i, w in enumerate(rows):
+                for c, way in ((0, [floor.counter] + w[5]), (2, [w[5][-1]] + w[6])):
+                    for p, r_ in zip(way, way[1:]):
+                        for f in np.linspace(0, 1, 60):
+                            u, v = (walkways.cell(p[j] + (r_[j] - p[j]) * f) for j in (0, 1))
+                            im[u, v] = (220, 60, 60) if c == 0 else (60, 60, 220)
+            Image.fromarray(im.transpose(1, 0, 2)[::-1]).resize((484, 484), 0).save(os.path.join(a.work, 'paths-%02d.png' % n))
+    with open(SEATS, 'w') as f:
+        f.write('{\n%s\n}\n' % ',\n'.join('  "%s": [\n%s\n  ]' % (n, ',\n'.join('    ' + json.dumps(q) for q in out[n])) for n in sorted(out, key=int)))
+
+
 def covers(n, a, src):
-    """客が入れ替わる席（interiors.SEATS）ごとに、座った人より手前に来る家具（机のふち・椅子の背など）を切り出す。
+    """客が入れ替わる席（interiors.FREE）ごとに、座った人より手前に来る家具（机のふち・椅子の背など）を切り出す。
     画面は 家具 → 座った人 → これ の順に重ねる。色の取り方と --fine の扱いは fronts() と同じ。"""
     from PIL import Image, ImageChops, ImageFilter
-    seats = interiors.SEATS.get(n)
-    if not seats:
-        return
+    seats, sp = table_of(n), LIGHT[n] == 'space'
     sc = kit.bpy.context.scene
     room = Image.open(src).convert('RGBA')
     bodies = []
-    for (x, y), turn, far, *_ in seats:
+    for (x, y), turn, far, up, stand, *_ in seats:
         old = set(sc.objects)
-        for kind in range(len(PEOPLE)):
-            seated(T((x, y, interiors.Z)) @ R(turn) @ T((0, far - .04, 0)), kind)
+        for kind in range(len(SUITS if sp else PEOPLE)):
+            seated(T((x, y, interiors.Z + up)) @ R(turn) @ T((0, far, 0)), kind, 0 if stand else 1, sp=sp)
         bodies.append([o for o in sc.objects if o not in old])
     kit.bpy.context.view_layer.update()
     sc.render.use_border = sc.render.use_crop_to_border = True
@@ -775,8 +856,8 @@ def icon_sheet(a, names, sets, name):
 PEOPLE = [
     dict(shirt='#d9694f', pants='#46506b', hair='#3a2720', style='short', bag='pack', top='hoodie'),
     dict(shirt='#f0b94a', pants='#5b6f8f', hair='#6b3f22', style='long', skirt='#3f7f86', bag='#a3522f'),
-    dict(shirt='#4f86a8', pants='#c4a878', hair='#20191a', style='short', skin='#c98d62', cupheld=True, top='stripe'),
-    dict(shirt='#7f8c5a', pants='#5a4038', hair='#b06a34', style='pony', scarf='#c9543c', cupheld=True, top='jacket'),
+    dict(shirt='#4f86a8', pants='#c4a878', hair='#20191a', style='short', skin='#c98d62', top='stripe'),
+    dict(shirt='#7f8c5a', pants='#5a4038', hair='#b06a34', style='pony', scarf='#c9543c', top='jacket'),
     dict(shirt='#5f9a6a', pants='#3a3f4c', hair='#c99a50', style='bob', bag='pack', skin='#f3c9a4', top='jacket'),
     dict(shirt='#7a6ab0', pants='#2f3442', hair='#1f1a1c', style='bun', skirt='#d98aa0', skin='#a86f48'),
     dict(shirt='#39455f', pants='#6b5a4c', hair='#8d8a88', style='short', hat='#c98a3c', bag='#5a3420', top='jacket'),
@@ -833,11 +914,11 @@ def fade(im):
 
 
 def walkers(lt, a, only):
-    """歩く人のシート。1行に2人ぶん（それぞれ POSES コマ）、1人につき向きの数だけ行がある。"""
+    """歩く人のシート（body は手ぶら、carry は買ったカップを持つ姿、shadow は影）。1行に2人ぶん（それぞれ POSES コマ）、1人につき向きの数だけ行がある。"""
     from PIL import Image
     sp = lt == 'space'
     kinds = SUITS if sp else PEOPLE
-    body = only == 'body'
+    cup, body = only == 'carry', only != 'shadow'
     cell, foot, z = (CELL, FOOT, CK) if body else (SCELL, SFOOT, SK)
     gw = cell[0] + 6 if body else {'dusk': 330, 'space': 235}.get(lt, 206)      # 影が長い時間帯は、隣の枠へ入らないよう間を空ける
     gh = cell[1] + (6 if body else 40)
@@ -852,36 +933,39 @@ def walkers(lt, a, only):
             kd, ph = kinds[k0 + i // POSES], i % POSES
             ph = None if ph == people.FRAMES else ph / people.FRAMES
             if sp:
-                people.astronaut(M @ R(DIRS[j]), kd, ph)
+                people.astronaut(M @ R(DIRS[j]), kd, ph, cupheld=cup)
             else:
-                people.person(M @ R(DIRS[j]), phase=ph, **kd)
-        im = grid(cols, dirs, gw, gh, b, lt, put, only=only)
+                people.person(M @ R(DIRS[j]), phase=ph, cupheld=cup, **kd)
+        im = grid(cols, dirs, gw, gh, b, lt, put, only='body' if body else 'shadow')
         for j in range(dirs):
             for i in range(cols):
                 x, y = round(((i + .5) * gw - foot[0]) * z), round(((j + .78) * gh - foot[1]) * z)
                 c = im.crop((x, y, x + cw, y + ch))
                 out.paste(c if body else fade_right(c, cw, cw * .5), (i * cw, (k0 // 2 * dirs + j) * ch))
-    save_layer(out, os.path.join(a.out, '%s-%s.webp' % ('people' if body else 'shades', lt)))
+    save_layer(out, os.path.join(a.out, '%s-%s.webp' % ('carry' if cup else 'people' if body else 'shades', lt)))
 
 
-SITS = (0, .35, .7, 1)      # 椅子の前に立つ → 腰を下ろす途中 → 座った姿
+# (腰の下ろし具合, カップ)。買って来て立つ → 腰を下ろす途中 → 座る → 飲み終えて立つ途中 → 立つ
+SITS = ((0, 1), (.35, 1), (.7, 1), (1, 1), (.7, 0), (.35, 0), (0, 0))
 
 
 def sitters(lt, a):
-    """席の客のシート。1行に1人ぶん、椅子の向き（45度ずつ8つ）ごとに SITS のコマが並ぶ。枠は歩く人の体と同じ。"""
+    """席の客のシート。1人につき2行、椅子の向き（45度ずつ、1行に4つ）ごとに SITS のコマが並ぶ。枠は歩く人の体と同じ。"""
     from PIL import Image
     z = CK * a.scale
+    sp = lt == 'space'
+    kinds = len(SUITS if sp else PEOPLE)
     gw, gh = CELL[0] + 6, CELL[1] + 6
-    cw, ch, cols = round(CELL[0] * z), round(CELL[1] * z), 8 * len(SITS)
-    out = Image.new('RGBA', (cols * cw, len(PEOPLE) * ch))
-    for k0 in range(0, len(PEOPLE), 2):
-        kit.reset(k0)
+    cw, ch, cols = round(CELL[0] * z), round(CELL[1] * z), 4 * len(SITS)
+    out = Image.new('RGBA', (cols * cw, kinds * 2 * ch))
+    for kd in range(kinds):
+        kit.reset(kd)
         im = grid(cols, 2, gw, gh, argparse.Namespace(**{**vars(a), 'scale': z}), lt,
-                  lambda M, i, j, g: seated(M @ R(i // len(SITS) * 45), k0 + j, SITS[i % len(SITS)]), only='body')
+                  lambda M, i, j, g: seated(M @ R((i // len(SITS) + 4 * j) * 45), kd, *SITS[i % len(SITS)], sp), only='body')
         for j in range(2):
             for i in range(cols):
                 x, y = round(((i + .5) * gw - FOOT[0]) * z), round(((j + .78) * gh - FOOT[1]) * z)
-                out.paste(im.crop((x, y, x + cw, y + ch)), (i * cw, (k0 + j) * ch))
+                out.paste(im.crop((x, y, x + cw, y + ch)), (i * cw, (kd * 2 + j) * ch))
     save_layer(out, os.path.join(a.out, 'sitters-%s.webp' % lt))
 
 
@@ -924,14 +1008,14 @@ def gates(lt, a):
 
 
 def actors(lt, a):
-    """人と車。宇宙では転送ゲートも。人だけ・影だけなどを描き直すときは --only body / shadow / sit / gate / cars。"""
+    """人と車。宇宙では転送ゲートも。人だけ・影だけなどを描き直すときは --only body / carry / shadow / sit / gate / cars。"""
     from PIL import Image
     sp = lt == 'space'
-    only = a.only.split(',') if a.only else ('body', 'shadow', 'sit', 'gate', 'cars')
-    for k in ('body', 'shadow'):
+    only = a.only.split(',') if a.only else ('body', 'carry', 'shadow', 'sit', 'gate', 'cars')
+    for k in ('body', 'carry', 'shadow'):
         if k in only:
             walkers(lt, a, k)
-    if 'sit' in only and any(LIGHT[n] == lt for n in interiors.SEATS):
+    if 'sit' in only:
         sitters(lt, a)
     if sp and 'gate' in only:
         gates(lt, a)
@@ -1012,11 +1096,13 @@ def index(a):
         p = os.path.join(a.work, 'front-%02d.json' % n)
         fronts_[n] = json.load(open(p)) if os.path.exists(p) else old.get('fronts', {}).get(str(n), [])
     seats_ = {}
-    for n, rows_ in interiors.SEATS.items():
+    for n in range(1, 17):
         p = os.path.join(a.work, 'seats-%02d.json' % n)
         at = json.load(open(p)) if os.path.exists(p) else [q[:7] for q in old.get('seats', {}).get(str(n), [])]
-        seats_[n] = [q + [round(x - (far - .04) * math.sin(math.radians(turn)), 3), round(y + (far - .04) * math.cos(math.radians(turn)), 3), round(turn / 45) % 8, come, leave]
-                     for q, ((x, y), turn, far, come, leave) in zip(at, rows_)]
+        rows_ = json.load(open(SEATS)).get(str(n), [])
+        assert len(at) == len(rows_), 'ランク%d の seats-%02d.webp が seats.json と合いません。描き直してください' % (n, n)
+        seats_[n] = [q + [round(x - far * math.sin(math.radians(turn)), 3), round(y + far * math.cos(math.radians(turn)), 3), round(turn / 45) % 8, come, leave, round(up, 3), int(stand_)]
+                     for q, ((x, y), turn, far, up, stand_, come, leave) in zip(at, rows_)]
     lines = lambda d: ',\n'.join('    %d: %s' % (k, json.dumps(v)) for k, v in d.items())
     enter = ',\n'.join('    %d: %s' % (n, json.dumps(nearer(n))) for n in range(1, 17))
     doors = {}
@@ -1035,7 +1121,7 @@ def index(a):
                 ' * spots: ランク → 系統（か品の名前） → 絵を props・decor の位置から動かす量 [x, y]（間取りごとに置き場所が違う）\n'
                 ' * fronts: ランク → 店内の家具 [front-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]。設備・人と奥行き順に重ねる\n'
                 ' * seats: ランク → 客が入れ替わる席 [seats-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 家具の番号（fronts の何番目か）,\n'
-                ' *        座る場所の x, y（ここからは地面の座標）, 椅子の向き（45度単位）, 注文した所から椅子の横までの道, 椅子の横から帰りの列までの道]\n'
+                ' *        座る場所の x, y（ここからは地面の座標）, 椅子の向き（45度単位）, 注文した所から椅子の横までの道, 椅子の横から帰りの列までの道, 席の高さの差, 立ち席なら 1]\n'
                 ' * reliefs: 画素ごとの高さと日の当たり方の絵（relief-….webp）がある背景。人の影を物の形に沿って曲げるのに使う\n'
                 ' * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */\n'
                 "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  doors: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  seats: {\n%s\n  },\n  reliefs: %s,\n  icons: %s,\n  decorIcons: %s\n};\n"
@@ -1044,7 +1130,7 @@ def index(a):
 
 if __name__ == '__main__':
     q = argparse.ArgumentParser()
-    q.add_argument('what', choices=['shop', 'room', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index'])
+    q.add_argument('what', choices=['shop', 'room', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index', 'paths'])
     q.add_argument('ids', nargs='*', help='shop/room/thumb はランク、props/decor/casts/actors は day dusk night space、icons は空か decor')
     q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
     q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
@@ -1067,5 +1153,7 @@ if __name__ == '__main__':
         icons(a)
     if a.what == 'index':
         index(a)
-    for i in a.ids if a.what != 'icons' else ():
+    if a.what == 'paths':
+        paths([int(i) for i in a.ids] or range(1, 17), a)
+    for i in a.ids if a.what not in ('icons', 'paths') else ():
         dict(shop=one_shop, room=one_room, relief=reliefs, thumb=thumb, network=net, props=one_prop, decor=one_decor, casts=casts, actors=actors)[a.what](int(i) if i.isdigit() else i, a)

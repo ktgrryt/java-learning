@@ -15,7 +15,7 @@ import kit
 import rooms
 from building import sign
 from furniture import chair_, table_
-from interiors import group
+from interiors import free, group
 from kit import *  # noqa: F401,F403
 from people import person
 
@@ -58,14 +58,17 @@ def cart(M, g):
         lantern(M @ T((x, -d / 2 - .3, 2.42)), .55, '#ffb765', 1.6 * g)
 
 
-def guests(P, looks, angle):
-    """木箱のテーブルと丸いす、座っているお客さん。"""
+def guests(x, y, P, angle, looks=()):
+    """木箱のテーブルと丸いす。looks は動かない客で、いなければ客が入れ替わる。"""
     t = rooms.THEMES[1]
     table_(P @ R(angle - 60), 1, t)
     for i in range(2):
         chair_(P @ R(angle + i * 180) @ T((0, .74, 0)), 1, t)
-    for i, (c, hr, st) in enumerate(looks):
-        person(P @ R(angle + i * 180) @ T((0, .72, -.22)), c, hair=hr, style=st, sit=True)
+        if i < len(looks):
+            c, hr, st = looks[i]
+            person(P @ R(angle + i * 180) @ T((0, .72, -.22)), c, hair=hr, style=st, sit=True)
+        elif not looks:
+            free(x, y, angle + i * 180, .72, GROUND.translation.z)
 
 
 def screen(F):
@@ -85,6 +88,7 @@ def screen(F):
 
 def stall(g):
     interiors.GROUPS.clear()
+    interiors.FREE.clear()
     fence((-6, 6), (5.9, 6), .05, '#c7a47c', .6)
     fence((-6, -2.6), (-6, 6), .05, '#c7a47c', .6)
     P = [(-5.8, -2.5), (-5.8, 1.7), (-5.8, 5.8), (-.4, 5.8), (5.6, 5.8)]
@@ -106,9 +110,9 @@ def stall(g):
             ball(N @ T((0, 0, s * .8)), s, mat('#c7ab7f', .95, var=.12, scale=14, bump=.5), 3, (1, .8, 1.05))
             ball(N @ T((0, 0, s * 1.75)), s * .3, mat('#c7ab7f', .95), 2)
     with group(-1.95, .15) as M:
-        guests(M @ GROUND, (('#e4b04c', '#3a2720', 'short'), ('#8a6db0', '#a5672f', 'bob')), 60)
+        guests(-1.95, .15, M @ GROUND, 45)
     with group(3.4, 5.0) as M:
-        guests(M @ GROUND, (('#d9694f', '#5a3a28', 'bun'),), 60)
+        guests(3.4, 5.0, M @ GROUND, 60, (('#d9694f', '#5a3a28', 'bun'),))
         parasol(M @ GROUND @ T((-.55, .6, 0)), '#d2583f', '#fdf1da', 1.25, 2.5)
     with group(-5.25, -3.4) as M:
         bicycle(M @ GROUND @ R(90), '#c9543c')

@@ -31,13 +31,14 @@ $P render.py thumb 4 --samples 64         # 「お店の成長記録」用の小
 $P render.py network 0 11 --samples 48    # 店舗網（0〜11 = 1, 2, 4, … 2048店）
 $P render.py props day --samples 40       # 小物（day / dusk / night / space）
 $P render.py decor day --samples 64       # コインで買う飾り。店内と店の外（同上）
-$P render.py actors day --samples 20      # 人・影・車と、宇宙の転送ゲート（同上）。--only body,shadow,sit で人だけ
+$P render.py actors day --samples 20      # 人・影・車と、宇宙の転送ゲート（同上）。--only body,carry,shadow,sit で人だけ
 $P render.py coin --samples 48
 $P render.py icons --samples 64           # 買い物の画面に出す品の絵（props と同じ形を1つずつ）
 $P render.py icons decor --samples 64     # 飾りの、買い物の画面に出す絵
 $P render.py room 4 --fine --samples 8    # 寄ったときに使う2倍の絵（web/cafe/2x）。shop・room・props・decor にある
 $P render.py relief 2                     # 店の絵の、画素ごとの高さと日の当たり方（1〜16。外観と店内の2枚で2分ほど）。影を柵や街灯に沿って曲げる
 $P render.py casts day                    # 設備と飾りの、画素ごとの高さ・日の当たり方・床に落ちる影（同上。1つの光で10分ほど。--only で一部だけ）
+$P render.py paths 4                      # 席への道を引き直し、seats.json に書く（1〜16、省くと全部。1分ほど）
 $P render.py index                        # 最後に必ず。小物の位置と絵の版を web/cafe/art.js へ書く
 ```
 
@@ -45,10 +46,13 @@ $P render.py index                        # 最後に必ず。小物の位置と
 ランク1の屋台には店内の絵が無く、`shop 1` が `front-01.webp` まで書き出します。
 画面はこれを設備・人と奥行き順に重ねます。`--put` を付けた下描きでは作りません。
 
-**客が入れ替わる席**は `interiors.py` の `SEATS` に書きます（いまはランク4だけ。ほかの店の席の客は、店の絵に描き込んであります）。
-`SEATS` に載せた椅子には、間取りの側で人を座らせません。`room` は、座った人より手前に来る家具だけを切り出した
-`seats-NN.webp` も書き出し、画面は 家具 → 座った人（`actors` の `sitters-<光>.webp`）→ それ の順に重ねます。
-道の点は家具や設備をよけて引き、`check-cafe-scene.js` で人どうしが重ならないことを確かめます。
+**客が入れ替わる席**は、`interiors.py` の `tableset()` などで `people` に載せなかった椅子です（ランク1は `stall.py` の `guests()`）。
+載せた椅子の客は店の絵に描き込まれ、動きません。注文台から椅子までの道と帰り道は `render.py paths` が、家具と、置かれうる設備・飾りの
+全部をよけて引き（`walkways.py`）、`seats.json` に書きます。「道が無い」と出た椅子は使われないので、動かない客を座らせておきます。
+**間取りや設備の場所を変えたら、`paths` → `room`（ランク1は `shop`）→ `index` の順に実行してください。**
+`room` は、座った人より手前に来る家具だけを切り出した `seats-NN.webp` も書き出し、画面は 家具 → 座った人（`sitters-<光>.webp`）→ それ
+の順に重ねます。人は注文するとカップを受け取り、`carry-<光>.webp` の姿で歩きます。
+人どうしが重ならないこと・詰まらないことは `check-cafe-scene.js` で確かめます。
 
 `props`・`decor`・`room` の `front` と `seats` は切り出し位置を `--work`（既定 `/tmp/cafe-art`）に置き、`index` がそれを読みます。
 今回描いていない光やランクの位置は、いまの `art.js` から引き継ぎます。
@@ -77,7 +81,8 @@ $P render.py index                        # 最後に必ず。小物の位置と
 | `stage.py` | カメラ・光・道路・まわりの街・宇宙の足場と背景・仕上げ（にじみ・ぼけ・色） |
 | `building.py` | 角を落とした建物の壁と階、看板、屋上の部品 |
 | `shops.py` | ランク1〜16の店 |
-| `interiors.py` | 間取り。壁と窓の仕立て（`SHELL`）、席と家具（`ROOMS`）、客が入れ替わる席（`SEATS`）、設備の置き場所のずらし（`SPOTS`） |
+| `interiors.py` | 間取り。壁と窓の仕立て（`SHELL`）、席と家具（`ROOMS`）、設備の置き場所のずらし（`SPOTS`） |
+| `walkways.py` | 入れ替わる席への道を、家具と設備をよけて引く。結果は `seats.json` |
 | `rooms.py` | 店内の壁・床・窓・カウンターを建て、`interiors.py` の間取りを並べる。ランク1の部屋は無い |
 | `stall.py` | ランク1の屋台。荷車・席・飾りの板塀を並べた1枚で、画面はこれに近づくだけにする（外観と中を別の絵にすると、切り替えた途端に配置が変わって見える） |
 | `furniture.py` | 店内のいす・テーブル・長いす・照明・敷物。ランク1の木箱からランク16の金の席まで、16段階 |
