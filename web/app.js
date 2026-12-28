@@ -164,6 +164,8 @@
   var cafePassiveBusy = false;
   var cafeItemsSeenBusy = false;
   var CAFE_PASSIVE_INTERVAL_MS = 2500;
+  var cafeLastGuestAt = 0;
+  var CAFE_STILL_GUEST_MS = 45000;   // 絵が動かない設定のとき、お客さんが1人来たことにする間隔
 
   // 店舗シーンの絵を載せる要素。カフェ画面を描き直すたびに作り直すのではなく、
   // 一度作ったものを使い回して新しい置き場所へ移し替える。
@@ -537,7 +539,7 @@
 
   function cafeState() {
     return state.progress.cafe || {
-      cash: 0, cups: 0, cupPrice: 500, bonusPercent: 0, salesBonusPercent: 0, comfortPercent: 0, comfortPercentPerDecor: 0,
+      cash: 0, cups: 0, cupPrice: 1, bonusPercent: 0, salesBonusPercent: 0, comfortPercent: 0, comfortPercentPerDecor: 0,
       reviewBonusPercent: 0, reviewRewardPercent: 50,
       reviewEarlyRewardPercent: 12, reviewEarlyRewardPerDay: 6, reviewEarlyRewardLeft: 6,
       extraCups: 0, chapterBonusPercent: 0,
@@ -643,7 +645,7 @@
       title: cafe.levelTitle || '屋台カフェ',
       threshold: cafe.levelThreshold || 0,
       next: cafe.nextLevelStars == null ? null : cafe.nextLevelStars,
-      cupsPerOrder: cafe.cupsPerOrder || 1
+      cupsPerOrder: cafe.cupsPerOrder || 500
     };
   }
 
@@ -3898,6 +3900,7 @@
     cafeTrying = !!cafeState().shopLookAsk && (entering || cafeTrying);
     paintCafe();
     paintCafeScene(entering);
+    if (entering) { reportAwaySales(); }
   }
 
   function onCafeClick(event) {
@@ -4094,6 +4097,7 @@
       paintCafe();
       if (turned) { paintCafeScene(false); }     // スクロールで外と店内の境目を越えた
     };
+    view.onSale = serveCafeGuest;
     placeCafeScene(slot, view);
     // 縦長の画面で絵の上下に空く所へ、同じ絵をぼかして敷く
     slot.style.setProperty('--cafe-around', 'url("' + CafeScene.picture(view.level, cafeInside) + '")');
@@ -4685,7 +4689,7 @@
     automation: {
       name: '自動売上',
       body: 'アプリを表示している間だけ、ゆっくり売上を作ります。'
-        + '次の★を取るまでの自動売上は最大5問分です。'
+        + '次の★を取るまでの自動売上は、来店したお客さんの会計と合わせて最大5問分です。'
     }
   };
 
@@ -5017,9 +5021,12 @@
     return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
   }
 
-  /** アプリが見えている間だけサーバへ定期連絡し、オフライン収益を作らない。 */
+  /**
+   * アプリが見えている間だけサーバへ定期連絡し、オフライン収益を作らない。
+   * 自動営業の設備が無くても、お客さんの会計があるので連絡は続ける。
+   */
   function syncCafePassiveMode() {
-    if (!state || document.hidden || !(cafeState().passiveCashPerMinute > 0)) {
+    if (!state || document.hidden || state.progress.onboardingRequired) {
       closeCafePassiveMode(true);
       return;
     }
@@ -5043,7 +5050,11 @@
     var sessionId = cafePassiveSessionId;
     if (!sessionId || cafePassiveBusy || document.hidden) { return; }
     cafePassiveBusy = true;
-    api('cafe/passive/collect', { sessionId: sessionId })
+    // 絵が動かない設定では会計の場面が無いので、時間で数えて同じように払う
+    if (currentView === 'cafe' && CafeScene.still() && Date.now() - cafeLastGuestAt > CAFE_STILL_GUEST_MS) {
+      serveCafeGuest();
+    }
+    api('cafe/passive/collect', cafePassiveBody(sessionId))
       .then(function (res) {
         if (cafePassiveSessionId !== sessionId) { return; }
         if (!res.passive.active) {
@@ -5073,6 +5084,54 @@
       });
   }
 
+  /** away: カフェ以外の画面にいる。その間の売上はサーバが数えておき、カフェへ入ったときに知らせる。 */
+  function cafePassiveBody(sessionId) {
+    return { sessionId: sessionId, away: currentView !== 'cafe' };
+  }
+
+  /** 店の絵の中でお客さんが1人コーヒーを買った。額と上限はサーバが決める。 */
+  function serveCafeGuest(spot) {
+    var sessionId = cafePassiveSessionId;
+    if (!sessionId || currentView !== 'cafe') { return; }
+    cafeLastGuestAt = Date.now();
+    api('cafe/passive/guest', { sessionId: sessionId })
+      .then(function (res) {
+        if (!(res.passive.cash > 0)) { return; }     // 次の★までの枠を使い切っている
+        applyDelta(res.delta);
+        renderHeader();
+        if (currentView !== 'cafe') { return; }
+        renderCafe();
+        CafeScene.earn('+' + cafeNumberText(res.passive.cash), spot);
+      })
+      .catch(function () { /* 1人ぶんの会計なので、取りこぼしても追いかけない */ });
+  }
+
+  /** カフェへ入ったときに、問題を解いている間の売上を知らせる。残高にはもう入っている。 */
+  function reportAwaySales() {
+    // 初めての案内と重ねない。数えたぶんはサーバに残るので、次に入ったときに出る
+    if (state.progress.cafeGuideRequired) { return; }
+    api('cafe/passive/away', { sessionId: cafePassiveSessionId || newCafePassiveSessionId() })
+      .then(function (res) {
+        applyDelta(res.delta);
+        renderHeader();
+        var away = res.away;
+        if (!(away.guests > 0) || !rewardToastOn || currentView !== 'cafe') { return; }
+        enqueueNotification({
+          type: 'reward',
+          kicker: '問題を解いている間の売上',
+          title: 'これだけ売り上げました！',
+          label: 'お客さんが' + cafeNumberText(away.guests) + '人来てくれました。'
+            + (away.autoCash > 0 ? 'うち自動売上は' + cafeNumberText(away.autoCash) + 'コインです。' : ''),
+          cash: away.guestCash + away.autoCash,
+          cups: away.guests,
+          balance: cafeState().cash,
+          events: [],
+          duration: 7000
+        });
+      })
+      .catch(function () { /* 数えたぶんはサーバに残っているので、次に入ったときに出る */ });
+  }
+
   function closeCafePassiveMode(sendStop) {
     var sessionId = cafePassiveSessionId;
     cafePassiveSessionId = null;
@@ -5082,7 +5141,7 @@
       cafePassiveTimer = null;
     }
     if (!sessionId || !sendStop) { return; }
-    api('cafe/passive/stop', { sessionId: sessionId })
+    api('cafe/passive/stop', cafePassiveBody(sessionId))
       .then(function (res) {
         applyDelta(res.delta);
         renderHeader();
@@ -9277,7 +9336,7 @@
       cafePassiveTimer = null;
     }
     if (!sessionId || !navigator.sendBeacon) { return; }
-    var payload = new Blob([JSON.stringify({ sessionId: sessionId })], { type: 'application/json' });
+    var payload = new Blob([JSON.stringify(cafePassiveBody(sessionId))], { type: 'application/json' });
     navigator.sendBeacon('/api/cafe/passive/stop', payload);
   }
 
