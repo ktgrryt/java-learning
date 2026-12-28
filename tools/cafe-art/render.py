@@ -943,13 +943,15 @@ def walkers(lt, a, only):
         kit.reset(k0)
 
         def put(M, i, j, g):
+            if i >= cols:
+                return
             kd, ph = kinds[k0 + i // POSES], i % POSES
             ph = None if ph == people.FRAMES else ph / people.FRAMES
             if sp:
                 people.astronaut(M @ R(DIRS[j]), kd, ph, cupheld=cup)
             else:
                 people.person(M @ R(DIRS[j]), phase=ph, cupheld=cup, **kd)
-        im = grid(cols, dirs, gw, gh, b, lt, put, only='body' if body else 'shadow')
+        im = grid(cols + (not body), dirs, gw, gh, b, lt, put, only='body' if body else 'shadow')      # 影は右へ伸びるので、右端に1列あけておく
         for j in range(dirs):
             for i in range(cols):
                 x, y = round(((i + .5) * gw - foot[0]) * z), round(((j + .78) * gh - foot[1]) * z)
