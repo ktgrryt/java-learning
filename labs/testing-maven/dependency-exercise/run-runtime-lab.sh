@@ -20,20 +20,22 @@ tests="$(sum_attr tests)"
 failures="$(sum_attr failures)"
 errors="$(sum_attr errors)"
 if [ "${tests}" -ge 2 ] && [ "${failures}" -eq 0 ] && [ "${errors}" -eq 0 ]; then
-  pass deps-runtime-ok "2件のtestが実行時エラーなしで通りました"
+  pass deps-runtime-ok "2件のテストが実行時エラーなしで通りました"
 else
-  bad deps-runtime-ok "testが通りません（実行 ${tests} 件・失敗 ${failures} 件・エラー ${errors} 件）。下のMavenの出力で落ちた理由を読んでください"
+  bad deps-runtime-ok "テストが通りません（実行 ${tests} 件・失敗 ${failures} 件・エラー ${errors} 件）。下のMavenの出力で落ちた理由を読んでください"
 fi
 
-# 2. 解決後のjackson系の版がそろっている
+# 2. 解決後のjackson系の版がそろっている（2.20+ではannotationsが2桁版 major.minor になる）
 resolved() {
   sed -n "s/.*com\.fasterxml\.jackson\.core:$1:jar:\([0-9][^:]*\):.*/\1/p" out/maven.log | head -1
 }
 core="$(resolved jackson-core)"
 databind="$(resolved jackson-databind)"
 annotations="$(resolved jackson-annotations)"
-if [ -n "$core" ] && [ "$core" = "$databind" ] && [ "$core" = "$annotations" ]; then
-  pass deps-aligned "jackson-core・databind・annotationsが同じ ${core} に解決されました"
+core_mm="$(printf '%s' "$core" | cut -d. -f1,2)"
+if [ -n "$core" ] && [ "$core" = "$databind" ] \
+    && { [ "$annotations" = "$core" ] || [ "$annotations" = "$core_mm" ]; }; then
+  pass deps-aligned "jackson-core・databind・annotationsが同じ系列（core=${core} / annotations=${annotations}）に解決されました"
 else
   bad deps-aligned "解決後の版がそろっていません（core=${core:-不明} databind=${databind:-不明} annotations=${annotations:-不明}）"
 fi

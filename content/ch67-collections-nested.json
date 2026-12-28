@@ -10,7 +10,7 @@
     },
     {
       "id": "ch67-o2",
-      "text": "static nested class と inner class を、外側との結び付きで使い分けられる"
+      "text": "`static` ネストクラスと内部クラスを、外側との結び付きで使い分けられる"
     }
   ],
   "lessons": [
@@ -20,7 +20,7 @@
       "objectiveIds": [
         "ch67-o1"
       ],
-      "explanation": "## コレクションは「保存できるか」ではなく「どう取り出すか」で選ぶ\n\n`ArrayList` だけでも多くの値は保存できますが、先頭の削除を繰り返す待ち行列や、両端を使う履歴には目的に合いません。操作の意図が型に表れるコレクションを選ぶと、コードを読む人にも順序の規則が伝わります。\n\n- **Queue**: 先に入れた値を先に取り出すFIFO（First In, First Out）の待ち行列。受付順の処理に向く\n- **Deque**: 先頭と末尾の両方へ追加・削除できる入れ物。Queueとしても、後から入れた値を先に戻すスタックとしても使える\n- **Iterator**: コレクションを順に走査するための窓口。走査中に削除するなら `iterator.remove()` を使う\n- **SequencedCollection**: Java 21で導入された、先頭・末尾・逆順という共通操作を表すインターフェース\n\n```java\nDeque<String> history = new ArrayDeque<>();\nhistory.push(\"A\");\nhistory.push(\"B\");\nSystem.out.println(history.pop()); // B: スタックとして使う\n```\n\n`ArrayDeque` は通常、待ち行列やスタックに適した実装です。古い `Stack` より `Deque` が推奨されます。ただし `null` は追加できず、複数スレッドから同時に使うための同期も提供しません。並行処理では `BlockingQueue` など、別の目的に合う型を検討します。\n\n拡張for文で走査中に元のコレクションを直接変更すると、`ConcurrentModificationException` になることがあります。削除が目的なら `removeIf`、細かく制御するなら `Iterator` と、操作に合うAPIを選びます。\n\n今回の演習では `ArrayDeque` をスタックとして使います。先頭を上端と決め、`push`（`addFirst` と同じ）で積んで先頭から取り出すと、LIFO（Last In, First Out）がコードから読み取れます。空のときに `pop` は例外を投げるので、空なら `null` を返す `pollFirst` を使うか、先に空かどうかを調べます。\n\n:::more 自分のクラスを拡張for で回せるようにするには（`Iterable`）\n第6章から `for (String s : names)` と書いてきました。これが書けるのは、`names` の型が\n`Iterable` を実装しているからです。コンパイラはこれを `Iterator` の呼び出しへ置き換えます。\n\n```java\nfor (String s : names) { ... }\n\n// コンパイラが作るのは、これに近い形\nfor (Iterator<String> it = names.iterator(); it.hasNext(); ) {\n    String s = it.next();\n    ...\n}\n```\n\nそのため **自分のクラスも `Iterable<T>` を実装すれば拡張forで回せます。**\n`iterator()` が `Iterator<T>` を返すようにします。\n\n```java\nclass Box implements Iterable<String> {\n    private final List<String> items = new ArrayList<>();\n\n    void add(String item) { items.add(item); }\n\n    @Override\n    public Iterator<String> iterator() {\n        return items.iterator();   // 中の List に任せるのがいちばん簡単\n    }\n}\n\nBox box = new Box();\nbox.add(\"a\");\nfor (String s : box) { ... }   // これが書けるようになる\n```\n\n> 💡 `hasNext()` と `next()` を自分で書き起こすことは実務ではあまりなく、内部の `List` の\n> `iterator()` をそのまま返す形が多いです。`Iterable` にするかどうかは「この型を**並び**として\n> 見せたいか」で決めます。単に中身を渡したいだけなら、`List` を返すメソッドで足ります\n> （そのほうが、受け取った側が件数や添字も使えます）。\n:::",
+      "explanation": "## コレクションは「保存できるか」ではなく「どう取り出すか」で選ぶ\n\n`ArrayList` だけでも多くの値は保存できますが、先頭の削除を繰り返す待ち行列や、両端を使う履歴には目的に合いません。操作の意図が型に表れるコレクションを選ぶと、コードを読む人にも順序の規則が伝わります。\n\n- **Queue**: 先に入れた値を先に取り出すFIFO（First In, First Out）の待ち行列。受付順の処理に向く\n- **Deque**: 先頭と末尾の両方へ追加・削除できる入れ物。Queueとしても、後から入れた値を先に戻すスタック（LIFO）としても使える\n- **Iterator**: コレクションを順に走査するための窓口。走査中に削除するなら `iterator.remove()` を使う\n- **SequencedCollection**: Java 21で導入された、先頭・末尾・逆順という共通操作を表すインターフェース\n\n### よく使う操作一覧\n\n| 型 | よく使う操作 | 役割・空のときの動き |\n|---|---|---|\n| `Queue` | `add`/`offer`、`remove`/`poll`、`peek` | 末尾へ追加、先頭を取り出し、取り出さずに先頭参照（`poll`/`peek` は空なら `null`） |\n| `Deque` | `addFirst`/`addLast`、`pollFirst`/`pollLast`、`push`/`pop` | 両端への追加・削除（`push`/`pop` はスタック操作。空の `pop` は例外、`pollFirst` は `null`） |\n| `SequencedCollection` | `getFirst()`/`getLast()`、`reversed()` | 先頭・末尾の取得、逆順ビューの取得 |\n\n```java\nDeque<String> history = new ArrayDeque<>();\nhistory.push(\"A\");\nhistory.push(\"B\");\nSystem.out.println(history.pop()); // B: スタックとして使う\n```\n\n`ArrayDeque` は通常、待ち行列やスタックに適した実装です（古い `Stack` より `Deque` が推奨されます）。ただし `null` は追加できず、複数スレッドから同時に使うための**同期**（同時アクセスで壊れないよう順番を制御する仕組み）も提供しません。並行処理では `BlockingQueue`（複数スレッド間で安全に受け渡しでき、空や満杯のとき待機できる待ち行列）などを検討します。\n\n### 走査しながら削除するなら `Iterator`\n\n拡張for文で走査中に元のコレクションを直接変更すると、`ConcurrentModificationException` になることがあります。細かく制御しながら削除するときは `Iterator` の `remove()` を使います（単純な条件削除なら `removeIf` も使えます）。\n\n```java\nIterator<Integer> it = nums.iterator();\nwhile (it.hasNext()) {\n    if (it.next() < 0) {\n        it.remove(); // 走査中の安全な削除\n    }\n}\n```\n\n今回の演習では `ArrayDeque` をスタックとして使います。先頭を上端と決め、`addFirst`（または `push`）で積み、空でも例外にならない `pollFirst` で取り出します。\n\n:::more 自分のクラスを拡張for で回せるようにするには（`Iterable`）\n第6章から `for (String s : names)` と書いてきました。これが書けるのは、`names` の型が\n`Iterable` を実装しているからです。コンパイラはこれを `Iterator` の呼び出しへ置き換えます。\n\n```java\nfor (String s : names) { ... }\n\n// コンパイラが作るのは、これに近い形\nfor (Iterator<String> it = names.iterator(); it.hasNext(); ) {\n    String s = it.next();\n    ...\n}\n```\n\nそのため **自分のクラスも `Iterable<T>` を実装すれば拡張forで回せます。**\n`iterator()` が `Iterator<T>` を返すようにします。\n\n```java\nclass Box implements Iterable<String> {\n    private final List<String> items = new ArrayList<>();\n\n    void add(String item) { items.add(item); }\n\n    @Override\n    public Iterator<String> iterator() {\n        return items.iterator();   // 中の List に任せるのがいちばん簡単\n    }\n}\n\nBox box = new Box();\nbox.add(\"a\");\nfor (String s : box) { ... }   // これが書けるようになる\n```\n\n> 💡 `hasNext()` と `next()` を自分で書き起こすことは実務ではあまりなく、内部の `List` の\n> `iterator()` をそのまま返す形が多いです。`Iterable` にするかどうかは「この型を**並び**として\n> 見せたいか」で決めます。単に中身を渡したいだけなら、`List` を返すメソッドで足ります\n> （そのほうが、受け取った側が件数や添字も使えます）。\n:::",
       "samples": [
         {
           "caption": "Dequeをキューとして使う",
@@ -131,7 +131,7 @@
       "objectiveIds": [
         "ch67-o2"
       ],
-      "explanation": "## 関連する型を近くに置き、不要な外側オブジェクトとの結び付きを避ける\n\n1つのクラスだけで使う補助型を別ファイルに置くと、公開範囲が広がり、どこで使う型かも分かりにくくなります。このようなときは、クラスの中にクラスやrecordを宣言する **ネストした型** が役立ちます。\n\n```java\nclass ReportService {\n    static record Row(String name, int total) {}\n\n    Row summarize(String name, int total) {\n        return new Row(name, total);\n    }\n}\n```\n\n`static` なネスト型は、外側の `ReportService` インスタンスを持たなくても作れます。外側のオブジェクトへの隠れた参照も持ちません。補助的なDTO、設定値、結果型など、「外側のクラスと概念上は関係するが、個々の外側オブジェクトの状態は不要」という場合に向きます。\n\n`static` を付けない **内部クラス** は、特定の外側インスタンスと結び付き、そのフィールドへ直接アクセスできます。便利な反面、外側オブジェクトを意図せず長く保持したり、単独で生成しにくくなったりします。外側の状態が本当に必要な場合だけ選びます。内部クラスのインスタンスは、`outer.new Inner()` のように外側のインスタンスから作ります。\n\nほかにも、メソッド内だけで使う **ローカルクラス**、その場で1つの実装を作る **匿名クラス** があります。ラムダで表せる単一メソッドの処理なら、匿名クラスよりラムダの方が意図を短く示せることもあります。\n\n判断基準は「短く書けるか」ではありません。利用範囲、外側の状態への依存、単独テストのしやすさを見ます。今回の演習では、外側の状態を必要としない結果データを `static record` として配置します。",
+      "explanation": "## 関連する型を近くに置き、不要な外側オブジェクトとの結び付きを避ける\n\n1つのクラスだけで使う補助型を別ファイルに置くと、公開範囲が広がり、どこで使う型かも分かりにくくなります。このようなときは、クラスの中にクラスや `record` を宣言する **ネストした型** が役立ちます。\n\n```java\nclass ReportService {\n    static record Row(String name, int total) {}\n\n    Row summarize(String name, int total) {\n        return new Row(name, total);\n    }\n}\n```\n\n**`static` ネストクラス**（および `static` なネスト `record`）は、外側のインスタンスを持たなくても作れ、外側への隠れた参照も持ちません。補助的なDTO（データの受け渡し専用の入れ物オブジェクト）、設定値、結果型など、「外側のクラスと概念上は関係するが、個々の外側オブジェクトの状態は不要」という場合に向きます。なお、クラスの中にネストした `record` や `enum` は、`static` を書かなくても**暗黙的に `static`** になります。\n\n`static` を付けない **内部クラス** は、特定の外側インスタンスと結び付き、そのフィールドへ直接アクセスできます。便利な反面、外側オブジェクトを意図せず長く保持したり、単独で生成しにくくなったりします。外側の状態が本当に必要な場合だけ選び、`outer.new Inner()` のように外側のインスタンスから作ります。\n\n### ネストした型の4種類\n\n| 種類 | 宣言場所 | 外側インスタンスへの参照 | 主な用途 |\n|---|---|---|---|\n| **`static` ネストクラス** | クラス内（`static` 付き） | なし | 外側と関連する独立した補助型 |\n| **内部クラス** | クラス内（`static` なし） | あり | 外側インスタンスの状態に直接触る補助型 |\n| **ローカルクラス** | メソッドやブロック内 | あり（非 `static` 内） | そのメソッド内だけで使う一時的な型 |\n| **匿名クラス** | 式の途中（名前なし） | あり（非 `static` 内） | 1回限りの実装をその場で作る |\n\nラムダで表せる単一メソッドの処理なら、匿名クラスよりラムダの方が意図を短く示せることもあります。判断基準は利用範囲・外側状態への依存・単独テストのしやすさです。今回の演習では、外側の状態を必要としない結果データを `static record` として配置します。",
       "samples": [
         {
           "caption": "static なネスト型と内部クラスを並べる",
@@ -208,7 +208,7 @@
               "pattern": "\\bstatic\\s+class\\s+Step\\b",
               "minimum": 0,
               "maximum": 0,
-              "message": "外側のインスタンスと結び付く inner class なので `static` は付けません。付けると外側の `value` に触れなくなります。"
+              "message": "外側のインスタンスと結び付く内部クラスなので `static` は付けません。付けると外側の `value` に触れなくなります。"
             },
             {
               "pattern": "\\bclass\\s+Step\\b",
@@ -228,7 +228,7 @@
             "外側インスタンスなしで生成できる"
           ],
           "answer": 3,
-          "explanation": "外側インスタンスを暗黙に保持するのは `static` を付けない inner class です。`static` なネスト型は `static` メンバーを持てますし、同じ外側クラスの中にあるのでprivateなメンバーへも触れます。違いは、外側のインスタンスを必要とせず`new 外側.内側()` の形で単独に作れることです。"
+          "explanation": "外側インスタンスを暗黙に保持するのは `static` を付けない内部クラスです。`static` ネストクラスは `static` メンバーを持てますし、外側の `private` メンバーへもアクセスできます（インスタンスフィールドは外側インスタンス経由で参照します）。違いは、外側のインスタンスを必要とせず `new 外側.内側()` の形で単独に作れることです。"
         }
       ],
       "sourceChecks": [
@@ -250,7 +250,7 @@
       "objectiveIds": [
         "ch67-o1"
       ],
-      "explanation": "## 「どう取り出すか」と「外側と結び付くか」で選ぶ\n\nこの章の2つを組み合わせます。**入れ物は取り出し方で選ぶ**こと（FIFOなら `Queue`、\n両端から触るなら `Deque`、走査しながら削除するなら `Iterator.remove()`）。\n**ネストした型は外側と結び付くかで選ぶ**こと（要らなければ `static`、\n外側の状態に触るなら inner）です。\n\n新しい文法は出てきません。迷ったら `41-4` と `41-5` の解説へ戻ってください。\n\n| 確かめること | どこで学んだか |\n|---|---|\n| `getFirst` `getLast` `reversed()`（Sequenced Collection） | `41-4` |\n| 走査中の削除は `Iterator.remove()`。`for` の中で `remove` すると失敗する | `41-4` |\n| 外側を要さない型は `static`。要る型は inner（`外側.new 内側()` で作る） | `41-5` |\n\n> ⚠️ `Deque` は Queue としてもスタックとしても使えます。**どちら向きに使っているか**を\n> 名前とメソッドで示してください（`addLast`/`pollFirst` ならFIFO、`push`/`pop` ならスタック）。",
+      "explanation": "## 「どう取り出すか」と「外側と結び付くか」で選ぶ\n\nこの章の2つを組み合わせます。**入れ物は取り出し方で選ぶ**こと（FIFOなら `Queue`、\n両端から触るなら `Deque`、走査しながら削除するなら `Iterator.remove()`）。\n**ネストした型は外側と結び付くかで選ぶ**こと（要らなければ `static` ネストクラス、\n外側の状態に触るなら内部クラス）です。\n\n新しい文法は出てきません。迷ったら「Queue・Deque・Iterator・Sequenced Collection」と「ネストしたクラスと設計上の配置」の解説へ戻ってください。\n\n| 確かめること | どこで学んだか |\n|---|---|\n| `getFirst` `getLast` `reversed()`（Sequenced Collection） | Queue・Deque・Iterator・Sequenced Collection |\n| 走査中の削除は `Iterator.remove()`。`for` の中で `remove` すると失敗する | Queue・Deque・Iterator・Sequenced Collection |\n| 外側を要さない型は `static` ネストクラス。要る型は内部クラス（`外側.new 内側()` で作る） | ネストしたクラスと設計上の配置 |\n\n> ⚠️ `Deque` は Queue としてもスタックとしても使えます。**どちら向きに使っているか**を\n> 名前とメソッドで示してください（`addLast`/`pollFirst` ならFIFO、`push`/`pop` ならスタック）。",
       "task": "【基本】`Deque` に入れた整数の **先頭・末尾・逆順** を出力してください。`getFirst()`・`getLast()`・`reversed()` を使います。\n\n入力は、1行目に個数 `n`（`0` もあります）、2行目に `n` 個の整数です。`3` / `1 2 3` なら、出力はこうです。\n\n```\nfirst=1 last=3 reversed=[3, 2, 1]\n```\n\n1件も無いときは `first=none last=none reversed=[]` です。",
       "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Deque<Integer> deque = new ArrayDeque<>();\n        for (int i = 0; i < n; i++) {\n            deque.addLast(sc.nextInt());\n        }\n        // TODO 空なら none、そうでなければ先頭・末尾・逆順を出力する\n    }\n}\n",
       "visibleCases": [
@@ -289,7 +289,7 @@
           ],
           "kind": "drill",
           "task": "【組み合わせ】買い物かごの合計に、割引を適用します。明細 `Line` は `static` なネスト型（record は書かなくても `static` です）、割引 `Discount` は **外側の `total` を読む内部クラス** です。\n\n1. `apply` … `total * (100 - rate) / 100` を返す\n2. ループの中で、`line` の価格を `cart.total` に足す\n3. `cart` から `Discount` を作り、`apply(rate)` の結果を `discounted` に入れる\n\n入力は、件数 `n`（`0` もあります）、`n` 行の「名前 価格」、割引率 `rate`（%）の順です。`2` / `apple 100` / `pen 50` / `10` なら、出力はこうです（出力の行はひな形にあります）。\n\n```\nlines=[apple=100, pen=50]\ntotal=150\ndiscounted=135\n```",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 外側のインスタンスを要さないので static nested record。 */\n    record Line(String name, int price) {\n        @Override\n        public String toString() {\n            return name + \"=\" + price;\n        }\n    }\n\n    private int total;\n\n    /** 外側の total に触るので inner class（static を付けない）。 */\n    class Discount {\n        int apply(int rate) {\n            // TODO ① 割引後の金額を返す\n            return 0;   // 仮の値。書けたら消す\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Line> lines = new ArrayList<>();\n        Main cart = new Main();\n        for (int i = 0; i < n; i++) {\n            Line line = new Line(sc.next(), sc.nextInt());\n            lines.add(line);\n            // ② cart.total に足す\n        }\n        int rate = sc.nextInt();\n        int discounted = 0;   // ③ 0 を、Discount を作って apply を呼ぶ式に置き換える\n\n        System.out.println(\"lines=\" + lines);\n        System.out.println(\"total=\" + cart.total);\n        System.out.println(\"discounted=\" + discounted);\n    }\n}\n",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 外側のインスタンスを要さないので static なネスト record。 */\n    record Line(String name, int price) {\n        @Override\n        public String toString() {\n            return name + \"=\" + price;\n        }\n    }\n\n    private int total;\n\n    /** 外側の total に触るので 内部クラス（static を付けない）。 */\n    class Discount {\n        int apply(int rate) {\n            // TODO ① 割引後の金額を返す\n            return 0;   // 仮の値。書けたら消す\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Line> lines = new ArrayList<>();\n        Main cart = new Main();\n        for (int i = 0; i < n; i++) {\n            Line line = new Line(sc.next(), sc.nextInt());\n            lines.add(line);\n            // ② cart.total に足す\n        }\n        int rate = sc.nextInt();\n        int discounted = 0;   // ③ 0 を、Discount を作って apply を呼ぶ式に置き換える\n\n        System.out.println(\"lines=\" + lines);\n        System.out.println(\"total=\" + cart.total);\n        System.out.println(\"discounted=\" + discounted);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "2件・1割引",
@@ -319,12 +319,12 @@
             "②は `cart.total += line.price();` です。",
             "③は `cart.new Discount().apply(rate)` です。内部クラスのインスタンスは、`外側のインスタンス.new 内側()` の形で作ります。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    /** 外側のインスタンスを要さないので static nested record。 */\n    record Line(String name, int price) {\n        @Override\n        public String toString() {\n            return name + \"=\" + price;\n        }\n    }\n\n    private int total;\n\n    /** 外側の total に触るので inner class（static を付けない）。 */\n    class Discount {\n        int apply(int rate) {\n            return total * (100 - rate) / 100;\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Line> lines = new ArrayList<>();\n        Main cart = new Main();\n        for (int i = 0; i < n; i++) {\n            Line line = new Line(sc.next(), sc.nextInt());\n            lines.add(line);\n            cart.total += line.price();\n        }\n        int rate = sc.nextInt();\n        int discounted = cart.new Discount().apply(rate);\n\n        System.out.println(\"lines=\" + lines);\n        System.out.println(\"total=\" + cart.total);\n        System.out.println(\"discounted=\" + discounted);\n    }\n}\n",
+          "solution": "import java.util.*;\n\npublic class Main {\n    /** 外側のインスタンスを要さないので static なネスト record。 */\n    record Line(String name, int price) {\n        @Override\n        public String toString() {\n            return name + \"=\" + price;\n        }\n    }\n\n    private int total;\n\n    /** 外側の total に触るので 内部クラス（static を付けない）。 */\n    class Discount {\n        int apply(int rate) {\n            return total * (100 - rate) / 100;\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Line> lines = new ArrayList<>();\n        Main cart = new Main();\n        for (int i = 0; i < n; i++) {\n            Line line = new Line(sc.next(), sc.nextInt());\n            lines.add(line);\n            cart.total += line.price();\n        }\n        int rate = sc.nextInt();\n        int discounted = cart.new Discount().apply(rate);\n\n        System.out.println(\"lines=\" + lines);\n        System.out.println(\"total=\" + cart.total);\n        System.out.println(\"discounted=\" + discounted);\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "\\.new\\s+Discount\\s*\\(",
               "minimum": 1,
-              "message": "外側の状態に触る inner class は `外側.new 内側()` で作ります。`static` にすると `total` へ触れません。"
+              "message": "外側の状態に触る内部クラスは `外側.new 内側()` で作ります。`static` にすると `total` へ触れません。"
             }
           ]
         },
@@ -334,8 +334,8 @@
             "ch67-o2"
           ],
           "kind": "applied",
-          "task": "【実践】受付の待ち行列から、取り消された優先度の票を取り除きます。票は `Ticket`、行列は `Queue` です。\n\n1. `Iterator` を使い、`priority` が `drop` と同じ票だけを取り除く\n2. `next` に、先頭の票の名前を入れる。1件も残っていなければ `none`\n\n入力は、件数 `n`（`0` もあります）、`n` 行の「名前 優先度（1〜3）」、取り消す優先度 `drop` の順です。`3` / `ann 1` / `bob 2` / `cho 3` / `2` なら、出力はこうです（出力の行はひな形にあります）。\n\n```\nnext=ann\nleft=2 [ann(1), cho(3)]\n```",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 受付票。外側を要さないので static nested record。 */\n    record Ticket(String name, int priority) {\n        @Override\n        public String toString() {\n            return name + \"(\" + priority + \")\";\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Queue<Ticket> queue = new ArrayDeque<>();\n        for (int i = 0; i < n; i++) {\n            queue.add(new Ticket(sc.next(), sc.nextInt()));\n        }\n        int drop = sc.nextInt();\n        // ① Iterator で回し、priority が drop の票だけを取り除く\n\n        String next = \"\";   // ② \"\" を、先頭の名前（無ければ none）に置き換える\n\n        System.out.println(\"next=\" + next);\n        System.out.println(\"left=\" + queue.size() + \" \" + queue);\n    }\n}\n",
+          "task": "【実践】受付の待ち行列から、取り消された優先度の票を取り除きます。票は `Ticket`、行列は `Queue` です。\n\n1. `Iterator` を使い、`priority` が `drop` と同じ票だけを取り除く\n2. 先頭の票を**取り除かずに**参照し（`peek()` など）、その名前を `next` に入れる。1件も残っていなければ `none`\n\n入力は、件数 `n`（`0` もあります）、`n` 行の「名前 優先度（1〜3）」、取り消す優先度 `drop` の順です。`3` / `ann 1` / `bob 2` / `cho 3` / `2` なら、出力はこうです（出力の行はひな形にあります）。\n\n```\nnext=ann\nleft=2 [ann(1), cho(3)]\n```",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 受付票。外側を要さないので static なネスト record。 */\n    record Ticket(String name, int priority) {\n        @Override\n        public String toString() {\n            return name + \"(\" + priority + \")\";\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Queue<Ticket> queue = new ArrayDeque<>();\n        for (int i = 0; i < n; i++) {\n            queue.add(new Ticket(sc.next(), sc.nextInt()));\n        }\n        int drop = sc.nextInt();\n        // ① Iterator で回し、priority が drop の票だけを取り除く\n\n        String next = \"\";   // ② \"\" を、先頭の名前（無ければ none）に置き換える\n\n        System.out.println(\"next=\" + next);\n        System.out.println(\"left=\" + queue.size() + \" \" + queue);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "1件取り消す",
@@ -370,7 +370,7 @@
             "`if (it.next().priority() == drop)` なら `it.remove();` です。",
             "`queue.peek()` は空のとき `null` を返すので、先に `isEmpty()` を見ます。`queue.isEmpty() ? \"none\" : queue.peek().name()` です。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    /** 受付票。外側を要さないので static nested record。 */\n    record Ticket(String name, int priority) {\n        @Override\n        public String toString() {\n            return name + \"(\" + priority + \")\";\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Queue<Ticket> queue = new ArrayDeque<>();\n        for (int i = 0; i < n; i++) {\n            queue.add(new Ticket(sc.next(), sc.nextInt()));\n        }\n        int drop = sc.nextInt();\n        Iterator<Ticket> it = queue.iterator();\n        while (it.hasNext()) {\n            if (it.next().priority() == drop) {\n                it.remove();\n            }\n        }\n\n        String next = queue.isEmpty() ? \"none\" : queue.peek().name();\n\n        System.out.println(\"next=\" + next);\n        System.out.println(\"left=\" + queue.size() + \" \" + queue);\n    }\n}\n",
+          "solution": "import java.util.*;\n\npublic class Main {\n    /** 受付票。外側を要さないので static なネスト record。 */\n    record Ticket(String name, int priority) {\n        @Override\n        public String toString() {\n            return name + \"(\" + priority + \")\";\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Queue<Ticket> queue = new ArrayDeque<>();\n        for (int i = 0; i < n; i++) {\n            queue.add(new Ticket(sc.next(), sc.nextInt()));\n        }\n        int drop = sc.nextInt();\n        Iterator<Ticket> it = queue.iterator();\n        while (it.hasNext()) {\n            if (it.next().priority() == drop) {\n                it.remove();\n            }\n        }\n\n        String next = queue.isEmpty() ? \"none\" : queue.peek().name();\n\n        System.out.println(\"next=\" + next);\n        System.out.println(\"left=\" + queue.size() + \" \" + queue);\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "iterator\\s*\\(",
@@ -406,7 +406,7 @@
             "そのクラスが自分のフィールドを持つかどうか"
           ],
           "answer": 1,
-          "explanation": "`static` を付けない inner class は、外側のインスタンスへの参照を**常に持ちます**。そのため外側のフィールドへ触れる一方で、外側のインスタンスが無いと作れず、参照が残るぶん解放もされにくくなります。外側に触る必要がないなら `static` を付けます。同じファイルにあるか、外から使うか、フィールドを持つかは、この判断とは関係ありません。"
+          "explanation": "`static` を付けない 内部クラス は、外側のインスタンスへの参照を**常に持ちます**。そのため外側のフィールドへ触れる一方で、外側のインスタンスが無いと作れず、参照が残るぶん解放もされにくくなります。外側に触る必要がないなら `static` を付けます。同じファイルにあるか、外から使うか、フィールドを持つかは、この判断とは関係ありません。"
         },
         {
           "question": "受け付けた順に処理する待ち行列を表すのに、いちばん合う型はどれでしょう。",
@@ -422,13 +422,13 @@
         {
           "question": "外側のインスタンスへの参照を、自動で持ってしまうのはどれでしょう。",
           "choices": [
-            "top-level record",
-            "inner class",
-            "static nested class",
-            "enum定数だけ"
+            "トップレベルの `record`",
+            "内部クラス",
+            "`static` ネストクラス",
+            "`enum` 定数だけ"
           ],
           "answer": 1,
-          "explanation": "top-level の record と static nested class は、外側のインスタンスと無関係に作れます。enum定数も外側を保持しません。`static` を付けない inner class だけが外側のインスタンスと結び付き、暗黙の参照を持ちます。この参照が、意図せずメモリを保持し続ける原因になることがあります。"
+          "explanation": "トップレベルの `record` と `static` ネストクラスは、外側のインスタンスと無関係に作れます。`enum` 定数も外側を保持しません。`static` を付けない内部クラスだけが外側のインスタンスと結び付き、暗黙の参照を持ちます。この参照が、意図せずメモリを保持し続ける原因になることがあります。"
         }
       ],
       "sourceChecks": [

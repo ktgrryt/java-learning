@@ -28,7 +28,7 @@
       "objectiveIds": [
         "ch40-o1"
       ],
-      "explanation": "## `for` で書いていた「選んで、変えて、集める」を、そのまま並べて書く\n\n偶数だけを2倍して集める処理は、いままでなら `for` と `if` で書いていました。\n\n```java\nList<Integer> result = new ArrayList<>();\nfor (int v : values) {\n    if (v % 2 == 0) {          // 選ぶ\n        result.add(v * 2);     // 変えて、集める\n    }\n}\n```\n\n**Stream** を使うと、同じことを「1つずつの作業」に分けて書けます。\n\n```java\nList<Integer> result = values.stream()   // ① リストから流れを作る\n        .filter(v -> v % 2 == 0)         // ② 偶数だけを通す\n        .map(v -> v * 2)                 // ③ 2倍に変える\n        .toList();                       // ④ リストに集める\n```\n\n`values` が `[1, 2, 3, 4]` なら、要素はこう流れます。\n\n| 段 | 流れている値 |\n|---|---|\n| `stream()` | `1` `2` `3` `4` |\n| `filter` のあと | `2` `4` |\n| `map` のあと | `4` `8` |\n| `toList()` | `[4, 8]` というリスト |\n\nかっこの中は、第17章で習ったラムダです。`filter` には「残すなら `true`」になる式を、`map` には「変えたあとの値」になる式を渡します。\n\n### 最後の1つを書くまで、何も起きない\n\n`filter` や `map` は **中間操作** で、作業の予約をするだけです。`toList()` のような **終端操作** を呼んだときに、初めて要素が流れます。これを **遅延評価** といいます。\n\n```svg 中間操作は組み立てるだけ。終端操作が呼ばれて初めて1要素ずつ流れる\n<svg viewBox=\"0 0 720 240\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"89\" y=\"38\" text-anchor=\"middle\">元データ</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"265\" y=\"38\" text-anchor=\"middle\">中間操作</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"441\" y=\"38\" text-anchor=\"middle\">中間操作</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"617\" y=\"38\" text-anchor=\"middle\">終端操作</text>\n\n  <rect class=\"fig-box\" x=\"14\" y=\"50\" width=\"150\" height=\"80\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"89\" y=\"70\" text-anchor=\"middle\">words.stream()</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"89\" y=\"92\" text-anchor=\"middle\">流れの入口</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"89\" y=\"116\" text-anchor=\"middle\">\"ab\" \" \" \"cd\"</text>\n\n  <rect class=\"fig-box-accent\" x=\"190\" y=\"50\" width=\"150\" height=\"80\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"265\" y=\"70\" text-anchor=\"middle\">.filter(...)</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"265\" y=\"92\" text-anchor=\"middle\">残すものを選ぶ</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"265\" y=\"116\" text-anchor=\"middle\">\"ab\" \"cd\"</text>\n\n  <rect class=\"fig-box-accent\" x=\"366\" y=\"50\" width=\"150\" height=\"80\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"441\" y=\"70\" text-anchor=\"middle\">.map(...)</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"441\" y=\"92\" text-anchor=\"middle\">値を変換する</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"441\" y=\"116\" text-anchor=\"middle\">\"AB\" \"CD\"</text>\n\n  <rect class=\"fig-box\" x=\"542\" y=\"50\" width=\"150\" height=\"80\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"617\" y=\"70\" text-anchor=\"middle\">.toList()</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"617\" y=\"92\" text-anchor=\"middle\">結果を確定する</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"617\" y=\"116\" text-anchor=\"middle\">[\"AB\", \"CD\"]</text>\n\n  <line class=\"fig-line\" x1=\"168\" y1=\"90\" x2=\"186\" y2=\"90\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"344\" y1=\"90\" x2=\"362\" y2=\"90\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"520\" y1=\"90\" x2=\"538\" y2=\"90\" marker-end=\"arrow\"/>\n\n  <path class=\"fig-line-accent\" d=\"M 190 146 L 190 158 L 516 158 L 516 146\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"353\" y=\"180\" text-anchor=\"middle\">書いた時点では何も走らない（遅延評価）</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"617\" y=\"180\" text-anchor=\"middle\">ここで走り出す</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"220\" text-anchor=\"middle\">元の words は変わらない。toList() が返すリストは変更できない</text>\n</svg>\n```\n\n| 種類 | よく使うもの |\n|---|---|\n| 中間操作（続けてつなげる） | `filter` `map` `sorted` `distinct` |\n| 終端操作（最後に1つ） | `toList` `count` `forEach` `sum` |\n\n元のリストは変わりません。また、`toList()` が返すリストは、あとから `add` できない変更不可のリストです。\n\n> 💡 1行に全部つなぐと読みにくいので、`.` の前で改行して、1行に1つの作業を書きます。上から順に読めば、処理の順番になります。",
+      "explanation": "## `for` で書いていた「選んで、変えて、集める」を、そのまま並べて書く\n\n偶数だけを2倍して集める処理は、いままでなら `for` と `if` で書いていました。\n\n```java\nList<Integer> result = new ArrayList<>();\nfor (int v : values) {\n    if (v % 2 == 0) {          // 選ぶ\n        result.add(v * 2);     // 変えて、集める\n    }\n}\n```\n\n**Stream** を使うと、同じことを「1つずつの作業」に分けて書けます。\n\n```java\nList<Integer> result = values.stream()   // ① リストから流れを作る\n        .filter(v -> v % 2 == 0)         // ② 偶数だけを通す\n        .map(v -> v * 2)                 // ③ 2倍に変える\n        .toList();                       // ④ リストに集める\n```\n\n`values` が `[1, 2, 3, 4]` なら、要素はこう流れます。\n\n| 段 | 流れている値 |\n|---|---|\n| `stream()` | `1` `2` `3` `4` |\n| `filter` のあと | `2` `4` |\n| `map` のあと | `4` `8` |\n| `toList()` | `[4, 8]` というリスト |\n\nかっこの中は、第17章で習ったラムダです。`filter` には「残すなら `true`」になる式を、`map` には「変えたあとの値」になる式を渡します。\n\n### 最後の1つを書くまで、何も起きない\n\n`filter` や `map` は **中間操作** で、作業の予約をするだけです。`toList()` のような **終端操作** を呼んだときに、初めて要素が流れます。これを **遅延評価** といいます。\n\n```svg 中間操作は組み立てるだけ。終端操作が呼ばれて初めて1要素ずつ流れる\n<svg viewBox=\"0 0 720 240\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"89\" y=\"38\" text-anchor=\"middle\">元データ</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"265\" y=\"38\" text-anchor=\"middle\">中間操作</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"441\" y=\"38\" text-anchor=\"middle\">中間操作</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"617\" y=\"38\" text-anchor=\"middle\">終端操作</text>\n\n  <rect class=\"fig-box\" x=\"14\" y=\"50\" width=\"150\" height=\"80\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"89\" y=\"70\" text-anchor=\"middle\">words.stream()</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"89\" y=\"92\" text-anchor=\"middle\">流れの入口</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"89\" y=\"116\" text-anchor=\"middle\">\"ab\" \" \" \"cd\"</text>\n\n  <rect class=\"fig-box-accent\" x=\"190\" y=\"50\" width=\"150\" height=\"80\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"265\" y=\"70\" text-anchor=\"middle\">.filter(...)</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"265\" y=\"92\" text-anchor=\"middle\">残すものを選ぶ</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"265\" y=\"116\" text-anchor=\"middle\">\"ab\" \"cd\"</text>\n\n  <rect class=\"fig-box-accent\" x=\"366\" y=\"50\" width=\"150\" height=\"80\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"441\" y=\"70\" text-anchor=\"middle\">.map(...)</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"441\" y=\"92\" text-anchor=\"middle\">値を変換する</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"441\" y=\"116\" text-anchor=\"middle\">\"AB\" \"CD\"</text>\n\n  <rect class=\"fig-box\" x=\"542\" y=\"50\" width=\"150\" height=\"80\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"617\" y=\"70\" text-anchor=\"middle\">.toList()</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"617\" y=\"92\" text-anchor=\"middle\">結果を確定する</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"617\" y=\"116\" text-anchor=\"middle\">[\"AB\", \"CD\"]</text>\n\n  <line class=\"fig-line\" x1=\"168\" y1=\"90\" x2=\"186\" y2=\"90\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"344\" y1=\"90\" x2=\"362\" y2=\"90\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"520\" y1=\"90\" x2=\"538\" y2=\"90\" marker-end=\"arrow\"/>\n\n  <path class=\"fig-line-accent\" d=\"M 190 146 L 190 158 L 516 158 L 516 146\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"353\" y=\"180\" text-anchor=\"middle\">書いた時点では何も走らない（遅延評価）</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"617\" y=\"180\" text-anchor=\"middle\">ここで走り出す</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"220\" text-anchor=\"middle\">元の words は変わらない。toList() が返すリストは変更できない</text>\n</svg>\n```\n\n| 種類 | よく使うもの |\n|---|---|\n| 中間操作（続けてつなげる） | `filter` `map` `sorted` `distinct` |\n| 終端操作（最後に1つ） | `toList` `count` `forEach` `sum`（`IntStream`等の数値専用Stream） |\n\n元のリストは変わりません。また、`toList()` が返すリストは、あとから `add` できない変更不可のリストです。\n\n> 💡 1行に全部つなぐと読みにくいので、`.` の前で改行して、1行に1つの作業を書きます。上から順に読めば、処理の順番になります。",
       "samples": [
         {
           "caption": "空文字を除いて大文字化",
@@ -98,6 +98,11 @@
               "label": "minが0なら全部通る",
               "stdin": "2 0 A bb",
               "expected": "a\nbb"
+            },
+            {
+              "label": "空",
+              "stdin": "0 4",
+              "expected": ""
             }
           ],
           "hints": [
@@ -120,6 +125,11 @@
               "pattern": "Locale\\s*\\.\\s*ROOT",
               "minimum": 1,
               "message": "大文字小文字の変換には `Locale.ROOT` を渡してください。既定のLocaleに任せると、トルコ語環境で `i` の変換結果が変わります。"
+            },
+            {
+              "pattern": "\\.forEach\\s*\\(",
+              "minimum": 1,
+              "message": "リストに集めず、終端操作の `forEach` で直接出力してください。"
             }
           ]
         }
@@ -128,13 +138,13 @@
         {
           "question": "Streamの説明として正しいのはどれでしょう。",
           "choices": [
-            "同じStreamを何度でも作り直して再実行できる",
+            "終端操作を呼んだあとの同じStreamを、そのまま何度でも再実行できる",
             "要素を保持し、あとから何度でも取り出せる入れ物",
             "元のリストを書き換えて、その結果を返す仕組み",
             "処理パイプラインを表し、通常は終端操作で走査される"
           ],
           "answer": 3,
-          "explanation": "Streamは処理のパイプラインで、要素を貯めておく入れ物ではありません。元のコレクションを書き換えることもなく、`collect` などの終端操作で結果を新しく作ります。終端操作を1度使ったStreamは再利用できないので、もう一度必要なら作り直します。"
+          "explanation": "Streamは処理のパイプラインで、要素を貯めておく入れ物ではありません。元のコレクションを書き換えることもなく、`toList()` などの終端操作で結果を新しく作ります。終端操作を1度使ったStreamはそのまま再利用できないので、もう一度必要なら元のリストから作り直します。"
         }
       ],
       "sourceChecks": [
@@ -165,7 +175,7 @@
       "samples": [
         {
           "caption": "最大値と合計",
-          "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        var xs = List.of(3, 8, 2);\n        System.out.println(xs.stream().max(Integer::compare).orElse(- 1));\n        System.out.println(xs.stream().mapToInt(Integer::intValue).sum());\n    }\n}\n"
+          "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        var xs = List.of(3, 8, 2);\n        System.out.println(xs.stream().max(Integer::compare).orElse(-1));\n        System.out.println(xs.stream().mapToInt(Integer::intValue).sum());\n    }\n}\n"
         }
       ],
       "task": "正の数だけの合計と最大値を、Streamで求めて `sum=15 max=9` の形で出力してください。\n\n1. `positives` … 正の数だけのリスト\n2. `sum` … `mapToInt` と `sum` で求めた合計\n3. `max` … `max` が返す `Optional` を文字列に変え、無ければ `none` にする\n\n入力は、個数 `n`（`0` もあります）、続けて `n` 個の整数です。`5 -1 4 2 0 9` なら `sum=15 max=9`、正の数が無ければ `sum=0 max=none` です。",
@@ -232,6 +242,11 @@
               "label": "prefixと完全一致",
               "stdin": "2 api api apiv2",
               "expected": "API"
+            },
+            {
+              "label": "空",
+              "stdin": "0 ja",
+              "expected": "NOT_FOUND"
             }
           ],
           "hints": [
@@ -246,7 +261,7 @@
               "message": "「最初に見つかった1件」は `findFirst` です。"
             },
             {
-              "pattern": "\\.orElse\\s*\\(",
+              "pattern": "\\.orElse(?:Get)?\\s*\\(",
               "minimum": 1,
               "message": "見つからなかったときは `Optional` の `orElse` で既定値にしてください。`null` を返さずに済みます。"
             },
@@ -281,6 +296,16 @@
           "pattern": "\\.orElse(?:Get)?\\s*\\(",
           "minimum": 1,
           "message": "最大値はStreamの `max` が返す `Optional` から、`orElse` で取り出してください（正数が無いときの `none`）。"
+        },
+        {
+          "pattern": "mapToInt\\s*\\(",
+          "minimum": 1,
+          "message": "合計は `mapToInt` で `IntStream` へ切り替えてから求めてください。"
+        },
+        {
+          "pattern": "\\.sum\\s*\\(",
+          "minimum": 1,
+          "message": "合計は `IntStream` の `sum()` で求めてください。"
         }
       ]
     },
@@ -398,7 +423,7 @@
       "objectiveIds": [
         "ch40-o4"
       ],
-      "explanation": "## Streamを安全に使う2つの約束\n\n**① 1つのStreamは1回しか使えません。** 終端操作を呼んだあとにもう一度使うと例外になります。もう一度集計したいときは、元のリストから `stream()` を呼び直します。\n\n**② 外側の変数やリストを書き換えません。** `forEach` の中で外のリストへ `add` するのではなく、`toList` や `collect` の戻り値として受け取ります。外を書き換える処理を **副作用** と呼び、あとで見る並列処理では、これが壊れる原因になります。\n\n## 数だけを扱う `IntStream` と `LongStream`\n\n`IntStream.rangeClosed(1, 5)` は、`1` から `5` までの整数が流れるStreamです。終わりを含まないのは `range` です。\n\n```java\nint[] evens = IntStream.rangeClosed(1, 10)\n        .filter(n -> n % 2 == 0)\n        .toArray();                              // 2, 4, 6, 8, 10\n\nSystem.out.println(evens.length);                // 5\nSystem.out.println(Arrays.stream(evens).sum());  // 30\n```\n\n件数と合計のように2つの結果がほしいときは、このように一度 `toArray()` で配列にしておくと、何度でも使えます。\n\n合計が `int` に収まらないかもしれないときは、**足す前に** `mapToLong` で `long` に変えます。\n\n## 並列にすれば速くなる、とは限らない\n\n`parallelStream()` は、処理をいくつかに分けて同時に動かすStreamです。ただし、付ければ必ず速くなるボタンではありません。十分大きく分割可能なCPU処理で、測定して効果がある場合に検討します。ブロッキングI/O、共有状態への更新、小さなデータでは使わないのが基本です。\n\n### まず、速くならないことを確かめる\n\n```java\nList<Integer> nums = IntStream.rangeClosed(1, 10).boxed().toList();\n\nnums.stream().mapToInt(Integer::intValue).sum();          // 55\nnums.parallelStream().mapToInt(Integer::intValue).sum();  // 55\n```\n\n結果は同じ55です。10件では **分割と合流の手間のほうが大きく**、`parallelStream` に\nしても速くなりません。並列が効くのは「要素が十分多い」「1件あたりの計算が重い」\n「要素どうしが独立している」がそろったときだけです。\n\n### 共有状態へ書き込むと壊れる\n\n```java\nList<Integer> shared = new ArrayList<>();\nnums.parallelStream().forEach(shared::add);   // ← 危険\n```\n\n`ArrayList` はスレッドセーフではないので、これは **要素が欠けたり例外になったりします**。\nしかも毎回壊れるわけではなく、たまたま通ることもあるので気づきにくいのが最悪です。\n\n集めたいときは自分で足さず、`collect` に任せます。\n\n```java\nList<Integer> safe = nums.parallelStream().collect(Collectors.toList());\n```\n\n`collect` は分割ごとに部分結果を作って最後に合流するので、共有状態を触りません。\n\n> ⚠️ 間違えやすい点 … `parallelStream` は既定で共通のスレッドプール\n> （ForkJoinPool.commonPool）を使います。ここで**ブロックするI/Oを待つと、その間プールの\n> workerを占有し、無関係な処理まで遅延させたり、空きスレッドを奪って詰まらせたりする\n> ことがあります**。必ず全部が止まるとは限りませんが、原因の切り分けが難しい遅さになります。\n> I/O待ちを並列化したいなら、\n> 第34章のタスク実行やVirtual Threadsを使います。",
+      "explanation": "## Streamを安全に使う2つの約束\n\n**① 1つのStreamは1回しか使えません。** 終端操作を呼んだあとにもう一度使うと例外になります。もう一度集計したいときは、元のリストから `stream()` を呼び直します。\n\n**② 外側の変数やリストを書き換えません。** `forEach` の中で外のリストへ `add` するのではなく、`toList` や `collect` の戻り値として受け取ります。外を書き換える処理を **副作用** と呼び、あとで見る並列処理では、これが壊れる原因になります。\n\n## 数だけを扱う `IntStream` と `LongStream`\n\n`IntStream.rangeClosed(1, 5)` は、`1` から `5` までの整数が流れるStreamです。終わりを含まないのは `range` です。\n\n```java\nint[] evens = IntStream.rangeClosed(1, 10)\n        .filter(n -> n % 2 == 0)\n        .toArray();                              // 2, 4, 6, 8, 10\n\nSystem.out.println(evens.length);                // 5\nSystem.out.println(Arrays.stream(evens).sum());  // 30\n```\n\n件数と合計のように2つの結果がほしいときは、このように一度 `toArray()` で配列にしておくと、何度でも使えます。\n\n合計や掛け算が `int` に収まらないかもしれないときは、**計算の前に** `mapToLong` で `long` に変えます。\n\n```java\nlong sqSum = List.of(50000).stream()\n        .mapToLong(Integer::longValue).map(v -> v * v).sum();  // 2500000000\n```\n\n## 並列にすれば速くなる、とは限らない\n\n`parallelStream()` は、処理をいくつかに分けて同時に動かすStreamです。ただし、付ければ必ず速くなるボタンではありません。十分大きく分割可能なCPU処理で、測定して効果がある場合に検討します。ブロッキングI/O（通信やファイルの応答を待ち続ける入出力）、共有状態への更新、小さなデータでは使わないのが基本です。\n\n### まず、速くならないことを確かめる\n\n```java\nList<Integer> nums = IntStream.rangeClosed(1, 10)\n        .boxed()    // int の IntStream を Integer の Stream へ戻す\n        .toList();\n\nnums.stream().mapToInt(Integer::intValue).sum();          // 55\nnums.parallelStream().mapToInt(Integer::intValue).sum();  // 55\n```\n\n結果は同じ55です。10件では **分割と合流の手間のほうが大きく**、`parallelStream` に\nしても速くなりません。並列が効くのは「要素が十分多い」「1件あたりの計算が重い」\n「要素どうしが独立している」がそろったときだけです。\n\n### 共有状態へ書き込むと壊れる\n\n```java\nList<Integer> shared = new ArrayList<>();\nnums.parallelStream().forEach(shared::add);   // ← 危険\n```\n\n`ArrayList` はスレッドセーフ（複数スレッドから同時に使っても壊れない性質）ではないので、これは **要素が欠けたり例外になったりします**。\nしかも毎回壊れるわけではなく、たまたま通ることもあるので気づきにくいのが最悪です。\n\n集めたいときは自分で足さず、`collect` に任せます。\n\n```java\nList<Integer> safe = nums.parallelStream().collect(Collectors.toList());\n```\n\n`collect` は分割ごとに部分結果を作って最後に合流するので、共有状態を触りません。\n\n> ⚠️ 間違えやすい点 … `parallelStream` は既定で共通のスレッドプール（あらかじめ用意した作業スレッドを使い回す仕組み、`ForkJoinPool.commonPool`）を使います。ここで**ブロックするI/Oを待つと、その間プールの作業スレッドを占有し、無関係な処理まで遅延させたり、空きスレッドを奪って詰まらせたりすることがあります**。I/O待ちを並列化したいなら、第34章のタスク実行やVirtual Threadsを使います。",
       "samples": [
         {
           "caption": "副作用なしで集約",
@@ -523,11 +548,11 @@
         "ch40-o1",
         "ch40-o3"
       ],
-      "explanation": "## パイプライン全体を設計する\n\nStreamは、元データを**絞り込む → 形を変える → 集める**という流れとして読むと理解しやすくなります。各段階で要素の型がどう変わるかを追ってください。\n\n- `filter` は要素を残すか決める。型は変えない\n- `map` は要素を別の値へ変える。型が変わることがある\n- `collect` や `sum` は最後に結果を作る終端操作\n- `Optional` は「結果が無いかもしれない」ことを戻り値の型で伝える\n\nStreamを一度使ったあと再利用する、途中で外側の可変データを書き換える、`Optional.get()`を存在確認なしで呼ぶ、という書き方は避けます。章末問題では、まず入力と最終結果の型を書き出してからパイプラインを組み立てましょう。\n\n### 並べ替えは `sorted`\n\n`sorted()` は小さい順に並べます。並べ方を決めたいときは、第16章で使った `Comparator` を渡します。\n\n```java\nList<String> sorted = words.stream()\n        .sorted(Comparator.comparingInt(String::length)   // 短い順\n                .thenComparing(w -> w))                   // 同じ長さなら辞書順\n        .toList();\n```",
+      "explanation": "## パイプライン全体を設計する\n\nStreamは、元データを**絞り込む → 形を変える → 集める**という流れとして読むと理解しやすくなります。各段階で要素の型がどう変わるかを追ってください。\n\n- `filter` は要素を残すか決める。型は変えない\n- `map` は要素を別の値へ変える。型が変わることがある\n- `collect` や `sum` は最後に結果を作る終端操作\n- `Optional` は「結果が無いかもしれない」ことを戻り値の型で伝える\n\nStreamを一度使ったあと再利用する、途中で外側の可変データを書き換える、`Optional.get()`を存在確認なしで呼ぶ、という書き方は避けます。章末問題では、まず入力と最終結果の型を書き出してからパイプラインを組み立てましょう。\n\n### 並べ替えは `sorted`\n\n`sorted()` は小さい順に並べます。並べ方を決めたいときは、第16章で使った `Comparator` を渡します。\n\n```java\nList<String> sorted = words.stream()\n        .sorted(Comparator.comparingInt(String::length)   // 短い順\n                .thenComparing(w -> w))                   // 同じ長さなら辞書順\n        .toList();\n```\n\n大きい順（降順）にしてから同点決着を付けるときは、`reversed()` の**うしろ**に `thenComparing` をつなぎます（最後に `reversed()` を付けると、同点決着の順まで逆になります）。\n\n```java\nList<Result> ranked = results.stream()\n        .sorted(Comparator.comparingInt(Result::score).reversed()  // 点数の高い順\n                .thenComparing(Result::name))                      // 同点なら名前順\n        .toList();\n```",
       "samples": [
         {
           "caption": "売上をカテゴリ別に分ける",
-          "code": "import java.util.*;\nimport java.util.stream.*;\n\nrecord Sale(String category, int amount) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Sale> sales = List.of(\n                new Sale(\"book\", 100), new Sale(\"book\", 200), new Sale(\"food\", 50));\n\n        Map<String, List<Integer>> amounts = sales.stream()\n                .collect(Collectors.groupingBy(\n                        Sale::category,\n                        TreeMap::new,\n                        Collectors.mapping(Sale::amount, Collectors.toList())));\n\n        System.out.println(amounts);\n    }\n}\n"
+          "code": "import java.util.*;\nimport java.util.stream.*;\n\nrecord Sale(String category, int amount) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Sale> sales = List.of(\n                new Sale(\"book\", 100), new Sale(\"book\", 200), new Sale(\"food\", 50));\n\n        Map<String, List<Integer>> amounts = sales.stream()\n                .collect(Collectors.groupingBy(\n                        Sale::category,\n                        TreeMap::new,\n                        // 各グループ内の Sale から amount だけを取り出してリストに集める\n                        Collectors.mapping(Sale::amount, Collectors.toList())));\n\n        System.out.println(amounts);\n    }\n}\n"
         }
       ],
       "task": "【基本】整数の重複を除き、小さい順に並べて、半角スペースでつないで出力してください。\n\n`distinct()` で重複を除き、`sorted()` で並べます。`Collectors.joining` でつなぐ前に、`map(String::valueOf)` で文字列に変えます。\n\n入力は、個数 `n`（`0` もあります）、続けて `n` 個の整数です（マイナスも来ます）。`6 3 1 3 2 1 4` なら `1 2 3 4` です。1件も無ければ、空の行を出力します。",
@@ -606,7 +631,7 @@
               "message": "辞書順に出すので、`groupingBy` の2番目の引数へ `TreeMap::new` を渡してください。"
             },
             {
-              "pattern": "summingInt\\s*\\(|reducing\\s*\\(|counting\\s*\\(",
+              "pattern": "summing(?:Int|Long)\\s*\\(|reducing\\s*\\(",
               "minimum": 1,
               "message": "各グループの合計は `Collectors.summingInt` で求めてください。"
             }
@@ -618,7 +643,7 @@
             "ch40-o3"
           ],
           "kind": "applied",
-          "task": "【実践】`pass` 以上の人だけを、**点数の高い順、同じ点なら名前順** に並べ、`名前:点数` の形で出力してください。1人もいなければ `none` と出力します。\n\n入力は、件数 `n`（1以上）、合格点 `pass`、続けて `n` 件の `name score`（`score` は `0` 以上の整数）です。`4 60 a 80 c 59 b 80 d 70` なら、出力はこうです。\n\n```\na:80\nb:80\nd:70\n```",
+          "task": "【実践】`pass` 以上の人だけを、**点数の高い順、同じ点なら名前順** に並べ、`名前:点数` の形で出力してください。1人もいなければ `none` と出力します。\n\n並び順は `Comparator` のメソッド連携（`reversed()` と `thenComparing`）で組み立てます。\n\n入力は、件数 `n`（1以上）、合格点 `pass`、続けて `n` 件の `name score`（`score` は `0` 以上の整数）です。`4 60 a 80 c 59 b 80 d 70` なら、出力はこうです。\n\n```\na:80\nb:80\nd:70\n```",
           "starterCode": "import java.util.*;\n\nrecord Result(String name, int score) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), pass = sc.nextInt();\n        List<Result> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) xs.add(new Result(sc.next(), sc.nextInt()));\n        // TODO 合格者を並べ替えて out に入れ、出力する\n    }\n}\n",
           "visibleCases": [
             {
@@ -662,7 +687,7 @@
               "message": "同点の決着は `thenComparing` でつないでください。`reversed()` を最後に付けると、名前の順まで逆になる点に注意します。"
             },
             {
-              "pattern": "isEmpty\\s*\\(|size\\s*\\(\\s*\\)\\s*==\\s*0|count\\s*\\(\\s*\\)\\s*==\\s*0",
+              "pattern": "isEmpty\\s*\\(|size\\s*\\(\\s*\\)\\s*(?:==|!=|>)\\s*0|count\\s*\\(\\s*\\)\\s*(?:==|!=|>)\\s*0",
               "minimum": 1,
               "message": "合格者が0人のときに `none` を出す分岐を書いてください。"
             }

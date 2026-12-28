@@ -30,7 +30,7 @@
       "id": "45-0",
       "lessonType": "preflight",
       "title": "事前確認：Mavenプロジェクトを動かす準備",
-      "explanation": "## 本題の前に、環境とコードの問題を分ける\n\nこの章から、1ファイルだけでなくMavenプロジェクトを実際にテストします。環境不足をJavaコードの誤りと取り違えないよう、先にJDKとMavenを確認します。この確認には★が付かず、章のクリア条件にも含まれません。\n\nこの教材のlabは **JDK 21以上とMaven 3.9以上** を使います。Gradleは実務で広く使われますが、現在の対象labはMaven構成なのでインストール必須ではありません。実務プロジェクトに`mvnw`や`gradlew`があれば、通常はそのWrapperを優先します。\n\n```bash\njava --version\njavac --version\nmvn --version\n```\n\n`java`だけでなく`javac`も必要です。`mvn --version`には、Maven自身の版とMavenが使用するJavaの場所が表示されます。両方が別のJDKを指している場合は、`JAVA_HOME`と`PATH`を同じJDK 21へそろえます。\n\nこの画面の確認はツールの存在と版だけを調べ、依存ライブラリはダウンロードしません。`labs/testing-maven`で最初に`mvn test`を実行するときは、Maven Centralへ接続できる環境が必要です。会社のproxyや社内repositoryを使う場合は、組織の`settings.xml`に従ってください。",
+      "explanation": "## 本題の前に、環境とコードの問題を分ける\n\nこの章から、1ファイルだけでなくMavenプロジェクトを実際にテストします。環境不足をJavaコードの誤りと取り違えないよう、先にJDKとMavenを確認します。この確認には★が付かず、章のクリア条件にも含まれません。\n\nこの教材の実機演習は **JDK 21以上とMaven 3.9以上** を使います。Gradleは実務で広く使われますが、現在の対象演習はMaven構成なのでインストール必須ではありません。実務プロジェクトに `mvnw` や `gradlew` があれば、通常はそのラッパーを優先します。\n\n```bash\njava --version\njavac --version\nmvn --version\n```\n\n`java` だけでなく `javac` も必要です。`mvn --version` には、Maven自身の版とMavenが使用するJavaの場所が表示されます。両方が別のJDKを指している場合は、`JAVA_HOME` と `PATH` を同じJDK 21へそろえます。\n\nこの画面の確認はツールの存在と版だけを調べ、依存ライブラリはダウンロードしません。`labs/testing-maven` で最初に `mvn test` を実行するときは、Maven Centralへ接続できる環境が必要です。会社のプロキシや社内リポジトリを使う場合は、組織の `settings.xml` に従ってください。",
       "preflight": {
         "buttonLabel": "JDKとMavenを確認する",
         "checks": [
@@ -218,7 +218,7 @@
             "失敗したときの expected/actual の表示が入れ替わる"
           ],
           "answer": 3,
-          "explanation": "JUnitは期待値を左、実測値を右に置く規約です。逆に書くと失敗メッセージの意味が反転します。等価判定の結果そのものは変わりませんが、原因を読み違えやすくなります。"
+          "explanation": "JUnitは期待値を左、実測値を右に置く規約ですが、どちらも同じ型なのでコンパイルエラーにはならず、テストも通常どおり実行され等価判定の結果も変わりません。ただし失敗メッセージの expected と actual が逆転するため、原因を読み違えやすくなります。"
         }
       ],
       "libs": [
@@ -263,11 +263,11 @@
       "samples": [
         {
           "caption": "依存を差し替える",
-          "code": "interface RateSource {\n    int rate();\n}\n\nclass Price {\n    static int total(int base, RateSource r) {\n        return base + base * r.rate() / 100;\n    }\n}\n\npublic class Main {\n    public static void main(String[] a) {\n        RateSource stub = () -> 10;\n        System.out.println(Price.total(1000, stub));\n    }\n}\n"
+          "code": "interface RateSource {\n    int rate();\n}\n\nclass Price {\n    static int total(int base, RateSource r) {\n        return base + base * r.rate() / 100;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        RateSource stub = () -> 10;\n        System.out.println(Price.total(1000, stub));\n    }\n}\n"
         }
       ],
       "task": "税率を外から教えてもらって、税込価格を計算します。\n\n1. `total` は、`source.rate()` で税率を受け取り、税込価格 `base + base * 税率 / 100` を返す。`base` か税率が負なら `IllegalArgumentException` を投げる\n2. `main` は、**入力された税率をそのまま返す偽物** の `RateSource` をラムダで作り、`total` に渡して結果を表示する（例外のときに `INVALID` と表示する部分は、ひな形にあります）\n\n入力は、基準の価格 `base`、税率 `rate` の順です（どちらもマイナスが来ます）。`1000 10` なら `1100`、`-1 10` なら `INVALID` です。",
-      "starterCode": "import java.util.*;\n\ninterface RateSource {\n    int rate();\n}\n\nclass PriceService {\n    static int total(int base, RateSource source) {\n        // TODO source から税率を受け取り、負なら例外、そうでなければ税込価格を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int base = sc.nextInt();\n        int rate = sc.nextInt();\n\n        try {\n            // TODO rate を返す RateSource を作り、total の結果を表示する\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\ninterface RateSource {\n    int rate();\n}\n\nclass PriceService {\n    static int total(int base, RateSource source) {\n        // TODO source から税率を受け取り、負なら例外、そうでなければ税込価格を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int base = sc.nextInt();\n        int rate = sc.nextInt();\n\n        try {\n            // TODO rate を返す RateSource を作り、total の結果を表示する\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
       "visibleCases": [
         {
           "label": "10パーセント",
@@ -306,7 +306,7 @@
         "偽物は `RateSource source = () -> rate;` です。引数はなく、`rate` を返すだけのラムダです。",
         "`total` の最初で `int rate = source.rate();` と受け取り、`base < 0 || rate < 0` なら例外を投げます。"
       ],
-      "solution": "import java.util.*;\n\ninterface RateSource {\n    int rate();\n}\n\nclass PriceService {\n    static int total(int base, RateSource source) {\n        int rate = source.rate();\n        if (base < 0 || rate < 0) {\n            throw new IllegalArgumentException();\n        }\n        return base + base * rate / 100;\n    }\n}\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int base = sc.nextInt();\n        int rate = sc.nextInt();\n\n        try {\n            RateSource source = () -> rate;\n            System.out.println(PriceService.total(base, source));\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
+      "solution": "import java.util.*;\n\ninterface RateSource {\n    int rate();\n}\n\nclass PriceService {\n    static int total(int base, RateSource source) {\n        int rate = source.rate();\n        if (base < 0 || rate < 0) {\n            throw new IllegalArgumentException();\n        }\n        return base + base * rate / 100;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int base = sc.nextInt();\n        int rate = sc.nextInt();\n\n        try {\n            RateSource source = () -> rate;\n            System.out.println(PriceService.total(base, source));\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
       "quiz": [
         {
           "question": "アプリのRepositoryを、実際のDBにつないで確かめます。このテストは、どの層に当たるでしょう。",
@@ -354,7 +354,7 @@
       "objectiveIds": [
         "ch45-o4"
       ],
-      "explanation": "## コンパイルから配布用のファイルまでを、1つのコマンドで\n\nファイルが増え、他の人が作ったライブラリも使うようになると、`javac` を手で打つのは大変です。**Maven** は、プロジェクトの設計書 `pom.xml` を読んで、ライブラリの用意、コンパイル、テスト、まとめる作業を代わりにやってくれます。この一連の作業を **ビルド** と呼びます。\n\n| コマンド | やること |\n|---|---|\n| `mvn test` | コンパイルして、テストを走らせる |\n| `mvn package` | さらに、配布用のファイル（JAR）を作る |\n\nソースの置き場所は決まっています。本体は `src/main/java`、テストは `src/test/java` です。**JAR** は、クラスファイルなどを1つにまとめたZIP形式のファイルです。\n\n`pom.xml` には、使うライブラリの版（バージョン）を必ず書きます。誰がいつビルドしても、同じ結果になるようにするためです。\n\n:::more モジュールで、使ってよい範囲を決める（2問目で使います）\nJavaには、パッケージをさらにまとめた **モジュール** という単位があります。`module-info.java` に、次の2つを書きます。\n\n- `exports パッケージ名;` … このパッケージは、外から使ってよい\n- `requires モジュール名;` … このモジュールを使う\n\n`exports` に書かなかったパッケージは、`public` なクラスがあっても、外からは使えません。`labs/modules` に、2つのモジュールの小さな例があります。\n:::\n\n### ビルドすると何ができるか\n\n```\n$ mvn test\n[INFO] Running cafe.lab.PriceServiceTest\n[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS\n\n$ mvn package\ntarget/testing-maven-lab-1.0.0-SNAPSHOT.jar\n```\n\n`target/` の中は役割で分かれています。\n\n| 場所 | 中身 |\n|---|---|\n| `target/classes` | 本体のクラス（JARに入る） |\n| `target/test-classes` | テストのクラス（**JARに入らない**） |\n| `target/*.jar` | 配布する成果物 |\n\n### scopeは「どの場面のクラスパスで必要か」の宣言\n\n依存ライブラリは、コンパイル時・通常実行時・テスト時のどこで必要かが違います。Mavenのscopeは、そのライブラリを**どのクラスパスへ載せるか**と、依存先へ伝播させるかを指定します。\n\n| scope | 本体のコンパイル | 通常実行 | テスト | 主な用途 |\n|---|---|---|---|---|\n| `compile`（既定） | ○ | ○ | ○ | 本体コードから使い、実行時にも必要 |\n| `test` | × | × | ○ | JUnitなどテストだけで使う |\n| `provided` | ○ | × | ○ | 実行環境やアプリサーバーが用意する |\n| `runtime` | × | ○ | ○ | JDBCドライバーなど実行時に初めて必要 |\n\n:::more ライブラリの中身は、JARに入るのか\nここで注意したいのは、scopeだけでは「依存ライブラリの中身を成果物へ詰め込むか」は決まらないことです。通常のMaven JARへ自動的に入るのは、基本的に自分の `target/classes` のクラスとリソースです。依存JARは別に置いてクラスパスへ追加します。依存まで1つへまとめたfat JAR（uber JAR）を作るなら、Maven Shade Pluginなどの追加設定が必要です。WARでは、`compile` や `runtime` の依存が通常 `WEB-INF/lib` へ入るため、**JAR・WAR・fat JARを分けて考えます**。\n:::\n\nJUnitが `test` なのは、テストを動かすときだけ必要だからです。Jakarta EEのAPIが `provided` なのは、アプリサーバーが実行時に同じAPIを提供するからです（第21章）。\n\n> ⚠️ 間違えやすい点 … `SNAPSHOT` は「まだ確定していない版」で、同じバージョン番号のまま\n> 中身が差し替わります。再現性が要るビルド（本番へ出すもの）では、依存に `SNAPSHOT` を\n> 使わないこと。「昨日は通ったのに今日落ちる」の原因になります。\n\n必須演習では、成功表示だけでは要件を満たしていないMavenビルドを実際に直し、続いてモジュールの公開境界をコンパイルで確認します。",
+      "explanation": "## コンパイルから配布用のファイルまでを、1つのコマンドで\n\nファイルが増え、他の人が作ったライブラリも使うようになると、`javac` を手で打つのは大変です。**Maven** は、プロジェクトの設計書 `pom.xml` を読んで、ライブラリの用意、コンパイル、テスト、まとめる作業を代わりにやってくれます。この一連の作業を **ビルド** と呼びます。\n\n| コマンド | やること |\n|---|---|\n| `mvn test` | コンパイルして、テストを走らせる |\n| `mvn package` | さらに、配布用のファイル（JAR）を作る |\n\nソースの置き場所は決まっています。本体は `src/main/java`、テストは `src/test/java` です。**JAR** は、クラスファイルなどを1つにまとめたZIP形式のファイルです。\n\n`pom.xml` には、使うライブラリの版（バージョン）を必ず書きます。誰がいつビルドしても、同じ結果になるようにするためです。ライブラリがさらに別のライブラリを要求する「推移的依存」で版が衝突したときは、Mavenが最終的に選んだ依存ツリーを確認して版をそろえます。\n\n:::more モジュールで、使ってよい範囲を決める（確認クイズと2問目で使います）\nJavaには、パッケージをさらにまとめた **モジュール** という単位があります。`module-info.java` に、次の2つを書きます。\n\n- `exports パッケージ名;` … このパッケージは、外から使ってよい\n- `requires モジュール名;` … このモジュールを使う\n\n`exports` に書かなかったパッケージは、`public` なクラスがあっても、外からは使えません。`labs/modules` に、2つのモジュールの小さな例があります。\n:::\n\n### ビルドすると何ができるか\n\n```\n$ mvn test\n[INFO] Running cafe.lab.PriceServiceTest\n[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS\n\n$ mvn package\ntarget/testing-maven-lab-1.0.0-SNAPSHOT.jar\n```\n\n`target/` の中は役割で分かれています。\n\n| 場所 | 中身 |\n|---|---|\n| `target/classes` | 本体のクラス（JARに入る） |\n| `target/test-classes` | テストのクラス（**JARに入らない**） |\n| `target/*.jar` | 配布する成果物 |\n\n### scopeは「どの場面のクラスパスで必要か」の宣言\n\n依存ライブラリは、コンパイル時・通常実行時・テスト時のどこで必要かが違います。Mavenのscopeは、そのライブラリを**どのクラスパスへ載せるか**と、依存先へ伝播させるかを指定します。\n\n| scope | 本体のコンパイル | 通常実行 | テスト | 主な用途 |\n|---|---|---|---|---|\n| `compile`（既定） | ○ | ○ | ○ | 本体コードから使い、実行時にも必要 |\n| `test` | × | × | ○ | JUnitなどテストだけで使う |\n| `provided` | ○ | × | ○ | 実行環境やアプリサーバーが用意する |\n| `runtime` | × | ○ | ○ | JDBCドライバーなど実行時に初めて必要 |\n\n:::more ライブラリの中身は、JARに入るのか（確認クイズに1問出ます）\nここで注意したいのは、scopeだけでは「依存ライブラリの中身を成果物へ詰め込むか」は決まらないことです。通常のMaven JARへ自動的に入るのは、基本的に自分の `target/classes` のクラスとリソースです。依存JARは別に置いてクラスパスへ追加します。依存まで1つへまとめたfat JAR（uber JAR）を作るなら、Maven Shade Pluginなどの追加設定が必要です。WARでは、`compile` や `runtime` の依存が通常 `WEB-INF/lib` へ入るため、**JAR・WAR・fat JARを分けて考えます**。\n:::\n\nJUnitが `test` なのは、テストを動かすときだけ必要だからです。Jakarta EEのAPIが `provided` なのは、アプリサーバーが実行時に同じAPIを提供するからです（第21章）。\n\n> ⚠️ 間違えやすい点 … `SNAPSHOT` は「まだ確定していない版」で、同じバージョン番号のまま\n> 中身が差し替わります。再現性が要るビルド（本番へ出すもの）では、依存に `SNAPSHOT` を\n> 使わないこと。「昨日は通ったのに今日落ちる」の原因になります。\n\n必須演習では、成功表示だけでは要件を満たしていないMavenビルドを実際に直し、続いてモジュールの公開境界をコンパイルで確認します。",
       "samples": [],
       "quiz": [
         {
@@ -388,14 +388,14 @@
             "実行環境が提供する前提なので、配布物へ含めなくてよい"
           ],
           "answer": 1,
-          "explanation": "scopeは主に、どのクラスパスで依存を使うかを決めます。通常のJARへ依存のクラスをまとめる機能ではありません。1つのfat JARへまとめる場合はShade Pluginなどを別途設定します。"
+          "explanation": "通常のJARへ依存クラスが自動コピーされることはありません（1つにまとめるならShade Pluginなどでfat JARを作ります）。テスト専用なのは `test`、実行環境が提供するのは `provided` の役割です。`compile` はコンパイルと通常実行の両方のクラスパスに必要ですが、依存JARは別に並べて渡します。"
         }
       ],
       "kind": "applied",
       "type": "runtime-lab",
       "task": "【実ビルド演習】`labs/testing-maven/build-exercise` の `pom.xml` を直してください。ソースとテストは変更しません。\n\n今のビルドは `BUILD SUCCESS` で終わります。しかし、成功と出ているのに、次の4つの問題があります。\n\n1. テストが1つも走っていない\n2. テスト用のJUnitが、実行時の依存にも混ざっている\n3. 配布用のJARに、テストのクラスや、ビルド途中のファイルまで入っている\n4. 版を書いていないプラグインがあり、あとで同じ結果を再現できない\n\nまず `mvn clean package` を実行し、表示と `target` の中身を見て、4つの問題を確かめるところから始めてください。\n\n提出すると、`mvn clean package dependency:list` を実際に実行し、テストの結果、依存の一覧、JARの中身、Mavenの警告を調べます。",
       "runtimeLab": {
-        "name": "Mavenビルド and artifact lab",
+        "name": "Mavenビルドと成果物演習",
         "source": "labs/testing-maven/build-exercise",
         "exclude": [
           "reference"
@@ -404,7 +404,7 @@
           "./run-runtime-lab.sh"
         ],
         "timeoutSeconds": 60,
-        "verification": "mvn clean package dependency:listを実際に実行し、testの実行結果・依存scope・JARの中身・版の明示を確認する",
+        "verification": "mvn clean package dependency:list を実際に実行し、テストの実行結果・依存のscope・JARの中身・版の明示を確認する",
         "capabilities": [
           "build"
         ],
@@ -417,19 +417,19 @@
         "checks": [
           {
             "id": "maven-tests-run",
-            "label": "9件のtestが実際に走り、すべて成功する"
+            "label": "9件のテストが実際に走り、すべて成功する"
           },
           {
             "id": "maven-test-scope",
-            "label": "JUnitがtestのときだけ必要な依存として解決される"
+            "label": "JUnitがテストのときだけ必要な依存として解決される"
           },
           {
             "id": "maven-jar-content",
-            "label": "JARに本体のclassだけが入り、testのclassは入らない"
+            "label": "JARに本体のクラスだけが入り、テストのクラスは入らない"
           },
           {
             "id": "maven-pinned-versions",
-            "label": "依存とpluginの版が明示され、再現できるビルドになる"
+            "label": "依存とプラグインの版が明示され、再現できるビルドになる"
           }
         ],
         "editableFiles": [
@@ -453,7 +453,7 @@
           "type": "runtime-lab",
           "task": "【実モジュール演習】`labs/modules/boundary-exercise` で、2つの `module-info.java` を書いてください。\n\n`cafe.greeting` モジュールには、外に見せるパッケージ `cafe.greeting` と、内部用の `cafe.greeting.internal` があります。\n\n1. `src/cafe.greeting/module-info.java` … 外に見せるパッケージ **だけ** を公開する\n2. `src/cafe.app/module-info.java` … 使うモジュールを宣言する\n\n内部用のパッケージまで公開しても動きますが、それでは中身を守れないので不合格です。\n\n提出すると、次のことを確かめます。\n\n- 2つのモジュールがコンパイルできる\n- 別のモジュールから、公開したパッケージは使えて、内部用は使えない\n- JARにまとめて `java --module-path` で起動でき、`jar --describe-module` の公開範囲が正しい",
           "runtimeLab": {
-            "name": "Module boundary lab",
+            "name": "モジュール公開境界演習",
             "source": "labs/modules/boundary-exercise",
             "exclude": [
               "reference"
@@ -462,7 +462,7 @@
               "./run-runtime-lab.sh"
             ],
             "timeoutSeconds": 60,
-            "verification": "module-source-pathでのcompile、別moduleからの参照可否、JAR起動、describe-moduleの公開範囲を確認する",
+            "verification": "module-source-path でのコンパイル、別モジュールからの参照可否、JAR起動、describe-module の公開範囲を確認する",
             "capabilities": [
               "jdk-tool"
             ],
@@ -475,19 +475,19 @@
             "checks": [
               {
                 "id": "modules-compile",
-                "label": "2つのmoduleをまとめてcompileできる"
+                "label": "2つのモジュールをまとめてコンパイルできる"
               },
               {
                 "id": "modules-boundary",
-                "label": "公開したpackageだけが他moduleから使える"
+                "label": "公開したパッケージだけが他モジュールから使える"
               },
               {
                 "id": "modules-jar-run",
-                "label": "JARへまとめてmodule-pathから起動できる"
+                "label": "JARへまとめて module-path から起動できる"
               },
               {
                 "id": "modules-describe",
-                "label": "describe-moduleの公開範囲が最小になる"
+                "label": "describe-module の公開範囲が最小になる"
               }
             ],
             "editableFiles": [
@@ -520,81 +520,81 @@
         "ch45-o3",
         "ch45-o4"
       ],
-      "explanation": "## テストとビルドは、何を確かめたかで判断する\n\nJUnitでは正常値だけでなく境界値と例外を、利用者から見える振る舞いとして検証します。単体テストは外部依存をtest doubleへ置き換えて速く回し、DBやHTTPとの接続差は結合テスト、重要な利用経路は少数のE2Eで補います。\n\nビルドが成功しても、testがskipされていたり、必要な成果物やモジュール境界が検証されていなければ品質の証拠になりません。依存関係も最終的に選ばれた版を調べ、互換性のある組み合わせへ固定します。",
+      "explanation": "## テストとビルドは、何を確かめたかで判断する\n\nJUnitでは正常値だけでなく境界値と例外を、利用者から見える振る舞いとして検証します。単体テストは外部依存をテストダブルへ置き換えて速く回し、DBやHTTPとの接続差は結合テスト、重要な利用経路は少数のE2Eで補います。\n\nビルドが成功しても、テストがスキップされていたり、必要な成果物やモジュール境界が検証されていなければ品質の証拠になりません。依存ライブラリがさらに依存する「推移的依存」で版が食い違う場合も、Mavenが最終的に選んだ依存ツリーを調べ、BOM（版一覧をまとめて管理する定義）や依存管理で互換性のある組み合わせへ固定します。",
       "samples": [
         {
           "caption": "復習用サンプル：例外が起きたことも1つの結果として比べる",
-          "code": "public class Main {\n    public static void main(String[] a) {\n        String actual;\n        try {\n            actual = String.valueOf(Integer.parseInt(\"x\"));\n        } catch (NumberFormatException e) {\n            actual = \"INVALID\";\n        }\n        System.out.println(actual.equals(\"INVALID\") ? \"PASS\" : \"FAIL\");\n    }\n}\n",
+          "code": "public class Main {\n    public static void main(String[] args) {\n        String actual;\n        try {\n            actual = String.valueOf(Integer.parseInt(\"x\"));\n        } catch (NumberFormatException e) {\n            actual = \"INVALID\";\n        }\n        System.out.println(actual.equals(\"INVALID\") ? \"PASS\" : \"FAIL\");\n    }\n}\n",
           "expected": "PASS"
         }
       ],
       "lessonType": "concept",
       "quiz": [
         {
-          "question": "不正な割引率で`IllegalArgumentException`が出る仕様をJUnitで確認する方法はどれでしょう。",
+          "question": "不正な割引率で `IllegalArgumentException` が出る仕様をJUnitで確認する方法はどれでしょう。",
           "choices": [
-            "`assertThrows`で例外型を確認する",
+            "`assertThrows` で例外型を確認する",
             "標準出力に例外名が出るかだけを見る",
-            "例外をcatchしてtestを成功扱いにする",
-            "正常値のtestだけで代用する"
+            "例外を `catch` してテストを成功扱いにする",
+            "正常値のテストだけで代用する"
           ],
           "answer": 0,
-          "explanation": "例外も公開された振る舞いです。`assertThrows`で期待する型を明示して確認します。"
+          "explanation": "例外も公開された仕様なので `assertThrows` で期待する例外型を明示して確認します。標準出力の目視では自動検証できず、単純な `catch` は例外が投げられなかった場合も見逃します。正常値だけでは異常系の境界が守られているか確認できません。"
         },
         {
           "question": "注文計算を速く頻繁に確認し、DBとのSQL差も検出したい構成はどれでしょう。",
           "choices": [
             "計算とDB接続をE2Eだけでまとめて確認する",
-            "計算は単体test、DBは実DBの結合testで確認する",
-            "DBをmockした単体testだけで接続差も確認する",
+            "計算は単体テスト、DBは実DBの結合テストで確認する",
+            "DBをmockした単体テストだけで接続差も確認する",
             "本番配備後の手動確認だけで両方を代用する"
           ],
           "answer": 1,
-          "explanation": "速いロジック確認と、実DBでしか分からない境界の確認を別の層へ置きます。"
+          "explanation": "速いロジック確認は単体テスト、実DBとのSQLやスキーマ差は結合テストへ分けます。E2Eだけでは遅く原因も絞りにくく、mockした単体テストでは実DBのSQL誤りを検出できません。本番後の手動確認では障害を事前に防げません。"
         },
         {
-          "question": "mockの呼び出し回数へ細かく依存したtestが、振る舞いを変えないrefactoringで壊れます。見直す点はどれでしょう。",
+          "question": "mockの呼び出し回数へ細かく依存したテストが、振る舞いを変えないリファクタリングで壊れます。見直す点はどれでしょう。",
           "choices": [
             "内部メソッド名をさらに固定する",
-            "privateメソッドを公開して個別に検証する",
+            "`private` メソッドを公開して個別に検証する",
             "利用者から見える結果を中心に検証する",
-            "refactoringを禁止する"
+            "リファクタリングを禁止する"
           ],
           "answer": 2,
-          "explanation": "内部の手順より公開された入力・結果・副作用を検証すると、実装変更に耐えやすくなります。"
+          "explanation": "内部の手順より、公開された入力・戻り値・副作用など利用者から見える結果を中心に検証します。内部メソッド名を固定したり `private` を公開すると変更耐性がさらに落ち、リファクタリングを禁止すると保守性が悪化します。"
         },
         {
-          "question": "Mavenが`BUILD SUCCESS`ですが、`-DskipTests`が指定されていました。適切な判断はどれでしょう。",
+          "question": "Mavenが `BUILD SUCCESS` ですが、`-DskipTests` が指定されていました。適切な判断はどれでしょう。",
           "choices": [
-            "testも成功した証拠になる",
+            "テストも成功した証拠になる",
             "依存の脆弱性も検査済みになる",
             "本番と同じJDKで作った証拠になる",
-            "test未実行なので検証済みとは言えない"
+            "テスト未実行なので検証済みとは言えない"
           ],
           "answer": 3,
-          "explanation": "成功した工程を確認する必要があります。testをskipしたビルドはtest合格を示しません。"
+          "explanation": "`-DskipTests` はテスト実行を飛ばす指定なので、`BUILD SUCCESS` でもテスト合格の証拠にはなりません。また、依存の脆弱性検査や本番JDKとの一致を保証する仕組みでもないため、何を実際に実行したかを確認する必要があります。"
         },
         {
-          "question": "Javaのモジュールで内部packageを外部moduleから使えないようにする宣言はどれでしょう。",
+          "question": "Javaのモジュールで内部パッケージを外部モジュールから使えないようにする宣言はどれでしょう。",
           "choices": [
-            "必要なpackageだけを`exports`する",
-            "各packageを`opens`して公開する",
-            "classpathの順番だけを変える",
-            "JAR名へprivateと付ける"
+            "必要なパッケージだけを `exports` する",
+            "各パッケージを `opens` して公開する",
+            "クラスパスの順番だけを変える",
+            "JAR名へ `private` と付ける"
           ],
           "answer": 0,
-          "explanation": "module-info.javaの`exports`で外部へ公開するpackageを明示します。"
+          "explanation": "`module-info.java` で外部へ見せるパッケージだけを `exports` し、内部パッケージを書かないことで隠蔽します。`opens` はリフレクション用の公開であり利用制御にはならず、クラスパス順やJAR名はモジュールのアクセス制御には効きません。"
         },
         {
-          "question": "同じライブラリの異なる版が推移的依存から要求されています。最初に確認するものはどれでしょう。",
+          "question": "同じライブラリの異なる版が推移的依存（依存先がさらに要求する依存）から要求されています。最初に確認するものはどれでしょう。",
           "choices": [
-            "ソースのimport文の並び",
-            "Mavenが最終的に選んだ依存tree",
-            "testクラスの名前の長さ",
+            "ソースの `import` 文の並び",
+            "Mavenが最終的に選んだ依存ツリー",
+            "テストクラスの名前の長さ",
             "JARをコピーした回数"
           ],
           "answer": 1,
-          "explanation": "実際に解決された依存treeを確認してから、BOMや依存管理で互換性のある版へそろえます。"
+          "explanation": "まず `mvn dependency:tree` 等でMavenが最終的に解決した依存ツリーを確認し、その後BOMや依存管理で互換性のある版へそろえます。`import` の並びやテストクラス名、JARのコピー回数は依存解決の版選択とは無関係です。"
         }
       ]
     },
@@ -605,7 +605,7 @@
         "ch45-o2",
         "ch45-o3"
       ],
-      "explanation": "## パラメータ化テストで同じ仕様を表にする\n\n値だけが違うテストを何個も書き写すと、直すときに漏れが出ます。`@ParameterizedTest` を使うと、**1つのテストを、値を変えて何度も実行** できます。値は `@CsvSource` に、1行が1回ぶんになるように並べます。\n\n```java\n@ParameterizedTest\n@CsvSource({\n    \"1000, 0, 1000\",\n    \"1000, 100, 0\",\n    \"999, 10, 900\"\n})\nvoid discounts(int price, int rate, int expected) {\n    assertEquals(expected, service.discounted(price, rate));\n}\n```\n\n:::more @MethodSource … オブジェクトも渡せる（3問目で使います）\nレコードや業務オブジェクトを渡す、長いデータに意味のある名前を付ける、といった場合は `@MethodSource` を使います。通常、供給メソッドは `static` にし、`Stream<Arguments>` などを返します。\n\n```java\nstatic Stream<Arguments> invalidPrices() {\n    return Stream.of(\n        Arguments.of(-1, 10),\n        Arguments.of(1000, 101)\n    );\n}\n\n@ParameterizedTest\n@MethodSource(\"invalidPrices\")\nvoid rejectsInvalidInput(int price, int rate) {\n    assertThrows(IllegalArgumentException.class,\n            () -> service.discounted(price, rate));\n}\n```\n\n教材画面の `MiniJUnit` は `@CsvSource` までの小さな練習用実装です。`@MethodSource` を含む実際のJUnitは `labs/testing-maven` で動かします。\n:::\n\n## 準備と後片付けはテストごとに閉じる\n\n`@BeforeEach` は各テストの直前、`@AfterEach` は各テストの直後に動きます。前のテストが残したListやDB行を次のテストに使わせず、毎回既知の状態から始めます。\n\n```java\n@BeforeEach\nvoid setUp() {\n    repository = new FakeOrderRepository();\n    repository.save(new Order(1L, \"NEW\"));\n}\n```\n\n:::more 一時ファイルやDBの後片付け（3問目で使います）\n一時ファイルを使うテストでは `@TempDir Path tempDir` が便利です。JUnitがテスト専用ディレクトリを用意し、既定ではテスト終了後に削除します。固定の `/tmp/test.txt` を全テストで共有すると、並列実行や前回の残骸で結果が変わります。\n\nDBや外部サーバーの後片付けは、作ったデータをそのテストが削除するか、トランザクションをロールバックします。後片付けが失敗した場合も見逃さず、次のテストを汚さない仕組みにします。\n:::\n\n## 不安定なテストを作らない\n\n同じコードなのに成功と失敗を繰り返すテストを**flaky test（不安定なテスト）**と呼びます。代表的な原因と対策は次のとおりです。\n\n| 原因 | 安定させる方法 |\n|---|---|\n| 現在時刻を直接読む | `Clock` を注入し、`Clock.fixed` で固定する |\n| 乱数が毎回変わる | `Random` を注入し、テストではseedを固定する |\n| テスト間でstatic状態・同じファイル・同じDB行を共有 | テストごとに新しく作り、固有IDを使って後片付けする |\n| 実行順を前提にする | どのテストも単独で通る状態にする |\n| 非同期処理を `Thread.sleep` で待つ | 条件が成立するまで期限付きで待ち、超過時に状態を表示する |\n| 実ネットワークや現在の外部データに依存 | 偽物（stub/fake）に替え、外部連携は別の統合テストで確かめる |\n\n:::more テストが実行される順番\nJUnitの既定順序は再現可能ですが、意図的に分かりにくいアルゴリズムです。順序を推測して依存するのではなく、各テストを独立させます。「落ちたら再実行して通るまで待つ」は原因を隠すだけで、安定化ではありません。\n:::\n\n## stub・fakeを理解してからMockitoを選ぶ\n\nテスト対象の外側を置き換えるものを**テストダブル**と呼びます。\n\n- **stub**: 決めた問い合わせに決めた値を返す。ラムダや小さな無名クラスでも作れる\n- **fake**: メモリ上のリポジトリなど、簡略化した実装として状態を持ち、ある程度本物らしく動く\n- **mock**: 「何回呼ばれたか」「どの引数で呼ばれたか」というやり取りも検証する\n\nまずは、手で書いたstubやfakeで十分です。\n\n**fake** は、たとえばDBの代わりに `Map` に保存するクラスです。\n\n```java\nclass FakeUserRepository implements UserRepository {\n    private final Map<Long, User> users = new HashMap<>();\n\n    public Optional<User> findById(long id) {\n        return Optional.ofNullable(users.get(id));   // 無ければ空の Optional\n    }\n}\n```\n\n`Optional.ofNullable(x)` は、`x` が `null` なら空の `Optional`、そうでなければ `x` を入れた `Optional` を作ります。\n\n:::more Mockitoを使うと、どう書くか\nMockitoは、偽物を自動で作るライブラリです。\n\n```java\nRateSource source = mock(RateSource.class);\nwhen(source.rate()).thenReturn(10);       // stubbing\nPriceService service = new PriceService(source);\nassertEquals(1100, service.total(1000));  // 結果を検証\nverify(source).rate();                    // 呼び出し自体が契約のときだけ\n```\n\n内部メソッドの呼び順まで細かく `verify` すると、外から見える結果が同じリファクタリングでもテストが壊れます。まず戻り値や保存結果を検証し、相互作用が業務上の契約である箇所にだけmockを使います。\n:::\n\n公式資料: [JUnitのアノテーション](https://docs.junit.org/current/writing-tests/annotations.html) / [Parameterized Tests](https://docs.junit.org/6.0.3/writing-tests/parameterized-classes-and-tests.html) / [@TempDir](https://docs.junit.org/current/writing-tests/built-in-extensions.html) / [Mockito API](https://javadoc.io/doc/org.mockito/mockito-core/latest/index.html)",
+      "explanation": "## パラメータ化テストで同じ仕様を表にする\n\n値だけが違うテストを何個も書き写すと、直すときに漏れが出ます。`@ParameterizedTest` を使うと、**1つのテストを、値を変えて何度も実行** できます。値は `@CsvSource` に、1行が1回ぶんになるように並べます。\n\n```java\n@ParameterizedTest\n@CsvSource({\n    \"1000, 0, 1000\",\n    \"1000, 100, 0\",\n    \"999, 10, 900\"\n})\nvoid discounts(int price, int rate, int expected) {\n    assertEquals(expected, service.discounted(price, rate));\n}\n```\n\n:::more @MethodSource … オブジェクトも渡せる（確認クイズ・3問目で使います）\nレコードや業務オブジェクトを渡す、長いデータに意味のある名前を付ける、といった場合は `@MethodSource` を使います。通常、供給メソッドは `static` にし、`Stream<Arguments>` などを返します。\n\n```java\nstatic Stream<Arguments> invalidPrices() {\n    return Stream.of(\n        Arguments.of(-1, 10),\n        Arguments.of(1000, 101)\n    );\n}\n\n@ParameterizedTest\n@MethodSource(\"invalidPrices\")\nvoid rejectsInvalidInput(int price, int rate) {\n    assertThrows(IllegalArgumentException.class,\n            () -> service.discounted(price, rate));\n}\n```\n\n教材画面の `MiniJUnit` は `@CsvSource` までの小さな練習用実装です。`@MethodSource` を含む実際のJUnitは `labs/testing-maven` で動かします。\n:::\n\n## 準備と後片付けはテストごとに閉じる\n\n`@BeforeEach` は各テストの直前、`@AfterEach` は各テストの直後に動きます。前のテストが残したListやDB行を次のテストに使わせず、毎回既知の状態から始めます。\n\n```java\n@BeforeEach\nvoid setUp() {\n    repository = new FakeOrderRepository();\n    repository.save(new Order(1L, \"NEW\"));\n}\n```\n\n:::more 一時ファイルやDBの後片付け（確認クイズ・3問目で使います）\n一時ファイルを使うテストでは `@TempDir Path tempDir` が便利です。JUnitがテスト専用ディレクトリを用意し、既定ではテスト終了後に削除します。固定の `/tmp/test.txt` を全テストで共有すると、並列実行や前回の残骸で結果が変わります。\n\nDBや外部サーバーの後片付けは、作ったデータをそのテストが削除するか、トランザクション（複数のDB更新をまとめて確定・取り消しする単位。第46章で学びます）をロールバックして取り消します。後片付けが失敗した場合も見逃さず、次のテストを汚さない仕組みにします。\n:::\n\n## 不安定なテストを作らない\n\n同じコードなのに成功と失敗を繰り返すテストを**flaky test（不安定なテスト）**と呼びます。代表的な原因と対策は次のとおりです。\n\n| 原因 | 安定させる方法 |\n|---|---|\n| 現在時刻を直接読む | `Clock` を注入し、`Clock.fixed` で固定する |\n| 乱数が毎回変わる | `Random` を注入し、テストではseedを固定する |\n| テスト間でstatic状態・同じファイル・同じDB行を共有 | テストごとに新しく作り、固有IDを使って後片付けする |\n| 実行順を前提にする | どのテストも単独で通る状態にする |\n| 非同期処理を `Thread.sleep` で待つ | 条件が成立するまで期限付きで待ち、超過時に状態を表示する |\n| 実ネットワークや現在の外部データに依存 | 偽物（stub/fake）に替え、外部連携は別の統合テストで確かめる |\n\n:::more テストが実行される順番\nJUnitの既定順序は再現可能ですが、意図的に分かりにくいアルゴリズムです。順序を推測して依存するのではなく、各テストを独立させます。「落ちたら再実行して通るまで待つ」は原因を隠すだけで、安定化ではありません。\n:::\n\n## stub・fakeを理解してからMockitoを選ぶ\n\nテスト対象の外側を置き換えるものを**テストダブル**と呼びます。\n\n- **stub**: 決めた問い合わせに決めた値を返す。ラムダや小さな無名クラスでも作れる\n- **fake**: メモリ上のリポジトリなど、簡略化した実装として状態を持ち、ある程度本物らしく動く\n- **mock**: 「何回呼ばれたか」「どの引数で呼ばれたか」というやり取りも検証する\n\nまずは、手で書いたstubやfakeで十分です。\n\n**fake** は、たとえばDBの代わりに `Map` に保存するクラスです。\n\n```java\nclass FakeUserRepository implements UserRepository {\n    private final Map<Long, User> users = new HashMap<>();\n\n    public Optional<User> findById(long id) {\n        return Optional.ofNullable(users.get(id));   // 無ければ空の Optional\n    }\n}\n```\n\n`Optional.ofNullable(x)` は、`x` が `null` なら空の `Optional`、そうでなければ `x` を入れた `Optional` を作ります。\n\n:::more Mockitoを使うと、どう書くか（確認クイズに1問出ます）\nMockitoは、偽物を自動で作るライブラリです。\n\n```java\nRateSource source = mock(RateSource.class);\nwhen(source.rate()).thenReturn(10);       // stubbing\nPriceService service = new PriceService(source);\nassertEquals(1100, service.total(1000));  // 結果を検証\nverify(source).rate();                    // 呼び出し自体が契約のときだけ\n```\n\n内部メソッドの呼び順まで細かく `verify` すると、外から見える結果が同じリファクタリングでもテストが壊れます。まず戻り値や保存結果を検証し、相互作用が業務上の契約である箇所にだけmockを使います。\n:::\n\n公式資料: [JUnitのアノテーション](https://docs.junit.org/current/writing-tests/annotations.html) / [Parameterized Tests](https://docs.junit.org/6.0.3/writing-tests/parameterized-classes-and-tests.html) / [@TempDir](https://docs.junit.org/current/writing-tests/built-in-extensions.html) / [Mockito API](https://javadoc.io/doc/org.mockito/mockito-core/latest/index.html)",
       "points": [
         "単純な表は@CsvSource、オブジェクトを組み立てるデータは@MethodSourceを使い分ける",
         "@BeforeEachや@TempDirで、テストごとに既知の状態を作る",
@@ -681,10 +681,10 @@
         {
           "question": "数値3つだけを変えて同じ検証を繰り返す場合、まず適したデータ源はどれですか。",
           "choices": [
-            "@AfterEach",
-            "@CsvSource",
-            "@TempDir",
-            "@Disabled"
+            "`@AfterEach`",
+            "`@CsvSource`",
+            "`@TempDir`",
+            "`@Disabled`"
           ],
           "answer": 1,
           "explanation": "`@AfterEach` は後片付け、`@TempDir` は一時ディレクトリの用意、`@Disabled` はテストの無効化で、どれも値を供給する注釈ではありません。数値や短い文字列を並べるだけなら `@CsvSource` が、表をテストのすぐ隣に置けて読みやすくなります。"
@@ -692,16 +692,16 @@
         {
           "question": "複数フィールドを持つ業務オブジェクトを組み立ててパラメータ化テストへ渡したい場合の選択肢はどれですか。",
           "choices": [
-            "@MethodSourceからStream<Arguments>などを返す",
-            "`@ValueSource`へオブジェクトを並べて渡す",
-            "`@CsvSource`の1列へJSON文字列を書いて渡す",
-            "`@BeforeEach`で組み立て、フィールドへ入れて共有する"
+            "`@MethodSource` から `Stream<Arguments>` などを返す",
+            "`@ValueSource` へオブジェクトを並べて渡す",
+            "`@CsvSource` の1列へJSON文字列を書いて渡す",
+            "`@BeforeEach` で組み立て、フィールドへ入れて共有する"
           ],
           "answer": 0,
           "explanation": "`@MethodSource` ならJavaコードで意味のあるテストデータを組み立てられます。`@ValueSource` は単一の定数しか渡せず、`@CsvSource` の1列へJSON文字列を書くと、その解析コードをテスト側に抱えることになります。`@BeforeEach` で作ってフィールドを共有すると、テスト間の独立が崩れます。"
         },
         {
-          "question": "@BeforeEachでリポジトリを毎回作り直す主な目的はどれですか。",
+          "question": "`@BeforeEach` でリポジトリを毎回作り直す主な目的はどれですか。",
           "choices": [
             "作り直す回数を数えて、テストの実行時間を測るため",
             "前のテストが残した状態へ依存させないため",
@@ -712,7 +712,7 @@
           "explanation": "`@BeforeEach` は実行時間を測る仕組みでも、実行順を固定する仕組みでもなく、本番データを読み込むためのものでもありません。目的は各テストを**既知の初期状態から始める**ことです。前のテストが残したリストやDBの行に依存しなくなるので、単独で走らせても一括で走らせても同じ結果になります。"
         },
         {
-          "question": "一時ファイルを使うJUnitテストで@TempDirを使う利点はどれですか。",
+          "question": "一時ファイルを使うJUnitテストで `@TempDir` を使う利点はどれですか。",
           "choices": [
             "固定のパスを共有でき、テスト間でファイルを受け渡せる",
             "テスト専用ディレクトリを受け取り、既定で終了後の削除も任せられる",
@@ -742,7 +742,7 @@
             "実装内部のメソッドの呼び出し順を、検証で固定する"
           ],
           "answer": 1,
-          "explanation": "Mockitoは便利な選択肢ですが必須ではありません。外から見える結果の検証を優先し、相互作用が契約のときにmockを使います。"
+          "explanation": "Mockitoは便利な選択肢ですが必須ではなく、すべての依存を原則Mockitoに置き換える必要はありません（手書きのstubやfakeで十分な場面も多いです）。戻り値の検証をやめたり内部の呼び出し順を固定したりするとリファクタリングで壊れやすいテストになるため、読みやすさや相互作用の契約検証に効く場合に選びます。"
         }
       ],
       "extraTasks": [
@@ -807,7 +807,7 @@
           "type": "project",
           "task": "【実JUnit演習】`labs/testing-maven/junit-exercise` で、本物のJUnitを使います。直すファイルは2つです。\n\n**1. `DiscountReport`（本体）を直す**\n\n`RequirementsTest` のうち2件が失敗しています。まず `mvn test` を実行し、どのテストの何が違ったかを読んでください。出力先のフォルダが無いときと、同じファイルに書き直したときの動きが間違っています。\n\n**2. `DiscountReportTest`（テスト）を書き直す**\n\n今のテストは、自分で作った一時フォルダを片付けていません。\n\n- `@TempDir` を付けた `Path` のフィールドと `@BeforeEach` で、テストごとに空の出力先を用意する\n- 複数の入力は、`@ParameterizedTest` と `@MethodSource` で2件以上並べる（値を返すメソッドは `static`）\n\n提出すると、コピーしたフォルダで `mvn test` を実行します。`RequirementsTest` は変更できません。",
           "project": {
-            "name": "Real JUnit maintainability lab",
+            "name": "実JUnit保守性演習",
             "source": "labs/testing-maven/junit-exercise",
             "exclude": [
               "reference"
@@ -817,7 +817,7 @@
               "test"
             ],
             "timeoutSeconds": 60,
-            "verification": "変更不能な受け入れテストを含む実JUnitのtestが`mvn test`で全て成功する",
+            "verification": "変更不能な受け入れテストを含む実JUnitのテストが `mvn test` で全て成功する",
             "editableFiles": [
               {
                 "path": "src/main/java/cafe/lab/DiscountReport.java",

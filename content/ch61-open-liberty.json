@@ -29,8 +29,8 @@
     {
       "id": "61-0",
       "lessonType": "preflight",
-      "title": "事前確認：Open Liberty labを起動する準備",
-      "explanation": "## Libertyの設定を学ぶ前に起動条件をそろえる\n\n`labs/frameworks/open-liberty`はJDK 21、Maven 3.9以上、HTTPの9080番とHTTPSの9443番ポートを使います。ここで確認するのはOpen Libertyの知識ではなく、labを動かせるローカル環境です。★や章のクリア条件には影響しません。\n\n```bash\ncd labs/frameworks/open-liberty\nmvn liberty:dev\n# 別のターミナルで確認\ncurl 'http://localhost:9080/api/greeting?name=Java'\n```\n\n初回はLibertyランタイムと依存関係を取得します。ポートが使用中の場合、Javaコードを変更しても解決しません。既存のサーバーを停止するか、`src/main/liberty/config/server.xml`の`httpEndpoint`と確認URLを一緒に変更します。",
+      "title": "事前確認：Open Liberty演習を起動する準備",
+      "explanation": "## Libertyの設定を学ぶ前に起動条件をそろえる\n\n`labs/frameworks/open-liberty`はJDK 21、Maven 3.9以上、HTTPの9080番とHTTPSの9443番ポートを使います。ここで確認するのはOpen Libertyの知識ではなく、演習を動かせるローカル環境です。★や章のクリア条件には影響しません。\n\n```bash\ncd labs/frameworks/open-liberty\nmvn liberty:dev\n# 別のターミナルで確認\ncurl 'http://localhost:9080/api/greeting?name=Java'\n```\n\n初回はLibertyランタイムと依存関係を取得します。ポートが使用中の場合、Javaコードを変更しても解決しません。既存のサーバーを停止するか、`src/main/liberty/config/server.xml`の`httpEndpoint`と確認URLを一緒に変更します。",
       "preflight": {
         "buttonLabel": "Libertyの準備を確認する",
         "checks": [
@@ -152,7 +152,7 @@
       "objectiveIds": [
         "ch61-o2"
       ],
-      "explanation": "Open Libertyは、たくさんの機能を持っていますが、**使うと書いた機能しか動きません**。1つ1つの機能を **Feature** と呼び、`server.xml` の `<featureManager>` に並べます。Mavenに依存を足すだけでは、サーバーの機能は有効になりません。\n\n```xml\n<featureManager>\n    <feature>restfulWS-4.0</feature>\n    <feature>cdi-4.1</feature>\n    <feature>validation-3.1</feature>\n    <feature>jsonb-3.0</feature>\n    <feature>mpHealth-4.0</feature>\n</featureManager>\n```\n\n| Feature | 使えるようになるもの |\n|---|---|\n| `restfulWS-4.0` | `@Path` などのREST API |\n| `cdi-4.1` | `@Inject` |\n| `validation-3.1` | `@NotBlank` などの入力の検査 |\n| `jsonb-3.0` | JavaとJSONの変換 |\n| `mpHealth-4.0` | 動いているかを答えるURL |\n| `persistence-3.2` | JPA |\n| `mpConfig-3.1` | 設定の値の読み込み |\n\n## 受け付けるポートを決める\n\n```xml\n<httpEndpoint id=\"defaultHttpEndpoint\"\n              httpPort=\"9080\"\n              httpsPort=\"9443\"/>\n```\n\nこれだけだと、同じPCからしかつながりません。ほかのPCからも受けるなら、`host=\"*\"` を足します。\n\n:::more まとめて有効にする書き方と、選び方\n多数のJakarta EE機能をまとめて使う場合は`jakartaee-11.0`というplatform featureを1個有効にできます。最近の構成では、`<platform>jakartaee-11.0</platform>`を宣言し、`<feature>restfulWS</feature>`のようなversionless featureを組み合わせる方法もあります。platformが各Featureの版を決めるので、同じプラットフォーム内で版をそろえやすくなります。一方、個別のversioned featureは「このAPI版を使い続ける」という意図が設定に直接残ります。チームで方式を統一してください。\n\n「必要な分だけ有効にすると何がうれしいか」は、(1)サーバーの役割が設定から読める、(2)不要な機能と攻撃面を減らせる、(3)API版を意識して更新できる、という3点です。なおJakarta EE 11全体を使うこと自体が悪いわけではありません。複数機能を広く使う業務アプリならplatform featureの方が保守しやすい場合もあります。最小化を目的化せず、利用機能と運用方針に合う単位を選びます。\n:::\n",
+      "explanation": "Open Libertyは、たくさんの機能を持っていますが、**使うと書いた機能しか動きません**。1つ1つの機能を **Feature** と呼び、`server.xml` の `<featureManager>` に並べます。Mavenに依存を足すだけでは、サーバーの機能は有効になりません。\n\n```xml\n<featureManager>\n    <feature>restfulWS-4.0</feature>\n    <feature>cdi-4.1</feature>\n    <feature>validation-3.1</feature>\n    <feature>jsonb-3.0</feature>\n    <feature>mpHealth-4.0</feature>\n</featureManager>\n```\n\n| Feature | 使えるようになるもの |\n|---|---|\n| `restfulWS-4.0` | `@Path` などのREST API |\n| `cdi-4.1` | `@Inject` |\n| `validation-3.1` | `@NotBlank` などの入力の検査 |\n| `jsonb-3.0` | JavaとJSONの変換 |\n| `mpHealth-4.0` | 動いているかを答えるURL |\n| `persistence-3.2` | JPA |\n| `mpConfig-3.1` | 設定の値の読み込み |\n\n## 受け付けるポートを決める\n\n```xml\n<httpEndpoint id=\"defaultHttpEndpoint\"\n              httpPort=\"9080\"\n              httpsPort=\"9443\"/>\n```\n\nこれだけだと、同じPCからしかつながりません。ほかのPCからも受けるなら、`host=\"*\"` を足します。\n\n:::more まとめて有効にする書き方と、選び方（確認クイズに1問出ます）\n多数のJakarta EE機能をまとめて使う場合は`jakartaee-11.0`というplatform featureを1個有効にできます。最近の構成では、`<platform>jakartaee-11.0</platform>`を宣言し、`<feature>restfulWS</feature>`のようなversionless featureを組み合わせる方法もあります。platformが各Featureの版を決めるので、同じプラットフォーム内で版をそろえやすくなります。一方、個別のversioned featureは「このAPI版を使い続ける」という意図が設定に直接残ります。チームで方式を統一してください。\n\n「必要な分だけ有効にすると何がうれしいか」は、(1)サーバーの役割が設定から読める、(2)不要な機能と攻撃面を減らせる、(3)API版を意識して更新できる、という3点です。なおJakarta EE 11全体を使うこと自体が悪いわけではありません。複数機能を広く使う業務アプリならplatform featureの方が保守しやすい場合もあります。最小化を目的化せず、利用機能と運用方針に合う単位を選びます。\n:::\n",
       "samples": [],
       "type": "artifact",
       "task": "Open LibertyでREST APIを動かすための `server.xml` を完成させます。\n\n1. `<featureManager>` の中に、次の5つの機能を1回ずつ書く\n   - Jakarta REST\n   - CDI\n   - Validation（入力の検査）\n   - JSON-B（JSONの変換）\n   - MicroProfile Health\n2. `defaultHttpEndpoint` の `<httpEndpoint>` を書く。HTTPのポートは `9080`、HTTPSのポートは `9443` にする\n\nFeatureの名前は、解説の表を見てください。書く順番や字下げは自由です。",
@@ -379,7 +379,7 @@
             "業務ルールの分岐が期待どおりか"
           ],
           "answer": 2,
-          "explanation": "普通のJavaとして呼ぶテストで確かめられるのは、戻り値や業務ルールまでです。`@Path` による経路の登録や `@Inject` による注入はコンテナが行うので、61-6の実サーバーで確かめます。"
+          "explanation": "普通のJavaとして呼ぶテストで確かめられるのは、戻り値やServiceへ渡す引数、業務ルールの分岐までです。`@Path` による経路登録や `@Inject` による注入はコンテナが行うため、61-6の実サーバーで確かめます。"
         }
       ]
     },
@@ -389,7 +389,7 @@
       "objectiveIds": [
         "ch61-o4"
       ],
-      "explanation": "**MicroProfile** は、サービスを本番で動かすときに共通して必要になる機能を、仕様としてまとめたものです。Jakarta EEが業務アプリの土台、MicroProfileがその運用を助ける部品、と考えてください。\n\n| 名前 | できること |\n|---|---|\n| Config | 設定の値を、コードの外から読む |\n| Health | 動いているかを答えるURLを作る |\n| Fault Tolerance | 時間切れ、再試行などを注釈で書く |\n| OpenAPI | APIの説明書を作る |\n\n## Config … 設定をコードの外に出す\n\n`META-INF/microprofile-config.properties` に書きます。\n\n```properties\ncafe.menu.url=http://localhost:8080/menu\ncafe.menu.timeout-ms=1500\n\n# このファイルの優先順位\nconfig_ordinal=150\n```\n\nコードでは、`@ConfigProperty` を付けて受け取ります。\n\n```java\n@Inject\n@ConfigProperty(name = \"cafe.menu.url\")\nString url;\n\n@Inject\n@ConfigProperty(name = \"cafe.menu.timeout-ms\", defaultValue = \"1000\")\nint timeoutMs;\n```\n\n`defaultValue` は、どこにも値が無いときに使われます。`defaultValue` も値も無ければ、**アプリは起動に失敗します**。設定し忘れに、すぐ気づけます。\n\n同じ名前の値がいくつかの場所にあるときは、**数の大きいほう** が使われます。\n\n| 場所 | 優先順位（何も書かないとき） |\n|---|---|\n| 起動するときに渡す値（システムプロパティ） | 400 |\n| 環境変数 | 300 |\n| `microprofile-config.properties` | 100（`config_ordinal` で変えられる） |\n\nだから、ファイルに書いた値は、環境変数で上書きできます。環境変数の名前は、英数字のほかを `_` に変えて、大文字にします。`cafe.menu.timeout-ms` なら `CAFE_MENU_TIMEOUT_MS` です。\n\n**パスワードやAPIキーは、このファイルに書きません。** Gitに入る場所に一度置くと、消しても履歴に残るからです。環境変数などで渡します。\n\n## Health … 動いているかを答える\n\n```java\n@Readiness\n@ApplicationScoped\npublic class DatabaseReadiness implements HealthCheck {\n    @Inject\n    Database database;\n\n    @Override\n    public HealthCheckResponse call() {\n        return database.ping()\n            ? HealthCheckResponse.up(\"database\")\n            : HealthCheckResponse.down(\"database\");\n    }\n}\n```\n\n`@Readiness` は「要求を受けられるか」、`@Liveness` は「生きているか」です。`@Readiness` がだめなら要求が来なくなり、`@Liveness` がだめなら再起動されます。DBの一時的な障害を `@Liveness` に入れると、何度も再起動してしまいます。\n\n:::more Fault Tolerance … うまくいかない相手とのつき合い方\n- **Timeout** … 一定の時間で待つのをやめる\n- **Retry** … もう一度試す。2回動いても困らない処理だけに付ける\n- **Circuit Breaker** … 失敗が続く相手への呼び出しを、しばらく止める\n- **Bulkhead** … 同時に動かす数を制限し、ほかの処理まで止まらないようにする\n:::",
+      "explanation": "**MicroProfile** は、サービスを本番で動かすときに共通して必要になる機能を、仕様としてまとめたものです。Jakarta EEが業務アプリの土台、MicroProfileがその運用を助ける部品、と考えてください。\n\n| 名前 | できること |\n|---|---|\n| Config | 設定の値を、コードの外から読む |\n| Health | 動いているかを答えるURLを作る |\n| Fault Tolerance | 時間切れ、再試行などを注釈で書く |\n| OpenAPI | APIの説明書を作る |\n\n## Config … 設定をコードの外に出す\n\n`META-INF/microprofile-config.properties` に書きます。\n\n```properties\ncafe.menu.url=http://localhost:8080/menu\ncafe.menu.timeout-ms=1500\n\n# このファイルの優先順位\nconfig_ordinal=150\n```\n\nコードでは、`@ConfigProperty` を付けて受け取ります。\n\n```java\n@Inject\n@ConfigProperty(name = \"cafe.menu.url\")\nString url;\n\n@Inject\n@ConfigProperty(name = \"cafe.menu.timeout-ms\", defaultValue = \"1000\")\nint timeoutMs;\n```\n\n`defaultValue` は、どこにも値が無いときに使われます。`defaultValue` も値も無ければ、**アプリは起動に失敗します**。設定し忘れに、すぐ気づけます。\n\n同じ名前の値がいくつかの場所にあるときは、**数の大きいほう** が使われます。\n\n| 場所 | 優先順位（何も書かないとき） |\n|---|---|\n| 起動するときに渡す値（システムプロパティ） | 400 |\n| 環境変数 | 300 |\n| `microprofile-config.properties` | 100（`config_ordinal` で変えられる） |\n\nだから、ファイルに書いた値は、環境変数で上書きできます。環境変数の名前は、英数字のほかを `_` に変えて、大文字にします。`cafe.menu.timeout-ms` なら `CAFE_MENU_TIMEOUT_MS` です。\n\n**パスワードやAPIキーは、このファイルに書きません。** Gitに入る場所に一度置くと、消しても履歴に残るからです。環境変数などで渡します。\n\n## Health … 動いているかを答える\n\n```java\n@Readiness\n@ApplicationScoped\npublic class DatabaseReadiness implements HealthCheck {\n    @Inject\n    Database database;\n\n    @Override\n    public HealthCheckResponse call() {\n        return database.ping()\n            ? HealthCheckResponse.up(\"database\")\n            : HealthCheckResponse.down(\"database\");\n    }\n}\n```\n\n`@Readiness` は「要求を受けられるか」、`@Liveness` は「生きているか」です。`@Readiness` がだめなら要求が来なくなり、`@Liveness` がだめなら再起動されます。DBの一時的な障害を `@Liveness` に入れると、何度も再起動してしまいます。\n\n:::more Fault Tolerance … うまくいかない相手とのつき合い方（確認クイズに1問出ます）\n- **Timeout** … 一定の時間で待つのをやめる\n- **Retry** … もう一度試す。2回動いても困らない処理だけに付ける\n- **Circuit Breaker** … 失敗が続く相手への呼び出しを、しばらく止める\n- **Bulkhead** … 同時に動かす数を制限し、ほかの処理まで止まらないようにする\n:::",
       "samples": [],
       "task": "設定ファイル `META-INF/microprofile-config.properties` を直します。今は、APIキーがそのまま書かれています。\n\n1. APIキーの行を、このファイルから **消す**（動かすときに、環境変数で渡します）\n2. `cafe.orders.endpoint` を `http://localhost:8080/orders` にする\n3. `cafe.orders.timeout-ms` を `2000` にする\n4. `config_ordinal` を `150` にする（環境変数の300より小さいので、環境変数で上書きできるままです）",
       "hints": [
@@ -551,15 +551,15 @@
           "explanation": "Zero Migrationは、Featureの版を変えなければ、ランタイムを新しくしても設定やアプリを直さずに済む、という設計です。そのためFeatureの版を上げることも、設定の書き直しも、再コンパイルも要りません。ただし自分たちのアプリの動きまでは保証されないので、テストと段階的な公開は残ります。"
         },
         {
-          "question": "Open Liberty runtimeだけでなく、Jakarta EE featureの版とJavaも同時に上げます。Zero Migrationだけを根拠に無修正と判断できますか。",
+          "question": "Open Libertyランタイムだけでなく、Jakarta EE Featureの版とJavaも同時に上げます。Zero Migrationだけを根拠に無修正と判断できますか。",
           "choices": [
-            "判断できる。runtime名が同じなら他の版は関係しない",
-            "判断できない。仕様版とJavaの変更は別のcompatibility確認が必要",
-            "判断できる。LTS JDKならfeature差を吸収する",
-            "判断できない。Zero Migrationではruntime更新も禁止される"
+            "判断できる。ランタイム名が同じなら他の版は関係しない",
+            "判断できない。仕様版とJavaの変更は別の互換性確認が必要",
+            "判断できる。LTSのJDKならFeature差を吸収する",
+            "判断できない。Zero Migrationではランタイム更新も禁止される"
           ],
           "answer": 1,
-          "explanation": "Zero Migrationの対象はruntime更新時の互換性です。仕様feature、Java、アプリ依存の更新は別に移行と回帰testを計画します。"
+          "explanation": "Zero Migrationの対象はFeature版を維持したランタイム更新時の互換性であり、ランタイム更新を禁止する仕組みではありません。ランタイム名が同じでも仕様版やJavaの更新は別問題で、LTSのJDKがFeature差を吸収することもないため、別途移行調査と回帰テストが必要です。"
         }
       ],
       "lessonType": "concept"
@@ -571,7 +571,7 @@
         "ch61-o3",
         "ch61-o4"
       ],
-      "explanation": "## テスト\n\nOpen Libertyでも、純粋なServiceのJUnit、Resourceの境界テスト、実サーバーを起動する結合テストを分けます。`liberty:dev`では変更を反映しながらテストでき、MavenのFailsafe Pluginを組み合わせれば、サーバー起動後にHTTP経由の統合テストを実行できます。本番と同じFeature、設定、Java版で確認することが大切です。\n\n## 運用\n\n運用ではMicroProfile Health、構造化ログ、メトリクス、トレースを監視基盤へ接続します。`server.xml`や環境変数は成果物と同様にレビューし、Featureの変更、ポート、TLS、データソース、秘密情報の渡し方を管理します。コンテナではランタイムイメージの更新とアプリWARの更新を分けて追跡できます。\n\n## InstantOn … 途中まで起動した状態を保存しておく\n\nInstantOnはOpen Liberty固有の起動高速化手段です。CRIU（実行中プロセスの状態を保存・復元するLinuxの仕組み）を使い、JVMとアプリを途中まで起動したcheckpointをイメージへ保存します。コンテナ起動時は通常の初期化を最初から繰り返さずrestoreするため、ミリ秒単位の起動を狙えます。アプリをOS向けのネイティブ実行ファイルへ事前コンパイルする方式とは異なり、JVM/JITの実行特性を保ったまま高速起動を狙う方法です。\n\n:::more InstantOnを使うときの条件\nただしInstantOnは通常起動のスイッチではありません。Linux、CRIU、対応JDK、コンテナ権限、対応Featureなどの条件を確認する必要があります。checkpoint時に秘密情報や外部接続を固定しないよう、初期化をcheckpoint前とrestore後のどちらで行うかも設計します。まず通常のJVM起動を正しく運用し、起動時間が要件上の問題になったときに測定して採用してください。\n\n起動の速さだけで製品を選ばず、長時間稼働時の性能、メモリ、ビルド・運用の複雑さ、プラットフォーム制約を合わせて比較します。\n\n:::\n\n必須演習ではOpen Libertyの`server.xml`、Jakarta Validation、MicroProfile Healthを編集し、実サーバーのHTTP応答を確認します。InstantOn対応表をJavaで分類する問題は任意です。",
+      "explanation": "## テスト\n\nOpen Libertyでも、純粋なServiceのJUnit、Resourceの境界テスト、実サーバーを起動する結合テストを分けます。`liberty:dev`では変更を反映しながらテストでき、MavenのFailsafe Pluginを組み合わせれば、サーバー起動後にHTTP経由の統合テストを実行できます。本番と同じFeature、設定、Java版で確認することが大切です。\n\n## 運用\n\n運用ではMicroProfile Health、構造化ログ、メトリクス、トレースを監視基盤へ接続します。`server.xml`や環境変数は成果物と同様にレビューし、Featureの変更、ポート、TLS、データソース、秘密情報の渡し方を管理します。コンテナではランタイムイメージの更新とアプリWARの更新を分けて追跡できます。\n\n## InstantOn … 途中まで起動した状態を保存しておく\n\nInstantOnはOpen Liberty固有の起動高速化手段です。CRIU（実行中プロセスの状態を保存・復元するLinuxの仕組み）を使い、JVMとアプリを途中まで起動したcheckpointをイメージへ保存します。コンテナ起動時は通常の初期化を最初から繰り返さずrestoreするため、ミリ秒単位の起動を狙えます。アプリをOS向けのネイティブ実行ファイルへ事前コンパイルする方式とは異なり、JVM/JITの実行特性を保ったまま高速起動を狙う方法です。\n\n:::more InstantOnを使うときの条件（確認クイズに1問出ます）\nただしInstantOnは通常起動のスイッチではありません。Linux、CRIU、対応JDK、コンテナ権限、対応Featureなどの条件を確認する必要があります。checkpoint時に秘密情報や外部接続を固定しないよう、初期化をcheckpoint前とrestore後のどちらで行うかも設計します。まず通常のJVM起動を正しく運用し、起動時間が要件上の問題になったときに測定して採用してください。\n\n起動の速さだけで製品を選ばず、長時間稼働時の性能、メモリ、ビルド・運用の複雑さ、プラットフォーム制約を合わせて比較します。\n\n:::\n\n必須演習ではOpen Libertyの`server.xml`、Jakarta Validation、MicroProfile Healthを編集し、実サーバーのHTTP応答を確認します。InstantOn対応表をJavaで分類する問題は任意です。",
       "samples": [],
       "quiz": [
         {
@@ -583,7 +583,7 @@
             "JITの最適化結果をファイルへ保存し、次回の起動で読み直す"
           ],
           "answer": 1,
-          "explanation": "CRIUを利用した復元方式であり、ネイティブ実行ファイルへの事前コンパイルとは別の方法です。復元後も設定は与え直せます。"
+          "explanation": "InstantOnはCRIUでJVMプロセスをcheckpoint/restoreする方式で、OSのネイティブ実行ファイルへの事前コンパイルやJIT最適化結果の保存とは異なります。JVM実行の利点を保ったまま高速起動でき、復元後も環境設定を与え直せます。"
         },
         {
           "question": "InstantOn導入前に確認することはどれですか？",
@@ -611,7 +611,7 @@
           "./run-runtime-lab.sh"
         ],
         "timeoutSeconds": 60,
-        "verification": "JUnit後に実WARをbuild・配備し、Feature起動ログ、REST、Validation、Readiness、停止を確認する",
+        "verification": "JUnit後に実WARをビルド・配備し、Feature起動ログ、REST、Validation、Readiness、停止を確認する",
         "capabilities": [
           "server",
           "http"
@@ -625,7 +625,7 @@
         "checks": [
           {
             "id": "liberty-war",
-            "label": "mvn test後にResourceを含むWARをbuildする"
+            "label": "mvn test後にResourceを含むWARをビルドする"
           },
           {
             "id": "liberty-features",
@@ -645,7 +645,7 @@
           },
           {
             "id": "liberty-stop",
-            "label": "検証後にLiberty processとHTTP listenerを停止する"
+            "label": "検証後にLibertyプロセスとHTTPリスナーを停止する"
           }
         ],
         "editableFiles": [

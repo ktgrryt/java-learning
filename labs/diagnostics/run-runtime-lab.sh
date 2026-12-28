@@ -1,9 +1,10 @@
 #!/usr/bin/env sh
 set -u
 
+rm -rf runtime
 mkdir -p runtime/classes
-duration="$(sed -n 's/^duration=//p' exercise/jfr.options)"
-settings="$(sed -n 's/^settings=//p' exercise/jfr.options)"
+duration="$(sed -n 's/^[[:space:]]*duration[[:space:]]*=[[:space:]]*//p' exercise/jfr.options | head -1 | tr -d '\015' | sed 's/[[:space:]]*$//')"
+settings="$(sed -n 's/^[[:space:]]*settings[[:space:]]*=[[:space:]]*//p' exercise/jfr.options | head -1 | tr -d '\015' | sed 's/[[:space:]]*$//')"
 case "$duration" in 2s|3s|4s|5s) ;; *) duration=1s ;; esac
 case "$settings" in default|profile) ;; *) settings=invalid ;; esac
 
@@ -15,7 +16,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-if [ "$settings" = invalid ] || ! javac --release 21 -d runtime/classes AllocationDemo.java; then
+if [ "$settings" = invalid ] || ! javac -encoding UTF-8 --release 21 -d runtime/classes AllocationDemo.java; then
   printf 'JQ_CHECK\tFAIL\tjfr-recording\tJFRの設定またはJavaソースが不正です\n'
   printf 'JQ_CHECK\tFAIL\tjfr-summary\tJFR記録を要約できません\n'
   printf 'JQ_CHECK\tFAIL\tjfr-profile\tprofile設定を選んでください\n'

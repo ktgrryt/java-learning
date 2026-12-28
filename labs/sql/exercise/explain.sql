@@ -1,3 +1,5 @@
+-- TODO: この上に orders(status, created_at) の複合インデックスを作る CREATE INDEX を追加する
+--       下の ANALYZE と EXPLAIN (ANALYZE, FORMAT JSON) はそのまま残す
 ANALYZE orders;
 
 EXPLAIN (ANALYZE, FORMAT JSON)

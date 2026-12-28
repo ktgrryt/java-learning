@@ -28,10 +28,10 @@
     {
       "id": "28-0",
       "lessonType": "preflight",
-      "title": "事前確認：実サーバーで認可 labを動かす準備",
-      "explanation": "## 実サーバーへ配備して確かめます\n\nこの章の`runtime-lab`はBasic認証つき・なしのHTTPを実サーバーへ当てて、401と403の出方を確かめます。`mvn package`でWARを作り、**Open Liberty 26.0.0.8**を採点側が確保した動的ポートで起動して、HTTPで実測します。使うFeatureは`restfulWS-4.0`・`cdi-4.1`・`jsonb-3.0`・`appSecurity-6.0`です。\n\nLibertyの本体はMavenが取得します（`~/.m2`へ約120MB）。**初回だけ**時間がかかり、2回目以降はキャッシュから起動します。コンテナは使いません。\n\nlabは成功・失敗・タイムアウトのいずれでもサーバーを停止します。提出のたびに一時ディレクトリで動くので、`labs/`の中身は書き換わりません。この事前確認は★対象外です。",
+      "title": "事前確認：実サーバーで認可演習を動かす準備",
+      "explanation": "## 実サーバーへ配備して確かめます\n\nこの章の実機演習は、Basic認証つき・なしのHTTPを実サーバーへ当てて、401と403の出方を確かめます。`mvn package`でWARを作り、**Open Liberty 26.0.0.8**を採点側が確保した動的ポートで起動して、HTTPで実測します。使う機能（Feature）は`restfulWS-4.0`・`cdi-4.1`・`jsonb-3.0`・`appSecurity-6.0`です。\n\nLibertyの本体はMavenが取得します（`~/.m2`へ約120MB）。**初回だけ**時間がかかり、2回目以降はキャッシュから起動します。コンテナは使いません。\n\n演習は成功・失敗・タイムアウトのいずれでもサーバーを停止します。提出のたびに一時ディレクトリで動くので、`labs/`の中身は書き換わりません。この事前確認は★対象外です。",
       "preflight": {
-        "buttonLabel": "認可 labの準備を確認する",
+        "buttonLabel": "認可演習の準備を確認する",
         "checks": [
           {
             "id": "java-runtime",
@@ -70,11 +70,11 @@
       "samples": [
         {
           "caption": "PathとGETを付ける",
-          "code": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@Path(\"/hello\")   // このURLを受け持つ\nclass HelloResource {\n    @GET   // GETの要求に答える\n    @Produces(MediaType.TEXT_PLAIN)\n    String hello() {\n        return \"hello\";\n    }\n}\n\npublic class RestSample {\n    public static void main(String[] a) {\n        // この教材では注釈は働かないので、メソッドを直接呼んで確かめる\n        System.out.println(new HelloResource().hello());\n    }\n}\n"
+          "code": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@Path(\"/hello\")   // このURLを受け持つ\nclass HelloResource {\n    @GET   // GETの要求に答える\n    @Produces(MediaType.TEXT_PLAIN)\n    String hello() {\n        return \"hello\";\n    }\n}\n\npublic class RestSample {\n    public static void main(String[] args) {\n        // この教材では注釈は働かないので、メソッドを直接呼んで確かめる\n        System.out.println(new HelloResource().hello());\n    }\n}\n"
         }
       ],
       "task": "商品を1件返すAPIのクラスに、注釈を付けて完成させます。メソッドの中身は書いてあります。\n\n| 付ける所 | 決めること |\n|---|---|\n| クラス | URLは `/products`、返す形式はJSON |\n| `find` メソッド | GETで呼ばれる。URLの続きは `/{id}` |\n| `find` の引数 `id` | URLの `{id}` の部分を受け取る |\n\nJSONの形式は `MediaType.APPLICATION_JSON` と書きます。\n\n入力は、IDの整数が1つです（登録の無い番号も来ます）。`1` なら `1:book:1200`、`9` なら `not found` と出力されます。",
-      "starterCode": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord ProductDto(long id, String name, int price) { }\n\n// ① URL と、返す形式\nclass ProductResource {\n    private final Map<Long, ProductDto> data = Map.of(1L, new ProductDto(1, \"book\", 1200), 2L, new ProductDto(2, \"pen\", 150));\n\n    // ② GET で呼ばれること、URL の続き。③ 引数 id にも注釈を付ける\n    ProductDto find(long id) {\n        return data.get(id);\n    }\n}\n\npublic class RestResource {\n    public static void main(String[] a) {\n        long id = new Scanner(System.in).nextLong();\n        ProductDto p = new ProductResource().find(id);\n        System.out.println(p == null ? \"not found\" : p.id() + \":\" + p.name() + \":\" + p.price());\n    }\n}\n",
+      "starterCode": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord ProductDto(long id, String name, int price) { }\n\n// ① URL と、返す形式\nclass ProductResource {\n    private final Map<Long, ProductDto> data = Map.of(1L, new ProductDto(1, \"book\", 1200), 2L, new ProductDto(2, \"pen\", 150));\n\n    // ② GET で呼ばれること、URL の続き。③ 引数 id にも注釈を付ける\n    ProductDto find(long id) {\n        return data.get(id);\n    }\n}\n\npublic class RestResource {\n    public static void main(String[] args) {\n        long id = new Scanner(System.in).nextLong();\n        ProductDto p = new ProductResource().find(id);\n        System.out.println(p == null ? \"not found\" : p.id() + \":\" + p.name() + \":\" + p.price());\n    }\n}\n",
       "visibleCases": [
         {
           "label": "ID 1",
@@ -98,7 +98,7 @@
         "クラスには `@Path(\"/products\")` と `@Produces(MediaType.APPLICATION_JSON)` を付けます。",
         "メソッドには `@GET` と `@Path(\"/{id}\")`、引数には `find(@PathParam(\"id\") long id)` の形で付けます。"
       ],
-      "solution": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord ProductDto(long id, String name, int price) { }\n\n@Path(\"/products\")\n@Produces(MediaType.APPLICATION_JSON)\nclass ProductResource {\n    private final Map<Long, ProductDto> data = Map.of(1L, new ProductDto(1, \"book\", 1200), 2L, new ProductDto(2, \"pen\", 150));\n\n    @GET\n    @Path(\"/{id}\")\n    ProductDto find(@PathParam(\"id\") long id) {\n        return data.get(id);\n    }\n}\n\npublic class RestResource {\n    public static void main(String[] a) {\n        long id = new Scanner(System.in).nextLong();\n        ProductDto p = new ProductResource().find(id);\n        System.out.println(p == null ? \"not found\" : p.id() + \":\" + p.name() + \":\" + p.price());\n    }\n}\n",
+      "solution": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord ProductDto(long id, String name, int price) { }\n\n@Path(\"/products\")\n@Produces(MediaType.APPLICATION_JSON)\nclass ProductResource {\n    private final Map<Long, ProductDto> data = Map.of(1L, new ProductDto(1, \"book\", 1200), 2L, new ProductDto(2, \"pen\", 150));\n\n    @GET\n    @Path(\"/{id}\")\n    ProductDto find(@PathParam(\"id\") long id) {\n        return data.get(id);\n    }\n}\n\npublic class RestResource {\n    public static void main(String[] args) {\n        long id = new Scanner(System.in).nextLong();\n        ProductDto p = new ProductResource().find(id);\n        System.out.println(p == null ? \"not found\" : p.id() + \":\" + p.name() + \":\" + p.price());\n    }\n}\n",
       "sourceChecks": [
         {
           "pattern": "@Path\\b",
@@ -125,7 +125,7 @@
         {
           "kind": "applied",
           "task": "商品を作るAPIのメソッド `create` を完成させます。\n\n1. POSTで呼ばれ、JSONを受け取ることを示す注釈を付ける\n2. 次の `Response` を返す\n   - 状態コードは `201`\n   - `Location` ヘッダーは `/products/3`\n   - 本文は、番号が `3` で、名前と値段は受け取ったままの `ProductDto`\n\n入力は、名前（1語）と値段（`0` 以上の整数）です。`book 1200` なら、出力はこうです。\n\n```\n201 /products/3 3:book:1200\n```",
-          "starterCode": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord CreateProduct(String name, int price) { }\n\nrecord ProductDto(long id, String name, int price) { }\n\n@Path(\"/products\")\nclass ProductResource {\n    // ① POST で、JSON を受け取る\n    Response create(CreateProduct in) {\n        // TODO ② Response を組み立てて返す\n        return null;   // 仮の値。書けたら消す\n    }\n}\n\npublic class RestCreate {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        Response r = new ProductResource().create(new CreateProduct(sc.next(), sc.nextInt()));\n        ProductDto p = (ProductDto) r.getEntity();\n        System.out.println(r.getStatus() + \" \" + r.getHeaderString(\"Location\") + \" \" + p.id() + \":\" + p.name() + \":\" + p.price());\n    }\n}\n",
+          "starterCode": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord CreateProduct(String name, int price) { }\n\nrecord ProductDto(long id, String name, int price) { }\n\n@Path(\"/products\")\nclass ProductResource {\n    // ① POST で、JSON を受け取る\n    Response create(CreateProduct in) {\n        // TODO ② Response を組み立てて返す\n        return null;   // 仮の値。書けたら消す\n    }\n}\n\npublic class RestCreate {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Response r = new ProductResource().create(new CreateProduct(sc.next(), sc.nextInt()));\n        ProductDto p = (ProductDto) r.getEntity();\n        System.out.println(r.getStatus() + \" \" + r.getHeaderString(\"Location\") + \" \" + p.id() + \":\" + p.name() + \":\" + p.price());\n    }\n}\n",
           "visibleCases": [
             {
               "label": "作成",
@@ -144,7 +144,7 @@
             "①は `@POST` と `@Consumes(MediaType.APPLICATION_JSON)` です。",
             "②は `Response.status(201)` に `.header(…)`、`.entity(…)`、`.build()` をつなげます。本文は `new ProductDto(3, in.name(), in.price())` です。"
           ],
-          "solution": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord CreateProduct(String name, int price) { }\n\nrecord ProductDto(long id, String name, int price) { }\n\n@Path(\"/products\")\nclass ProductResource {\n    @POST\n    @Consumes(MediaType.APPLICATION_JSON)\n    Response create(CreateProduct in) {\n        return Response.status(201)\n                .header(\"Location\", \"/products/3\")\n                .entity(new ProductDto(3, in.name(), in.price()))\n                .build();\n    }\n}\n\npublic class RestCreate {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        Response r = new ProductResource().create(new CreateProduct(sc.next(), sc.nextInt()));\n        ProductDto p = (ProductDto) r.getEntity();\n        System.out.println(r.getStatus() + \" \" + r.getHeaderString(\"Location\") + \" \" + p.id() + \":\" + p.name() + \":\" + p.price());\n    }\n}\n",
+          "solution": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord CreateProduct(String name, int price) { }\n\nrecord ProductDto(long id, String name, int price) { }\n\n@Path(\"/products\")\nclass ProductResource {\n    @POST\n    @Consumes(MediaType.APPLICATION_JSON)\n    Response create(CreateProduct in) {\n        return Response.status(201)\n                .header(\"Location\", \"/products/3\")\n                .entity(new ProductDto(3, in.name(), in.price()))\n                .build();\n    }\n}\n\npublic class RestCreate {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Response r = new ProductResource().create(new CreateProduct(sc.next(), sc.nextInt()));\n        ProductDto p = (ProductDto) r.getEntity();\n        System.out.println(r.getStatus() + \" \" + r.getHeaderString(\"Location\") + \" \" + p.id() + \":\" + p.name() + \":\" + p.price());\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "@POST",
@@ -180,11 +180,11 @@
       "samples": [
         {
           "caption": "ExceptionMapperで404へ変換",
-          "code": "import jakarta.ws.rs.core.*;\nimport jakarta.ws.rs.ext.*;\n\nclass Missing extends RuntimeException {\n    Missing(String m) {\n        super(m);\n    }\n}\n\nrecord ApiError(String code, String message) { }\n\n@Provider\n// Missing が投げられたら、ここで応答に変える\nclass MissingMapper implements ExceptionMapper<Missing> {\n    public Response toResponse(Missing e) {\n        return Response.status(404).entity(new ApiError(\"NOT_FOUND\", e.getMessage())).build();\n    }\n}\n\npublic class MapperSample {\n    public static void main(String[] a) {\n        Response r = new MissingMapper().toResponse(new Missing(\"ありません\"));\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n"
+          "code": "import jakarta.ws.rs.core.*;\nimport jakarta.ws.rs.ext.*;\n\nclass Missing extends RuntimeException {\n    Missing(String m) {\n        super(m);\n    }\n}\n\nrecord ApiError(String code, String message) { }\n\n@Provider\n// Missing が投げられたら、ここで応答に変える\nclass MissingMapper implements ExceptionMapper<Missing> {\n    public Response toResponse(Missing e) {\n        return Response.status(404).entity(new ApiError(\"NOT_FOUND\", e.getMessage())).build();\n    }\n}\n\npublic class MapperSample {\n    public static void main(String[] args) {\n        Response r = new MissingMapper().toResponse(new Missing(\"ありません\"));\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n"
         }
       ],
       "task": "商品を探した結果を、`Response` にして返します。商品は、IDが `1` の `book` だけです。\n\n| 結果 | 状態コード | 本文 |\n|---|---|---|\n| `id` が `1` | `200` | `new ProductDto(1, \"book\")` |\n| それ以外 | `404` | `new ApiError(\"NOT_FOUND\", \"商品が見つかりません\")` |\n\n`200` は、`Response.ok(本文).build()` と短く書けます。\n\n入力は、IDの整数が1つです（`0` や、登録の無い番号も来ます）。`1` なら、出力はこうです。\n\n```\n200 ProductDto[id=1, name=book]\n```",
-      "starterCode": "import jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord ProductDto(long id, String name) { }\n\nrecord ApiError(String code, String message) { }\n\nclass ProductApi {\n    Response find(long id) {\n        // TODO 1 なら 200、それ以外は 404 を返す\n        return null;   // 仮の値。書けたら消す\n    }\n}\n\npublic class RestResponse {\n    public static void main(String[] a) {\n        long id = new Scanner(System.in).nextLong();\n        Response r = new ProductApi().find(id);\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n",
+      "starterCode": "import jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord ProductDto(long id, String name) { }\n\nrecord ApiError(String code, String message) { }\n\nclass ProductApi {\n    Response find(long id) {\n        // TODO 1 なら 200、それ以外は 404 を返す\n        return null;   // 仮の値。書けたら消す\n    }\n}\n\npublic class RestResponse {\n    public static void main(String[] args) {\n        long id = new Scanner(System.in).nextLong();\n        Response r = new ProductApi().find(id);\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n",
       "visibleCases": [
         {
           "label": "成功",
@@ -208,12 +208,12 @@
         "`id == 1` なら `return Response.ok(new ProductDto(1, \"book\")).build();` です。",
         "それ以外は `Response.status(404)` に、`.entity(new ApiError(\"NOT_FOUND\", \"商品が見つかりません\"))` と `.build()` をつなげます。"
       ],
-      "solution": "import jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord ProductDto(long id, String name) { }\n\nrecord ApiError(String code, String message) { }\n\nclass ProductApi {\n    Response find(long id) {\n        if (id == 1) {\n            return Response.ok(new ProductDto(1, \"book\")).build();\n        }\n        return Response.status(404)\n                .entity(new ApiError(\"NOT_FOUND\", \"商品が見つかりません\"))\n                .build();\n    }\n}\n\npublic class RestResponse {\n    public static void main(String[] a) {\n        long id = new Scanner(System.in).nextLong();\n        Response r = new ProductApi().find(id);\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n",
+      "solution": "import jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord ProductDto(long id, String name) { }\n\nrecord ApiError(String code, String message) { }\n\nclass ProductApi {\n    Response find(long id) {\n        if (id == 1) {\n            return Response.ok(new ProductDto(1, \"book\")).build();\n        }\n        return Response.status(404)\n                .entity(new ApiError(\"NOT_FOUND\", \"商品が見つかりません\"))\n                .build();\n    }\n}\n\npublic class RestResponse {\n    public static void main(String[] args) {\n        long id = new Scanner(System.in).nextLong();\n        Response r = new ProductApi().find(id);\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "1〜10の一覧 `all` を、少しずつ返します。`offset` は飛ばす件数、`limit` は返す件数です。\n\n1. `offset` が負なら `0` にする。`limit` は `1`〜`5` に収める（`0` 以下は `1`、`6` 以上は `5`）\n2. `offset` 番目から `limit` 件を `page` に取り出す。一覧の終わりは超えないようにする\n3. 次に読む位置を `next` に入れる。続きが無ければ `-1`\n\n出力は、ひな形にあります。\n\n入力は、`offset` と `limit` です（範囲の外の数も来ます）。\n\n| 入力 | 出力 |\n|---|---|\n| `0 3` | `items=[1, 2, 3] nextOffset=3` |\n| `8 5` | `items=[9, 10] nextOffset=-1` |",
-          "starterCode": "import java.util.*;\n\npublic class RestPaging {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int offset = sc.nextInt();\n        int limit = sc.nextInt();\n\n        List<Integer> all = List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);\n\n        // ① offset と limit を、決められた範囲に収める\n\n        // ② 始まりと終わりを決めて、取り出す\n        List<Integer> page = List.of();\n\n        // ③ 続きがあれば、その位置にする\n        int next = -1;\n\n        System.out.println(\"items=\" + page + \" nextOffset=\" + next);\n    }\n}\n",
+          "task": "1〜10の一覧 `all` を、少しずつ返します。`offset` は飛ばす件数、`limit` は返す件数です。\n\n1. `offset` が負なら `0` にする。`limit` は `1`〜`5` に収める（`0` 以下は `1`、`6` 以上は `5`）\n2. `offset` 番目から `limit` 件を `page` に取り出す（`List` の一部は `all.subList(from, to)` で `from` 以上 `to` 未満を取り出せます）。一覧の終わりは超えないようにする\n3. 次に読む位置を `next` に入れる。続きが無ければ `-1`\n\n出力は、ひな形にあります。\n\n入力は、`offset` と `limit` です（範囲の外の数も来ます）。\n\n| 入力 | 出力 |\n|---|---|\n| `0 3` | `items=[1, 2, 3] nextOffset=3` |\n| `8 5` | `items=[9, 10] nextOffset=-1` |",
+          "starterCode": "import java.util.*;\n\npublic class RestPaging {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int offset = sc.nextInt();\n        int limit = sc.nextInt();\n\n        List<Integer> all = List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);\n\n        // ① offset と limit を、決められた範囲に収める\n\n        // ② 始まりと終わりを決めて、取り出す\n        List<Integer> page = List.of();\n\n        // ③ 続きがあれば、その位置にする\n        int next = -1;\n\n        System.out.println(\"items=\" + page + \" nextOffset=\" + next);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "先頭3件",
@@ -253,7 +253,7 @@
             "②は、始まり `from` も終わり `to` も `Math.min(…, all.size())` で一覧の長さまでに抑え、`all.subList(from, to)` で取り出します。",
             "③は、`to` が一覧の長さより小さければ、続きがあります。"
           ],
-          "solution": "import java.util.*;\n\npublic class RestPaging {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int offset = sc.nextInt();\n        int limit = sc.nextInt();\n\n        List<Integer> all = List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);\n\n        offset = Math.max(0, offset);\n        limit = Math.max(1, Math.min(5, limit));\n\n        int from = Math.min(offset, all.size());\n        int to = Math.min(from + limit, all.size());\n        List<Integer> page = all.subList(from, to);\n\n        int next = to < all.size() ? to : -1;\n\n        System.out.println(\"items=\" + page + \" nextOffset=\" + next);\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class RestPaging {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int offset = sc.nextInt();\n        int limit = sc.nextInt();\n\n        List<Integer> all = List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);\n\n        offset = Math.max(0, offset);\n        limit = Math.max(1, Math.min(5, limit));\n\n        int from = Math.min(offset, all.size());\n        int to = Math.min(from + limit, all.size());\n        List<Integer> page = all.subList(from, to);\n\n        int next = to < all.size() ? to : -1;\n\n        System.out.println(\"items=\" + page + \" nextOffset=\" + next);\n    }\n}\n"
         }
       ]
     },
@@ -268,11 +268,11 @@
       "samples": [
         {
           "caption": "所有者まで確認する",
-          "code": "record Order(long id, String owner) { }\n\npublic class AuthorizationSample {\n    static boolean canRead(String caller, Order order) {\n        return caller != null && caller.equals(order.owner());\n    }\n\n    public static void main(String[] a) {\n        System.out.println(\"bobの注文をbobが読む: \" + canRead(\"bob\", new Order(1, \"bob\")));\n        System.out.println(\"bobの注文をaliceが読む: \" + canRead(\"alice\", new Order(1, \"bob\")));\n    }\n}\n"
+          "code": "record Order(long id, String owner) { }\n\npublic class AuthorizationSample {\n    static boolean canRead(String caller, Order order) {\n        return caller != null && caller.equals(order.owner());\n    }\n\n    public static void main(String[] args) {\n        System.out.println(\"bobの注文をbobが読む: \" + canRead(\"bob\", new Order(1, \"bob\")));\n        System.out.println(\"bobの注文をaliceが読む: \" + canRead(\"alice\", new Order(1, \"bob\")));\n    }\n}\n"
         }
       ],
       "task": "注文を見てよい人かどうかを調べます。`caller` は見ようとしている人、`role` はその役割、`owner` は注文の持ち主です。上から順に調べてください。\n\n| 条件 | 出力 |\n|---|---|\n| `caller` が `-`（ログインしていない） | `401 Unauthorized` |\n| `role` が `admin` | `200 OK` |\n| `role` が `user` で、`caller` が `owner` と同じ | `200 OK` |\n| それ以外 | `403 Forbidden` |\n\n`role` が `guest` なら、自分の注文でも見られません。\n\n入力は、`caller`、`role`、`owner` の3語です。`alice user alice` なら `200 OK`、`alice user bob` なら `403 Forbidden` です。",
-      "starterCode": "import java.util.*;\n\npublic class RestAuth {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        String role = sc.next();\n        String owner = sc.next();\n        // TODO 上から順に調べて出力する\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\npublic class RestAuth {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        String role = sc.next();\n        String owner = sc.next();\n        // TODO 上から順に調べて出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "本人",
@@ -307,12 +307,12 @@
         "許可するのは、管理者か、自分のものを見る利用者です。`role.equals(\"admin\") || (role.equals(\"user\") && caller.equals(owner))` です。",
         "`&&` は `||` より先に計算されます。かっこを付けると、読む人に伝わりやすくなります。"
       ],
-      "solution": "import java.util.*;\n\npublic class RestAuth {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        String role = sc.next();\n        String owner = sc.next();\n        if (caller.equals(\"-\")) {\n            System.out.println(\"401 Unauthorized\");\n            return;\n        }\n        boolean allowed = role.equals(\"admin\") || (role.equals(\"user\") && caller.equals(owner));\n        System.out.println(allowed ? \"200 OK\" : \"403 Forbidden\");\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class RestAuth {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        String role = sc.next();\n        String owner = sc.next();\n        if (caller.equals(\"-\")) {\n            System.out.println(\"401 Unauthorized\");\n            return;\n        }\n        boolean allowed = role.equals(\"admin\") || (role.equals(\"user\") && caller.equals(owner));\n        System.out.println(allowed ? \"200 OK\" : \"403 Forbidden\");\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
           "task": "CSRF（別のサイトから、勝手に操作を送らせる攻撃）を防ぎます。サーバーが画面に渡しておいた合言葉 `sessionToken` と、送られてきた合言葉 `submitted` を比べてください。\n\n- 同じなら `200 Updated`\n- 違うか、送られてこなかった（`null`）なら `403 CSRF`\n\n`submitted` は `null` のことがあります。`null` でも落ちない比べ方にしてください。\n\n入力は、サーバーの合言葉と、送られてきた合言葉の2語です。送られてこなかったときは、2語目が `-` です。`abc abc` なら `200 Updated` です。",
-          "starterCode": "import java.util.*;\n\npublic class RestCsrf {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String sessionToken = sc.next();\n        String submitted = sc.next();\n        if (submitted.equals(\"-\")) {\n            submitted = null;\n        }\n\n        // TODO 2つの合言葉を比べて出力する\n    }\n}\n",
+          "starterCode": "import java.util.*;\n\npublic class RestCsrf {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String sessionToken = sc.next();\n        String submitted = sc.next();\n        if (submitted.equals(\"-\")) {\n            submitted = null;\n        }\n\n        // TODO 2つの合言葉を比べて出力する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "一致",
@@ -335,7 +335,7 @@
           "hints": [
             "`null` かもしれないほうを、`equals` のかっこの中に入れます。`sessionToken.equals(submitted)` なら、`submitted` が `null` でも `false` になるだけです。"
           ],
-          "solution": "import java.util.*;\n\npublic class RestCsrf {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String sessionToken = sc.next();\n        String submitted = sc.next();\n        if (submitted.equals(\"-\")) {\n            submitted = null;\n        }\n\n        System.out.println(sessionToken.equals(submitted) ? \"200 Updated\" : \"403 CSRF\");\n    }\n}\n",
+          "solution": "import java.util.*;\n\npublic class RestCsrf {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String sessionToken = sc.next();\n        String submitted = sc.next();\n        if (submitted.equals(\"-\")) {\n            submitted = null;\n        }\n\n        System.out.println(sessionToken.equals(submitted) ? \"200 Updated\" : \"403 CSRF\");\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "sessionToken\\s*\\.\\s*equals\\s*\\(",
@@ -382,13 +382,13 @@
         {
           "question": "パスワードは、どう保存するのがよいでしょう。",
           "choices": [
-            "password hashing用アルゴリズムとsalt",
+            "パスワード向けハッシュ方式と利用者ごとのソルト",
             "そのまま平文で保存し、必要なときに読み出す",
             "Base64でエンコードして保存する",
             "ハッシュ化せずログにも出力して照合する"
           ],
           "answer": 0,
-          "explanation": "平文で保存すると、DBを見られた時点で終わりです。Base64は誰でも元へ戻せる符号化なので保護になりません。ログへ出すのは、ログを読める全員へ渡すのと同じです。Argon2id・bcrypt・PBKDF2のような**パスワード向けの遅いハッシュ**と、利用者ごとのランダムなsaltを使います。"
+          "explanation": "平文で保存すると、DBを見られた時点で終わりです。Base64は誰でも元へ戻せる符号化なので保護になりません。ログへ出すのは、ログを読める全員へ渡すのと同じです。Argon2id・bcrypt・PBKDF2のような**パスワード向けの遅いハッシュ**と、利用者ごとのランダムなソルトを使います。"
         }
       ]
     },
@@ -403,7 +403,7 @@
       "samples": [
         {
           "caption": "復習用サンプル：所有者まで確認する",
-          "code": "record Order(long id, String owner) { }\n\npublic class AuthorizationSample {\n    static boolean canRead(String caller, Order order) {\n        return caller != null && caller.equals(order.owner());\n    }\n\n    public static void main(String[] a) {\n        System.out.println(canRead(\"alice\", new Order(1, \"bob\")));\n    }\n}\n"
+          "code": "record Order(long id, String owner) { }\n\npublic class AuthorizationSample {\n    static boolean canRead(String caller, Order order) {\n        return caller != null && caller.equals(order.owner());\n    }\n\n    public static void main(String[] args) {\n        System.out.println(canRead(\"alice\", new Order(1, \"bob\")));\n    }\n}\n"
         }
       ],
       "task": "【基本】本を1冊返す `find` を書きます。本は `books` に入っています。\n\n- あれば、`200` と本の名前を返す\n- 無ければ、`404` と `not found` を返す\n\n入力は、IDの整数が1つです（`0` や、登録の無い番号も来ます）。`1` なら `200 Java`、`9` なら `404 not found` と出力されます。",
@@ -443,7 +443,7 @@
             "ch28-o2"
           ],
           "kind": "drill",
-          "task": "【組み合わせ】1〜10の一覧 `all` を、ページごとに出力します。`page` はページの番号（`0` から）、`size` は1ページの件数です。\n\n1. `page` が負か、`size` が `0` 以下なら、`400 Bad Request` と出力して終わる\n2. そのページの分だけを取り出して出力する。範囲の外なら `[]` になる\n\n入力は、`page` と `size` です。\n\n| 入力 | 出力 |\n|---|---|\n| `0 3` | `[1, 2, 3]` |\n| `2 3` | `[7, 8, 9]` |",
+          "task": "【組み合わせ】1〜10の一覧 `all` を、ページごとに出力します。`page` はページの番号（`0` から）、`size` は1ページの件数です。\n\n1. `page` が負か、`size` が `0` 以下なら、`400 Bad Request` と出力して終わる\n2. そのページの分だけを `all.subList(from, to)` で取り出して出力する。範囲の外なら `[]` になる\n\n入力は、`page` と `size` です。\n\n| 入力 | 出力 |\n|---|---|\n| `0 3` | `[1, 2, 3]` |\n| `2 3` | `[7, 8, 9]` |",
           "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int page = sc.nextInt();\n        int size = sc.nextInt();\n        List<Integer> all = new ArrayList<>();\n        for (int i = 1; i <= 10; i++) {\n            all.add(i);\n        }\n\n        // TODO ① おかしな値を断り、② そのページの分を出力する\n    }\n}\n",
           "visibleCases": [
             {
@@ -538,7 +538,7 @@
           "type": "runtime-lab",
           "task": "【実行演習】`labs/jakarta-web/security-exercise` の `OrderResource.java` を直して、本物のサーバー（Open Liberty）で注文APIを動かします。今は **誰でも、何でもできてしまいます**。\n\n1. `GET /api/orders` … `staff` の役割の人だけが見られるようにする。ログインしていなければ `401` になる\n2. `DELETE /api/orders/{id}` … `manager` の役割の人だけが消せるようにする。`staff` だけの人は `403` になる\n3. 返すJSONに `internalNote` と `customer` を **含めない**。外に見せてよい項目だけのrecordを作り、詰め替えて返す\n\n`GET /api/health` は、誰でも見られるままにします。クラス全体に制限を付けると、ここまで見られなくなるので注意してください。\n\n`401` と `403` は、役割を注釈で宣言すれば、サーバーが自動で返します（28-3の `@RolesAllowed`）。ほかのファイルと、URLは変えません。\n\n| 利用者 | 役割 |\n|---|---|\n| `aki` | staff |\n| `mgr` | staff と manager |\n| `bob` | なし |",
           "runtimeLab": {
-            "name": "rest authorization lab",
+            "name": "REST APIの認可と情報保護の実機演習",
             "source": "labs/jakarta-web/security-exercise",
             "exclude": [
               "reference"

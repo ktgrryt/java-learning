@@ -22,16 +22,14 @@ public class ApiClient {
 
     private void get(String url) throws InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                // TODO: serverの2秒の遅延より短い、500msの要求timeoutにする
-                .timeout(Duration.ofSeconds(3))
+                // TODO: サーバーの2秒の遅延より短い、500msの応答タイムアウトを設定する
                 .header("Accept", "application/json")
                 .GET().build();
         try {
             HttpResponse<String> response = client.send(request,
                     HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             System.out.println(response.statusCode() + " " + response.body());
-        } catch (HttpTimeoutException e) {
-            System.out.println("TIMEOUT " + request.uri().getPath());
+        // TODO: HttpTimeoutException を捕まえて "TIMEOUT " + request.uri().getPath() を出力する
         } catch (IOException e) {
             System.out.println("I/O ERROR " + e.getClass().getSimpleName());
         }

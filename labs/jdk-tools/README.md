@@ -1,6 +1,6 @@
 # JDK標準ツール観察ラボ
 
-IDEを閉じる必要はありません。IDEが裏で扱っているclass、module、runtimeをCLIから確認します。
+IDEを閉じる必要はありません。IDEが裏で扱っているクラス・モジュール・ランタイムをCLIから確認します。
 
 ## 必要なもの
 
@@ -16,8 +16,8 @@ Java実践・開発基盤編『JDKの選定・互換性・標準ツール』の�
 
 | 課題 | 編集するファイル | 確認すること |
 |---|---|---|
-| 実機演習（必須） | `exercise/tools.options` `exercise/Menu.java` | `--release`で作った版、`javap`のmajor versionと命令、`jdeps`のmodule依存、実行結果 |
-| 任意発展 | `jlink-lab/exercise/module-info.java` | `jlink`で作った縮小ランタイムのmodule一覧と起動 |
+| 実機演習（必須） | `exercise/tools.options` `exercise/Menu.java` | `--release`で作った版、`javap`のメジャー版と命令、`jdeps`のモジュール依存、実行結果 |
+| 任意発展 | `jlink-lab/exercise/module-info.java` | `jlink`で作った縮小ランタイムのモジュール一覧と起動 |
 
 下の「手順」は同じ道具を手で動かすためのもので、採点とは独立している。
 
@@ -55,7 +55,7 @@ java.base
 
 ## 縮小ランタイム（jlink）
 
-module版としてコンパイルすると、必要なモジュールだけのランタイムイメージを作れます。
+モジュール版としてコンパイルすると、必要なモジュールだけのランタイムイメージを作れます。
 
 ```bash
 javac --release 21 -d mods/example.tools src/example.tools/module-info.java src/example.tools/example/tools/ToolDemo.java

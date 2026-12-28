@@ -88,6 +88,7 @@ rejects "BEGIN; INSERT INTO customers(id,name,email) VALUES (9,'Duplicate','aki@
 rejects "BEGIN; INSERT INTO orders(id,customer_id,status,total,created_at) VALUES (204,NULL,'NEW',1,CURRENT_TIMESTAMP); COMMIT;" || column_constraints=0
 rejects "BEGIN; INSERT INTO orders(id,customer_id,status,total,created_at) VALUES (205,1,NULL,1,CURRENT_TIMESTAMP); COMMIT;" || column_constraints=0
 rejects "BEGIN; INSERT INTO orders(id,customer_id,status,total,created_at) VALUES (206,1,'NEW',1,NULL); COMMIT;" || column_constraints=0
+rejects "BEGIN; INSERT INTO orders(id,customer_id,status,total,created_at) VALUES (207,1,'NEW',NULL,CURRENT_TIMESTAMP); COMMIT;" || column_constraints=0
 rejects "BEGIN; INSERT INTO orders(id,customer_id,status,total,created_at) VALUES (202,1,'NEW',-1,CURRENT_TIMESTAMP); COMMIT;" || column_constraints=0
 rejects "BEGIN; INSERT INTO orders(id,customer_id,status,total,created_at) VALUES (203,1,'DONE',1,CURRENT_TIMESTAMP); COMMIT;" || column_constraints=0
 if [ "$column_constraints" -eq 1 ]; then
@@ -147,7 +148,7 @@ if [ "$explain_ok" -eq 1 ] \
     && printf '%s' "$explain_output" | grep -q '"Actual Rows"'; then
   printf 'JQ_CHECK\tPASS\tsql-explain\tEXPLAIN ANALYZEで実インデックス利用と実測行数を確認しました\n'
 else
-  printf 'JQ_CHECK\tFAIL\tsql-explain\tEXPLAIN (ANALYZE, FORMAT JSON)で対象queryの実行計画を出してください\n'
+  printf 'JQ_CHECK\tFAIL\tsql-explain\tEXPLAIN (ANALYZE, FORMAT JSON)で対象クエリの実行計画を出してください\n'
   fail=1
 fi
 

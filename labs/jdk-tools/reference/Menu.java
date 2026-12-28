@@ -5,10 +5,10 @@ import java.net.http.HttpRequest;
 import java.util.List;
 
 /**
- * ビルドしたclassを、実行環境の版と依存moduleの両面から観察するための小さなprogram。
+ * ビルドしたクラスを、実行環境の版と依存モジュールの両面から観察するための小さなプログラム。
  *
- * getFirst / getLast はJava 21のSequencedCollectionで追加された。だからこのsourceは
- * --release 17 では通らない。HttpRequestを使うので、必要moduleはjava.baseだけではない。
+ * getFirst / getLast はJava 21のSequencedCollectionで追加された。だからこのソースは
+ * --release 17 では通らない。HttpRequestを使うので、必要モジュールはjava.baseだけではない。
  */
 public final class Menu {
     public static void main(String[] args) {

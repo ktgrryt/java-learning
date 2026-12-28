@@ -28,10 +28,10 @@
     {
       "id": "29-0",
       "lessonType": "preflight",
-      "title": "事前確認：実サーバーでValidation labを動かす準備",
-      "explanation": "## 実サーバーへ配備して確かめます\n\nこの章の`runtime-lab`は宣言した制約が実際に効くかを、実サーバーへ不正な入力を送って確かめます。`mvn package`でWARを作り、**Open Liberty 26.0.0.8**を採点側が確保した動的ポートで起動して、HTTPで実測します。使うFeatureは`restfulWS-4.0`・`cdi-4.1`・`jsonb-3.0`・`validation-3.1`です。\n\nLibertyの本体はMavenが取得します（`~/.m2`へ約120MB）。**初回だけ**時間がかかり、2回目以降はキャッシュから起動します。コンテナは使いません。\n\nlabは成功・失敗・タイムアウトのいずれでもサーバーを停止します。提出のたびに一時ディレクトリで動くので、`labs/`の中身は書き換わりません。この事前確認は★対象外です。",
+      "title": "事前確認：実サーバーでValidation演習を動かす準備",
+      "explanation": "## 実サーバーへ配備して確かめます\n\nこの章の実機演習は、宣言した制約が実際に効くかを、実サーバーへ不正な入力を送って確かめます。`mvn package`でWARを作り、**Open Liberty 26.0.0.8**を採点側が確保した動的ポートで起動して、HTTPで実測します。使う機能（Feature）は`restfulWS-4.0`・`cdi-4.1`・`jsonb-3.0`・`validation-3.1`です。\n\nLibertyの本体はMavenが取得します（`~/.m2`へ約120MB）。**初回だけ**時間がかかり、2回目以降はキャッシュから起動します。コンテナは使いません。\n\n演習は成功・失敗・タイムアウトのいずれでもサーバーを停止します。提出のたびに一時ディレクトリで動くので、`labs/`の中身は書き換わりません。この事前確認は★対象外です。",
       "preflight": {
-        "buttonLabel": "Validation labの準備を確認する",
+        "buttonLabel": "Validation演習の準備を確認する",
         "checks": [
           {
             "id": "java-runtime",
@@ -70,11 +70,11 @@
       "samples": [
         {
           "caption": "注釈からエラー一覧を作る",
-          "code": "import jakarta.validation.constraints.*;\n\nrecord Signup(@NotBlank String name, @Email String email, @Min(18) int age) { }\n\npublic class ValidationSample {\n    public static void main(String[] a) {\n        System.out.println(MiniValidator.validate(new Signup(\" \", \"bad\", 15)));\n    }\n}\n"
+          "code": "import jakarta.validation.constraints.*;\n\nrecord Signup(@NotBlank String name, @Email String email, @Min(18) int age) { }\n\npublic class ValidationSample {\n    public static void main(String[] args) {\n        System.out.println(MiniValidator.validate(new Signup(\" \", \"bad\", 15)));\n    }\n}\n"
         }
       ],
       "task": "商品を登録するときの入力を、注釈で検査します。\n\n1. `CreateProduct` の項目に注釈を付ける\n\n| 項目 | 決まり | 違反したときの文 |\n|---|---|---|\n| `name` | 空はだめ | `名前は必須です` |\n| `name` | 20文字以内 | `名前は20文字以内です` |\n| `price` | 0以上 | `価格は0以上です` |\n| `price` | 100000以下 | `価格は100000以下です` |\n\n2. `main` で `p` を検査する。違反が無ければ `valid`、あれば1行ずつ出力する\n\n入力は、名前と値段（整数）です。名前の `_` は、空文字に置き換えられます。`_ -1` なら、出力はこうです（前の `name: ` は `MiniValidator` が付けます）。\n\n```\nname: 名前は必須です\nprice: 価格は0以上です\n```",
-      "starterCode": "import jakarta.validation.constraints.*;\nimport java.util.*;\n\nrecord CreateProduct(\n        // ① name の注釈を2つ\n        String name,\n\n        // ① price の注釈を2つ\n        int price\n) { }\n\npublic class ValidateProduct {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        if (name.equals(\"_\")) {\n            name = \"\";\n        }\n        CreateProduct p = new CreateProduct(name, sc.nextInt());\n        // ② 検査して、結果を出力する\n    }\n}\n",
+      "starterCode": "import jakarta.validation.constraints.*;\nimport java.util.*;\n\nrecord CreateProduct(\n        // ① name の注釈を2つ\n        String name,\n\n        // ① price の注釈を2つ\n        int price\n) { }\n\npublic class ValidateProduct {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        if (name.equals(\"_\")) {\n            name = \"\";\n        }\n        CreateProduct p = new CreateProduct(name, sc.nextInt());\n        // ② 検査して、結果を出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "正常",
@@ -109,12 +109,12 @@
         "`price` は `@Min(value = 0, message = \"…\")` と `@Max(value = 100000, message = \"…\")` です。",
         "`List<String> errors = MiniValidator.validate(p);` で検査します。`errors.isEmpty()` なら `valid`、違えば `errors.forEach(System.out::println);` で1行ずつ出します。"
       ],
-      "solution": "import jakarta.validation.constraints.*;\nimport java.util.*;\n\nrecord CreateProduct(\n        @NotBlank(message = \"名前は必須です\")\n        @Size(max = 20, message = \"名前は20文字以内です\")\n        String name,\n\n        @Min(value = 0, message = \"価格は0以上です\")\n        @Max(value = 100000, message = \"価格は100000以下です\")\n        int price\n) { }\n\npublic class ValidateProduct {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        if (name.equals(\"_\")) {\n            name = \"\";\n        }\n        CreateProduct p = new CreateProduct(name, sc.nextInt());\n        List<String> errors = MiniValidator.validate(p);\n        if (errors.isEmpty()) {\n            System.out.println(\"valid\");\n        } else {\n            errors.forEach(System.out::println);\n        }\n    }\n}\n",
+      "solution": "import jakarta.validation.constraints.*;\nimport java.util.*;\n\nrecord CreateProduct(\n        @NotBlank(message = \"名前は必須です\")\n        @Size(max = 20, message = \"名前は20文字以内です\")\n        String name,\n\n        @Min(value = 0, message = \"価格は0以上です\")\n        @Max(value = 100000, message = \"価格は100000以下です\")\n        int price\n) { }\n\npublic class ValidateProduct {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        if (name.equals(\"_\")) {\n            name = \"\";\n        }\n        CreateProduct p = new CreateProduct(name, sc.nextInt());\n        List<String> errors = MiniValidator.validate(p);\n        if (errors.isEmpty()) {\n            System.out.println(\"valid\");\n        } else {\n            errors.forEach(System.out::println);\n        }\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
           "task": "会員登録の入力を、注釈で検査します。検査と出力は、ひな形にあります。`Signup` の項目に注釈を付けてください。\n\n| 項目 | 決まり | 違反したときの文 |\n|---|---|---|\n| `email` | 空はだめ | `メールは必須です` |\n| `email` | メールアドレスの形 | `メール形式が不正です` |\n| `password` | 8〜30文字 | `パスワードは8〜30文字です` |\n\n入力は、メールアドレスとパスワードです。`_` は、空文字に置き換えられます。\n\n| 入力 | 出力 |\n|---|---|\n| `a@example.com password` | `valid` |\n| `bad short` | `email: メール形式が不正です` と `password: パスワードは8〜30文字です` の2行 |",
-          "starterCode": "import jakarta.validation.constraints.*;\nimport java.util.*;\n\nrecord Signup(\n        // TODO 注釈を2つ\n        String email,\n\n        // TODO 注釈を1つ\n        String password\n) { }\n\npublic class ValidateSignup {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String e = sc.next(), p = sc.next();\n        if (e.equals(\"_\")) e = \"\";\n        if (p.equals(\"_\")) p = \"\";\n        List<String> errors = MiniValidator.validate(new Signup(e, p));\n        if (errors.isEmpty()) {\n            System.out.println(\"valid\");\n        } else {\n            errors.forEach(System.out::println);\n        }\n    }\n}\n",
+          "starterCode": "import jakarta.validation.constraints.*;\nimport java.util.*;\n\nrecord Signup(\n        // TODO 注釈を2つ\n        String email,\n\n        // TODO 注釈を1つ\n        String password\n) { }\n\npublic class ValidateSignup {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String e = sc.next(), p = sc.next();\n        if (e.equals(\"_\")) e = \"\";\n        if (p.equals(\"_\")) p = \"\";\n        List<String> errors = MiniValidator.validate(new Signup(e, p));\n        if (errors.isEmpty()) {\n            System.out.println(\"valid\");\n        } else {\n            errors.forEach(System.out::println);\n        }\n    }\n}\n",
           "visibleCases": [
             {
               "label": "正常",
@@ -138,7 +138,7 @@
             "`email` には `@NotBlank` と `@Email` の両方を付けます。`@Email` だけだと、空文字が通ってしまいます。",
             "`password` は `@Size(min = 8, max = 30, message = \"…\")` です。"
           ],
-          "solution": "import jakarta.validation.constraints.*;\nimport java.util.*;\n\nrecord Signup(\n        @NotBlank(message = \"メールは必須です\")\n        @Email(message = \"メール形式が不正です\")\n        String email,\n\n        @Size(min = 8, max = 30, message = \"パスワードは8〜30文字です\")\n        String password\n) { }\n\npublic class ValidateSignup {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String e = sc.next(), p = sc.next();\n        if (e.equals(\"_\")) e = \"\";\n        if (p.equals(\"_\")) p = \"\";\n        List<String> errors = MiniValidator.validate(new Signup(e, p));\n        if (errors.isEmpty()) {\n            System.out.println(\"valid\");\n        } else {\n            errors.forEach(System.out::println);\n        }\n    }\n}\n",
+          "solution": "import jakarta.validation.constraints.*;\nimport java.util.*;\n\nrecord Signup(\n        @NotBlank(message = \"メールは必須です\")\n        @Email(message = \"メール形式が不正です\")\n        String email,\n\n        @Size(min = 8, max = 30, message = \"パスワードは8〜30文字です\")\n        String password\n) { }\n\npublic class ValidateSignup {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String e = sc.next(), p = sc.next();\n        if (e.equals(\"_\")) e = \"\";\n        if (p.equals(\"_\")) p = \"\";\n        List<String> errors = MiniValidator.validate(new Signup(e, p));\n        if (errors.isEmpty()) {\n            System.out.println(\"valid\");\n        } else {\n            errors.forEach(System.out::println);\n        }\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "@NotBlank",
@@ -205,15 +205,15 @@
       "objectiveIds": [
         "ch29-o2"
       ],
-      "explanation": "## はじめて学ぶ人へ\n\n検証には段階があります。1項目だけを見る制約、複数項目の組み合わせを見る制約、現在のDB状態まで見る業務ルールです。\n\n| 例 | 拒否する場所 |\n|---|---|\n| 開始日=8/10、終了日=8/09 | 項目間制約 |\n| 注文数=3、在庫=2 | 業務ルール |\n| 同じメールアドレスを登録 | DBの一意制約でも最終防衛 |\n\n在庫確認の直後に別の注文が入るなど、アプリ側チェックと保存の間には競合が起こります。そのため、分かりやすいエラーを返す事前検証に加え、DB制約やトランザクションでも不正な状態を確定させない設計が必要です。\n\n## 1項目だけでは判断できない制約\n\n開始日≤終了日、パスワード確認一致、配送方法と住所の組合せはクラスレベルの独自制約またはDTOの検証メソッドで扱います。作成時と更新時で必須項目が違う場合はValidation Groupsを使えますが、groupが増えすぎるならDTOを用途別に分ける方が読みやすいこともあります。\n\nValidationを通っても「残高が足りる」「商品が存在する」「名前が重複しない」といった現在のDB状態に依存する業務ルールはServiceで確認します。さらに同時実行の競合をDB制約・条件付き更新・トランザクションで止めます。\n\n入力検証・業務ルール・DB制約は重複ではなく防御の層です。Controllerでしか検査しないと、バッチやメッセージ経由でServiceを呼んだときに破れます。",
+      "explanation": "## はじめて学ぶ人へ\n\n検証には段階があります。1項目だけを見る制約、複数項目の組み合わせを見る制約、現在のDB状態まで見る業務ルールです。\n\n| 例 | 拒否する場所 |\n|---|---|\n| 開始日=8/10、終了日=8/09 | 項目間制約 |\n| 注文数=3、在庫=2 | 業務ルール |\n| 同じメールアドレスを登録 | DBの一意制約でも最終防衛 |\n\n在庫確認の直後に別の注文が入るなど、アプリ側チェックと保存の間には競合が起こります。そのため、分かりやすいエラーを返す事前検証に加え、DB制約やトランザクションでも不正な状態を確定させない設計が必要です。\n\n## 1項目だけでは判断できない制約\n\n開始日≤終了日、パスワード確認一致、配送方法と住所の組合せはクラスレベルの独自制約またはDTOの検証メソッドで扱います。作成時と更新時で必須項目が違う場合はValidation Groupsを使えますが、グループが増えすぎるならDTOを用途別に分ける方が読みやすいこともあります。\n\nValidationを通っても「残高が足りる」「商品が存在する」「名前が重複しない」といった現在のDB状態に依存する業務ルールはServiceで確認します。さらに同時実行の競合をDB制約・条件付き更新・トランザクションで止めます。\n\n入力検証・業務ルール・DB制約は重複ではなく防御の層です。Controllerでしか検査しないと、バッチやメッセージ経由でServiceを呼んだときに破れます。",
       "samples": [
         {
           "caption": "期間の項目間検証",
-          "code": "import java.time.*;\n\nrecord PeriodInput(LocalDate from, LocalDate to) {\n    String validate() {\n        return from.isAfter(to) ? \"開始日は終了日以前です\" : \"valid\";\n    }\n}\n\npublic class CrossValidationSample {\n    public static void main(String[] a) {\n        System.out.println(new PeriodInput(LocalDate.parse(\"2026-02-02\"), LocalDate.parse(\"2026-02-01\")).validate());\n    }\n}\n"
+          "code": "import java.time.*;\n\nrecord PeriodInput(LocalDate from, LocalDate to) {\n    String validate() {\n        return from.isAfter(to) ? \"開始日は終了日以前です\" : \"valid\";\n    }\n}\n\npublic class CrossValidationSample {\n    public static void main(String[] args) {\n        System.out.println(new PeriodInput(LocalDate.parse(\"2026-02-02\"), LocalDate.parse(\"2026-02-01\")).validate());\n    }\n}\n"
         }
       ],
       "task": "予約の期間が正しいかを調べる `validate` を書きます。上から順に調べてください。\n\n1. `from` が `to` よりあとなら `期間が逆です` を返す\n2. 日数が31日を超えるなら `期間は31日以内です` を返す\n3. どちらでもなければ `valid days=日数` を返す\n\n日数は、最初の日と最後の日の **両方を数えます**。同じ日なら1日です。\n\n入力は、`from` と `to` の日付です（`2026-08-08` の形）。\n\n| 入力 | 出力 |\n|---|---|\n| `2026-08-08 2026-08-08` | `valid days=1` |\n| `2026-08-09 2026-08-08` | `期間が逆です` |",
-      "starterCode": "import java.time.*;\nimport java.time.temporal.ChronoUnit;\nimport java.util.*;\n\nrecord DateRange(LocalDate from, LocalDate to) {\n    String validate() {\n        // TODO 上から順に調べて、文字列を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class ValidateRange {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new DateRange(LocalDate.parse(sc.next()), LocalDate.parse(sc.next())).validate());\n    }\n}\n",
+      "starterCode": "import java.time.*;\nimport java.time.temporal.ChronoUnit;\nimport java.util.*;\n\nrecord DateRange(LocalDate from, LocalDate to) {\n    String validate() {\n        // TODO 上から順に調べて、文字列を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class ValidateRange {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new DateRange(LocalDate.parse(sc.next()), LocalDate.parse(sc.next())).validate());\n    }\n}\n",
       "visibleCases": [
         {
           "label": "同日",
@@ -243,12 +243,12 @@
         "両端を含む日数は `ChronoUnit.DAYS.between(from, to) + 1` です。`between` は、終わりの日を数えません。",
         "`days > 31` なら断り、そうでなければ `\"valid days=\" + days` を返します。"
       ],
-      "solution": "import java.time.*;\nimport java.time.temporal.ChronoUnit;\nimport java.util.*;\n\nrecord DateRange(LocalDate from, LocalDate to) {\n    String validate() {\n        if (from.isAfter(to)) {\n            return \"期間が逆です\";\n        }\n\n        long days = ChronoUnit.DAYS.between(from, to) + 1;\n        if (days > 31) {\n            return \"期間は31日以内です\";\n        }\n        return \"valid days=\" + days;\n    }\n}\n\npublic class ValidateRange {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new DateRange(LocalDate.parse(sc.next()), LocalDate.parse(sc.next())).validate());\n    }\n}\n",
+      "solution": "import java.time.*;\nimport java.time.temporal.ChronoUnit;\nimport java.util.*;\n\nrecord DateRange(LocalDate from, LocalDate to) {\n    String validate() {\n        if (from.isAfter(to)) {\n            return \"期間が逆です\";\n        }\n\n        long days = ChronoUnit.DAYS.between(from, to) + 1;\n        if (days > 31) {\n            return \"期間は31日以内です\";\n        }\n        return \"valid days=\" + days;\n    }\n}\n\npublic class ValidateRange {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new DateRange(LocalDate.parse(sc.next()), LocalDate.parse(sc.next())).validate());\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
           "task": "注文できるかを調べる `order` を書きます。在庫は時間とともに変わるので、入力の注釈ではなくServiceで調べます。\n\n1. `order` に、**1つのトランザクションとして動かす** 注釈を付ける\n2. 中身を書く。上から順に調べて、当てはまった文字列を返す\n\n| 条件 | 返す文字列 |\n|---|---|\n| `count` が `0` 以下 | `数量不正` |\n| 在庫 `stock` が足りない | `在庫不足` |\n| どちらでもない | 注文したあとの在庫。`残り=2` の形 |\n\n入力は、在庫と注文の数です（どちらも整数。`0` 以下の注文も来ます）。`5 3` なら `残り=2`、`2 3` なら `在庫不足` です。",
-          "starterCode": "import jakarta.transaction.Transactional;\nimport java.util.*;\n\nclass OrderService {\n    // ① 在庫の確認から更新までを、1つのトランザクションにする注釈を付ける\n    String order(int stock, int count) {\n        // TODO ② 上から順に調べて、文字列を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class ValidateBusiness {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new OrderService().order(sc.nextInt(), sc.nextInt()));\n    }\n}\n",
+          "starterCode": "import jakarta.transaction.Transactional;\nimport java.util.*;\n\nclass OrderService {\n    // ① 在庫の確認から更新までを、1つのトランザクションにする注釈を付ける\n    String order(int stock, int count) {\n        // TODO ② 上から順に調べて、文字列を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class ValidateBusiness {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new OrderService().order(sc.nextInt(), sc.nextInt()));\n    }\n}\n",
           "visibleCases": [
             {
               "label": "成功",
@@ -282,7 +282,7 @@
             "①は、メソッドのすぐ上の行に `@Transactional` です。②は `count <= 0` を先に調べます。",
             "次に `stock < count`、最後に `return \"残り=\" + (stock - count);` です。"
           ],
-          "solution": "import jakarta.transaction.Transactional;\nimport java.util.*;\n\nclass OrderService {\n    @Transactional\n    String order(int stock, int count) {\n        if (count <= 0) {\n            return \"数量不正\";\n        }\n        if (stock < count) {\n            return \"在庫不足\";\n        }\n        return \"残り=\" + (stock - count);\n    }\n}\n\npublic class ValidateBusiness {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new OrderService().order(sc.nextInt(), sc.nextInt()));\n    }\n}\n",
+          "solution": "import jakarta.transaction.Transactional;\nimport java.util.*;\n\nclass OrderService {\n    @Transactional\n    String order(int stock, int count) {\n        if (count <= 0) {\n            return \"数量不正\";\n        }\n        if (stock < count) {\n            return \"在庫不足\";\n        }\n        return \"残り=\" + (stock - count);\n    }\n}\n\npublic class ValidateBusiness {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new OrderService().order(sc.nextInt(), sc.nextInt()));\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "@Transactional",
@@ -302,7 +302,7 @@
             "業務ルールはDBの `CHECK` 制約で書くと仕様で決まっているため"
           ],
           "answer": 1,
-          "explanation": "在庫は他の利用者の注文で変わる**外部の状態**です。宣言的な制約で見ると、検証のたびに問い合わせが増えるうえ、確かめた直後に他の注文で減る可能性を防げません。形式の検査は制約注釈で、在庫のような状態はService層とDBの制約（在庫を減らす更新の条件）で守ります。複数項目を見る制約はクラスレベルで書けるので、1つ目は理由になりません。"
+          "explanation": "在庫は他の利用者の注文で変わる**外部の状態**です。制約注釈で毎回DBへ問い合わせても、確認直後に別注文で減る競合を防げないため、Service層とDBの条件付き更新で守ります。複数項目を見る制約はクラスレベルで書け、制約注釈は文字列等にも使えるほか、業務ルールをすべて `CHECK` 制約で書く決まりでもありません。"
         }
       ]
     },
@@ -458,7 +458,7 @@
           "type": "runtime-lab",
           "task": "【実行演習】`labs/jakarta-web/validation-exercise` の注文APIに、入力の検査を付けて、本物のサーバー（Open Liberty）で動かします。編集するのは3つのファイルです。\n\n1. `OrderRequest.java` … 項目に注釈を付ける\n\n| 項目 | 決まり |\n|---|---|\n| 品名 | 空白だけはだめ。40文字以内 |\n| 数量 | 1〜20 |\n| 合計 | 1以上 |\n| クーポン | 英大文字と数字で4〜10文字 |\n\n2. `OrderRequest.java` … 「クーポンを使うなら、合計は1000円以上」を足す。2つの項目を見る決まりなので、`@AssertTrue` を付けたメソッド `boolean isCouponUsable()` にする\n3. `OrderResource.java` … 引数に `@Valid` を付ける。**これが無いと、注釈は1つも効きません**\n4. `ValidationErrorMapper.java` … `400` の本文を、次の形にする\n\n```\n{\"errors\":[{\"field\":\"item\",\"message\":\"...\"}]}\n```\n\n`getPropertyPath()` は `create.arg0.quantity` のような形なので、**最後の項目名だけ** を取り出し、項目名の順に並べてください。例外の名前やスタックトレースは入れません。\n\n違反したときの文は自由です。",
           "runtimeLab": {
-            "name": "bean validation api lab",
+            "name": "Bean Validation APIの実機演習",
             "source": "labs/jakarta-web/validation-exercise",
             "exclude": [
               "reference"

@@ -25,17 +25,17 @@
     {
       "id": "54-0",
       "lessonType": "preflight",
-      "title": "事前確認：実PostgreSQL labを動かす準備",
-      "explanation": "## 実DBを使う範囲を先に確認する\n\nこの章の`runtime-lab`はコンテナ上で一時的なPostgreSQL 16を起動し、migrationと制約を本物のDBで確認します。DockerまたはPodmanのどちらかが必須で、接続できて必要イメージがある方を採点側が選びます。提出時に`postgres:16-alpine`イメージがローカルに無ければ、自動で大きなダウンロードを始めず、先に実行するpullコマンドを表示します。\n\n```bash\ndocker pull postgres:16-alpine\ndocker image inspect postgres:16-alpine\n```\n\nlabは動的なlocalhostポートと一意なコンテナ名を使い、成功・失敗・タイムアウトのいずれでもコンテナを削除します。ただしDocker自体の強制終了などで残った場合は、表示された`jq-`で始まるコンテナを確認してから削除してください。この事前確認は★対象外です。",
+      "title": "事前確認：実PostgreSQL演習を動かす準備",
+      "explanation": "## 実DBを使う範囲を先に確認する\n\nこの章の実機演習はコンテナ上で一時的なPostgreSQL 16を起動し、マイグレーションと制約を本物のDBで確認します。DockerまたはPodmanのどちらかが必須で、接続できて必要イメージがある方を採点側が選びます。提出時に`postgres:16-alpine`イメージがローカルに無ければ、自動で大きなダウンロードを始めず、先に実行するpullコマンドを表示します。\n\n```bash\ndocker pull postgres:16-alpine\ndocker image inspect postgres:16-alpine\n```\n\n演習は動的なlocalhostポートと一意なコンテナ名を使い、成功・失敗・タイムアウトのいずれでもコンテナを削除します。ただしDocker自体の強制終了などで残った場合は、表示された`jq-`で始まるコンテナを確認してから削除してください。この事前確認は★対象外です。",
       "preflight": {
-        "buttonLabel": "実DB labの準備を確認する",
+        "buttonLabel": "実DB演習の準備を確認する",
         "checks": [
           {
             "id": "docker-db",
             "type": "tool",
             "tool": "docker-or-podman",
-            "label": "PostgreSQL用container runtime",
-            "help": "DockerまたはPodmanのどちらかを起動してください。次にdocker pull postgres:16-alpine（Podmanならpodman pull postgres:16-alpine）で演習用imageを準備します。"
+            "label": "PostgreSQL用コンテナ実行環境",
+            "help": "DockerまたはPodmanのどちらかを起動してください。次にdocker pull postgres:16-alpine（Podmanならpodman pull postgres:16-alpine）で演習用イメージを準備します。"
           }
         ]
       }
@@ -46,7 +46,7 @@
       "objectiveIds": [
         "ch54-o1"
       ],
-      "explanation": "開発中は動いたのに、本番のDBだけで失敗する。この章では、そういう事故を減らす方法を学びます。まずは、**テストで使うDBを、本番と同じ製品・同じ版にする** ことからです。\n\n## DBが違うと、何が変わるか\n\nSQLが動くことと、同じ結果になることは別です。次のような違いが、よく事故になります。\n\n| 見るところ | 違いの例 |\n|---|---|\n| 文字の比較 | 大文字と小文字を、同じとみなすかどうか |\n| `NULL` の並び | `ORDER BY` で、先に来るか後に来るか |\n| 番号の自動採番 | 取り消した（ロールバックした）とき、番号が飛ぶかどうか |\n| 数値や日時 | 端数の丸め方、秒より細かい部分をどこまで持つか |\n| 速さ | 同じSQLでも、インデックスを使うかどうか |\n\n本番がPostgreSQLなら、テストもPostgreSQLで動かします。コンテナを使えば、テストのときだけ本物のDBを起動できます。\n\n## テストの後片付けは、2通りある\n\n- **ロールバック** … 最後に取り消す。速いが、コミットはしていない\n- **データを消す（`TRUNCATE`）** … 本当にコミットしてから、最後に表を空にする。遅いが、本番と同じ道を通る\n\nロールバックだけだと、**コミットしたあとに起きること** は確かめられません。たとえば「コミットしたデータが、別の接続から見えるか」です。そういうテストだけ、データを消す方式にします。\n\n## 接続の数には、上限がある\n\nDBが同時に受けられる接続の数は、決まっています。アプリは、接続を何本か作って使い回します。この入れ物を **接続プール** と呼びます（第46章）。\n\n**プールは、動いているアプリ1つごとに1つあります。** 1つのプールが最大10本なら、同じアプリを3つ動かすと、最大30本です。数を増やしたときに上限を超えないよう、先に計算しておきます。DBの管理に使う分も、別に取っておきます。\n\n:::more コミットのときに初めて分かること\n- 確認をコミットのときまで遅らせた制約（遅延制約）の違反\n- コミットするまで届かない通知（PostgreSQLの `NOTIFY`）\n\nトリガー（表が変わったときに自動で動く処理）は、ふつうは文を実行したときに動きます。コミットのあとに動くわけではありません。\n:::",
+      "explanation": "開発中は動いたのに、本番のDBだけで失敗する。この章では、そういう事故を減らす方法を学びます。まずは、**テストで使うDBを、本番と同じ製品・同じ版にする** ことからです。\n\n## DBが違うと、何が変わるか\n\nSQLが動くことと、同じ結果になることは別です。次のような違いが、よく事故になります。\n\n| 見るところ | 違いの例 |\n|---|---|\n| 文字の比較 | 大文字と小文字を、同じとみなすかどうか |\n| `NULL` の並び | `ORDER BY` で先に来るか後に来るか（PostgreSQLの既定は昇順 `ASC` で最後、降順 `DESC` で最初） |\n| 番号の自動採番 | 取り消した（ロールバックした）とき、番号が飛ぶかどうか |\n| 数値や日時 | 端数の丸め方、秒より細かい部分をどこまで持つか |\n| 速さ | 同じSQLでも、インデックスを使うかどうか |\n\n本番がPostgreSQLなら、テストもPostgreSQLで動かします。コンテナを使えば、テストのときだけ本物のDBを起動できます。\n\n## テストの後片付けは、2通りある\n\n- **ロールバック** … 最後に取り消す。速いが、コミットはしていない\n- **データを消す（`TRUNCATE`）** … 本当にコミットしてから、最後に表を空にする。遅いが、本番と同じ道を通る\n\nロールバックだけだと、**コミットしたあとに起きること** は確かめられません。たとえば「コミットしたデータが、別の接続から見えるか」です。そういうテストだけ、データを消す方式にします。\n\n## 接続の数には、上限がある\n\nDBが同時に受けられる接続の数は、決まっています。アプリは、接続を何本か作って使い回します。この入れ物を **接続プール** と呼びます（第46章）。\n\n**プールは、動いているアプリ1つごとに1つあります。** 1つのプールが最大10本なら、同じアプリを3つ動かすと、最大30本です。数を増やしたときに上限を超えないよう、先に計算しておきます。DBの管理に使う分も、別に取っておきます。\n\n:::more コミットのときに初めて分かること（確認クイズに1問出ます）\n- 確認をコミットのときまで遅らせた制約（遅延制約）の違反\n- コミットするまで届かない通知（PostgreSQLの `NOTIFY`）\n\nトリガー（表が変わったときに自動で動く処理）は、ふつうは文を実行したときに動きます。コミットのあとに動くわけではありません。\n:::",
       "samples": [],
       "task": "アプリが使うDBの接続の数が、上限に収まるかを調べます。\n\n1. サービスごとに `動かす数 × プールの上限` を計算し、`orders total=30` の形で出力する\n2. 全部の合計 `sum` と、使ってよい数 `budget`（DBの上限から、管理用の分を引いた数）を、`sum=60 budget=80` の形で出力する\n3. `sum` が `budget` を超えていれば `verdict=OVERSUBSCRIBED over=超えた数`、超えていなければ `verdict=OK headroom=残りの数` と出力する。ちょうど同じなら `OK` です\n\n入力は、DBの上限と管理用の数、サービスの数 `n`、`n` 行の「名前 動かす数 プールの上限」です。\n\n```\n100 20\n2\norders 3 10\ninventory 2 15\n```\n\nこの入力なら、出力はこうです。\n\n```\norders total=30\ninventory total=30\nsum=60 budget=80\nverdict=OK headroom=20\n```",
       "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxConnections = sc.nextInt();\n        int reserved = sc.nextInt();\n        int n = sc.nextInt();\n        int sum = 0;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int instances = sc.nextInt();\n            int poolSize = sc.nextInt();\n            // ① このサービスの合計を出力し、sum に足す\n        }\n        int budget = maxConnections - reserved;\n        // ② sum と budget を出力する\n\n        // ③ 超えているかどうかで分けて出力する\n    }\n}\n",
@@ -122,7 +122,7 @@
             "NULLを含む列はORDER BYできない"
           ],
           "answer": 1,
-          "explanation": "PostgreSQLではNULLを通常の値より大きいものとして扱うため、既定はASCでNULLS LAST、DESCでNULLS FIRSTです。意図を明確にしたい場合は `NULLS FIRST` / `NULLS LAST` を明示します。"
+          "explanation": "PostgreSQLでは `NULL` を通常の値より大きいものとして扱うため、既定は昇順（`ASC`）で `NULLS LAST`、降順（`DESC`）で `NULLS FIRST` です。昇順・降順の両方で最後になるわけではなく、逆の「昇順で最初・降順で最後」はMySQLやSQLiteなどの既定です。`NULL` を含む列も `ORDER BY` でき、意図を明確にしたい場合は `NULLS FIRST` / `NULLS LAST` を明示します。"
         }
       ],
       "extraTasks": [
@@ -136,7 +136,7 @@
             "採番はトランザクションの外側で進みます。ロールバックした注文のIDは戻ってこないので、次のIDが1になるか2になるかを見れば分かります。"
           ],
           "runtimeLab": {
-            "name": "verification strategy lab",
+            "name": "テスト後片付け方式の実機演習",
             "source": "labs/integration-data/verification-exercise",
             "exclude": [
               "reference"
@@ -224,7 +224,7 @@
       "type": "runtime-lab",
       "task": "【実DB演習】`labs/integration-data` の `V2` のファイルを直します。今のままだと、列を足した瞬間に、古いアプリの `INSERT` が失敗します。\n\n- 古いアプリは `status` を知らないので、値を指定しません\n- その `INSERT` が通るように、足す列の書き方を直してください\n\n提出すると、一時的なPostgreSQL 16を起動し、`V1` → 直した `V2` → `V3` の順に適用します。そのあと、`status` を指定しない `INSERT` が通ること、`email` の重複が止まること、`outbox` のインデックスがあることを確かめます。",
       "runtimeLab": {
-        "name": "PostgreSQL migration lab",
+        "name": "PostgreSQLマイグレーション実機演習",
         "source": "labs/integration-data",
         "exclude": [
           "reference",
@@ -234,7 +234,7 @@
           "./run-runtime-lab.sh"
         ],
         "timeoutSeconds": 60,
-        "verification": "実PostgreSQLへmigrationを適用し、後方互換性とDB制約を確認する",
+        "verification": "実PostgreSQLへマイグレーションを適用し、後方互換性とDB制約を確認する",
         "capabilities": [
           "db",
           "container"
@@ -252,7 +252,7 @@
           },
           {
             "id": "db-backward-insert",
-            "label": "旧application形式のINSERTを維持する"
+            "label": "旧アプリ形式のINSERTを維持する"
           },
           {
             "id": "db-unique",
@@ -260,7 +260,7 @@
           },
           {
             "id": "db-outbox-index",
-            "label": "outbox未送信検索用indexを確認する"
+            "label": "outbox未送信検索用インデックスを確認する"
           }
         ],
         "editableFiles": [
@@ -348,15 +348,15 @@
       "objectiveIds": [
         "ch54-o3"
       ],
-      "explanation": "**キャッシュ** は、DBから読んだ結果を手元に取っておき、次から速く返す仕組みです。速くなる代わりに、**少し古い値を返すことがある**、という約束を引き受けます。\n\n## 基本の流れ\n\n1. キャッシュを見る。あれば返す\n2. 無ければDBから読み、キャッシュに入れて返す\n3. DBを更新したら、キャッシュを **消す**\n\n> ⚠️ 更新のときは、「DBを更新 → キャッシュを消す」の順にします。逆にすると、消してからDBを更新するまでの間に、別の処理が古い値を入れ直してしまいます。\n\n正しいデータは、いつもDBにあります。キャッシュは、全部消えても困らないようにしておきます。\n\n## キーには、結果が変わる条件を全部入れる\n\nキャッシュから探すときの名前が **キー** です。商品番号だけをキーにすると、別の会社や別の言語の結果を返してしまいます。\n\n```text\n100          ← 危ない。どの会社の、どの言語の100番？\nt1/ja/100    ← 会社 t1、日本語、100番\n```\n\n## いっせいに切れると、DBに集中する\n\nキャッシュには **TTL**（取っておく秒数）を付けます。同じ時刻に入れたものが、同じ秒数で切れると、次の要求がいっせいにDBに向かいます。\n\nそこで、TTLを少しずつずらします。このずれを **ジッター** と呼びます。たとえば基準が300秒なら、キーごとに300〜360秒の間で決めます。\n\nずらしたつもりでも、たまたま同じ秒に集まることはあります。だから、数えて確かめます。\n\n:::more ほかの対策\n- **まとめる** … 同じキーの読み直しは1つだけ動かし、ほかは待って同じ結果を使う\n- **先に読み直す** … 切れる少し前に、裏で新しい値に入れ替える\n- **「無い」も覚える** … 見つからなかったことも、短い時間だけ覚えておく。無いものを何度も探されても、DBに届かない。ただし、作った直後のデータが少しの間見えないことがある\n:::",
+      "explanation": "**キャッシュ** は、DBから読んだ結果を手元に取っておき、次から速く返す仕組みです。速くなる代わりに、**少し古い値を返すことがある**、という約束を引き受けます。\n\n## 基本の流れ\n\n1. キャッシュを見る。あれば返す\n2. 無ければDBから読み、キャッシュに入れて返す\n3. DBを更新したら、キャッシュを **消す**\n\n> ⚠️ 更新のときは、「DBを更新 → キャッシュを消す」の順にします。逆にすると、消してからDBを更新するまでの間に、別の処理が古い値を入れ直してしまいます。\n\n正しいデータは、いつもDBにあります。キャッシュは、全部消えても困らないようにしておきます。\n\n## キーには、結果が変わる条件を全部入れる\n\nキャッシュから探すときの名前が **キー** です。商品番号だけをキーにすると、別の会社や別の言語の結果を返してしまいます。\n\n```text\n100          ← 危ない。どの会社の、どの言語の100番？\nt1/ja/100    ← 会社 t1、日本語、100番\n```\n\n## いっせいに切れると、DBに集中する\n\nキャッシュには **TTL**（取っておく秒数）を付けます。同じ時刻に入れたものが、同じ秒数で切れると、次の要求がいっせいにDBに向かいます。\n\nそこで、TTLを少しずつずらします。このずれを **ジッター** と呼びます。たとえば基準が300秒なら、キーごとに300〜360秒の間で決めます。\n\nずらしたつもりでも、たまたま同じ秒に集まることはあります。だから、数えて確かめます。\n\n:::more ほかの対策（確認クイズに1問出ます）\n- **まとめる** … 同じキーの読み直しは1つだけ動かし、ほかは待って同じ結果を使う\n- **先に読み直す** … 切れる少し前に、裏で新しい値に入れ替える\n- **「無い」も覚える** … 見つからなかったことも、短い時間だけ覚えておく。無いものを何度も探されても、DBに届かない。ただし、作った直後のデータが少しの間見えないことがある\n:::",
       "samples": [
         {
           "caption": "テナントを含むキー",
-          "code": "record Key(String tenant, long id) { }\n\npublic class Main {\n    public static void main(String[] a) {\n        System.out.println(new Key(\"acme\", 42));\n    }\n}\n"
+          "code": "record Key(String tenant, long id) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(new Key(\"acme\", 42));\n    }\n}\n"
         }
       ],
       "task": "キャッシュのキーと、取っておく秒数（TTL）を決め、同じ秒に集まりすぎていないかを調べます。\n\n1. `keyOf` … `t1/ja/100` のように、会社、言語、番号を `/` でつないで返す\n2. `ttlOf` … `base + Math.floorMod(key.hashCode(), jitter + 1)` を返す。キーごとに、`base` から `base + jitter` の間の秒数になります\n3. `verdict` … 次の表を上から順に調べて返す。`n` は全部の件数、`max` は同じ秒に集まった件数の最大です\n\n| 条件 | 返す値 |\n|---|---|\n| `n` が0 | `OK spread` |\n| `jitter` が0（ずらしていない） | `RISK all-same` |\n| `max` が2以上で、全体の半分より多い | `RISK concentrated` |\n| それ以外 | `OK spread` |\n\n入力は、`base` と `jitter`、件数 `n`、`n` 行の「会社 言語 番号」です。\n\n```\n300 0\n2\nt1 ja 100\nt2 en 100\n```\n\nこの入力なら、出力はこうです。\n\n```\nt1/ja/100 300\nt2/en/100 300\nmaxSameExpiry=2\nRISK all-same\n```",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    static String keyOf(String tenant, String locale, String id) {\n        // TODO ① 3つを / でつなぐ\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    static int ttlOf(String key, int base, int jitter) {\n        // TODO ② TTLを計算する\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    static String verdict(int n, int jitter, int max) {\n        // TODO ③ 表の上から順に調べる\n\n        return \"OK spread\";\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int base = sc.nextInt();\n        int jitter = sc.nextInt();\n        int n = sc.nextInt();\n\n        Map<Integer, Integer> perTtl = new HashMap<>();   // TTL → その件数\n        int max = 0;\n        for (int i = 0; i < n; i++) {\n            String key = keyOf(sc.next(), sc.next(), sc.next());\n            int ttl = ttlOf(key, base, jitter);\n            System.out.println(key + \" \" + ttl);\n            max = Math.max(max, perTtl.merge(ttl, 1, Integer::sum));\n        }\n\n        System.out.println(\"maxSameExpiry=\" + max);\n        System.out.println(verdict(n, jitter, max));\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    static String keyOf(String tenant, String locale, String id) {\n        // TODO ① 3つを / でつなぐ\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    static int ttlOf(String key, int base, int jitter) {\n        // TODO ② TTLを計算する\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    static String verdict(int n, int jitter, int max) {\n        // TODO ③ 表の上から順に調べる\n\n        return \"OK spread\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int base = sc.nextInt();\n        int jitter = sc.nextInt();\n        int n = sc.nextInt();\n\n        Map<Integer, Integer> perTtl = new HashMap<>();   // TTL → その件数\n        int max = 0;\n        for (int i = 0; i < n; i++) {\n            String key = keyOf(sc.next(), sc.next(), sc.next());\n            int ttl = ttlOf(key, base, jitter);\n            System.out.println(key + \" \" + ttl);\n            max = Math.max(max, perTtl.merge(ttl, 1, Integer::sum));\n        }\n\n        System.out.println(\"maxSameExpiry=\" + max);\n        System.out.println(verdict(n, jitter, max));\n    }\n}\n",
       "visibleCases": [
         {
           "label": "ばらつきが無いので全部同じ秒に切れる",
@@ -406,7 +406,7 @@
         "`Math.floorMod` は、割った余りを必ず0以上で返します。`hashCode()` は負の数になることがあるので、`%` の代わりに使います。",
         "「半分より多い」は `max * 2 > n` と書けます。`max / 2` のように割ると、端数が消えてしまいます。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    static String keyOf(String tenant, String locale, String id) {\n        return tenant + \"/\" + locale + \"/\" + id;\n    }\n\n    static int ttlOf(String key, int base, int jitter) {\n        return base + Math.floorMod(key.hashCode(), jitter + 1);\n    }\n\n    static String verdict(int n, int jitter, int max) {\n        if (n == 0) {\n            return \"OK spread\";\n        }\n        if (jitter == 0) {\n            return \"RISK all-same\";\n        }\n        if (max >= 2 && max * 2 > n) {\n            return \"RISK concentrated\";\n        }\n        return \"OK spread\";\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int base = sc.nextInt();\n        int jitter = sc.nextInt();\n        int n = sc.nextInt();\n\n        Map<Integer, Integer> perTtl = new HashMap<>();   // TTL → その件数\n        int max = 0;\n        for (int i = 0; i < n; i++) {\n            String key = keyOf(sc.next(), sc.next(), sc.next());\n            int ttl = ttlOf(key, base, jitter);\n            System.out.println(key + \" \" + ttl);\n            max = Math.max(max, perTtl.merge(ttl, 1, Integer::sum));\n        }\n\n        System.out.println(\"maxSameExpiry=\" + max);\n        System.out.println(verdict(n, jitter, max));\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    static String keyOf(String tenant, String locale, String id) {\n        return tenant + \"/\" + locale + \"/\" + id;\n    }\n\n    static int ttlOf(String key, int base, int jitter) {\n        return base + Math.floorMod(key.hashCode(), jitter + 1);\n    }\n\n    static String verdict(int n, int jitter, int max) {\n        if (n == 0) {\n            return \"OK spread\";\n        }\n        if (jitter == 0) {\n            return \"RISK all-same\";\n        }\n        if (max >= 2 && max * 2 > n) {\n            return \"RISK concentrated\";\n        }\n        return \"OK spread\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int base = sc.nextInt();\n        int jitter = sc.nextInt();\n        int n = sc.nextInt();\n\n        Map<Integer, Integer> perTtl = new HashMap<>();   // TTL → その件数\n        int max = 0;\n        for (int i = 0; i < n; i++) {\n            String key = keyOf(sc.next(), sc.next(), sc.next());\n            int ttl = ttlOf(key, base, jitter);\n            System.out.println(key + \" \" + ttl);\n            max = Math.max(max, perTtl.merge(ttl, 1, Integer::sum));\n        }\n\n        System.out.println(\"maxSameExpiry=\" + max);\n        System.out.println(verdict(n, jitter, max));\n    }\n}\n",
       "quiz": [
         {
           "question": "複数の会社（テナント）が使うアプリで、キャッシュのキーに会社の番号を入れるのはなぜでしょう。",
@@ -442,11 +442,11 @@
       "samples": [
         {
           "caption": "イベントIDで重複を除く",
-          "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Set<String> done = new HashSet<>();\n        for (String id : List.of(\"e1\", \"e1\", \"e2\")) if (done.add(id)) System.out.println(id);\n    }\n}\n"
+          "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Set<String> done = new HashSet<>();\n        for (String id : List.of(\"e1\", \"e1\", \"e2\")) if (done.add(id)) System.out.println(id);\n    }\n}\n"
         }
       ],
       "task": "届いたイベントのうち、**初めてのものだけ** を処理します。\n\nイベントのIDを1つずつ見て、初めてなら `PROCESS e1`、前にも見ていれば `SKIP e1` のように出力してください。見たIDを入れておく `done` は、ひな形にあります。\n\n入力は1行で、件数 `n`（1以上）と、`n` 個のIDです。`3 e1 e2 e1` なら、出力はこうです。\n\n```\nPROCESS e1\nPROCESS e2\nSKIP e1\n```",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<String> done = new HashSet<>();\n        for (int i = 0; i < n; i++) {\n            String id = sc.next();\n            // done に入れられたら PROCESS、すでに入っていれば SKIP\n        }\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<String> done = new HashSet<>();\n        for (int i = 0; i < n; i++) {\n            String id = sc.next();\n            // done に入れられたら PROCESS、すでに入っていれば SKIP\n        }\n    }\n}\n",
       "visibleCases": [
         {
           "label": "再配送",
@@ -464,7 +464,7 @@
       "hints": [
         "`Set.add` の戻り値は、新しく追加できたときだけ `true` です。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<String> done = new HashSet<>();\n        for (int i = 0; i < n; i++) {\n            String id = sc.next();\n            if (done.add(id)) {\n                System.out.println(\"PROCESS \" + id);\n            } else {\n                System.out.println(\"SKIP \" + id);\n            }\n        }\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<String> done = new HashSet<>();\n        for (int i = 0; i < n; i++) {\n            String id = sc.next();\n            if (done.add(id)) {\n                System.out.println(\"PROCESS \" + id);\n            } else {\n                System.out.println(\"SKIP \" + id);\n            }\n        }\n    }\n}\n",
       "quiz": [
         {
           "question": "transactional outboxは、どんな問題を解決する仕組みでしょう。",
@@ -497,7 +497,7 @@
             "処理済みIDをプロセス内のSetに保存して再送を防ぐ"
           ],
           "answer": 1,
-          "explanation": "配信は成功しても送信済み記録が失われるため再送が起きます。送信前に削除すると未配信を失います。受信側にも永続的な冪等性が必要です。"
+          "explanation": "送信成功後に送信済み記録が残らなければ再送が起きるため、受信側では処理済み記録と業務更新を同じトランザクションで確定します。処理済み記録だけ先に書くと業務更新が失敗した際に再送を誤って捨ててしまいます。送信前にoutboxを削除すると送信失敗時に未配信データを失い、プロセス内の `Set` は再起動で消えるため重複を防げません。"
         }
       ],
       "extraTasks": [
@@ -529,12 +529,12 @@
           ],
           "sourceChecks": [
             {
-              "pattern": "\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
+              "pattern": "(?i)\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
               "minimum": 1,
               "message": "注文だけ、またはイベントだけが残らないように、`BEGIN;` で始めてください。"
             },
             {
-              "pattern": "\\bCOMMIT\\b",
+              "pattern": "(?i)\\bCOMMIT\\b",
               "minimum": 1,
               "message": "最後に `COMMIT;` で確定してください。"
             }
@@ -571,12 +571,12 @@
           ],
           "sourceChecks": [
             {
-              "pattern": "\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
+              "pattern": "(?i)\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
               "minimum": 1,
               "message": "ポイントと番号がばらばらに確定しないように、`BEGIN;` で始めてください。"
             },
             {
-              "pattern": "\\bCOMMIT\\b",
+              "pattern": "(?i)\\bCOMMIT\\b",
               "minimum": 1,
               "message": "最後に `COMMIT;` で確定してください。"
             }
@@ -597,7 +597,7 @@
       "samples": [
         {
           "caption": "復習用サンプル：初めて見たIDかどうかは add の戻り値で分かる",
-          "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Set<String> done = new HashSet<>();\n        for (String id : List.of(\"e1\", \"e2\", \"e1\")) System.out.println((done.add(id) ? \"PROCESS \" : \"SKIP \") + id);\n    }\n}\n",
+          "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Set<String> done = new HashSet<>();\n        for (String id : List.of(\"e1\", \"e2\", \"e1\")) System.out.println((done.add(id) ? \"PROCESS \" : \"SKIP \") + id);\n    }\n}\n",
           "expected": "PROCESS e1\nPROCESS e2\nSKIP e1"
         }
       ],
@@ -677,12 +677,12 @@
           ],
           "sourceChecks": [
             {
-              "pattern": "\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
+              "pattern": "(?i)\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
               "minimum": 1,
               "message": "注文だけ、またはイベントだけが残らないように、`BEGIN;` で始めてください。"
             },
             {
-              "pattern": "\\bCOMMIT\\b",
+              "pattern": "(?i)\\bCOMMIT\\b",
               "minimum": 1,
               "message": "最後に `COMMIT;` で確定してください。"
             }

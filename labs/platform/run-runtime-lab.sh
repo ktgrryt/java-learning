@@ -15,7 +15,7 @@ fail_all() {
   exit 1
 }
 
-# 1回だけコンパイルする。以降の実行はすべて同じclass fileを使う。
+# 1回だけコンパイルする。以降の実行はすべて同じクラスファイルを使う。
 if ! javac --release 21 -d out/classes exercise/OrderReport.java >out/javac.log 2>&1; then
   # 学習者のコードがそのまま検査結果として読まれないよう、行頭の印だけ無効化する。
   sed 's/^JQ_CHECK/JQ-CHECK/' out/javac.log
@@ -25,14 +25,14 @@ fi
 expected="$(printf 'code=ID\ntotal=1,234.50\nrecorded=2026-08-13\nlabel=café\n')"
 expected_alt="$(printf 'code=SKU\ntotal=98,765.40\nrecorded=2026-01-01\nlabel=naïve\n')"
 
-# 同じclass fileを、環境の既定値だけ変えて動かす。
+# 同じクラスファイルを、環境の既定値だけ変えて動かす。
 run() {
   shift_args="$1"
   data="$2"
   case "$shift_args" in
     default) java -cp out/classes OrderReport "$data" 2>&1 ;;
     locale) java -Duser.language=tr -Duser.country=TR -cp out/classes OrderReport "$data" 2>&1 ;;
-    timezone) java -Duser.timezone=UTC -cp out/classes OrderReport "$data" 2>&1 ;;
+    timezone) java -Duser.timezone=Asia/Tokyo -cp out/classes OrderReport "$data" 2>&1 ;;
     charset) java -Dfile.encoding=ISO-8859-1 -Dstdout.encoding=UTF-8 \
         -cp out/classes OrderReport "$data" 2>&1 ;;
   esac
@@ -54,7 +54,7 @@ check() {
 
 check platform-default default "$expected" data/orders.txt '既定の環境'
 check platform-locale locale "$expected" data/orders.txt 'ロケールをtr_TRにした場合'
-check platform-timezone timezone "$expected" data/orders.txt 'タイムゾーンをUTCにした場合'
+check platform-timezone timezone "$expected" data/orders.txt 'タイムゾーンをAsia/Tokyoにした場合'
 check platform-charset charset "$expected" data/orders.txt '既定の文字集合をISO-8859-1にした場合'
 # 定数を出しているだけでは通らないよう、別のデータでも確かめる。
 check platform-input default "$expected_alt" data/orders-alt.txt '別のデータ（orders-alt.txt）'

@@ -85,7 +85,7 @@ jcmd <pid> JFR.check
 ## GCログ
 
 ```sh
-java -Xms64m -Xmx64m -Xlog:gc*:file=gc.log:time,uptime,level,tags AllocationDemo
+java -Xms64m -Xmx64m '-Xlog:gc*:file=gc.log:time,uptime,level,tags' AllocationDemo
 ```
 
 `gc.log` に `Pause Young` などの行が積まれます。**回収後の使用量が下がっているか**を

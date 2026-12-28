@@ -29,16 +29,16 @@
     {
       "id": "55-0",
       "lessonType": "preflight",
-      "title": "事前確認：コンテナlabを動かす準備",
-      "explanation": "## イメージをビルドして動かす環境を確認する\n\n`labs/delivery`の`runtime-lab`では、Dockerfileの静的な形だけでなく、実際にイメージをビルドし、non-root、read-only filesystem、メモリ・CPU制限付きで起動してreadinessへHTTP要求を送ります。JDK 21と、DockerまたはPodmanのどちらかが必要です。\n\n```bash\ndocker pull eclipse-temurin:21-jdk\ndocker pull eclipse-temurin:21-jre\n```\n\n提出時はこの2つのbase imageがローカルにあるかを確認し、不足していても自動ダウンロードはしません。実行ごとに一意なイメージ/コンテナ名と動的なlocalhostポートを使い、終了時に削除します。この事前確認は★対象外です。",
+      "title": "事前確認：コンテナ演習を動かす準備",
+      "explanation": "## イメージをビルドして動かす環境を確認する\n\n`labs/delivery`の実機演習では、Dockerfileの静的な形だけでなく、実際にイメージをビルドし、非root、読み取り専用ファイルシステム、メモリ・CPU制限付きで起動してreadinessへHTTP要求を送ります。JDK 21と、DockerまたはPodmanのどちらかが必要です。\n\n```bash\ndocker pull eclipse-temurin:21-jdk\ndocker pull eclipse-temurin:21-jre\n```\n\n提出時はこの2つのベースイメージがローカルにあるかを確認し、不足していても自動ダウンロードはしません。実行ごとに一意なイメージ/コンテナ名と動的なlocalhostポートを使い、終了時に削除します。この事前確認は★対象外です。",
       "preflight": {
-        "buttonLabel": "container labの準備を確認する",
+        "buttonLabel": "コンテナ演習の準備を確認する",
         "checks": [
           {
             "id": "java-container-probe",
             "type": "tool",
             "tool": "java",
-            "label": "JDK 21のHTTP probe実行環境",
+            "label": "JDK 21のHTTPプローブ実行環境",
             "minimumVersion": "21",
             "help": "JDK 21以降をインストールし、JAVA_HOMEとPATHをそろえてください。"
           },
@@ -54,8 +54,8 @@
             "id": "docker-container",
             "type": "tool",
             "tool": "docker-or-podman",
-            "label": "container build用runtime",
-            "help": "DockerまたはPodmanのどちらかを起動し、Temurin 21のJDK/JRE imageをpullしてください。"
+            "label": "コンテナビルド用実行環境",
+            "help": "DockerまたはPodmanのどちらかを起動し、Temurin 21のJDK/JREイメージをpullしてください。"
           }
         ]
       }
@@ -70,11 +70,11 @@
       "samples": [
         {
           "caption": "必須の環境変数が無ければ起動を止める",
-          "code": "public class Main {\n    public static void main(String[] a) {\n        String mode = System.getenv(\"APP_MODE\");\n        if (mode == null || mode.isBlank()) {\n            // 本番では例外を投げて起動を失敗させる（ここでは表示して終える）\n            System.out.println(\"APP_MODE が未設定なので起動を止めます\");\n            return;\n        }\n        System.out.println(\"起動します: \" + mode);\n    }\n}"
+          "code": "public class Main {\n    public static void main(String[] args) {\n        String mode = System.getenv(\"APP_MODE\");\n        if (mode == null || mode.isBlank()) {\n            // 本番では例外を投げて起動を失敗させる（ここでは表示して終える）\n            System.out.println(\"APP_MODE が未設定なので起動を止めます\");\n            return;\n        }\n        System.out.println(\"起動します: \" + mode);\n    }\n}"
         }
       ],
       "task": "アプリを起動してよい設定かを、起動の前に調べます。次の3つを **全部** 満たせば `START`、1つでも外れれば `CONFIG_ERROR` と出力してください。\n\n- `timeout` が1以上、30000以下\n- `poolSize` が1以上、100以下\n- `secretPresent` が1（パスワードが渡されている）\n\n入力は `timeout poolSize secretPresent` です。`2000 20 1` なら `START`、`2000 20 0` なら `CONFIG_ERROR` です。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int timeout = sc.nextInt();\n        int poolSize = sc.nextInt();\n        int secretPresent = sc.nextInt();\n        // 3つとも満たせば START、そうでなければ CONFIG_ERROR\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int timeout = sc.nextInt();\n        int poolSize = sc.nextInt();\n        int secretPresent = sc.nextInt();\n        // 3つとも満たせば START、そうでなければ CONFIG_ERROR\n    }\n}\n",
       "visibleCases": [
         {
           "label": "正常設定",
@@ -104,7 +104,7 @@
           "expected": "CONFIG_ERROR"
         },
         {
-          "label": "timeoutが0",
+          "label": "`timeout` が0",
           "stdin": "0 20 1",
           "expected": "CONFIG_ERROR"
         },
@@ -117,7 +117,7 @@
       "hints": [
         "範囲は `timeout >= 1 && timeout <= 30000` と書きます。3つの条件を `&&` でつなぎます。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int timeout = sc.nextInt();\n        int poolSize = sc.nextInt();\n        int secretPresent = sc.nextInt();\n        boolean ok = timeout >= 1 && timeout <= 30000\n                && poolSize >= 1 && poolSize <= 100\n                && secretPresent == 1;\n        System.out.println(ok ? \"START\" : \"CONFIG_ERROR\");\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int timeout = sc.nextInt();\n        int poolSize = sc.nextInt();\n        int secretPresent = sc.nextInt();\n        boolean ok = timeout >= 1 && timeout <= 30000\n                && poolSize >= 1 && poolSize <= 100\n                && secretPresent == 1;\n        System.out.println(ok ? \"START\" : \"CONFIG_ERROR\");\n    }\n}\n",
       "quiz": [
         {
           "question": "開発・検証・本番のそれぞれで、アプリをビルドし直さないのはなぜでしょう。",
@@ -152,7 +152,7 @@
       "explanation": "## コンテナの上限はJVM全体にかかる\n\n**コンテナ**は、アプリと実行に必要なファイルをまとめ、CPUやメモリの上限を付けて動かす仕組みです。コンテナイメージは、その実行環境を作るための読み取り用テンプレートです。\n\nJavaでは`-Xmx256m`と指定すると、ヒープを最大256MiBまで使えます。しかしJVMが使うメモリはヒープだけではありません。\n\n| 領域 | 主に入るもの |\n|---|---|\n| ヒープ | `new`したオブジェクト |\n| Metaspace | 読み込んだクラスの情報 |\n| スレッドスタック | メソッド呼び出しとローカル変数 |\n| コードキャッシュ | JITが作った機械語 |\n| ダイレクト・ネイティブ領域 | NIOバッファやJVM内部処理 |\n\nコンテナのメモリ上限はこれらの合計にかかります。上限256MiBのコンテナへ`-Xmx256m`を指定すると、ヒープ以外の場所が使う余地がなくなり、OSから強制終了されることがあります。この場合はJavaの`OutOfMemoryError`を出す余裕もなく、突然終了したように見えます。\n\n| | MiB |\n|---|---:|\n| コンテナ上限 | 512 |\n| ヒープ以外の見込み | −120 |\n| 安全余白 | −60 |\n| ヒープ候補 | 332 |\n\n最初は見積りで決め、負荷テストとNative Memory Tracking、GCログなどで実測して調整します。`-XX:MaxRAMPercentage`を使うと、コンテナ上限に対する割合でヒープ上限を決められます。\n\n:::more CPUの上限も、動きを変える\n\nCPUを1個分へ制限すると、アプリのスレッドだけでなく、GCやJITが同時に使えるCPUも減ります。`Runtime.getRuntime().availableProcessors()`を基準にしたスレッドプールも小さくなるため、メモリ設定だけを変えて終わりではありません。\n\n:::\n\n### 安全なコンテナイメージ\n\n- root権限ではなく、専用の一般ユーザーで動かす\n- 実行中に書く必要がない場所は読み取り専用にする\n- ベースイメージ、OSパッケージ、JDKを継続的に更新する\n- ビルド用ツールを最終イメージへ入れない\n- 終了シグナルがJavaプロセスへ届く起動方法にする\n\n### 一般ユーザーで動かす書き方\n\nコンテナイメージの作り方は、`Dockerfile` というファイルに、上から順に書きます。\n\n```dockerfile\nFROM eclipse-temurin:21-jre\nRUN useradd --system --uid 20001 cafe\nWORKDIR /app\nCOPY app.jar /app/app.jar\nUSER 20001\nENTRYPOINT [\"java\", \"-jar\", \"/app/app.jar\"]\n```\n\n- `FROM` … 元にするイメージ\n- `RUN` … イメージを作るときに動かす命令。ここでは、`cafe` というユーザーを番号20001で作る\n- `COPY` … ファイルを入れる\n- `USER` … ここから先と、動かすときのユーザーを切り替える\n- `ENTRYPOINT` … コンテナを起動したときに動かす命令\n\n`USER` を書かないと、何でもできる管理者（root）のまま動いてしまいます。\n\n:::more イメージは小さいほどよい？\n小さいイメージは転送や脆弱性確認の対象を減らせますが、必要な診断道具まで消すと障害調査が難しくなります。大きさだけでなく、安全性と調査方法をセットで決めます。\n\n:::\n\nこのレッスンの問題は、コンテナ上限からヒープ以外の予算と余白を引き、ヒープ候補を求めます。計算結果は出発点であり、最終値は実測で決めます。",
       "samples": [],
       "task": "コンテナのメモリの上限から、ヒープに使える大きさを計算します。\n\n1. ヒープの候補 `heap` は、`上限 - ヒープ以外の分 - 余裕の分` です（計算は、ひな形にあります）\n2. `heap` が1以上なら、その値を出力する。0以下なら `INVALID` と出力する\n\n入力は、上限、ヒープ以外の分、余裕の分です（どれもMiB）。`1024 300 100` なら、出力は `624` です。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int nonHeap = sc.nextInt();\n        int margin = sc.nextInt();\n        int heap = limit - nonHeap - margin;\n        // heap が1以上なら値を、0以下なら INVALID を出力する\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int nonHeap = sc.nextInt();\n        int margin = sc.nextInt();\n        int heap = limit - nonHeap - margin;\n        // heap が1以上なら値を、0以下なら INVALID を出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "メモリ予算",
@@ -170,7 +170,7 @@
       "hints": [
         "ヒープが正の数なら値を、そうでなければ `INVALID` を表示します。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int nonHeap = sc.nextInt();\n        int margin = sc.nextInt();\n        int heap = limit - nonHeap - margin;\n        if (heap > 0) {\n            System.out.println(heap);\n        } else {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int nonHeap = sc.nextInt();\n        int margin = sc.nextInt();\n        int heap = limit - nonHeap - margin;\n        if (heap > 0) {\n            System.out.println(heap);\n        } else {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
       "quiz": [
         {
           "question": "コンテナに付けたメモリの上限には、何が含まれるでしょう。",
@@ -192,7 +192,7 @@
             "GCが停止し、使い終わったメモリが解放されなくなる"
           ],
           "answer": 2,
-          "explanation": "Metaspace、コードキャッシュ、スレッドスタック、ダイレクトバッファなども同じ上限に入るため、余白を取ります。コンテナはプロセス全体の使用量で判断します。"
+          "explanation": "コンテナのメモリ上限はプロセス全体にかかるため、ヒープだけで512MiBまで使う設定にするとMetaspaceやスレッドスタック、コードキャッシュ、ダイレクトバッファの分で上限を超え、OSから強制終了されやすくなります。ヒープが自動で上限内に縮小してくれるわけではなく、CPUクォータが無視されたりGCが停止したりすることもありません。"
         }
       ]
     },
@@ -228,15 +228,15 @@
           "explanation": "再起動が繰り返されるのは liveness が失敗し続けたときの話で、終了処理とは別です。ロールバックが自動で走ることもありません。「早く止まるぶんデプロイが短く終わる」と考えるのも危険です。振り分けから外れる前に落ちると、まだ届いている要求が失敗します。シグナルを受けたら、まず readiness を落として新規受付を止め、実行中の処理を期限内に終えます。"
         },
         {
-          "question": "DBが一時的に停止しましたが、アプリprocess自体は動いています。probeの扱いとして適切なのはどれでしょう。",
+          "question": "DBが一時的に停止しましたが、アプリのプロセス自体は動いています。プローブの扱いとして適切なのはどれでしょう。",
           "choices": [
-            "livenessを失敗させ、全instanceを再起動する",
-            "readinessを失敗させ、新規trafficから外す",
+            "livenessを失敗させ、全インスタンスを再起動する",
+            "readinessを失敗させ、新規トラフィックから外す",
             "livenessとreadinessを成功のままにする",
-            "processを強制終了してprobeを無効にする"
+            "プロセスを強制終了してプローブを無効にする"
           ],
           "answer": 1,
-          "explanation": "依存先の一時障害では新しい仕事を受けないようreadinessへ反映し、回復可能なprocessをむやみに再起動しません。"
+          "explanation": "依存先の一時障害では新しい仕事を受けないようreadinessを失敗にして新規トラフィックから外し、プロセス自体の再起動は避けます。livenessを失敗させると全インスタンスが一斉に再起動して復旧を遅らせます。両方を成功のままにすると失敗する要求を送り続けてしまい、強制終了も処理中の要求を断ち切るため不適切です。"
         }
       ],
       "lessonType": "concept"
@@ -247,10 +247,10 @@
       "objectiveIds": [
         "ch55-o4"
       ],
-      "explanation": "## 障害に気づき、原因までたどれるようにする\n\n利用者から「注文が遅い」と連絡が来ても、サーバーの内部を直接見ることはできません。本番で何が起きたかを外から判断できるよう、平常時から情報を残すことを**可観測性**と呼びます。\n\nログ・メトリクス・トレースの役割と、メトリクス→トレース→ログの順に絞る使い方は第38章で見ました。ここでは、それを**いつ対応するか**の判断へつなげます。\n\n### SLI・SLO・エラーバジェット\n\n監視項目を増やすだけでは、いつ対応すべきか決まりません。\n\n- **SLI** — 実際に測る値。例: 成功率、p95応答時間\n- **SLO** — その値について目標とする水準。例: 30日間の成功率99.9%\n- **error budget** — SLOを守る範囲で許容できる失敗量\n\n30日を43,200分とすると、99.9%のSLOで許容できる失敗時間は約43.2分です。これを使い切る速さを**burn rate**と呼びます。短時間で急速に使っていれば緊急対応し、十分余裕があれば機能開発とのバランスを取れます。\n\nCPU使用率が高いだけでは、利用者が困っているとは限りません。反対にCPUが低くても、外部APIが失敗して注文できない場合があります。アラートは内部の原因候補だけでなく、成功率や応答時間など利用者への影響に近い指標を中心にします。\n\n:::more 記録しすぎにも注意する\n\nログへパスワード、トークン、個人情報を残しません。メトリクスのラベルへ利用者IDや生のURLを入れると、値の種類ごとに時系列が増え、監視基盤の費用と性能を圧迫します。トレースも全件を永久保存せず、サンプリング率と保存期間を決めます。\n\n:::\n\n:::more 通知には、することを書いておく\nアラートには、確認するダッシュボード、最初に行う調査、担当、切り戻し手順を結び付けます。通知を受けても何をすべきか分からない状態では、監視は完成していません。\n\n:::\n\nこのレッスンの問題では成功率を計算します。実務では平均だけでなく、期間、件数、p95/p99、どの利用者操作に影響したかも合わせて判断します。",
+      "explanation": "## 障害に気づき、原因までたどれるようにする\n\n利用者から「注文が遅い」と連絡が来ても、サーバーの内部を直接見ることはできません。本番で何が起きたかを外から判断できるよう、平常時から情報を残すことを**可観測性**と呼びます。\n\nログ・メトリクス・トレースの役割と、メトリクス→トレース→ログの順に絞る使い方は第38章で見ました。ここでは、それを**いつ対応するか**の判断へつなげます。\n\n### SLI・SLO・エラーバジェット\n\n監視項目を増やすだけでは、いつ対応すべきか決まりません。\n\n- **SLI** — 実際に測る値。例: 成功率、p95応答時間\n- **SLO** — その値について目標とする水準。例: 30日間の成功率99.9%\n- **error budget** — SLOを守る範囲で許容できる失敗量\n\n30日を43,200分とすると、99.9%のSLOで許容できる失敗時間は約43.2分です。これを使い切る速さを**burn rate**と呼びます。短時間で急速に使っていれば緊急対応し、十分余裕があれば機能開発とのバランスを取れます。\n\nCPU使用率が高いだけでは、利用者が困っているとは限りません。反対にCPUが低くても、外部APIが失敗して注文できない場合があります。アラートは内部の原因候補だけでなく、成功率や応答時間など利用者への影響に近い指標を中心にします。\n\n:::more 記録しすぎにも注意する（確認クイズに1問出ます）\n\nログへパスワード、トークン、個人情報を残しません。メトリクスのラベルへ利用者IDや生のURLを入れると、値の種類ごとに時系列が増え、監視基盤の費用と性能を圧迫します。トレースも全件を永久保存せず、サンプリング率と保存期間を決めます。\n\n:::\n\n:::more 通知には、することを書いておく\nアラートには、確認するダッシュボード、最初に行う調査、担当、切り戻し手順を結び付けます。通知を受けても何をすべきか分からない状態では、監視は完成していません。\n\n:::\n\nこのレッスンの問題では成功率を計算します。実務では平均だけでなく、期間、件数、p95/p99、どの利用者操作に影響したかも合わせて判断します。",
       "samples": [],
       "task": "要求の成功率を計算します。\n\n1. 総数が0なら `NO_DATA` と出力する\n2. そうでなければ、成功した割合を `99.70%` のように、小数2桁で出力する。成功した数は `総数 - 失敗の数` です\n\n入力は、総数と失敗の数です。`1000 3` なら、出力は `99.70%` です。\n\n出力は `System.out.printf(Locale.ROOT, \"%.2f%%%n\", 値)` と書きます。`%%` は `%` の文字、`%n` は改行です。`Locale.ROOT` を渡すと、どの国の設定のパソコンでも、小数点が `.` になります。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        long total = sc.nextLong();\n        long failed = sc.nextLong();\n        // 総数が0なら NO_DATA、そうでなければ成功率を出力する\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long total = sc.nextLong();\n        long failed = sc.nextLong();\n        // 総数が0なら NO_DATA、そうでなければ成功率を出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "SLI",
@@ -268,7 +268,7 @@
       "hints": [
         "先に `total == 0` を調べます。割合は `(total - failed) * 100.0 / total` です。`100.0` にすると、小数の割り算になります。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        long total = sc.nextLong();\n        long failed = sc.nextLong();\n        if (total == 0) {\n            System.out.println(\"NO_DATA\");\n        } else {\n            double rate = (total - failed) * 100.0 / total;\n            System.out.printf(Locale.ROOT, \"%.2f%%%n\", rate);\n        }\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long total = sc.nextLong();\n        long failed = sc.nextLong();\n        if (total == 0) {\n            System.out.println(\"NO_DATA\");\n        } else {\n            double rate = (total - failed) * 100.0 / total;\n            System.out.printf(Locale.ROOT, \"%.2f%%%n\", rate);\n        }\n    }\n}\n",
       "quiz": [
         {
           "question": "メトリクスのラベルに、利用者IDを付けないほうがよいのはなぜでしょう。",
@@ -285,7 +285,7 @@
           "question": "「CPU使用率が80%を超えた」ではなく、エラーバジェットの消費速度（burn rate）でアラートを鳴らす利点はどれでしょう。",
           "choices": [
             "監視する項目の数を減らせるので運用が楽になる",
-            "利用者への影響に近い信号で鳴るので、対応すべき事象に絞れる",
+            "利用者への影響に近い信号で対応対象を絞れる",
             "SLOそのものを決めなくてもよくなる",
             "トレースのサンプリング設定が不要になる"
           ],
@@ -304,11 +304,11 @@
       "samples": [
         {
           "caption": "復習用サンプル：割合の比較は小数にせず整数のまま行う",
-          "code": "public class Main {\n    public static void main(String[] a) {\n        long total = 1000, failed = 6, budgetPerMille = 5;\n        System.out.println(failed * 1000 > total * budgetPerMille ? \"BURN\" : \"OK\");\n    }\n}\n",
+          "code": "public class Main {\n    public static void main(String[] args) {\n        long total = 1000, failed = 6, budgetPerMille = 5;\n        System.out.println(failed * 1000 > total * budgetPerMille ? \"BURN\" : \"OK\");\n    }\n}\n",
           "expected": "BURN"
         }
       ],
-      "task": "【基本】起動の前に、設定を1つずつ調べます。\n\n1. `check` … 名前と値から、次の表の結果を返す\n\n| 名前 | 条件を満たす | 満たさない |\n|---|---|---|\n| `timeout` | 1〜30000なら `OK` | `OUT_OF_RANGE` |\n| `poolSize` | 1〜100なら `OK` | `OUT_OF_RANGE` |\n| `secret` | 1なら `OK` | `MISSING_SECRET` |\n| それ以外の名前 | | `UNKNOWN_KEY` |\n\n2. `main` … 最後に、`bad` が `false` で、`seen`（読んだ名前）に `timeout`・`poolSize`・`secret` が全部あれば `START`、そうでなければ `CONFIG_ERROR` と出力する\n\n入力は、件数 `n` と、`n` 組の「名前 値」です。`3 timeout 2000 poolSize 200 secret 1` なら、出力はこうです。\n\n```\ntimeout OK\npoolSize OUT_OF_RANGE\nsecret OK\nCONFIG_ERROR\n```",
+      "task": "【基本】起動の前に、設定を1つずつ調べます。\n\n1. `check` … 名前と値から、次の表の結果を返す\n\n| 名前 | 条件を満たす | 満たさない |\n|---|---|---|\n| `timeout` | 1〜30000なら `OK` | `OUT_OF_RANGE` |\n| `poolSize` | 1〜100なら `OK` | `OUT_OF_RANGE` |\n| `secret` | 1なら `OK` | `MISSING_SECRET` |\n| それ以外の名前 | | `UNKNOWN_KEY` |\n\n2. `main` … 最後に、`bad` が `false` で、`seen`（読んだ名前）に `timeout`・`poolSize`・`secret` が全部あれば（`seen.containsAll(...)` や `seen.contains(...)` で判定） `START`、そうでなければ `CONFIG_ERROR` と出力する\n\n入力は、件数 `n` と、`n` 組の「名前 値」です。`3 timeout 2000 poolSize 200 secret 1` なら、出力はこうです。\n\n```\ntimeout OK\npoolSize OUT_OF_RANGE\nsecret OK\nCONFIG_ERROR\n```",
       "starterCode": "import java.util.*;\n\npublic class Main {\n    static String check(String key, int value) {\n        // TODO ① 名前ごとに調べる\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<String> seen = new HashSet<>();\n        boolean bad = false;\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            int value = sc.nextInt();\n            seen.add(key);\n\n            String result = check(key, value);\n            System.out.println(key + \" \" + result);\n            if (!result.equals(\"OK\")) {\n                bad = true;\n            }\n        }\n\n        // ② START か CONFIG_ERROR を出力する\n    }\n}\n",
       "visibleCases": [
         {
@@ -471,7 +471,7 @@
           "type": "runtime-lab",
           "task": "【実コンテナ演習】`labs/delivery` の `exercise/Dockerfile` を直します。今のままだと、アプリが管理者（root）の権限で動いてしまいます。\n\n1. 最後のイメージの中に、番号の付いた一般ユーザーを作る\n2. アプリを動かす前に、そのユーザーに切り替える（番号で指定する）\n\n書き方は、55-2の例を見てください。\n\n提出すると、直したファイルからイメージを作り、書き込み禁止、メモリ256MiB、CPU 1個の制限で起動します。readinessのURLが返事をすれば合格です。終わったら、コンテナとイメージは削除します。",
           "runtimeLab": {
-            "name": "container readiness lab",
+            "name": "コンテナ起動・readiness実機演習",
             "source": "labs/delivery",
             "exclude": [
               "reference"
@@ -480,7 +480,7 @@
               "./run-runtime-lab.sh"
             ],
             "timeoutSeconds": 60,
-            "verification": "non-root imageを制限付きで起動し、実HTTP readinessを確認する",
+            "verification": "非rootイメージを制限付きで起動し、実HTTPのreadinessを確認する",
             "capabilities": [
               "server",
               "http",
@@ -498,19 +498,19 @@
             "checks": [
               {
                 "id": "container-build",
-                "label": "編集したDockerfileからimageをbuildする"
+                "label": "編集したDockerfileからイメージをビルドする"
               },
               {
                 "id": "container-nonroot",
-                "label": "最終imageをnon-rootユーザーで実行する"
+                "label": "最終イメージを非rootユーザーで実行する"
               },
               {
                 "id": "container-readonly",
-                "label": "資源制限とread-only filesystemで起動する"
+                "label": "資源制限と読み取り専用ファイルシステムで起動する"
               },
               {
                 "id": "container-readiness",
-                "label": "実containerのreadinessがHTTP 200を返す"
+                "label": "実コンテナのreadinessがHTTP 200を返す"
               }
             ],
             "editableFiles": [

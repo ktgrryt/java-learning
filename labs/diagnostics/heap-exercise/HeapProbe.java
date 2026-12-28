@@ -86,13 +86,16 @@ public class HeapProbe {
 
         // 4. 深い入力でスタックを使い切らないか。
         List<Long> amounts = new ArrayList<>(DEEP_INPUT);
+        long expectedTotal = 0L;
         for (int i = 0; i < DEEP_INPUT; i++) {
-            amounts.add(1L);
+            long amount = (i % 7) + 1L;
+            amounts.add(amount);
+            expectedTotal += amount;
         }
         String stackResult;
         try {
             long total = OrderTotals.sum(amounts);
-            stackResult = total == DEEP_INPUT ? "ok" : "合計が" + total + "になりました";
+            stackResult = total == expectedTotal ? "ok" : "合計が" + total + "になりました（期待値: " + expectedTotal + "）";
         } catch (StackOverflowError e) {
             stackResult = "StackOverflowError";
         }

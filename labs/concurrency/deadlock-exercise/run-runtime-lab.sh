@@ -33,8 +33,8 @@ fact() {
 
 # ── 1. 必ずデッドロックするコードを動かし、実物のスレッドダンプを取る ──────────
 if ! javac -encoding UTF-8 -d out/broken broken/DeadlockDemo.java >out/javac-broken.log 2>&1; then
-  show 'compileの失敗' out/javac-broken.log
-  fail_all '参照用コードをcompileできません。JDKの状態を確認してください'
+  show 'コンパイルの失敗' out/javac-broken.log
+  fail_all '参照用コードをコンパイルできません。JDKの状態を確認してください'
 fi
 
 java -cp out/broken DeadlockDemo >out/broken.log 2>&1 &
@@ -67,8 +67,24 @@ fi
 kill "$broken_pid" 2>/dev/null
 wait "$broken_pid" 2>/dev/null
 
-# 読む材料として、詰まっている2スレッドの行だけ出す（答えはダンプの中にある）
-grep -E 'checkout-worker|restock-worker' out/thread-dump.txt 2>/dev/null >out/dump-excerpt.txt
+# 読む材料として、詰まっている2スレッドの行とロック情報（HotSpotなら deadlock 要約も）を出す
+awk '
+  /^Found one Java-level deadlock:/ { in_deadlock=1; in_thread=0 }
+  in_deadlock {
+    print
+    if (/^Found [0-9]+ deadlock/) { in_deadlock=0 }
+    next
+  }
+  /"(checkout-worker|restock-worker)"/ { in_thread=1; count=0 }
+  in_thread {
+    print
+    count++
+    if (/^[[:space:]]*$/ || count >= 8) { in_thread=0 }
+  }
+' out/thread-dump.txt >out/dump-excerpt.txt 2>/dev/null
+if [ ! -s out/dump-excerpt.txt ]; then
+  grep -E -A 6 'checkout-worker|restock-worker' out/thread-dump.txt 2>/dev/null >out/dump-excerpt.txt
+fi
 show 'スレッドダンプ（詰まっている2スレッド）' out/dump-excerpt.txt
 
 # ── 2. ダンプから読み取った事実が、JMXで測った事実と合っているか ──────────────
@@ -101,10 +117,10 @@ fi
 # ── 3. 直したコードが、交差しても詰まらないか ─────────────────────────────
 if ! javac -encoding UTF-8 -d out/fixed src/TableLock.java src/InventoryService.java \
     src/CrossingCheck.java >out/javac-fixed.log 2>&1; then
-  show 'compileの失敗' out/javac-fixed.log
-  bad fix-both-locks 'InventoryService.javaをcompileできません'
-  bad fix-crossing '先にcompileを通してください'
-  bad fix-invariant '先にcompileを通してください'
+  show 'コンパイルの失敗' out/javac-fixed.log
+  bad fix-both-locks 'InventoryService.javaをコンパイルできません'
+  bad fix-crossing '先にコンパイルを通してください'
+  bad fix-invariant '先にコンパイルを通してください'
 else
   java -cp out/fixed CrossingCheck >out/fixed.log 2>&1
   both="$(sed -n 's/^RESULT	both-locks	//p' out/fixed.log | head -1)"

@@ -25,10 +25,10 @@
     {
       "id": "48-0",
       "lessonType": "preflight",
-      "title": "事前確認：Jakarta EE 11 labのビルド準備",
-      "explanation": "## APIのコンパイルと、実装サーバーでの実行を分ける\n\n`labs/jakarta-ee11`のWARを作るにはJDK 21とMaven 3.9以上が必要です。WARを実際に動かすには、これとは別にJakarta EE 11 Platformへ対応したOpen Liberty、WildFly、Payaraなどのサーバーが必要です。Tomcatだけでは、このlabが使うJakarta REST、CDI、Validation等の実装はそろいません。\n\n```bash\ncd labs/jakarta-ee11\nmvn clean package\n# target/jakarta-ee11-lab.warを対応サーバーへ配置\n```\n\nこの画面はJDK、Maven、例で使う8080番ポートを自動確認します。採用サーバーのJakarta EE 11対応状況とデプロイ方法は製品ごとに異なるため、サーバーの公式文書で手動確認してください。サーバーがまだ無くてもWARの作成までは確認できます。自動確認には★が付かず、章のクリア条件にも含まれません。",
+      "title": "事前確認：Jakarta EE 11演習のビルド準備",
+      "explanation": "## APIのコンパイルと、実装サーバーでの実行を分ける\n\n`labs/jakarta-ee11`のWARを作るにはJDK 21とMaven 3.9以上が必要です。WARを実際に動かすには、これとは別にJakarta EE 11 Platformへ対応したOpen Liberty、WildFly、Payaraなどのサーバーが必要です。Tomcatだけでは、この演習が使うJakarta REST、CDI、Validation等の実装はそろいません。\n\n```bash\ncd labs/jakarta-ee11\nmvn clean package\n# target/jakarta-ee11-lab.warを対応サーバーへ配置\n```\n\nこの画面はJDK、Maven、例で使う8080番ポートを自動確認します。採用サーバーのJakarta EE 11対応状況とデプロイ方法は製品ごとに異なるため、サーバーの公式文書で手動確認してください。サーバーがまだ無くてもWARの作成までは確認できます。自動確認には★が付かず、章のクリア条件にも含まれません。",
       "preflight": {
-        "buttonLabel": "Jakarta EE labの準備を確認する",
+        "buttonLabel": "Jakarta EE演習の準備を確認する",
         "checks": [
           {
             "id": "java-runtime",
@@ -82,21 +82,21 @@
             "依存するAPIの版を、さらに新しいものへ上げれば動くか",
             "WARの中でのrecordの使用をやめ、classへ戻す",
             "サーバーが対象のJakarta EE版・プロファイルに対応しているか",
-            "依存のscopeを `compile` へ変え、WARへ同梱する"
+            "依存のスコープを `compile` へ変え、WARへ同梱する"
           ],
           "answer": 2,
-          "explanation": "API JARは実装を含みません。scopeを `compile` にするとサーバー実装と衝突しやすくなります。"
+          "explanation": "API JARはコンパイル用の型定義だけで実装を含まないため、まず配置先サーバーが対象のJakarta EE版とプロファイルに対応しているかを確認します。APIの版を上げても実装は増えず、`record` の使用も原因ではありません。またスコープを `compile` にするとサーバー実装と衝突しやすくなります。"
         },
         {
           "question": "アプリがJakarta RESTとCDIだけを使い、配備先候補にCore Profile対応環境とWeb Profile対応環境があります。選定で最初に行うことはどれでしょう。",
           "choices": [
-            "Profile名の大きさだけでWeb Profileを選ぶ",
-            "必要な仕様が候補のProfileに含まれるか照合する",
-            "Javaの版を確認せずJakarta EEのmajorだけを見る",
+            "プロファイル名の大きさだけでWeb Profileを選ぶ",
+            "必要な仕様が候補のプロファイルに含まれるか照合する",
+            "Javaの版を確認せずJakarta EEのメジャー版だけを見る",
             "WARのファイル名が短い環境を選ぶ"
           ],
           "answer": 1,
-          "explanation": "Profileは含む仕様の集合です。アプリが必要とするAPIを列挙し、配備先の対応Profileと版に含まれるかを確認します。"
+          "explanation": "プロファイルは仕様の集合なので、まずアプリが必要とするAPIを列挙し、候補のプロファイルと版に含まれるかを確認します。名前の大きさやWARファイル名の長さで決めるものではなく、実行環境のJavaの版も合わせて確認が必要です。"
         }
       ],
       "lessonType": "concept"
@@ -107,7 +107,7 @@
       "objectiveIds": [
         "ch48-o2"
       ],
-      "explanation": "## Jakarta Dataは、よくあるデータ操作を「何をしたいか」の宣言にする\n\nデータベースを使うアプリでは、IDで1件取得する、条件に合う一覧を返す、保存する、といった処理を何度も書きます。SQLやEntityManagerを毎回組み立てると、定型コードが増え、業務上の目的が見えにくくなります。\n\nJakarta Dataは、この繰り返しを減らすための仕様です。開発者は **リポジトリ** というインターフェースに必要な操作を宣言し、Jakarta Dataの提供者が、宣言に合う実装を用意します（ビルド時に生成する製品も、実行時に用意する製品もあります）。保存や削除のようなよくある操作は、次のどちらかを `extends` すると、宣言しなくても使えます。\n\n| 継承するもの | 使える操作 |\n|---|---|\n| `BasicRepository` | 保存、削除、IDで検索、全件取得 |\n| `CrudRepository` | 上の全部と、追加（`insert`）、更新（`update`） |\n\n```java\n@Repository\npublic interface BookRepository extends BasicRepository<Book, Long> {\n    List<Book> findByAuthor(String author);\n}\n```\n\nここで `Book` は扱うエンティティ、`Long` はIDの型です。`findByAuthor` のようなメソッド名や注釈から問い合わせの意図を表せるため、サービス層はSQLの組み立てより業務処理へ集中できます。実装クラスを自分で `new` するのではなく、CDIなどを通じてサーバーが生成した実装を受け取ります。\n\nJakarta Persistence（JPA）がエンティティの対応付け、永続化コンテキスト、問い合わせなど低い層の仕組みを提供するのに対し、Jakarta Dataはその上でリポジトリ形式のアクセスを標準化します。JPAを置き換える同義語ではありません。\n\n検索は、注釈でも宣言できます。\n\n```java\n@Repository\npublic interface BookRepository extends CrudRepository<Book, Long> {\n    @Find\n    @OrderBy(\"title\")\n    List<Book> inGenre(@By(\"genre\") String genre);        // genre が一致する本を、題名の順に\n\n    @Query(\"SELECT COUNT(b) FROM Book b WHERE b.price > :min\")\n    long countOver(@Param(\"min\") int min);                // 決まりで書けないものは、直接書く\n}\n```\n\n| 注釈 | 意味 |\n|---|---|\n| `@Find` | 引数と一致するものを探す |\n| `@By(\"genre\")` | この引数は、`genre` という項目と比べる |\n| `@OrderBy(\"title\")` | 並び順。大きい順なら `@OrderBy(value = \"title\", descending = true)` |\n| `@Query(\"…\")` | JPQLによく似た言語（JDQL）で、検索を直接書く |\n| `@Param(\"min\")` | この引数を、`:min` に入れる |\n\n定型操作には便利ですが、複雑な集計、データベース固有の最適化、大量更新までメソッド名へ押し込むと、かえって意図が分かりにくくなります。その場合は明示的な問い合わせを使い、実行されるSQL、インデックス、トランザクション境界を確認します。\n\n実際のinterface宣言は章末のJakarta Data実ビルド演習で行います。",
+      "explanation": "## Jakarta Dataは、よくあるデータ操作を「何をしたいか」の宣言にする\n\nデータベースを使うアプリでは、IDで1件取得する、条件に合う一覧を返す、保存する、といった処理を何度も書きます。SQLやEntityManagerを毎回組み立てると、定型コードが増え、業務上の目的が見えにくくなります。\n\nJakarta Dataは、この繰り返しを減らすための仕様です。開発者は **リポジトリ** というインターフェースに必要な操作を宣言し、Jakarta Dataの提供者が、宣言に合う実装を用意します（ビルド時に生成する製品も、実行時に用意する製品もあります）。保存や削除のようなよくある操作は、次のどちらかを `extends` すると、宣言しなくても使えます。\n\n| 継承するもの | 使える操作 |\n|---|---|\n| `BasicRepository` | 保存、削除、IDで検索、全件取得 |\n| `CrudRepository` | 上の全部と、追加（`insert`）、更新（`update`） |\n\n```java\n@Repository\npublic interface BookRepository extends BasicRepository<Book, Long> {\n    List<Book> findByAuthor(String author);\n}\n```\n\nここで `Book` は扱うエンティティ、`Long` はIDの型です。`findByAuthor` のようなメソッド名や注釈から問い合わせの意図を表せるため、サービス層はSQLの組み立てより業務処理へ集中できます。実装クラスを自分で `new` するのではなく、CDIなどを通じてサーバーが生成した実装を受け取ります。\n\nJakarta Persistence（JPA）がエンティティの対応付け、永続化コンテキスト、問い合わせなど低い層の仕組みを提供するのに対し、Jakarta Dataはその上でリポジトリ形式のアクセスを標準化します。JPAを置き換える同義語ではありません。\n\n検索は、注釈でも宣言できます。\n\n```java\n@Repository\npublic interface BookRepository extends CrudRepository<Book, Long> {\n    @Find\n    @OrderBy(\"title\")\n    List<Book> inGenre(@By(\"genre\") String genre);        // genre が一致する本を、題名の順に\n\n    @Query(\"SELECT COUNT(b) FROM Book b WHERE b.price > :min\")\n    long countOver(@Param(\"min\") int min);                // 決まりで書けないものは、直接書く\n}\n```\n\n| 注釈 | 意味 |\n|---|---|\n| `@Find` | 引数と一致するものを探す |\n| `@By(\"genre\")` | この引数は、`genre` という項目と比べる |\n| `@OrderBy(\"title\")` | 並び順。大きい順なら `@OrderBy(value = \"title\", descending = true)` |\n| `@Query(\"…\")` | JPQLによく似た言語（JDQL）で、検索を直接書く |\n| `@Param(\"min\")` | この引数を、`:min` に入れる |\n\n定型操作には便利ですが、複雑な集計、データベース固有の最適化、大量更新までメソッド名へ押し込むと、かえって意図が分かりにくくなります。その場合は明示的な問い合わせを使い、実行されるSQL、インデックス、トランザクション境界を確認します。\n\n実際のインターフェース宣言は章末のJakarta Data実ビルド演習で行います。",
       "samples": [],
       "quiz": [
         {
@@ -135,13 +135,13 @@
         {
           "question": "Jakarta Dataで基本CRUDを持つRepositoryを用意するときの考え方として適切なのはどれでしょう。",
           "choices": [
-            "Repositoryを宣言し、runtimeに実装させる",
+            "Repositoryを宣言し、ランタイムに実装させる",
             "各検索のためにMap走査の実装を手書きする",
             "HTTP ResourceへSQL文字列を直接埋め込む",
             "Entityを標準出力へ出せば永続化される"
           ],
           "answer": 0,
-          "explanation": "Repositoryのinterfaceとquery方法を宣言し、対応するJakarta Data実装が実行時の処理を提供します。"
+          "explanation": "Jakarta Dataではリポジトリのインターフェースと検索方法を宣言し、対応する実装に実行時の処理を用意させます。Map走査の手書きやResourceへのSQL直書きは保守性や標準化の目的と反し、標準出力へ出してもDBへ永続化はされません。"
         }
       ],
       "lessonType": "concept"
@@ -156,11 +156,11 @@
       "samples": [
         {
           "caption": "recordのコンストラクタで不変条件を守る",
-          "code": "record Request(String name) {\n    Request {\n        if (name == null || name.isBlank()) throw new IllegalArgumentException();\n        name = name.strip();\n    }\n}\n\npublic class Main {\n    public static void main(String[] a) {\n        System.out.println(new Request(\" Java \"));\n    }\n}\n"
+          "code": "record Request(String name) {\n    Request {\n        if (name == null || name.isBlank()) throw new IllegalArgumentException();\n        name = name.strip();\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(new Request(\" Java \"));\n    }\n}\n"
         }
       ],
       "task": "世界共通の時刻を、指定した地域の **日付** に直します。\n\n1. `instant` を `Instant` として読み、`zone` の地域の日付にする\n2. `2025-01-02` の形で出力する\n3. 時刻や地域として読めなければ、`INVALID` と出力する\n\n入力は、時刻と地域の名前です（`bad` のように、時刻の形でない語も来ます）。`2025-01-01T23:30:00Z Asia/Tokyo` なら、出力はこうです。日本は9時間進んでいるので、次の日になります。\n\n```\n2025-01-02\n```",
-      "starterCode": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String instant = sc.next();\n        String zone = sc.next();\n\n        // TODO 地域の日付に直して出力する。読めなければ INVALID\n    }\n}\n",
+      "starterCode": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String instant = sc.next();\n        String zone = sc.next();\n\n        // TODO 地域の日付に直して出力する。読めなければ INVALID\n    }\n}\n",
       "visibleCases": [
         {
           "label": "日付が進む",
@@ -184,7 +184,7 @@
         "`Instant.parse(instant).atZone(ZoneId.of(zone)).toLocalDate()` で日付になります。`LocalDate` は、そのまま出力すれば `2025-01-02` の形です。",
         "読めないときは `DateTimeException` の仲間が投げられます。`try` で囲み、`catch (DateTimeException e)` で `INVALID` と出力します。"
       ],
-      "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String instant = sc.next();\n        String zone = sc.next();\n\n        try {\n            LocalDate date = Instant.parse(instant)\n                    .atZone(ZoneId.of(zone))\n                    .toLocalDate();\n            System.out.println(date);\n        } catch (DateTimeException e) {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
+      "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String instant = sc.next();\n        String zone = sc.next();\n\n        try {\n            LocalDate date = Instant.parse(instant)\n                    .atZone(ZoneId.of(zone))\n                    .toLocalDate();\n            System.out.println(date);\n        } catch (DateTimeException e) {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
       "quiz": [
         {
           "question": "複数のサーバーで、「いつ起きたか」を保存します。どうするとよいでしょう。",
@@ -206,7 +206,7 @@
             "`now()` が実行環境の既定ゾーンに依存するため"
           ],
           "answer": 3,
-          "explanation": "`LocalDateTime` は時差の情報を持たず、`now()` は実行環境の既定ゾーンで現在時刻を作ります。サーバーのゾーン設定が違えば、同じ瞬間でも違う値になります。時点は `Instant` で保存します。"
+          "explanation": "`LocalDateTime` はタイムゾーン情報を持たず、`now()` は実行環境の既定ゾーンで現在時刻を作るため、サーバーのゾーン設定が違うと同じ瞬間でも値がずれます。DBへ保存できないわけでもナノ秒精度が無いわけでもなく、`Instant` こそ時点の保存に適しています。"
         }
       ]
     },
@@ -220,11 +220,11 @@
       "samples": [
         {
           "caption": "機密値を表示しない",
-          "code": "public class Main {\n    static String forLog(String secret) {\n        // 値そのものも、長さや先頭の文字も出さない。設定されているかどうかだけを出す\n        return secret == null || secret.isEmpty() ? \"(未設定)\" : \"[REDACTED]\";\n    }\n\n    public static void main(String[] a) {\n        System.out.println(\"token=\" + forLog(\"secret-value\"));\n        System.out.println(\"token=\" + forLog(\"\"));\n    }\n}"
+          "code": "public class Main {\n    static String forLog(String secret) {\n        // 値そのものも、長さや先頭の文字も出さない。設定されているかどうかだけを出す\n        return secret == null || secret.isEmpty() ? \"(未設定)\" : \"[REDACTED]\";\n    }\n\n    public static void main(String[] args) {\n        System.out.println(\"token=\" + forLog(\"secret-value\"));\n        System.out.println(\"token=\" + forLog(\"\"));\n    }\n}"
         }
       ],
       "task": "ログに出してはいけない項目かどうかを調べる `sensitive` を書きます。\n\n- 項目の名前に `password`、`token`、`secret` のどれかが含まれれば `true`、それ以外は `false` を返す\n- 大文字と小文字は区別しない（`accessToken` も `true`）\n\n入力は、件数 `n`（`1` 以上）と、`n` 組の「項目の名前 値」です。`2 user aki accessToken abc` なら、出力はこうです。\n\n```\nuser=aki\naccessToken=[REDACTED]\n```",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    static boolean sensitive(String key) {\n        // TODO: key に password / token / secret が含まれるかを返す\n        return false;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            String value = sc.next();\n            System.out.println(key + \"=\" + (sensitive(key) ? \"[REDACTED]\" : value));\n        }\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    static boolean sensitive(String key) {\n        // TODO: key に password / token / secret が含まれるかを返す\n        return false;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            String value = sc.next();\n            System.out.println(key + \"=\" + (sensitive(key) ? \"[REDACTED]\" : value));\n        }\n    }\n}\n",
       "visibleCases": [
         {
           "label": "伏字",
@@ -243,18 +243,18 @@
         "先に `String k = key.toLowerCase(Locale.ROOT);` で小文字にそろえます。",
         "`k.contains(\"password\")` のような確認を3つ、`||` でつなぎます。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    static boolean sensitive(String key) {\n        String k = key.toLowerCase(Locale.ROOT);\n        return k.contains(\"password\")\n                || k.contains(\"token\")\n                || k.contains(\"secret\");\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            String value = sc.next();\n            System.out.println(key + \"=\" + (sensitive(key) ? \"[REDACTED]\" : value));\n        }\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    static boolean sensitive(String key) {\n        String k = key.toLowerCase(Locale.ROOT);\n        return k.contains(\"password\")\n                || k.contains(\"token\")\n                || k.contains(\"secret\");\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            String value = sc.next();\n            System.out.println(key + \"=\" + (sensitive(key) ? \"[REDACTED]\" : value));\n        }\n    }\n}\n",
       "quiz": [
         {
           "question": "パスワードの保存方法として、適切なのはどれでしょう。",
           "choices": [
             "自分で考えた変換を組み合わせ、方式を秘密にする",
-            "高速なSHA-256を、saltなしで1回だけ通す",
-            "パスワード向け導出関数と利用者ごとのランダムsaltを使う",
+            "高速なSHA-256を、ソルトなしで1回だけ通す",
+            "パスワード向け導出関数と利用者ごとのソルトを使う",
             "平文で保存し、DBのアクセス制御だけで守る"
           ],
           "answer": 2,
-          "explanation": "方式を秘密にして守るのは、検証されていない実装に頼ることになり危険です（秘密は漏れます）。SHA-256をsaltなしで1回だけ使うと、速いぶん総当たりも速く、同じパスワードが同じ値になるので使い回しも見えます。平文保存は、DBのアクセス制御が破られた時点で終わりです。パスワード向けの導出関数と、利用者ごとのランダムなsaltを使います。"
+          "explanation": "方式を秘密にして守るのは、検証されていない実装に頼ることになり危険です（秘密は漏れます）。SHA-256をソルトなしで1回だけ使うと、速いぶん総当たりも速く、同じパスワードが同じ値になるので使い回しも見えます。平文保存は、DBのアクセス制御が破られた時点で終わりです。パスワード向けの導出関数と、利用者ごとのランダムなソルトを使います。"
         },
         {
           "question": "反復回数を上げる方針に変えたとき、既存利用者のパスワードをどう移行するのが現実的でしょう。",
@@ -272,9 +272,9 @@
         {
           "kind": "applied",
           "type": "runtime-lab",
-          "task": "【実装演習】`labs/security/rehash-exercise` の `PasswordHasher` を直して、パスワードを安全に保存します。今は、SHA-256を1回計算しているだけです。\n\n1. `hash` … `PBKDF2WithHmacSHA256` で計算する。利用者ごとに違うソルトを付け、10万回以上繰り返す。保存する値は、次の形にする\n\n```\npbkdf2-sha256$<繰り返しの回数>$<Base64のソルト>$<Base64の計算結果>\n```\n\n2. `verify` … 新しい形に加えて、**古い形 `sha256$<16進数>` も** 照合できるようにする。前からいる利用者が、ログインできなくならないようにするためです\n3. `needsRehash` … 古い形か、繰り返しが10万回より少なければ `true` を返す。ログインに成功した人の値だけを、新しい形に入れ替えるのに使います\n\n提出すると、保存した値の形、同じパスワードでも値が変わること、古い形の照合などを確かめます。",
+          "task": "【実装演習】`labs/security/rehash-exercise` の `PasswordHasher` を直して、パスワードを安全に保存します。今は、SHA-256を1回計算しているだけです。\n\n1. `hash` … JDK標準の `SecretKeyFactory`・`PBEKeySpec`・`SecureRandom` を使って `PBKDF2WithHmacSHA256` で計算する。利用者ごとに違うソルトを付け、10万回以上繰り返す。保存する値は、次の形にする\n\n```\npbkdf2-sha256$<繰り返しの回数>$<Base64のソルト>$<Base64の計算結果>\n```\n\n2. `verify` … 比較には `MessageDigest.isEqual` を使い、新しい形に加えて、**古い形 `sha256$<16進数>` も** 照合できるようにする。前からいる利用者が、ログインできなくならないようにするためです\n3. `needsRehash` … 古い形か、繰り返しが10万回より少なければ `true` を返す。ログインに成功した人の値だけを、新しい形に入れ替えるのに使います\n\n提出すると、保存した値の形、同じパスワードでも値が変わること、古い形の照合などを確かめます。",
           "runtimeLab": {
-            "name": "Password storage migration lab",
+            "name": "パスワード保存方式の段階移行の実機演習",
             "source": "labs/security/rehash-exercise",
             "exclude": [
               "reference"
@@ -339,11 +339,11 @@
       "objectiveIds": [
         "ch48-o1"
       ],
-      "explanation": "## Jakarta EE 11対応環境で直接確かめる\n\n章末の必須演習は2つです。1つ目はJakarta EE 11対応サーバーへWARを配備し、HTTP 201、recordのJSON変換、Instant、Bean Validationの400応答を実際のHTTPで確認します。2つ目はJakarta Data 1.0のAPIへRepository interfaceを宣言し、コンパイルして仕様どおりのqueryを表現できることを確かめます。",
+      "explanation": "## Jakarta EE 11対応環境で直接確かめる\n\n章末の必須演習は2つです。1つ目はJakarta EE 11対応サーバーへWARを配備し、HTTP 201、recordのJSON変換、Instant、Bean Validationの400応答を実際のHTTPで確認します。2つ目はJakarta Data 1.0のAPIへリポジトリインターフェースを宣言し、コンパイルして仕様どおりのクエリを表現できることを確かめます。",
       "samples": [
         {
           "caption": "復習用サンプル：保存は Instant、表示のときだけ ZoneId をあてる",
-          "code": "import java.time.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Instant t = Instant.parse(\"2025-01-01T23:30:00Z\");\n        System.out.println(t.atZone(ZoneId.of(\"Asia/Tokyo\")).toLocalDate() + \" / \" + t.atZone(ZoneId.of(\"UTC\")).toLocalDate());\n    }\n}\n",
+          "code": "import java.time.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Instant t = Instant.parse(\"2025-01-01T23:30:00Z\");\n        System.out.println(t.atZone(ZoneId.of(\"Asia/Tokyo\")).toLocalDate() + \" / \" + t.atZone(ZoneId.of(\"UTC\")).toLocalDate());\n    }\n}\n",
           "expected": "2025-01-02 / 2025-01-01"
         }
       ],
@@ -351,7 +351,7 @@
       "type": "runtime-lab",
       "task": "【実サーバー演習】`labs/jakarta-ee11/runtime-exercise` の `UserResource` を完成させて、Jakarta EE 11のサーバーで動かします。\n\n`POST /api/users` に、次のJSONが送られてきます。\n\n```\n{\"name\":\" Aki \",\"email\":\"aki@example.test\",\"registeredAt\":\"2026-08-13T09:00:00Z\"}\n```\n\n1. `201` を返す。本文は、前後の空白を取った名前と、メールアドレスを入れたJSONにする\n2. 名前が空か、メールアドレスの形でなければ、`400` で断る\n3. 本文に、登録した時刻を `Instant` のまま入れる（JSONでは `2026-08-13T09:00:00Z` の形になります）\n\n`pom.xml` と `server.xml` は変えません。\n\n提出すると、Open Libertyにアプリを配備し、HTTPで要求を送って確かめます。",
       "runtimeLab": {
-        "name": "Jakarta EE 11 real server lab",
+        "name": "Jakarta EE 11実サーバーの実機演習",
         "source": "labs/jakarta-ee11/runtime-exercise",
         "exclude": [
           "reference"
@@ -390,7 +390,7 @@
           },
           {
             "id": "ee11-stop",
-            "label": "検証後にサーバーとHTTP listenerを停止する"
+            "label": "検証後にサーバーとHTTPリスナーを停止する"
           }
         ],
         "editableFiles": [
@@ -422,7 +422,7 @@
             "JDQLは`SELECT COUNT(THIS) WHERE amount > :threshold`のように書きます。`THIS`は問い合わせ対象のEntity自身を指します。"
           ],
           "runtimeLab": {
-            "name": "Jakarta Data repository lab",
+            "name": "Jakarta Dataリポジトリの実機演習",
             "source": "labs/jakarta-ee11/data-exercise",
             "exclude": [
               "reference"
@@ -431,7 +431,7 @@
               "./run-runtime-lab.sh"
             ],
             "timeoutSeconds": 60,
-            "verification": "Jakarta Data 1.0 のAPIに対してcompileでき、宣言が仕様どおりである",
+            "verification": "Jakarta Data 1.0 のAPIに対してコンパイルでき、宣言が仕様どおりである",
             "capabilities": [
               "build"
             ],
@@ -444,7 +444,7 @@
             "checks": [
               {
                 "id": "data-compiles",
-                "label": "Jakarta Data APIに対してcompileできる"
+                "label": "Jakarta Data APIに対してコンパイルできる"
               },
               {
                 "id": "data-crud",

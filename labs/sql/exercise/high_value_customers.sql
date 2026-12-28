@@ -1,8 +1,8 @@
-SELECT c.name, SUM(o.total) AS paid_total
+-- TODO: PAID の合計が 1000 以上の顧客だけを HAVING で絞り、合計の大きい順・名前順に並べる
+SELECT c.name, COALESCE(SUM(o.total), 0) AS paid_total
 FROM customers c
-JOIN orders o
+LEFT JOIN orders o
   ON o.customer_id = c.id
-WHERE o.status = 'PAID'
+ AND o.status = 'PAID'
 GROUP BY c.id, c.name
-HAVING SUM(o.total) >= 2000
-ORDER BY paid_total DESC, c.name;
+ORDER BY c.name;

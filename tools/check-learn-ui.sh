@@ -243,18 +243,20 @@ import json, sys, urllib.request
 
 port = sys.argv[1]
 state = json.load(urllib.request.urlopen(f'http://localhost:{port}/api/state'))
-def quizzes_of(chapter_id):
+def quizzes_of(chapter_id, skip=0):
     return [(lesson['id'], index)
             for chapter in state['chapters'] if chapter['id'] == chapter_id
-            for lesson in chapter['lessons']
+            for lesson in chapter['lessons'][skip:]
             for index, _ in enumerate(lesson.get('quizzes') or [])]
 quizzes = quizzes_of('ch01')
 if len(quizzes) < 2:
     raise SystemExit('第1章のクイズが2問未満です（検査の前提が崩れています）')
-ch02 = quizzes_of('ch02')
-by_screen = [(chapter['lessons'][n]['id'], 0)
-             for chapter in state['chapters'] if chapter['id'] == 'ch02' for n in (0, 1)]
-for lesson_id, index in quizzes[:-1] + [quiz for quiz in ch02 if quiz not in by_screen]:
+ch02_tip_quizzes = {(lesson['id'], 0)
+                    for chapter in state['chapters'] if chapter['id'] == 'ch02'
+                    for lesson in chapter['lessons'][:2]
+                    if lesson.get('quizzes')}
+ch02_prime = [q for q in quizzes_of('ch02') if q not in ch02_tip_quizzes]
+for lesson_id, index in quizzes[:-1] + ch02_prime:
     body = json.dumps({'lessonId': lesson_id, 'index': index, 'choice': 0}).encode()
     request = urllib.request.Request(f'http://localhost:{port}/api/quiz', data=body,
                                      headers={'Content-Type': 'application/json'})

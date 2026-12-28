@@ -1,10 +1,10 @@
 /*
- * 縮小ランタイムに入れるmoduleの宣言。
+ * 縮小ランタイムに入れるモジュールの宣言。
  *
- * jlinkは、ここに書かれた依存を辿って必要なJDK moduleだけを集める。
- * Menu.javaが使っているものを宣言していないと、compileの時点で止まる。
+ * jlinkは、ここに書かれた依存を辿って必要なJDKモジュールだけを集める。
+ * Menu.javaが使っているものを宣言していないと、コンパイルの時点で止まる。
  */
 module example.tools {
-    /* TODO Menu.javaが使うJDK moduleを宣言する */
+    /* TODO Menu.javaが使うJDKモジュールを `requires モジュール名;` の形で宣言する */
     exports example.tools;
 }

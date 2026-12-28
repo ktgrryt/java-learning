@@ -46,47 +46,47 @@ modules_tool="$(tool_or_empty "$modules_tool")"
 bytecode_flag="$(flag_or_empty "$bytecode_flag")"
 modules_flag="$(flag_or_empty "$modules_flag")"
 
-# 1. 本番のJVMへ向けてclass fileを作る
+# 1. 本番のJVMへ向けてクラスファイルを作る
 compiled=0
 if [ -z "$release" ]; then
   bad jdk-release-target 'compile.releaseへ、この演習が対象とする本番JVMの版を書いてください'
 elif javac --release "$release" -d out/classes exercise/Menu.java >out/javac.log 2>&1 \
     && [ -f out/classes/example/tools/Menu.class ]; then
   compiled=1
-  pass jdk-release-target "javac --release $release でclass fileを作りました"
+  pass jdk-release-target "javac --release $release でクラスファイルを作りました"
 else
   bad jdk-release-target "javac --release $release が失敗しました。下のjavacの出力を読んでください"
 fi
 
-# 2. 同じsourceが古い版では通らないこと（sourceの互換性）
+# 2. 同じソースが古い版では通らないこと（ソースの互換性）
 if [ "$compiled" -eq 0 ]; then
-  bad jdk-source-compat '先に本番の版へ向けたcompileを通してください'
+  bad jdk-source-compat '先に本番の版へ向けたコンパイルを通してください'
 elif javac --release 17 -d out/classes17 exercise/Menu.java >out/javac17.log 2>&1; then
-  bad jdk-source-compat 'Java 21で追加されたAPIを使い、--release 17では通らないsourceにしてください'
+  bad jdk-source-compat 'Java 21で追加されたAPIを使い、--release 17では通らないソースにしてください'
 else
-  pass jdk-source-compat '同じsourceが--release 17では通らないことを確認しました'
+  pass jdk-source-compat '同じソースが--release 17では通らないことを確認しました'
 fi
 
-# 3・4. class fileの版と、連結が変換された命令を読む
+# 3・4. クラスファイルの版と、連結が変換された命令を読む
 bytecode_ran=0
 if [ "$compiled" -eq 1 ] && [ -n "$bytecode_tool" ] && [ -n "$bytecode_flag" ]; then
   "$bytecode_tool" "$bytecode_flag" -cp out/classes example.tools.Menu >out/bytecode.txt 2>&1
   bytecode_ran=1
 fi
 if [ "$bytecode_ran" -eq 1 ] && grep -Fq 'major version: 65' out/bytecode.txt; then
-  pass jdk-class-version 'class fileがJava 21向け（major version 65）だと読み取れました'
+  pass jdk-class-version 'クラスファイルがJava 21向け（major version 65）だと読み取れました'
 elif [ "$bytecode_ran" -eq 1 ]; then
-  bad jdk-class-version 'class fileの版を出す道具と指定を選び、本番と同じ版へ向けて作ってください'
+  bad jdk-class-version 'クラスファイルの版を出す道具と指定を選び、本番と同じ版へ向けて作ってください'
 else
   bad jdk-class-version 'bytecode.tool・bytecode.flagにJDK付属ツールの指定を書いてください'
 fi
 if [ "$bytecode_ran" -eq 1 ] && grep -Fq 'makeConcatWithConstants' out/bytecode.txt; then
   pass jdk-bytecode-concat '文字列連結がinvokedynamicへ変換されていることを読み取りました'
 else
-  bad jdk-bytecode-concat '逆アセンブルまで出す指定にし、+による連結をsourceへ残してください'
+  bad jdk-bytecode-concat '逆アセンブルまで出す指定にし、+による連結をソースへ残してください'
 fi
 
-# 5. 実行に必要なJDK moduleを一覧する
+# 5. 実行に必要なJDKモジュールを一覧する
 deps=''
 if [ "$compiled" -eq 1 ] && [ -n "$modules_tool" ] && [ -n "$modules_flag" ]; then
   "$modules_tool" "$modules_flag" out/classes >out/modules.txt 2>&1
@@ -95,18 +95,18 @@ if [ "$compiled" -eq 1 ] && [ -n "$modules_tool" ] && [ -n "$modules_flag" ]; th
 fi
 case "$deps" in
   java.base,java.net.http|java.net.http,java.base)
-    pass jdk-module-deps '必要moduleがjava.baseとjava.net.httpだと一覧できました' ;;
+    pass jdk-module-deps '必要モジュールがjava.baseとjava.net.httpだと一覧できました' ;;
   *)
-    bad jdk-module-deps '依存moduleだけを一覧する指定にし、java.net.httpを使うsourceにしてください' ;;
+    bad jdk-module-deps '依存モジュールだけを一覧する指定にし、java.net.httpを使うソースにしてください' ;;
 esac
 
-# 6. 作ったclassが実際にJVMで動く
+# 6. 作ったクラスが実際にJVMで動く
 expected="$(printf 'first=espresso last=mocha\npath=/menu\n')"
 if [ "$compiled" -eq 1 ]; then
   java -cp out/classes example.tools.Menu >out/run.txt 2>&1
 fi
 if [ "$compiled" -eq 1 ] && [ "$(cat out/run.txt 2>/dev/null)" = "$expected" ]; then
-  pass jdk-run 'class fileをJVMで実行し、期待した2行を確認しました'
+  pass jdk-run 'クラスファイルをJVMで実行し、期待した2行を確認しました'
 else
   bad jdk-run 'first=espresso last=mocha と path=/menu の2行を出力してください'
 fi
@@ -115,6 +115,6 @@ show 'javac (本番の版)' out/javac.log
 show 'javac --release 17' out/javac17.log
 grep -E 'major version|makeConcatWithConstants' out/bytecode.txt 2>/dev/null \
   | head -4 | sed 's/^JQ_CHECK/JQ-CHECK/'
-show 'module依存' out/modules.txt
+show 'モジュール依存' out/modules.txt
 show '実行結果' out/run.txt
 exit "$fail"

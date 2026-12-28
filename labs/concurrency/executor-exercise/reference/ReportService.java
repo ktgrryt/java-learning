@@ -67,9 +67,19 @@ public class ReportService implements AutoCloseable {
         for (Future<String> done : pool.invokeAll(jobs, timeoutMillis, TimeUnit.MILLISECONDS)) {
             try {
                 results.add(done.get());
-            } catch (CancellationException | ExecutionException stopped) {
-                // 打ち切られたjobは失敗ではない。割り込みで中断した場合も同じ扱いにする
+            } catch (CancellationException cancelled) {
+                // 制限時間で取り消されたタスクは失敗ではない
                 results.add("TIMEOUT");
+            } catch (ExecutionException failed) {
+                Throwable cause = failed.getCause();
+                // 取り消しの割り込みで中断した場合だけ TIMEOUT とし、通常の失敗は投げ直す
+                if (cause instanceof InterruptedException) {
+                    results.add("TIMEOUT");
+                } else if (cause instanceof Exception checked) {
+                    throw checked;
+                } else {
+                    throw failed;
+                }
             }
         }
         return results;

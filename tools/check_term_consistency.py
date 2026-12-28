@@ -36,7 +36,10 @@ import re
 import sys
 
 CONTENT = pathlib.Path('content')
-FIELDS = ('explanation', 'task', 'hints', 'title', 'message')
+FIELDS = (
+    'explanation', 'task', 'hints', 'title', 'message',
+    'question', 'choices', 'label', 'help', 'buttonLabel', 'verification', 'text',
+)
 
 # 一般名詞。散文では日本語（カタカナ）で書く。
 GENERAL = {
@@ -84,7 +87,7 @@ def main():
             visible = mask(text)
             for word, japanese in GENERAL.items():
                 counts[word][1] += len(re.findall(re.escape(japanese), visible))
-                for m in re.finditer(rf'(?<![A-Za-z`-]){word}(?![A-Za-z`-])', visible):
+                for m in re.finditer(rf'(?<![A-Za-z`./-]){word}(?![A-Za-z`./-])', visible):
                     counts[word][0] += 1
                     findings.append((pathlib.Path(path).name, where, word, japanese,
                                      text[max(0, m.start() - 40):m.end() + 24]))
@@ -97,7 +100,7 @@ def main():
             print(f'{word:11}{en:5}  {GENERAL[word]:11}{ja:5}  {rate:4.0f}%')
         return 0
 
-    print(f'散文（解説・問題文・ヒント・見出し）に裸の英語が{len(findings)}件あります'
+    print(f'散文（解説・問題文・ヒント・見出し・クイズ・事前確認・目標）に裸の英語が{len(findings)}件あります'
           f'（コードと `…` の中は見ていません）。')
     if not findings:
         print('  英語とカタカナの呼び分けはありません。')

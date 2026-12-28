@@ -22,11 +22,11 @@ fail_all() {
   exit 1
 }
 
-# ── 配布物をcompileしてJARにまとめる（ここは採点側が用意する）──────────────
+# ── 配布物をコンパイルしてJARにまとめる（ここは採点側が用意する）──────────────
 if ! javac -encoding UTF-8 -d out/classes app/Pricing.java app/Main.java \
     >out/javac.log 2>&1; then
-  show 'compileの失敗' out/javac.log
-  fail_all '参照用コードをcompileできません。JDKの状態を確認してください'
+  show 'コンパイルの失敗' out/javac.log
+  fail_all '参照用コードをコンパイルできません。JDKの状態を確認してください'
 fi
 mkdir -p out/input
 if ! jar --create --file out/input/app.jar --main-class cafe.pricing.Main \
@@ -37,8 +37,8 @@ fi
 
 # ── 1. jshellでクラスの振る舞いを確かめる ──────────────────────────────
 # --execution local … 別プロセスを起こさずに評価する（起動が速く、環境差も小さい）
-# -J-cp … local実行では評価側もJShell本体のclass loaderを使うため、そこにもappを渡す
-# --class-path … snippetをcompileするときにもappを見えるようにする
+# -J-cp … local実行では評価側もJShell本体のクラスローダーを使うため、そこにもappを渡す
+# --class-path … スニペットをコンパイルするときにもappを見えるようにする
 # -q … 起動時の案内を出さない。出力の比較を邪魔しない
 #
 # 値を変えて2回動かす。定数を直接書いた解答は片方で外れる。
