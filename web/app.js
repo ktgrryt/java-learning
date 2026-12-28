@@ -2731,7 +2731,7 @@
    * <b>コインの%は出さない</b>（2026-08-24・利用者の判断）。2026-08-22には
    * 「通してから0コインだったと気づく形にしない」として期限ぶん・早めのぶん両方の額と
    * 残りの本数を始める前に出していたが、説明が多すぎるとして外した。獲得額は提出時の
-   * 通知とセット結果の「🪙 N コイン」で分かる（→ [[review-pays-coins]]）。
+   * 採点結果の1枚とセット結果の「🪙 N コイン」で分かる（→ [[review-pays-coins]]）。
    *
    * 残すのは倍率だけ ―― これは<b>この先の報酬に効き続ける</b>ので、他の画面を見ても
    * 「復習で積み上がったぶん」だとは読めない。まだ0問の日は何も出さない
@@ -5535,7 +5535,9 @@
     });
     document.getElementById('quiz').hidden = key !== 'quiz';
     var next = nextLessonStep(lesson, key);
-    document.getElementById('lessonNext').hidden = !!next;
+    // 問題の段には出さない。1画面に収まる段なのに、最後の問題だけ下へスクロールできてしまい、
+    // 合格の1枚が持つ「次のレッスンへ」とも重なる（2026-12・利用者の指摘）
+    document.getElementById('lessonNext').hidden = !!next || key.indexOf('task-') === 0;
     document.body.classList.toggle('view-task', key.indexOf('task-') === 0);
 
     var host = document.getElementById('readNext');
@@ -5815,6 +5817,12 @@
     });
   }
 
+  /** レッスンを終えたあとの行き先。次が無ければカフェ。 */
+  function goAfterLesson(lessonId) {
+    var next = nextLesson(lessonId);
+    if (next) { selectLesson(next.id); } else { goCafe(); }
+  }
+
   function renderLessonNext(lesson) {
     var host = document.getElementById('lessonNext');
     var next = nextLesson(lesson.id);
@@ -5823,7 +5831,7 @@
         '<div class="lesson-next-copy"><small>すべてのレッスンが終わりました</small>' +
         '<b>育てたカフェを見にいきましょう</b></div>' +
         '<button class="primary-btn lesson-next-btn" id="lessonNextBtn">カフェへ</button>';
-      document.getElementById('lessonNextBtn').addEventListener('click', goCafe);
+      document.getElementById('lessonNextBtn').addEventListener('click', function () { goAfterLesson(lesson.id); });
       return;
     }
 
@@ -5831,9 +5839,7 @@
       '<div class="lesson-next-copy"><small>次のレッスン</small>' +
       '<b><span>' + esc(displayLessonId(next)) + '</span>' + esc(next.title) + '</b></div>' +
       '<button class="primary-btn lesson-next-btn" id="lessonNextBtn">次のレッスンへ</button>';
-    document.getElementById('lessonNextBtn').addEventListener('click', function () {
-      selectLesson(next.id);
-    });
+    document.getElementById('lessonNextBtn').addEventListener('click', function () { goAfterLesson(lesson.id); });
   }
 
   // ------------------------------------------------------- 練習問題1問ぶん
@@ -6143,7 +6149,7 @@
   /**
    * 帯に出す移動。レッスンでは前後の問題へ全画面のまま移れる。
    *
-   * 最後の問題では、全画面を畳んで続き（確認クイズか次のレッスン）を見せる ――
+   * 最後の問題では、全画面を畳んで続き（確認クイズか次のレッスン）へ移る ――
    * ここに何も無いと、解き終えたあとの行き先が画面から消える。
    * 復習には出さない。あちらはセットの進み方を持つフッタを、そのまま下に敷く。
    */
@@ -6168,9 +6174,9 @@
       add('task-focus-next', taskName(after, at + 1) + ' →', function () { moveTaskFocus(after.id); });
     } else {
       var quiz = (lesson.quizzes || []).length > 0;
-      add('task-focus-next', quiz ? 'クイズへ →' : 'レッスンの続きへ →', function () {
+      add('task-focus-next', quiz ? 'クイズへ →' : nextLesson(lesson.id) ? '次のレッスンへ →' : 'カフェへ →', function () {
         leaveTaskFocus();
-        if (quiz) { showLessonStep('quiz'); } else { scrollToSection(document.getElementById('lessonNext')); }
+        if (quiz) { showLessonStep('quiz'); } else { goAfterLesson(lesson.id); }
       });
     }
     return nav;
@@ -6610,8 +6616,8 @@
         renderHeader();
         var lesson = findLesson(lessonId);
         if (lesson && lessonId === currentId) { renderQuiz(lesson); renderLessonBar(); }
-        // 概念レッスンは、この回で全問そろうと★が付く。報酬・章クリア・次への導線は
-        // 問題をクリアしたときと同じ通知に出す（同じ意味の出来事を2種類の見た目にしない）。
+        // 概念レッスンは、この回で全問そろうと★が付く。採点結果の1枚が無いので、
+        // 報酬・章クリア・次への導線は右上の通知1枚にまとめて出す。
         if (res.newStar) {
           notifyConceptReward(res, lesson, cafeBefore);
           celebrate(res);
@@ -6641,7 +6647,7 @@
       .catch(toastError);
   }
 
-  /** 概念レッスンの★を、問題クリアと同じ1枚の通知で知らせる。 */
+  /** 概念レッスンの★と報酬を、右上の通知で知らせる。 */
   function notifyConceptReward(res, lesson, cafeBefore) {
     if (!res.cafeAward || !(res.cafeAward.cash > 0 || res.cafeAward.cups > 0)) { return; }
     var cafeAfter = cafeLevelSnapshot();
@@ -7148,6 +7154,7 @@
    * 合格したときの1枚。判を押した紙と、次へ進むボタンを1つ。
    *
    * 復習では次へ進む道をフッタ（#reviewFooter）が持つので、ここには出さない。
+   * 受け取った報酬は showRewardInPanel があとから書き足す。
    *
    * @param fresh いま提出して通ったなら true（判を押す動きを付ける。控えから戻したときは付けない）
    */
@@ -7157,13 +7164,10 @@
     var review = isReviewing();
     var notes = [];
     if (lesson && lesson.cleared && !review) { notes.push(displayLessonId(lesson) + ' クリア'); }
-    if (res.cafeAward && res.cafeAward.cash > 0) {
-      notes.push('カフェの売上 +' + cafeNumberText(res.cafeAward.cash) + 'コイン');
-    }
     if (res.optionalComplete) { notes.push('任意の発展課題です。章クリアの条件には入りません'); }
     else if (res.allPass && !res.next && !review) { notes.push('これで全問完了です。おつかれさまでした'); }
     var next = review || !lesson ? null : nextLessonStep(lesson, 'task-' + taskId);
-    var label = review ? '' : (next ? next.label + 'へ進む' : (lesson && nextLesson(lesson.id) ? '次のレッスンへ' : ''));
+    var label = review ? '' : (next ? next.label + 'へ進む' : (lesson && nextLesson(lesson.id) ? '次のレッスンへ' : 'カフェへ'));
     return '<div class="pass-panel' + (fresh ? ' is-fresh' : '') + '">' +
       '<span class="pass-ring">' + stampHtml(task ? taskIndexOf(lesson, task) : 0) + '</span>' +
       '<div class="pass-copy"><h3>' + esc(title) + '</h3>' +
@@ -7181,7 +7185,7 @@
     button.addEventListener('click', function () {
       if (taskFocus) { leaveTaskFocus(); }
       if (button.dataset.step) { showLessonStep(button.dataset.step); return; }
-      selectLesson(nextLesson(currentId).id);
+      goAfterLesson(currentId);
     });
   }
 
@@ -7543,7 +7547,7 @@
     };
   }
 
-  /** 初回クリアの報酬と、その瞬間に起きた店構えの変化を1枚の通知へまとめる。 */
+  /** 初回クリアの報酬と、その瞬間に起きた店構えの変化を、採点結果の1枚へまとめる。 */
   function notifyTaskReward(res, lessonId, taskId, cafeBefore) {
     if (!res.newStar || !res.cafeAward
         || !(res.cafeAward.cash > 0 || res.cafeAward.cups > 0)) { return; }
@@ -7557,6 +7561,7 @@
       : null;
 
     showCafeRewardNotification(res.cafeAward, {
+      panelTaskId: taskId,
       kicker: '注文完了',
       title: '報酬を獲得しました',
       label: label,
@@ -7574,12 +7579,12 @@
   }
 
   /**
-   * 復習で通したときの報酬を通知する。
+   * 復習で通したときの報酬を、採点結果の1枚に出す。
    *
-   * ★は動かないので紙吹雪も「次の問題」も出さない。コインだけの短い1枚にしてある。
+   * ★は動かないので紙吹雪も「次の問題」も出さない。コインだけを書き足す。
    * 期限が来ていた回は満額、期限前の「早めの復習」は小額（1日の本数を使い切ると
    * サーバが0コインを返す）。**額はサーバが決めるので、ここは0でなければ出す** ――
-   * 0の回に通知を出すと「もらえる」という約束と食い違うが、逆に入った回を黙ると
+   * 0の回に額を出すと「もらえる」という約束と食い違うが、逆に入った回を黙ると
    * 復習の実入りが画面のどこにも出ない。
    */
   function notifyReviewReward(res, lessonId, taskId) {
@@ -7589,6 +7594,7 @@
     var label = lesson ? lesson.title : '';
     if (task && lesson && lesson.taskCount > 1) { label += '（' + task.label + '）'; }
     showCafeRewardNotification(res.cafeAward, {
+      panelTaskId: taskId,
       kicker: '復習の注文',
       title: '思い出せました',
       label: label,
@@ -7621,6 +7627,11 @@
    * 章クリアもこの1枚に載せる（以前は全画面のお祝いで手が止まっていた）。クリア直後は
    * 模範解答を見たりその場に残りたいことがあるので、画面は塞がず、次の章へ進むかどうかも
    * 自分で選べるようにしている。
+   *
+   * <b>問題を通したときの報酬は、ここでは出さない</b>（2026-12・利用者の指摘「右上の通知と
+   * 判の横の両方にコインが出て、どちらを見ればいいか分かりにくい」）。options.panelTaskId を
+   * 渡すと、金額は採点結果の1枚（showRewardInPanel）だけに出す。右上に残るのは、その1枚が
+   * 無い確認クイズの報酬と、「次の章へ進む」を持つ章クリアである。
    */
   function showCafeRewardNotification(award, options) {
     options = options || {};
@@ -7656,6 +7667,19 @@
     };
     // 消えたあとに読み返せるよう、出すのと同じ場所で控えも取る（→ コインの獲得履歴）
     recordCoinLog(notification);
+    if (options.panelTaskId && showRewardInPanel(options.panelTaskId, notification)) {
+      if (chapter) {
+        showChapterClearNotification({
+          number: chapter.number,
+          title: chapter.title,
+          heading: 'この章を終えました',
+          brandBefore: chapter.brandBefore,
+          brandAfter: chapter.brandAfter,
+          next: chapter.next
+        });
+      }
+      return;
+    }
     // 設定で切れるのは「その場に出す通知」だけ。控えは必ず残す（消しても 📒 で読み返せる）。
     // 章クリアはこの1枚にしか「次の章へ進む」導線が無いので、切っていても出す。
     if (!rewardToastOn && !chapter) { return; }
@@ -7663,21 +7687,71 @@
   }
 
   /**
-   * クイズで章が終わった回に出す、金額の無い章クリアのカード。
+   * 受け取った報酬を、合格の1枚（passPanelHtml）の見出しの下へ書き足す。
    *
-   * <p>報酬（★・コイン・章制覇ボーナス）は問題側で払い終えているので金額は出さない。
+   * @return 書き足せたら true。1枚が画面に無ければ false（呼び出し側が右上の通知で出す）
+   */
+  function showRewardInPanel(taskId, notification) {
+    var copy = document.querySelector('#result-' + taskId + ' .pass-panel .pass-copy');
+    if (!copy) { return false; }
+    var amounts = [];
+    if (notification.cash > 0) {
+      amounts.push('<span class="pass-coins" title="正確な獲得 ' + numberText(notification.cash) + 'コイン">'
+        + '<b>+' + cafeNumberText(notification.cash) + '</b>コイン</span>');
+    }
+    if (notification.newStar) { amounts.push('<span>★ +1</span>'); }
+    if (notification.cups > 0) {
+      amounts.push('<span>コーヒー +' + cafeNumberText(notification.cups) + '杯</span>');
+    }
+    var lines = [];
+    var ratio = rewardRatio(notification);
+    if (ratio >= 1.15) { lines.push('基本 ' + cafeNumberText(notification.baseCash) + ' × 総合 ' + ratioText(ratio)); }
+    if (notification.chapter && notification.chapter.bonusCash > 0) {
+      lines.push('うち章制覇ボーナス +' + cafeNumberText(notification.chapter.bonusCash) + 'コイン');
+    }
+    lines = lines.concat(notification.events);
+    if (notification.levelUp) { lines.push('店構えが成長しました　' + levelUpText(notification.levelUp)); }
+    copy.insertAdjacentHTML('beforeend',
+      '<div class="pass-reward">' + amounts.join('') + '</div>'
+      + (lines.length ? '<ul class="pass-reward-notes">' + lines.map(function (line) {
+        return '<li>' + esc(line) + '</li>';
+      }).join('') + '</ul>' : ''));
+    return true;
+  }
+
+  /** 基本の額に対して、実際に受け取った額が何倍か（増えていなければ1）。 */
+  function rewardRatio(notification) {
+    return (notification.baseCash > 0 && notification.cash > notification.baseCash)
+      ? (notification.cash / notification.baseCash) : 1;
+  }
+
+  function ratioText(ratio) {
+    return '×' + ratio.toLocaleString('ja-JP', { maximumFractionDigits: 1 }) + '倍！';
+  }
+
+  function levelUpText(levelUp) {
+    return 'Lv.' + numberText(levelUp.before.level) + ' ' + levelUp.before.title
+      + ' → Lv.' + numberText(levelUp.after.level) + ' ' + levelUp.after.title;
+  }
+
+  /**
+   * 金額の無い章クリアのカード。クイズで章が終わった回と、問題で章が終わった回に出す。
+   *
+   * <p>報酬（★・コイン・章制覇ボーナス）は、前者では問題側で払い終えていて、後者では
+   * 採点結果の1枚に出ているので、金額は出さない。
    * それでも**問題で終わったときと同じ見た目**にするのは、お祝いと「次の章へ進む」の導線が
    * 経路によって消えるのを避けるため（2026-08-27・利用者の指摘「クイズで全部終わったときは
    * 演出が出ない」）。以前は1行の短い通知だけで、5秒で消え、次への導線も無かった。</p>
    *
-   * <p>コインの獲得履歴（📒）へは記録しない ―― 1コインも動いていないため。</p>
+   * <p>コインの獲得履歴（📒）へは、ここでは記録しない（問題で終わった回は、呼び出し側の
+   * showCafeRewardNotification が記録し終えている）。</p>
    */
   function showChapterClearNotification(options) {
     enqueueNotification({
       type: 'reward',
       moneyless: true,
       kicker: '章クリア',
-      title: '確認クイズまで終えました',
+      title: options.heading || '確認クイズまで終えました',
       label: '',
       cash: 0,
       baseCash: 0,
@@ -7689,8 +7763,8 @@
         title: options.title || '',
         summary: '「' + (options.title || '') + '」の問題と確認クイズをすべて終えました。',
         bonusCash: 0,
-        brandBefore: 0,
-        brandAfter: 0,
+        brandBefore: Number(options.brandBefore || 0),
+        brandAfter: Number(options.brandAfter || 0),
         next: options.next || null
       },
       levelUp: null,
@@ -7715,7 +7789,7 @@
     notificationQueue = notificationQueue.filter(function (each) { return !each.shop; });
     var last = activeNotification && activeNotification.shop;
     enqueueNotification({ type: 'message', message: String(message), effect: effect || '', gains: gains,
-      duration: 8000, shop: true });
+      duration: 5000, shop: true });
     if (last) { dismissNotification(); }
   }
 
@@ -7779,8 +7853,7 @@
 
   function renderNotification(notification) {
     var el = document.getElementById('toast');
-    var ratio = (notification.baseCash > 0 && notification.cash > notification.baseCash)
-      ? (notification.cash / notification.baseCash) : 1;
+    var ratio = rewardRatio(notification);
     var isJackpot = notification.type === 'reward' && (
       ratio >= 4
       || (notification.events || []).some(function (ev) {
@@ -7826,11 +7899,8 @@
           + ' data-role="next">次の章へ進む</button></div>'
         : '';
       var levelHtml = notification.levelUp
-        ? '<div class="toast-level-up"><span>店構えが成長しました</span><b>Lv.'
-          + numberText(notification.levelUp.before.level) + ' '
-          + esc(notification.levelUp.before.title) + ' → Lv.'
-          + numberText(notification.levelUp.after.level) + ' '
-          + esc(notification.levelUp.after.title) + '</b></div>'
+        ? '<div class="toast-level-up"><span>店構えが成長しました</span><b>'
+          + esc(levelUpText(notification.levelUp)) + '</b></div>'
         : '';
       var eventsHtml = notification.events.length
         ? '<div class="toast-events">' + notification.events.map(function (event) {
@@ -7839,7 +7909,7 @@
         : '';
       var multiplierHtml = ratio >= 1.15
         ? '<div class="toast-multiplier">基本 ' + cafeNumberText(notification.baseCash)
-          + ' × <b>総合 ×' + ratio.toLocaleString('ja-JP', { maximumFractionDigits: 1 }) + '倍！</b></div>'
+          + ' × <b>総合 ' + ratioText(ratio) + '</b></div>'
         : '';
       var moneyHtml = notification.moneyless
         ? ''
@@ -7891,8 +7961,9 @@
         goToTask(target);
       });
     }
-    el.onmouseenter = pauseNotificationTimer;
-    el.onmouseleave = resumeNotificationTimer;
+    // mouseenter だと、指で触れたあとに離れた扱いにならず、止まったまま消えなくなる
+    el.onpointerenter = pauseNotificationTimer;
+    el.onpointerleave = resumeNotificationTimer;
     el.onfocusin = pauseNotificationTimer;
     el.onfocusout = resumeNotificationTimer;
   }
@@ -8349,7 +8420,7 @@
     // 画面を移ったら、右上の通知は残さない（2026-08-27・利用者の指摘）。
     // 章クリアの通知は自動で消さない作り（`duration` なし。「次の章へ進む」の導線がここにしか
     // 無いため）なので、閉じずに別の画面へ行くと出たままになっていた。**同じ画面を描き直した
-    // ときは閉じない** ―― 採点の直後にも render() を通るので、閉じると報酬の通知が読めない。
+    // ときは閉じない** ―― 採点の直後にも render() を通るので、閉じると章クリアの通知が読めない。
     var screenKey = currentView + '\u0000' + (currentId || '') + '\u0000' + (reviewTaskId || '')
       + '\u0000' + (reviewQuizIndex == null ? '' : reviewQuizIndex);
     if (paintedScreenKey !== null && paintedScreenKey !== screenKey) { dismissNotification(); }
@@ -8964,9 +9035,9 @@
       + '  </section>'
       + '  <section class="settings-group">'
       + settingsSwitchHtml('toast', '報酬の通知', rewardToastOn)
-      + '    <p class="settings-note">クリアしたときに右上へ出る「+○○コイン」です。'
+      + '    <p class="settings-note">確認クイズに正解したときや、カフェに入ったときに出る「+○○コイン」です。'
       + '切ってもコインは入り、カフェ画面の右上のコインから履歴を読み返せます'
-      + '（章クリアのお知らせは切っても出ます）。</p>'
+      + '（問題の報酬は採点結果の中に出ます。章クリアのお知らせは切っても出ます）。</p>'
       + '  </section>'
       + '  <section class="settings-group">'
       + settingsSwitchHtml('update', '更新の確認', updateCheckOn)
