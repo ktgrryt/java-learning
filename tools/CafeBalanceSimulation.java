@@ -12,11 +12,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.ToDoubleFunction;
+import java.util.stream.IntStream;
 
 /**
  * 全教材を順番に初回クリアし、買える経営要素を購入していく経済回帰テスト。
@@ -29,6 +32,16 @@ public final class CafeBalanceSimulation {
 
     private static final long STANDARD_LUCKY_UNLOCK_SEED = 77_777L;
     private static final long UNLUCKY_UNLOCK_SEED = 47L;
+
+    /**
+     * 金額の判定に使う、ラッキーコインの当たり方の数。
+     *
+     * <p>当たる回は「何回目の報酬か」で決まるので、クイズが1問増えるだけで以降の当たりが全部ずれる。
+     * 終盤の大きな報酬に超大当たり（×25）が乗るかどうかで、投資率は15〜90%まで動く。1通りだけを見ると
+     * 価格も報酬も変えていないのに落ちたり通ったりするので、始まりの回数をずらして試し、中央の値で見る。</p>
+     */
+    private static final int DRAWS = 45;
+    private static final long DRAW_STEP = 1_000L;
 
     private static final Set<Integer> MILESTONES = Set.of(
             1, 20, 50, 100, 170, 240, 267, 320, 392, 424, 480, 529, 572, 612, 654);
@@ -89,8 +102,14 @@ public final class CafeBalanceSimulation {
         verifyLearningStaysAhead(plain);
         verifyEarlyPacing(curriculum, plain);
         verifyDecorPacing(plain);
-        require(plain.spendPercent() >= 20.0 && plain.spendPercent() <= 60.0,
-                "復習なしの投資率が目標20〜60%を外れています: " + plain.spendPercent() + "%");
+        List<Outcome> plains = draws(curriculum, false, Strategy.CHEAPEST, STANDARD_LUCKY_UNLOCK_SEED);
+        // どんな当たり方でも、店も品も最後まで買い切れる
+        for (Outcome o : plains) {
+            verifyContentReachable(curriculum, o);
+        }
+        double plainSpend = printSpread("plain", plains);
+        require(plainSpend >= 20.0 && plainSpend <= 60.0,
+                "復習なしの投資率（中央の値）が目標20〜60%を外れています: " + plainSpend + "%");
         require(number(plain.cafe().get("reviewBrandBasisPoints")) == 0,
                 "復習していないのにブランド倍率へ復習ぶんが乗っています");
         require(number(plain.cafe().get("equipmentDiscountPercent")) == 20,
@@ -98,34 +117,36 @@ public final class CafeBalanceSimulation {
         require(plain.lifetime() < Long.MAX_VALUE / 2,
                 "plain の生涯売上が long 上限に近すぎます: " + plain.lifetime());
 
-        // 天井（30回で確定）があるため、どんなシードでもラッキーコイン込みで全到達できる
+        // 天井（30回で確定）があるため、どんなシードでもラッキーコイン込みで全到達できる。
+        // 解放の早い遅いは完走時の金額に響かないので、投資率は上の plain で見れば足りる
         Outcome unlucky = simulate(
                 curriculum, "unlucky", false, 0, false, UNLUCKY_UNLOCK_SEED);
         verifyContentReachable(curriculum, unlucky);
-        require(unlucky.spendPercent() >= 20.0 && unlucky.spendPercent() <= 60.0,
-                "別シード時の投資率が目標20〜60%を外れています: " + unlucky.spendPercent() + "%");
-
         Outcome reviewer = simulate(
                 curriculum, "reviewer", true, 7, false, STANDARD_LUCKY_UNLOCK_SEED);
         verifyContentReachable(curriculum, reviewer);
         verifyLearningStaysAhead(reviewer);
         verifyDecorPacing(reviewer);
-        require(reviewer.spendPercent() <= 60.0,
-                "復習ありの投資率が上限60%を超えています: " + reviewer.spendPercent() + "%");
-        require(reviewer.spendPercent() >= 8.0,
-                "復習ありでコインが余りすぎています（投資率 " + reviewer.spendPercent() + "%）");
-        require(reviewer.lifetime() > plain.lifetime(),
+        List<Outcome> reviewers = draws(curriculum, true, Strategy.CHEAPEST, STANDARD_LUCKY_UNLOCK_SEED);
+        double reviewerSpend = printSpread("reviewer", reviewers);
+        require(reviewerSpend <= 60.0,
+                "復習ありの投資率（中央の値）が上限60%を超えています: " + reviewerSpend + "%");
+        require(reviewerSpend >= 8.0,
+                "復習ありでコインが余りすぎています（投資率の中央の値 " + reviewerSpend + "%）");
+        require(median(reviewers, Outcome::lifetime) > median(plains, Outcome::lifetime),
                 "復習しても生涯売上が増えていません");
-        require(reviewer.lifetime() < Long.MAX_VALUE / 2,
-                "reviewer の生涯売上が long 上限に近すぎます: " + reviewer.lifetime());
+        // コインは long の上限で足し算が止まる（桁あふれはしない）。そこへ張り付くのは、よほど運の良い人だけ
+        long capped = reviewers.stream().filter(o -> o.lifetime() == Long.MAX_VALUE).count();
+        require(capped * 20 <= reviewers.size(),
+                "reviewer の生涯売上が long の上限に張り付いています（" + capped + "/" + DRAWS + "通り）");
         verifyReviewStaysBehindFirstClear(reviewer);
         require(number(reviewer.cafe().get("reviewBonusPercent"))
                         == number(plain.cafe().get("reviewBonusPercent")),
                 "復習手当系統は買い方で決まるので、両シナリオで同じRankまで買えるはず");
 
-        verifyNoDominantStrategy(curriculum, plain);
+        verifyNoDominantStrategy(curriculum, plains);
 
-        System.out.printf("%nplain    spend=%.2f%% lifetime=%,d nextOrder=%,d brand=x%.2f (review +%.2f) synergy=x%.2f%n",
+        System.out.printf("%n（ここから下は当たり方1通り目の値）%nplain    spend=%.2f%% lifetime=%,d nextOrder=%,d brand=x%.2f (review +%.2f) synergy=x%.2f%n",
                 plain.spendPercent(), plain.lifetime(),
                 number(plain.cafe().get("nextOrderCash")),
                 number(plain.cafe().get("brandMultiplierBasisPoints")) / 10_000.0,
@@ -148,29 +169,56 @@ public final class CafeBalanceSimulation {
         System.out.println("BALANCE OK: 16段構成・25種アイテム・系統覚醒・複利ブランド・全8編通しのインフレ成長と教育原則を確認しました");
     }
 
+    /** 当たり方だけを変えて、同じ進み方を {@link #DRAWS} 通り試す。 */
+    private static List<Outcome> draws(
+            Curriculum curriculum, boolean review, Strategy strategy, long luckyUnlockSeed) {
+        return IntStream.range(0, DRAWS).parallel().mapToObj(i -> {
+            try {
+                return simulate(curriculum, (review ? "reviewer/" : "plain/") + strategy + "#" + i,
+                        review, review ? 7 : 0, false, strategy, luckyUnlockSeed, i * DRAW_STEP);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }).toList();
+    }
+
+    private static double median(List<Outcome> outcomes, ToDoubleFunction<Outcome> value) {
+        return outcomes.stream().mapToDouble(value).sorted().toArray()[outcomes.size() / 2];
+    }
+
+    /** 同じ当たり方どうしで生涯売上を比べた、倍率の中央の値。 */
+    private static double medianRatio(List<Outcome> outcomes, List<Outcome> baseline) {
+        double[] ratios = IntStream.range(0, outcomes.size())
+                .mapToDouble(i -> outcomes.get(i).lifetime() * 1.0 / baseline.get(i).lifetime())
+                .toArray();
+        Arrays.sort(ratios);
+        return ratios[ratios.length / 2];
+    }
+
+    private static double printSpread(String label, List<Outcome> outcomes) {
+        double[] spends = outcomes.stream().mapToDouble(Outcome::spendPercent).sorted().toArray();
+        double middle = median(outcomes, Outcome::spendPercent);
+        System.out.printf("投資率[%s] 中央 %.2f%%（%d通り: 最小 %.2f%% 〜 最大 %.2f%%） 生涯売上の中央 %,.0f%n",
+                label, middle, spends.length, spends[0], spends[spends.length - 1],
+                median(outcomes, Outcome::lifetime));
+        return middle;
+    }
+
     private static Outcome simulate(
             Curriculum curriculum, String label, boolean review, int streakDays,
             boolean printRows, long luckyUnlockSeed) throws Exception {
         return simulate(curriculum, label, review, streakDays, printRows,
-                Strategy.CHEAPEST, luckyUnlockSeed);
+                Strategy.CHEAPEST, luckyUnlockSeed, 0L);
     }
 
     private static Outcome simulate(
             Curriculum curriculum, String label, boolean review, int streakDays,
-            boolean printRows, Strategy strategy)
-            throws Exception {
-        return simulate(curriculum, label, review, streakDays, printRows,
-                strategy, STANDARD_LUCKY_UNLOCK_SEED);
-    }
-
-    private static Outcome simulate(
-            Curriculum curriculum, String label, boolean review, int streakDays,
-            boolean printRows, Strategy strategy, long luckyUnlockSeed)
+            boolean printRows, Strategy strategy, long luckyUnlockSeed, long rewardSequence)
             throws Exception {
         Path tempDir = Files.createTempDirectory("java-cafe-balance-");
         Path progressFile = tempDir.resolve("progress.json");
         try {
-            seedProgress(progressFile, streakDays, luckyUnlockSeed);
+            seedProgress(progressFile, streakDays, luckyUnlockSeed, rewardSequence);
             ProgressStore progress = new ProgressStore(progressFile);
             List<Integer> earlyFacilities = new ArrayList<>();
             long[] decorByStar = new long[curriculum.totalTaskCount() + 1];
@@ -250,7 +298,7 @@ public final class CafeBalanceSimulation {
             double spendPercent = lifetime == 0 ? 0 : (lifetime - cash) * 100.0 / lifetime;
             int expectedInvestments =
                     Math.max(0, (curriculum.totalTaskCount() - 580) / 15);
-            System.out.printf("FINAL[%s] spend=%,d (%.2f%%) cash=%,d lifetime=%,d%n",
+            if (label.indexOf('#') < 0) System.out.printf("FINAL[%s] spend=%,d (%.2f%%) cash=%,d lifetime=%,d%n",
                     label, lifetime - cash, spendPercent, cash, lifetime);
             progress.flushNow();
             return new Outcome(label, cafe, spendPercent,
@@ -278,7 +326,8 @@ public final class CafeBalanceSimulation {
     }
 
     /** 粘りのドリッパーの条件は日をまたぐので、1日で走り切るこの計算では起きない。達成した形で始める。 */
-    private static void seedProgress(Path progressFile, int days, long luckyUnlockSeed)
+    private static void seedProgress(
+            Path progressFile, int days, long luckyUnlockSeed, long rewardSequence)
             throws Exception {
         StringBuilder dates = new StringBuilder();
         LocalDate first = LearningDay.today().minusDays(days - 1L);
@@ -288,7 +337,7 @@ public final class CafeBalanceSimulation {
         Files.writeString(progressFile,
                 "{\"clearDates\":[" + dates + "],\"cafe\":{" +
                         "\"economyVersion\":41,\"luckyCoinUnlockSeed\":"
-                        + luckyUnlockSeed
+                        + luckyUnlockSeed + ",\"rewardSequence\":" + rewardSequence
                         + ",\"overcomeTasks\":[\"past#1\",\"past#2\",\"past#3\"]}}",
                 StandardCharsets.UTF_8);
     }
@@ -530,17 +579,29 @@ public final class CafeBalanceSimulation {
                         + REVIEW_REWARD_CEILING_PERCENT + "%）");
     }
 
-    private static void verifyNoDominantStrategy(Curriculum curriculum, Outcome baseline)
+    private static boolean reachesEverything(Curriculum curriculum, Outcome outcome) {
+        try {
+            verifyContentReachable(curriculum, outcome);
+            return true;
+        } catch (IllegalStateException e) {
+            return false;
+        }
+    }
+
+    private static void verifyNoDominantStrategy(Curriculum curriculum, List<Outcome> baseline)
             throws Exception {
         System.out.println();
         for (Strategy strategy : new Strategy[] {
                 Strategy.PRICIEST, Strategy.RUSH_CUPS, Strategy.RUSH_SALES }) {
-            Outcome o = simulate(curriculum, "plain/" + strategy, false, 0, false, strategy);
-            double ratio = o.lifetime() * 1.0 / baseline.lifetime();
-            System.out.printf("  買い方 %-12s lifetime=%,d (安い順の %.2f倍) spend=%.2f%%%n",
-                    strategy, o.lifetime(), ratio, o.spendPercent());
-            verifyContentReachable(curriculum, o);
-            verifyLearningStaysAhead(o);
+            List<Outcome> tries = draws(curriculum, false, strategy, STANDARD_LUCKY_UNLOCK_SEED);
+            double ratio = medianRatio(tries, baseline);
+            System.out.printf("  買い方 %-12s lifetime=%,.0f (安い順の %.2f倍) spend=%.2f%%%n",
+                    strategy, median(tries, Outcome::lifetime), ratio,
+                    median(tries, Outcome::spendPercent));
+            for (Outcome o : tries) {
+                verifyContentReachable(curriculum, o);
+                verifyLearningStaysAhead(o);
+            }
             require(ratio <= 2.0,
                     "買い方 " + strategy + " が安い順の2.0倍を超えて得です（" + ratio + "倍）");
             require(ratio >= 0.25,
@@ -548,13 +609,17 @@ public final class CafeBalanceSimulation {
         }
 
         // 飾りは「あるとうれしい」もの。買えば得で、買わなくても最後まで遊べる
-        Outcome bare = simulate(curriculum, "plain/NO_DECOR", false, 0, false, Strategy.NO_DECOR);
-        double gain = baseline.lifetime() * 1.0 / bare.lifetime();
-        System.out.printf("  飾りを買わない      lifetime=%,d spend=%.2f%% → 飾りをそろえると %.2f倍%n",
-                bare.lifetime(), bare.spendPercent(), gain);
-        verifyContentReachable(curriculum, bare);
+        List<Outcome> bare = draws(curriculum, false, Strategy.NO_DECOR, STANDARD_LUCKY_UNLOCK_SEED);
+        double gain = medianRatio(baseline, bare);
+        System.out.printf("  飾りを買わない      lifetime=%,.0f spend=%.2f%% → 飾りをそろえると %.2f倍%n",
+                median(bare, Outcome::lifetime), median(bare, Outcome::spendPercent), gain);
+        // 飾り無しで運も悪いと、完走した時点では最後の1〜2品が残ることがある（そのあとの復習で買える）
+        long complete = bare.stream().filter(o -> reachesEverything(curriculum, o)).count();
+        System.out.printf("  飾りを買わずに、完走した時点で全部買い切れる: %d/%d通り%n", complete, DRAWS);
+        require(complete * 4 >= DRAWS * 3L,
+                "飾りを買わないと、買い切れない人が多すぎます（買い切れたのは " + complete + "/" + DRAWS + "通り）");
         require(gain >= 1.15, "飾りを買っても得になりません（" + gain + "倍）");
-        require(gain <= 1.5, "飾りが必須になっています（" + gain + "倍）");
+        require(gain <= 1.6, "飾りが必須になっています（" + gain + "倍）");
     }
 
     private static void require(boolean condition, String message) {

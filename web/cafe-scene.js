@@ -2234,7 +2234,7 @@
 
   // ------------------------------------------------------- 押すと揺れる・喋る
 
-  /* 絵の中の物と人は、押すと動く。設備と飾りはゴトゴト揺れ、人は小さく跳ねて喋り、車はクラクションを鳴らす。
+  /* 絵の中の物と人は、押すと動く。設備と飾りはゴトゴト揺れ、人は小さく跳ねて喋り、車も小さく跳ねる。
      押さなくても、たまに誰かが喋る。何を喋るかはここでは決めず、カフェ画面が渡した talk に聞く（web/cafe-talk.js）。 */
   var seen = {};                 // いま描いている側での、人の足元の位置と大きさ（人の番号 → { x, y, k, tall }）
   var sightings = [{}, {}];      // それを外（0）と店内（1）で分けて持つ。押された所に誰がいるかは、最後に描いた位置で決める
@@ -2371,7 +2371,6 @@
       if (!reducedMotion() && !jolting(s, hit.prop)) { s.jolts[hit.prop] = s.clock; }
     } else if (hit.car) {
       hit.car.hop = s.clock;
-      say(s, { key: 'c', car: hit.car }, lightOf(s.view.level) === 'space' ? 'ピピッ' : 'プップー');
     } else {
       if (hit.person.m) { hit.person.m.hop = s.clock; }
       speak(s, hit.person);
@@ -2407,7 +2406,7 @@
     var at = whereIs(s, who);
     if (!at) { return; }
     s.says.slice().forEach(function (o) {
-      var was = o.who.key === who.key && o.who.car === who.car ? at : whereIs(s, o.who);
+      var was = o.who.key === who.key ? at : whereIs(s, o.who);
       if (!was || Math.abs(was[0] - at[0]) < 380 && Math.abs(was[1] - at[1]) < 170) { hush(s, o); }
     });
     var el = document.createElement('div');
@@ -2436,11 +2435,6 @@
   function hushAll(s) { s.says.slice().forEach(function (one) { hush(s, one); }); }
   /** 喋っている人の頭の上（canvas の座標）。もう見えない所にいれば null。 */
   function whereIs(s, who) {
-    if (who.car) {
-      if (!who.car.at || s.cars.indexOf(who.car) < 0) { return null; }
-      var e = sideOf(s) ? entry(s.view.level) : [1, 0, 0];
-      return toStage(s, who.car.at[0] * e[0] + e[1], (who.car.at[1] - 118) * e[0] + e[2]);
-    }
     var now = folkIn(s).filter(function (p) { return p.key === who.key; })[0];
     return now ? toStage(s, now.x, now.y - (now.tall + 6) * now.k) : null;
   }

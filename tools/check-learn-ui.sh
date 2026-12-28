@@ -236,21 +236,25 @@ fi
 
 # 第1章のクイズを、**最後の1問だけ残して**APIで答える。正誤は見ない判定なので選択肢は0でよい。
 # APIを通すのは、進捗ファイルへ直接書くとキーの読み替えで別の問いへ移ってしまうため。
-# 第2章は先頭の2レッスンぶんだけ残す（確認クイズのコインの通知を、画面から答えて見る）。
+# 第2章は先頭の2レッスンの**1問目だけ**残す（確認クイズのコインの通知を、画面から答えて見る）。
+# 2問目以降も答えておかないと、そのあとの問題で章が終わらない。
 python3 - "$CLEAR_PORT" <<'PRIME'
 import json, sys, urllib.request
 
 port = sys.argv[1]
 state = json.load(urllib.request.urlopen(f'http://localhost:{port}/api/state'))
-def quizzes_of(chapter_id, skip=0):
+def quizzes_of(chapter_id):
     return [(lesson['id'], index)
             for chapter in state['chapters'] if chapter['id'] == chapter_id
-            for lesson in chapter['lessons'][skip:]
+            for lesson in chapter['lessons']
             for index, _ in enumerate(lesson.get('quizzes') or [])]
 quizzes = quizzes_of('ch01')
 if len(quizzes) < 2:
     raise SystemExit('第1章のクイズが2問未満です（検査の前提が崩れています）')
-for lesson_id, index in quizzes[:-1] + quizzes_of('ch02', skip=2):
+ch02 = quizzes_of('ch02')
+by_screen = [(chapter['lessons'][n]['id'], 0)
+             for chapter in state['chapters'] if chapter['id'] == 'ch02' for n in (0, 1)]
+for lesson_id, index in quizzes[:-1] + [quiz for quiz in ch02 if quiz not in by_screen]:
     body = json.dumps({'lessonId': lesson_id, 'index': index, 'choice': 0}).encode()
     request = urllib.request.Request(f'http://localhost:{port}/api/quiz', data=body,
                                      headers={'Content-Type': 'application/json'})

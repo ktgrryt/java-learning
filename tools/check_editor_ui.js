@@ -26,6 +26,9 @@
  *   ・「打鍵で書いた状態」と「貼り付け・ひな形で出来た状態」は別物である。前者だけが
  *     打ち抜けの対象になるので、後者は textarea へ直接代入して作る。
  */
+const fs = require('fs');
+const path = require('path');
+
 const PORT = process.argv[2];
 const CDP = process.argv[3];
 const GREEN = '\x1b[32m', RED = '\x1b[31m', RESET = '\x1b[0m';
@@ -38,7 +41,16 @@ const TASK = '1';
  * 文言を変えるときは `content/ch02-variables.json` の `2-1` を直す。
  */
 const TIP_LESSON = '2-1';
-const MORE_LESSON = '8-5';   // 解説に :::more があるレッスン
+/** 解説に :::more があるレッスン。教材を直すと場所が動くので、決め打ちにせず教材から探す。 */
+const MORE_LESSON = (() => {
+  const dir = path.join(__dirname, '..', 'content');
+  for (const file of fs.readdirSync(dir).filter(f => /^ch.*\.json$/.test(f)).sort()) {
+    const lessons = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')).lessons || [];
+    const found = lessons.find(l => [].concat(l.explanation).join('\n').indexOf(':::more') >= 0);
+    if (found) { return found.id; }
+  }
+  throw new Error(':::more のあるレッスンが教材に見つかりません');
+})();
 
 let failures = 0;
 function check(ok, message, detail) {
