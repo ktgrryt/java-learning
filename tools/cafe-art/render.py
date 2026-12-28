@@ -446,6 +446,7 @@ def paths(ns, a):
     keep = os.path.join(a.work, 'gear.npz')       # 設備の分は、--keep なら前の回のものを使う
     masks = dict(np.load(keep)) if a.keep and os.path.exists(keep) else {}
     fresh = not masks
+    sizes = {}
 
     def look(key, build, z):
         if not fresh:
@@ -454,10 +455,17 @@ def paths(ns, a):
         build()
         kit.bpy.context.view_layer.update()
         masks[key] = masks.get(key, False) | walkways.shadow(kit.bpy.context.scene.objects, z + .12, z + 1.7)
-    for t, ks in GEAR.items():
-        for k in ks:
-            if k not in AWAY:
-                look(t, lambda: (props.SETS[k][0](1), kit.bpy.context.view_layer.update(), stand(k)), rooms.Z)
+    for k in stands(16):
+        def build():
+            props.SETS[k][0](1)
+            kit.bpy.context.view_layer.update()
+            stand(k)
+            x, y, _ = extent(kit.bpy.context.scene.objects)
+            sizes[k] = round(x[1] - x[0], 2), round(y[1] - y[0], 2)
+        look(k, build, rooms.Z)
+    if fresh:
+        with open(SIZES, 'w') as f:
+            f.write('{\n%s\n}\n' % ',\n'.join('  "%s": %s' % (k, json.dumps(v)) for k, v in sizes.items()))
     for k, v in decor.ITEMS.items():
         if v[1] is decor.FLOOR:
             look('floor', lambda: v[0](1), rooms.Z)
@@ -482,8 +490,13 @@ def paths(ns, a):
             if t == 'yard':
                 full |= m if n == 1 else False
                 continue
-            was = decor.FLOOR if t == 'floor' else SPOTS[t]
-            now = interiors.SPOTS.get(n, {}).get(t, was)
+            if t == 'floor':
+                was = decor.FLOOR
+                now = interiors.SPOTS[n].get(t, was)
+            elif t in stands(n):
+                was, now = SPOTS[track(t)], spot(t, n)[0]
+            else:
+                continue
             full |= walkways.moved(m, now[0] - was[0], now[1] - was[1])
         floor = walkways.Floor(full, (-.35, 1.45) if n == 1 else (1.3, 1.95), .45 if n == 1 else 2.15)
         rows = []
@@ -674,21 +687,37 @@ GEAR = {k: v.split() for k, v in dict(
     review='refill memoboard shelfcase herbs siphon journal bell archive clock library bookcase memroaster neural corridor memory immortal',
     auto='warmpot selfbar kiosk brewline checkout server forecast control vending autocafe grid aicore cloudcore dronedock quantum eternalai').items()}
 INTERIOR = 'pots planters hedge lights lamps topiary arch cats'.split()
-# 系統 → 店内の置き場所。ランクごとに違う所だけ interiors.SPOTS に書く。家具はここを空けてある
+# 系統 → 絵のシートを描くときの置き場所。店の中での場所は、画面が interiors.place() のぶんだけずらす
 SPOTS = dict(review=(-4.3, 3.6), tips=(-3.95, -.1), sales=(-1.75, -3.7), cups=(.0, 2.9), auto=(4.2, 2.9), chapter=(3.7, -1.2))
 
 # 系統 → 品の正面の向き（0 = 手前左の壁、90 = 手前右の壁の方）。店の壁と家具は斜めに見えるので、
 # 品も必ず壁と平行に置く。1点だけカメラの方を向けると、そこだけ浮いて見える
-FACE = dict(review=90, tips=90, sales=0, cups=0, auto=0, chapter=90)
+FACE = dict(review=90, tips=90, sales=0, cups=0, auto=0, chapter=0, tipjar=0, cookies=0, latte=0, cakes=0)
+SIZES = os.path.join(HERE, 'gear.json')      # 設備の幅と奥行き（render.py paths が書く）。寄せて置くのに使う
 # 系統の置き場所に立てない品 → 置き場所と奥行きの基準点。入口の敷物は、来た人が上を歩くので奥の物として扱う
 AWAY = dict(mat=((3.97, -3.97), (3.2, -3.2)))
 
 
 def spot(k, n=0):
     """その設備を置く場所と、奥行きの基準点。n はランク（間取りごとに置き場所が違う）。0 は絵のシートの、共通の置き場所。"""
-    t = next(t for t in GEAR if k in GEAR[t])
-    p = interiors.SPOTS.get(n, {}).get(t, SPOTS[t])
+    t = track(k)
+    p = interiors.place(n, t, GEAR[t].index(k) + 1, *json.load(open(SIZES))[k]) if n and k not in AWAY else SPOTS[t]
     return AWAY.get(k, (p, p))
+
+
+def track(k):
+    return next(t for t in GEAR if k in GEAR[t])
+
+
+def stands(n):
+    """その店に立ちうる設備。買えるのは、店のランクまでの品だけ。"""
+    return [k for t in GEAR.values() for k in t[:n] if k not in AWAY]
+
+
+def extent(obs):
+    """置いた品の [最小, 最大] を x, y, z の順に。"""
+    pts = [q for o in obs for q in points(o)]
+    return [[f(q[i] for q in pts) for f in (min, max)] for i in range(3)]
 
 
 def points(o):
@@ -701,7 +730,7 @@ def points(o):
 
 
 # 人（身長およそ1.65）と並んで不自然にならない大きさ。品は実寸で作ってあるので、変えるものだけ書く
-SCALE = dict(mat=1.28, globe=.72, goldcup=.8, hourglass=.85, genesis=.88, orrery=1.25, airboard=1.15, holosign=1.2, pos=1.1, siphon=1.05)
+SCALE = dict(mat=1.28, globe=.72, goldcup=.8, hourglass=.85, genesis=.88, orrery=1.25, airboard=1.15, holosign=1.2, pos=1.1, siphon=1.05, dronedock=.75)
 
 
 def movable(o):
@@ -711,14 +740,13 @@ def movable(o):
 def stand(k, keep=(), n=0):
     """設備を壁と平行に向け、その系統の置き場所の中央へ移す。絵のシートは共通の置き場所（n=0）で描き、画面側がランクごとにずらす。"""
     obs = [o for o in kit.bpy.context.scene.objects if o not in keep]
-    turn = 0 if k in AWAY or not props.TURNS else FACE[next(t for t in GEAR if k in GEAR[t])] - props.TURNS[0]
+    turn = 0 if k in AWAY or not props.TURNS else FACE.get(k, FACE[track(k)]) - props.TURNS[0]
     props.TURNS.clear()
     for o in obs:
         if o.parent is None and movable(o):
             o.matrix_world = R(turn) @ o.matrix_world
     kit.bpy.context.view_layer.update()
-    pts = [q for o in obs for q in points(o)]
-    x, y, z = ([f(q[i] for q in pts) for f in (min, max)] for i in range(3))
+    x, y, z = extent(obs)
     size = SCALE.get(k, 1)
     M = T((*spot(k, n)[0], rooms.Z)) @ kit.Matrix.Scale(size, 4) @ T((-sum(x) / 2, -sum(y) / 2, -z[0]))
     for o in obs:
@@ -1114,8 +1142,8 @@ def index(a):
     for n in range(1, 17):
         o = stage.project(0, 0)
         shift[n] = {}
-        for t, p in interiors.SPOTS.get(n, {}).items():
-            was, names = slots.get(t) or (SPOTS[t], t)
+        for t, was, names, p in ([(t, *slots[t], p) for t, p in interiors.SPOTS[n].items() if t in slots]
+                                 + [(k, SPOTS[track(k)], k, spot(k, n)[0]) for k in stands(n)]):
             q = stage.project(p[0] - was[0], p[1] - was[1], stall.GROUND.translation.z if n == 1 else 0)     # 絵は店内の床の高さで描いてある
             shift[n].update({k: [round(v - w) for v, w in zip(q, o)] for k in names.split()})
     fronts_ = {}
@@ -1145,7 +1173,7 @@ def index(a):
                 ' * decor: 買って置く飾り。書き方は props と同じ\n'
                 ' * enter: ランク → 外観の世界を店内の世界へ移す [倍率, x, y]（render.py の nearer）\n'
                 ' * doors: ランク → 店の扉の、舞台での [左, 上, 右, 下, 扉の枚数]（ランク1と2には無い）\n'
-                ' * spots: ランク → 系統（か品の名前） → 絵を props・decor の位置から動かす量 [x, y]（間取りごとに置き場所が違う）\n'
+                ' * spots: ランク → 品の名前 → 絵を props・decor の位置から動かす量 [x, y]（間取りごとに置き場所が違う）\n'
                 ' * fronts: ランク → 店内の家具 [front-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]。設備・人と奥行き順に重ねる\n'
                 ' * seats: ランク → 客が入れ替わる席 [seats-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 家具の番号（fronts の何番目か）,\n'
                 ' *        座る場所の x, y（ここからは地面の座標）, 椅子の向き（45度単位）, 注文した所から椅子の横までの道, 椅子の横から帰りの列までの道, 席の高さの差, 立ち席なら 1]\n'

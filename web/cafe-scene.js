@@ -107,14 +107,9 @@
   function openAir(level) { return level === 1; }
   var NEAR = { k: 1.4, x: 960, y: 560 };   // 屋台に近づく倍率と、そのとき動かない1点（敷地の真ん中）
 
-  var TRACK_OF = {};
-  Object.keys(TRACKS).forEach(function (track) { TRACKS[track].forEach(function (name) { TRACK_OF[name] = track; }); });
-  /* 入口の敷物だけは、間取りが変わっても入口にある（render.py の AWAY）。 */
-  delete TRACK_OF.mat;
   /** 間取りごとの設備の置き場所。絵のシートの位置から [横, 縦] にどれだけ動かすか。 */
   function shiftOf(name, level) {
-    var spots = (ART.spots || {})[level] || {};
-    return spots[name] || spots[TRACK_OF[name]] || [0, 0];
+    return ((ART.spots || {})[level] || {})[name] || [0, 0];
   }
 
   /** 店内の家具の絵。設備や人と奥行き順に重ねるため、背景とは別に1つずつ切り出してある。 */
@@ -586,7 +581,30 @@
     var k = clamp(c.seats.length / 6, 0.3, 1);
     return rnd(from === undefined ? 100 * k : from, 300 * k);
   }
-  var TO_SIT = 1.3;            // 椅子の横に立ってから腰を下ろすまでの秒数（立つときも同じ）
+  var LOWER = 0.9;             // 椅子の前に立ってから腰を下ろすまでの秒数（立つときも同じ）
+  var KNEES = 0.13;            // 腰を下ろす前に立つ所は、座る所よりこれだけ机に近い
+  /**
+   * 椅子の横から、椅子の前までの足どり（[x, y] の並び）。椅子の横から座る所へまっすぐ寄せると、
+   * 足を動かさずに横滑りして見える。人の絵は縦・横・入口向きの斜めだけなので、縦と横に分けて歩く。
+   */
+  function footwork(m) {
+    if (m.sit.path) { return m.sit.path; }
+    var q = m.seat.art;
+    if (q[13]) { return (m.sit.path = [[q[7], q[8]]]); }       // 立ち席は、道の終わりがそのまま立つ所
+    var x = q[7] + Math.sin(q[9] * Math.PI / 4) * KNEES;
+    var y = q[8] - Math.cos(q[9] * Math.PI / 4) * KNEES;
+    var away = function (p) { return Math.abs(p[0] - q[7]) + Math.abs(p[1] - q[8]); };
+    var turn = away([m.x, y]) > away([x, m.y]) ? [m.x, y] : [x, m.y];      // 椅子をよけるほうの角を通る
+    var small = Math.min(Math.abs(m.x - x), Math.abs(m.y - y)) < 0.12;     // わずかなずれのために向きを変えない
+    m.sit.path = small ? [[m.x, m.y], [x, y]] : [[m.x, m.y], turn, [x, y]];
+    return m.sit.path;
+  }
+  /** 椅子の横から前まで歩く秒数と、腰を下ろし終えるまでの秒数。 */
+  function stepIn(m) {
+    var marks = milestones(footwork(m));
+    return marks[marks.length - 1] / m.speed;
+  }
+  function toSit(m) { return stepIn(m) + LOWER; }
   var SEAT_SHARE = 0.75;       // 店内へ来た人のうち、席を使う人の割合（空きがあるとき）。席が2つしかない屋台では全員
 
   var PATIENCE = 4;            // 席を立つのをこれより長く待たされている人がいる間は、新しい客を呼ばない（秒）
@@ -618,11 +636,12 @@
       m.dist = m.seg = 0;
       m.claim = zone ? zone[1] : 0;
       sit.phase = 'up';
-      sit.t = TO_SIT;
+      sit.path = null;
+      sit.t = toSit(m);
       return;
     }
     sit.t += sit.phase === 'down' ? dt : -dt;
-    if (sit.phase === 'down' && sit.t >= TO_SIT) {
+    if (sit.phase === 'down' && sit.t >= toSit(m)) {
       sit.phase = 'on';
       sit.left = stay(c);
     } else if (sit.phase === 'up' && sit.t <= 0) {
@@ -784,7 +803,7 @@
         p.y = (m.y - e[2]) / e[0];
         p.small = true;
         p.stairs = onAxis(m);
-        p.fade = m.sit ? 1 - clamp(m.sit.t / TO_SIT, 0, 1) : 1;
+        p.fade = m.sit ? 1 - clamp(m.sit.t / toSit(m), 0, 1) : 1;
         return p;
       })
     };
@@ -1496,19 +1515,27 @@
     var h = BODY[1] * BODY[4];
     var cut = strip('sitters-' + light + '-' + m.kind, seat[9] > 3 ? 1 : 0, h);
     if (!cut) { return; }
-    // 初めは椅子の横で机のほうへ向き直り、それから腰を下ろしながら椅子へ移る
-    var q = m.sit.phase === 'on' ? 1 : clamp(m.sit.t / TO_SIT * 1.3 - 0.3, 0, 1);
+    var path = footwork(m);
+    var last = path[path.length - 1];
+    var front = furniture(crowd.level)[seat[6]];
+    var walked = m.sit.phase === 'on' || seat[13] ? 9 : m.sit.t * m.speed;
+    var marks = milestones(path);
+    if (walked < marks[marks.length - 1]) {      // 椅子の前まで歩く・椅子の前から離れる
+      stepAside(list, ctx, crowd, m, { path: path, marks: marks }, walked, front, light, land);
+      return;
+    }
+    // 椅子の前で机のほうへ向き直り、その場で腰を下ろす
+    var q = m.sit.phase === 'on' ? 1 : seat[13] ? 0 : clamp((m.sit.t - stepIn(m)) / LOWER * 1.2 - 0.2, 0, 1);
     var frame = q <= 0 || seat[13] ? 0 : q < 0.4 ? 1 : q < 0.8 ? 2 : 3;
     if (m.sit.phase === 'up' && frame < 3) { frame = 6 - frame; }        // 飲み終えて立つときは、カップを持っていない
-    var go = ease(q);
-    var at = project(m.x + (seat[7] - m.x) * go, m.y + (seat[8] - m.y) * go, 0.06 + (0.1 + seat[12]) * go);
-    var front = furniture(crowd.level)[seat[6]];
-    var on = q > 0.5;
+    var go = seat[13] ? 1 : ease(q);
+    var at = project(last[0] + (seat[7] - last[0]) * go, last[1] + (seat[8] - last[1]) * go, 0.06 + (0.1 + seat[12]) * go);
+    var on = !seat[13];
     var alpha = presence;
     if (q < 0.5 || seat[13]) {               // 腰を下ろすと、影は椅子や机の陰に入る
       list.push({ y: at[1] - 30, draw: function () {
         var what = shadeOf(m, light, crowd.inside);
-        if (seat[13]) { what.at = at; }
+        what.at = at;
         what.alpha *= seat[13] ? 1 : 1 - q * 2;
         drawShade(ctx, what, light, land);
       } });
@@ -1516,9 +1543,35 @@
     list.push({ y: on ? front[6] + 0.01 + (at[1] - front[6]) * 1e-4 : at[1], draw: function () {
       ctx.globalAlpha = alpha;
       ctx.drawImage(cut.img, (seat[9] % 4 * SIT_FRAMES + frame) * w, cut.y, w, h, at[0] - BODY[2], at[1] - BODY[3], BODY[0], BODY[1]);
-      var over = on && best('seats-' + two(crowd.level));
-      if (over) { ctx.drawImage(over.img, seat[0] * over.k, seat[1] * over.k, seat[4] * over.k, seat[5] * over.k, seat[2], seat[3], seat[4], seat[5]); }
+      if (on) { drawNearSide(ctx, crowd.level, seat); }
       ctx.globalAlpha = 1;
+    } });
+  }
+
+  /** 机や椅子のうち、その席の人より手前にある所を重ね直す。 */
+  function drawNearSide(ctx, level, seat) {
+    var over = best('seats-' + two(level));
+    if (over) { ctx.drawImage(over.img, seat[0] * over.k, seat[1] * over.k, seat[4] * over.k, seat[5] * over.k, seat[2], seat[3], seat[4], seat[5]); }
+  }
+
+  /** 椅子の横と前の間を歩く人。椅子の前へ回り込んだら、家具 → 人 → 人より手前の家具の順に重ねる。 */
+  function stepAside(list, ctx, crowd, m, way, walked, front, light, land) {
+    var back = m.sit.phase === 'up';
+    var at = placeOn(way, walked);
+    var p = Object.create(m);
+    p.x = at.x;
+    p.y = at.y;
+    p.still = 0;
+    p.step = m.step + (back ? way.marks[way.marks.length - 1] - walked : walked);
+    p.dir = back ? facing(-at.hx, -at.hy) : facing(at.hx, at.hy);
+    var y = project(p.x, p.y)[1];
+    var end = way.path[way.path.length - 1];
+    var between = Math.abs(end[0] - p.x) + Math.abs(end[1] - p.y) < 0.3;      // 机と椅子の間に入ったか
+    if (between) { y = front[6] + 0.005; }
+    list.push({ y: project(p.x, p.y)[1] - 30, draw: function () { drawShade(ctx, shadeOf(p, light, crowd.inside), light, land); } });
+    list.push({ y: y, draw: function () {
+      drawPose(ctx, bodySheet(m, light), BODY, p, light);
+      if (between) { drawNearSide(ctx, crowd.level, m.seat.art); }
     } });
   }
 
@@ -1526,7 +1579,8 @@
   function addPeople(list, ctx, crowd, light, land) {
     var gate = crowd.road.gate;
     crowd.people.forEach(function (m) {
-      if (m.sit) { addSitter(list, ctx, crowd, m, light, land); return; }
+      // 外観では、席に着く人・立つ人も扉の向こうにいるので、drawDoor が描く
+      if (m.sit && (crowd.inside || openAir(crowd.level))) { addSitter(list, ctx, crowd, m, light, land); return; }
       if (indoors(crowd, m)) { return; }      // 扉の向こうの人は drawDoor が描く
       var y = project(m.x, m.y)[1];
       var edge = null;                        // ゲートの膜より向こうにいる部分は見えない
