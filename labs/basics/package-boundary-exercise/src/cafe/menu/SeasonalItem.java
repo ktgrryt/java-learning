@@ -7,6 +7,9 @@ import cafe.shop.Item;
  *
  * 別パッケージなので、`Item` の private なフィールドには触れません。
  * 表示用の1行だけを親から借りて、季節の名前を足します。
+ *
+ * ※ extends Item（サブクラス宣言）・super(...)（親の初期化）はJava基礎編『継承』で詳しく学びます。
+ *    いまは書き換えずそのままにして、TODO ④ だけ編集してください。
  */
 public class SeasonalItem extends Item {
 

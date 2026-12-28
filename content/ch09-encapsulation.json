@@ -28,7 +28,7 @@
       "objectiveIds": [
         "ch09-o1"
       ],
-      "explanation": "この回でできるようになること … **「年齢がマイナス」のような、ありえない値が入らないクラスを作る**。\n\n## フィールドを直接触らせない\n\n第8章で作ったクラスは、フィールドを外から自由に書き換えられました。\n\n```java\nclass Person {\n    String name;\n    int age;\n}\n\nPerson p = new Person();\np.age = -100;        // 「年齢がマイナス」を止められない\n```\n\nこれは困ります。ありえない値が入った瞬間ではなく、\nずっと後になって「なぜ年齢がマイナスなのか」と悩むことになるからです。\n\nそこで **フィールドを `private` にして、外から直接触れないようにします**。\n\n```java\nclass Person {\n    private String name;\n    private int age;\n}\n\nPerson p = new Person();\np.age = -100;        // ❌ コンパイルエラー：private なので外からは見えない\n```\n\n`private` を付けたものは **同じクラスの中からしか** 使えません。\n\n## 出入り口を用意する — アクセサ\n\n直接触れないなら、代わりに **メソッド経由** でやりとりします。\n\n- 値を取り出すメソッド … **ゲッター**（`getXxx`）\n- 値を入れるメソッド … **セッター**（`setXxx`）\n\nこの2つをまとめて **アクセサ** と呼びます。\n\n```java\nclass Person {\n    private String name;\n    private int age;\n\n    Person(String name, int age) {\n        this.name = name;\n        this.age = age;\n    }\n\n    String getName() {\n        return name;\n    }\n\n    int getAge() {\n        return age;\n    }\n\n    void setAge(int age) {\n        this.age = age;\n    }\n}\n```\n\n### メソッドを通すと「検査」ができる\n\nこれがカプセル化の本当のねらいです。セッターの中でおかしな値をはじけます。\n\n```java\nvoid setAge(int age) {\n    if (age < 0) {\n        return;              // マイナスは受け付けない（何もせず帰る）\n    }\n    this.age = age;\n}\n```\n\nこうしておけば、このクラスの外で何が起きても\n**「年齢がマイナスの Person は存在しない」と言い切れます**。\nデータと、そのデータを守るルールを1か所にまとめる — これが **カプセル化** です。\n\n> 💡 ゲッターだけ用意してセッターを作らない、という設計もよくあります（外からは読めるが変えられない）。次のレッスンでその形を作ります。\n\n:::more 同じクラスの別のインスタンスなら、`private` でも見える（問題2で使います）\n> ⚠️ 間違えやすい点 … `private` は「クラス単位」で効きます。同じクラスの別のインスタンスの private フィールドには **アクセスできます**。\n\n```java\nclass Person {\n    private int age;\n\n    boolean olderThan(Person other) {\n        return this.age > other.age;    // ✅ OK。他人でも同じ Person クラスなら見える\n    }\n}\n```\n\n「インスタンスごとに秘密」ではなく「クラスの外に対して秘密」だと覚えてください。\n:::",
+      "explanation": "この回でできるようになること … **「年齢がマイナス」のような、ありえない値が入らないクラスを作る**。\n\n## フィールドを直接触らせない\n\n第8章で作ったクラスは、フィールドを外から自由に書き換えられました。\n\n```java\nclass Person {\n    String name;\n    int age;\n}\n\nPerson p = new Person();\np.age = -100;        // 「年齢がマイナス」を止められない\n```\n\nこれは困ります。ありえない値が入った瞬間ではなく、\nずっと後になって「なぜ年齢がマイナスなのか」と悩むことになるからです。\n\nそこで **フィールドを `private` にして、外から直接触れないようにします**。\n\n```java\nclass Person {\n    private String name;\n    private int age;\n}\n\nPerson p = new Person();\np.age = -100;        // ❌ コンパイルエラー：private なので外からは見えない\n```\n\n`private` を付けたものは **同じクラスの中からしか** 使えません。\n\n## 出入り口を用意する — アクセサ\n\n直接触れないなら、代わりに **メソッド経由** でやりとりします。\n\n- 値を取り出すメソッド … **ゲッター**（`getXxx`）\n- 値を入れるメソッド … **セッター**（`setXxx`）\n\nこの2つをまとめて **アクセサ** と呼びます。\n\n```java\nclass Person {\n    private String name;\n    private int age;\n\n    Person(String name, int age) {\n        this.name = name;\n        this.age = age < 0 ? 0 : age;   // 作るときも検査する\n    }\n\n    String getName() {\n        return name;\n    }\n\n    int getAge() {\n        return age;\n    }\n\n    void setAge(int age) {\n        this.age = age;\n    }\n}\n```\n\n### メソッドを通すと「検査」ができる\n\nこれがカプセル化の本当のねらいです。セッターの中でおかしな値をはじけます。\n\n```java\nvoid setAge(int age) {\n    if (age < 0) {\n        return;              // マイナスは受け付けない（何もせず帰る）\n    }\n    this.age = age;\n}\n```\n\nこのように、**作るとき（コンストラクタ）と変えるとき（セッター）の両方の入り口で検査する**からこそ、このクラスの外で何が起きても **「年齢がマイナスの Person は存在しない」と言い切れます**。\nデータと、そのデータを守るルールを1か所にまとめる — これが **カプセル化** です。\n\n> 💡 ゲッターだけ用意してセッターを作らない、という設計もよくあります（外からは読めるが変えられない）。次のレッスンでその形を作ります。\n\n:::more 同じクラスの別のインスタンスなら、`private` でも見える（問題2で使います）\n> ⚠️ 間違えやすい点 … `private` は「クラス単位」で効きます。同じクラスの別のインスタンスの private フィールドには **アクセスできます**。\n\n```java\nclass Person {\n    private int age;\n\n    boolean olderThan(Person other) {\n        return this.age > other.age;    // ✅ OK。他人でも同じ Person クラスなら見える\n    }\n}\n```\n\n「インスタンスごとに秘密」ではなく「クラスの外に対して秘密」だと覚えてください。\n:::",
       "samples": [
         {
           "caption": "セッターで値を検査する",
@@ -128,7 +128,7 @@
           "hints": [
             "`boolean olderThan(Person other) { return this.age > other.age; }` と書けます。`other.age` は `private` ですが、**同じ Person クラスの中** なので見えます。",
             "`diff` は `return Math.abs(this.age - other.age);` です。どちらが大きくても `0` 以上になります。",
-            "出力は `System.out.println(\"1人目が年上 \" + p1.olderThan(p2));` の形です。2行目は `p2.olderThan(p1)` と、呼ぶ相手を入れ替えます。"
+            "2つのメソッドが書けたら、`main` の中の `/* ... ここまで */` のコメント行を消して実行してください。比較と出力の3行はあらかじめ書いてあります。"
           ],
           "solution": "import java.util.Scanner;\n\nclass Person {\n    private String name;\n    private int age;\n\n    Person(String name, int age) {\n        this.name = name;\n        this.age = age;\n    }\n\n    String getName() {\n        return name;\n    }\n\n    boolean olderThan(Person other) {\n        return this.age > other.age;\n    }\n\n    int diff(Person other) {\n        return Math.abs(this.age - other.age);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name1 = sc.next();\n        int age1 = sc.nextInt();\n        String name2 = sc.next();\n        int age2 = sc.nextInt();\n\n        Person p1 = new Person(name1, age1);\n        Person p2 = new Person(name2, age2);\n\n        System.out.println(\"1人目が年上 \" + p1.olderThan(p2));\n        System.out.println(\"2人目が年上 \" + p2.olderThan(p1));\n        System.out.println(\"差 \" + p1.diff(p2));\n    }\n}\n",
           "sourceChecks": [
@@ -142,9 +142,14 @@
       ],
       "sourceChecks": [
         {
-          "pattern": "\\bprivate\\b",
-          "minimum": 2,
-          "message": "フィールドは2つとも `private` にしてください（公開したままでも同じ出力になりますが、この問題はアクセサ経由で読み書きさせる練習です）。"
+          "pattern": "private\\s+String\\s+name",
+          "minimum": 1,
+          "message": "フィールド `name` に `private` を付けてください（`private String name;`）。"
+        },
+        {
+          "pattern": "private\\s+int\\s+age",
+          "minimum": 1,
+          "message": "フィールド `age` に `private` を付けてください（`private int age;`）。"
         }
       ],
       "quiz": [
@@ -264,7 +269,19 @@
             "③は `bump(a);` だけです。同じ配列を指しているので、中で書き換えた結果が `main` からも見えます。",
             "④は `System.out.println(t);` と `System.out.println(t.toUpperCase());` の2行です。"
           ],
-          "solution": "import java.util.Arrays;\nimport java.util.Scanner;\n\npublic class Main {\n\n    static void bump(int[] arr) {\n        arr[1] += 10;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String s = sc.next();\n\n        final int[] a = {n, n, n};\n        a[0] += 1;\n        System.out.println(Arrays.toString(a));\n\n        bump(a);\n        System.out.println(Arrays.toString(a));\n\n        final String t = s;\n        t.toUpperCase();\n        System.out.println(t);\n        System.out.println(t.toUpperCase());\n    }\n}\n"
+          "solution": "import java.util.Arrays;\nimport java.util.Scanner;\n\npublic class Main {\n\n    static void bump(int[] arr) {\n        arr[1] += 10;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String s = sc.next();\n\n        final int[] a = {n, n, n};\n        a[0] += 1;\n        System.out.println(Arrays.toString(a));\n\n        bump(a);\n        System.out.println(Arrays.toString(a));\n\n        final String t = s;\n        t.toUpperCase();\n        System.out.println(t);\n        System.out.println(t.toUpperCase());\n    }\n}\n",
+          "sourceChecks": [
+            {
+              "pattern": "final\\s+int\\s*\\[\\s*\\]",
+              "minimum": 1,
+              "message": "配列 `a` の宣言から `final` を消さずに残してください（`final` でも中身を書き換えられることを確かめる問題です）。"
+            },
+            {
+              "pattern": "bump\\s*\\(",
+              "minimum": 2,
+              "message": "`bump` を作るだけでなく、`main` から `bump(a)` を呼び出してください。"
+            }
+          ]
         }
       ],
       "quiz": [
@@ -273,11 +290,23 @@
           "choices": [
             "`final int[] a = {1,2,3};` のあと `a[0] = 9;` はコンパイルエラー",
             "`final` フィールドはどこでも初期化しなくてよい",
-            "`final` なクラスは継承できるが、上書きはできない",
+            "`final` を付けたフィールドには、どのインスタンスでも同じ値しか入れられない",
             "`final` な参照は指し先を決して変えられないが、中身は変えられる"
           ],
           "answer": 3,
-          "explanation": "`final` が固定するのは **変数の指し先** だけです。配列の中身やオブジェクトのフィールドは変えられます。`final` フィールドは宣言時かコンストラクタで必ず初期化しなければならず、`final` なクラスは継承できません。"
+          "explanation": "`final` が固定するのは **変数の指し先（再代入）** だけなので、`a[0] = 9;` のように配列の中身を書き換えてもコンパイルエラーにはなりません。また、`final` フィールドは宣言時かコンストラクタで1回初期化する必要があり、インスタンスごとに別々の値を1回ずつ入れられます。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "(?:private\\s+final|final\\s+private)\\s+int\\s+amount",
+          "minimum": 1,
+          "message": "`amount` は `private final int amount;` にして、あとから書き換えられないようにしてください。"
+        },
+        {
+          "pattern": "new\\s+Money\\s*\\(",
+          "minimum": 3,
+          "message": "`plus` と `minus` では自分を書き換えず、それぞれ `new Money(...)` で新しいインスタンスを返してください。"
         }
       ]
     },
@@ -287,7 +316,7 @@
       "objectiveIds": [
         "ch09-o3"
       ],
-      "explanation": "この回でできるようになること … **クラスの部品を「どこまで見せるか」を選ぶ**。まずは `private` と `public` の2つが分かれば十分です。\n\n## 公開範囲は4段階\n\n`private` と、何も付けない状態のほかにもう2つあります。全部で4段階です。\n\n| 修飾子 | 同じクラス | 同じパッケージ | サブクラス（別パッケージ） | どこからでも |\n|---|---|---|---|---|\n| `private` | ✅ | ❌ | ❌ | ❌ |\n| （何も書かない） | ✅ | ✅ | ❌ | ❌ |\n| `protected` | ✅ | ✅ | ✅ | ❌ |\n| `public` | ✅ | ✅ | ✅ | ✅ |\n\n```svg 内側ほど狭い。`private` →（修飾子なし）→ `protected` → `public` の順に届く範囲が広がる\n<svg viewBox=\"0 0 720 278\">\n  <rect class=\"fig-region\" x=\"14\" y=\"34\" width=\"692\" height=\"226\" rx=\"10\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"30\" y=\"52\">public</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"92\" y=\"52\">… どこからでも使える</text>\n\n  <rect class=\"fig-region\" x=\"44\" y=\"70\" width=\"632\" height=\"174\" rx=\"10\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"60\" y=\"88\">protected</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"146\" y=\"88\">… 別パッケージのサブクラスからも使える</text>\n\n  <rect class=\"fig-region\" x=\"74\" y=\"106\" width=\"572\" height=\"122\" rx=\"10\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"90\" y=\"124\">（修飾子なし）</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"190\" y=\"124\">… 同じパッケージの中だけ（パッケージプライベート）</text>\n\n  <rect class=\"fig-box\" x=\"104\" y=\"142\" width=\"512\" height=\"70\" rx=\"8\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"360\" y=\"166\" text-anchor=\"middle\">private</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"360\" y=\"190\" text-anchor=\"middle\">… 同じクラスの中だけ</text>\n</svg>\n```\n\n表の **サブクラス** は、第10章で学ぶ「別のクラスを受け継いだクラス」のことです。\nここでは `protected` だけが持つ性質として、名前だけ覚えておけば十分です。\n\n何も書かない状態には名前があり、**パッケージプライベート**（またはデフォルトアクセス）と呼びます。\n「同じパッケージの中でだけ使える」という意味です。第8章までフィールドに何も付けていなかったので、\nすべてこれでした。\n\n指針はかんたんです。**フィールドは `private`、外に見せたいメソッドは `public`。**\n迷ったらまず狭くしておいて、必要になったら広げます。\n\n> ⚠️ 間違えやすい点 … 4段階の順序を「`private` → デフォルト → `protected` → `public`」と覚えます。`protected` はデフォルトより **広い**（別パッケージのサブクラスにも見える）ことに注意してください。\n\n## パッケージ — クラスの住所\n\nクラスが増えると名前がぶつかります。`Date` のようなありふれた名前は、\n自分のプロジェクトにもライブラリにもありえます。\nそこでクラスには **パッケージ** という住所を付けます。\n\n```java\npackage com.example.shop;    // ファイルの先頭に1つだけ書く\n\nclass Item { }\n```\n\nこのクラスの本当の名前は `com.example.shop.Item` です。\nこれを **完全修飾名（FQCN）** といいます。\n\n### import は「名前を省略する宣言」\n\n別のパッケージのクラスを短い名前で使うために `import` を書きます。\n\n```java\nimport java.util.Scanner;                      // 名前を短く使う宣言\n\nScanner sc = new Scanner(System.in);\n```\n\n`import` は必須ではありません。**完全修飾名で書けば `import` は不要** です。\n\n```java\njava.util.Scanner sc = new java.util.Scanner(System.in);   // import なしでOK\n```\n\nつまり `import` は「打つ手間を減らすため」だけの機能で、\n何かを読み込んでいるわけではありません。ここはよく誤解されます。\n\n:::more `String` や `Math` に `import` が要らない理由\n`String` `System` `Math` `Integer` などは `java.lang` パッケージにいます。\nこのパッケージだけは **書かなくても自動で import** されます。\nそのため `Math.abs(-5)` がいつでも使えるわけです。\n\n```java\nSystem.out.println(Math.abs(-5));                  // import 不要\nSystem.out.println(java.lang.Math.abs(-5));        // 同じ意味\n```\n\n`import java.util.*;` のように `*` を使うと、そのパッケージの\n**クラス全部** を短い名前で使えるようになります。ただし\n`java.util.*` はサブパッケージ（`java.util.function` など）を含みません。\n\n> 💡 ふだんの問題は1つのファイルにまとめて書くので、`package` 宣言はありません（すべてのクラスが同じ「名前なしのパッケージ」にいる扱いです）。このレッスンの最後の問題だけは**複数のファイル**を扱うので、`package` を書きます。\n:::\n\n## パッケージはフォルダと対応する\n\n`package` は名前を分けるだけの宣言ではありません。**そのファイルをどのフォルダへ置くか**まで決まります。\n\n```svg フォルダの並びが `package` の名前になる。`Main.java` だけ宣言が無い\n<svg viewBox=\"0 0 720 236\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"20\" y=\"26\">ソースを置く場所（フォルダ）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"420\" y=\"26\">ファイルの先頭に書く宣言</text>\n\n  <rect class=\"fig-box-plain\" x=\"20\" y=\"38\" width=\"90\" height=\"30\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"65\" y=\"58\" text-anchor=\"middle\">src/</text>\n\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"68\" x2=\"40\" y2=\"196\"/>\n\n  <rect class=\"fig-box\" x=\"64\" y=\"80\" width=\"250\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"76\" y=\"101\">Main.java</text>\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"96\" x2=\"60\" y2=\"96\"/>\n  <line class=\"fig-line\" x1=\"318\" y1=\"96\" x2=\"412\" y2=\"96\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-dim\" x=\"416\" y=\"80\" width=\"286\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"430\" y=\"101\">宣言なし（名前なしのパッケージ）</text>\n\n  <rect class=\"fig-box\" x=\"64\" y=\"126\" width=\"250\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"76\" y=\"147\">cafe/shop/Item.java</text>\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"142\" x2=\"60\" y2=\"142\"/>\n  <line class=\"fig-line\" x1=\"318\" y1=\"142\" x2=\"412\" y2=\"142\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-accent\" x=\"416\" y=\"126\" width=\"286\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"430\" y=\"147\">package cafe.shop;</text>\n\n  <rect class=\"fig-box\" x=\"64\" y=\"172\" width=\"250\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"76\" y=\"193\">cafe/menu/SeasonalItem.java</text>\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"188\" x2=\"60\" y2=\"188\"/>\n  <line class=\"fig-line\" x1=\"318\" y1=\"188\" x2=\"412\" y2=\"188\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-accent\" x=\"416\" y=\"172\" width=\"286\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"430\" y=\"193\">package cafe.menu;</text>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"20\" y=\"228\">名前のドット</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-dim\" x=\"95\" y=\"228\">.</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"107\" y=\"228\">がフォルダの区切りになる ―― 合っていないと javac はクラスを見つけられない</text>\n</svg>\n```\n\n決まりは3つです。\n\n- `package` の名前の `.` が、そのまま**フォルダの区切り**になります（`cafe.shop` なら `cafe/shop/` の下に置く）\n- `public` なクラスは**ファイル名と同じ名前のものだけ**です（`8-1` で出てきた決まりです）。そのため、public なクラスは1ファイルに1つずつ置くことになります\n- `package` 宣言を書かないファイルは「名前なしのパッケージ」に入ります。この教材のふだんの問題（`Main.java` だけ）がその状態です\n\n:::more 複数のファイルを、ターミナルでコンパイルするには\n複数のファイルでできたプログラムは、`.java` を**まとめて** `javac` へ渡します。`-d` を付けると `.class` の置き場所を分けられるので、ソースと成果物が混ざりません。\n\n```bash\njavac -d out src/Main.java src/cafe/shop/Item.java src/cafe/menu/SeasonalItem.java\njava -cp out Main\n```\n\n`java` に渡すのは**クラスの名前**で、ファイル名ではありません（`Main.java` ではなく `Main`）。パッケージに入っているクラスを直接動かすときは `cafe.shop.Item` のように完全修飾名で指定します。\n\n> 💡 本物のプロジェクトは `src/main/java/` から下にパッケージのフォルダが並ぶ形が多いです（ビルドの道具の習慣で、第45章で扱います）。次の問題の `src/` から下も同じ形です。\n:::\n\n## 最後の問題は、複数のファイルを扱います\n\n`package` はフォルダの位置と結びついているので、**1つのファイルの中では確かめられません**。\nそこでこのレッスンの最後の問題だけ、複数のファイルを扱う形にしてあります。\n進め方はふだんの問題と少し違うので、先に見ておきましょう。\n\n- 画面にコード欄の代わりに **ファイルの木** が出ます。`src/cafe/shop/Item.java` のように、フォルダをたどって並びます\n- 書き換えられるのは **「編集」と付いたファイルだけ** です（この問題では2つ）。ほかのファイルは参照専用で、**読むことはできます**\n- 提出すると、**全部のファイルをまとめて `javac` でコンパイル**して確かめます。ターミナルを開く必要はなく、Maven のような道具も要りません\n- 採点結果には **6つの確認**が並びます。そのうち4つは「**コンパイルできないこと**」の確認です ―― 見える範囲は実行では確かめられないので（見えなければコンパイルが止まります）、通ってはいけないコードを用意して、それが通らないことを見ます\n\n1つのファイルへまとめて書いていたクラスを、**1ファイル1クラス**へ分けるとどうなるか——\nというのが見どころです。`public` なクラスは、**ファイル名と同じ名前のものだけ**書けます。",
+      "explanation": "この回でできるようになること … **クラスの部品を「どこまで見せるか」を選ぶ**。まずは `private` と `public` の2つが分かれば十分です。\n\n## 公開範囲は4段階\n\n`private` と、何も付けない状態のほかにもう2つあります。全部で4段階です。\n\n| 修飾子 | 同じクラス | 同じパッケージ | サブクラス（別パッケージ） | どこからでも |\n|---|---|---|---|---|\n| `private` | ✅ | ❌ | ❌ | ❌ |\n| （何も書かない） | ✅ | ✅ | ❌ | ❌ |\n| `protected` | ✅ | ✅ | ✅ | ❌ |\n| `public` | ✅ | ✅ | ✅ | ✅ |\n\n```svg 内側ほど狭い。`private` →（修飾子なし）→ `protected` → `public` の順に届く範囲が広がる\n<svg viewBox=\"0 0 720 278\">\n  <rect class=\"fig-region\" x=\"14\" y=\"34\" width=\"692\" height=\"226\" rx=\"10\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"30\" y=\"52\">public</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"92\" y=\"52\">… どこからでも使える</text>\n\n  <rect class=\"fig-region\" x=\"44\" y=\"70\" width=\"632\" height=\"174\" rx=\"10\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"60\" y=\"88\">protected</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"146\" y=\"88\">… 別パッケージのサブクラスからも使える</text>\n\n  <rect class=\"fig-region\" x=\"74\" y=\"106\" width=\"572\" height=\"122\" rx=\"10\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"90\" y=\"124\">（修飾子なし）</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"190\" y=\"124\">… 同じパッケージの中だけ（パッケージプライベート）</text>\n\n  <rect class=\"fig-box\" x=\"104\" y=\"142\" width=\"512\" height=\"70\" rx=\"8\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"360\" y=\"166\" text-anchor=\"middle\">private</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"360\" y=\"190\" text-anchor=\"middle\">… 同じクラスの中だけ</text>\n</svg>\n```\n\n表の **サブクラス** は、第10章で学ぶ「別のクラスを受け継いだクラス」のことです。\nここでは `protected` だけが持つ性質として、名前だけ覚えておけば十分です。\n\n何も書かない状態には名前があり、**パッケージプライベート**（またはデフォルトアクセス）と呼びます。\n「同じパッケージの中でだけ使える」という意味です。第8章までフィールドに何も付けていなかったので、\nすべてこれでした。\n\n指針はかんたんです。**フィールドは `private`、外に見せたいメソッドは `public`。**\n迷ったらまず狭くしておいて、必要になったら広げます。\n\n> ⚠️ 間違えやすい点 … 4段階の順序を「`private` → 修飾子なし（パッケージプライベート） → `protected` → `public`」と覚えます。`protected` は修飾子なしより **広い**（別パッケージのサブクラスにも見える）ことに注意してください。\n\n## パッケージ — クラスの住所\n\nクラスが増えると名前がぶつかります。`Date` のようなありふれた名前は、\n自分のプロジェクトにもライブラリにもありえます。\nそこでクラスには **パッケージ** という住所を付けます。\n\n```java\npackage com.example.shop;    // ファイルの先頭に1つだけ書く\n\nclass Item { }\n```\n\nこのクラスの本当の名前は `com.example.shop.Item` です。\nこれを **完全修飾名（FQCN）** といいます。\n\n### import は「名前を省略する宣言」\n\n別のパッケージのクラスを短い名前で使うために `import` を書きます。\n\n```java\nimport java.util.Scanner;                      // 名前を短く使う宣言\n\nScanner sc = new Scanner(System.in);\n```\n\n`import` は必須ではありません。**完全修飾名で書けば `import` は不要** です。\n\n```java\njava.util.Scanner sc = new java.util.Scanner(System.in);   // import なしでOK\n```\n\nつまり `import` は「打つ手間を減らすため」だけの機能で、\n何かを読み込んでいるわけではありません。ここはよく誤解されます。\n\n:::more `String` や `Math` に `import` が要らない理由\n`String` `System` `Math` `Integer` などは `java.lang` パッケージにいます。\nこのパッケージだけは **書かなくても自動で import** されます。\nそのため `Math.abs(-5)` がいつでも使えるわけです。\n\n```java\nSystem.out.println(Math.abs(-5));                  // import 不要\nSystem.out.println(java.lang.Math.abs(-5));        // 同じ意味\n```\n\n`import java.util.*;` のように `*` を使うと、そのパッケージの\n**クラス全部** を短い名前で使えるようになります。ただし\n`java.util.*` はサブパッケージ（`java.util.function` など）を含みません。\n\n> 💡 ふだんの問題は1つのファイルにまとめて書くので、`package` 宣言はありません（すべてのクラスが同じ「名前なしのパッケージ」にいる扱いです）。このレッスンの最後の問題だけは**複数のファイル**を扱うので、`package` を書きます。\n:::\n\n## パッケージはフォルダと対応する\n\n`package` は名前を分けるだけの宣言ではありません。**そのファイルをどのフォルダへ置くか**まで決まります。\n\n```svg フォルダの並びが `package` の名前になる。`Main.java` だけ宣言が無い\n<svg viewBox=\"0 0 720 236\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"20\" y=\"26\">ソースを置く場所（フォルダ）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"420\" y=\"26\">ファイルの先頭に書く宣言</text>\n\n  <rect class=\"fig-box-plain\" x=\"20\" y=\"38\" width=\"90\" height=\"30\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"65\" y=\"58\" text-anchor=\"middle\">src/</text>\n\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"68\" x2=\"40\" y2=\"196\"/>\n\n  <rect class=\"fig-box\" x=\"64\" y=\"80\" width=\"250\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"76\" y=\"101\">Main.java</text>\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"96\" x2=\"60\" y2=\"96\"/>\n  <line class=\"fig-line\" x1=\"318\" y1=\"96\" x2=\"412\" y2=\"96\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-dim\" x=\"416\" y=\"80\" width=\"286\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"430\" y=\"101\">宣言なし（名前なしのパッケージ）</text>\n\n  <rect class=\"fig-box\" x=\"64\" y=\"126\" width=\"250\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"76\" y=\"147\">cafe/shop/Item.java</text>\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"142\" x2=\"60\" y2=\"142\"/>\n  <line class=\"fig-line\" x1=\"318\" y1=\"142\" x2=\"412\" y2=\"142\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-accent\" x=\"416\" y=\"126\" width=\"286\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"430\" y=\"147\">package cafe.shop;</text>\n\n  <rect class=\"fig-box\" x=\"64\" y=\"172\" width=\"250\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"76\" y=\"193\">cafe/menu/SeasonalItem.java</text>\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"188\" x2=\"60\" y2=\"188\"/>\n  <line class=\"fig-line\" x1=\"318\" y1=\"188\" x2=\"412\" y2=\"188\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-accent\" x=\"416\" y=\"172\" width=\"286\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"430\" y=\"193\">package cafe.menu;</text>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"20\" y=\"228\">名前のドット</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-dim\" x=\"95\" y=\"228\">.</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"107\" y=\"228\">がフォルダの区切りになる ―― 合っていないと javac はクラスを見つけられない</text>\n</svg>\n```\n\n決まりは3つです。\n\n- `package` の名前の `.` が、そのまま**フォルダの区切り**になります（`cafe.shop` なら `cafe/shop/` の下に置く）\n- `public` なクラスは**ファイル名と同じ名前のものだけ**です（`8-1` で出てきた決まりです）。そのため、`public` なクラスは1ファイルに1つずつ置くことになります\n- `package` 宣言を書かないファイルは「名前なしのパッケージ」に入ります。この教材のふだんの問題（`Main.java` だけ）がその状態です\n\n:::more 複数のファイルを、ターミナルでコンパイルするには\n複数のファイルでできたプログラムは、`.java` を**まとめて** `javac` へ渡します。`-d` を付けると `.class` の置き場所を分けられるので、ソースと成果物が混ざりません。\n\n```bash\njavac -d out src/Main.java src/cafe/shop/Item.java src/cafe/menu/SeasonalItem.java\njava -cp out Main\n```\n\n`java` に渡すのは**クラスの名前**で、ファイル名ではありません（`Main.java` ではなく `Main`）。パッケージに入っているクラスを直接動かすときは `cafe.shop.Item` のように完全修飾名で指定します。\n\n> 💡 本物のプロジェクトは `src/main/java/` から下にパッケージのフォルダが並ぶ形が多いです（ビルドの道具の習慣で、第45章で扱います）。次の問題の `src/` から下も同じ形です。\n:::\n\n## 最後の問題は、複数のファイルを扱います\n\n`package` はフォルダの位置と結びついているので、**1つのファイルの中では確かめられません**。\nそこでこのレッスンの最後の問題だけ、複数のファイルを扱う形にしてあります。\n進め方はふだんの問題と少し違うので、先に見ておきましょう。\n\n- 画面にコード欄の代わりに **ファイルの木** が出ます。`src/cafe/shop/Item.java` のように、フォルダをたどって並びます\n- 書き換えられるのは **「編集」と付いたファイルだけ** です（この問題では2つ）。ほかのファイルは参照専用で、**読むことはできます**\n- 提出すると、**全部のファイルをまとめて `javac` でコンパイル**して確かめます。ターミナルを開く必要はなく、特別なビルドツールも要りません\n- 採点結果には **6つの確認**が並びます。そのうち4つは「**コンパイルできないこと**」の確認です ―― 見える範囲は実行では確かめられないので（見えなければコンパイルが止まります）、通ってはいけないコードを用意して、それが通らないことを見ます\n\n1つのファイルへまとめて書いていたクラスを、**1ファイル1クラス**へ分けるとどうなるか——\nというのが見どころです。`public` なクラスは、**ファイル名と同じ名前のものだけ**書けます。",
       "samples": [
         {
           "caption": "import ありと、完全修飾名だけの書き方",
@@ -299,7 +328,7 @@
         }
       ],
       "task": "**`import` 文を1つも書かずに** 次の処理を書いてください。\n\n整数が2つ、`a` `b` の順で入力されます。次の2行を出力します。\n\n1. `a` の絶対値と `b` の絶対値の **合計**\n2. `a` と `b` の **大きい方**\n\n`3 -4` が入力されたときの出力はこうです。\n\n```\n7\n3\n```\n\n条件はこれだけです。\n\n- `Scanner` は **完全修飾名** `java.util.Scanner` で書く（`import` は書かない）\n- 絶対値と大きい方の判定は `Math.abs` と `Math.max` を使う（`java.lang` なので何も要りません）\n\n`import` なしでも動くことを自分の手で確かめるのが、このレッスンの目的です。",
-      "starterCode": "public class Main {\n    public static void main(String[] args) {\n        // import を書かずに、完全修飾名で Scanner を作る\n        java.util.Scanner sc = new java.util.Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        // 1行目：絶対値の合計\n\n        // 2行目：大きい方\n    }\n}\n",
+      "starterCode": "public class Main {\n    public static void main(String[] args) {\n        // ① import を書かずに、完全修飾名で Scanner を作る（変数名は sc）\n\n        /* ①が書けたら、この行と、下の「ここまで」の行を消す\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        // ② 1行目：絶対値の合計\n\n        // ③ 2行目：大きい方\n        ここまで */\n    }\n}\n",
       "visibleCases": [
         {
           "label": "3 と -4",
@@ -395,6 +424,12 @@
               "pattern": "public\\s+int\\s+stock",
               "minimum": 1,
               "message": "`stock` は `public` で宣言してください。"
+            },
+            {
+              "pattern": "\\b(?:public|private|protected)\\s+String\\s+name\\b",
+              "minimum": 0,
+              "maximum": 0,
+              "message": "`name` にはアクセス修飾子を付けないでください（修飾子なしのパッケージプライベートにします）。"
             }
           ]
         },
@@ -404,7 +439,7 @@
           ],
           "kind": "applied",
           "type": "project",
-          "task": "【複数ファイル演習】`labs/basics/package-boundary-exercise` で、**4段階の見える範囲**を実際に作ります。表で覚えるのではなく、**通ってはいけないコードが本当に通らない**ことを確かめます。\n\n編集するのは2つのファイルです。\n\n| ファイル | やること |\n|---|---|\n| `src/cafe/shop/Item.java` | フィールドと2つのメソッドの修飾子を決める（TODO ①②③） |\n| `src/cafe/menu/SeasonalItem.java` | 親の表示用メソッドを使って1行を作る（TODO ④） |\n\n決める修飾子は次のとおりです。\n\n| メンバー | 見せる範囲 |\n|---|---|\n| `name` `stock`（フィールド） | 同じクラスの中だけ |\n| `reduce(int)` | 同じパッケージ（`cafe.shop`）の中だけ。**`protected` では広すぎます**（別パッケージのサブクラスから呼べてしまいます） |\n| `label()` | 別パッケージでも**サブクラスなら**呼べる。サブクラスでなければ呼べない |\n\n`SeasonalItem` の `note()` は `春の さくらラテ x5` の形を返します（`季節` + `の ` + 表示用の1行）。`name` と `stock` は直接読めないので、親から借りたメソッドを使ってください。\n\n参照専用のファイルは読めます。`src/cafe/shop/Stock.java` が同じパッケージから在庫を減らす側、`src/Main.java` が出力を作る側、`probe-*/` が**通ってはいけないコード**です。",
+          "task": "【複数ファイル演習】4段階の見える範囲を複数ファイルで作り、**通ってはいけないコードが通らない**ことを確かめます。\n\n編集するのは2つのファイルです。\n\n| ファイル | やること |\n|---|---|\n| `src/cafe/shop/Item.java` | フィールドと2つのメソッドの修飾子を決める（TODO ①②③） |\n| `src/cafe/menu/SeasonalItem.java` | 親の表示用メソッドを使って1行を作る（TODO ④） |\n\n決める修飾子は次のとおりです。\n\n| メンバー | 見せる範囲 |\n|---|---|\n| `name` `stock`（フィールド） | 同じクラスの中だけ |\n| `reduce(int)` | 同じパッケージ（`cafe.shop`）の中だけ（**`protected` では広すぎます**） |\n| `label()` | 別パッケージでも**サブクラスなら**呼べる（それ以外からは不可） |\n\n`SeasonalItem` の `note()` は `春の さくらラテ x5` の形を返します（`季節` + `の ` + 表示用の1行）。`name` と `stock` は直接読めないので、親から借りたメソッドを使ってください。\n\n参照専用ファイル（`Stock.java`・`Main.java`・`probe-*/`）は読めます。なお、`extends Item`（サブクラス宣言）と `super(...)`（親の初期化）は第10章、`throw new ...`（不正値をエラーで止める処理）は第13章で詳しく学びます。いまは書き換えずそのままにして、TODO の箇所だけ編集してください。",
           "project": {
             "name": "package-boundary-exercise",
             "source": "labs/basics/package-boundary-exercise",
@@ -444,18 +479,18 @@
             "`private` → `protected` → 修飾子なし → `public`"
           ],
           "answer": 0,
-          "explanation": "修飾子なし（パッケージプライベート）は「同じパッケージだけ」、`protected` はそれに加えて「別パッケージのサブクラス」からも見えます。そのため `protected` の方が **広い** です。"
+          "explanation": "最も狭いのは同じクラス限定の `private` なので、修飾子なしを先頭に置く並びは誤りです。また最も広いのはどこからでも見える `public` なので、途中で `public` が出る並びも誤りです。修飾子なし（パッケージプライベート）は「同じパッケージだけ」、`protected` はそれに加えて「別パッケージのサブクラス」からも見えるため、`protected` の方が **広い** です。したがって狭い順は `private` → 修飾子なし → `protected` → `public` になります。"
         },
         {
-          "question": "別のパッケージにある親クラスの `protected` なフィールドは、サブクラスから使えるでしょうか。",
+          "question": "別のパッケージにある親クラスの `protected` なフィールドやメソッドについて、正しい説明はどれでしょう。",
           "choices": [
-            "使えない（同じパッケージでないとダメ）",
-            "使える",
-            "同じパッケージへ移さないと読めない",
-            "`public` にしないと使えない"
+            "同じパッケージからしか使えず、別パッケージのサブクラスからは使えない",
+            "別パッケージでもサブクラスなら使えるが、無関係なクラスからは使えない",
+            "`public` と同じく、別パッケージのどのクラスからでも自由に使える",
+            "`private` と同じく、同じクラスの中でしか使えずサブクラスからも見えない"
           ],
           "answer": 1,
-          "explanation": "`protected` は「同じパッケージ」＋「パッケージが違ってもサブクラスなら」見えます。これが修飾子なしとの唯一の違いです。ただし別パッケージからは **自分自身（や自分の型）を通してのみ** アクセスできます。"
+          "explanation": "`protected` は「同じパッケージ」に加えて「パッケージが違ってもサブクラスなら」使えます。同じパッケージ限定の修飾子なしや、同じクラス限定の `private` とは異なり、別パッケージのサブクラスからも見えます。また `public` のように無関係な別パッケージのクラスからは使えません（別パッケージのサブクラスでの詳しい使い方は第10章で学びます）。"
         },
         {
           "question": "`private` について正しいのはどれでしょう。",
@@ -466,7 +501,20 @@
             "同じクラスの中なら他のインスタンスの `private` フィールドも読める"
           ],
           "answer": 3,
-          "explanation": "`private` は「インスタンスごとの秘密」ではなく **「クラスの外に対する秘密」** です。そのため `boolean older(Person other) { return this.age > other.age; }` のような書き方ができます。"
+          "explanation": "`private` は同じパッケージの別クラスやサブクラスからは読めません。一方で「インスタンスごとの秘密」ではなく **「クラスの外に対する秘密」** なので、同じクラスの別のインスタンスの `private` フィールドは読めないという説明も誤りです。同じクラスの中なら `boolean older(Person other) { return this.age > other.age; }` のように他のインスタンスの `private` フィールドも読めます。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "\\bimport\\b",
+          "minimum": 0,
+          "maximum": 0,
+          "message": "この問題では `import` 文を書かずに、完全修飾名 `java.util.Scanner` を使ってください。"
+        },
+        {
+          "pattern": "java\\.util\\.Scanner",
+          "minimum": 2,
+          "message": "`java.util.Scanner sc = new java.util.Scanner(System.in);` のように、型名と `new` の両方で完全修飾名 `java.util.Scanner` を書いてください。"
         }
       ]
     },
@@ -476,7 +524,7 @@
       "objectiveIds": [
         "ch09-o4"
       ],
-      "explanation": "この回でやること … 新しい文法はありません。**「残高がおかしくならない口座」** を、いままでの道具で作ります。書くのは、要になる3つのメソッドだけです。\n\n## ここまでを1つにまとめる\n\n第7章から第9章で学んだことを全部使って、`Account`（銀行口座）クラスを作ります。\nカプセル化が効いてくるのは、まさにこういうクラスです。\n\n外から `balance` を直接いじれてしまったら、口座の意味がありません。\n**残高を変えられるのは入金と出金だけ**、というルールをクラスの中に閉じ込めます。\n\n### 設計の考え方\n\n```java\nclass Account {\n    private final String owner;    // 名義は作ったら変わらない → final\n    private int balance;           // 残高は変わる → final にしない\n\n    Account(String owner, int initial) { ... }\n\n    int getBalance() { ... }       // 読むのは自由\n\n    boolean deposit(int amount) { ... }    // 変えるのはメソッド経由だけ\n    boolean withdraw(int amount) { ... }\n}\n```\n\n`deposit` と `withdraw` が `boolean` を返すのは、\n**成功したかどうかを呼び出し元に伝える** ためです。\n「金額がマイナス」「残高不足」のときは何もせず `false` を返します。\n\n```java\nboolean withdraw(int amount) {\n    if (amount <= 0 || amount > balance) {\n        return false;              // 何も変えずに失敗を伝える\n    }\n    balance -= amount;\n    return true;\n}\n```\n\n失敗のときに **残高をいじってから戻る** ようなことがないよう、\n「先に検査して、通ったら変える」順番で書きます。\n\n> 💡 「ありえない状態を作れないようにする」のがカプセル化の目的です。`private` は手段にすぎません。\n\n> ⚠️ 間違えやすい点 … `amount > balance` の境界に注意してください。残高とちょうど同じ額の出金は **成功** です（残高 `0` になります）。",
+      "explanation": "この回でやること … 新しい文法はありません。**「残高がおかしくならない口座」** を、いままでの道具で作ります。フィールド・コンストラクタ・アクセサ・入出金メソッドまで、クラス1つを最初から組み立てます。\n\n## ここまでを1つにまとめる\n\n第7章から第9章で学んだことを全部使って、`Account`（銀行口座）クラスを作ります。\nカプセル化が効いてくるのは、まさにこういうクラスです。\n\n外から `balance` を直接いじれてしまったら、口座の意味がありません。\n**残高を変えられるのは入金と出金だけ**、というルールをクラスの中に閉じ込めます。\n\n### 設計の考え方\n\n```java\nclass Account {\n    private final String owner;    // 名義は作ったら変わらない → final\n    private int balance;           // 残高は変わる → final にしない\n\n    Account(String owner, int initial) { ... }\n\n    int getBalance() { ... }       // 読むのは自由\n\n    boolean deposit(int amount) { ... }    // 変えるのはメソッド経由だけ\n    boolean withdraw(int amount) { ... }\n}\n```\n\n`deposit` と `withdraw` が `boolean` を返すのは、\n**成功したかどうかを呼び出し元に伝える** ためです。\n「金額がマイナス」「残高不足」のときは何もせず `false` を返します。\n\n```java\nboolean withdraw(int amount) {\n    if (amount <= 0 || amount > balance) {\n        return false;              // 何も変えずに失敗を伝える\n    }\n    balance -= amount;\n    return true;\n}\n```\n\n失敗のときに **残高をいじってから戻る** ようなことがないよう、\n「先に検査して、通ったら変える」順番で書きます。\n\n> 💡 「ありえない状態を作れないようにする」のがカプセル化の目的です。`private` は手段にすぎません。\n\n> ⚠️ 間違えやすい点 … `amount > balance` の境界に注意してください。残高とちょうど同じ額の出金は **成功** です（残高 `0` になります）。",
       "samples": [
         {
           "caption": "口座に入金・出金してみる",
@@ -590,13 +638,23 @@
               "pattern": "transferTo",
               "minimum": 2,
               "message": "`transferTo` を作り、`main` から呼び出してください。"
+            },
+            {
+              "pattern": "withdraw\\s*\\(",
+              "minimum": 2,
+              "message": "金額の検査を書き直さず、すでにある `withdraw` を呼び出して引き出してください。"
+            },
+            {
+              "pattern": "deposit\\s*\\(",
+              "minimum": 2,
+              "message": "引き出しに成功したあと、すでにある `deposit` を呼び出して相手へ入金してください。"
             }
           ]
         }
       ],
       "sourceChecks": [
         {
-          "pattern": "private\\s+final\\s+String\\s+owner",
+          "pattern": "(?:private\\s+final|final\\s+private)\\s+String\\s+owner",
           "minimum": 1,
           "message": "名義は `private final String owner` として、あとから変えられないようにしてください。"
         },
@@ -615,7 +673,7 @@
         "ch09-o2",
         "ch09-o4"
       ],
-      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 外から触れないようにする | `private int stock;` |\n| 読むだけの窓口 | `int getStock() { return stock; }` |\n| 確かめてから変える窓口 | `boolean take(int n) { if (n > stock) { return false; } stock -= n; return true; }` |\n| あとから変えられない値 | `private final int price;`（コンストラクタで1回だけ入れる） |\n| 変わらないクラスで「変えた結果」を返す | `return new Point(x + 1, y);` |\n\n### 間違えやすいところ\n\n- アクセサを全部のフィールドに付けると、公開しているのと変わらない。要るものだけ作る\n- 断るときは、**値を変える前に** `return` する。変えてから断ると、壊れた状態が残る\n- 同じクラスの中なら、別のインスタンスの `private` フィールドも読める（`other.price`）",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 外から触れないようにする | `private int stock;` |\n| 読むだけの窓口 | `int getStock() { return stock; }` |\n| 確かめてから変える窓口 | `boolean take(int n) { if (n > stock) { return false; } stock -= n; return true; }` |\n| あとから変えられない値 | `private final int price;`（コンストラクタで1回だけ入れる） |\n| 変わらないクラスで「変えた結果」を返す | `return new Point(x + 1, y);` |\n\n### 間違えやすいところ\n\n- **セッター**を全部のフィールドに無条件で付けると、公開しているのと変わらない。要るものだけ作る\n- 断るときは、**値を変える前に** `return` する。変えてから断ると、壊れた状態が残る\n- 同じクラスの中なら、別のインスタンスの `private` フィールドも読める（`other.price`）",
       "samples": [],
       "task": "【基本】残高を**外から直接変えられない**口座、`Account` を完成させます。残高 `balance` は `private` です。\n\n1. `withdraw(int amount)` … お金を引き出す\n   - 金額が `1` 以上で、残高以下なら、残高から引いて `true` を返す\n   - それ以外なら、残高を変えずに `false` を返す\n2. `getBalance()` … 残高を返す\n\n入力は1行で「はじめの残高 引き出す金額」です（どちらも `0` 以上の整数）。\n`1000 300` なら `success=true balance=700` と表示されます。",
       "starterCode": "import java.util.*;\n\nclass Account {\n    private int balance;\n\n    Account(int balance) {\n        this.balance = balance;\n    }\n\n    boolean withdraw(int amount) {\n        // TODO: amount が正で残高以下なら減算して true、それ以外は false を返す\n        return false;   // 仮の値。書けたら消す\n    }\n\n    int getBalance() {\n        // TODO: balance を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Account a = new Account(sc.nextInt());\n        boolean ok = a.withdraw(sc.nextInt());\n        System.out.println(\"success=\" + ok + \" balance=\" + a.getBalance());\n    }\n}\n",
@@ -686,7 +744,7 @@
         {
           "kind": "applied",
           "task": "【実践】一度作ったら変わらない金額、`Money` を完成させます。`amount` は `final` なので、あとから書き換えられません。\n\n- `add(Money other)` … 自分は変えずに、足した金額を持つ**新しい `Money`** を作って返す\n\n入力は1行で、整数が2つです（2つ目はマイナスも来ます）。`100 50` なら、足したあとも元の `Money` は `100` のままなので、`original=100 added=150` と表示されます。",
-          "starterCode": "import java.util.*;\n\nfinal class Money {\n    private final int amount;\n\n    Money(int amount) {\n        this.amount = amount;\n    }\n\n    Money add(Money other) {\n        // TODO: 自分と other の amount を足した新しい Money を返す\n        return null;   // 仮の値。書けたら消す\n    }\n\n    int amount() {\n        return amount;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Money original = new Money(sc.nextInt());\n        Money added = original.add(new Money(sc.nextInt()));\n        System.out.println(\"original=\" + original.amount() + \" added=\" + added.amount());\n    }\n}\n",
+          "starterCode": "import java.util.*;\n\nclass Money {\n    private final int amount;\n\n    Money(int amount) {\n        this.amount = amount;\n    }\n\n    Money add(Money other) {\n        // TODO: 自分と other の amount を足した新しい Money を返す\n        return null;   // 仮の値。書けたら消す\n    }\n\n    int amount() {\n        return amount;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Money original = new Money(sc.nextInt());\n        Money added = original.add(new Money(sc.nextInt()));\n        System.out.println(\"original=\" + original.amount() + \" added=\" + added.amount());\n    }\n}\n",
           "visibleCases": [
             {
               "label": "加算",
@@ -715,12 +773,12 @@
             "自分の `amount` は変えません。足した値を持つ新しい `Money` を作って返します。",
             "`return new Money(amount + other.amount);` です。同じクラスの中なので、`other` の `private` なフィールドも読めます。"
           ],
-          "solution": "import java.util.*;\n\nfinal class Money {\n    private final int amount;\n\n    Money(int amount) {\n        this.amount = amount;\n    }\n\n    Money add(Money other) {\n        return new Money(amount + other.amount);\n    }\n\n    int amount() {\n        return amount;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Money original = new Money(sc.nextInt());\n        Money added = original.add(new Money(sc.nextInt()));\n        System.out.println(\"original=\" + original.amount() + \" added=\" + added.amount());\n    }\n}\n",
+          "solution": "import java.util.*;\n\nclass Money {\n    private final int amount;\n\n    Money(int amount) {\n        this.amount = amount;\n    }\n\n    Money add(Money other) {\n        return new Money(amount + other.amount);\n    }\n\n    int amount() {\n        return amount;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Money original = new Money(sc.nextInt());\n        Money added = original.add(new Money(sc.nextInt()));\n        System.out.println(\"original=\" + original.amount() + \" added=\" + added.amount());\n    }\n}\n",
           "sourceChecks": [
             {
-              "pattern": "return\\s+new\\s+Money\\s*\\(",
-              "minimum": 1,
-              "message": "`add` は自分を書き換えず、`return new Money(...)` で新しいインスタンスを返してください。"
+              "pattern": "new\\s+Money\\s*\\(",
+              "minimum": 3,
+              "message": "`add` は自分を書き換えず、`new Money(...)` で新しいインスタンスを作って返してください。"
             }
           ]
         }

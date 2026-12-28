@@ -89,7 +89,7 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "`String` は変わらない、を2つの場面で確かめます。`viaArray` と `main` はひな形にあります。\n\n1. `static void viaString(String s)` を作る … `s = s.toUpperCase();` のあと、`中 ` + `s` を出力する\n2. `main` の最後に、`[` + `padded.trim()` + `]` を出力する\n\n単語 `s` が1語入力されます。`abc` なら、出力はこうです。\n\n```\n中 ABC\n外 abc\n中 ABC\n外 ABC\n[  abc  ]\n[abc]\n```\n\n- 2行目 … メソッドの中で `s` に入れ直しても、呼び出し元の `s` は `abc` のままです\n- 4行目 … 配列は、中の要素を差し替えられるので `ABC` に変わっています\n- 5行目 … `padded.trim();` と書いただけでは、空白は取れていません",
+          "task": "`String` は変わらない、を2つの場面で確かめます。`viaArray` と `main` はひな形にあります。\n\n1. `static void viaString(String s)` を作る … `s = s.toUpperCase();` のあと、`中 ` + `s` を出力する\n2. `main` の最後に、`[` + `padded.trim()` + `]` を出力する\n\n単語 `s` が1語入力されます。`abc` なら、出力はこうです。\n\n```\n中 ABC\n外 abc\n中 ABC\n外 ABC\n[  abc  ]\n[abc]\n```\n\n- 2行目・4行目 … `String` には中身を書き換えるメソッドが無いので、`s = s.toUpperCase()` と引数変数に入れ直すしかなく、呼び出し元の変数は変わりません。一方、配列は `arr[0] = ...` で同じ実体の中身を書き換えられます\n- 5行目 … `padded.trim();` と書いただけでは、空白は取れていません",
           "starterCode": "import java.util.Scanner;\n\npublic class Main {\n\n    // ① static void viaString(String s) を作る\n\n    static void viaArray(String[] arr) {\n        arr[0] = arr[0].toUpperCase();\n        System.out.println(\"中 \" + arr[0]);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.next();\n\n        /* ①が書けたら、この行と、下の「ここまで」の行を消す\n        viaString(s);\n        System.out.println(\"外 \" + s);\n        ここまで */\n\n        String[] arr = {s};\n        viaArray(arr);\n        System.out.println(\"外 \" + arr[0]);\n\n        String padded = \"  \" + s + \"  \";\n        padded.trim();\n\n        System.out.println(\"[\" + padded + \"]\");\n        // ② padded.trim() の戻り値を [ ] で囲んで出力する\n    }\n}\n",
           "visibleCases": [
             {
@@ -146,6 +146,11 @@
               "pattern": "toUpperCase\\s*\\(",
               "minimum": 2,
               "message": "両方のメソッドの中で `toUpperCase()` を呼び、呼び出し元がどう変わるかを比べてください。"
+            },
+            {
+              "pattern": "\\.trim\\s*\\(",
+              "minimum": 2,
+              "message": "6行目では `padded.trim()` の戻り値を使って出力してください。"
             }
           ]
         }
@@ -160,7 +165,7 @@
             "`ABC`"
           ],
           "answer": 2,
-          "explanation": "`String` は不変です。`toUpperCase()` は元の `s` を変更せず変換結果を返すため、戻り値を捨てると `s` は変わりません。必要なら `s = s.toUpperCase();` と結果を代入します。"
+          "explanation": "`String` は不変です。`toUpperCase()` は元の `s` を変更せず変換結果を返すため、戻り値を捨てると `s` は `abc` のまま変わりません（`ABC` や空行にはなりません）。また、戻り値を使わなくてもコンパイルエラーにはなりません。必要なら `s = s.toUpperCase();` と結果を代入します。"
         }
       ]
     },
@@ -170,7 +175,7 @@
       "objectiveIds": [
         "ch14-o2"
       ],
-      "explanation": "この回でできるようになること … **文字列の一部を取り出したり、探したり、置き換えたりする**。\n\n表は暗記しなくて大丈夫です。「こういう道具がある」と眺めて、問題を解くときに見返してください。\n\n## 覚えておきたいメソッド\n\n| メソッド | すること | 例（`\"banana\"` に対して） |\n|---|---|---|\n| `length()` | 文字数 | `6` |\n| `charAt(i)` | `i` 番目の1文字（`char`） | `charAt(0)` → `b` |\n| `substring(b)` | `b` 番目から最後まで | `substring(1)` → `anana` |\n| `substring(b, e)` | `b` 番目から **`e` の直前** まで | `substring(0, 3)` → `ban` |\n| `indexOf(str)` | 最初に現れる位置。なければ `-1` | `indexOf(\"a\")` → `1` |\n| `lastIndexOf(str)` | 最後に現れる位置 | `lastIndexOf(\"a\")` → `5` |\n| `contains(str)` | 含むか（`boolean`） | `contains(\"nan\")` → `true` |\n| `replace(a, b)` | 置き換えた新しい文字列 | `replace(\"a\", \"o\")` → `bonono` |\n| `toUpperCase()` / `toLowerCase()` | 大文字 / 小文字にする | `BANANA` |\n| `trim()` | 前後の空白を取る（全角の空白は残す） | — |\n| `strip()` | 前後の空白を取る（全角の空白も取る） | — |\n| `isEmpty()` | 長さが `0` か | `false` |\n| `startsWith(s)` / `endsWith(s)` | 前方 / 後方一致 | `startsWith(\"ba\")` → `true` |\n| `equals(s)` | 内容が完全に同じか（**大文字と小文字は区別する**） | `equals(\"BANANA\")` → `false` |\n| `equalsIgnoreCase(s)` | 大文字と小文字を無視して同じか | `equalsIgnoreCase(\"BANANA\")` → `true` |\n| `split(区切り)` | 区切りで分けた `String[]` | `\"a,b,c\".split(\",\")` → `[a, b, c]` |\n\n**位置は 0 から数えます。** 配列と同じです。\n\n## substring の境界に注意\n\n`substring` は境界を間違えやすいメソッドです。ポイントは\n**開始位置は含み、終了位置は含まない** ことです。\n\n```java\nString s = \"banana\";\ns.substring(0, 3);      // ban   ← 3番目（4文字目）は含まない\ns.substring(2, 4);      // na\ns.substring(6);         // \"\"    ← 長さと同じ位置は空文字（エラーではない）\ns.substring(0, 0);      // \"\"\n```\n\n`e - b` が取り出される文字数になる、と覚えると計算が楽です。\n\n> ⚠️ 間違えやすい点 … 範囲を超えると `StringIndexOutOfBoundsException` です。ただし **「長さと同じ位置」はセーフ** で、空文字が返ります。1つ超えるとアウトです。\n\n```java\n\"banana\".substring(6);      // ✅ \"\" が返る\n\"banana\".substring(7);      // ❌ 実行時に例外\n\"banana\".charAt(6);         // ❌ 実行時に例外（charAt は length-1 まで）\n```\n\n## 見つからないときは -1\n\n`indexOf` は「ない」ことを `-1` で表します。`0` ではありません。\n`0` は「先頭で見つかった」という意味なので、混同すると逆の判定になります。\n\n```java\nif (s.indexOf(\"z\") == -1) {\n    System.out.println(\"含まれていない\");\n}\n```\n\n`contains` を使えば `boolean` で受け取れるので、こちらの方が読みやすいです。\n\n:::more 区切りで分ける — `split`（1行に並んだ値を配列にする）\n`split` は文字列を分けて、`String[]` で返します。1行にまとめて入力された値を扱うときに使います。\n\n```java\nString[] words = \"java api jvm\".split(\" \");\nSystem.out.println(words.length);      // 3\nSystem.out.println(words[0]);          // java\n```\n\n区切りは**正規表現**（文字の形を表す書き方。第66章で扱います）として読まれます。ふつうの文字はそのまま書けますが、次の2つは覚えておくと困りません。\n\n- 空白が1個以上 … `split(\"\\\\s+\")`。前後の空白は `strip()` で落としてから分けます\n- ドット … `split(\"\\\\.\")`。`.` は正規表現では「任意の1文字」なので、そのまま書くと全部が区切りになります\n\n```java\nSystem.out.println(java.util.Arrays.toString(\" a  b \".strip().split(\"\\\\s+\")));   // [a, b]\nSystem.out.println(java.util.Arrays.toString(\"1.2.3\".split(\"\\\\.\")));             // [1, 2, 3]\nSystem.out.println(\"1.2.3\".split(\".\").length);                                   // 0\n```\n\n> ⚠️ 間違えやすい点 … 空文字を分けても、長さ0の配列ではなく **空文字1個の配列** が返ります\n> （`\"\".split(\",\").length` は `1`）。0語として数えたいなら、先に `isEmpty()` で判定します。\n> 前後に区切りが付いているときも注意が要ります。`\" a b \".split(\"\\\\s+\")` の先頭は空文字です\n> （末尾の空文字だけは自動で落ちます）。\n:::\n\n:::more 絵文字の文字数と、`charAt` の注意\nJavaは文字列の内部を **UTF-16コード単位** という区切りで扱い、`length()` はその個数を返します。\n英数字や多くの日本語文字は1文字が1単位ですが、絵文字などには2単位を使うものがあります。\n\n```java\nString emoji = \"😀\";\nSystem.out.println(emoji.length());                         // 2\nSystem.out.println(emoji.codePointCount(0, emoji.length())); // 1\n```\n\n人が見る文字数を厳密に数える処理では、この違いを考える必要があります。まず通常の単語を扱う間は\n`length()` を使い、絵文字を1文字ずつ処理したいときに `codePoint` 系の道具を調べてください。\n\n> 💡 `charAt` が返すのは `String` ではなく `char` です。`char` は内部では文字に対応する数を\n> 持つため、`char + int` は数の足し算になります。\n:::",
+      "explanation": "この回でできるようになること … **文字列の一部を取り出したり、探したり、置き換えたりする**。\n\n表は暗記しなくて大丈夫です。「こういう道具がある」と眺めて、問題を解くときに見返してください。\n\n## 覚えておきたいメソッド\n\n| メソッド | すること | 例（`\"banana\"` に対して） |\n|---|---|---|\n| `length()` | 文字数 | `6` |\n| `charAt(i)` | `i` 番目の1文字（`char`） | `charAt(0)` → `b` |\n| `substring(b)` | `b` 番目から最後まで | `substring(1)` → `anana` |\n| `substring(b, e)` | `b` 番目から **`e` の直前** まで | `substring(0, 3)` → `ban` |\n| `indexOf(str)` | 最初に現れる位置。なければ `-1` | `indexOf(\"a\")` → `1` |\n| `lastIndexOf(str)` | 最後に現れる位置 | `lastIndexOf(\"a\")` → `5` |\n| `contains(str)` | 含むか（`boolean`） | `contains(\"nan\")` → `true` |\n| `replace(a, b)` | 置き換えた新しい文字列 | `replace(\"a\", \"o\")` → `bonono` |\n| `toUpperCase()` / `toLowerCase()` | 大文字 / 小文字にする | `BANANA` |\n| `trim()` | 前後の空白を取る（全角の空白は残す） | — |\n| `strip()` | 前後の空白を取る（全角の空白も取る） | — |\n| `isEmpty()` | 長さが `0` か | `false` |\n| `startsWith(s)` / `endsWith(s)` | 前方 / 後方一致 | `startsWith(\"ba\")` → `true` |\n| `equals(s)` | 内容が完全に同じか（**大文字と小文字は区別する**） | `equals(\"BANANA\")` → `false` |\n| `equalsIgnoreCase(s)` | 大文字と小文字を無視して同じか | `equalsIgnoreCase(\"BANANA\")` → `true` |\n| `split(区切り)` | 区切りで分けた `String[]` | `\"a,b,c\".split(\",\")` → `[a, b, c]` |\n\n**位置は 0 から数えます。** 配列と同じです。\n\n## substring の境界に注意\n\n`substring` は境界を間違えやすいメソッドです。ポイントは\n**開始位置は含み、終了位置は含まない** ことです。\n\n```java\nString s = \"banana\";\ns.substring(0, 3);      // ban   ← 3番目（4文字目）は含まない\ns.substring(2, 4);      // na\ns.substring(6);         // \"\"    ← 長さと同じ位置は空文字（エラーではない）\ns.substring(0, 0);      // \"\"\n```\n\n`e - b` が取り出される文字数になる、と覚えると計算が楽です。\n\n> ⚠️ 間違えやすい点 … 範囲を超えると `StringIndexOutOfBoundsException` です。ただし **「長さと同じ位置」はセーフ** で、空文字が返ります。1つ超えるとアウトです。\n\n```java\n\"banana\".substring(6);      // ✅ \"\" が返る\n\"banana\".substring(7);      // ❌ 実行時に例外\n\"banana\".charAt(6);         // ❌ 実行時に例外（charAt は length-1 まで）\n```\n\n## 見つからないときは -1\n\n`indexOf` は「ない」ことを `-1` で表します。`0` ではありません。\n`0` は「先頭で見つかった」という意味なので、混同すると逆の判定になります。\n\n```java\nif (s.indexOf(\"z\") == -1) {\n    System.out.println(\"含まれていない\");\n}\n```\n\n`contains` を使えば `boolean` で受け取れるので、こちらの方が読みやすいです。\n\n## split と charAt の注意点\n\n`split` は文字列を区切りで分けて `String[]` を返します。空白1個以上で分けるときは `strip()` で前後の空白を落としてから `split(\"\\\\s+\")` と書きます。ただし**空文字を分けても長さ0にはならず、空文字1個の配列**（`\"\".split(\",\").length == 1`）が返るため、0語にしたいときは先に `isEmpty()` で判定します。\n\nまた、`charAt(i)` が返すのは `String` ではなく **`char`** です。`char` は内部で文字に対応する数値（文字コード）を持つため、`s.charAt(0) + 1` のように `int` を足すと文字の連結ではなく**数の足し算**になります。\n\n:::more 区切りで分ける — `split` の詳しい挙動（章末演習で使います）\n`split` の区切りは**正規表現**（文字の形を表す書き方。第66章で扱います）として読まれます。ふつうの文字はそのまま書けますが、次の2つは覚えておくと困りません。\n\n- 空白が1個以上 … `split(\"\\\\s+\")`。前後の空白は `strip()` で落としてから分けます\n- ドット … `split(\"\\\\.\")`。`.` は正規表現では「任意の1文字」なので、そのまま書くと全部が区切りになります\n\n```java\nSystem.out.println(java.util.Arrays.toString(\" a  b \".strip().split(\"\\\\s+\")));   // [a, b]\nSystem.out.println(java.util.Arrays.toString(\"1.2.3\".split(\"\\\\.\")));             // [1, 2, 3]\nSystem.out.println(\"1.2.3\".split(\".\").length);                                   // 0\n```\n\n> ⚠️ 間違えやすい点 … 前後に区切りが付いているときも注意が要ります。`\" a b \".split(\"\\\\s+\")` の先頭は空文字です\n> （末尾の空文字だけは自動で落ちます）。\n:::\n\n:::more 絵文字の文字数（UTF-16コード単位）\nJavaは文字列の内部を **UTF-16コード単位** という区切りで扱い、`length()` はその個数を返します。\n英数字や多くの日本語文字は1文字が1単位ですが、絵文字などには2単位を使うものがあります。\n\n```java\nString emoji = \"😀\";\nSystem.out.println(emoji.length());                         // 2\nSystem.out.println(emoji.codePointCount(0, emoji.length())); // 1\n```\n\n人が見る文字数を厳密に数える処理では、この違いを考える必要があります。まず通常の単語を扱う間は\n`length()` を使い、絵文字を1文字ずつ処理したいときに `codePoint` 系の道具を調べてください。\n:::",
       "samples": [
         {
           "caption": "substring の境界を目で確かめる",
@@ -311,7 +316,7 @@
             "`StringIndexOutOfBoundsException` になる"
           ],
           "answer": 1,
-          "explanation": "見つからないときは `-1` です。`0` は「先頭で見つかった」という意味なので、`0` で「無い」を判定すると取り違えます。真偽で受け取りたいときは `contains` を使います。"
+          "explanation": "見つからないときは `-1` です。`0` は「先頭で見つかった」という意味なので、`0` で「無い」を判定すると取り違えます。戻り値の型は `int` なので `null` は返らず、見つからないだけで例外になることもありません。真偽で受け取りたいときは `contains` を使います。"
         },
         {
           "question": "`String s = \"bcd\";` のとき、次の行は何を出力するでしょう（`b` の文字コードは `98`）。\n\n```java\nSystem.out.println(s.charAt(0) + 1);\n```",
@@ -322,7 +327,7 @@
             "コンパイルエラーになる"
           ],
           "answer": 1,
-          "explanation": "`charAt` が返すのは `char` で、`char` に `int` を足すと数の足し算になります。次の文字を得たいときは `(char) (s.charAt(0) + 1)` とキャストします。"
+          "explanation": "`charAt` が返すのは `String` ではなく `char` です。`char` と `int` の足し算は文法上正しく（コンパイルエラーになりません）、文字連結の `b1` にも次の文字 `c` にもならず、`98 + 1` の計算結果 `99` が出力されます。次の文字を得たいときは `(char) (s.charAt(0) + 1)` とキャストします。"
         },
         {
           "question": "`\"banana\".substring(6)` はどうなるでしょう（`banana` は6文字）。",
@@ -343,7 +348,7 @@
       "objectiveIds": [
         "ch14-o3"
       ],
-      "explanation": "この回でできるようになること … **文字列を `==` で比べてはいけない理由を説明できる**。\n\n## 同じ内容なのに == が false になる\n\n第4章で「文字列の比較は `equals`」と学びました。その理由をここで詰めます。\n\n`String` は参照型なので、`==` は **同じ本体を指しているか** しか見ません（第8章）。\n\n```java\nString a = new String(\"abc\");\nString b = new String(\"abc\");\n\nSystem.out.println(a == b);        // false ← 本体が2つある\nSystem.out.println(a.equals(b));   // true  ← 内容は同じ\n```\n\n## ところがリテラルどうしは true になる\n\nここが混乱の元です。\n\n```java\nString a = \"abc\";\nString b = \"abc\";\n\nSystem.out.println(a == b);        // true！\n```\n\n同じ内容のリテラルは **1つにまとめて共有される** からです。\nこの共有場所を **文字列プール（String pool）** といいます。\n\n不変だからこそできる最適化です。中身が書き換わらないので、\n何人で共有しても誰も困りません（14-1でふれた通りです）。\n\n- `\"abc\"` … プールを探して、あれば使い回す → `==` が `true` になりうる\n- `new String(\"abc\")` … **必ず新しい本体を作る** → `==` は `false`\n\n```svg リテラルはプールの1つを共有し、`new` と実行時の連結は必ず別の本体になる\n<svg viewBox=\"0 0 720 268\">\n  <rect class=\"fig-box\" x=\"20\" y=\"40\" width=\"250\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"34\" y=\"60\">String a = \"abc\";</text>\n  <rect class=\"fig-box\" x=\"20\" y=\"84\" width=\"250\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"34\" y=\"104\">String b = \"abc\";</text>\n  <rect class=\"fig-box\" x=\"20\" y=\"140\" width=\"250\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"34\" y=\"160\">String c = new String(\"abc\");</text>\n  <rect class=\"fig-box\" x=\"20\" y=\"194\" width=\"250\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"34\" y=\"214\">String y = x + \"c\";</text>\n\n  <rect class=\"fig-region\" x=\"380\" y=\"26\" width=\"310\" height=\"96\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"535\" y=\"42\" text-anchor=\"middle\">文字列プール（同じ内容を共有する場所）</text>\n  <rect class=\"fig-box-accent\" x=\"430\" y=\"56\" width=\"210\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"535\" y=\"76\" text-anchor=\"middle\">\"abc\"</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"535\" y=\"112\" text-anchor=\"middle\">a と b は同じ本体 → a == b は true</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"380\" y=\"140\">プールの外 — 必ず新しい本体ができる</text>\n  <rect class=\"fig-box\" x=\"430\" y=\"150\" width=\"210\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"535\" y=\"170\" text-anchor=\"middle\">\"abc\"</text>\n  <rect class=\"fig-box\" x=\"430\" y=\"200\" width=\"210\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"535\" y=\"220\" text-anchor=\"middle\">\"abc\"</text>\n\n  <line class=\"fig-line\" x1=\"274\" y1=\"60\" x2=\"426\" y2=\"70\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"274\" y1=\"104\" x2=\"426\" y2=\"84\" marker-end=\"arrow\"/>\n  <line class=\"fig-line-ng\" x1=\"274\" y1=\"160\" x2=\"426\" y2=\"168\" marker-end=\"arrow-ng\"/>\n  <line class=\"fig-line-ng\" x1=\"274\" y1=\"214\" x2=\"426\" y2=\"218\" marker-end=\"arrow-ng\"/>\n\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"360\" y=\"258\" text-anchor=\"middle\">c == \"abc\" も y == \"abc\" も false。内容を比べるなら equals</text>\n</svg>\n```\n\n> ⚠️ 間違えやすい点 … コンパイル時に値が決まる連結はプールに入りますが、実行時に決まる連結は入りません。\n\n```java\nString a = \"ab\" + \"c\";              // コンパイル時に \"abc\" になる → プール\nSystem.out.println(a == \"abc\");     // true\n\nString x = \"ab\";\nString y = x + \"c\";                 // 実行時に作られる → 新しい本体\nSystem.out.println(y == \"abc\");     // false\n```\n\nつまり `==` の結果は **書き方で変わります**。そのため内容を比べたいときは\n**必ず `equals`** を使う、という結論になります。\n\nキーボードから読み込んだ文字列も実行時に作られるので、\n**同じ文字を入力しても `==` は `false`** です。この問題で実際に確かめます。\n\n## 比較のためのメソッド\n\n| メソッド | すること |\n|---|---|\n| `equals(s)` | 内容が完全に同じか |\n| `equalsIgnoreCase(s)` | 大文字小文字を無視して同じか |\n| `compareTo(s)` | 辞書順の前後。`負`＝自分が前、`0`＝同じ、`正`＝自分が後 |\n\n`compareTo` が返す数そのものには意味を持たせず、**符号だけ** を見ます。最初に違った位置の文字コードの差を返しますが、片方がもう片方の先頭部分と全部同じとき（`ab` と `abc` のような場合）は長さの差を返すので、返る数は場面によって変わります。\n\n```java\n\"apple\".compareTo(\"banana\");    // 負（apple が前）\n\"b\".compareTo(\"a\");             // 正\n\"x\".compareTo(\"x\");             // 0\n```\n\n大文字は小文字より前（`'A'` は 65、`'a'` は 97）なので、\n`\"Java\".compareTo(\"java\")` は **負** になります。\n\n> 💡 `equals` の引数は `Object` です（第10章）。そのため `s.equals(123)` はコンパイルできて `false` を返します。型が違うだけでエラーにはなりません。",
+      "explanation": "この回でできるようになること … **文字列を `==` で比べてはいけない理由を説明できる**。\n\n## 同じ内容なのに == が false になる\n\n第4章で「文字列の比較は `equals`」と学びました。その理由をここで詰めます。\n\n`String` は参照型なので、`==` は **同じ本体を指しているか** しか見ません（第8章）。\n\n```java\nString a = new String(\"abc\");\nString b = new String(\"abc\");\n\nSystem.out.println(a == b);        // false ← 本体が2つある\nSystem.out.println(a.equals(b));   // true  ← 内容は同じ\n```\n\n## ところがリテラルどうしは true になる\n\nここが混乱の元です。\n\n```java\nString a = \"abc\";\nString b = \"abc\";\n\nSystem.out.println(a == b);        // true！\n```\n\n同じ内容のリテラルは **1つにまとめて共有される** からです。\nこの共有場所を **文字列プール（String pool）** といいます。\n\n不変だからこそできる最適化です。中身が書き換わらないので、\n何人で共有しても誰も困りません（14-1でふれた通りです）。\n\n- `\"abc\"` … プールを探して、あれば使い回す → `==` が `true` になりうる\n- `new String(\"abc\")` … **必ず新しい本体を作る** → `==` は `false`\n\n```svg リテラルはプールの1つを共有し、`new` と実行時の連結は必ず別の本体になる\n<svg viewBox=\"0 0 720 268\">\n  <rect class=\"fig-box\" x=\"20\" y=\"40\" width=\"250\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"34\" y=\"60\">String a = \"abc\";</text>\n  <rect class=\"fig-box\" x=\"20\" y=\"84\" width=\"250\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"34\" y=\"104\">String b = \"abc\";</text>\n  <rect class=\"fig-box\" x=\"20\" y=\"140\" width=\"250\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"34\" y=\"160\">String c = new String(\"abc\");</text>\n  <rect class=\"fig-box\" x=\"20\" y=\"194\" width=\"250\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"34\" y=\"214\">String y = x + \"c\";</text>\n\n  <rect class=\"fig-region\" x=\"380\" y=\"26\" width=\"310\" height=\"96\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"535\" y=\"42\" text-anchor=\"middle\">文字列プール（同じ内容を共有する場所）</text>\n  <rect class=\"fig-box-accent\" x=\"430\" y=\"56\" width=\"210\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"535\" y=\"76\" text-anchor=\"middle\">\"abc\"</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"535\" y=\"112\" text-anchor=\"middle\">a と b は同じ本体 → a == b は true</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"380\" y=\"140\">プールの外 — 必ず新しい本体ができる</text>\n  <rect class=\"fig-box\" x=\"430\" y=\"150\" width=\"210\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"535\" y=\"170\" text-anchor=\"middle\">\"abc\"</text>\n  <rect class=\"fig-box\" x=\"430\" y=\"200\" width=\"210\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"535\" y=\"220\" text-anchor=\"middle\">\"abc\"</text>\n\n  <line class=\"fig-line\" x1=\"274\" y1=\"60\" x2=\"426\" y2=\"70\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"274\" y1=\"104\" x2=\"426\" y2=\"84\" marker-end=\"arrow\"/>\n  <line class=\"fig-line-ng\" x1=\"274\" y1=\"160\" x2=\"426\" y2=\"168\" marker-end=\"arrow-ng\"/>\n  <line class=\"fig-line-ng\" x1=\"274\" y1=\"214\" x2=\"426\" y2=\"218\" marker-end=\"arrow-ng\"/>\n\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"360\" y=\"258\" text-anchor=\"middle\">c == \"abc\" も y == \"abc\" も false。内容を比べるなら equals</text>\n</svg>\n```\n\n> ⚠️ 間違えやすい点 … コンパイル時に値が決まる連結はプールに入りますが、実行時に決まる連結は入りません。\n\n```java\nString a = \"ab\" + \"c\";              // コンパイル時に \"abc\" になる → プール\nSystem.out.println(a == \"abc\");     // true\n\nString x = \"ab\";\nString y = x + \"c\";                 // 実行時に作られる → 新しい本体\nSystem.out.println(y == \"abc\");     // false\n```\n\nつまり `==` の結果は **書き方で変わります**。そのため内容を比べたいときは\n**必ず `equals`** を使う、という結論になります。\n\nキーボードから読み込んだ文字列も実行時に作られるので、\n**同じ文字を入力しても `==` は `false`** です。この問題で実際に確かめます。\n\n## 比較のためのメソッド\n\n| メソッド | すること |\n|---|---|\n| `equals(s)` | 内容が完全に同じか |\n| `equalsIgnoreCase(s)` | 大文字小文字を無視して同じか |\n| `compareTo(s)` | 辞書順の前後。`負`＝自分が前、`0`＝同じ、`正`＝自分が後 |\n\n`compareTo` が返す数そのものには意味を持たせず、**符号だけ** を見ます。最初に違った位置の文字コードの差を返しますが、片方がもう片方の先頭部分と全部同じとき（`ab` と `abc` のような場合）は長さの差を返すので、返る数は場面によって変わります。\n\n```java\n\"apple\".compareTo(\"banana\");    // 負（apple が前）\n\"b\".compareTo(\"a\");             // 正\n\"x\".compareTo(\"x\");             // 0\n```\n\n大文字は小文字より前（`'A'` は 65、`'a'` は 97）なので、\n`\"Java\".compareTo(\"java\")` は **負** になります。\n\n> 💡 `equals` の引数は `Object` です（第10章）。数値の `123` のような基本型を渡しても自動でオブジェクトに包まれるため（第15章で学びます）、`s.equals(123)` はコンパイルできて `false` を返します。型が違うだけでエラーにはなりません。",
       "samples": [
         {
           "caption": "書き方によって == の結果が変わる",
@@ -406,10 +411,22 @@
         "5行目は入力に関係なく `System.out.println(\"abc\" == \"abc\");` です。リテラルはプールで共有されるので `true` になります。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String a = sc.next();\n        String b = sc.next();\n\n        System.out.println(a.equals(b));\n        System.out.println(a == b);\n        System.out.println(a.equalsIgnoreCase(b));\n\n        int r = a.compareTo(b);\n        System.out.println(r < 0 ? \"前\" : r > 0 ? \"後\" : \"同じ\");\n\n        System.out.println(\"abc\" == \"abc\");\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "==",
+          "minimum": 2,
+          "message": "入力文字列どうしとリテラルどうしで結果が変わることを確かめる問題なので、`==` での比較を2か所とも実際に書いてください。"
+        },
+        {
+          "pattern": "compareTo\\s*\\(",
+          "minimum": 1,
+          "message": "4行目の辞書順比較は `compareTo` を使ってください。"
+        }
+      ],
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "同じ文字でも、**作り方によって `==` の結果が変わる** ことを確かめます。文字列が2つ、`x` `y` の順で入力されます。次の3行を出力してください。\n\n1. `実行時 ` + 比べた結果 … `\"[\" + x + \"]\"` を2つの変数に1回ずつ作り、`==` で比べる\n2. `new ` + `new String(x) == x` の結果\n3. `差 ` + `x.compareTo(y)` の値\n\n`abc abd` なら、出力はこうです。\n\n```\n実行時 false\nnew false\n差 -1\n```\n\n3行目は、最初に違った文字の番号の差です。`c` が99、`d` が100なので `-1` になります。",
+          "task": "同じ文字でも、**作り方によって `==` の結果が変わる** ことを確かめます。文字列が2つ、`x` `y` の順で入力されます。次の3行を出力してください。\n\n1. `実行時 ` + 比べた結果 … `\"[\" + x + \"]\"` を2つの変数に1回ずつ作り、`==` で比べる\n2. `new ` + `new String(x) == x` の結果\n3. `差 ` + `x.compareTo(y)` の値\n\n`abc abd` なら、出力はこうです。\n\n```\n実行時 false\nnew false\n差 -1\n```\n\n3行目は、最初に違った文字の番号の差です（`c` が99、`d` が100なので `-1`）。片方がもう片方の先頭と全部同じときは長さの差が返ります。",
           "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String x = sc.next();\n        String y = sc.next();\n\n        // 実行時 / new / 差 の3行を出力する（比べる文字列は先に作る）\n    }\n}\n",
           "visibleCases": [
             {
@@ -465,7 +482,7 @@
             {
               "pattern": "==",
               "minimum": 2,
-              "message": "`==` と `equals` の違いを見る問題なので、`==` での比較も実際に書いてください。"
+              "message": "作り方によって `==` の結果が変わることを確かめる問題なので、`==` での比較を2か所とも実際に書いてください。"
             }
           ]
         }
@@ -480,10 +497,10 @@
             "コンパイルエラーになる"
           ],
           "answer": 0,
-          "explanation": "リテラルだけの連結は **コンパイル時** に `\"abc\"` へまとまり、プールの同じ本体を指します。入力から作った文字列は実行時に作られるので、同じ中身でも `==` は `false` になります。"
+          "explanation": "リテラルだけの連結は **コンパイル時** に `\"abc\"` へまとまり、プールの同じ本体を指すため実行ごとに変わることもコンパイルエラーになることもなく、必ず `true` です。入力や変数から作った文字列は実行時に作られるので、同じ中身でも `==` は `false` になります。"
         },
         {
-          "question": "`String x = \"12\";` のとき、`System.out.println(x.equals(123));` はどうなるでしょう。",
+          "question": "`String x = \"123\";` のとき、`System.out.println(x.equals(123));` はどうなるでしょう。",
           "choices": [
             "`true` が出力される",
             "`false` が出力される",
@@ -491,7 +508,7 @@
             "`ClassCastException` になる"
           ],
           "answer": 1,
-          "explanation": "`equals` の引数は `Object` なので、`int` を渡してもコンパイルできます。中身は `String` かどうかを見てから比べるため、結果は `false` です。型の取り違えに気づけないので、比べる相手の型は自分で確かめます。"
+          "explanation": "`equals` の引数は `Object` で、数値の `123` のような基本型も自動でオブジェクトに包まれて渡されるため（第15章）、コンパイルエラーにはなりません。`String` の `equals` は相手が `String` でなければ `ClassCastException` にせず `false` を返すため、`true` ではなく `false` が出力されます。型の取り違えに気づけないので、比べる相手の型は自分で確かめます。"
         },
         {
           "question": "`String a = \"abc\";` `String b = new String(\"abc\");` のとき、`a == b` が `false` になるのはなぜでしょう。",
@@ -512,7 +529,7 @@
       "objectiveIds": [
         "ch14-o4"
       ],
-      "explanation": "この回でできるようになること … **ループの中で文字列を少しずつ組み立てる**。\n\n## 変えられる文字列バッファ\n\n`String` は不変なので、ループで連結を繰り返すと中間結果が多数作られて非効率になりやすいです。\n`StringBuilder` は内部の文字列バッファを変更しながら組み立てられます。\n\n```java\nStringBuilder sb = new StringBuilder();\nsb.append(\"a\");\nsb.append(\"b\");\nsb.append(\"c\");\nSystem.out.println(sb);           // abc\n```\n\n`append` は同じ `StringBuilder` の内容を変更し、そのインスタンス自身を返します。\n\n```java\nfor (int i = 0; i < 10000; i++) {\n    sb.append(i);\n}\nString result = sb.toString();\n```\n\n## よく使うメソッド\n\n| メソッド | すること |\n|---|---|\n| `append(x)` | 末尾に追加 |\n| `insert(i, x)` | `i` の位置に挿入 |\n| `delete(b, e)` | `b` から `e` の直前まで削除 |\n| `deleteCharAt(i)` | `i` のコード単位を削除 |\n| `reverse()` | 内容を逆順にする |\n| `replace(b, e, str)` | 範囲を置換 |\n| `setCharAt(i, c)` | `i` のコード単位を差し替える |\n| `length()` | UTF-16コード単位の数 |\n| `toString()` | `String` に変換 |\n\n多くの変更メソッドが自分自身を返すため、メソッドチェーンを書けます。\n\n```java\nsb.append(\"a\").append(\"b\").reverse();\n```\n\n`String` の変換メソッドは元を変更せず結果を返し、`StringBuilder` の変更メソッドは自身を変更します。\n前者が常に新しいインスタンスを返すという意味ではありません。\n\n```java\nString s = \"abc\";\ns.toUpperCase();                  // s は変わらない\nStringBuilder b = new StringBuilder(\"abc\");\nb.reverse();                      // b は cba になる\n```\n\n`StringBuilder` は内容比較用の `equals` を上書きしていません。内容を比較するなら `toString()` してから比較します。\n\n```java\nnew StringBuilder(\"a\").equals(new StringBuilder(\"a\")); // false\nnew StringBuilder(\"a\").toString().equals(\"a\");         // true\n```\n\n通常の受け渡しや比較には `String`、ループでの組み立てには `StringBuilder` を使い分けます。\n\n## 区切り文字を余らせずにつなぐ\n\n`,` などで区切ってつなぐときは、**2個目以降だけ区切りを先に足す** と末尾に余りません。\n「まだ何も入っていないか」は `sb.length() > 0` で判断できます。\n\n```java\nString[] words = {\"a\", \"b\", \"c\"};\nStringBuilder sb = new StringBuilder();\nfor (String w : words) {\n    if (sb.length() > 0) {\n        sb.append(\",\");\n    }\n    sb.append(w);\n}\nSystem.out.println(sb);      // a,b,c\n```\n\nつなぐだけでよければ、`String.join` が同じことを1行でやってくれます。\n第1引数が区切りで、そのあとに文字列を並べるか、配列を渡します（第16章で学ぶ `List` も渡せます）。\n\n```java\nSystem.out.println(String.join(\",\", words));         // a,b,c\nSystem.out.println(String.join(\"-\", \"a\", \"b\", \"c\")); // a-b-c\n```\n\nこの章の練習問題は、途中で `reverse()` したり回数を数えたりするので `StringBuilder` で組み立てます。",
+      "explanation": "この回でできるようになること … **ループの中で文字列を少しずつ組み立てる**。\n\n## 変えられる文字列バッファ\n\n`String` は不変なので、ループで連結を繰り返すと中間結果が多数作られて非効率になりやすいです。\n`StringBuilder` は内部の文字列バッファを変更しながら組み立てられます。\n\n```java\nStringBuilder sb = new StringBuilder();\nsb.append(\"a\");\nsb.append(\"b\");\nsb.append(\"c\");\nSystem.out.println(sb);           // abc\n```\n\n`append` は同じ `StringBuilder` の内容を変更し、そのインスタンス自身を返します。\n\n```java\nfor (int i = 0; i < 10000; i++) {\n    sb.append(i);\n}\nString result = sb.toString();\n```\n\n## よく使うメソッド\n\n| メソッド | すること |\n|---|---|\n| `append(x)` | 末尾に追加 |\n| `insert(i, x)` | `i` の位置に挿入 |\n| `delete(b, e)` | `b` から `e` の直前まで削除 |\n| `deleteCharAt(i)` | `i` 番目の文字（コード単位）を削除 |\n| `reverse()` | 内容を逆順にする |\n| `replace(b, e, str)` | 範囲を置換 |\n| `setCharAt(i, c)` | `i` 番目の文字（コード単位）を差し替える |\n| `length()` | 長さ（文字数。絵文字などは2つ分になることがある） |\n| `toString()` | `String` に変換 |\n\n多くの変更メソッドが自分自身を返すため、メソッドチェーンを書けます。\n\n```java\nsb.append(\"a\").append(\"b\").reverse();\n```\n\n`String` の変換メソッドは元を変更せず結果を返し、`StringBuilder` の変更メソッドは自身を変更します。\n前者が常に新しいインスタンスを返すという意味ではありません。\n\n```java\nString s = \"abc\";\ns.toUpperCase();                  // s は変わらない\nStringBuilder b = new StringBuilder(\"abc\");\nb.reverse();                      // b は cba になる\n```\n\n`StringBuilder` は内容比較用の `equals` を上書きしていません。内容を比較するなら `toString()` してから比較します。\n\n```java\nnew StringBuilder(\"a\").equals(new StringBuilder(\"a\")); // false\nnew StringBuilder(\"a\").toString().equals(\"a\");         // true\n```\n\n通常の受け渡しや比較には `String`、ループでの組み立てには `StringBuilder` を使い分けます。\n\n## 区切り文字を余らせずにつなぐ\n\n`,` などで区切ってつなぐときは、**2個目以降だけ区切りを先に足す** と末尾に余りません。\n「まだ何も入っていないか」は `sb.length() > 0` で判断できます。\n\n```java\nString[] words = {\"a\", \"b\", \"c\"};\nStringBuilder sb = new StringBuilder();\nfor (String w : words) {\n    if (sb.length() > 0) {\n        sb.append(\",\");\n    }\n    sb.append(w);\n}\nSystem.out.println(sb);      // a,b,c\n```\n\nつなぐだけでよければ、`String.join` が同じことを1行でやってくれます。\n第1引数が区切りで、そのあとに文字列を並べるか、配列を渡します（第16章で学ぶ `List` も渡せます）。\n\n```java\nSystem.out.println(String.join(\",\", words));         // a,b,c\nSystem.out.println(String.join(\"-\", \"a\", \"b\", \"c\")); // a-b-c\n```\n\nこの章の練習問題は、途中で `reverse()` したり回数を数えたりするので `StringBuilder` で組み立てます。",
       "samples": [
         {
           "caption": "append で組み立てて reverse する",
@@ -647,6 +664,11 @@
               "pattern": "deleteCharAt\\s*\\(",
               "minimum": 1,
               "message": "`deleteCharAt` で1文字だけ削ってください。"
+            },
+            {
+              "pattern": "\\.toString\\s*\\(",
+              "minimum": 1,
+              "message": "⑤では `toString()` で `String` に変換してから `equals` で比べてください。"
             }
           ]
         }
@@ -661,7 +683,7 @@
             "`sb.append(\"a\")` は `sb` 自身を書き換える"
           ],
           "answer": 3,
-          "explanation": "`StringBuilder` は可変で、`append` や `reverse` は **自分自身を書き換えます**。`equals` は上書きされていないので、内容が同じでも `false` です（比べるなら `toString()` してから）。"
+          "explanation": "`StringBuilder` は可変なので、連結のたびに新しいインスタンスは作られず、`append` や `reverse` は **自分自身を書き換えます**（`sb` も変わります）。また `equals` は上書きされていないので、内容が同じでも `false` です（比べるなら `toString()` してから）。"
         },
         {
           "question": "長い文章を、ループで1文字ずつ組み立てます。`s += c;` ではなく `StringBuilder` を使うのはなぜでしょう。",
@@ -683,7 +705,7 @@
         "ch14-o2",
         "ch14-o4"
       ],
-      "explanation": "この回でできるようになること … **取り出す・変える・集計するを組み合わせて、単語の一覧を加工する**。\n\n## String の道具を組み合わせる\n\n第14章のまとめです。「先頭だけ大文字にする」という定番の処理を作りながら、\n`substring` と `toUpperCase` を組み合わせます。\n\n### 先頭だけ大文字にする\n\n`String` には「先頭を大文字にする」メソッドはありません。自分で組み立てます。\n\n```java\nString capitalize(String s) {\n    return s.substring(0, 1).toUpperCase() + s.substring(1);\n}\n```\n\nやっていることは3つです。\n\n1. `s.substring(0, 1)` … 先頭の1文字を取り出す（`\"j\"`）\n2. `.toUpperCase()` … 大文字にする（`\"J\"`）\n3. `+ s.substring(1)` … 2文字目以降をそのままつなぐ（`\"ava\"`）\n\n1文字の単語でも動きます。`\"a\".substring(1)` は **空文字** なので（14-2で確認しました）、\n`\"A\" + \"\"` で `\"A\"` になります。境界がきれいに収まっているのがポイントです。\n\n### 最長の単語を探す\n\n第6章の「最大値を探す」と同じ形です。仮の1位を置いて、超えたら入れ替えます。\n\n```java\nString longest = words[0];\nfor (String w : words) {\n    if (w.length() > longest.length()) {\n        longest = w;\n    }\n}\n```\n\n`>` なので、同じ長さが並んだときは **先に出てきた方** が残ります。\n\n> 💡 `length()` は文字数です。日本語1文字も1として数えます（絵文字などは2文字分になる場合があります）。\n\n> ⚠️ 間違えやすい点 … `substring(0, 1)` の代わりに `charAt(0)` を使うと `char` が返ります。`char` を `toUpperCase` することはできず、`Character.toUpperCase(c)` を使う必要があります。さらに `char + String` の連結順にも注意が必要なので、`substring` の方が安全です。",
+      "explanation": "この回でできるようになること … **取り出す・変える・集計するを組み合わせて、単語の一覧を加工する**。\n\n## String の道具を組み合わせる\n\n第14章のまとめです。「先頭だけ大文字にする」という定番の処理を作りながら、\n`substring` と `toUpperCase` を組み合わせます。\n\n### 先頭だけ大文字にする\n\n`String` には「先頭を大文字にする」メソッドはありません。自分で組み立てます。\n\n```java\nstatic String capitalize(String s) {\n    return s.substring(0, 1).toUpperCase() + s.substring(1);\n}\n```\n\nやっていることは3つです。\n\n1. `s.substring(0, 1)` … 先頭の1文字を取り出す（`\"j\"`）\n2. `.toUpperCase()` … 大文字にする（`\"J\"`）\n3. `+ s.substring(1)` … 2文字目以降をそのままつなぐ（`\"ava\"`）\n\n1文字の単語でも動きます。`\"a\".substring(1)` は **空文字** なので（14-2で確認しました）、\n`\"A\" + \"\"` で `\"A\"` になります。境界がきれいに収まっているのがポイントです。\n\n### 最長の単語を探す\n\n第6章の「最大値を探す」と同じ形です。仮の1位を置いて、超えたら入れ替えます。\n\n```java\nString longest = words[0];\nfor (String w : words) {\n    if (w.length() > longest.length()) {\n        longest = w;\n    }\n}\n```\n\n`>` なので、同じ長さが並んだときは **先に出てきた方** が残ります。\n\n> 💡 `length()` は文字数です。日本語1文字も1として数えます（絵文字などは2文字分になる場合があります）。\n\n> ⚠️ 間違えやすい点 … `substring(0, 1)` の代わりに `charAt(0)` を使うと `char` が返ります。`char` にはメソッドを呼べず、`Character.toUpperCase(c)`（`Character` クラスは第15章で詳しく学びます）を使う必要があります。さらに `char + String` の連結順にも注意が必要なので、`substring` の方が安全です。",
       "samples": [
         {
           "caption": "先頭だけ大文字にする",
@@ -746,10 +768,17 @@
         "最長は `if (w.length() > longest.length()) { longest = w; }` です。`>=` にすると、同じ長さのとき後の方になってしまいます。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static String capitalize(String s) {\n        return s.substring(0, 1).toUpperCase() + s.substring(1);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        String[] words = new String[k];\n        for (int i = 0; i < k; i++) {\n            words[i] = sc.next();\n        }\n\n        int total = 0;\n        String longest = words[0];\n\n        for (String w : words) {\n            System.out.println(w + \" \" + w.length() + \" \" + capitalize(w));\n            total += w.length();\n            if (w.length() > longest.length()) {\n                longest = w;\n            }\n        }\n\n        System.out.println(\"合計 \" + total);\n        System.out.println(\"最長 \" + longest);\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "static\\s+String\\s+capitalize\\s*\\(",
+          "minimum": 1,
+          "message": "先頭を大文字にする処理は `static String capitalize(String s)` メソッドとして切り出してください。"
+        }
+      ],
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "今度は **`charAt` と `Character.toUpperCase`** で先頭を大文字にし、`StringBuilder` で1行につなぎます。\n\nループの中に、次の2つを書いてください。\n\n1. `sb` に、先頭を大文字にした単語を **`-` 区切り** で足す\n2. `initials` に、先頭の文字を大文字にして足す\n\n`コードの和`（先頭の文字を数として足した値）と `最短` は、ひな形で計算しています。\n\n入力は、1行目に個数 `k`（1以上）、2行目に `k` 個の単語です。`2` / `java stream` なら、出力はこうです。\n\n```\nJava-Stream\n頭文字 JS\nコードの和 221\n最短 java\n```\n\n`char` どうしを `+` でつなぐと **数の足し算** になってしまいます。文字としてつなぎたいときは、1つずつ `append` してください。",
+          "task": "今度は **`charAt` と `Character.toUpperCase(文字)`**（1文字を大文字に変えるメソッド。`Character` クラスは第15章で学びます）で先頭を大文字にし、`StringBuilder` で1行につなぎます。\n\nループの中に、次の2つを書いてください。\n\n1. `sb` に、先頭を大文字にした単語を **`-` 区切り** で足す\n2. `initials` に、先頭の文字を大文字にして足す\n\n`コードの和`（先頭の文字を数として足した値）と `最短` は、ひな形で計算しています。\n\n入力は、1行目に個数 `k`（1以上）、2行目に `k` 個の単語です。`2` / `java stream` なら、出力はこうです。\n\n```\nJava-Stream\n頭文字 JS\nコードの和 221\n最短 java\n```\n\n`char` どうしを `+` でつなぐと **数の足し算** になってしまいます。文字としてつなぎたいときは、1つずつ `append` してください。",
           "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        String[] words = new String[k];\n        for (int i = 0; i < k; i++) {\n            words[i] = sc.next();\n        }\n\n        StringBuilder sb = new StringBuilder();\n        StringBuilder initials = new StringBuilder();\n        int sum = 0;\n        String shortest = words[0];\n\n        for (String w : words) {\n            // ① sb に「-」区切りで足す\n            // ② initials に先頭の大文字を足す\n            sum += w.charAt(0);\n\n            if (w.length() < shortest.length()) {\n                shortest = w;\n            }\n        }\n\n        System.out.println(sb);\n        System.out.println(\"頭文字 \" + initials);\n        System.out.println(\"コードの和 \" + sum);\n        System.out.println(\"最短 \" + shortest);\n    }\n}\n",
           "visibleCases": [
             {
@@ -839,6 +868,11 @@
           "label": "偶数長",
           "stdin": "noon",
           "expected": "palindrome"
+        },
+        {
+          "label": "先頭と末尾だけ一致",
+          "stdin": "abca",
+          "expected": "not palindrome"
         }
       ],
       "hints": [
@@ -870,6 +904,11 @@
               "expected": "words=0"
             },
             {
+              "label": "空白だけ",
+              "stdin": "   ",
+              "expected": "words=0"
+            },
+            {
               "label": "1語",
               "stdin": "hello",
               "expected": "words=1"
@@ -892,7 +931,7 @@
               "message": "1個以上の空白での分割は `split` を使ってください。"
             },
             {
-              "pattern": "\\.isEmpty\\s*\\(|\\.isBlank\\s*\\(|\\.length\\s*\\(\\s*\\)\\s*==\\s*0",
+              "pattern": "\\.isEmpty\\s*\\(|\\.isBlank\\s*\\(|\\.length\\s*\\(\\s*\\)\\s*(?:==|!=|>)\\s*0|\\.equals\\s*\\(",
               "minimum": 1,
               "message": "空行は0語です。`split` は空文字でも1要素を返すので、先に空かどうか判定してください。"
             }

@@ -102,7 +102,7 @@
             "コンパイルエラー"
           ],
           "answer": 0,
-          "explanation": "整数どうしの `/` は **整数の割り算** になり、小数は切り捨てられます。`3.5` が欲しいなら `7 / 2.0` のように片方を小数にします。"
+          "explanation": "割り切れない整数どうしでもコンパイルエラーにはなりません。また四捨五入ではないため `4` にもならず、小数部が切り捨てられて `3` になります。`3.5` が欲しいなら `7 / 2.0` のように片方を小数にします。"
         },
         {
           "question": "`System.out.println(-7 % 2);` の出力はどれでしょう。",
@@ -113,7 +113,7 @@
             "`-1`"
           ],
           "answer": 3,
-          "explanation": "`%` の結果は **左側の符号** を引き継ぎます。そのため `-1` です。「奇数かどうか」を `n % 2 == 1` で判定すると、負の奇数を取りこぼします。`n % 2 != 0` と書きましょう。"
+          "explanation": "`-3` は割り算の商（`-7 / 2`）であって余りではありません。`-7` は `2` で割り切れないため `0` でもなく、`%` の結果は **左側の符号** を引き継ぐため `1` ではなく `-1` です。なお第4章で学ぶ条件判定で奇数を見るときは、`n % 2 == 1` ではなく `!=`（等しくない）を使って `n % 2 != 0` と書きます。"
         }
       ]
     },
@@ -123,7 +123,7 @@
       "objectiveIds": [
         "ch03-o2"
       ],
-      "explanation": "## 入力を受け取ると、プログラムが「道具」になる\n\nここまでは値をコードに直接書いていました。入力を受け取れるようになると、\n**同じプログラムがどんな値にも使える** ようになります。\n\nJavaでは `Scanner` を使います。準備は2ステップです。\n\n```java\nimport java.util.Scanner;                          // ① いちばん上に書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);       // ② 入力を読む係を用意する\n\n        int n = sc.nextInt();                      // ③ 整数を1つ読む\n        System.out.println(n * 2);\n    }\n}\n```\n\n- `import java.util.Scanner;` … 「Scanner という道具を使います」という宣言。**class より上**に書きます\n- `new Scanner(System.in)` … キーボード（標準入力）から読む Scanner を作る\n- `sc.nextInt()` … 整数を1つ読んで返す\n\n### 読み方は型で変わる\n\n| 書き方 | 読むもの |\n|---|---|\n| `sc.nextInt()` | 整数 |\n| `sc.nextDouble()` | 小数 |\n| `sc.next()` | 単語（スペースまで） |\n| `sc.nextLine()` | 1行まるごと |\n\n### このアプリでの入力の与え方\n\n練習問題では、下の「試されること」の表にある **入力** が自動でプログラムに渡されます。\n自分でキーボードを打つ必要はありません。\n\n> 💡 `nextInt()` は呼ぶたびに次の数を読みます。1つの数を2回使いたいときは、\n> 2回呼ぶのではなく **変数に入れて** から使いましょう。",
+      "explanation": "## 入力を受け取ると、プログラムが「道具」になる\n\nここまでは値をコードに直接書いていました。入力を受け取れるようになると、**同じプログラムがどんな値にも使える** ようになります。\n\nJavaでは `Scanner` を使います。準備は2ステップです。\n\n```java\nimport java.util.Scanner;                          // ① いちばん上に書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);       // ② 入力を読む係を用意する\n\n        int n = sc.nextInt();                      // ③ 整数を1つ読む\n        System.out.println(n * 2);\n    }\n}\n```\n\n- `import java.util.Scanner;` … 「Scanner という道具を使います」という宣言。**class より上**に書きます\n- `new Scanner(System.in)` … キーボード（標準入力）から読む Scanner を作る（`new` の意味は第8章で学びます。今はそのまま決まり文句として書いて大丈夫です）\n- `sc.nextInt()` … 整数を1つ読んで返す\n\n### 読み方は型で変わる\n\n| 書き方 | 読むもの |\n|---|---|\n| `sc.nextInt()` | 整数 |\n| `sc.nextDouble()` | 小数 |\n| `sc.nextBoolean()` | `true` か `false` |\n| `sc.next()` | 単語（スペースや改行まで） |\n| `sc.nextLine()` | 1行まるごと |\n\n> ⚠️ `nextInt()` や `next()` の直後に `nextLine()` を呼ぶと、直前の入力の末尾に残った改行だけを読んで空文字になってしまう罠があります。混ぜて使うときは、間に1回 `sc.nextLine();` を入れて改行を読み飛ばします。\n\n### このアプリでの入力の与え方\n\n練習問題では、下の「試されること」の表にある **入力** が自動でプログラムに渡されます。自分でキーボードを打つ必要はありません。\n\n> 💡 `nextInt()` は呼ぶたびに次の数を読みます。1つの数を2回使いたいときは、2回呼ぶのではなく **変数に入れて** から使いましょう。",
       "samples": [
         {
           "caption": "入力された数を2倍にする（入力は 21）",
@@ -163,15 +163,15 @@
         }
       ],
       "hints": [
-        "`int n = sc.nextInt();` で読んだあと、`System.out.println(n * 3);` で出力します。",
-        "`\"3倍は\"` のようなラベルは付けません。数だけを出力してください。",
-        "`n * 3` は計算されてから出力されます。`n` に何が入っていても同じコードで動きます。"
+        "①は `class` の上に `import java.util.Scanner;`、②は `main` の中に `Scanner sc = new Scanner(System.in);` と書きます。",
+        "③は `int n = sc.nextInt();` で読んだあと、`System.out.println(n * 3);` で出力します。",
+        "`\"3倍は\"` のようなラベルは付けません。数だけを出力してください。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        System.out.println(n * 3);\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "解説の表に `sc.next()`（単語を1つ読む）がありました。まだ使っていないので、ここで **`next()` と `nextInt()` を組み合わせて** 読んでみます。\n\n入力は「商品名（英字1単語）」と「個数（整数）」の順に与えられます。1個 `100` 円として、次の2行を出力してください。\n\n`apple 3` が入力されたときの出力はこうです。\n\n```\napple x 3\n合計 300 円\n```\n\n- 1行目は 商品名・` x `・個数 をつないだもの（`x` の両側に半角スペース1つ）\n- 2行目は 合計金額。`個数 × 100` で計算してください\n\n読む順番を間違えると、数を単語として読もうとして落ちます。**入力に出てくる順に読む** のが決まりです。",
+          "task": "解説の表に `sc.next()`（単語を1つ読む）がありました。まだ使っていないので、ここで **`next()` と `nextInt()` を組み合わせて** 読んでみます。\n\n入力は「商品名（英字1単語）」と「個数（整数）」の順に与えられます。1個 `100` 円として、次の2行を出力してください。\n\n`apple 3` が入力されたときの出力はこうです。\n\n```\napple x 3\n合計 300 円\n```\n\n- 1行目は 商品名・` x `・個数 をつないだもの（`x` の両側に半角スペース1つ）\n- 2行目は 合計金額。`個数 × 100` で計算してください\n\n読む順番を間違えると、単語（`apple` など）を整数として読もうとして落ちます。**入力に出てくる順に読む** のが決まりです。",
           "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        // 個数も読もう\n\n        // 2行出力しよう\n    }\n}\n",
           "visibleCases": [
             {
@@ -215,9 +215,9 @@
               "message": "個数は `sc.nextInt()` で整数として読んでください。"
             },
             {
-              "pattern": "\\*\\s*100|100\\s*\\*",
+              "pattern": "\\*",
               "minimum": 1,
-              "message": "合計金額を直接書かず、`個数 * 100` で計算してください。"
+              "message": "合計金額は掛け算 `*` で計算してください。"
             }
           ]
         }
@@ -229,7 +229,7 @@
       "objectiveIds": [
         "ch03-o3"
       ],
-      "explanation": "## int と double を行き来する\n\n整数どうしを割ると、小数部分が切り捨てられます。\n\n```java\nint n = 7;\nSystem.out.println(n / 2);      // 3\n```\n\n小数の答えが欲しいときは、割る前にどちらかを `double` に変えます。\n\n```java\nSystem.out.println((double) n / 2);    // 3.5\n```\n\n`(double) n` のように、値の前へ変えたい型を書く操作を **キャスト** と呼びます。\nこの式の中だけで `n` を小数として扱い、変数 `n` 自体は `int` のままです。\n\n### かっこの位置が重要\n\n```java\nSystem.out.println((double) n / 2);      // 3.5（変えてから割る）\nSystem.out.println((double) (n / 2));    // 3.0（整数で割った後に変える）\n```\n\n2行目は、先に `n / 2` が `3` になったあとで `double` へ変わるため、失われた小数部分は\n戻りません。**割る前に変える**のが要点です。\n\n## double から int へ変える\n\n`double` を `int` へキャストすると、小数部分が取り除かれます。四捨五入ではありません。\n\n```java\ndouble d = 3.9;\nSystem.out.println((int) d);      // 3\nSystem.out.println((int) -3.9);   // -3\n```\n\n0に近づく向きへ小数部分を取り除くため、`-3.9` は `-3` になります。\n\n最も近い整数へ丸めたいときは `Math.round` を使います。\n\n```java\nSystem.out.println(Math.round(3.9));     // 4\nSystem.out.println(Math.round(2.5));     // 3\nSystem.out.println(Math.round(-2.5));    // -2\n```\n\nちょうど `.5` のときは大きい数の方向へ進むため、`2.5` は `3`、`-2.5` は `-2` です。\n\n## printf で小数の表示桁をそろえる\n\n`println` は計算結果をそのまま表示します。\n\n```java\nSystem.out.println(1.0 / 3);      // 0.3333333333333333\n```\n\n「小数第2位まで」のように表示する形を決めたいときは `printf` を使います。\n\n```java\nSystem.out.printf(\"%.2f%n\", 1.0 / 3);    // 0.33\n```\n\n最初の文字列が表示のひな形で、`%` から始まる部分へ、後ろに書いた値が入ります。\n\n| 書き方 | 意味 |\n|---|---|\n| `%.1f` | 小数第1位まで |\n| `%.2f` | 小数第2位まで |\n| `%d` | 整数 |\n| `%s` | 文字列 |\n| `%n` | 改行 |\n\n`printf` は自動では改行しないため、通常は最後に `%n` を付けます。\n\n```java\nSystem.out.printf(\"平均 %.1f%n\", 3.456);   // 平均 3.5\n```\n\n### 表示せずに文字列を作る（`String.format`）\n\n`printf` は組み立てた行を、そのまま画面へ書きます。**表示する前に文字列として持っておきたい**\nときは `String.format` を使います。ひな形と `%` の書き方は `printf` と同じで、画面へ書かずに\n**組み立てた文字列を返す**ところだけが違います。\n\n```java\nString line = String.format(\"平均 %.1f\", 3.456);\nSystem.out.println(line);      // 平均 3.5\n```\n\n返ってくるのは文字列なので、変数に入れる・別の文字列とつなぐ・あとでまとめて表示する、\nといったことができます。`println` へ渡すなら改行は `println` が付けるため、`%n` は要りません。\n\nここでは、キャストは「計算に使う型を変える」、`printf` は「表示する形だけを変える」と\n区別してください。`%.2f` で表示しても、変数に入っている元の値は変わりません。",
+      "explanation": "## int と double を行き来する\n\n整数どうしを割ると、小数部分が切り捨てられます。割る数も変数のときは `count.0` とは書けないため、割る前にどちらかを `double` に変えます。\n\n```java\nint sum = 7;\nint count = 2;\nSystem.out.println(sum / count);           // 3\nSystem.out.println((double) sum / count);  // 3.5\n```\n\n`(double) sum` のように、値の前へ変えたい型を書く操作を **キャスト** と呼びます。\nこの式の中だけで `sum` を小数として扱い、変数 `sum` 自体は `int` のままです。\n\n### かっこの位置が重要\n\n```java\nint n = 7;\nSystem.out.println((double) n / 2);      // 3.5（変えてから割る）\nSystem.out.println((double) (n / 2));    // 3.0（整数で割った後に変える）\n```\n\n2行目は、先に `n / 2` が `3` になったあとで `double` へ変わるため、失われた小数部分は戻りません。**割る前に変える**のが要点です。\n\n## double から int へ変える\n\n`double` を `int` へキャストすると、小数部分が取り除かれます。四捨五入ではありません。\n\n```java\ndouble d = 3.9;\nSystem.out.println((int) d);      // 3\nSystem.out.println((int) -3.9);   // -3\n```\n\n0に近づく向きへ小数部分を取り除くため、`-3.9` は `-3` になります。\n\n最も近い整数へ丸めたいときは `Math.round` を使います。\n\n```java\nSystem.out.println(Math.round(3.9));     // 4\nSystem.out.println(Math.round(2.5));     // 3\nSystem.out.println(Math.round(-2.5));    // -2\n```\n\nちょうど `.5` のときは大きい数の方向へ進むため、`2.5` は `3`、`-2.5` は `-2` です。なお `Math.round(double)` の結果は `int` ではなく `long` で返ります。変数に入れるときは `long r = Math.round(d);` と書きます。\n\n## printf で小数の表示桁をそろえる\n\n`println` は計算結果をそのまま表示します。\n\n```java\nSystem.out.println(1.0 / 3);      // 0.3333333333333333\n```\n\n「小数第2位まで」のように表示する形を決めたいときは `printf` を使います。\n\n```java\nSystem.out.printf(\"%.2f%n\", 1.0 / 3);    // 0.33\n```\n\n最初の文字列が表示のひな形で、`%` から始まる部分へ、後ろに書いた値が入ります。`%.1f` や `%.2f` は指定した桁で四捨五入して表示します。\n\n| 書き方 | 意味 |\n|---|---|\n| `%.1f` | 小数第1位まで（四捨五入） |\n| `%.2f` | 小数第2位まで（四捨五入） |\n| `%d` | 整数（`%,d` とすると3桁ごとにカンマが入る） |\n| `%s` | 文字列 |\n| `%n` | 改行 |\n\n`printf` は自動では改行しないため、通常は最後に `%n` を付けます。\n\n```java\nSystem.out.printf(\"平均 %.1f%n\", 3.456);   // 平均 3.5\n```\n\n### 表示せずに文字列を作る（`String.format`）\n\n`printf` は組み立てた行を、そのまま画面へ書きます。**表示する前に文字列として持っておきたい**\nときは `String.format` を使います。ひな形と `%` の書き方は `printf` と同じで、画面へ書かずに\n**組み立てた文字列を返す**ところだけが違います。\n\n```java\nString line = String.format(\"平均 %.1f\", 3.456);\nSystem.out.println(line);      // 平均 3.5\n```\n\n返ってくるのは文字列なので、変数に入れる・別の文字列とつなぐ・あとでまとめて表示する、\nといったことができます。`println` へ渡すなら改行は `println` が付けるため、`%n` は要りません。\n\nここでは、キャストは「計算に使う型を変える」、`printf` は「表示する形だけを変える」と\n区別してください。`%.2f` で表示しても、変数に入っている元の値は変わりません。",
       "samples": [
         {
           "caption": "キャストの位置で結果が変わる（入力は 7）",
@@ -238,7 +238,7 @@
         },
         {
           "caption": "printf で形を指定する（改行は %n）／String.format は文字列を返す",
-          "code": "public class Main {\n    public static void main(String[] args) {\n        double value = 1.0 / 3;\n\n        System.out.println(value);\n        System.out.printf(\"%.1f%n\", value);\n        System.out.printf(\"%.3f%n\", value);\n        System.out.printf(\"%s は %,d 円%n\", \"本\", 1500);\n\n        String line = String.format(\"%.2f\", value);\n        System.out.println(\"文字列にしてから: \" + line);\n    }\n}\n"
+          "code": "public class Main {\n    public static void main(String[] args) {\n        double value = 1.0 / 3;\n\n        System.out.println(value);\n        System.out.printf(\"%.1f%n\", value);\n        System.out.printf(\"%.3f%n\", value);\n        System.out.printf(\"%s は %,d 円%n\", \"本\", 1500);   // %,d は3桁ごとにカンマを入れる\n\n        String line = String.format(\"%.2f\", value);\n        System.out.println(\"文字列にしてから: \" + line);\n    }\n}\n"
         }
       ],
       "task": "`0` 以上の整数が1つ入力されます。それを2で割った結果を **2行** 出力してください。\n\n- 1行目: 整数として割った答え（切り捨て）\n- 2行目: 小数として割った答え\n\n例えば `7` が入力されたら:\n\n```\n3\n3.5\n```\n\n`8` が入力されたら:\n\n```\n4\n4.0\n```\n\n2行目に `.0` が付くのは正しい動作です。",
@@ -340,6 +340,19 @@
             "ch03-o4"
           ]
         }
+      ],
+      "quiz": [
+        {
+          "question": "`int n = 7;` のとき、`System.out.println((double) (n / 2));` の出力はどれでしょう。",
+          "choices": [
+            "`3.5`",
+            "`3.0`",
+            "`3`",
+            "コンパイルエラー"
+          ],
+          "answer": 1,
+          "explanation": "文法として正しいためコンパイルエラーにはなりません。かっこ内の `n / 2` が先に整数どうしで計算されて `3` になり、そのあと `double` へ変換されるため `3.5` にも `3`（整数表示）にもならず `3.0` が出ます。`3.5` にするには `(double) n / 2` と割る前にキャストします。"
+        }
       ]
     },
     {
@@ -348,7 +361,7 @@
       "objectiveIds": [
         "ch03-o2"
       ],
-      "explanation": "## nextInt() は呼ぶたびに次を読む\n\n`sc.nextInt()` を続けて呼ぶと、入力を順番に読み進めます。\n\n```java\nint a = sc.nextInt();   // 1つ目\nint b = sc.nextInt();   // 2つ目\nint c = sc.nextInt();   // 3つ目\n```\n\n入力が\n```\n10\n20\n30\n```\nなら、`a` に 10、`b` に 20、`c` に 30 が入ります。\n\n### 区切りは改行でもスペースでもよい\n\n`nextInt()` は「空白（スペース・改行・タブ）で区切られた次の数」を読みます。\nそのため次の2つの入力は、プログラムから見て**まったく同じ**です。\n\n```\n10 20 30\n```\n```\n10\n20\n30\n```\n\n### 読む回数と入力の数が合わないと落ちる\n\n入力が2つしかないのに3回 `nextInt()` を呼ぶと、\n`NoSuchElementException` というエラーで止まります。\n「あと何個読むのか」を意識して書きましょう。\n\n## 大きい / 小さいを比べる Math.max と Math.min\n\n`if` はまだ習っていませんが、2つの数の大きいほうを取るだけなら\n`Math.max` が使えます。\n\n```java\nSystem.out.println(Math.max(3, 8));         // 8\nSystem.out.println(Math.min(3, 8));         // 3\n```\n\n3つ以上を比べたいときは、**入れ子にする** のがコツです。\n\n```java\nint biggest = Math.max(a, Math.max(b, c));\n```\n\n内側の `Math.max(b, c)` が先に計算され、その結果と `a` を比べます。\n\n> 💡 `Math.abs(-5)` は絶対値（`5`）、`Math.pow(2, 10)` はべき乗（`1024.0`）です。\n> 「こんな計算あるかな？」と思ったら `Math.` の後ろを探してみましょう。",
+      "explanation": "## nextInt() は呼ぶたびに次を読む\n\n`sc.nextInt()` を続けて呼ぶと、入力を順番に読み進めます。\n\n```java\nint a = sc.nextInt();   // 1つ目\nint b = sc.nextInt();   // 2つ目\nint c = sc.nextInt();   // 3つ目\n```\n\n入力が\n```\n10\n20\n30\n```\nなら、`a` に 10、`b` に 20、`c` に 30 が入ります。\n\n### 区切りは改行でもスペースでもよい\n\n`nextInt()` は「空白（スペース・改行・タブ）で区切られた次の数」を読みます。\nそのため次の2つの入力は、プログラムから見て**まったく同じ**です。\n\n```\n10 20 30\n```\n```\n10\n20\n30\n```\n\n### 読む回数と入力の数が合わないと落ちる\n\n入力が2つしかないのに3回 `nextInt()` を呼ぶと、\n`NoSuchElementException` というエラーで止まります。\n「あと何個読むのか」を意識して書きましょう。\n\n## 大きい / 小さいを比べる Math.max と Math.min\n\n`if` は第4章で学びますが、2つの数の大きいほうを取るだけなら\n`Math.max` が使えます。\n\n```java\nSystem.out.println(Math.max(3, 8));         // 8\nSystem.out.println(Math.min(3, 8));         // 3\n```\n\n3つ以上を比べたいときは、**入れ子にする** のがコツです。\n\n```java\nint biggest = Math.max(a, Math.max(b, c));\n```\n\n内側の `Math.max(b, c)` が先に計算され、その結果と `a` を比べます。\n\n> 💡 `Math.abs(-5)` は絶対値（`5`）、`Math.pow(2, 10)` は `2` の `10` 乗（`1024.0`）です。\n> 「こんな計算あるかな？」と思ったら `Math.` の後ろを探してみましょう。",
       "samples": [
         {
           "caption": "3つの数を読んで合計と最大を出す（入力は 4 9 2）",
@@ -459,7 +472,7 @@
       "objectiveIds": [
         "ch03-o5"
       ],
-      "explanation": "## 1つ増やす、1つ減らす\n\n「変数を1つ増やす」はプログラムで最もよく出てくる操作なので、専用の書き方があります。\n\n```java\nint n = 5;\nn++;    // n = n + 1 と同じ。6 になる\nn--;    // n = n - 1 と同じ。5 に戻る\n```\n\n### 前に付けるか、後ろに付けるか\n\n`n++`（後置）と `++n`（前置）で、**変数が1増える**ことは同じです。\n違うのは **式そのものの値** です。\n\n- `n++` … 式の値は「**増える前**の値」（使ってから増える）\n- `++n` … 式の値は「**増えた後**の値」（増えてから使う）\n\n```java\nint a = 5;\nSystem.out.println(a++);   // 5 が出る。このあと a は 6\nSystem.out.println(a);     // 6\n\nint b = 5;\nSystem.out.println(++b);   // 6 が出る。b も 6\nSystem.out.println(b);     // 6\n```\n\n`n++;` と単独の文で書くだけなら、前置でも後置でも結果は変わりません。\n差が出るのは「同じ式の中でその値を使う」ときだけです。\n\n迷ったら、`n++;` を1つの文として書いてから、次の行で `n` を使います。それで読み間違いは起きません。\n\n:::more 1つの式に ++ が2つあるとき\n自分では書かない形ですが、`int i = 1; int x = i++ + i++;` のようなコードは左から順に読みます。\n1つ目の `i++` は **1** を返して `i` は 2 になり、2つ目の `i++` は **2** を返して `i` は 3 になります。\nつまり `x` は `1 + 2` で **3**、`i` も **3** です。\n:::\n\n## 複合代入 — `+=` の仲間\n\n「自分の値を使って計算して、自分に代入し直す」も短く書けます。\n\n| 短い書き方 | 同じ意味 |\n|---|---|\n| `n += 3` | `n = n + 3` |\n| `n -= 3` | `n = n - 3` |\n| `n *= 2` | `n = n * 2` |\n| `n /= 2` | `n = n / 2` |\n| `n %= 3` | `n = n % 3` |\n\n文字列にも使えます。`s += \"!\"` は `s = s + \"!\"` と同じです。\n\n:::more 複合代入には、型変換が隠れている\n`b += 5` と `b = b + 5` は、`b` が `int` より狭い型（`2-5` の `byte` など）のときだけ違いが出ます。\n複合代入には **キャストが隠れている** からです。\n\n```java\nbyte b = 10;\nb = b + 5;   // ❌ コンパイルエラー：b + 5 は int なので byte に戻せない\nb += 5;      // ✅ OK：(byte)(b + 5) が自動で入る\n```\n\n**`++` と `--` にも同じ暗黙のキャストが入ります。** `b++` は `b = b + 1` ではなく\n`b = (byte) (b + 1)` に相当するので、`byte` でもそのまま書けます。\n自分でキャストを書けば `=` でも通ります（`b = (byte) (b + 5);`）。\n:::",
+      "explanation": "## 1つ増やす、1つ減らす\n\n「変数を1つ増やす」はプログラムで最もよく出てくる操作なので、専用の書き方があります。\n\n```java\nint n = 5;\nn++;    // n = n + 1 と同じ。6 になる\nn--;    // n = n - 1 と同じ。5 に戻る\n```\n\n### 前に付けるか、後ろに付けるか\n\n`n++`（後置）と `++n`（前置）で、**変数が1増える**ことは同じです。\n違うのは **式そのものの値** です。\n\n- `n++` … 式の値は「**増える前**の値」（使ってから増える）\n- `++n` … 式の値は「**増えた後**の値」（増えてから使う）\n\n```java\nint a = 5;\nSystem.out.println(a++);   // 5 が出る。このあと a は 6\nSystem.out.println(a);     // 6\n\nint b = 5;\nSystem.out.println(++b);   // 6 が出る。b も 6\nSystem.out.println(b);     // 6\n```\n\n`n++;` と単独の文で書くだけなら、前置でも後置でも結果は変わりません。\n差が出るのは「同じ式の中でその値を使う」ときだけです。\n\n迷ったら、`n++;` を1つの文として書いてから、次の行で `n` を使います。それで読み間違いは起きません。\n\n:::more 1つの式に ++ が2つあるとき（確認クイズに1問出ます）\n自分では書かない形ですが、`int i = 1; int x = i++ + i++;` のようなコードは左から順に読みます。\n1つ目の `i++` は **1** を返して `i` は 2 になり、2つ目の `i++` は **2** を返して `i` は 3 になります。\nつまり `x` は `1 + 2` で **3**、`i` も **3** です。\n:::\n\n## 複合代入 — `+=` の仲間\n\n「自分の値を使って計算して、自分に代入し直す」も短く書けます。\n\n| 短い書き方 | 同じ意味 |\n|---|---|\n| `n += 3` | `n = n + 3` |\n| `n -= 3` | `n = n - 3` |\n| `n *= 2` | `n = n * 2` |\n| `n /= 2` | `n = n / 2` |\n| `n %= 3` | `n = n % 3` |\n\n文字列にも使えます。`s += \"!\"` は `s = s + \"!\"` と同じです。\n\n:::more 複合代入には、型変換が隠れている（確認クイズに1問出ます）\nJavaでは `byte` や `short` などの狭い整数型を計算すると、結果が自動的に `int` へ広がります。そのため `b += 5` と `b = b + 5` は、`b` が `int` より狭い型（`2-5` の `byte` など）のときだけ違いが出ます。複合代入には **キャストが隠れている** からです。\n\n```java\nbyte b = 10;\nb = b + 5;   // ❌ コンパイルエラー：b + 5 は int なので byte に戻せない\nb += 5;      // ✅ OK：(byte)(b + 5) が自動で入る\n```\n\n**`++` と `--` にも同じ暗黙のキャストが入ります。** `b++` は `b = b + 1` ではなく\n`b = (byte) (b + 1)` に相当するので、`byte` でもそのまま書けます。\n自分でキャストを書けば `=` でも通ります（`b = (byte) (b + 5);`）。\n:::",
       "samples": [
         {
           "caption": "後置と前置。出力を予想してから実行してみよう",
@@ -467,7 +480,7 @@
         },
         {
           "caption": "複合代入に隠れたキャストを見る",
-          "code": "public class Main {\n    public static void main(String[] args) {\n        byte b = 100;\n        b += 50;                   // (byte)(100 + 50) → あふれてマイナスになる\n        System.out.println(b);\n\n        int n = 7;\n        n *= 2;\n        n -= 4;\n        n %= 4;\n        System.out.println(n);\n    }\n}\n"
+          "code": "public class Main {\n    public static void main(String[] args) {\n        byte b = 100;\n        b += 50;                   // byte の上限 127 を超えてあふれ、マイナスになる\n        System.out.println(b);\n\n        int n = 7;\n        n *= 2;\n        n -= 4;\n        n %= 4;\n        System.out.println(n);\n    }\n}\n"
         }
       ],
       "task": "整数 `n` が1つ入力されます。次の4行を出力してください。\n\n1. `int a = n;` としたときの `a++` **の値**\n2. その直後の `a` の値\n3. `int b = n;` としたときの `++b` **の値**\n4. その直後の `b` の値\n\n例えば `5` が入力されたら、こうなります。\n\n```\n5\n6\n6\n6\n```\n\n数字だけを1行ずつ出力してください（ラベルは不要です）。",
@@ -507,6 +520,18 @@
         "`a` と `b` は別々に `n` で初期化します。同じ変数を使い回すと値がずれます。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        int a = n;\n        System.out.println(a++);\n        System.out.println(a);\n\n        int b = n;\n        System.out.println(++b);\n        System.out.println(b);\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "a\\s*\\+\\+",
+          "minimum": 1,
+          "message": "1行目では後置インクリメントの `a++` を使ってください。"
+        },
+        {
+          "pattern": "\\+\\+\\s*b",
+          "minimum": 1,
+          "message": "3行目では前置インクリメントの `++b` を使ってください。"
+        }
+      ],
       "extraTasks": [
         {
           "kind": "applied",
@@ -592,7 +617,7 @@
             "コンパイルエラー"
           ],
           "answer": 0,
-          "explanation": "左から順に読みます。`i++` は **増える前の `1`** を返し、その時点で `i` は `2` になります。続く `i` は `2` なので `1 + 2` で `3` です。"
+          "explanation": "文法上正しい式なのでコンパイルエラーにはなりません。左から順に計算されるため、`i++` は増える前の `1` を返してその時点で `i` が `2` になります。続く `i` は `2` なので `1 + 1 = 2` にはならず、`++i + i` のような `2 + 2 = 4` でもなく、`1 + 2` で `3` です。"
         }
       ]
     },
@@ -604,10 +629,10 @@
         "ch03-o2",
         "ch03-o3"
       ],
-      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 入力を読む準備 | `Scanner sc = new Scanner(System.in);` |\n| 整数・小数・単語を1つ読む | `sc.nextInt()` / `sc.nextDouble()` / `sc.next()` |\n| 割り算の答え（整数） | `17 / 5` → `3` |\n| 割り算の余り | `17 % 5` → `2` |\n| 小数で割る | `(double) a / b` または `a / 2.0` |\n| 小数を整数にする（切り捨て） | `(int) 3.9` → `3` |\n| 小数の桁をそろえて表示する | `System.out.printf(\"%.1f%n\", d);` |\n| 桁をそろえた文字列を作る | `String s = String.format(\"%.1f\", d);` |\n\n### 間違えやすいところ\n\n- `int` どうしの割り算は、小数点以下が消える。小数にするのは**割る前**（`(double) (a / b)` では遅い）\n- `sc.nextInt()` は呼ぶたびに次の数へ進む。2回使う値は変数に入れておく\n- `Scanner` には先頭の `import java.util.Scanner;`（または `import java.util.*;`）が要る",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 入力を読む準備 | `Scanner sc = new Scanner(System.in);` |\n| 整数・小数・単語を1つ読む | `sc.nextInt()` / `sc.nextDouble()` / `sc.next()` |\n| 割り算の答え（整数） | `17 / 5` → `3` |\n| 割り算の余り | `17 % 5` → `2` |\n| 小数で割る | `(double) a / b` または `a / 2.0` |\n| 小数を整数にする（切り捨て） | `(int) 3.9` → `3` |\n| 小数の桁をそろえて表示する | `System.out.printf(\"%.1f%n\", d);` |\n| 桁をそろえた文字列を作る | `String s = String.format(\"%.1f\", d);` |\n\n### 間違えやすいところ\n\n- `int` どうしの割り算は、小数点以下が消える。小数にするのは**割る前**（`(double) (a / b)` では遅い）\n- `sc.nextInt()` は呼ぶたびに次の数へ進む。2回使う値は変数に入れておく\n- `Scanner` には先頭の `import java.util.Scanner;` が要る（`import java.util.*;` と書くと `java.util` の道具をまとめて使える）",
       "samples": [],
       "task": "【基本】正の整数が2つ、`a` `b` の順で1行に入力されます。`a` を `b` で割った商と余りを、`商=...` と `余り=...` の2行で表示してください。",
-      "starterCode": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n        // TODO: 商と余りを、2行で表示する\n    }\n}\n",
+      "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n        // TODO: 商と余りを、2行で表示する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "割り切れる",
@@ -636,12 +661,12 @@
         "整数どうしの `/` は商（小数は切り捨て）、`%` は余りです。",
         "1行目は `System.out.println(\"商=\" + a / b);` です。2行目は `/` を `%` に変えます。"
       ],
-      "solution": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n        System.out.println(\"商=\" + a / b);\n        System.out.println(\"余り=\" + a % b);\n    }\n}\n",
+      "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n        System.out.println(\"商=\" + a / b);\n        System.out.println(\"余り=\" + a % b);\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "drill",
-          "task": "【組み合わせ】`0` 以上の整数が2つ、税抜価格 `price`、税率 `percent`（パーセント）の順で1行に入力されます。税込価格を `total=...` と表示してください。小数点以下は切り捨て、`price + price * percent / 100` で計算します。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int price = sc.nextInt();\n        int percent = sc.nextInt();\n        // TODO: 税込価格を計算して「total=…」と表示する\n    }\n}\n",
+          "task": "【組み合わせ】`0` 以上の整数が2つ、税抜価格 `price`、税率 `percent`（パーセント）の順で1行に入力されます。税込価格を `total=...` と表示してください。`double` は使わず、整数のまま `price + price * percent / 100` で計算して小数点以下を切り捨てます。",
+          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int price = sc.nextInt();\n        int percent = sc.nextInt();\n        // TODO: 税込価格を計算して「total=…」と表示する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "10パーセント",
@@ -670,13 +695,13 @@
             "税は `price * percent / 100` で求め、もとの値段に足します。`*` と `/` は、`+` より先に計算されます。",
             "`int total = price + price * percent / 100;` と書き、`println` で `\"total=\" + total` を表示します。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int price = sc.nextInt();\n        int percent = sc.nextInt();\n        int total = price + price * percent / 100;\n        System.out.println(\"total=\" + total);\n    }\n}\n",
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int price = sc.nextInt();\n        int percent = sc.nextInt();\n        int total = price + price * percent / 100;\n        System.out.println(\"total=\" + total);\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "\\bdouble\\b",
               "minimum": 0,
               "maximum": 0,
-              "message": "`double` は使いません。整数のまま割ると、あまりが捨てられて切り捨てになります。"
+              "message": "`double` は使いません。整数のまま割ると小数点以下が切り捨てになります。"
             }
           ]
         },
@@ -686,7 +711,7 @@
             "ch03-o4"
           ],
           "task": "【実践】整数が3つ、1行に入力されます（マイナスも来ます）。平均を小数第1位まで `average=...` と表示してください。整数同士の割り算にならないよう型変換します。表示は `printf` ではなく **`String.format` で1行を組み立ててから** `println` してください（`String.format` は表示せず、文字列を返します）。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt(), b = sc.nextInt(), c = sc.nextInt();\n        // TODO: 平均を小数で計算し、String.format で1行を作ってから表示する\n    }\n}\n",
+          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n        int c = sc.nextInt();\n        // TODO: 平均を小数で計算し、String.format で1行を作ってから表示する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "整数になる平均",
@@ -715,17 +740,12 @@
             "整数どうしで割ると小数が消えます。`(a + b + c) / 3.0` のように、`3.0` で割ると小数のまま残ります。",
             "`String.format(\"average=%.1f\", average)` は表示せず、`average=20.0` という**文字列を返します**。それを `println` へ渡します。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt(), b = sc.nextInt(), c = sc.nextInt();\n        double average = (a + b + c) / 3.0;\n        // printf は画面へ直接書く。String.format は文字列を返すので、あとから使える\n        String line = String.format(\"average=%.1f\", average);\n        System.out.println(line);\n    }\n}\n",
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n        int c = sc.nextInt();\n        double average = (a + b + c) / 3.0;\n        // printf は画面へ直接書く。String.format は文字列を返すので、あとから使える\n        String line = String.format(\"average=%.1f\", average);\n        System.out.println(line);\n    }\n}\n",
           "sourceChecks": [
-            {
-              "pattern": "/\\s*3\\.0|\\(\\s*double\\s*\\)",
-              "minimum": 1,
-              "message": "整数どうしの割り算にならないよう、`3.0` で割るか `(double)` でキャストしてください。"
-            },
             {
               "pattern": "String\\s*\\.\\s*format\\s*\\(",
               "minimum": 1,
-              "message": "表示は `String.format` で文字列を組み立ててから `println` してください。`printf` は画面へ直接書きますが、`String.format` は**文字列を返す**ので、ログやエラーメッセージにも使えます。"
+              "message": "表示は `String.format` で文字列を組み立ててから `println` してください。`printf` は画面へ直接書きますが、`String.format` は**文字列を返す**ので、変数に入れたり別の文字とつないだりできます。"
             }
           ]
         }

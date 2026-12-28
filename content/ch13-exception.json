@@ -153,6 +153,18 @@
             }
           ]
         }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "\\btry\\b",
+          "minimum": 1,
+          "message": "`if (b == 0)` ではなく `try-catch` で例外を受け止めてください。"
+        },
+        {
+          "pattern": "catch\\s*\\(\\s*ArithmeticException\\b",
+          "minimum": 1,
+          "message": "`catch (ArithmeticException e)` で0除算の例外を受け止めてください。"
+        }
       ]
     },
     {
@@ -161,7 +173,7 @@
       "objectiveIds": [
         "ch13-o2"
       ],
-      "explanation": "この回でできるようになること … **起きた例外の種類ごとに、違う対応をする**。\n\n## catch はいくつでも並べられる\n\n起きうる例外が複数あるなら、`catch` を並べて書き分けられます。\n\n```java\ntry {\n    System.out.println(arr[i] / d);\n} catch (ArrayIndexOutOfBoundsException e) {\n    System.out.println(\"範囲外\");\n} catch (ArithmeticException e) {\n    System.out.println(\"0除算\");\n}\n```\n\n投げられた例外は **上から順に** 照合され、**最初に一致した1つだけ** が実行されます。\n2つ以上の `catch` が動くことはありません。\n\n## 例外にも継承関係がある\n\n例外はクラスなので、親子関係があります。\n図の **検査例外／非検査** の区別は `13-4` で扱います。ここでは親子関係だけを見てください。\n\n```svg 検査例外は `Exception` のうち `RuntimeException` を除いた部分。`Error` と `RuntimeException` の下は非検査\n<svg viewBox=\"0 0 720 356\">\n  <rect class=\"fig-box\" x=\"20\" y=\"30\" width=\"150\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"95\" y=\"46\" text-anchor=\"middle\">Throwable</text>\n\n  <rect class=\"fig-box\" x=\"56\" y=\"76\" width=\"180\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"146\" y=\"92\" text-anchor=\"middle\">Error</text>\n  <rect class=\"fig-box\" x=\"56\" y=\"120\" width=\"180\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"146\" y=\"136\" text-anchor=\"middle\">Exception</text>\n\n  <rect class=\"fig-box-accent\" x=\"96\" y=\"164\" width=\"220\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"206\" y=\"180\" text-anchor=\"middle\">IOException など</text>\n  <rect class=\"fig-box\" x=\"96\" y=\"208\" width=\"220\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"206\" y=\"224\" text-anchor=\"middle\">RuntimeException</text>\n\n  <rect class=\"fig-box\" x=\"136\" y=\"252\" width=\"264\" height=\"92\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"150\" y=\"270\">ArithmeticException</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"150\" y=\"292\">NullPointerException</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"150\" y=\"314\">IndexOutOfBoundsException</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-faint\" x=\"152\" y=\"334\">└ ArrayIndexOutOfBoundsException</text>\n\n  <path class=\"fig-line-soft\" d=\"M 30 62 L 30 92 L 52 92\"/>\n  <path class=\"fig-line-soft\" d=\"M 30 92 L 30 136 L 52 136\"/>\n  <path class=\"fig-line-soft\" d=\"M 66 152 L 66 180 L 92 180\"/>\n  <path class=\"fig-line-soft\" d=\"M 66 180 L 66 224 L 92 224\"/>\n  <path class=\"fig-line-soft\" d=\"M 106 240 L 106 296 L 132 296\"/>\n\n  <path class=\"fig-line-soft\" d=\"M 424 76 L 410 76 L 410 108 L 424 108\"/>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"434\" y=\"80\">非検査 — catch を強制されない</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"434\" y=\"102\">回復できない重大な異常なので捕まえない</text>\n\n  <path class=\"fig-line-accent\" d=\"M 424 164 L 410 164 L 410 196 L 424 196\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"434\" y=\"168\">検査例外 — catch か throws が必須</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"434\" y=\"190\">コンパイラが書き忘れを教えてくれる</text>\n\n  <path class=\"fig-line-soft\" d=\"M 424 208 L 410 208 L 410 344 L 424 344\"/>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"434\" y=\"240\">非検査 — catch を強制されない</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"434\" y=\"262\">書き方を直せば起きないもの。</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"434\" y=\"282\">catch より前に条件を確かめる方が良い</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"434\" y=\"320\">下ほど狭い例外。catch は狭い方から並べる</text>\n</svg>\n```\n\n`catch` は **サブクラスの例外も受け止めます**。そのため\n`catch (Exception e)` と書けば、ほとんど何でも受け止められます。\n\n```java\ncatch (RuntimeException e)      // ArithmeticException も NPE も受け止める\ncatch (Exception e)             // さらに広い\n```\n\n> ⚠️ 間違えやすい点 … **広い `catch` を先に書くとコンパイルエラー** です。\n\n```java\ntry {\n    ...\n} catch (Exception e) {                        // 先に全部受け止めてしまう\n    ...\n} catch (ArithmeticException e) {              // ❌ ここには絶対に来ない\n    ...\n}\n```\n\n後ろの `catch` に到達する可能性がないので、コンパイラが「到達不能」と怒ります。\n**狭い（子の）例外を先、広い（親の）例外を後** に書く、と覚えてください。\n\n## マルチキャッチ\n\n処理が同じなら、`|` で並べて1つにまとめられます。\n\n```java\n} catch (ArithmeticException | ArrayIndexOutOfBoundsException e) {\n    System.out.println(\"計算できません\");\n}\n```\n\n> ⚠️ 間違えやすい点 … マルチキャッチに **親子関係のある例外を並べるとコンパイルエラー** です（`catch (Exception | ArithmeticException e)` は不可）。片方で足りるからです。\n\n## どちらが先に起きるか\n\n1つの式に危険が2つあるときは、**評価される順** で決まります。\n\n```java\nSystem.out.println(arr[i] / d);\n```\n\n`arr[i]` を取り出してから割り算をするので、`i` が範囲外かつ `d` が `0` なら\n**`ArrayIndexOutOfBoundsException` が先** に投げられます。\n式を左から順に読む、という基本がそのまま効きます。",
+      "explanation": "この回でできるようになること … **起きた例外の種類ごとに、違う対応をする**。\n\n## catch はいくつでも並べられる\n\n起きうる例外が複数あるなら、`catch` を並べて書き分けられます。\n\n```java\ntry {\n    System.out.println(arr[i] / d);\n} catch (ArrayIndexOutOfBoundsException e) {\n    System.out.println(\"範囲外\");\n} catch (ArithmeticException e) {\n    System.out.println(\"0除算\");\n}\n```\n\n投げられた例外は **上から順に** 照合され、**最初に一致した1つだけ** が実行されます。\n2つ以上の `catch` が動くことはありません。\n\n## 例外にも継承関係がある\n\n例外はクラスなので、親子関係があります。\n図の **検査例外／非検査** の区別は `13-4` で扱います。ここでは親子関係だけを見てください。\n\n```svg 検査例外は `Exception` のうち `RuntimeException` を除いた部分。`Error` と `RuntimeException` の下は非検査\n<svg viewBox=\"0 0 720 356\">\n  <rect class=\"fig-box\" x=\"20\" y=\"30\" width=\"150\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"95\" y=\"46\" text-anchor=\"middle\">Throwable</text>\n\n  <rect class=\"fig-box\" x=\"56\" y=\"76\" width=\"180\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"146\" y=\"92\" text-anchor=\"middle\">Error</text>\n  <rect class=\"fig-box\" x=\"56\" y=\"120\" width=\"180\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"146\" y=\"136\" text-anchor=\"middle\">Exception</text>\n\n  <rect class=\"fig-box-accent\" x=\"96\" y=\"164\" width=\"220\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"206\" y=\"180\" text-anchor=\"middle\">IOException など</text>\n  <rect class=\"fig-box\" x=\"96\" y=\"208\" width=\"220\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"206\" y=\"224\" text-anchor=\"middle\">RuntimeException</text>\n\n  <rect class=\"fig-box\" x=\"136\" y=\"252\" width=\"264\" height=\"92\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"150\" y=\"270\">ArithmeticException</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"150\" y=\"292\">NullPointerException</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"150\" y=\"314\">IndexOutOfBoundsException</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-faint\" x=\"152\" y=\"334\">└ ArrayIndexOutOfBoundsException</text>\n\n  <path class=\"fig-line-soft\" d=\"M 30 62 L 30 92 L 52 92\"/>\n  <path class=\"fig-line-soft\" d=\"M 30 92 L 30 136 L 52 136\"/>\n  <path class=\"fig-line-soft\" d=\"M 66 152 L 66 180 L 92 180\"/>\n  <path class=\"fig-line-soft\" d=\"M 66 180 L 66 224 L 92 224\"/>\n  <path class=\"fig-line-soft\" d=\"M 106 240 L 106 296 L 132 296\"/>\n\n  <path class=\"fig-line-soft\" d=\"M 424 76 L 410 76 L 410 108 L 424 108\"/>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"434\" y=\"80\">非検査 — catch を強制されない</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"434\" y=\"102\">回復できない重大な異常なので捕まえない</text>\n\n  <path class=\"fig-line-accent\" d=\"M 424 164 L 410 164 L 410 196 L 424 196\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"434\" y=\"168\">検査例外 — catch か throws が必須</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"434\" y=\"190\">コンパイラが書き忘れを教えてくれる</text>\n\n  <path class=\"fig-line-soft\" d=\"M 424 208 L 410 208 L 410 344 L 424 344\"/>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"434\" y=\"240\">非検査 — catch を強制されない</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"434\" y=\"262\">書き方を直せば起きないもの。</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"434\" y=\"282\">catch より前に条件を確かめる方が良い</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"434\" y=\"320\">下ほど狭い例外。catch は狭い方から並べる</text>\n</svg>\n```\n\n`catch` は **サブクラスの例外も受け止めます**。そのため\n`catch (Exception e)` と書けば、ほとんど何でも受け止められます。\n\n```java\ncatch (RuntimeException e)      // ArithmeticException も NullPointerException も受け止める\ncatch (Exception e)             // さらに広い\n```\n\n> ⚠️ 間違えやすい点 … **広い `catch` を先に書くとコンパイルエラー** です。\n\n```java\ntry {\n    ...\n} catch (Exception e) {                        // 先に全部受け止めてしまう\n    ...\n} catch (ArithmeticException e) {              // ❌ ここには絶対に来ない\n    ...\n}\n```\n\n後ろの `catch` に到達する可能性がないので、コンパイラが「到達不能」と怒ります。\n**狭い（子の）例外を先、広い（親の）例外を後** に書く、と覚えてください。\n\n## マルチキャッチ\n\n処理が同じなら、`|` で並べて1つにまとめられます。\n\n```java\n} catch (ArithmeticException | ArrayIndexOutOfBoundsException e) {\n    System.out.println(\"計算できません\");\n}\n```\n\n> ⚠️ 間違えやすい点 … マルチキャッチに **親子関係のある例外を並べるとコンパイルエラー** です（`catch (Exception | ArithmeticException e)` は不可）。片方で足りるからです。\n\n## どちらが先に起きるか\n\n1つの式に危険が2つあるときは、**評価される順** で決まります。\n\n```java\nSystem.out.println(arr[i] / d);\n```\n\n`arr[i]` を取り出してから割り算をするので、`i` が範囲外かつ `d` が `0` なら\n**`ArrayIndexOutOfBoundsException` が先** に投げられます。\n式を左から順に読む、という基本がそのまま効きます。",
       "samples": [
         {
           "caption": "2種類の例外を書き分ける",
@@ -289,6 +301,12 @@
               "pattern": "catch\\s*\\(\\s*(RuntimeException|Exception)\\b",
               "minimum": 1,
               "message": "広い `catch (RuntimeException e)` を用意し、**マルチキャッチより後ろ** に置いてください（順序を逆にするとコンパイルエラーです）。"
+            },
+            {
+              "pattern": "\\bcatch\\s*\\(",
+              "minimum": 2,
+              "maximum": 2,
+              "message": "`catch` はマルチキャッチと `RuntimeException` の2つだけにしてください。"
             }
           ]
         }
@@ -316,6 +334,13 @@
           "answer": 2,
           "explanation": "広い方が優先される仕組みはなく、`catch` は1つしか実行されないので順に動くこともありません。受け止められないわけでもありません。`ArithmeticException` は `Exception` の子なので、`Exception` だけで足ります。親子をマルチキャッチへ並べるとコンパイルエラーです。"
         }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "\\bcatch\\s*\\(",
+          "minimum": 2,
+          "message": "`ArrayIndexOutOfBoundsException` と `ArithmeticException` の2つに `catch` を書き分けてください。"
+        }
       ]
     },
     {
@@ -324,7 +349,7 @@
       "objectiveIds": [
         "ch13-o3"
       ],
-      "explanation": "この回でできるようになること … **途中で例外が起きても `return` しても、必ず通る「後片付け」を書く**。\n\n## 例外が起きても、起きなくても\n\n`try` には `finally` ブロックも付けられます。通常、ここに書いた処理は\n**例外の有無にかかわらず、`try` / `catch` から制御が移る前に実行されます**。\n\n```java\ntry {\n    System.out.println(\"try の中\");\n} catch (Exception e) {\n    System.out.println(\"catch の中\");\n} finally {\n    System.out.println(\"finally の中\");\n}\n```\n\n```svg 例外が起きても起きなくても、`finally` を通ってから次へ進む\n<svg viewBox=\"0 0 720 318\">\n  <text class=\"fig-t fig-title\" x=\"170\" y=\"22\" text-anchor=\"middle\">① 例外が起きなかったとき</text>\n  <text class=\"fig-t fig-title\" x=\"530\" y=\"22\" text-anchor=\"middle\">② try の途中で例外が起きたとき</text>\n\n  <rect class=\"fig-box\" x=\"70\" y=\"40\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"170\" y=\"60\" text-anchor=\"middle\">try { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"170\" y=\"80\" text-anchor=\"middle\">最後まで実行される</text>\n  <line class=\"fig-line\" x1=\"170\" y1=\"96\" x2=\"170\" y2=\"174\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"182\" y=\"134\">catch は飛ばす</text>\n\n  <rect class=\"fig-box\" x=\"430\" y=\"40\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"530\" y=\"60\" text-anchor=\"middle\">try { ... }</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"530\" y=\"80\" text-anchor=\"middle\">例外が発生 — 残りは実行されない</text>\n  <line class=\"fig-line-ng\" x1=\"530\" y1=\"96\" x2=\"530\" y2=\"110\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box\" x=\"430\" y=\"114\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"530\" y=\"131\" text-anchor=\"middle\">catch { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"530\" y=\"149\" text-anchor=\"middle\">最初に一致した1つだけ</text>\n  <line class=\"fig-line\" x1=\"530\" y1=\"160\" x2=\"530\" y2=\"174\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box-accent\" x=\"70\" y=\"178\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"170\" y=\"195\" text-anchor=\"middle\">finally { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"170\" y=\"213\" text-anchor=\"middle\">どちらの道でも通る</text>\n  <rect class=\"fig-box-accent\" x=\"430\" y=\"178\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"530\" y=\"195\" text-anchor=\"middle\">finally { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"530\" y=\"213\" text-anchor=\"middle\">どちらの道でも通る</text>\n\n  <line class=\"fig-line\" x1=\"170\" y1=\"224\" x2=\"170\" y2=\"240\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"530\" y1=\"224\" x2=\"530\" y2=\"240\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-dim\" x=\"70\" y=\"244\" width=\"200\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim\" x=\"170\" y=\"264\" text-anchor=\"middle\">次の処理へ</text>\n  <rect class=\"fig-box-dim\" x=\"430\" y=\"244\" width=\"200\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim\" x=\"530\" y=\"264\" text-anchor=\"middle\">次の処理へ</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"306\" text-anchor=\"middle\">一致する catch が無いときも、finally を実行してから呼び出し元へ例外が伝わる</text>\n</svg>\n```\n\nファイルを閉じる、接続を切る、といった「後片付け」を書く場所です。\n例外が起きたときだけ閉じ忘れる、という事故を防げます。ただし、現在のJavaでは\nファイルなどの `AutoCloseable` は、原則として `try-with-resources`（13-5）で閉じます。\n\n## return しても finally は走る\n\n`try` や `catch` の中で `return` しても、通常は\n**メソッドを抜ける直前に `finally` が実行されます**。\n\n```java\nstatic String check(int n) {\n    try {\n        if (n < 0) {\n            throw new IllegalArgumentException(\"マイナス\");\n        }\n        return \"正常\";\n    } catch (IllegalArgumentException e) {\n        return \"異常\";\n    } finally {\n        System.out.println(\"finally\");\n    }\n}\n```\n\n`check(5)` の結果を出力すると、`finally`、`正常` の順になります。戻り値は先に決まりますが、\n呼び出し元へ戻る前に `finally` の処理が入るためです。\n\n## throw — 自分で例外を投げる\n\n```java\nthrow new IllegalArgumentException(\"マイナス\");\n```\n\n`new` で例外オブジェクトを作って `throw` します。「引数がおかしい」\n「状態がおかしい」を呼び出し元に伝えたいときに使います。投げた時点で後続の文は実行されず、対応する `catch` を探します。\n\n> 💡 `throw`（投げる）と `throws`（投げる可能性を宣言する）は別物です。次のレッスンで `throws` を扱います。\n\n## finally で return してはいけない\n\n`finally` の中に `return` を書くと、**`try` や `catch` の `return` を上書きします**。\n\n```java\nstatic int bad() {\n    try {\n        return 1;\n    } finally {\n        return 2;        // 1 は捨てられて 2 が返る\n    }\n}\n```\n\n例外まで隠す可能性があるため、`finally` には `return` を書かず、後片付けだけにします。\n\n:::more `finally` が動かない例外的な場面\n`System.exit(...)` や `Runtime.halt(...)` でJVMを終了した場合、プロセスが強制終了・クラッシュした場合、\nまたは処理が `try` から永久に抜けない場合など、`finally` が実行されない状況もあります。\nしたがって「どんな状況でも必ず」ではなく、**JVMが通常どおり制御を移す際に実行される**と理解してください。\n:::\n\n## 実行される順番\n\n例外が捕捉された場合は `try`（中断まで）→ `catch` → `finally`、\n例外が起きなければ `try` → `finally` です。捕捉されない例外でも、通常は呼び出し元へ伝わる前に `finally` が動きます。",
+      "explanation": "この回でできるようになること … **途中で例外が起きても `return` しても、必ず通る「後片付け」を書く**。\n\n## 例外が起きても、起きなくても\n\n`try` には `finally` ブロックも付けられます。通常、ここに書いた処理は\n**例外の有無にかかわらず、`try` / `catch` から制御が移る前に実行されます**。\n\n```java\ntry {\n    System.out.println(\"try の中\");\n} catch (Exception e) {\n    System.out.println(\"catch の中\");\n} finally {\n    System.out.println(\"finally の中\");\n}\n```\n\n```svg 例外が起きても起きなくても、`finally` を通ってから次へ進む\n<svg viewBox=\"0 0 720 318\">\n  <text class=\"fig-t fig-title\" x=\"170\" y=\"22\" text-anchor=\"middle\">① 例外が起きなかったとき</text>\n  <text class=\"fig-t fig-title\" x=\"530\" y=\"22\" text-anchor=\"middle\">② try の途中で例外が起きたとき</text>\n\n  <rect class=\"fig-box\" x=\"70\" y=\"40\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"170\" y=\"60\" text-anchor=\"middle\">try { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"170\" y=\"80\" text-anchor=\"middle\">最後まで実行される</text>\n  <line class=\"fig-line\" x1=\"170\" y1=\"96\" x2=\"170\" y2=\"174\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"182\" y=\"134\">catch は飛ばす</text>\n\n  <rect class=\"fig-box\" x=\"430\" y=\"40\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"530\" y=\"60\" text-anchor=\"middle\">try { ... }</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"530\" y=\"80\" text-anchor=\"middle\">例外が発生 — 残りは実行されない</text>\n  <line class=\"fig-line-ng\" x1=\"530\" y1=\"96\" x2=\"530\" y2=\"110\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box\" x=\"430\" y=\"114\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"530\" y=\"131\" text-anchor=\"middle\">catch { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"530\" y=\"149\" text-anchor=\"middle\">最初に一致した1つだけ</text>\n  <line class=\"fig-line\" x1=\"530\" y1=\"160\" x2=\"530\" y2=\"174\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box-accent\" x=\"70\" y=\"178\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"170\" y=\"195\" text-anchor=\"middle\">finally { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"170\" y=\"213\" text-anchor=\"middle\">どちらの道でも通る</text>\n  <rect class=\"fig-box-accent\" x=\"430\" y=\"178\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"530\" y=\"195\" text-anchor=\"middle\">finally { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"530\" y=\"213\" text-anchor=\"middle\">どちらの道でも通る</text>\n\n  <line class=\"fig-line\" x1=\"170\" y1=\"224\" x2=\"170\" y2=\"240\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"530\" y1=\"224\" x2=\"530\" y2=\"240\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-dim\" x=\"70\" y=\"244\" width=\"200\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim\" x=\"170\" y=\"264\" text-anchor=\"middle\">次の処理へ</text>\n  <rect class=\"fig-box-dim\" x=\"430\" y=\"244\" width=\"200\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim\" x=\"530\" y=\"264\" text-anchor=\"middle\">次の処理へ</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"306\" text-anchor=\"middle\">一致する catch が無いときも、finally を実行してから呼び出し元へ例外が伝わる</text>\n</svg>\n```\n\nファイルを閉じる、接続を切る、といった「後片付け」を書く場所です。\n例外が起きたときだけ閉じ忘れる、という事故を防げます。ただし、現在のJavaでは\nファイルなどの `AutoCloseable` は、原則として `try-with-resources`（13-5）で閉じます。\n\n## return しても finally は走る\n\n`try` や `catch` の中で `return` しても、通常は\n**メソッドを抜ける直前に `finally` が実行されます**。\n\n```java\nstatic String check(int n) {\n    try {\n        if (n < 0) {\n            throw new IllegalArgumentException(\"マイナス\");\n        }\n        return \"正常\";\n    } catch (IllegalArgumentException e) {\n        return \"異常\";\n    } finally {\n        System.out.println(\"finally\");\n    }\n}\n```\n\n`check(5)` の結果を出力すると、`finally`、`正常` の順になります。戻り値は先に決まりますが、\n呼び出し元へ戻る前に `finally` の処理が入るためです（`IllegalArgumentException` は引数が不正なときに使う標準の非検査例外です）。\n\n## throw — 自分で例外を投げる\n\n```java\nthrow new IllegalArgumentException(\"マイナス\");\n```\n\n`new` で例外オブジェクトを作って `throw` します。「引数がおかしい」\n「状態がおかしい」を呼び出し元に伝えたいときに使います。投げた時点で後続の文は実行されず、対応する `catch` を探します。\n\n> 💡 `throw`（投げる）と `throws`（投げる可能性を宣言する）は別物です。次のレッスンで `throws` を扱います。\n\n## finally で return してはいけない\n\n`finally` の中に `return` を書くと、**`try` や `catch` の `return` を上書きします**。\n\n```java\nstatic int bad() {\n    try {\n        return 1;\n    } finally {\n        return 2;        // 1 は捨てられて 2 が返る\n    }\n}\n```\n\n例外まで隠す可能性があるため、`finally` には `return` を書かず、後片付けだけにします。\n\n:::more `finally` が動かない例外的な場面\n`System.exit(...)` や `Runtime.halt(...)` でJVMを終了した場合、プロセスが強制終了・クラッシュした場合、\nまたは処理が `try` から永久に抜けない場合など、`finally` が実行されない状況もあります。\nしたがって「どんな状況でも必ず」ではなく、**JVMが通常どおり制御を移す際に実行される**と理解してください。\n:::\n\n## 実行される順番\n\n例外が捕捉された場合は `try`（中断まで）→ `catch` → `finally`、\n例外が起きなければ `try` → `finally` です。捕捉されない例外でも、通常は呼び出し元へ伝わる前に `finally` が動きます。",
       "samples": [
         {
           "caption": "return しても finally が先に走る",
@@ -382,6 +407,16 @@
           "pattern": "\\bfinally\\b",
           "minimum": 1,
           "message": "`片付け` の行は `finally` の中に1か所だけ書いてください（`return` の前に書き写す形にしないこと）。"
+        },
+        {
+          "pattern": "throw\\s+new\\s+IllegalArgumentException",
+          "minimum": 1,
+          "message": "`n < 0` のときは `throw new IllegalArgumentException(...)` で例外を投げてください。"
+        },
+        {
+          "pattern": "\\bcatch\\s*\\(",
+          "minimum": 1,
+          "message": "投げた例外を `catch (IllegalArgumentException e)` で受け止めてください。"
         }
       ],
       "extraTasks": [
@@ -444,6 +479,12 @@
               "pattern": "\\bfinally\\b",
               "minimum": 1,
               "message": "`half` は `catch` を書かず、`try` と `finally` だけで書いてください。"
+            },
+            {
+              "pattern": "\\bcatch\\s*\\(",
+              "minimum": 1,
+              "maximum": 1,
+              "message": "`half` の中には `catch` を書かず、`main` の1か所だけで受け止めてください。"
             }
           ]
         }
@@ -468,7 +509,7 @@
       "objectiveIds": [
         "ch13-o4"
       ],
-      "explanation": "この回でできるようになること … **「このメソッドは失敗するかもしれない」と、呼ぶ人に知らせる**。\n\n## 2種類の例外\n\n例外は大きく2つに分かれます。この区別は例外を扱う際の中心テーマです。\n\n- **非検査例外**（unchecked）… `RuntimeException` とそのサブクラス、および `Error`\n- **検査例外**（checked）… それ以外の `Exception`（`IOException` など）\n\n違いは **コンパイラが対処を強制するかどうか** だけです。\n\n| | 非検査例外 | 検査例外 |\n|---|---|---|\n| 例 | `NullPointerException` `ArithmeticException` | `IOException` `Exception` |\n| 対処を書くのは必須か | 不要（書いてもよい） | **必須**（`try-catch` で受け止めるか、このあとの `throws` で宣言する。どちらも無いとコンパイルエラー） |\n| 想定される原因 | プログラムの間違い | 外部要因（ファイルがない、通信が切れた） |\n\n`0` で割る可能性のある式に毎回 `try-catch` を書かされたら大変です。\nそのため「プログラムを直せば起きない」種類は強制されません。\n一方「ファイルが存在しない」はどう書いても起こりうるので、備えを強制されます。\n\n## throws — 「投げるかもしれない」と宣言する\n\n検査例外を投げるメソッドは、**宣言に `throws` を書く義務** があります。\n\n```java\nstatic int check(int n) throws TooSmallException {\n    if (n < 10) {\n        throw new TooSmallException(\"小さすぎます: \" + n);\n    }\n    return n;\n}\n```\n\n`throws` は「このメソッドを呼ぶと、この例外が飛んでくるかもしれません」という予告です。\n呼び出す側は **2つのうちどちらか** を選ばなければなりません。\n\n1. `try-catch` で受け止める\n2. 自分も `throws` を書いて、さらに呼び出し元に投げる\n\n```java\ntry {\n    System.out.println(check(5));\n} catch (TooSmallException e) {\n    System.out.println(\"NG \" + e.getMessage());\n}\n```\n\nどちらもしないとコンパイルエラーです。\n\n> ⚠️ 間違えやすい点 … `throw`（文）と `throws`（宣言）は取り違えやすい語です。`throw new Xxx();` は投げる文、`throws Xxx` はメソッド宣言の一部です。\n\n## 自分の例外クラスを作る\n\n例外もクラスなので、継承して自分専用のものを作れます。\n\n```java\nclass TooSmallException extends Exception {      // Exception を継承 → 検査例外\n    TooSmallException(String message) {\n        super(message);                          // メッセージを親に預ける\n    }\n}\n```\n\n`super(message)` で預けたメッセージは、`getMessage()` で取り出せます。\n\n:::more 親を `Exception` と `RuntimeException` のどちらにするか\n継承する親を変えると種類が変わります。\n\n- `extends Exception` … **検査例外**（呼び出し側に対処を強制する）\n- `extends RuntimeException` … **非検査例外**（強制しない）\n\n「呼び出し側に必ず考えさせたい」なら `Exception`、\n「プログラムの間違いだから直してほしい」なら `RuntimeException` を選びます。\n\n> 💡 `Error` は継承しません。`OutOfMemoryError` のように、アプリケーションでは回復できない異常のための階層です。`catch (Throwable t)` で受け止めることは文法上できますが、ふつうはしません。\n:::",
+      "explanation": "この回でできるようになること … **「このメソッドは失敗するかもしれない」と、呼ぶ人に知らせる**。\n\n## 2種類の例外\n\n例外は大きく2つに分かれます。この区別は例外を扱う際の中心テーマです。\n\n- **非検査例外**（unchecked）… `RuntimeException` とそのサブクラス、および `Error` とそのサブクラス\n- **検査例外**（checked）… それ以外の `Exception`（`IOException` など）\n\n違いは **コンパイラが対処を強制するかどうか** だけです。\n\n| | 非検査例外 | 検査例外 |\n|---|---|---|\n| 例 | `NullPointerException` `ArithmeticException` | `IOException` `Exception` |\n| 対処を書くのは必須か | 不要（書いてもよい） | **必須**（`try-catch` で受け止めるか、このあとの `throws` で宣言する。どちらも無いとコンパイルエラー） |\n| 想定される原因 | プログラムの間違い | 外部要因（ファイルがない、通信が切れた） |\n\n`0` で割る可能性のある式に毎回 `try-catch` を書かされたら大変です。\nそのため「プログラムを直せば起きない」種類は強制されません。\n一方「ファイルが存在しない」はどう書いても起こりうるので、備えを強制されます。\n\n## throws — 「投げるかもしれない」と宣言する\n\n検査例外を投げるメソッドは、**宣言に `throws` を書く義務** があります。\n\n```java\nstatic int check(int n) throws TooSmallException {\n    if (n < 10) {\n        throw new TooSmallException(\"小さすぎます: \" + n);\n    }\n    return n;\n}\n```\n\n`throws` は「このメソッドを呼ぶと、この例外が飛んでくるかもしれません」という予告です。\n呼び出す側は **2つのうちどちらか** を選ばなければなりません。\n\n1. `try-catch` で受け止める\n2. 自分も `throws` を書いて、さらに呼び出し元に投げる\n\n```java\ntry {\n    System.out.println(check(5));\n} catch (TooSmallException e) {\n    System.out.println(\"NG \" + e.getMessage());\n}\n```\n\nどちらもしないとコンパイルエラーです。\n\n> ⚠️ 間違えやすい点 … `throw`（文）と `throws`（宣言）は取り違えやすい語です。`throw new Xxx();` は投げる文、`throws Xxx` はメソッド宣言の一部です。\n\n## 自分の例外クラスを作る\n\n例外もクラスなので、継承して自分専用のものを作れます。\n\n```java\nclass TooSmallException extends Exception {      // Exception を継承 → 検査例外\n    TooSmallException(String message) {\n        super(message);                          // メッセージを親に預ける\n    }\n}\n```\n\n`super(message)` で預けたメッセージは、`getMessage()` で取り出せます。\n\n:::more 親を `Exception` と `RuntimeException` のどちらにするか\n継承する親を変えると種類が変わります。\n\n- `extends Exception` … **検査例外**（呼び出し側に対処を強制する）\n- `extends RuntimeException` … **非検査例外**（強制しない）\n\n「呼び出し側に必ず考えさせたい」なら `Exception`、\n「プログラムの間違いだから直してほしい」なら `RuntimeException` を選びます。\n\n> 💡 `Error` は継承しません。`OutOfMemoryError` のように、アプリケーションでは回復できない異常のための階層です。`catch (Throwable t)` で受け止めることは文法上できますが、ふつうはしません。\n:::",
       "samples": [
         {
           "caption": "検査例外を投げて受け止める",
@@ -596,6 +637,18 @@
           ],
           "answer": 0,
           "explanation": "検査例外は「受け止める（`try-catch`）」か「呼び出し元に投げる（`throws`）」のどちらかが必須です。どちらもしないとコンパイルエラーになります。`RuntimeException` 系（非検査例外）は強制されません。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "throws\\s+TooSmallException",
+          "minimum": 1,
+          "message": "`check` の宣言に `throws TooSmallException` を書いてください。"
+        },
+        {
+          "pattern": "throw\\s+new\\s+TooSmallException",
+          "minimum": 1,
+          "message": "`n < 10` のときは `throw new TooSmallException(...)` で検査例外を投げてください。"
         }
       ]
     },
@@ -733,13 +786,13 @@
         {
           "question": "try-with-resources について **誤っている** のはどれでしょう。",
           "choices": [
-            "`try` のカッコで宣言した変数は実質 `final` になる",
+            "`try` のカッコで宣言した変数は暗黙的に `final` になる",
             "`AutoCloseable` を実装していないクラスも書ける",
             "複数のリソースを宣言でき、閉じる順は宣言と逆になる",
             "`catch` があるとき、リソースを閉じてから `catch` に入る"
           ],
           "answer": 1,
-          "explanation": "`try` のカッコに書けるのは **`AutoCloseable`（または `Closeable`）を実装したもの** だけです。それ以外を書くとコンパイルエラーになります。"
+          "explanation": "`try` のカッコに書けるのは **`AutoCloseable` を実装したもの** だけです。実装していないクラスを書くとコンパイルエラーになります。ほかの3つ（カッコ内で宣言した変数は暗黙的に `final`、複数リソースは宣言と逆順に閉じる、`catch` より先に閉じる）はいずれも正しい仕様です。"
         },
         {
           "question": "`try (A a = new A(); B b = new B()) { ... }` のとき、`close()` はどの順で呼ばれるでしょう。",
@@ -765,7 +818,7 @@
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 起きた例外を受け止める | `try { … } catch (NumberFormatException e) { … }` |\n| 例外ごとに分ける | `catch` を続けて書く。せまい例外を先に |\n| 必ず最後にする | `finally { … }` |\n| 自分で例外を起こす | `throw new IllegalArgumentException(\"理由\");` |\n| 自分の例外を作る | `class StockException extends Exception { … super(message); }` |\n| 呼び出し元に任せる | `static void check(int n) throws StockException { … }` |\n| 使い終わったら閉じる | `try (Resource r = new Resource()) { … }` |\n\n### 間違えやすいところ\n\n- `try` の中で例外が起きると、残りの行は飛ばして `catch` へ行く\n- `throw` は「投げる」命令、`throws` は「投げるかもしれない」という宣言\n- `catch` の中を空にしない。何が起きたかが、どこにも残らなくなる",
       "samples": [],
       "task": "【基本】文字列を整数に変えて、2倍を表示します。変えられない文字列だったときは、`NumberFormatException` を受け止めて `invalid` と表示してください。\n\n入力は1行です。`21` なら `42`、`abc` なら `invalid` です。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String text = sc.hasNextLine() ? sc.nextLine() : \"\";\n        // TODO: 整数に変えて2倍を表示する。変えられなければ invalid を表示する\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String text = sc.hasNextLine() ? sc.nextLine() : \"\";   // 空入力でも落ちないように、行があるか先に確認する\n        // TODO: 整数に変えて2倍を表示する。変えられなければ invalid を表示する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "数値",
@@ -840,8 +893,8 @@
             "ch13-o5"
           ],
           "kind": "applied",
-          "task": "【実践】使い終わったら必ず閉じるもの、`Resource` を使います。`try (Resource r = new Resource())` のところは、ひな形にあります。\n\n- `use(boolean fail)` … `fail` が `true` なら `RuntimeException` を投げる。そうでなければ `using` と表示する\n\n途中で例外が起きても `close()` は呼ばれるので、`closed` は**どちらの場合も**表示されます。閉じるのは `catch` に入る**前**です。\n\n入力は、単語が1つです。`use` なら成功、それ以外なら失敗します。\n\n| 入力 | 出力 |\n|---|---|\n| `use` | `using` → `closed` |\n| `fail` | `closed` → `error` |",
-          "starterCode": "import java.util.*;\n\nclass Resource implements AutoCloseable {\n    void use(boolean fail) {\n        // TODO: fail が true なら RuntimeException を投げる。\n        //    そうでなければ「using」と表示する\n    }\n\n    public void close() {\n        System.out.println(\"closed\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        boolean fail = !new Scanner(System.in).next().equals(\"use\");\n        try (Resource r = new Resource()) {\n            r.use(fail);\n        } catch (RuntimeException e) {\n            System.out.println(\"error\");\n        }\n    }\n}\n",
+          "task": "【実践】使い終わったら必ず閉じるもの、`Resource` を **try-with-resources** で使います。\n\n1. `use(boolean fail)` … `fail` が `true` なら `RuntimeException` を投げる。そうでなければ `using` と表示する\n2. `main` … `try (Resource r = new Resource())` で開いて `r.use(fail);` を呼び、`RuntimeException` を `catch` したら `error` と表示する\n\n途中で例外が起きても `close()` は呼ばれるので、`closed` は**どちらの場合も**表示されます。閉じるのは `catch` に入る**前**です。\n\n入力は、単語が1つです。`use` なら成功、それ以外なら失敗します。\n\n| 入力 | 出力 |\n|---|---|\n| `use` | `using` → `closed` |\n| `fail` | `closed` → `error` |",
+          "starterCode": "import java.util.*;\n\nclass Resource implements AutoCloseable {\n    void use(boolean fail) {\n        // TODO: fail が true なら RuntimeException を投げる。\n        //    そうでなければ「using」と表示する\n    }\n\n    @Override\n    public void close() {\n        System.out.println(\"closed\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        boolean fail = !new Scanner(System.in).next().equals(\"use\");\n        // TODO: try (Resource r = new Resource()) で開き、r.use(fail) を呼ぶ。\n        //       RuntimeException を catch したら「error」と表示する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "正常",
@@ -862,17 +915,34 @@
             }
           ],
           "hints": [
-            "例外を投げるのは `throw new RuntimeException();` です。そのうしろの行は動きません。",
-            "`close` は自分で呼びません。`try ( … )` のかっこに書いたものは、例外が起きても自動で閉じられます。"
+            "`use` で例外を投げるのは `throw new RuntimeException();` です。そのうしろの行は動きません。",
+            "`main` は `try (Resource r = new Resource()) { r.use(fail); } catch (RuntimeException e) { System.out.println(\"error\"); }` の形です。`close()` は自動で呼ばれます。"
           ],
-          "solution": "import java.util.*;\n\nclass Resource implements AutoCloseable {\n    void use(boolean fail) {\n        if (fail) {\n            throw new RuntimeException();\n        }\n        System.out.println(\"using\");\n    }\n\n    public void close() {\n        System.out.println(\"closed\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        boolean fail = !new Scanner(System.in).next().equals(\"use\");\n        try (Resource r = new Resource()) {\n            r.use(fail);\n        } catch (RuntimeException e) {\n            System.out.println(\"error\");\n        }\n    }\n}\n",
+          "solution": "import java.util.*;\n\nclass Resource implements AutoCloseable {\n    void use(boolean fail) {\n        if (fail) {\n            throw new RuntimeException();\n        }\n        System.out.println(\"using\");\n    }\n\n    @Override\n    public void close() {\n        System.out.println(\"closed\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        boolean fail = !new Scanner(System.in).next().equals(\"use\");\n        try (Resource r = new Resource()) {\n            r.use(fail);\n        } catch (RuntimeException e) {\n            System.out.println(\"error\");\n        }\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "throw\\s+new\\s+RuntimeException",
               "minimum": 1,
               "message": "失敗のときは `use` の中で `throw new RuntimeException()` を投げてください。"
+            },
+            {
+              "pattern": "\\btry\\s*\\(",
+              "minimum": 1,
+              "message": "`Resource` は `try (Resource r = new Resource())` の形（try-with-resources）で開いてください。"
             }
           ]
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "\\btry\\b",
+          "minimum": 1,
+          "message": "`try-catch` を使って変換エラーを受け止めてください。"
+        },
+        {
+          "pattern": "\\bNumberFormatException\\b",
+          "minimum": 1,
+          "message": "`catch (NumberFormatException e)` で整数へ変換できないときの例外を受け止めてください。"
         }
       ]
     }
