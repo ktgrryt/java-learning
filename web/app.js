@@ -4826,15 +4826,15 @@
   }
 
   /**
-   * 飾り。いま見ている側（店内か店の外）の場所ごとに、1つを選んで置く。持っている物は押すだけで付け替わり、
-   * 置いてある物をもう一度押すとしまう。正体が分かるのは、場所ごとに次の1つまで。その先は影だけを見せる。居心地は持っている数だけで決まるので、どれを置くかは好みで選べる。
+   * 飾り。店内と店の外の場所を1つの一覧に並べ、場所ごとに1つを選んで置く。押した飾りがある側へ、店の絵が切り替わる。
+   * 持っている物は押すだけで付け替わり、置いてある物をもう一度押すとしまう。正体が分かるのは、場所ごとに次の1つまで。その先は影だけを見せる。居心地は持っている数だけで決まるので、どれを置くかは好みで選べる。
    */
   function renderCafeDecor() {
     var cafe = cafeState();
     var slots = [];
     var all = cafe.decor || [];
     var owned = all.filter(function (item) { return item.owned; }).length;
-    all.filter(function (item) { return !!item.inside === cafeInside; }).forEach(function (item) {
+    all.forEach(function (item) {
       var slot = slots.filter(function (s) { return s.id === item.slot; })[0];
       if (!slot) { slots.push(slot = { id: item.slot, name: item.slotName, items: [] }); }
       slot.items.push(item);
@@ -4843,9 +4843,6 @@
       '<header class="cafe-section-heading"><div><p>飾りを1つ買うごとに、入るコインが' + numberText(cafe.comfortPercentPerDecor || 0) + '%増えます。</p></div>' +
       '<span class="cafe-section-status"><b>+' + numberText(cafe.comfortPercent || 0) + '%</b>居心地<small>'
         + numberText(owned) + '個</small></span></header>' +
-      '<div class="cafe-decor-sides" role="group" aria-label="飾る場所">' + [['inside', cafeInsideName()], ['outside', cafeOutsideName()]].map(function (side) {
-        return '<button type="button" data-view="' + side[0] + '" aria-pressed="' + ((side[0] === 'inside') === cafeInside) + '">' + side[1] + '</button>';
-      }).join('') + '</div>' +
       slots.map(function (slot) {
         return '<h3 class="cafe-subheading">' + esc(slot.name) + '</h3><div class="cafe-decor-grid">' +
           slot.items.map(function (item) {

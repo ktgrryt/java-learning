@@ -457,7 +457,7 @@ function connect(url) {
   check(look.earn === 1, '見た目を替えても、売上はどれも変わらない', look);
   check(look.refused === '400,400,400', 'まだ開いていない店や、知らない場所は選べない', look);
 
-  // ── 飾り（店内で買う → 外へ切り替えて買う → 付け替える → しまう）────────
+  // ── 飾り（店内の物を買う → 同じ一覧から外の物を買う → 付け替える → しまう）────────
   const decor = await ev(`(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const cafe = async () => (await (await fetch('/api/state')).json()).progress.cafe;
@@ -470,7 +470,9 @@ function connect(url) {
     await wait(300);
     const start = await cafe();
     const offered = [...document.querySelectorAll('#cafePaneldecor .cafe-decor-card')].map(c => c.dataset.id);
-    const allInside = offered.length === 9 && offered.every(id => start.decor.find(d => d.id === id).inside);
+    const oneList = offered.join() === start.decor.map(d => d.id).join() && offered.length === 18
+      && !document.querySelector('#cafePaneldecor [data-view]');
+    const seen = () => document.querySelector('.cafe-view [aria-pressed="true"]').dataset.view;
     // 正体が見えるのは場所ごとに次の1つだけ。買うと、その次が影から変わる
     const secrets = () => [...document.querySelectorAll('#cafePaneldecor .cafe-decor-card.secret')];
     const secretBefore = secrets().map(c => c.dataset.id).join();
@@ -484,20 +486,17 @@ function connect(url) {
     const secretAfter = secrets().map(c => c.dataset.id).join();
     const opened = mark + card('cuckoo').innerText.replace(/\\s+/g, ' ');
     const insideLabel = label();
-    const toOutside = document.querySelector('.cafe-decor-sides [data-view="outside"]');
-    toOutside.focus();
-    toOutside.click();
-    await wait(300);
-    const outside = document.querySelector('.cafe-view [data-view="outside"]').getAttribute('aria-pressed')
-      + (document.activeElement.closest('.cafe-decor-sides') ? '' : ' フォーカスが外れた');
-    const outLabel = label();
+    const sides = [seen()];
     const before = await cafe();
+    card('boardsign').focus();
     card('boardsign').click();
     let shown = false;
     for (let i = 0; i < 25 && !shown; i++) { await wait(60); shown = !!document.querySelector('.cafe-scene.zooming'); }
     await wait(300);
     const bought = await cafe();
     const boughtLabel = label();
+    sides.push(seen());
+    const focused = (document.activeElement.dataset || {}).id;
     card('cupsign').click(); await wait(500);
     const second = placed(await cafe());
     const mid = await cafe();
@@ -507,18 +506,18 @@ function connect(url) {
     card('boardsign').click(); await wait(500);
     const none = await cafe();
     const shownPercent = document.querySelector('#cafePaneldecor .cafe-section-status b').textContent;
-    return { allInside, secretBefore, secretText, secretAfter, opened, insideLabel, outLabel, shownPercent, comfort: none.comfortPercent, outside, shown, cost: before.decor.find(d => d.id === 'boardsign').cost, paid: before.cash - bought.cash,
+    return { oneList, secretBefore, secretText, secretAfter, opened, insideLabel, shownPercent, comfort: none.comfortPercent, sides: sides.join(), focused, shown, cost: before.decor.find(d => d.id === 'boardsign').cost, paid: before.cash - bought.cash,
       passive: before.passiveCashPerMinute, first: placed(bought), boughtLabel, second, back: placed(back), pressed,
       swapPaid: mid.cash - back.cash, none: placed(none), noneLabel: label(),
       kept: none.decor.filter(d => d.owned).map(d => d.id).join(), sales: [start.nextOrderCash, none.nextOrderCash] };
   })()`);
-  check(decor.allInside && decor.insideLabel.indexOf('夕暮れの港の絵') >= 0,
-    '店内を見ながら「飾り」を開くと店内の飾りが並び、買うと店内に置かれる', decor);
-  check(decor.secretBefore === 'cuckoo,stainedglass,persian,starrug,aquarium,grandpiano' && decor.secretText === '？？？'
-    && decor.secretAfter === 'stainedglass,persian,starrug,aquarium,grandpiano' && /just-revealed.*からくり時計.*コイン/.test(decor.opened),
+  check(decor.oneList && decor.insideLabel.indexOf('夕暮れの港の絵') >= 0,
+    '「飾り」には店内と店の外の飾りが1つの一覧に並び、店内の物を買うと店内に置かれる', decor);
+  check(decor.secretBefore === 'cuckoo,stainedglass,persian,starrug,aquarium,grandpiano,cupsign,neonsign,terrace,swing,doghouse,fountain' && decor.secretText === '？？？'
+    && decor.secretAfter === 'stainedglass,persian,starrug,aquarium,grandpiano,cupsign,neonsign,terrace,swing,doghouse,fountain' && /just-revealed.*からくり時計.*コイン/.test(decor.opened),
     '飾りは場所ごとに次の1つだけ正体が見え、買うとその次が影から浮かび上がる', decor);
-  check(decor.outside === 'true' && decor.outLabel.indexOf('夕暮れの港の絵') < 0,
-    '飾りの画面の中で店の外へ切り替えられ、店内の飾りは外に出ない', decor);
+  check(decor.sides === 'inside,outside' && decor.focused === 'boardsign' && decor.boughtLabel.indexOf('夕暮れの港の絵') < 0,
+    '店の外の飾りを押すと絵が店の外へ切り替わり、店内の飾りは外に出ない', decor);
   check(decor.first === 'boardsign' && decor.paid <= decor.cost && decor.paid >= decor.cost - decor.passive - 1
     && decor.boughtLabel.indexOf('黒板の立て看板') >= 0 && decor.shown,
     '飾りを買うと価格ぶん減り、店の外に置かれて、そこへ寄る', decor);
