@@ -49,9 +49,13 @@ for (var near = 1; near <= scene.maxLevel; near++) {
   ok('ランク' + near + 'の店・店内・家具に、2倍の細かさの絵がある', is('2x/shop-' + two(near), 3840, 2160)
     && (near === 1 || is('2x/room-' + two(near), 3840, 2160)) && is('2x/front-' + two(near), sheet[0] * 2, sheet[1] * 2));
 }
-// 人の影を柵や家具の形に沿って曲げるための、画素ごとの高さの絵。背景と1画素でもずれると影が物から外れる
-ok('すべての外観と店内に、影を曲げるための高さの絵がある', index.reliefs.length === scene.maxLevel * 2 - 1
-  && index.reliefs.every(function (name) { return is('relief-' + name, 1920, 1080) && is(name, 1920, 1080); }));
+// 影を柵や家具の形に沿って曲げるための、画素ごとの高さの絵。元の絵と1画素でもずれると影が物から外れる
+ok('すべての外観と店内・設備・飾りに、影を曲げるための高さの絵がある', index.reliefs.length === scene.maxLevel * 2 - 1 + LIGHTS.length * 2
+  && index.reliefs.every(function (name) { var s = size(name); return is('relief-' + name, s[0], s[1]); }));
+ok('高さの目盛りが、描く側と画面側で同じ', (function () {
+  var read = function (file, pattern) { return pattern.exec(fs.readFileSync(path.join(__dirname, file), 'utf8'))[1]; };
+  return read('cafe-art/render.py', /^RISE = (\d+)/m) === read('../web/cafe-scene.js', /var LEVEL = (\d+);/);
+})());
 ['props', 'decor'].forEach(function (kind) {
   LIGHTS.forEach(function (light) {
     var all = index[kind][light];
@@ -88,7 +92,7 @@ LIGHTS.forEach(function (light) {
   var space = light === 'space';
   ok(light + 'の人・影・車のシートの大きさが切り出し方と合う',
     is('people-' + light, 126 * 26, 204 * (space ? 12 : 24)) && is('shades-' + light, 150 * 26, 54 * (space ? 12 : 24))
-      && is('cars-' + light, 320 * 4, 250 * (space ? 3 : 5)));
+      && is('cars-' + light, 320 * 4, 250 * (space ? 3 : 5)) && (space || is('carshades-' + light, 240 * 4, 130 * 5)));
 });
 
 ok('宇宙の転送ゲートの絵がある', is('gate-space', 220 * 2, 250));

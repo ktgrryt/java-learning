@@ -120,68 +120,162 @@ def one_shop(n, a):
         fronts(n, a, dst)
 
 
-def relief(name, a):
-    """いま場にある物の、画素ごとの高さ(赤)と日の当たり方(緑)。人の影を物の形に沿って曲げるのに画面が使う。
+RISE = 70      # relief の赤の1目盛りは 1/70。車道は敷地より低いので 0.2 足してあり、3.4 の高さまで入る。画面側の LEVEL と同じ値
 
-    赤は 1/100 単位で、車道は敷地より低いので 0.2 足してある。日陰と、人の影が届かない 1.8 より高い所は両方 0 にして、ファイルを小さくする。緑は、地面と比べた日光の強さ。
-    もう日陰の所や日に背を向けた面では、人の影が重なっても暗くならない。"""
+
+def shoot(path, build, samples, width):
+    """場の全部の物を1つの材質にして、色を変えずに描く。build が None なら材質はそのまま。行は上から下の順で返す。"""
     import numpy as np
-    from PIL import Image, ImageFilter
     b = kit.bpy
     sc = b.context.scene
-    sc.cycles.use_denoising = sc.cycles.use_adaptive_sampling = False
-    sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure = 'Raw', 'None', 0
-    sc.render.image_settings.color_depth = '16'
-
-    def shoot(build, samples, width):
+    b.context.view_layer.material_override = None
+    if build:
         m = b.data.materials.new('relief')
         m.use_nodes = True
         t = m.node_tree
         t.nodes.clear()
         t.links.new(build(t), t.nodes.new('ShaderNodeOutputMaterial').inputs[0])
         b.context.view_layer.material_override = m
-        sc.cycles.samples, sc.cycles.filter_width = samples, width
-        p = os.path.join(a.work, 'relief-%s.png' % name)
-        stage.render(p)
-        im = b.data.images.load(p, check_existing=False)
-        im.colorspace_settings.name = 'Non-Color'
-        w, h = im.size
-        v = np.empty(w * h * 4, np.float32)
-        im.pixels.foreach_get(v)
-        b.data.images.remove(im)
-        return v.reshape(h, w, 4)[::-1]
+    sc.cycles.use_denoising = sc.cycles.use_adaptive_sampling = False
+    sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure = 'Raw', 'None', 0
+    sc.render.image_settings.color_depth = '16'
+    sc.cycles.samples, sc.cycles.filter_width = samples, width
+    stage.render(path)
+    im = b.data.images.load(path, check_existing=False)
+    im.colorspace_settings.name = 'Non-Color'
+    w, h = im.size
+    v = np.empty(w * h * 4, np.float32)
+    im.pixels.foreach_get(v)
+    b.data.images.remove(im)
+    os.remove(path)
+    return v.reshape(h, w, 4)[::-1]
 
-    def height(t):
-        pos, sep, up, k, e = (t.nodes.new('ShaderNode' + n) for n in ('NewGeometry', 'SeparateXYZ', 'Math', 'Math', 'Emission'))
-        up.operation, up.inputs[1].default_value = 'ADD', .2
-        k.operation, k.inputs[1].default_value = 'MULTIPLY', 1 / 2.55
-        t.links.new(pos.outputs['Position'], sep.inputs[0])
-        t.links.new(sep.outputs[2], up.inputs[0])
-        t.links.new(up.outputs[0], k.inputs[0])
-        t.links.new(k.outputs[0], e.inputs[0])
-        return e.outputs[0]
 
-    def white(t):
-        d = t.nodes.new('ShaderNodeBsdfDiffuse')
-        d.inputs[0].default_value = 1, 1, 1, 1
-        return d.outputs[0]
+def height(t):
+    pos, sep, up, k, e = (t.nodes.new('ShaderNode' + n) for n in ('NewGeometry', 'SeparateXYZ', 'Math', 'Math', 'Emission'))
+    up.operation, up.inputs[1].default_value = 'ADD', .2
+    k.operation, k.inputs[1].default_value = 'MULTIPLY', RISE / 255
+    t.links.new(pos.outputs['Position'], sep.inputs[0])
+    t.links.new(sep.outputs[2], up.inputs[0])
+    t.links.new(up.outputs[0], k.inputs[0])
+    t.links.new(k.outputs[0], e.inputs[0])
+    return e.outputs[0]
 
-    z = shoot(height, 1, .01)[:, :, 0]          # 縁で高さが混ざらないよう、1画素1点だけを見る
-    sc.world.node_tree.nodes['Background'].inputs[1].default_value = 0
+
+def white(t):
+    d = t.nodes.new('ShaderNodeBsdfDiffuse')
+    d.inputs[0].default_value = 1, 1, 1, 1
+    return d.outputs[0]
+
+
+def sun_only():
+    """日光だけを残す。空と、店や街の灯りは消す。"""
+    sc = kit.bpy.context.scene
+    n = sc.world.node_tree.nodes['Background']
+    for l in list(n.inputs[1].links):
+        sc.world.node_tree.links.remove(l)
+    n.inputs[1].default_value = 0
     for o in sc.objects:
         if o.type == 'LIGHT':
             o.data.energy = math.pi if o.name == 'sun' else 0
     sc.cycles.max_bounces = 0
-    sun = shoot(white, 16, 1.2)[:, :, 0] / math.cos(math.radians(stage.LIGHTS[LIGHT[int(name[-2:])]]['rot'][0]))
-    out = np.zeros((*z.shape, 3), np.uint8)
+
+
+def lie(z, sun, lt):
+    """高さと日光の絵を、relief の赤と緑の値にする。"""
+    import numpy as np
+    from PIL import Image, ImageFilter
     # 敷石のすき間の底まで拾うと、そこだけ影がずれて筋になる。2画素より細いすき間は、まわりの高さで埋める
     top = Image.fromarray(np.clip(z * 255 + .5, 0, 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
-    out[:, :, 0] = np.asarray(top)
     # 敷石の目地や縁石の角のような細い筋まで日陰に数えると、影に白い線が入る。日向を1画素ぶん広げて埋める
-    lit = Image.fromarray((np.clip(sun, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.6))
-    out[:, :, 1] = np.round(np.asarray(lit) / 17) * 17
-    out[(out[:, :, 1] == 0) | (out[:, :, 0] > 200)] = 0
+    sun = np.clip(sun / math.cos(math.radians(stage.LIGHTS[lt]['rot'][0])), 0, 1)
+    lit = Image.fromarray((sun * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.6))
+    return np.asarray(top), (np.round(np.asarray(lit) / 17) * 17).astype(np.uint8)
+
+
+def relief(name, a):
+    """いま場にある物の、画素ごとの高さ(赤)と日の当たり方(緑)。人の影を物の形に沿って曲げるのに画面が使う。
+
+    赤の目盛りは RISE。日陰と、影が届かないほど高い所は両方 0 にして、ファイルを小さくする。緑は、地面と比べた日光の強さ。
+    もう日陰の所や日に背を向けた面では、人の影が重なっても暗くならない。"""
+    import numpy as np
+    from PIL import Image
+    p = os.path.join(a.work, 'relief-%s.png' % name)
+    z = shoot(p, height, 1, .01)[:, :, 0]          # 縁で高さが混ざらないよう、1画素1点だけを見る
+    sun_only()
+    out = np.zeros((*z.shape, 3), np.uint8)
+    out[:, :, 0], out[:, :, 1] = lie(z, shoot(p, white, 16, 1.2)[:, :, 0], LIGHT[int(name[-2:])])
+    out[(out[:, :, 1] == 0) | (out[:, :, 0] > 252)] = 0
     Image.fromarray(out).save(os.path.join(a.out, 'relief-%s.webp' % name), lossless=True, quality=100, method=6)
+
+
+def casts(lt, a):
+    """設備と飾りの relief。並びは props・decor のシートと同じ。
+
+    赤と緑は relief と同じで、赤が 0 の所は品が無い所、1 は人の影を受けない所。青は、その品が平らな床に落とす影の濃さ（品に隠れた分も描く）。
+    画面はこれを使って、品の影を壁や棚の形に沿って曲げ、もう日陰の所では二重に暗くしない。"""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    gear = [k for t in GEAR.values() for k in t]
+    for kind, sets in (('props', {k: props.SETS[k] for k in INTERIOR + gear}), ('decor', decor.ITEMS)):
+        at = art(os.path.join(a.out, 'art.js'))[kind][lt]
+        look = np.asarray(Image.open(os.path.join(a.out, '%s-%s.webp' % (kind, lt))).convert('RGBA'))
+        dst = os.path.join(a.out, 'relief-%s-%s.webp' % (kind, lt))
+        only = a.only.split(',') if a.only else None
+        sheet = np.asarray(Image.open(dst).convert('RGB')).copy() if only and os.path.exists(dst) else np.zeros((*look.shape[:2], 3), np.uint8)
+        props.LIGHT = lt
+        seen, blind = [], []
+        for k, (fn, base, *floor) in sets.items():
+            if only and k not in only:
+                continue
+            sx, sy, X, Y, w, h, _ = at[k]
+            kit.reset(sum(map(ord, k)))
+            stage.config(1, 1, True)
+            stage.camera()
+            fn(stage.lights(lt)['glow'])
+            kit.bpy.context.view_layer.update()
+            if k in gear:
+                stand(k)
+                floor = [rooms.Z]
+            r = kit.bpy.context.scene.render
+            r.use_border = r.use_crop_to_border = True
+            r.border_min_x, r.border_max_x = X / stage.W, (X + w) / stage.W
+            r.border_min_y, r.border_max_y = 1 - (Y + h) / stage.H, 1 - Y / stage.H
+            p = os.path.join(a.work, 'cast-%s-%s.png' % (lt, k))
+
+            def fit(v):      # 端数で1画素大きさが違うことがある
+                out = np.zeros((h, w, 4), np.float32)
+                v = v[:h, :w]
+                out[:v.shape[0], :v.shape[1]] = v
+                return out
+            z = fit(shoot(p, height, 1, .01))
+            sun_only()
+            cell = np.zeros((h, w, 3), np.uint8)
+            cell[:, :, 0], cell[:, :, 1] = lie(z[:, :, 0], fit(shoot(p, white, 16, 1.2))[:, :, 0], lt)
+            body = z[:, :, 3] > .5
+            cell[~body] = 0
+            cell[body & ((cell[:, :, 1] == 0) | (cell[:, :, 0] > 252) | (cell[:, :, 0] < 2))] = 1, 0, 0
+            if floor != [None] and not (lt == 'space' and floor and floor[0] < 0):
+                for o in kit.bpy.context.scene.objects:
+                    o.visible_camera = False
+                stage.catcher(floor[0] if floor else .075, lt)
+                sun_only()
+                dark = fit(shoot(p, None, 48, 1.5))[:, :, 3]
+                # 影の濃さは、描いてある絵の影に合わせる
+                now = look[sy:sy + h, sx:sx + w].astype(np.float32)
+                near = np.asarray(Image.fromarray((body * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))) > 0
+                deep = (dark > .96) & ~near & (now[:, :, :3].max(2) < 80)
+                soft = np.asarray(Image.fromarray((np.clip(dark, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.8))) / 255
+                if deep.sum() > 60:
+                    seen.append(float(np.median(now[:, :, 3][deep])))
+                    cell[:, :, 2] = np.round(soft * seen[-1] / 6) * 6
+                else:
+                    blind.append((slice(sy, sy + h), slice(sx, sx + w), soft))
+                print('cast', lt, k, round(seen[-1]) if seen else '-', int(deep.sum()), flush=True)
+            sheet[sy:sy + h, sx:sx + w] = cell
+        for y, x, soft in blind:      # 影が見えていない品は、ほかの品の濃さの真ん中に合わせる
+            sheet[y, x, 2] = np.round(soft * float(np.median(seen or [80])) / 6) * 6
+        Image.fromarray(sheet).save(dst, lossless=True, quality=100, method=6)
 
 
 def reliefs(n, a):
@@ -632,6 +726,7 @@ CELL, FOOT, CK = (84, 136), (42, 116), 1.5      # 体。小さく写るので、
 SCELL, SFOOT, SK = (200, 72), (36, 52), .75     # 影。右へ長く伸びる。ぼけているので粗くてよい
 CARS = [('#d9543c', None, 'mini'), ('#f0b93f', '#fff6e2', 'mini'), ('#3f8f88', '#fff6e2', 'mini'), ('#7a4c30', None, 'van'), ('#e9ecee', None, 'mini')]
 CCELL, CFOOT = (320, 250), (130, 165)
+VCELL, VFOOT, VK = (480, 260), (130, 185), .5     # 車の影。縁石や街灯に沿って画面が曲げる
 
 
 def grid(cols, rows, gw, gh, a, lt, put, floor=True, foot=.78, only=None):
@@ -755,24 +850,28 @@ def actors(lt, a):
         gates(lt, a)
     if 'cars' not in only:
         return
-    cg = 600 if lt == 'dusk' else 420
-    z = a.scale
-    kit.reset(1)
-
-    def putc(M, i, j, g):
-        N = M @ R((0, 90, 180, 270)[i])
-        if sp:
-            kit.pod(N, ('#e8743b', '#4fa3d9', '#e2b04a')[j], g)
-        else:
-            kit.car(N, *CARS[j], glow=0 if lt == 'day' else g)
     n = 3 if sp else len(CARS)
-    im = grid(4, n, cg, 400, a, lt, putc, not sp, .6)
-    out = Image.new('RGBA', (int(4 * CCELL[0] * z), int(n * CCELL[1] * z)))
-    for j in range(n):
-        for i in range(4):
-            x, y = (i + .5) * cg - CFOOT[0], (j + .6) * 400 - CFOOT[1]
-            out.paste(fade(im.crop((round(x * z), round(y * z), round((x + CCELL[0]) * z), round((y + CCELL[1]) * z)))), (int(i * CCELL[0] * z), int(j * CCELL[1] * z)))
-    save_layer(out, os.path.join(a.out, 'cars-%s.webp' % lt))
+
+    def sheet(name, cell, foot, z, cg, only):
+        """1行に1台ぶん、4つの向き。"""
+        def putc(M, i, j, g):
+            N = M @ R((0, 90, 180, 270)[i])
+            if sp:
+                kit.pod(N, ('#e8743b', '#4fa3d9', '#e2b04a')[j], g)
+            else:
+                kit.car(N, *CARS[j], glow=0 if lt == 'day' else g)
+        kit.reset(1)
+        im = grid(4, n, cg, 400, argparse.Namespace(**{**vars(a), 'scale': z}), lt, putc, not sp, .6, only)
+        cw, ch = round(cell[0] * z), round(cell[1] * z)
+        out = Image.new('RGBA', (4 * cw, n * ch))
+        for j in range(n):
+            for i in range(4):
+                x, y = round(((i + .5) * cg - foot[0]) * z), round(((j + .6) * 400 - foot[1]) * z)
+                out.paste(im.crop((x, y, x + cw, y + ch)), (i * cw, j * ch))
+        save_layer(out, os.path.join(a.out, '%s-%s.webp' % (name, lt)))
+    sheet('cars', CCELL, CFOOT, a.scale, 420, 'body')
+    if not sp:
+        sheet('carshades', VCELL, VFOOT, a.scale * VK, 700, 'shadow')
 
 
 def coin(a):
@@ -850,8 +949,8 @@ def index(a):
 
 if __name__ == '__main__':
     q = argparse.ArgumentParser()
-    q.add_argument('what', choices=['shop', 'room', 'relief', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index'])
-    q.add_argument('ids', nargs='*', help='shop/room/thumb はランク、props/decor/actors は day dusk night space、icons は空か decor')
+    q.add_argument('what', choices=['shop', 'room', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index'])
+    q.add_argument('ids', nargs='*', help='shop/room/thumb はランク、props/decor/casts/actors は day dusk night space、icons は空か decor')
     q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
     q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
     q.add_argument('--only', default='', help='props/decor/icons: この品だけを描き直し、残りはいまのシートから引き継ぐ（カンマ区切り）')
@@ -874,4 +973,4 @@ if __name__ == '__main__':
     if a.what == 'index':
         index(a)
     for i in a.ids if a.what != 'icons' else ():
-        dict(shop=one_shop, room=one_room, relief=reliefs, thumb=thumb, network=net, props=one_prop, decor=one_decor, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
+        dict(shop=one_shop, room=one_room, relief=reliefs, thumb=thumb, network=net, props=one_prop, decor=one_decor, casts=casts, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
