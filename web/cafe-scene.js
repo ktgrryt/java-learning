@@ -572,11 +572,13 @@
 
   /** 席にいる秒数。席の少ない店では、入れ替わりが見えるよう短くする。 */
   function stay(c, from) {
-    var k = clamp(c.seats.length / 6, 0.4, 1);
+    var k = clamp(c.seats.length / 6, 0.3, 1);
     return rnd(from === undefined ? 100 * k : from, 300 * k);
   }
   var TO_SIT = 1.3;            // 椅子の横に立ってから腰を下ろすまでの秒数（立つときも同じ）
-  var SEAT_SHARE = 0.75;       // 店内へ来た人のうち、席を使う人の割合（空きがあるとき）
+  var SEAT_SHARE = 0.75;       // 店内へ来た人のうち、席を使う人の割合（空きがあるとき）。席が2つしかない屋台では全員
+
+  var PATIENCE = 4;            // 席を立つのをこれより長く待たされている人がいる間は、新しい客を呼ばない（秒）
 
   /** 席に着いている人は、通り道をふさがない。 */
   function resting(m) { return !!m.sit && m.sit.phase === 'on'; }
@@ -595,7 +597,11 @@
       var next = { id: m.id, way: ways[Math.floor(Math.random() * ways.length)], dist: 0, claim: 0, still: 0, x: m.x, y: m.y, hx: m.hx, hy: m.hy };
       var zone = next.way.junctions[0];
       var near = c.people.some(function (o) { return o !== m && !resting(o) && gapOf(o.x, o.y, m.x, m.y) < 0.9; });
-      if (near || !mayEnter(c, next, zone, m)) { sit.left = 0.5; return; }     // 通る人が済んでから立つ
+      if (near || !mayEnter(c, next, zone, m)) {     // 通る人が済んでから立つ
+        sit.held = (sit.held || 0) + 0.5;
+        sit.left = 0.5;
+        return;
+      }
       m.way = next.way;
       m.cup = false;
       m.dist = m.seg = 0;
@@ -625,11 +631,12 @@
     var way = ways[Math.floor(Math.random() * ways.length)];
     var seat = null;
     var open = c.seats.filter(function (q) { return !q.by; });
-    if (visitor && open.length > 1 && Math.random() < SEAT_SHARE) {      // いつも1席は空けておく
+    if (visitor && open.length > 1 && (c.seats.length < 3 || Math.random() < SEAT_SHARE)) {      // いつも1席は空けておく
       seat = open[Math.floor(Math.random() * open.length)];
       way = seat.way.come[Math.floor(Math.random() * seat.way.come.length)];
     }
     if (way.back && c.held.door) { return; }
+    if (visitor && c.people.some(function (m) { return resting(m) && m.sit.held > PATIENCE; })) { return; }
     // 並ぶ人が歩道まであふれないよう、店へ向かう人は一度に2人まで
     if (way.lock && !way.back && c.people.filter(function (m) { return m.lock && !m.lock.past; }).length > 1) { return; }
     var start = way.path[0];
@@ -743,6 +750,7 @@
       if (m.dist >= m.way.total) {
         if (m.seat) {
           m.sit = { phase: 'down', t: 0, left: 0 };
+          if (lock && c.held[lock.key] === m) { c.held[lock.key] = null; }      // 注文台のすぐ横の席でも、次の人へ順番を渡す
           m.lock = m.stop = null;
           lock = null;
         } else { m.done = true; }

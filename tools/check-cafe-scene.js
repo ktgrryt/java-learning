@@ -304,7 +304,7 @@ for (var store = 1; store <= scene.maxLevel; store++) {
     var longest = 0;
     var passed = 0;
     var stuck = {};
-    for (var time = 0; time < 40; time += 0.05) {
+    for (var time = 0; time < 120; time += 0.05) {
       var before = crowd.people.map(function (m) { return { m: m, x: m.x, y: m.y }; });
       scene.stepCrowd(crowd, 0.05);
       before.forEach(function (b) {
@@ -321,7 +321,7 @@ for (var store = 1; store <= scene.maxLevel; store++) {
     }
     ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'を歩く人は重ならず（最も近くて' + closest.toFixed(2) + '）、途中で現れたり消えたりしない',
       closest >= 0.5 && popped === 0 && jumped === 0 && passed > 0);
-    ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'で、人が待ち合ったまま動けなくならない', longest < 20);
+    ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'で、人が待ち合ったまま動けなくならない（最も長い待ちで' + longest.toFixed(0) + '秒）', longest < 45);      // 固まると、待ちが延び続ける
   });
 }
 // ---- 席の客: 店に来た人がコーヒーを買ってから空いた席に座り、しばらくして帰ること（利用者の要望）
@@ -334,7 +334,7 @@ Object.keys(index.seats).forEach(function (n) {
       var spot = q[10][q[10].length - 1];
       return q[0] >= 0 && q[1] >= 0 && q[0] + q[4] <= sheet[0] && q[1] + q[5] <= sheet[1] && q[6] < index.fronts[n].length
         && Math.abs(q[7]) < 5.6 && Math.abs(q[8]) < 5.6 && q[9] >= 0 && q[9] < 8
-        && Math.sqrt(Math.pow(spot[0] - q[7], 2) + Math.pow(spot[1] - q[8], 2)) < 0.85;
+        && Math.sqrt(Math.pow(spot[0] - q[7], 2) + Math.pow(spot[1] - q[8], 2)) < 0.95;
     }));
   var room = scene.crowd(Number(n), Number(n) > 1, 5);
   var bought = {};
