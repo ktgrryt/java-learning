@@ -95,7 +95,8 @@ def place(n, track, tier, w, d):
     if track == 'cups':
         return 1.03 - w / 2, 2.9
     if track == 'auto':
-        return 4.03 + w / 2, 2.9
+        # 手前の壁に寄りすぎると、壁の上に載って見える。幅の広い機械は注文台の内側に置く
+        return min(4.03 + w / 2, 5.25 - w / 2), 2.9 if w < 1.25 else 3.4 + d / 2
     if track == 'chapter':
         return 4.95 - w / 2, (.1 if d < 1.6 else .2) - d / 2
     if track == 'review':

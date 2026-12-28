@@ -730,7 +730,7 @@ def points(o):
 
 
 # 人（身長およそ1.65）と並んで不自然にならない大きさ。品は実寸で作ってあるので、変えるものだけ書く
-SCALE = dict(mat=1.28, globe=.72, goldcup=.8, hourglass=.85, genesis=.88, orrery=1.25, airboard=1.15, holosign=1.2, pos=1.1, siphon=1.05, dronedock=.75)
+SCALE = dict(mat=1.28, globe=.72, goldcup=.8, hourglass=.85, genesis=.88, orrery=1.25, airboard=1.15, holosign=1.2, pos=1.1, siphon=1.05)
 
 
 def movable(o):
@@ -778,7 +778,7 @@ def sheet(lt, a, kind, sets, gear=()):
     from PIL import Image
     ims, at = [], {}
     only = a.only.split(',') if a.only else None
-    if only:        # 描き直さない品は、いまのシートからそのまま切り出す
+    if only and not a.fine:        # 描き直さない品は、いまのシートからそのまま切り出す
         now = Image.open(os.path.join(a.out, '%s-%s.webp' % (kind, lt))).convert('RGBA')
         was = art(os.path.join(a.out, 'art.js'))[kind][lt]
     props.LIGHT = lt
@@ -786,6 +786,8 @@ def sheet(lt, a, kind, sets, gear=()):
         if a.put and k not in a.put.split(','):
             continue
         if only and k not in only:
+            if a.fine:
+                continue
             b = was[k]
             ims.append((k, now.crop((b[0], b[1], b[0] + b[4], b[1] + b[5]))))
             at[k] = b[2:]
