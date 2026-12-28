@@ -285,10 +285,10 @@ def reliefs(n, a):
 
 
 # 外観の建物の広さ (左の壁x, 右の壁x, 手前の壁y, 奥の壁y)。shops.py の Plan と同じ値
-FOOT_ = {2: (-4.1, 1.7, -1.7, 4.1), 3: (-3.9, 2.3, -2.3, 3.9), 4: (-4.9, 2.3, -2.3, 4.9), **{n: (-5.0, 2.3, -2.3, 5.0) for n in (5, 6, 7, 8, 9, 11)},
+FOOT_ = {2: (-4.1, 2.3, -2.3, 4.1), 3: (-3.9, 2.3, -2.3, 3.9), 4: (-4.9, 2.3, -2.3, 4.9), **{n: (-5.0, 2.3, -2.3, 5.0) for n in (5, 6, 7, 8, 9, 11)},
          10: (-4.7, 2.2, -2.2, 4.7), 12: (-4.4, 2.3, -2.3, 4.4), 13: (-4.4, 2.3, -2.3, 4.4), 14: (-4.6, 2.3, -2.3, 4.6), 15: (-4.8, 2.3, -2.3, 4.8), 16: (-4.9, 2.3, -2.3, 4.9)}
 # 扉 (幅, 高さ, 敷居の高さ, 両開きか)。shops.py の door() と同じ値。画面はこの枠の中だけで扉を開け、人を出入りさせる
-DOORS = {3: (1.15, 2.15, .1, 0), 4: (1.2, 2.2, .08, 0), 5: (1.35, 2.3, .08, 1), 6: (1.35, 2.35, .08, 1), 7: (1.35, 2.3, .08, 1), 8: (1.6, 2.6, .06, 1),
+DOORS = {2: (1.15, 2.15, .1, 0), 3: (1.15, 2.15, .1, 0), 4: (1.2, 2.2, .08, 0), 5: (1.35, 2.3, .08, 1), 6: (1.35, 2.35, .08, 1), 7: (1.35, 2.3, .08, 1), 8: (1.6, 2.6, .06, 1),
          9: (1.45, 2.6, .08, 1), 10: (1.45, 2.4, .08, 1), 11: (1.6, 2.45, .06, 1), 12: (1.4, 2.35, .06, 1), 13: (1.4, 2.3, .06, 1),
          14: (1.4, 2.3, .06, 1), 15: (1.4, 2.3, .06, 1), 16: (1.5, 2.4, .02, 1)}
 ROOM = (-rooms.A - .2, rooms.A, -rooms.A, rooms.A + .2)
@@ -352,6 +352,7 @@ def one_room(n, a):
     stage.finish(p, dst, back, tilt=n <= 11, light=lt)
     if not a.put:
         fronts(n, a, dst)
+        covers(n, a, dst)
 
 
 def fronts(n, a, src):
@@ -404,6 +405,69 @@ def fronts(n, a, src):
     im, pos = pack(ims, 1400)
     save_layer(im, os.path.join(a.out, 'front-%02d.webp' % n))
     json.dump([[*pos[k], *v] for k, v in at.items()], open(os.path.join(a.work, 'front-%02d.json' % n), 'w'))
+
+
+def seated(M, kind, k=1.0):
+    """席の客。M は椅子の原点、k は腰の下ろし具合。荷物は足元へ下ろし、受け取ったカップを持つ。"""
+    d = dict(PEOPLE[kind])
+    if k > .3:
+        d['bag'] = None
+    if k > .6:
+        d['cupheld'] = True
+    people.person(M @ T((0, 0, -.22 * k)), sit=k, **d)
+
+
+def covers(n, a, src):
+    """客が入れ替わる席（interiors.SEATS）ごとに、座った人より手前に来る家具（机のふち・椅子の背など）を切り出す。
+    画面は 家具 → 座った人 → これ の順に重ねる。色の取り方と --fine の扱いは fronts() と同じ。"""
+    from PIL import Image, ImageChops, ImageFilter
+    seats = interiors.SEATS.get(n)
+    if not seats:
+        return
+    sc = kit.bpy.context.scene
+    room = Image.open(src).convert('RGBA')
+    bodies = []
+    for (x, y), turn, far, *_ in seats:
+        old = set(sc.objects)
+        for kind in range(len(PEOPLE)):
+            seated(T((x, y, interiors.Z)) @ R(turn) @ T((0, far - .04, 0)), kind)
+        bodies.append([o for o in sc.objects if o not in old])
+    kit.bpy.context.view_layer.update()
+    sc.render.use_border = sc.render.use_crop_to_border = True
+    every = [o for o in sc.objects if o.type in ('MESH', 'CURVE', 'FONT')]
+    p = os.path.join(a.work, 'cover.%d.png' % os.getpid())
+
+    def alpha(b, show, hold):
+        for o in every:
+            o.hide_render, o.is_holdout = o not in show and o not in hold, o in hold
+        r = sc.render
+        r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = b[0] / stage.W, b[2] / stage.W, 1 - b[3] / stage.H, 1 - b[1] / stage.H
+        stage.render(p)
+        return Image.open(p).getchannel('A')
+    ims, at = [], []
+    for i, (((x, y), *_), body) in enumerate(zip(seats, bodies)):
+        k = next(k for k, g in enumerate(interiors.GROUPS) if g[:2] == (x, y))
+        P = [stage.project(*(o.matrix_world @ kit.Vector(c))) for o in body for c in o.bound_box]
+        b = [math.floor(min(q[0] for q in P)) - 2, math.floor(min(q[1] for q in P)) - 2, math.ceil(max(q[0] for q in P)) + 2, math.ceil(max(q[1] for q in P)) + 2]
+        m = ImageChops.multiply(alpha(b, set(interiors.GROUPS[k][2]), set(body)), alpha(b, set(body), set()).point(lambda v: 255 if v > 127 else 2 * v))
+        w = 5 if a.fine else 3          # 体の輪郭には、後ろの家具が細い線になって残る。それだけを落とす
+        m = ImageChops.darker(m, m.filter(ImageFilter.MinFilter(w)).filter(ImageFilter.MaxFilter(w + 2)))
+        s = [round(v * a.scale) for v in b]
+        im = room.crop((s[0], s[1], s[0] + m.width, s[1] + m.height))
+        im.putalpha(m)
+        ims.append((str(i), im))
+        at.append([*b[:2], round(m.width / a.scale), round(m.height / a.scale), k])
+    os.remove(p)
+    if a.fine:
+        now = art(a.now)['seats'][str(n)]
+        out = Image.new('RGBA', (600 * FINE, max(q[1] + q[5] for q in now) * FINE))
+        for q, (_, im) in zip(now, ims):
+            out.paste(im, (q[0] * FINE, q[1] * FINE))
+        save_layer(out, os.path.join(a.out, 'seats-%02d.webp' % n))
+        return
+    im, pos = pack(ims, 600)
+    save_layer(im, os.path.join(a.out, 'seats-%02d.webp' % n))
+    json.dump([[*pos[str(i)], *v] for i, v in enumerate(at)], open(os.path.join(a.work, 'seats-%02d.json' % n), 'w'))
 
 
 FINE = 2        # 寄ったときに使う絵（web/cafe/2x）の細かさ
@@ -800,6 +864,27 @@ def walkers(lt, a, only):
     save_layer(out, os.path.join(a.out, '%s-%s.webp' % ('people' if body else 'shades', lt)))
 
 
+SITS = (0, .35, .7, 1)      # 椅子の前に立つ → 腰を下ろす途中 → 座った姿
+
+
+def sitters(lt, a):
+    """席の客のシート。1行に1人ぶん、椅子の向き（45度ずつ8つ）ごとに SITS のコマが並ぶ。枠は歩く人の体と同じ。"""
+    from PIL import Image
+    z = CK * a.scale
+    gw, gh = CELL[0] + 6, CELL[1] + 6
+    cw, ch, cols = round(CELL[0] * z), round(CELL[1] * z), 8 * len(SITS)
+    out = Image.new('RGBA', (cols * cw, len(PEOPLE) * ch))
+    for k0 in range(0, len(PEOPLE), 2):
+        kit.reset(k0)
+        im = grid(cols, 2, gw, gh, argparse.Namespace(**{**vars(a), 'scale': z}), lt,
+                  lambda M, i, j, g: seated(M @ R(i // len(SITS) * 45), k0 + j, SITS[i % len(SITS)]), only='body')
+        for j in range(2):
+            for i in range(cols):
+                x, y = round(((i + .5) * gw - FOOT[0]) * z), round(((j + .78) * gh - FOOT[1]) * z)
+                out.paste(im.crop((x, y, x + cw, y + ch)), (i * cw, (k0 + j) * ch))
+    save_layer(out, os.path.join(a.out, 'sitters-%s.webp' % lt))
+
+
 # 宇宙の足場の両端に立つ転送ゲート。歩いてきた人が光の膜から出入りする（画面側の GATES と同じ場所）
 GCELL, GFOOT = (220, 250), (110, 194)
 
@@ -839,13 +924,15 @@ def gates(lt, a):
 
 
 def actors(lt, a):
-    """人と車。宇宙では転送ゲートも。人だけ・影だけなどを描き直すときは --only body / shadow / gate / cars。"""
+    """人と車。宇宙では転送ゲートも。人だけ・影だけなどを描き直すときは --only body / shadow / sit / gate / cars。"""
     from PIL import Image
     sp = lt == 'space'
-    only = a.only.split(',') if a.only else ('body', 'shadow', 'gate', 'cars')
+    only = a.only.split(',') if a.only else ('body', 'shadow', 'sit', 'gate', 'cars')
     for k in ('body', 'shadow'):
         if k in only:
             walkers(lt, a, k)
+    if 'sit' in only and any(LIGHT[n] == lt for n in interiors.SEATS):
+        sitters(lt, a)
     if sp and 'gate' in only:
         gates(lt, a)
     if 'cars' not in only:
@@ -924,6 +1011,12 @@ def index(a):
     for n in range(1, 17):
         p = os.path.join(a.work, 'front-%02d.json' % n)
         fronts_[n] = json.load(open(p)) if os.path.exists(p) else old.get('fronts', {}).get(str(n), [])
+    seats_ = {}
+    for n, rows_ in interiors.SEATS.items():
+        p = os.path.join(a.work, 'seats-%02d.json' % n)
+        at = json.load(open(p)) if os.path.exists(p) else [q[:7] for q in old.get('seats', {}).get(str(n), [])]
+        seats_[n] = [q + [round(x - (far - .04) * math.sin(math.radians(turn)), 3), round(y + (far - .04) * math.cos(math.radians(turn)), 3), round(turn / 45) % 8, come, leave]
+                     for q, ((x, y), turn, far, come, leave) in zip(at, rows_)]
     lines = lambda d: ',\n'.join('    %d: %s' % (k, json.dumps(v)) for k, v in d.items())
     enter = ',\n'.join('    %d: %s' % (n, json.dumps(nearer(n))) for n in range(1, 17))
     doors = {}
@@ -941,10 +1034,12 @@ def index(a):
                 ' * doors: ランク → 店の扉の、舞台での [左, 上, 右, 下, 扉の枚数]（ランク1と2には無い）\n'
                 ' * spots: ランク → 系統（か品の名前） → 絵を props・decor の位置から動かす量 [x, y]（間取りごとに置き場所が違う）\n'
                 ' * fronts: ランク → 店内の家具 [front-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]。設備・人と奥行き順に重ねる\n'
+                ' * seats: ランク → 客が入れ替わる席 [seats-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 家具の番号（fronts の何番目か）,\n'
+                ' *        座る場所の x, y（ここからは地面の座標）, 椅子の向き（45度単位）, 注文した所から椅子の横までの道, 椅子の横から帰りの列までの道]\n'
                 ' * reliefs: 画素ごとの高さと日の当たり方の絵（relief-….webp）がある背景。人の影を物の形に沿って曲げるのに使う\n'
                 ' * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */\n'
-                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  doors: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  reliefs: %s,\n  icons: %s,\n  decorIcons: %s\n};\n"
-                % (h.hexdigest()[:10], props_, decor_, enter, lines(doors), lines(shift), lines(fronts_), json.dumps(reliefs), json.dumps(ICONS), json.dumps(list(decor.ITEMS))))
+                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  doors: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  seats: {\n%s\n  },\n  reliefs: %s,\n  icons: %s,\n  decorIcons: %s\n};\n"
+                % (h.hexdigest()[:10], props_, decor_, enter, lines(doors), lines(shift), lines(fronts_), lines(seats_), json.dumps(reliefs), json.dumps(ICONS), json.dumps(list(decor.ITEMS))))
 
 
 if __name__ == '__main__':

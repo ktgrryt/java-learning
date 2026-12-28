@@ -108,8 +108,11 @@ def _legs(N, phase, sit, w=.082, hip=.755, a=.345, b=.335):
     """両足ぶんの (股, ひざ, 足首, つま先の傾き, 左右)。"""
     for side in (-1, 1):
         h = Vector((side * w, 0, hip))
-        if sit:
-            yield h, Vector((side * w * 1.15, -.36, hip + .012)), Vector((side * w * 1.1, -.4, hip - .325)), 0, side
+        if sit:                     # sit が 1 より小さいときは、腰を下ろす途中（立ち姿との間）
+            f = Vector((side * w * 1.25, .012 * side, .085))
+            up = (h, *_knee(h, f, a, b))
+            on = (h, Vector((side * w * 1.15, -.36, hip + .012)), Vector((side * w * 1.1, -.4, hip - .325)))
+            yield *(p.lerp(q, sit) for p, q in zip(up, on)), 0, side
         elif phase is None:         # 立ち姿は、足を少し開いて片ひざをゆるめる
             f = Vector((side * w * 1.25, .012 * side, .085))
             yield h, *_knee(h, f, a, b), 0, side
@@ -291,7 +294,8 @@ def _apron(N, col):
 
 def person(M, shirt='#d9694f', pants='#46506b', hair='#3a2720', skin='#eebc92', shoes='#4a3426', phase=None,
            style='short', apron=None, bag=None, hat=None, skirt=None, scarf=None, sit=False, cupheld=False, s=1.0, top=None, inner='#fbf3e2', cap='cap'):
-    """phase（0〜1）を渡すと歩く姿勢になる。top は上着の仕立て: knit / hoodie / jacket / shirt / stripe。"""
+    """phase（0〜1）を渡すと歩く姿勢になる。top は上着の仕立て: knit / hoodie / jacket / shirt / stripe。
+    sit は腰の下ろし具合（0〜1）。"""
     keep = random.getstate()        # 人を描いても、店の中の乱数の並び（棚の品など）を変えない
     skin = {'#eebc92': '#e9ac7c', '#f3c9a4': '#f0ba90', '#c98d62': '#bd7c4f', '#a86f48': '#96603c'}.get(skin, skin)      # 日なたで白く飛ばない濃さ
     hair = {'#b06a34': '#80431f', '#a5672f': '#774222', '#6b3f22': '#5a321c'}.get(hair, hair)      # 茶色の髪も、日なたで橙に見えない濃さ
@@ -314,7 +318,14 @@ def person(M, shirt='#d9694f', pants='#46506b', hair='#3a2720', skin='#eebc92', 
         limb(F, [(0, .035, -.028), (0, -.03, -.022), (0, -.1, -.04)], [.05, .056, .046], so, 14, 4)
         cyl(F @ T((0, -.034, -.069)) @ Matrix.Diagonal((.5, 1.0, 1, 1)), .117, -.012, .012, sole, 28)
 
-    if skirt:
+    if skirt and sit:               # 座ると、スカートはひざまでをくるむ
+        k = mat(skirt, .85, var=.06)
+        ends = [(h, h.lerp(q, .97)) for h, q, *_ in _legs(N, None, sit)]
+        for p, q in ends:
+            limb(N, [p + Vector((0, .03, .01)), p.lerp(q, .5), q], [.108, .106, .098], k, 20)
+        (a, b), (c, d) = ends
+        limb(N, [a.lerp(c, .5), b.lerp(d, .5)], [.1, .085], k, 20)
+    elif skirt:
         k = mat(skirt, .85, var=.06)
         pleat = lambda t, q: 1 + .035 * math.sin(t * 11) * (1 - q)
         sw = .02 * math.sin(4 * math.pi * phase) if walk else 0
@@ -330,7 +341,7 @@ def person(M, shirt='#d9694f', pants='#46506b', hair='#3a2720', skin='#eebc92', 
         if cupheld and side > 0:            # カップを胸の前に
             E, W = Vector((.222, -.02, .955)), Vector((.165, -.215, 1.035))
         elif sit:                           # 手はひざの上か、テーブルのふち
-            E, W = Vector((side * .215, -.07, .95)), Vector((side * .14, -.255, .885))
+            E, W = Vector((side * .215, -.07 * sit, .95)), Vector((side * (.215 - .075 * sit), -.055 - .2 * sit, .725 + .16 * sit))
         else:
             a, b = math.radians(25 * q), math.radians(25 * q + (16 + 16 * max(0, q) if walk else 13))
             E = A + Vector((side * .056, -math.sin(a) * .245, -math.cos(a) * .245))
@@ -366,7 +377,7 @@ def person(M, shirt='#d9694f', pants='#46506b', hair='#3a2720', skin='#eebc92', 
         k = mat(scarf, .9, var=.08, scale=14)
         ring(B @ T((0, -.004, 1.288)) @ R(6, 'X') @ Matrix.Diagonal((1, .95, 1, 1)), .083, .04, k, 28)
         limb(B, [(.045, -.105, 1.275), (.06, -.142, 1.17), (.058, -.15, 1.06)], [.035, .038, .034], k, 10, 4)
-    H = B @ T((0, -.012, 1.5)) @ (R(-2.5, 'X') if walk else R(5 if sit else 0, 'X'))
+    H = B @ T((0, -.012, 1.5)) @ (R(-2.5, 'X') if walk else R(5 * sit, 'X'))
     _face(H, skin, hair)
     _hair(H, style, mat(hair, .42, var=.16, scale=16, coat=.15))
     if hat:

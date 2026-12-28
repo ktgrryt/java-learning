@@ -311,11 +311,12 @@ for (var store = 1; store <= scene.maxLevel; store++) {
         if (crowd.people.indexOf(b.m) < 0) { passed++; if (!hidden(crowd, b.m)) { popped++; } }
         if (Math.abs(b.m.x - b.x) + Math.abs(b.m.y - b.y) > 0.15) { jumped++; }
       });
-      crowd.people.forEach(function (m, i) {
+      var afoot = crowd.people.filter(function (m) { return !(m.sit && m.sit.phase === 'on'); });      // 席に着いた人は、通り道の外にいる
+      afoot.forEach(function (m, i) {
         if (!before.some(function (b) { return b.m === m; }) && !hidden(crowd, m)) { popped++; }
-        stuck[m.id] = m.v < 0.05 && !(m.wait > 0) ? (stuck[m.id] || 0) + 0.05 : 0;
+        stuck[m.id] = m.v < 0.05 && !(m.wait > 0) && !m.sit ? (stuck[m.id] || 0) + 0.05 : 0;
         longest = Math.max(longest, stuck[m.id]);
-        crowd.people.slice(0, i).forEach(function (o) { closest = Math.min(closest, scene.gapOf(m.x, m.y, o.x, o.y)); });
+        afoot.slice(0, i).forEach(function (o) { closest = Math.min(closest, scene.gapOf(m.x, m.y, o.x, o.y)); });
       });
     }
     ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'を歩く人は重ならず（最も近くて' + closest.toFixed(2) + '）、途中で現れたり消えたりしない',
@@ -323,13 +324,46 @@ for (var store = 1; store <= scene.maxLevel; store++) {
     ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'で、人が待ち合ったまま動けなくならない', longest < 20);
   });
 }
+// ---- 席の客: 店に来た人が空いた席に座り、しばらくして帰ること（利用者の要望）
+Object.keys(index.seats).forEach(function (n) {
+  var list = index.seats[n];
+  var sheet = size('seats-' + two(n));
+  ok('ランク' + n + 'の入れ替わる席' + list.length + 'つの絵があり、席は店の中にあって、椅子の横からすぐ座れる',
+    is('2x/seats-' + two(n), sheet[0] * 2, sheet[1] * 2) && is('sitters-' + scene.lightOf(Number(n)), 126 * 32, 204 * 8) && list.every(function (q) {
+      var spot = q[10][q[10].length - 1];
+      return q[0] >= 0 && q[1] >= 0 && q[0] + q[4] <= sheet[0] && q[1] + q[5] <= sheet[1] && q[6] < index.fronts[n].length
+        && Math.abs(q[7]) < 5.6 && Math.abs(q[8]) < 5.6 && q[9] >= 0 && q[9] < 8
+        && Math.sqrt(Math.pow(spot[0] - q[7], 2) + Math.pow(spot[1] - q[8], 2)) < 0.85;
+    }));
+  var room = scene.crowd(Number(n), true, 5);
+  var sat = 0;
+  var left = 0;
+  var full = 0;
+  var phase = {};
+  var busy = 0;
+  for (var t = 0; t < 1200; t += 0.1) {
+    scene.stepCrowd(room, 0.1);
+    room.people.forEach(function (m) {
+      var now = m.sit ? m.sit.phase : '';
+      if (phase[m.id] === 'down' && now === 'on') { sat++; }
+      if (phase[m.id] === 'on' && now === 'up') { left++; }
+      phase[m.id] = now;
+    });
+    var taken = room.seats.filter(function (q) { return q.by; });
+    if (taken.length === list.length) { full++; }
+    if (taken.some(function (q) { return room.people.indexOf(q.by) < 0; })) { full = 1e9; }
+    busy += taken.length * 0.1;
+  }
+  ok('ランク' + n + 'の席の客が入れ替わる（20分で' + sat + '人が座り、' + left + '人が帰る。平均' + (busy / 1200).toFixed(1) + '席が埋まり、満席にはならない）',
+    sat >= 10 && left >= 10 && full === 0 && busy / 1200 > list.length * 0.35);
+});
 ok('扉のある店の扉の位置が、入口の上にある', (function () {
-  for (var n = 3; n <= scene.maxLevel; n++) {
+  for (var n = 2; n <= scene.maxLevel; n++) {
     var d = index.doors[n];
     var foot = scene.project(1.45, -1.45, 0.08);
     if (!d || Math.abs((d[0] + d[2]) / 2 - foot[0]) > 1 || Math.abs(d[3] - foot[1]) > 8 || d[3] - d[1] < 120) { return false; }
   }
-  return !index.doors[1] && !index.doors[2];
+  return !index.doors[1];
 })());
 /* 絵の歩幅と、画面で進む距離が違うと、足が地面を滑って見える。 */
 var figures = fs.readFileSync(path.join(root, 'tools/cafe-art/people.py'), 'utf8');
