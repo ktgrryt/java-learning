@@ -118,7 +118,7 @@
   --radius: 8px;
   --radius-panel: 12px;
   --topbar-h: 64px;
-  --page-w: 1040px;      /* ホームと復習の幅。ヘッダの中身もこの幅にそろえる */
+  --page-w: 1040px;      /* ホームと復習の幅 */
   --sidebar-w: 288px;
   /* 目次の柱の幅。読む列（860px）とサイドバーの合計より窓が広いときだけ出す（app.js） */
   --toc-w: 210px;
@@ -285,16 +285,17 @@ pre.code:not(.code-plain) {
   display: flex;
   align-items: center;
   gap: 36px;
-  /* ロゴの左を、下の本文（--page-w）の縁にそろえる。画面の左端には一覧のボタン（.bar-menu）、
-     右端には設定のボタンが、どちらも端から同じ距離（12px）に入る */
-  padding: 0 12px 0 max(72px, calc((100vw - var(--page-w)) / 2 + 24px));
+  /* 中身は左に寄せ、一覧のボタン（.bar-menu）のすぐ右から並べる。本文の縁にそろえると、一覧を開いて
+     本文が右へずれたときに、ロゴだけがどこにもそろわない所に残る（2026-12・利用者の指摘）。
+     左端のボタンと右端の設定は、どちらも端から同じ距離（12px）に入る */
+  padding: 0 12px 0 72px;
   background: var(--bar);
   color: var(--bar-text);
   z-index: 40;
 }
-body.view-lesson .topbar,
-body.view-task .topbar { padding-left: 72px; }
-body.view-cafe .topbar { padding-left: 24px; }
+/* 一覧のボタンを出さない画面では、そのぶんも詰める */
+body.view-cafe .topbar,
+body.view-onboarding .topbar { padding-left: 24px; }
 /* カフェは画面いっぱいの舞台。一覧（サイドバー）は出さず、開くボタンも置かない */
 body.view-cafe .sidebar,
 body.view-cafe .bar-menu { display: none; }
@@ -726,6 +727,7 @@ body.toc-open .content { padding-right: calc(var(--toc-w) + 12px); }
   gap: 6px;
   margin-top: 9px;
 }
+.settings-tours { margin-top: 0; }
 .settings-data-btn {
   width: 100%;
   padding: 6px 8px;
@@ -1343,6 +1345,33 @@ body.view-onboarding .content { margin-right: 0; }
 .onboarding-tour.near .onboarding-tour-spotlight {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), 0 0 0 9999px rgba(10, 9, 8, 0.5);
 }
+/* 案内の1枚目（何のアプリか・どんなカフェか）。指す相手が無いので、画面全体を暗くして中央に出す。
+   カフェでは位置を style 属性に書いた後に「戻る」で来ることがあるので、位置だけは !important で上書きする */
+.onboarding-tour.intro .onboarding-tour-shade { background: rgba(10, 9, 8, 0.72); }
+.onboarding-tour.near.intro .onboarding-tour-shade { background: rgba(10, 9, 8, 0.5); }
+.onboarding-tour.intro .onboarding-tour-spotlight { display: none; }
+.onboarding-tour.intro .onboarding-tour-card {
+  inset: 0 !important;
+  width: min(520px, calc(100vw - 28px));
+  height: fit-content;
+  margin: auto;
+  padding: 24px 28px 22px;
+}
+.onboarding-tour.intro .onboarding-tour-card h2 { font-size: 24px; text-align: center; }
+.onboarding-tour-picture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 0 14px;
+  color: var(--text-faint);
+}
+.onboarding-tour-picture:empty { display: none; }
+.onboarding-tour-picture img { flex: 0 1 136px; min-width: 0; height: 125px; object-fit: contain; }
+.onboarding-tour-picture .scene { flex: 1; height: 200px; border-radius: 8px; object-fit: cover; }
+/* 横向きのスマートフォンなど背の低い画面では、絵より文を先に見せる */
+@media (max-height: 520px) { .onboarding-tour-picture { display: none; } }
+.onboarding-tour-picture .unseen { filter: brightness(0) opacity(0.62) drop-shadow(0 0 4px var(--accent)); }
 .onboarding-tour-head {
   display: flex;
   align-items: center;
@@ -1368,7 +1397,8 @@ body.view-onboarding .content { margin-right: 0; }
 }
 .onboarding-tour-dots i.active { width: 32px; background: var(--accent); }
 .onboarding-tour-card h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.4; letter-spacing: -0.01em; }
-.onboarding-tour-card > p { margin: 0; color: var(--text-dim); font-size: 14px; line-height: 1.75; }
+.onboarding-tour-card p { margin: 0; color: var(--text-dim); font-size: 14px; line-height: 1.75; }
+.onboarding-tour-body p + p { margin-top: 10px; }
 .onboarding-tour-card .onboarding-tour-note {
   margin-top: 12px;
   padding-top: 11px;
@@ -4034,6 +4064,9 @@ pre.code-plain { color: var(--text); }
   line-height: 1.45;
   overflow-wrap: break-word;
 }
+/* 離れている間の売上。金額だけを大きく見せる */
+.toast-sales .toast-title strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.toast-sales .toast-label { margin: 2px 0 0; }
 .toast-earned {
   display: flex;
   align-items: center;
@@ -4746,10 +4779,9 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
 }
 
 @media (max-width: 700px) {
-  .topbar,
-  body.view-lesson .topbar,
-  body.view-task .topbar { gap: 16px; padding: 0 6px 0 56px; }
-  body.view-cafe .topbar { gap: 16px; padding: 0 6px 0 12px; }
+  .topbar { gap: 16px; padding: 0 6px 0 56px; }
+  body.view-cafe .topbar,
+  body.view-onboarding .topbar { padding-left: 12px; }
   .bar-menu { left: 6px; }
   .top-nav { gap: 18px; }
   /* レッスンの中は2段にする。1段目に戻る道と道具、2段目に「レッスンの流れ」。
@@ -4811,7 +4843,12 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
 
 @media (max-width: 560px) {
   .onboarding-tour-card h2 { font-size: 18px; }
-  .onboarding-tour-card > p { font-size: 13px; line-height: 1.65; }
+  .onboarding-tour-card p { font-size: 13px; line-height: 1.65; }
+  .onboarding-tour.intro .onboarding-tour-card { padding: 18px 20px 16px; }
+  .onboarding-tour.intro .onboarding-tour-card h2 { font-size: 20px; }
+  .onboarding-tour-picture { gap: 6px; }
+  .onboarding-tour-picture img { height: 90px; }
+  .onboarding-tour-picture .scene { height: 140px; }
   .onboarding-tour-card .onboarding-tour-note { margin-top: 9px; padding-top: 8px; font-size: 11.5px; }
   .onboarding-tour-dots { margin: 7px 0 11px; }
   .onboarding-tour-actions { margin-top: 6px; }

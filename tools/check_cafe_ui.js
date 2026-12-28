@@ -94,6 +94,13 @@ function connect(url) {
     const at = () => document.getElementById('onboardingTour');
     for (let i = 0; i < 60 && !at(); i++) { await wait(200); }
     if (!at()) { return { shown: false }; }
+    // 1枚目は、どんなカフェかの説明。指す相手が無いので、穴を開けずに中央へ出る
+    await wait(350);
+    const shade = document.getElementById('onboardingSpotlight');
+    const intro = { title: document.getElementById('onboardingTourTitle').textContent,
+      pictures: document.querySelectorAll('#onboardingTourPicture img').length,
+      noHole: getComputedStyle(shade).display === 'none' };
+    document.getElementById('onboardingNext').click();
     const steps = [];
     for (let i = 0; i < 3; i++) {
       await wait(350);
@@ -106,11 +113,53 @@ function connect(url) {
     }
     await wait(600);
     const later = (await (await fetch('/api/state')).json()).progress.cafeGuideRequired;
-    return { shown: true, steps, gone: !at(), later, inert: document.querySelector('.layout').inert, view: location.hash };
+    return { shown: true, intro, steps, gone: !at(), later, inert: document.querySelector('.layout').inert, view: location.hash };
   })()`);
+  check(guide.shown && guide.intro.title.includes('ようこそ') && guide.intro.pictures === 3 && guide.intro.noHole,
+    '初めて入ると、どんなカフェかの説明から始まる', guide);
   check(guide.shown && guide.steps.length === 3 && guide.steps.every(s => s.title && s.clear && s.inWindow),
-    '初めて入ると、指している物に重ならない3枚の案内が出る', guide);
+    '続く3枚は、指している物に重ならない', guide);
   check(guide.gone && guide.later === false && !guide.inert && guide.view === '#cafe', '案内を終えるとカフェに残り、次からは出ない', guide);
+
+  // ── 設定から案内を見直す（カフェの中から・ホームへ移って・店の外から）──────────
+  const replay = await ev(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const until = async test => { for (let i = 0; i < 60 && !test(); i++) { await wait(200); } return !!test(); };
+    const tour = () => document.getElementById('onboardingTour');
+    const title = () => document.getElementById('onboardingTourTitle').textContent;
+    const pick = async kind => {
+      document.getElementById('settingsBtn').click();
+      document.querySelector('#settingsPop [data-tour="' + kind + '"]').click();
+      const shown = await until(tour);
+      await wait(200);
+      return { shown, title: shown && title(), view: location.hash, settings: !document.getElementById('settingsPop').hidden };
+    };
+    const walk = async () => {
+      let count = 0;
+      while (tour() && count < 9) {
+        count++;
+        document.getElementById('onboardingNext').click();
+        await wait(250);
+      }
+      return count;
+    };
+    const inCafe = await pick('cafe');
+    inCafe.count = await walk();
+    const home = await pick('home');
+    home.count = await walk();
+    home.after = location.hash;
+    home.sidebarBack = !document.body.classList.contains('view-onboarding');
+    const fromHome = await pick('cafe');
+    fromHome.count = await walk();
+    return { inCafe, home, fromHome, inert: document.querySelector('.layout').inert, view: location.hash };
+  })()`);
+  check(replay.inCafe.title === guide.intro.title && replay.inCafe.count === 4 && !replay.inCafe.settings,
+    '設定から、カフェの案内を最初の説明から見直せる', replay);
+  check(replay.home.view === '#menu' && replay.home.title.includes('Java Café') && replay.home.count === 5
+    && replay.home.after === '#menu' && replay.home.sidebarBack,
+    '設定から、はじめての案内をホームで見直せる', replay);
+  check(replay.fromHome.title === guide.intro.title && replay.fromHome.count === 4 && replay.view === '#cafe' && !replay.inert,
+    'ホームからカフェの案内を選ぶと、店に入ったところで始まる', replay);
 
   // ── 描画 ────────────────────────────────────────────────
   const head = await ev(`(() => {
@@ -689,22 +738,34 @@ function connect(url) {
 
   await ev(`window.__slowDown(); location.hash = '#1-1'`);
   await sleep(12000);
-  const away = await ev(`(async () => {
-    const cash = async () => (await (await fetch('/api/state')).json()).progress.cafe.cash;
+  // 出た通知の上へマウスを乗せる（出る所は窓の大きさで変わるので、測ってから動かす）
+  const spot = await ev(`(async () => {
     location.hash = '#cafe';
     await new Promise(r => setTimeout(r, 1200));
+    const box = document.getElementById('toast').getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  })()`);
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: spot.x, y: spot.y });
+  const away = await ev(`(async () => {
+    const cash = async () => (await (await fetch('/api/state')).json()).progress.cafe.cash;
     const text = (document.getElementById('toast').innerText || '').replace(/\s+/g, ' ');
     const shown = document.getElementById('toast').classList.contains('show');
+    const under = document.getElementById('toast').matches(':hover');
+    await new Promise(r => setTimeout(r, 5500));
+    const gone = !document.getElementById('toast').classList.contains('show');
     const log = JSON.parse(localStorage.getItem('jq-coin-log') || '[]').length;
     location.hash = '#menu';
     await new Promise(r => setTimeout(r, 800));
     location.hash = '#cafe';
     await new Promise(r => setTimeout(r, 1200));
-    return { shown, text, cash: await cash(), log,
+    return { shown, under, gone, text, cash: await cash(), log,
       again: document.getElementById('toast').classList.contains('show') };
   })()`);
-  check(away.shown && /問題を解いている間の売上/.test(away.text) && /お客さんが3人/.test(away.text) && /[+]3杯/.test(away.text) && /自動売上は/.test(away.text),
+  check(away.shown && /問題を解いている間の売上/.test(away.text) && /[+][0-9.,万億]+コイン/.test(away.text) && /お客さん3人と自動売上/.test(away.text)
+    && !/残高|杯/.test(away.text),
     'レッスンからカフェへ入ると、その間の売上を知らせる（3店舗に1人ずつ）', away);
+  check(away.under && away.gone, 'その間の売上の知らせは、マウスが乗っていても時間で消える', away);
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
   check(!away.again, '知らせた売上は、すぐ入り直しても繰り返さない', away);
 
   // ── 復習手当の設備が設備の画面に出ているか ────────────────
