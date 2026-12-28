@@ -1645,10 +1645,6 @@ body.view-onboarding .content { margin-right: 0; }
   background: var(--scene-void);   /* 読み込み中に器が透けないように */
 }
 .cafe-stage.panel-open { --cafe-side: clamp(420px, 40vw, 600px); }
-/* 買った知らせが、開いている画面の見出しと閉じるボタンに重ならないように、店の絵の側へ出す */
-@media (min-width: 761px), (orientation: landscape) {
-  body:has(.cafe-stage.panel-open) .toast { right: calc(clamp(420px, 40vw, 600px) + 14px); }
-}
 .cafe-scene-slot {
   position: absolute;
   inset: 0 var(--cafe-side) var(--cafe-low) 0;
@@ -4217,6 +4213,34 @@ pre.code-plain { color: var(--text); }
   }
   .toast-earned { padding: 8px 10px; }
   .toast-earned-icon { width: 29px; height: 29px; font-size: 15px; }
+}
+
+/* カフェでは右上に店の名前と自動売上の札（.cafe-hud-side）がある。買った知らせはそこにも、
+   開いている画面の見出しと閉じるボタンにも重ねず、左の「外観 / 店内」の下へ出す。
+   幅の 330px は、右の札 290px と余白のぶん。 */
+body.view-cafe .toast {
+  --toast-side: 0px;
+  top: calc(var(--topbar-h) + 76px);
+  right: auto;
+  left: 16px;
+  width: min(320px, calc(100vw - var(--toast-side) - 330px));
+  max-height: calc(100vh - var(--topbar-h) - 90px);
+}
+body.view-cafe:has(.cafe-stage.panel-open) .toast { --toast-side: clamp(420px, 40vw, 600px); }
+body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
+/* 札の横に並ぶ幅が無いか、背が低い画面では、店の絵の下端へ出す */
+@media (max-width: 989px), (max-height: 560px) {
+  body.view-cafe .toast {
+    top: auto;
+    bottom: 12px;
+    left: 12px;
+    width: min(320px, calc(100vw - var(--toast-side) - 24px));
+  }
+}
+/* 縦長の画面は店の絵が低く、どこに出しても買った物に重なる。開いた画面の下端へ出す */
+@media (max-width: 760px) and (orientation: portrait) {
+  body.view-cafe:has(.cafe-stage.panel-open) .toast { --toast-side: 0px; }
+  body.view-cafe .toast { width: calc(100vw - 24px); }
 }
 
 .overlay {

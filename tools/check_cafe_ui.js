@@ -367,7 +367,21 @@ function connect(url) {
              ownedBefore: before.ownedUpgrades.length, ownedAfter: after.ownedUpgrades.length,
              stillBuyable, shown, name: target && target.name,
              icons: document.querySelectorAll('#cafePanelequipment .equipment-item-icon .cafe-icon').length,
-             toast: ((document.querySelector('.toast') || {}).innerText || '').replace(/\s+/g, ' ').trim() };
+             toast: ((document.querySelector('.toast') || {}).innerText || '').replace(/\s+/g, ' ').trim(),
+             // 店の名前・レベルの札にも、開いている画面にも重ねない（2026-12・利用者の指摘）
+             covers: ['.cafe-hud-side', '#cafePanel', '.cafe-view'].filter(sel => {
+               const t = document.querySelector('#toast.show').getBoundingClientRect();
+               const o = document.querySelector(sel).getBoundingClientRect();
+               return t.left < o.right && o.left < t.right && t.top < o.bottom && o.top < t.bottom;
+             }),
+             // 触れて離しても止まったままにならず、時間で消える
+             gone: await (async () => {
+               const t = document.getElementById('toast');
+               ['pointerenter', 'pointerleave'].forEach(type =>
+                 t.dispatchEvent(new PointerEvent(type, { pointerType: 'touch' })));
+               for (let i = 0; i < 60 && t.classList.contains('show'); i++) { await new Promise(r => setTimeout(r, 100)); }
+               return !t.classList.contains('show');
+             })() };
   })()`);
   if (buy.skipped) {
     check(false, '設備を購入できる', buy.skipped);
@@ -379,6 +393,8 @@ function connect(url) {
       { 価格: buy.cost, 減った額: buy.paid, 許容差: allowance + '（同時に入る自動売上のぶん）' });
     check(buy.ownedAfter === buy.ownedBefore + 1, '所持設備が1つ増える', buy);
     check(buy.toast.length > 0, '購入の通知が出る', buy.toast);
+    check(buy.covers.length === 0, '購入の通知が、店の名前の札や開いている画面に重ならない', buy.covers);
+    check(buy.gone, '購入の通知は、触れたあとでも時間で消える', buy.gone);
     check(buy.shown.length > 0, '買った物が店に置かれるところへ、店の絵が寄る',
       { 買った設備: buy.name, 演出: buy.shown });
     check(buy.icons > 0, '設備カードに、店に並ぶ物と同じ3Dの絵が出る', buy.icons);

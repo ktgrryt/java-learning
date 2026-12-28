@@ -7724,7 +7724,7 @@
     notificationQueue = notificationQueue.filter(function (each) { return !each.shop; });
     var last = activeNotification && activeNotification.shop;
     enqueueNotification({ type: 'message', message: String(message), effect: effect || '', gains: gains,
-      duration: 8000, shop: true });
+      duration: 5000, shop: true });
     if (last) { dismissNotification(); }
   }
 
@@ -7896,8 +7896,9 @@
         goToTask(target);
       });
     }
-    el.onmouseenter = pauseNotificationTimer;
-    el.onmouseleave = resumeNotificationTimer;
+    // mouseenter だと、指で触れたあとに離れた扱いにならず、止まったまま消えなくなる
+    el.onpointerenter = pauseNotificationTimer;
+    el.onpointerleave = resumeNotificationTimer;
     el.onfocusin = pauseNotificationTimer;
     el.onfocusout = resumeNotificationTimer;
   }
