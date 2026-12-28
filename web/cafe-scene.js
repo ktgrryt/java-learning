@@ -1338,10 +1338,11 @@
     var front = furniture(crowd.level)[seat[6]];
     var on = q > 0.5;
     var alpha = presence;
-    if (q < 0.5) {
+    if (q < 0.5 || seat[13]) {               // 腰を下ろすと、影は椅子や机の陰に入る
       list.push({ y: at[1] - 30, draw: function () {
         var what = shadeOf(m, light, crowd.inside);
-        what.alpha *= 1 - q * 2;
+        if (seat[13]) { what.at = at; }
+        what.alpha *= seat[13] ? 1 : 1 - q * 2;
         drawBentShade(ctx, what, light, land);
       } });
     }
