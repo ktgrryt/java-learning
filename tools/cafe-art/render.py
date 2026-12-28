@@ -524,6 +524,7 @@ def covers(n, a, src):
         bodies.append([o for o in sc.objects if o not in old])
     kit.bpy.context.view_layer.update()
     sc.render.use_border = sc.render.use_crop_to_border = True
+    sc.render.film_transparent = True
     every = [o for o in sc.objects if o.type in ('MESH', 'CURVE', 'FONT')]
     p = os.path.join(a.work, 'cover.%d.png' % os.getpid())
 
