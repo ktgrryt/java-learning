@@ -724,7 +724,7 @@
     return (m.x - m.y - e[1] + e[2]) / e[0];
   }
   /** 外観の絵にも出る所（歩道か、入口のあたり）にいるか。 */
-  function outdoors(m) { return m.big !== 1 || (onAxis(m) && !m.sit && m.x - m.y > SILL); }
+  function outdoors(m) { return !m.sit && (m.big !== 1 || (onAxis(m) && m.x - m.y > SILL)); }
   /** 歩道の人は、大きく見えるぶん速く歩く。店内の絵の外にいる間も、来るのが遅くならないよう同じだけ急ぐ。 */
   function paceOf(c, m) {
     if (!outdoors(m)) { return 1; }
@@ -738,7 +738,11 @@
     return {
       level: c.level, inside: false, door: c.door, seats: [],
       road: { door: true, gate: gate && { x: (gate.x - e[1]) / e[0], y: (gate.y - e[2]) / e[0], r: (gate.r - e[1]) / e[0] } },
-      people: c.people.filter(function (m) { return outdoors(m) && (m.big !== 1 || fromDoor(c, m) > 1); }).map(function (m) {
+      people: c.people.filter(function (m) {
+        // 扉のすぐ奥の席に着いた人は、扉が閉まり切るまでは中に見えている
+        var seated = m.sit && m.sit.phase === 'down' && c.door > 0 && onAxis(m) && fromDoor(c, m) < DOORSTEP;
+        return (outdoors(m) || seated) && (m.big !== 1 || fromDoor(c, m) > 1);
+      }).map(function (m) {
         var p = Object.create(m);
         p.x = (m.x - e[1]) / e[0];
         p.y = (m.y - e[2]) / e[0];
@@ -800,6 +804,7 @@
         m.ordering = true;
         m.v = 0;
       }
+      to = Math.min(to, m.way.total);      // 道の終わりを越えると、店内の席にいるのに歩道にいることになる
       m.step += (to - m.dist) / (outdoors(m) ? c.tall : 1);
       m.still = to - m.dist > 0.1 * dt ? 0 : m.still + dt;
       m.dist = to;
@@ -1002,7 +1007,7 @@
   /** 人を描くのに要る絵が、全部そろったか。 */
   function castNames(level) {
     var light = lightOf(level);
-    return ['shades-' + light].concat.apply([], ['people-', 'carry-'].concat(seatsOf(level, true).length ? ['sitters-'] : []).map(function (kind) {
+    return [].concat.apply(['shades-' + light], ['people-', 'carry-'].concat(seatsOf(level, true).length ? ['sitters-'] : []).map(function (kind) {
       return kindsOf(level).map(function (k) { return kind + light + '-' + k; });
     }));
   }
@@ -1019,7 +1024,7 @@
   function drawPose(ctx, sheet, box, m, light) {
     var cell = poseCell(m, box);
     var tall = box[1] * box[4];
-    var cut = box === BODY ? strip(sheet + light + '-' + m.kind, cell[1] / tall, tall) : pic(sheet + light) && { img: pic(sheet + light), y: cell[1] };
+    var cut = strip(sheet + light + '-' + m.kind, cell[1] / tall, tall);
     if (!cut) { return; }
     var at = project(m.x, m.y, heightAt(m));
     var alpha = clearView([at[0], at[1] - 45], 30) * presence;
@@ -1416,6 +1421,17 @@
     return true;
   }
 
+  /** 影を地面に敷く。曲げなくてよい所では、平らな影の絵をそのまま使う。 */
+  function drawShade(ctx, what, light, land) {
+    var img = pic(what.sheet);
+    if (drawBentShade(ctx, what, light, land) || !img || what.alpha <= 0) { return; }
+    var box = what.box;
+    var k = what.scale;
+    ctx.globalAlpha = what.alpha;
+    ctx.drawImage(img, what.cell[0], what.cell[1], box[0] * box[4], box[1] * box[4], what.at[0] - box[2] * k, what.at[1] - box[3] * k, box[0] * k, box[1] * k);
+    ctx.globalAlpha = 1;
+  }
+
   /** 人の影。 */
   function shadeOf(m, light, inside) {
     var at = project(m.x, m.y, heightAt(m));
@@ -1454,7 +1470,7 @@
         var what = shadeOf(m, light, crowd.inside);
         if (seat[13]) { what.at = at; }
         what.alpha *= seat[13] ? 1 : 1 - q * 2;
-        drawBentShade(ctx, what, light, land);
+        drawShade(ctx, what, light, land);
       } });
     }
     list.push({ y: on ? front[6] + 0.01 + (at[1] - front[6]) * 1e-4 : at[1], draw: function () {
@@ -1478,8 +1494,7 @@
       if (gate && m.y > -m.x && m.y > gate.y - 1) { edge = [-W, project(m.x, gate.y)[0]]; }
       function paint(sheet, box) {
         var pose = function () {
-          if (box === SHADE && drawBentShade(ctx, shadeOf(m, light, crowd.inside), light, land)) { return; }
-          drawPose(ctx, sheet, box, m, light);
+          if (box === SHADE) { drawShade(ctx, shadeOf(m, light, crowd.inside), light, land); } else { drawPose(ctx, sheet, box, m, light); }
         };
         if (!edge) { pose(); return; }
         ctx.save();
@@ -1495,7 +1510,8 @@
   }
   /** 買ったカップを持っている人は別のシート。まだ届いていなければ、手ぶらの絵で代える。 */
   function bodySheet(m, light) { return m.cup && strip('carry-' + light + '-' + m.kind, 0, 0) ? 'carry-' : 'people-'; }
-  function indoors(crowd, m) { return !!crowd.road.door && m.x - m.y < DOORSTEP + 0.1; }
+  /** 外観の絵で、扉の奥にいるか。歩道の端のほうも x - y は小さいので、店の正面の道にいる人だけを見る。 */
+  function indoors(crowd, m) { return !!crowd.road.door && m.stairs && m.x - m.y < DOORSTEP + 0.1; }
 
   /**
    * 店の扉。閉まっている間は店の絵のまま。開くときは、絵から扉の板だけを取って奥へ回し、
@@ -2330,6 +2346,8 @@
     crowd: newCrowd,
     stepCrowd: stepCrowd,
     fromStreet: fromStreet,
+    indoors: indoors,
+    castNames: castNames,
     gapOf: gapOf,
     tracks: TRACKS,
     itemProps: ITEM_PROPS, interior: INTERIOR
