@@ -32,7 +32,7 @@
       "objectiveIds": [
         "ch07-o1"
       ],
-      "explanation": "この回でできるようになること … **「値を渡すと、答えを返してくれる処理」を自分で作って呼ぶ**。\n\n## 処理に名前を付ける\n\nここまで、すべてのコードを `main` の中に書いてきました。\nけれど同じ計算を何度も使いたくなったら、その処理に **名前を付けて切り出せます**。\nそれが **メソッド** です。\n\n`Math.max(3, 8)` と書くと、大きい方の `8` が返ってきます。\nこの `max` は、Javaが用意してくれたメソッドです。同じようなものを、今度は自分で作ります。\n\nいちばん短い例から見ます。「2つの数を足して返す」メソッドです。\n\n```java\nstatic int sum2(int x, int y) {\n    return x + y;\n}\n```\n\n`sum2(3, 5)` と呼ぶと、`x` に `3`、`y` に `5` が入り、`8` が返ってきます。\n中に `if` を書くこともできます。\n\n```java\npublic class Main {\n    // 2つの整数のうち大きい方を返すメソッド\n    static int max2(int x, int y) {\n        if (x > y) {\n            return x;\n        }\n        return y;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(max2(3, 8));    // 8\n        System.out.println(max2(10, 2));   // 10\n    }\n}\n```\n\n### 定義の形\n\n```java\nstatic  int      max2   (int x, int y)  { ... }\n//      ↑ 戻り値の型\n//               ↑ 名前\n//                      ↑ 引数リスト\n```\n\n- **戻り値の型** … このメソッドが返す値の型。`int` なら整数を返す\n- **名前** … 呼び出すときに使う名前。動作が分かる名前を付ける\n- **引数（ひきすう）** … 呼び出し元から受け取る値。「型 名前」をカンマで区切って並べる\n- `static` … いまは「`main` から直接呼ぶために必要なおまじない」と思ってください（第8章で意味が分かります）\n\n:::more `main` もメソッド\n第1章から書いている `public static void main(String[] args)` も、この形をしたメソッドです。\n戻り値の型のところが `void`（ボイド）になっているのは、「**値を返さない**」という意味です。\nこのレッスンでは値を返すメソッドだけを作ります。`void` のメソッドは `7-2` で扱います。\n:::\n\n```svg 呼び出すと引数がコピーされて渡り、`return` した値が呼び出した場所に戻る\n<svg viewBox=\"0 0 720 236\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"164\" y=\"26\" text-anchor=\"middle\">呼び出す側</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"543\" y=\"26\" text-anchor=\"middle\">呼ばれる側</text>\n  <rect class=\"fig-region\" x=\"14\" y=\"40\" width=\"300\" height=\"150\" rx=\"8\"/>\n  <rect class=\"fig-region\" x=\"380\" y=\"40\" width=\"326\" height=\"150\" rx=\"8\"/>\n\n  <text class=\"fig-t fig-mono fig-small\" x=\"34\" y=\"76\">int a = max2(3, 8);</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"34\" y=\"110\">呼んだところで止まって待つ</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"34\" y=\"166\">a は 8 になる</text>\n\n  <text class=\"fig-t fig-mono fig-small\" x=\"400\" y=\"72\">static int max2(int x, int y)</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"400\" y=\"94\">引数はコピーされて入る　x = 3 / y = 8</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"400\" y=\"126\">if (x &gt; y) return x;</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"400\" y=\"166\">return y;</text>\n\n  <line class=\"fig-line\" x1=\"318\" y1=\"76\" x2=\"376\" y2=\"76\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"347\" y=\"58\" text-anchor=\"middle\">3, 8</text>\n  <line class=\"fig-line-accent\" x1=\"376\" y1=\"166\" x2=\"318\" y2=\"166\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"347\" y=\"184\" text-anchor=\"middle\">8</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"222\" text-anchor=\"middle\">return を実行した時点でメソッドは終わり。その後ろの行は実行されない</text>\n</svg>\n```\n\n### return は「値を返して、そこで終わる」\n\n`return x;` を実行すると、その値が **呼び出した場所に戻り**、メソッドはそこで終わります。\n`return` より後ろの行は実行されません。\n\n```java\nstatic int abs(int n) {\n    if (n < 0) {\n        return -n;      // マイナスならここで終わる\n    }\n    return n;\n}\n```\n\n呼び出した側では、戻ってきた値をそのまま使えます。\n\n```java\nint a = abs(-5);                 // 変数に入れる\nSystem.out.println(abs(-5));     // そのまま出力する\nint b = abs(-5) + abs(3);        // 式の中で使う\n```\n\n> 💡 引数の名前（`x` `y`）はメソッドの中だけで通じる名前です。呼び出す側の変数名と同じでなくてかまいません。\n\n> ⚠️ 間違えやすい点 … 戻り値の型が `void` でないメソッドは、**すべての道すじで** `return` に到達しなければコンパイルエラーです。\n\n```java\nstatic int bad(int n) {\n    if (n > 0) {\n        return 1;\n    }\n    // ❌ n が 0 以下のときに返す値がない → コンパイルエラー\n}\n```\n\n`if` の後ろに `return` を1つ置く、`else` で必ず返す、のどちらかにします。",
+      "explanation": "この回でできるようになること … **「値を渡すと、答えを返してくれる処理」を自分で作って呼ぶ**。\n\n## 処理に名前を付ける\n\nここまで、すべてのコードを `main` の中に書いてきました。\nけれど同じ計算を何度も使いたくなったら、その処理に **名前を付けて切り出せます**。\nそれが **メソッド** です。\n\n`Math.max(3, 8)` と書くと、大きい方の `8` が返ってきます。\nこの `max` は、Javaが用意してくれたメソッドです。同じようなものを、今度は自分で作ります。\n\nいちばん短い例から見ます。「2つの数を足して返す」メソッドです。\n\n```java\nstatic int sum2(int x, int y) {\n    return x + y;\n}\n```\n\n`sum2(3, 5)` と呼ぶと、`x` に `3`、`y` に `5` が入り、`8` が返ってきます。\n中に `if` を書くこともできます。\n\n```java\npublic class Main {\n    // 2つの整数のうち大きい方を返すメソッド\n    static int max2(int x, int y) {\n        if (x > y) {\n            return x;\n        }\n        return y;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(max2(3, 8));    // 8\n        System.out.println(max2(10, 2));   // 10\n    }\n}\n```\n\nメソッドは `class Main { }` の中、`main` の外に並べて書きます（`main` の中には書けません）。\n\n### 定義の形\n\n```java\nstatic  int      max2   (int x, int y)  { ... }\n//      ↑ 戻り値の型\n//               ↑ 名前\n//                      ↑ 引数リスト\n```\n\n- **戻り値の型** … このメソッドが返す値の型。`int` なら整数を返す\n- **名前** … 呼び出すときに使う名前。動作が分かる名前を付ける\n- **引数（ひきすう）** … 呼び出し元から受け取る値。「型 名前」をカンマで区切って並べる\n- `static` … いまは「`main` から直接呼ぶために必要なおまじない」と思ってください（第8章で意味が分かります）\n\n:::more `main` もメソッド\n第1章から書いている `public static void main(String[] args)` も、この形をしたメソッドです。\n戻り値の型のところが `void`（ボイド）になっているのは、「**値を返さない**」という意味です。\nこのレッスンでは値を返すメソッドだけを作ります。`void` のメソッドは `7-2` で扱います。\n:::\n\n```svg 呼び出すと引数がコピーされて渡り、`return` した値が呼び出した場所に戻る\n<svg viewBox=\"0 0 720 236\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"164\" y=\"26\" text-anchor=\"middle\">呼び出す側</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"543\" y=\"26\" text-anchor=\"middle\">呼ばれる側</text>\n  <rect class=\"fig-region\" x=\"14\" y=\"40\" width=\"300\" height=\"150\" rx=\"8\"/>\n  <rect class=\"fig-region\" x=\"380\" y=\"40\" width=\"326\" height=\"150\" rx=\"8\"/>\n\n  <text class=\"fig-t fig-mono fig-small\" x=\"34\" y=\"76\">int a = max2(3, 8);</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"34\" y=\"110\">呼んだところで止まって待つ</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"34\" y=\"166\">a は 8 になる</text>\n\n  <text class=\"fig-t fig-mono fig-small\" x=\"400\" y=\"72\">static int max2(int x, int y)</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"400\" y=\"94\">引数はコピーされて入る　x = 3 / y = 8</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"400\" y=\"126\">if (x &gt; y) return x;</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"400\" y=\"166\">return y;</text>\n\n  <line class=\"fig-line\" x1=\"318\" y1=\"76\" x2=\"376\" y2=\"76\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"347\" y=\"58\" text-anchor=\"middle\">3, 8</text>\n  <line class=\"fig-line-accent\" x1=\"376\" y1=\"166\" x2=\"318\" y2=\"166\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"347\" y=\"184\" text-anchor=\"middle\">8</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"222\" text-anchor=\"middle\">return を実行した時点でメソッドは終わり。その後ろの行は実行されない</text>\n</svg>\n```\n\n### return は「値を返して、そこで終わる」\n\n`return x;` を実行すると、その値が **呼び出した場所に戻り**、メソッドはそこで終わります。\n`return` より後ろの行は実行されません。\n\n```java\nstatic int abs(int n) {\n    if (n < 0) {\n        return -n;      // マイナスならここで終わる\n    }\n    return n;\n}\n```\n\n呼び出した側では、戻ってきた値をそのまま使えます。\n\n```java\nint a = abs(-5);                 // 変数に入れる\nSystem.out.println(abs(-5));     // そのまま出力する\nint b = abs(-5) + abs(3);        // 式の中で使う\n```\n\n> 💡 引数の名前（`x` `y`）はメソッドの中だけで通じる名前です。呼び出す側の変数名と同じでなくてかまいません。\n\n> ⚠️ 間違えやすい点 … 値を返すメソッドは、**すべての道すじで** `return` に到達しなければコンパイルエラーです。\n\n```java\nstatic int bad(int n) {\n    if (n > 0) {\n        return 1;\n    }\n    // ❌ n が 0 以下のときに返す値がない → コンパイルエラー\n}\n```\n\n`if` の後ろに `return` を1つ置く、`else` で必ず返す、のどちらかにします。",
       "samples": [
         {
           "caption": "メソッドを2つ作って呼んでみる",
@@ -84,7 +84,7 @@
         "`max2` の中では `if (x > y) { return x; } return y;` のように、どの道すじでも値を返します。",
         "`System.out.println(\"最大 \" + max2(a, b));` のように、戻ってきた値を文字列につなげて出力します。"
       ],
-      "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static int max2(int x, int y) {\n        if (x > y) {\n            return x;\n        }\n        return y;\n    }\n\n    static int sum2(int x, int y) {\n        return x + y;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        System.out.println(\"最大 \" + max2(a, b));\n        System.out.println(\"和 \" + sum2(a, b));\n    }\n}\n",
+      "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static int sum2(int x, int y) {\n        return x + y;\n    }\n\n    static int max2(int x, int y) {\n        if (x > y) {\n            return x;\n        }\n        return y;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        System.out.println(\"最大 \" + max2(a, b));\n        System.out.println(\"和 \" + sum2(a, b));\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
@@ -127,7 +127,7 @@
           "hints": [
             "3つの最大は `max2(max2(a, b), c)` です。内側の `max2` が先に計算され、その結果が外側の引数になります。",
             "2行目は `twice(max2(max2(a, b), c))` です。長くなるなら `int m = max2(max2(a, b), c);` といったん変数に入れてもかまいません。",
-            "3行目は `twice(a) + twice(b)` です。戻り値は式の中でそのまま足し算に使えます。"
+            "3行目は `(twice(a) + twice(b))` です。文字列に `+` でつなぐときはかっこで囲まないと、足し算ではなく文字の連結になってしまいます。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static int twice(int n) {\n        return n * 2;\n    }\n\n    static int max2(int x, int y) {\n        if (x > y) {\n            return x;\n        }\n        return y;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n        int c = sc.nextInt();\n\n        int m = max2(max2(a, b), c);\n\n        System.out.println(\"最大 \" + m);\n        System.out.println(\"最大の2倍 \" + twice(m));\n        System.out.println(\"2倍の和 \" + (twice(a) + twice(b)));\n    }\n}\n",
           "sourceChecks": [
@@ -137,11 +137,46 @@
               "message": "`static int twice(int n)` を自分で作ってください。"
             },
             {
-              "pattern": "max2\\s*\\(\\s*max2\\s*\\(",
+              "pattern": "max2\\s*\\([^;]*max2\\s*\\(",
               "minimum": 1,
               "message": "`if` を書き足さず、`max2` の戻り値をそのまま `max2` の引数へ渡して3つの最大を求めてください。"
             }
           ]
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "static\\s+int\\s+sum2\\s*\\(",
+          "minimum": 1,
+          "message": "`static int sum2(int x, int y)` を作ってください。"
+        },
+        {
+          "pattern": "static\\s+int\\s+max2\\s*\\(",
+          "minimum": 1,
+          "message": "`static int max2(int x, int y)` を作ってください。"
+        },
+        {
+          "pattern": "sum2\\s*\\(",
+          "minimum": 2,
+          "message": "`sum2` は作るだけでなく、`main` から呼び出してください。"
+        },
+        {
+          "pattern": "max2\\s*\\(",
+          "minimum": 2,
+          "message": "`max2` は作るだけでなく、`main` から呼び出してください。"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "次のメソッドをコンパイルするとどうなるでしょう。\n\n```java\nstatic int check(int n) {\n    if (n > 0) {\n        return 1;\n    }\n}\n```",
+          "choices": [
+            "`n` が `0` 以下のときは、自動で `0` が呼び出し元へ返る",
+            "返さない道すじがありコンパイルエラーになる",
+            "コンパイルは通るが、`n <= 0` で実行時エラーになる",
+            "`n` が `0` 以下のときは、値を返さずそのまま終了する"
+          ],
+          "answer": 1,
+          "explanation": "自動で `0` が返ることも、値を返さず終了することもなく、実行時エラーになる前にコンパイルで止まります。値を返すメソッドは、`if` の中だけでなく **すべての道すじで** `return` に到達しなければコンパイルエラーになります。"
         }
       ]
     },
@@ -151,7 +186,7 @@
       "objectiveIds": [
         "ch07-o2"
       ],
-      "explanation": "この回でできるようになること … **「返す値がない、やるだけの処理」を作り、おかしな入力なら途中で切り上げる**。\n\n## 値を返さないメソッド — void\n\n「計算した値を返す」のではなく「画面に出力するだけ」のメソッドもあります。\nその場合、戻り値の型に **`void`（ボイド）** と書きます。「空っぽ」という意味です。\n\n```java\nstatic void hello(String name) {\n    System.out.println(\"こんにちは、\" + name + \"さん\");\n}\n\npublic static void main(String[] args) {\n    hello(\"田中\");        // 呼ぶだけ。戻り値はない\n}\n```\n\n`void` のメソッドは値を返さないので、**変数に代入できません**。\n\n```java\nint x = hello(\"田中\");   // ❌ コンパイルエラー：void を int に入れられない\n```\n\n## return; で途中から抜ける\n\n`void` のメソッドでも `return;` は書けます。値を書かずにセミコロンだけです。\n意味は「ここで終わり」。**入力が変だったらすぐ抜ける**という書き方によく使います。\n\n```java\nstatic void printGrade(int score) {\n    if (score < 0 || score > 100) {\n        System.out.println(\"範囲外\");\n        return;                       // ここで終わり。以下は実行されない\n    }\n    if (score >= 80) {\n        System.out.println(\"A\");\n        return;\n    }\n    System.out.println(\"B以下\");\n}\n```\n\nこのように「おかしい場合を先に片付けて、後は本筋だけを書く」やり方は、\n`else` の入れ子が深くならないので読みやすくなります。\n\n> 💡 `void` の中の `return;` は「早めに帰る」ためのもの。`return 値;` とは別物です。\n\n:::more `return` と戻り値の型が合わないと、どうなるか\n> ⚠️ 間違えやすい点 … `void` メソッドで `return 値;` と書くとコンパイルエラー、値を返すメソッドで `return;` と書いてもコンパイルエラーです。\n\n```java\nstatic void a() { return 1; }    // ❌ void なのに値を返している\nstatic int  b() { return; }      // ❌ int を返すのに値がない\nstatic void c() { return; }      // ✅ OK\nstatic void d() { }              // ✅ OK（return は省略できる）\n```\n:::\n\n:::more 自分自身を呼ぶ — 再帰（あとで読んでも進めます。確認クイズに1問出ます）\nメソッドは **自分自身を呼べます**。これを **再帰** といいます。\n\n```java\nstatic int factorial(int n) {\n    if (n <= 1) {\n        return 1;                    // ここで止まる\n    }\n    return n * factorial(n - 1);     // 自分を呼ぶ\n}\n```\n\n`factorial(4)` は次のようにたどられます。\n\n```\nfactorial(4) = 4 * factorial(3)\n             = 4 * 3 * factorial(2)\n             = 4 * 3 * 2 * factorial(1)\n             = 4 * 3 * 2 * 1\n             = 24\n```\n\n再帰には必ず2つが要ります。\n\n1. **止まる条件** … 上の `n <= 1` です。これが無いと永久に呼び続けます\n2. **小さくして呼ぶ** … 上の `n - 1` です。呼ぶたびに止まる条件へ近づくこと\n\n`return` で値を返して抜ける形が、そのまま「1段ぶん戻る」ことになります。\n\n> ⚠️ 間違えやすい点 … 止まる条件を書き忘れる、または小さくならない引数で呼ぶと、\n> 呼び出しが積み上がって `StackOverflowError` になります。\n> 5-2 の階乗のように **ループで書ける処理は、たいていループのほうが速くて安全** です。\n> 再帰が向くのは、枝分かれする構造をたどるような、ループでは書きにくい形です。\n:::",
+      "explanation": "この回でできるようになること … **「返す値がない、やるだけの処理」を作り、おかしな入力なら途中で切り上げる**。\n\n## 値を返さないメソッド — void\n\n「計算した値を返す」のではなく「画面に出力するだけ」のメソッドもあります。\nその場合、戻り値の型に **`void`（ボイド）** と書きます。「空っぽ」という意味です。\n\n```java\nstatic void hello(String name) {\n    System.out.println(\"こんにちは、\" + name + \"さん\");\n}\n\npublic static void main(String[] args) {\n    hello(\"田中\");        // 呼ぶだけ。戻り値はない\n}\n```\n\n`void` のメソッドは値を返さないので、**変数に代入できません**。\n\n```java\nint x = hello(\"田中\");   // ❌ コンパイルエラー：void を int に入れられない\n```\n\n## return; で途中から抜ける\n\n`void` のメソッドでも `return;` は書けます。値を書かずにセミコロンだけです。\n意味は「ここで終わり」。**入力が変だったらすぐ抜ける**という書き方によく使います。\n\n```java\nstatic void printGrade(int score) {\n    if (score < 0 || score > 100) {\n        System.out.println(\"範囲外\");\n        return;                       // ここで終わり。以下は実行されない\n    }\n    if (score >= 80) {\n        System.out.println(\"A\");\n        return;\n    }\n    System.out.println(\"B以下\");\n}\n```\n\nこのように「おかしい場合を先に片付けて、後は本筋だけを書く」やり方は、\n`else` の入れ子が深くならないので読みやすくなります。\n\n> 💡 `void` の中の `return;` は「早めに帰る」ためのもの。`return 値;` とは別物です。\n\n:::more `return` と戻り値の型が合わないと、どうなるか（確認クイズに1問出ます）\n> ⚠️ 間違えやすい点 … `void` メソッドで `return 値;` と書くとコンパイルエラー、値を返すメソッドで `return;` と書いてもコンパイルエラーです。\n\n```java\nstatic void a() { return 1; }    // ❌ void なのに値を返している\nstatic int  b() { return; }      // ❌ int を返すのに値がない\nstatic void c() { return; }      // ✅ OK\nstatic void d() { }              // ✅ OK（return は省略できる）\n```\n:::\n\n:::more 自分自身を呼ぶ — 再帰（あとで読んでも進めます。確認クイズに1問出ます）\nメソッドは **自分自身を呼べます**。これを **再帰** といいます。\n\n```java\nstatic int factorial(int n) {\n    if (n <= 1) {\n        return 1;                    // ここで止まる\n    }\n    return n * factorial(n - 1);     // 自分を呼ぶ\n}\n```\n\n`factorial(4)` は次のようにたどられます。\n\n```\nfactorial(4) = 4 * factorial(3)\n             = 4 * 3 * factorial(2)\n             = 4 * 3 * 2 * factorial(1)\n             = 4 * 3 * 2 * 1\n             = 24\n```\n\n再帰には必ず2つが要ります。\n\n1. **止まる条件** … 上の `n <= 1` です。これが無いと永久に呼び続けます\n2. **小さくして呼ぶ** … 上の `n - 1` です。呼ぶたびに止まる条件へ近づくこと\n\n`return` で値を返して抜ける形が、そのまま「1段ぶん戻る」ことになります。\n\n> ⚠️ 間違えやすい点 … 止まる条件を書き忘れる、または小さくならない引数で呼ぶと、\n> 呼び出しが積み上がって `StackOverflowError` になります。\n> 5-2 の階乗のように **ループで書ける処理は、たいていループのほうが速くて安全** です。\n> 再帰が向くのは、枝分かれする構造をたどるような、ループでは書きにくい形です。\n:::",
       "samples": [
         {
           "caption": "void と return; の組み合わせ",
@@ -171,6 +206,23 @@
           "expected": "点数 85"
         },
         {
+          "label": "100 点（範囲内）",
+          "stdin": "100",
+          "expected": "点数 100"
+        },
+        {
+          "label": "-1 点（範囲外）",
+          "stdin": "-1",
+          "expected": "範囲外"
+        },
+        {
+          "label": "101 点（範囲外）",
+          "stdin": "101",
+          "expected": "範囲外"
+        }
+      ],
+      "hiddenCases": [
+        {
           "label": "70 点",
           "stdin": "70",
           "expected": "点数 70"
@@ -181,26 +233,9 @@
           "expected": "点数 30"
         },
         {
-          "label": "-1 点（範囲外）",
-          "stdin": "-1",
-          "expected": "範囲外"
-        }
-      ],
-      "hiddenCases": [
-        {
-          "label": "101 点（範囲外）",
-          "stdin": "101",
-          "expected": "範囲外"
-        },
-        {
           "label": "0 点（範囲内）",
           "stdin": "0",
           "expected": "点数 0"
-        },
-        {
-          "label": "100 点（範囲内）",
-          "stdin": "100",
-          "expected": "点数 100"
         },
         {
           "label": "1 点",
@@ -234,6 +269,11 @@
           "pattern": "\\breturn\\s*;",
           "minimum": 1,
           "message": "範囲外のときは `return;` で途中から抜けてください。"
+        },
+        {
+          "pattern": "printScore\\s*\\(",
+          "minimum": 2,
+          "message": "`printScore` は作るだけでなく、`main` から呼び出してください。"
         }
       ],
       "extraTasks": [
@@ -283,9 +323,9 @@
           "hints": [
             "文字列の比較は `==` ではなく `name.equals(\"-\")` です。`if (name.equals(\"-\")) { ... return; }` と書きます。",
             "文字数は `name.length()` です。「7文字以上」は `name.length() >= 7` です。",
-            "`main` 側は `for (int i = 0; i < n; i++) { greet(sc.next()); }` のように、読んだ名前をそのまま渡せます。`greet` は `void` なので `int x = greet(...)` とは書けません。"
+            "`main` 側のループでは、読み込んだ `name` を使って `greet(name);` と呼びます。`greet` は `void` なので `int x = greet(name);` とは書けません。"
           ],
-          "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static void greet(String name) {\n        if (name.equals(\"-\")) {\n            System.out.println(\"スキップ\");\n            return;\n        }\n        if (name.length() >= 7) {\n            System.out.println(\"長い名前: \" + name);\n            return;\n        }\n        System.out.println(\"こんにちは、\" + name + \"さん\");\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        for (int i = 0; i < n; i++) {\n            greet(sc.next());\n        }\n    }\n}\n",
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static void greet(String name) {\n        if (name.equals(\"-\")) {\n            System.out.println(\"スキップ\");\n            return;\n        }\n        if (name.length() >= 7) {\n            System.out.println(\"長い名前: \" + name);\n            return;\n        }\n        System.out.println(\"こんにちは、\" + name + \"さん\");\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            greet(name);\n        }\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "\\breturn\\s*;",
@@ -311,6 +351,17 @@
           ],
           "answer": 0,
           "explanation": "型を変えても呼び出しの深さは変わりません。自分を1回だけ呼ぶのは正しい **再帰** の形です（このレッスンの `factorial` がその形）。戻り値を捨てても呼び出し自体は終わります。積み上がるのは、**終わりの条件へ届かない**ときです ―― 条件を書き忘れる、または引数が小さくならないと、戻れないまま呼び出しが重なります。"
+        },
+        {
+          "question": "`void` を戻り値の型にしたメソッドについて、**正しい**のはどれでしょう。",
+          "choices": [
+            "`return 0;` と書いて、呼び出し元へ整数を返せる",
+            "`int x = hello();` のように戻り値を変数へ代入できる",
+            "処理の途中で抜けるための `return;` は書けない",
+            "値を返さず、`return;` で処理の途中から抜けられる"
+          ],
+          "answer": 3,
+          "explanation": "`void` メソッドは値を返さないため、`return 0;` と値を書くとコンパイルエラーになり、`int x = hello();` のように変数へ代入することもできません。一方で値を書かない `return;` は使え、条件によって処理の途中から抜けられます（`return;` を省略して最後まで実行しても構いません）。"
         }
       ]
     },
@@ -320,7 +371,7 @@
       "objectiveIds": [
         "ch07-o3"
       ],
-      "explanation": "この回でできるようになること … **引数が違えば、同じ名前のメソッドを何個でも作れる**。\n\n## 名前は同じ、引数が違う\n\n「合計を出す」処理は、整数2つのときも3つのときも、小数のときもあります。\nそのたびに `sum2` `sum3` `sumDouble` と名前を変えるのは面倒です。\n\nJavaでは **引数の並びが違えば、同じ名前のメソッドをいくつでも作れます**。\nこれを **オーバーロード（多重定義）** といいます。\n\n```java\nstatic int add(int a, int b) {\n    return a + b;\n}\n\nstatic int add(int a, int b, int c) {     // 引数の数が違う\n    return a + b + c;\n}\n\nstatic double add(double a, double b) {   // 引数の型が違う\n    return a + b;\n}\n```\n\n呼び出す側は名前を使い分ける必要がありません。**渡した引数に合うものが自動で選ばれます**。\n\n```java\nSystem.out.println(add(1, 2));        // 3    ← 引数が int 2つの add\nSystem.out.println(add(1, 2, 3));     // 6    ← 引数が int 3つの add\nSystem.out.println(add(1.5, 2.5));    // 4.0  ← 引数が double 2つの add\n```\n\n### 「違う」と認められるのは引数だけ\n\nメソッドを見分ける手がかりは **名前 + 引数の型と数と並び順** です。これを **シグネチャ** と呼びます。\n\n- ✅ 引数の **数** が違う\n- ✅ 引数の **型** が違う\n- ✅ 引数の **並び順** が違う（`f(int, String)` と `f(String, int)`）\n- ❌ **戻り値の型** だけが違う\n- ❌ **引数の名前** だけが違う\n\n> ⚠️ 間違えやすい点 … 戻り値の型が違うだけではオーバーロードになりません。コンパイルエラーです。\n\n```java\nstatic int  f(int a) { return a; }\nstatic long f(int a) { return a; }   // ❌ 引数が同じなので区別できない\n```\n\n## ぴったり合うものが無いとき\n\n引数にぴったり合うメソッドが無いときは、**より広い範囲を表せる型へ自動で変換して** 探します。\nたとえば `char` を受け取るメソッドが無ければ、`int` を受け取るほうが選ばれます。\n\n```java\nstatic void describe(int n)    { System.out.println(\"整数 \" + n); }\n\ndescribe('A');     // 整数 65  ← char の 'A' は、文字コードの 65 として int になる\n```\n\n:::more 選ばれる順番のくわしい決まり（拡張変換）\nぴったり一致するものがなければ、Javaは次の順で探します。\n\n1. **型がぴったり一致** するもの\n2. **拡張変換（widening）** で届くもの（`char` → `int` → `long` → `float` → `double`）\n3. **オートボクシング**（`int` → `Integer`。第15章で学びます）で届くもの\n4. **可変長引数**（次のレッスンで学びます）\n\n### 拡張変換 — 範囲の広い向きへは自動で変わる\n\n`int` の値を `double` として扱う、`char` の値を `int` として扱う ―― このように\n**表せる範囲がより広い型へ移すこと**を **拡張変換（widening）** といいます。\n表せる範囲が広いほうへ移すので、Javaは **キャストを書かなくても自動で** 変換します。\n\n```java\ndouble price = 100;      // int の 100 が double の 100.0 になる（キャストは要らない）\nint code = 'A';          // char の 'A' が int の 65 になる\n```\n\n広いほうへの並びは `char` → `int` → `long` → `float` → `double` で、右へ行くほど\n表せる範囲が広くなります。**右へ移すのは自動、左へ戻すにはキャストが必要**です。\n左へ戻すと値が失われることがあるためで、`3-3` で出てきた `(int) 3.9` がそのキャストです\n（小数部分が消えて `3` になります）。\n\nただし、右へ移しても**桁の多い値は丸められる**ことがあります。`int` や `long` を `float` へ、`long` を `double` へ移すと、表せる範囲は広くても桁数が足りないためです（`int` の `16777217` を `float` にすると `1.6777216E7`）。\n\nオーバーロードでは、渡した型にぴったり合うものが無いとき、この並びを **右へたどって\n届くもの**が候補になります。\n\nそのため `describe(int)` と `describe(double)` があるところに `char` を渡すと、\nより近い **`int` を受け取るほう** が選ばれます。\n\n```java\nstatic void describe(int n)    { System.out.println(\"整数 \" + n); }\nstatic void describe(double d) { System.out.println(\"小数 \" + d); }\n\ndescribe('A');     // 整数 65  ← char は int へ拡張され、int を受け取るほうが選ばれる\n```\n\n`char` は内部では文字に対応する数を持っているため、`'A'` は `int` へ広げると文字コードの `65` になります。\nここでは「`char` は表示すると文字、数の計算へ渡すと対応する整数になる」と押さえてください。\n:::\n\n```svg 渡した引数から、名前が同じどのメソッドを呼ぶかが決まる\n<svg viewBox=\"0 0 720 248\">\n  <rect class=\"fig-box-accent\" x=\"14\" y=\"56\" width=\"200\" height=\"48\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"114\" y=\"74\" text-anchor=\"middle\">describe('A')</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"114\" y=\"92\" text-anchor=\"middle\">渡すのは char</text>\n\n  <rect class=\"fig-box-accent\" x=\"300\" y=\"34\" width=\"230\" height=\"48\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"415\" y=\"52\" text-anchor=\"middle\">describe(int n)</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"415\" y=\"70\" text-anchor=\"middle\">char → int の拡張変換で届く</text>\n  <rect class=\"fig-box-dim\" x=\"300\" y=\"106\" width=\"230\" height=\"48\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-faint\" x=\"415\" y=\"124\" text-anchor=\"middle\">describe(double d)</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"415\" y=\"142\" text-anchor=\"middle\">こちらも届くが、より遠い</text>\n\n  <line class=\"fig-line-accent\" x1=\"218\" y1=\"72\" x2=\"296\" y2=\"60\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line-soft fig-dashed\" x1=\"218\" y1=\"88\" x2=\"296\" y2=\"126\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"546\" y=\"52\">整数 65</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"546\" y=\"72\">が出力される</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"180\">近いものから順に探す（見分ける手がかりは 名前＋引数の型・数・並び順 だけ）</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"196\" width=\"160\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"94\" y=\"214\" text-anchor=\"middle\">① 型がぴったり</text>\n  <rect class=\"fig-box-accent\" x=\"186\" y=\"196\" width=\"160\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-accent\" x=\"266\" y=\"214\" text-anchor=\"middle\">② 拡張変換</text>\n  <rect class=\"fig-box\" x=\"358\" y=\"196\" width=\"160\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"438\" y=\"214\" text-anchor=\"middle\">③ オートボクシング</text>\n  <rect class=\"fig-box\" x=\"530\" y=\"196\" width=\"160\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"610\" y=\"214\" text-anchor=\"middle\">④ 可変長引数</text>\n  <line class=\"fig-line-soft\" x1=\"176\" y1=\"214\" x2=\"184\" y2=\"214\"/>\n  <line class=\"fig-line-soft\" x1=\"348\" y1=\"214\" x2=\"356\" y2=\"214\"/>\n  <line class=\"fig-line-soft\" x1=\"520\" y1=\"214\" x2=\"528\" y2=\"214\"/>\n</svg>\n```\n\n> 💡 引数が1つも合わないときはコンパイルエラーになります。「なんとなく近いもの」ではなく、上のルールで機械的に決まります。",
+      "explanation": "この回でできるようになること … **引数が違えば、同じ名前のメソッドを何個でも作れる**。\n\n## 名前は同じ、引数が違う\n\n「合計を出す」処理は、整数2つのときも3つのときも、小数のときもあります。\nそのたびに `sum2` `sum3` `sumDouble` と名前を変えるのは面倒です。\n\nJavaでは **引数の並びが違えば、同じ名前のメソッドをいくつでも作れます**。\nこれを **オーバーロード（多重定義）** といいます。\n\n```java\nstatic int add(int a, int b) {\n    return a + b;\n}\n\nstatic int add(int a, int b, int c) {     // 引数の数が違う\n    return a + b + c;\n}\n\nstatic double add(double a, double b) {   // 引数の型が違う\n    return a + b;\n}\n```\n\n呼び出す側は名前を使い分ける必要がありません。**渡した引数に合うものが自動で選ばれます**。\n\n```java\nSystem.out.println(add(1, 2));        // 3    ← 引数が int 2つの add\nSystem.out.println(add(1, 2, 3));     // 6    ← 引数が int 3つの add\nSystem.out.println(add(1.5, 2.5));    // 4.0  ← 引数が double 2つの add\n```\n\n### 「違う」と認められるのは引数だけ\n\nメソッドを見分ける手がかりは **名前 + 引数の型と数と並び順** です。これを **シグネチャ** と呼びます。\n\n- ✅ 引数の **数** が違う\n- ✅ 引数の **型** が違う\n- ✅ 引数の **並び順** が違う（`f(int, String)` と `f(String, int)`）\n- ❌ **戻り値の型** だけが違う\n- ❌ **引数の名前** だけが違う\n\n> ⚠️ 間違えやすい点 … 戻り値の型が違うだけではオーバーロードになりません。コンパイルエラーです。\n\n```java\nstatic int  f(int a) { return a; }\nstatic long f(int a) { return a; }   // ❌ 引数が同じなので区別できない\n```\n\n## ぴったり合うものが無いとき\n\n引数にぴったり合うメソッドが無いときは、**より広い範囲を表せる型へ自動で変換して** 探します。\nたとえば `char` を受け取るメソッドが無ければ、`int` を受け取るほうが選ばれます。\n\n```java\nstatic void describe(int n)    { System.out.println(\"整数 \" + n); }\n\ndescribe('A');     // 整数 65  ← char の 'A' は、文字コードの 65 として int になる\n```\n\n:::more 選ばれる順番のくわしい決まり（拡張変換）\nぴったり一致するものがなければ、Javaは次の順で探します。\n\n1. **型がぴったり一致** するもの\n2. **拡張変換（widening）** で届くもの（`char` → `int` → `long` → `float` → `double`）\n3. **オートボクシング**（`int` → `Integer`。第15章で学びます）で届くもの\n4. **可変長引数**（`7-5` で学びます）\n\n### 拡張変換 — 範囲の広い向きへは自動で変わる\n\n`int` の値を `double` として扱う、`char` の値を `int` として扱う ―― このように\n**表せる範囲がより広い型へ移すこと**を **拡張変換（widening）** といいます。\n表せる範囲が広いほうへ移すので、Javaは **キャストを書かなくても自動で** 変換します。\n\n```java\ndouble price = 100;      // int の 100 が double の 100.0 になる（キャストは要らない）\nint code = 'A';          // char の 'A' が int の 65 になる\n```\n\n広いほうへの並びは `char` → `int` → `long` → `float` → `double` で、右へ行くほど\n表せる範囲が広くなります。**右へ移すのは自動、左へ戻すにはキャストが必要**です。\n左へ戻すと値が失われることがあるためで、`3-3` で出てきた `double d = 3.9;` に対する `(int) d` がそのキャストです\n（小数部分が消えて `3` になります）。\n\nただし、右へ移しても**桁の多い値は丸められる**ことがあります。`int` や `long` を `float` へ、`long` を `double` へ移すと、表せる範囲は広くても桁数が足りないためです（`int` の `16777217` を `float` にすると `1.6777216E7`）。\n\nオーバーロードでは、渡した型にぴったり合うものが無いとき、この並びを **右へたどって\n届くもの**が候補になります。\n\nそのため `describe(int)` と `describe(double)` があるところに `char` を渡すと、\nより近い **`int` を受け取るほう** が選ばれます。\n\n```java\nstatic void describe(int n)    { System.out.println(\"整数 \" + n); }\nstatic void describe(double d) { System.out.println(\"小数 \" + d); }\n\ndescribe('A');     // 整数 65  ← char は int へ拡張され、int を受け取るほうが選ばれる\n```\n\n`char` は内部では文字に対応する数を持っているため、`'A'` は `int` へ広げると文字コードの `65` になります。\nここでは「`char` は表示すると文字、数の計算へ渡すと対応する整数になる」と押さえてください。\n:::\n\n```svg 渡した引数から、名前が同じどのメソッドを呼ぶかが決まる\n<svg viewBox=\"0 0 720 258\">\n  <rect class=\"fig-box-accent\" x=\"14\" y=\"56\" width=\"200\" height=\"48\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"114\" y=\"74\" text-anchor=\"middle\">describe('A')</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"114\" y=\"92\" text-anchor=\"middle\">渡すのは char</text>\n\n  <rect class=\"fig-box-accent\" x=\"300\" y=\"34\" width=\"230\" height=\"48\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"415\" y=\"52\" text-anchor=\"middle\">describe(int n)</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"415\" y=\"70\" text-anchor=\"middle\">char → int の拡張変換で届く</text>\n  <rect class=\"fig-box-dim\" x=\"300\" y=\"106\" width=\"230\" height=\"48\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-faint\" x=\"415\" y=\"124\" text-anchor=\"middle\">describe(double d)</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"415\" y=\"142\" text-anchor=\"middle\">こちらも届くが、より遠い</text>\n\n  <line class=\"fig-line-accent\" x1=\"218\" y1=\"72\" x2=\"296\" y2=\"60\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line-soft fig-dashed\" x1=\"218\" y1=\"88\" x2=\"296\" y2=\"126\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"546\" y=\"52\">整数 65</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"546\" y=\"72\">が出力される</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"180\">近いものから順に探す（見分ける手がかりは 名前＋引数の型・数・並び順 だけ）</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"196\" width=\"160\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"94\" y=\"223\" text-anchor=\"middle\">① 型がぴったり</text>\n  <rect class=\"fig-box-accent\" x=\"186\" y=\"196\" width=\"160\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-accent\" x=\"266\" y=\"223\" text-anchor=\"middle\">② 拡張変換</text>\n  <rect class=\"fig-box\" x=\"358\" y=\"196\" width=\"160\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"438\" y=\"215\" text-anchor=\"middle\">③ オートボクシング</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"438\" y=\"233\" text-anchor=\"middle\">（第15章）</text>\n  <rect class=\"fig-box\" x=\"530\" y=\"196\" width=\"160\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"610\" y=\"215\" text-anchor=\"middle\">④ 可変長引数</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"610\" y=\"233\" text-anchor=\"middle\">（7-5）</text>\n  <line class=\"fig-line-soft\" x1=\"176\" y1=\"219\" x2=\"184\" y2=\"219\"/>\n  <line class=\"fig-line-soft\" x1=\"348\" y1=\"219\" x2=\"356\" y2=\"219\"/>\n  <line class=\"fig-line-soft\" x1=\"520\" y1=\"219\" x2=\"528\" y2=\"219\"/>\n</svg>\n```\n\n> 💡 引数が1つも合わないときはコンパイルエラーになります。「なんとなく近いもの」ではなく、上のルールで機械的に決まります。",
       "samples": [
         {
           "caption": "3つの add を呼び分ける",
@@ -415,7 +466,7 @@
           "hints": [
             "`add` は2つとも `static int add(...)` で、引数の数だけが違います。戻り値の型が同じでも、引数の数が違えばオーバーロードになります。",
             "`tag` は `(String, int)` と `(int, String)` の2つです。並び順が違うので別のシグネチャとして区別されます。",
-            "出力は `System.out.println(\"和2 \" + add(a, b));` のように、戻り値を文字列につなげます。`tag` は `void` なので呼ぶだけです。"
+            "2つのメソッドが書けたら、`main` の中の `/* ... ここまで */` のコメント行を消して実行してください。呼び出しと出力の4行はあらかじめ書いてあります。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static int add(int x, int y) {\n        return x + y;\n    }\n\n    static int add(int x, int y, int z) {\n        return x + y + z;\n    }\n\n    static void tag(String s, int n) {\n        System.out.println(\"文字列先 \" + s + \":\" + n);\n    }\n\n    static void tag(int n, String s) {\n        System.out.println(\"整数先 \" + n + \":\" + s);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n        int c = sc.nextInt();\n        String s = sc.next();\n\n        System.out.println(\"和2 \" + add(a, b));\n        System.out.println(\"和3 \" + add(a, b, c));\n        tag(s, a);\n        tag(a, s);\n    }\n}\n",
           "sourceChecks": [
@@ -453,7 +504,19 @@
             "実行時に引数の値を見て決まる"
           ],
           "answer": 2,
-          "explanation": "ぴったり一致がないときは **拡張変換で近い方** が選ばれます。`char` → `int` → `long` → `float` → `double` の順なので `int` を受け取るほうです。`'A'` の文字コードが渡るので `65` が出力されます。"
+          "explanation": "拡張変換で届く候補があるためコンパイルエラーにはならず、どのメソッドを呼ぶかは実行時の値ではなくコンパイル時の型で決まります。ぴったり一致がないときは **拡張変換で近い方** が選ばれ、`char` → `int` → `long` → `float` → `double` の順なので `double` ではなく `int` を受け取るほうです。`'A'` は文字コード `65` として渡ります。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "static\\s+void\\s+describe\\s*\\(\\s*double\\b",
+          "minimum": 1,
+          "message": "`static void describe(double d)` を作ってください。"
+        },
+        {
+          "pattern": "static\\s+void\\s+describe\\s*\\(\\s*String\\b",
+          "minimum": 1,
+          "message": "`static void describe(String s)` を作ってください。"
         }
       ]
     },
@@ -463,7 +526,7 @@
       "objectiveIds": [
         "ch07-o4"
       ],
-      "explanation": "この回でできるようになること … **メソッドに渡した変数が、呼んだあとに変わるのか・変わらないのかを言い当てる**。\n\n## 基本型は「値のコピー」が渡される\n\nメソッドに変数を渡すと、渡されるのは **値のコピー** です。\nそのためメソッドの中で引数を変えても、**呼び出した側の変数は変わりません**。\n\n```java\nstatic void addTen(int value) {\n    value += 10;                    // ここで変わるのはコピーだけ\n    System.out.println(\"中: \" + value);\n}\n\npublic static void main(String[] args) {\n    int x = 5;\n    addTen(x);\n    System.out.println(\"外: \" + x);   // 5 のまま！\n}\n```\n\n出力は `中: 15` → `外: 5` です。`x` そのものは1ミリも動いていません。\nこれを **値渡し（pass by value）** といい、**Javaは常に値渡し** です。\n\n## 参照型では「参照のコピー」が渡される\n\nでは配列を渡すとどうなるでしょう。\n\n```java\nstatic void addTen(int[] a) {\n    a[0] += 10;                     // 配列の中身を書き換えている\n}\n\npublic static void main(String[] args) {\n    int[] arr = {5};\n    addTen(arr);\n    System.out.println(arr[0]);     // 15 に変わっている！\n}\n```\n\nこちらは変わります。矛盾しているように見えますが、していません。\n\n配列の変数が持っているのは、中身そのものではなく **「本体がどこにあるか」を指す参照** です。\nメソッドに渡されるのは、その **参照のコピー**。コピーではあっても\n**指している先は同じ本体** なので、中身をいじれば呼び出し元にも見えます。\n\n```svg 基本型は値がコピーされ、参照型は「参照」がコピーされる。コピーでも指し先は同じ本体\n<svg viewBox=\"0 0 720 268\">\n  <text class=\"fig-t fig-title\" x=\"184\" y=\"20\" text-anchor=\"middle\">基本型（int）— 値のコピー</text>\n  <text class=\"fig-t fig-title\" x=\"528\" y=\"20\" text-anchor=\"middle\">参照型（配列）— 参照のコピー</text>\n\n  <rect class=\"fig-region\" x=\"24\" y=\"34\" width=\"130\" height=\"88\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"89\" y=\"50\" text-anchor=\"middle\">main</text>\n  <rect class=\"fig-box\" x=\"38\" y=\"64\" width=\"102\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"89\" y=\"84\" text-anchor=\"middle\">x = 5</text>\n\n  <rect class=\"fig-region\" x=\"214\" y=\"34\" width=\"130\" height=\"88\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"279\" y=\"50\" text-anchor=\"middle\">addTen</text>\n  <rect class=\"fig-box\" x=\"228\" y=\"64\" width=\"102\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"279\" y=\"84\" text-anchor=\"middle\">value = 15</text>\n\n  <line class=\"fig-line\" x1=\"158\" y1=\"84\" x2=\"210\" y2=\"84\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"184\" y=\"68\" text-anchor=\"middle\">コピー</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"24\" y=\"150\">int の箱には値そのものが入っている</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"24\" y=\"174\">＋10 されたのはコピーの側だけ</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"24\" y=\"198\">→ 呼び出し元の x は 5 のまま</text>\n\n  <rect class=\"fig-region\" x=\"376\" y=\"34\" width=\"120\" height=\"88\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"436\" y=\"50\" text-anchor=\"middle\">main</text>\n  <rect class=\"fig-box\" x=\"388\" y=\"64\" width=\"96\" height=\"38\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"436\" y=\"83\" text-anchor=\"middle\">arr</text>\n\n  <rect class=\"fig-region\" x=\"560\" y=\"34\" width=\"120\" height=\"88\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"620\" y=\"50\" text-anchor=\"middle\">addTen</text>\n  <rect class=\"fig-box\" x=\"572\" y=\"64\" width=\"96\" height=\"38\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"620\" y=\"83\" text-anchor=\"middle\">a</text>\n\n  <line class=\"fig-line\" x1=\"500\" y1=\"83\" x2=\"556\" y2=\"83\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"528\" y=\"67\" text-anchor=\"middle\">コピー</text>\n\n  <rect class=\"fig-box-accent\" x=\"448\" y=\"172\" width=\"208\" height=\"52\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-t-accent\" x=\"552\" y=\"190\" text-anchor=\"middle\">int[] の本体（1つだけ）</text>\n  <text class=\"fig-t fig-mono\" x=\"552\" y=\"210\" text-anchor=\"middle\">[ 15 ]</text>\n  <path class=\"fig-line-accent\" d=\"M 436 104 L 436 148 L 496 168\" marker-end=\"arrow-accent\"/>\n  <path class=\"fig-line-accent\" d=\"M 620 104 L 620 148 L 600 168\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"528\" y=\"248\" text-anchor=\"middle\">同じ本体を指すので a[0] の書き換えが arr からも見える</text>\n</svg>\n```\n\n### 中身の書き換えは伝わる、置き換えは伝わらない\n\nさきほど書き換えが伝わったのは、`arr` と `a` が **同じ本体を指していた** からです。\nでは、メソッドの中で `a` に **別の配列を代入** したらどうなるでしょう。\n\n```java\nstatic void replace(int[] a) {\n    a = new int[]{999};             // 新しい配列を作り、a だけをそちらへ向ける\n    a[0] = 999;                     // 書き換えているのは新しいほうの本体\n}\n\npublic static void main(String[] args) {\n    int[] arr = {5};\n    replace(arr);\n    System.out.println(arr[0]);     // 5 のまま\n}\n```\n\n:::more 置き換えが伝わらない理由を、1行ずつ追う\n順を追うと、こうなっています。\n\n1. `replace(arr)` を呼んだ時点では、`arr` と `a` は **同じ本体（`[5]`）** を指しています\n2. `a = new int[]{999}` で新しい本体ができ、**`a` が指す先だけ** がそちらへ移ります（`a` は参照のコピーなので、`a` を書き換えても `arr` には届きません）\n3. そのあとの `a[0] = 999` が書き換えるのは **新しいほうの本体** です。`arr` が指している元の本体には触っていません\n:::\n\n```svg 代入し直すと `a` の指す先だけが変わる。`arr` が指す本体はそのまま\n<svg viewBox=\"0 0 720 232\">\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"14\" y=\"20\">① replace に入った直後</text>\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"384\" y=\"20\">② <tspan class=\"fig-mono\">a = new int[]{999}</tspan> のあと</text>\n  <line class=\"fig-line-soft fig-dashed\" x1=\"360\" y1=\"10\" x2=\"360\" y2=\"222\"/>\n\n  <rect class=\"fig-box\" x=\"34\" y=\"36\" width=\"100\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"84\" y=\"58\" text-anchor=\"middle\">arr</text>\n  <rect class=\"fig-box\" x=\"214\" y=\"36\" width=\"100\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"264\" y=\"58\" text-anchor=\"middle\">a</text>\n\n  <rect class=\"fig-box-accent\" x=\"99\" y=\"128\" width=\"150\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-accent\" x=\"174\" y=\"147\" text-anchor=\"middle\">本体（1つだけ）</text>\n  <text class=\"fig-t fig-mono\" x=\"174\" y=\"166\" text-anchor=\"middle\">[ 5 ]</text>\n  <path class=\"fig-line-accent\" d=\"M 84 74 L 84 104 L 144 124\" marker-end=\"arrow-accent\"/>\n  <path class=\"fig-line-accent\" d=\"M 264 74 L 264 104 L 204 124\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-small fig-t-dim\" x=\"174\" y=\"200\" text-anchor=\"middle\">どちらも同じ本体を指している</text>\n\n  <rect class=\"fig-box\" x=\"392\" y=\"36\" width=\"100\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"442\" y=\"58\" text-anchor=\"middle\">arr</text>\n  <rect class=\"fig-box\" x=\"572\" y=\"36\" width=\"100\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"622\" y=\"58\" text-anchor=\"middle\">a</text>\n\n  <rect class=\"fig-box-accent\" x=\"382\" y=\"128\" width=\"120\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-accent\" x=\"442\" y=\"147\" text-anchor=\"middle\">元の本体</text>\n  <text class=\"fig-t fig-mono\" x=\"442\" y=\"166\" text-anchor=\"middle\">[ 5 ]</text>\n  <rect class=\"fig-box-dim\" x=\"546\" y=\"128\" width=\"150\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"621\" y=\"147\" text-anchor=\"middle\">新しい本体</text>\n  <text class=\"fig-t fig-mono fig-t-faint\" x=\"621\" y=\"166\" text-anchor=\"middle\">[ 999 ]</text>\n  <line class=\"fig-line-accent\" x1=\"442\" y1=\"74\" x2=\"442\" y2=\"124\" marker-end=\"arrow-accent\"/>\n  <path class=\"fig-line-soft\" d=\"M 622 74 L 622 104 L 621 124\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-small fig-t-ng\" x=\"536\" y=\"200\" text-anchor=\"middle\">arr の指す先は変わらないので、呼び出し元は 5 のまま</text>\n</svg>\n```\n\nつまりメソッドの中からできるのは、**渡された本体の中身を書き換えること** だけです。\n**呼び出し元の変数がどの本体を指すかは変えられません。** 基本型で `value += 10` が\n呼び出し元へ届かなかったのと同じで、変わったのはコピーのほうです。\n\nまとめるとこうです。\n\n| 渡すもの | 中身を書き換える | 別のものを代入する |\n|---|---|---|\n| 基本型（`int` など） | 呼び出し元は変わらない | 呼び出し元は変わらない |\n| 参照型（配列など） | **呼び出し元にも見える** | 呼び出し元は変わらない |\n\n> ⚠️ 間違えやすい点 … Javaに参照渡しはありません。常に値渡しで、参照型では“参照という値”がコピーされます。\n\n> 💡 `String` は参照型ですが **中身を変えられない（不変）** ので、渡しても絶対に書き換わりません。第14章で詳しく扱います。",
+      "explanation": "この回でできるようになること … **メソッドに渡した変数が、呼んだあとに変わるのか・変わらないのかを言い当てる**。\n\n## 基本型は「値のコピー」が渡される\n\nメソッドに変数を渡すと、渡されるのは **値のコピー** です。\nそのためメソッドの中で引数を変えても、**呼び出した側の変数は変わりません**。\n\n```java\nstatic void addTen(int value) {\n    value += 10;                    // ここで変わるのはコピーだけ\n    System.out.println(\"中: \" + value);\n}\n\npublic static void main(String[] args) {\n    int x = 5;\n    addTen(x);\n    System.out.println(\"外: \" + x);   // 5 のまま！\n}\n```\n\n出力は `中: 15` → `外: 5` です。`x` そのものは1ミリも動いていません。\nこれを **値渡し（pass by value）** といい、**Javaは常に値渡し** です。\n\n## 参照型では「参照のコピー」が渡される\n\n`int` や `double` のような8つの基本型以外の型（配列や `String`、第8章で作るクラスなど）をまとめて**参照型**と呼びます。\n\nでは配列を渡すとどうなるでしょう。\n\n```java\nstatic void addTen(int[] a) {\n    a[0] += 10;                     // 配列の中身を書き換えている\n}\n\npublic static void main(String[] args) {\n    int[] arr = {5};\n    addTen(arr);\n    System.out.println(arr[0]);     // 15 に変わっている！\n}\n```\n\nこちらは変わります。矛盾しているように見えますが、していません。\n\n配列の変数が持っているのは、中身そのものではなく **「本体がどこにあるか」を指す参照** です。\nメソッドに渡されるのは、その **参照のコピー**。コピーではあっても\n**指している先は同じ本体** なので、中身をいじれば呼び出し元にも見えます。\n\n```svg 基本型は値がコピーされ、参照型は「参照」がコピーされる。コピーでも指し先は同じ本体\n<svg viewBox=\"0 0 720 268\">\n  <text class=\"fig-t fig-title\" x=\"184\" y=\"20\" text-anchor=\"middle\">基本型（int）— 値のコピー</text>\n  <text class=\"fig-t fig-title\" x=\"528\" y=\"20\" text-anchor=\"middle\">参照型（配列）— 参照のコピー</text>\n\n  <rect class=\"fig-region\" x=\"24\" y=\"34\" width=\"130\" height=\"88\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"89\" y=\"50\" text-anchor=\"middle\">main</text>\n  <rect class=\"fig-box\" x=\"38\" y=\"64\" width=\"102\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"89\" y=\"84\" text-anchor=\"middle\">x = 5</text>\n\n  <rect class=\"fig-region\" x=\"214\" y=\"34\" width=\"130\" height=\"88\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"279\" y=\"50\" text-anchor=\"middle\">addTen</text>\n  <rect class=\"fig-box\" x=\"228\" y=\"64\" width=\"102\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"279\" y=\"84\" text-anchor=\"middle\">value = 15</text>\n\n  <line class=\"fig-line\" x1=\"158\" y1=\"84\" x2=\"210\" y2=\"84\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"184\" y=\"68\" text-anchor=\"middle\">コピー</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"24\" y=\"150\">int の箱には値そのものが入っている</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"24\" y=\"174\">＋10 されたのはコピーの側だけ</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"24\" y=\"198\">→ 呼び出し元の x は 5 のまま</text>\n\n  <rect class=\"fig-region\" x=\"376\" y=\"34\" width=\"120\" height=\"88\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"436\" y=\"50\" text-anchor=\"middle\">main</text>\n  <rect class=\"fig-box\" x=\"388\" y=\"64\" width=\"96\" height=\"38\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"436\" y=\"83\" text-anchor=\"middle\">arr</text>\n\n  <rect class=\"fig-region\" x=\"560\" y=\"34\" width=\"120\" height=\"88\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"620\" y=\"50\" text-anchor=\"middle\">addTen</text>\n  <rect class=\"fig-box\" x=\"572\" y=\"64\" width=\"96\" height=\"38\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"620\" y=\"83\" text-anchor=\"middle\">a</text>\n\n  <line class=\"fig-line\" x1=\"500\" y1=\"83\" x2=\"556\" y2=\"83\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"528\" y=\"67\" text-anchor=\"middle\">コピー</text>\n\n  <rect class=\"fig-box-accent\" x=\"448\" y=\"172\" width=\"208\" height=\"52\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-t-accent\" x=\"552\" y=\"190\" text-anchor=\"middle\">int[] の本体（1つだけ）</text>\n  <text class=\"fig-t fig-mono\" x=\"552\" y=\"210\" text-anchor=\"middle\">[ 15 ]</text>\n  <path class=\"fig-line-accent\" d=\"M 436 104 L 436 148 L 496 168\" marker-end=\"arrow-accent\"/>\n  <path class=\"fig-line-accent\" d=\"M 620 104 L 620 148 L 600 168\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"528\" y=\"248\" text-anchor=\"middle\">同じ本体を指すので a[0] の書き換えが arr からも見える</text>\n</svg>\n```\n\n### 中身の書き換えは伝わる、置き換えは伝わらない\n\nさきほど書き換えが伝わったのは、`arr` と `a` が **同じ本体を指していた** からです。\nでは、メソッドの中で `a` に **別の配列を代入** したらどうなるでしょう。\n\n```java\nstatic void replace(int[] a) {\n    a = new int[]{999};             // 新しい配列を作り、a だけをそちらへ向ける\n}\n\npublic static void main(String[] args) {\n    int[] arr = {5};\n    replace(arr);\n    System.out.println(arr[0]);     // 5 のまま\n}\n```\n\n:::more 置き換えが伝わらない理由を、1行ずつ追う\n順を追うと、こうなっています。\n\n1. `replace(arr)` を呼んだ時点では、`arr` と `a` は **同じ本体（`[5]`）** を指しています\n2. `a = new int[]{999}` で新しい本体ができ、**`a` が指す先だけ** がそちらへ移ります（`a` は参照のコピーなので、`a` を書き換えても `arr` には届きません）\n3. このあと `a[0]` を書き換えても、変わるのは **新しいほうの本体** だけです。`arr` が指している元の本体には触っていません\n:::\n\n```svg 代入し直すと `a` の指す先だけが変わる。`arr` が指す本体はそのまま\n<svg viewBox=\"0 0 720 232\">\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"14\" y=\"20\">① replace に入った直後</text>\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"384\" y=\"20\">② <tspan class=\"fig-mono\">a = new int[]{999}</tspan> のあと</text>\n  <line class=\"fig-line-soft fig-dashed\" x1=\"360\" y1=\"10\" x2=\"360\" y2=\"222\"/>\n\n  <rect class=\"fig-box\" x=\"34\" y=\"36\" width=\"100\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"84\" y=\"58\" text-anchor=\"middle\">arr</text>\n  <rect class=\"fig-box\" x=\"214\" y=\"36\" width=\"100\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"264\" y=\"58\" text-anchor=\"middle\">a</text>\n\n  <rect class=\"fig-box-accent\" x=\"99\" y=\"128\" width=\"150\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-accent\" x=\"174\" y=\"147\" text-anchor=\"middle\">本体（1つだけ）</text>\n  <text class=\"fig-t fig-mono\" x=\"174\" y=\"166\" text-anchor=\"middle\">[ 5 ]</text>\n  <path class=\"fig-line-accent\" d=\"M 84 74 L 84 104 L 144 124\" marker-end=\"arrow-accent\"/>\n  <path class=\"fig-line-accent\" d=\"M 264 74 L 264 104 L 204 124\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-small fig-t-dim\" x=\"174\" y=\"200\" text-anchor=\"middle\">どちらも同じ本体を指している</text>\n\n  <rect class=\"fig-box\" x=\"392\" y=\"36\" width=\"100\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"442\" y=\"58\" text-anchor=\"middle\">arr</text>\n  <rect class=\"fig-box\" x=\"572\" y=\"36\" width=\"100\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"622\" y=\"58\" text-anchor=\"middle\">a</text>\n\n  <rect class=\"fig-box-accent\" x=\"382\" y=\"128\" width=\"120\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-accent\" x=\"442\" y=\"147\" text-anchor=\"middle\">元の本体</text>\n  <text class=\"fig-t fig-mono\" x=\"442\" y=\"166\" text-anchor=\"middle\">[ 5 ]</text>\n  <rect class=\"fig-box-dim\" x=\"546\" y=\"128\" width=\"150\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"621\" y=\"147\" text-anchor=\"middle\">新しい本体</text>\n  <text class=\"fig-t fig-mono fig-t-faint\" x=\"621\" y=\"166\" text-anchor=\"middle\">[ 999 ]</text>\n  <line class=\"fig-line-accent\" x1=\"442\" y1=\"74\" x2=\"442\" y2=\"124\" marker-end=\"arrow-accent\"/>\n  <path class=\"fig-line-soft\" d=\"M 622 74 L 622 104 L 621 124\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-small fig-t-ng\" x=\"536\" y=\"200\" text-anchor=\"middle\">arr の指す先は変わらないので、呼び出し元は 5 のまま</text>\n</svg>\n```\n\nつまりメソッドの中からできるのは、**渡された本体の中身を書き換えること** だけです。\n**呼び出し元の変数がどの本体を指すかは変えられません。** 基本型で `value += 10` が\n呼び出し元へ届かなかったのと同じで、変わったのはコピーのほうです。\n\nまとめるとこうです。\n\n| 渡すもの | 中身を書き換える | 別のものを代入する |\n|---|---|---|\n| 基本型（`int` など） | 呼び出し元は変わらない | 呼び出し元は変わらない |\n| 参照型（配列など） | **呼び出し元にも見える** | 呼び出し元は変わらない |\n\n> ⚠️ 間違えやすい点 … Javaに参照渡しはありません。常に値渡しで、参照型では“参照という値”がコピーされます。\n\n> 💡 `String` は参照型ですが **中身を変えられない（不変）** ので、渡しても絶対に書き換わりません。第14章で詳しく扱います。",
       "samples": [
         {
           "caption": "int と 配列で挙動を見比べる",
@@ -580,7 +643,7 @@
             "`15`"
           ],
           "answer": 3,
-          "explanation": "渡されるのは **参照のコピー** で、指している本体は同じです。そのため中身の書き換えは呼び出し元にも見えて `15` になります。メソッドの中で `a = new int[]{999};` と別の配列を代入した場合は、呼び出し元は変わりません。"
+          "explanation": "型は合っているのでコンパイルエラーにはならず、`+= 10` は元の `5` に足すため `10` にもなりません。また、配列は渡されるのが **参照のコピー** で指している本体は同じため、基本型のように `5` のままにもならず、中身の書き換えが呼び出し元にも見えて `15` になります。メソッドの中で `a = new int[]{999};` と別の配列を代入した場合は、呼び出し元は変わりません。"
         },
         {
           "question": "次のコードの出力はどれでしょう。\n\n```java\nstatic void replace(int[] a) { a = new int[]{9, 9}; }\n\npublic static void main(String[] args) {\n    int[] arr = {1, 2};\n    replace(arr);\n    System.out.println(arr[0]);\n}\n```",
@@ -591,7 +654,7 @@
             "コンパイルエラー"
           ],
           "answer": 2,
-          "explanation": "`9` になるのは参照渡しのときですが、Javaに参照渡しはありません。`0` は新しい配列の既定値で、作り直したのはメソッド側の変数だけです。型は合っているのでコンパイルエラーにもなりません。引数に渡るのは「参照という値」のコピーなので、中で別の配列を代入しても呼び出し元の `arr` は元の配列を指したままです（`a[0] = 9;` なら呼び出し元にも見えます）。"
+          "explanation": "`9` になるのは参照渡しのときですが、Javaに参照渡しはありません。`new int[]{9, 9}` の要素は `9` であり `0` にはなりません。型は合っているのでコンパイルエラーにもなりません。また、新しい配列を代入したのはメソッド側のコピー変数 `a` だけなので、呼び出し元の `arr` は元の `{1, 2}` を指したまま `1` が出ます（`a[0] = 9;` なら呼び出し元にも見えます）。"
         },
         {
           "question": "引数の渡し方について、正しい説明はどれでしょう。",
@@ -604,11 +667,23 @@
           "answer": 1,
           "explanation": "引数へ代入し直しても呼び出し元は変わりません（コピーを差し替えただけ）。2種類あるという決まりもなく、`final` は再代入を禁じるだけで渡し方を変えません。Javaは**常に値渡し**で、参照型でコピーされるのは「本体がどこにあるかを指す参照」です。だから同じ本体へ届き、要素の書き換えは呼び出し元にも見えます。"
         }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "static\\s+void\\s+addTen\\s*\\(\\s*int\\s*\\[\\s*\\]",
+          "minimum": 1,
+          "message": "配列を受け取る `static void addTen(int[] a)` を作ってください。"
+        },
+        {
+          "pattern": "new\\s+int\\s*\\[",
+          "minimum": 1,
+          "message": "`replace` の中で `new int[]{999}` のように新しい配列を作って代入してください。"
+        }
       ]
     },
     {
       "id": "7-5",
-      "title": "可変長引数（int... ）",
+      "title": "可変長引数（int...）",
       "objectiveIds": [
         "ch07-o5"
       ],
@@ -740,7 +815,7 @@
             "実行するたびに変わる"
           ],
           "answer": 1,
-          "explanation": "ぴったり合う固定引数があるときは、そちらが優先されます。可変長引数が選ばれるのは **ほかに合うものが無いとき** だけなので、`f(1, 2, 3)` や `f()` はこちらへ来ます。"
+          "explanation": "固定引数と可変長引数の両方があるときは優先順位が決まっているため、コンパイルエラーにならず、実行するたびに変わることもありません。ぴったり合う固定引数が優先され、`f(1, 2)` では固定引数2つのほうが呼ばれます。可変長引数が選ばれるのは **ほかに合うものが無いとき** だけなので、`f(1, 2, 3)` や `f()` は可変長引数のほうへ来ます。"
         },
         {
           "question": "`static int sum(int... nums)` に、すでに持っている配列 `int[] a = {1, 2, 3}` を渡したいときはどう書くでしょう。",
@@ -748,10 +823,22 @@
             "`sum(a)` と書けばそのまま渡せる",
             "`sum(a[0], a[1], a[2])` と展開する",
             "`sum(new int[]{a})` と包み直す",
-            "配列は渡せないのでリストに変える"
+            "配列は渡せないため `for` 文で1つずつ渡す"
           ],
           "answer": 0,
-          "explanation": "可変長引数の中身は **配列そのもの** なので、配列をそのまま渡せます。逆にメソッドの中では `nums.length` や拡張for で扱えます。"
+          "explanation": "可変長引数の中身は **配列そのもの** なので、配列をそのまま `sum(a)` と渡せます。要素を `sum(a[0], a[1], a[2])` と並べ直す必要はなく、`new int[]{a}` は `int` の配列の中に配列を入れようとしてコンパイルエラーになります。`for` 文で1つずつ渡す必要もありません。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "int\\s*\\.\\.\\.",
+          "minimum": 1,
+          "message": "可変長引数 `int... nums` を使って `sum` を作ってください。"
+        },
+        {
+          "pattern": "sum\\s*\\(\\s*\\)",
+          "minimum": 1,
+          "message": "2行目は引数なしで `sum()` を呼び出してください。"
         }
       ]
     },

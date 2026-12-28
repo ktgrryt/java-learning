@@ -28,7 +28,7 @@
       "objectiveIds": [
         "ch17-o1"
       ],
-      "explanation": "この回でできるようになること … **「足し算をする」のような処理そのものを、変数に入れて使う**。\n\n## メソッドが1つだけのインターフェース\n\n第12章で作った `Greeter` のように、**抽象メソッドがちょうど1つ** の\nインターフェースを **関数型インターフェース** と呼びます。\n\n```java\ninterface Calc {\n    int apply(int a, int b);      // 抽象メソッドが1つだけ\n}\n```\n\nこれを実装するには、いままでクラスを作っていました。\n\n```java\nclass Adder implements Calc {\n    @Override\n    public int apply(int a, int b) {\n        return a + b;\n    }\n}\n\nCalc add = new Adder();\nSystem.out.println(add.apply(3, 4));      // 7\n```\n\n「足し算をする」ためだけにクラスを1つ作るのは大げさです。\n\n## 匿名クラス — 名前を付けずに実装する\n\nそこで、その場で作って使い捨てにできます。**匿名クラス** です。\n\n```java\nCalc add = new Calc() {          // 名前のないクラスをその場で作る\n    @Override\n    public int apply(int a, int b) {\n        return a + b;\n    }\n};\n```\n\n`new インターフェース名() { 実装 }` という形です。クラス宣言が要らなくなりました。\nけれど本当に必要なのは `return a + b;` の1行だけなのに、まだ5行あります。\n\n## ラムダ式 — 中身だけを書く\n\nインターフェース名もメソッド名も、**変数の型から分かっています**。\nそのため省略できます。それが **ラムダ式** です。\n\n```java\nCalc add = (a, b) -> a + b;\n```\n\n`(引数) -> 処理` と書くだけです。5行が1行になりました。\n\n```java\nCalc add      = (a, b) -> a + b;\nCalc multiply = (a, b) -> a * b;\nCalc subtract = (a, b) -> a - b;\n\nSystem.out.println(add.apply(3, 4));         // 7\nSystem.out.println(multiply.apply(3, 4));    // 12\n```\n\n**処理そのものを変数に入れて持ち歩ける** ようになったのがポイントです。\n\n```svg 型・メソッド名は変数の型から分かるので省略できる。残るのは処理の中身だけ\n<svg viewBox=\"0 0 720 256\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"26\">匿名クラスで書くと</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"38\" width=\"440\" height=\"82\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"30\" y=\"58\">Calc add = new Calc() {</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"30\" y=\"80\">    public int apply(int a, int b) {</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"30\" y=\"102\">        return a + b; } };</text>\n\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"474\" y=\"58\">new Calc() … 変数の型から分かる</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"474\" y=\"80\">apply … 抽象メソッドは1つだけ</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"474\" y=\"102\">int a, int b … 宣言から分かる</text>\n\n  <line class=\"fig-line-accent\" x1=\"234\" y1=\"124\" x2=\"234\" y2=\"146\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"248\" y=\"136\">分かるものは省略できる</text>\n\n  <rect class=\"fig-box-accent\" x=\"14\" y=\"150\" width=\"440\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"30\" y=\"172\">Calc add = (a, b) -&gt; a + b;</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"474\" y=\"172\">残るのは処理の中身だけ</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"222\">ラムダは「関数型インターフェースの実装を短く書く記法」。匿名クラスの書き換えと考えると迷わない</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"244\"><tspan class=\"fig-mono\">{ }</tspan> を書いたときは <tspan class=\"fig-mono\">return</tspan> も必要（<tspan class=\"fig-mono\">(a, b) -&gt; { a + b; }</tspan> はコンパイルエラー）</text>\n</svg>\n```\n\n## 書き方の省略ルール\n\n| 書き方 | 例 |\n|---|---|\n| 基本形 | `(int a, int b) -> { return a + b; }` |\n| 引数の型を省略 | `(a, b) -> { return a + b; }` |\n| 1文なら `{}` と `return` を省略 | `(a, b) -> a + b` |\n| 引数が1つならカッコも省略 | `s -> s.length()` |\n| 引数がないときはカッコだけ | `() -> \"固定値\"` |\n\n引数の型は **インターフェースの宣言から分かる** ので省略できます。\n`{}` を書く場合は `return` が必要、書かない場合は式の値がそのまま戻り値になります。\n\n> ⚠️ 間違えやすい点 … `{}` を付けたら `return` も必要です。`(a, b) -> { a + b; }` はコンパイルエラーになります（値を返していない）。\n\n:::more `@FunctionalInterface` という印\n「抽象メソッドは1つだけ」と宣言しておくと、増やしたときにエラーで気づけます。\n\n```java\n@FunctionalInterface\ninterface Calc {\n    int apply(int a, int b);\n    // int other();        ← 2つ目を書くとコンパイルエラー\n}\n```\n\n付けるのは任意ですが、ラムダで使うつもりのインターフェースには付けておくと安全です。\n`default` メソッドや `static` メソッドは何個あっても構いません（抽象メソッドではないため）。\n:::\n\n> 💡 ラムダ式は「関数型インターフェースの実装を短く書く記法」です。新しい種類の何かではなく、匿名クラスの書き換えだと考えると理解しやすくなります。",
+      "explanation": "この回でできるようになること … **「足し算をする」のような処理そのものを、変数に入れて使う**。\n\n## メソッドが1つだけのインターフェース\n\n第12章で作った `Greeter` のように、**抽象メソッドがちょうど1つ** の\nインターフェースを **関数型インターフェース** と呼びます。\n\n```java\ninterface Calc {\n    int apply(int a, int b);      // 抽象メソッドが1つだけ\n}\n```\n\nこれを実装するには、いままでクラスを作っていました。\n\n```java\nclass Adder implements Calc {\n    @Override\n    public int apply(int a, int b) {\n        return a + b;\n    }\n}\n\nCalc add = new Adder();\nSystem.out.println(add.apply(3, 4));      // 7\n```\n\n「足し算をする」ためだけにクラスを1つ作るのは大げさです。\n\n## 匿名クラス — 名前を付けずに実装する\n\nそこで、その場で作って使い捨てにできます。**匿名クラス** です。\n\n```java\nCalc add = new Calc() {          // 名前のないクラスをその場で作る\n    @Override\n    public int apply(int a, int b) {\n        return a + b;\n    }\n};\n```\n\n`new インターフェース名() { 実装 }` という形です。クラス宣言が要らなくなりました。匿名クラスは `interface` だけでなく抽象クラスにも使え、抽象メソッドが2つ以上あるときにも使えます。\nけれど関数型インターフェースの場合、本当に必要なのは `return a + b;` の1行だけなのに、まだ5行あります。\n\n## ラムダ式 — 中身だけを書く\n\nインターフェース名もメソッド名も、**変数の型から分かっています**。\nそのため省略できます。それが **ラムダ式** です。\n\n```java\nCalc add = (a, b) -> a + b;\n```\n\n`(引数) -> 処理` と書くだけです。5行が1行になりました。\n\n```java\nCalc add      = (a, b) -> a + b;\nCalc multiply = (a, b) -> a * b;\nCalc subtract = (a, b) -> a - b;\n\nSystem.out.println(add.apply(3, 4));         // 7\nSystem.out.println(multiply.apply(3, 4));    // 12\n```\n\n**処理そのものを変数に入れて持ち歩ける** ようになったのがポイントです。\n\n```svg 型・メソッド名は変数の型から分かるので省略できる。残るのは処理の中身だけ\n<svg viewBox=\"0 0 720 256\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"26\">匿名クラスで書くと</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"38\" width=\"440\" height=\"82\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"30\" y=\"58\">Calc add = new Calc() {</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"30\" y=\"80\">    public int apply(int a, int b) {</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"30\" y=\"102\">        return a + b; } };</text>\n\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"474\" y=\"58\">new Calc() … 変数の型から分かる</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"474\" y=\"80\">apply … 抽象メソッドは1つだけ</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"474\" y=\"102\">int a, int b … 宣言から分かる</text>\n\n  <line class=\"fig-line-accent\" x1=\"234\" y1=\"124\" x2=\"234\" y2=\"146\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"248\" y=\"136\">分かるものは省略できる</text>\n\n  <rect class=\"fig-box-accent\" x=\"14\" y=\"150\" width=\"440\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"30\" y=\"172\">Calc add = (a, b) -&gt; a + b;</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"474\" y=\"172\">残るのは処理の中身だけ</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"222\">ラムダは「関数型インターフェースの実装を短く書く記法」。匿名クラスの書き換えと考えると迷わない</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"244\"><tspan class=\"fig-mono\">{ }</tspan> を書いたときは <tspan class=\"fig-mono\">return</tspan> も必要（<tspan class=\"fig-mono\">(a, b) -&gt; { a + b; }</tspan> はコンパイルエラー）</text>\n</svg>\n```\n\n## 書き方の省略ルール\n\n| 書き方 | 例 |\n|---|---|\n| 基本形 | `(int a, int b) -> { return a + b; }` |\n| 引数の型を省略 | `(a, b) -> { return a + b; }` |\n| 1文なら `{}` と `return` を省略 | `(a, b) -> a + b` |\n| 引数が1つならカッコも省略 | `s -> s.length()` |\n| 引数がないときはカッコだけ | `() -> \"固定値\"` |\n\n引数の型は **インターフェースの宣言から分かる** ので省略できます。\n`{}` を書く場合は `return` が必要、書かない場合は式の値がそのまま戻り値になります。\n\n> ⚠️ 間違えやすい点 … `{}` を付けたら `return` も必要です。`(a, b) -> { a + b; }` はコンパイルエラーになります（値を返していない）。また、ラムダの引数名は同じメソッド内ですでに使っている変数名と重ねられません（`a`, `b` が既にあるなら `(x, y) -> ...` のように別の名前にします）。\n\n:::more `@FunctionalInterface` という印\n「抽象メソッドは1つだけ」と宣言しておくと、増やしたときにエラーで気づけます。\n\n```java\n@FunctionalInterface\ninterface Calc {\n    int apply(int a, int b);\n    // int other();        ← 2つ目を書くとコンパイルエラー\n}\n```\n\n付けるのは任意ですが、ラムダで使うつもりのインターフェースには付けておくと安全です。\n`default` メソッドや `static` メソッドは何個あっても構いません（抽象メソッドではないため）。\n:::\n\n> 💡 ラムダ式は「関数型インターフェースの実装を短く書く記法」です。新しい種類の何かではなく、匿名クラスの書き換えだと考えると理解しやすくなります。",
       "samples": [
         {
           "caption": "クラス → 匿名クラス → ラムダ",
@@ -39,7 +39,7 @@
           "code": "@FunctionalInterface\ninterface Calc {\n    int apply(int a, int b);\n}\n\npublic class Main {\n    // 処理そのものを引数で受け取れる\n    static void show(String label, Calc calc, int a, int b) {\n        System.out.println(label + \": \" + calc.apply(a, b));\n    }\n\n    public static void main(String[] args) {\n        show(\"足し算\", (a, b) -> a + b, 6, 3);\n        show(\"掛け算\", (a, b) -> a * b, 6, 3);\n        show(\"引き算\", (a, b) -> a - b, 6, 3);\n        show(\"大きい方\", (a, b) -> a > b ? a : b, 6, 3);\n\n        // {} を使う書き方（return が必要）\n        Calc div = (a, b) -> {\n            if (b == 0) {\n                return 0;\n            }\n            return a / b;\n        };\n        System.out.println(\"割り算: \" + div.apply(6, 0));\n    }\n}\n"
         }
       ],
-      "task": "同じ `Calc` を、匿名クラスとラムダの両方で作って比べます。`Calc` はひな形にあります。\n\n1. **匿名クラス**（`new Calc() { ... }`）で、足し算をする `add` を作る\n2. **ラムダ** で、掛け算をする `multiply` を作る\n3. **ラムダ** で、引き算をする `subtract` を作る\n\n整数が2つ、`a` `b` の順で入力されます。`3 4` なら、和・積・差の順に、出力はこうです（出力の行はひな形にあります）。\n\n```\n7\n12\n-1\n```\n\n1で何行も書いたことが、2と3では1行になります。",
+      "task": "同じ `Calc` を、匿名クラスとラムダの両方で作って比べます。`Calc` はひな形にあります。\n\n1. **匿名クラス**（`new Calc() { ... }`）で、足し算をする `add` を作る\n2. **ラムダ** で、掛け算をする `multiply` を作る\n3. **ラムダ** で、引き算をする `subtract` を作る\n\n整数が2つ、`a` `b` の順で入力されます。`3 4` なら、和・積・差の順に、出力はこうです（出力の行はひな形にあります）。\n\n```\n7\n12\n-1\n```\n\n1で何行も書いたことが、2と3では1行になります（`main` の中で `a` と `b` はすでに使われているので、ラムダの引数名は `(x, y)` のように別の名前にしてください）。",
       "starterCode": "import java.util.Scanner;\n\n@FunctionalInterface\ninterface Calc {\n    int apply(int a, int b);\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        // ① 匿名クラスで add を作る\n\n        // ② ラムダで multiply を作る\n        // ③ ラムダで subtract を作る\n\n        /* ①〜③が書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(add.apply(a, b));\n        System.out.println(multiply.apply(a, b));\n        System.out.println(subtract.apply(a, b));\n        ここまで */\n    }\n}\n",
       "visibleCases": [
         {
@@ -144,8 +144,8 @@
           "sourceChecks": [
             {
               "pattern": "->",
-              "minimum": 3,
-              "message": "引数2つ・1つ・0個の3つを、それぞれラムダ（`->`）で書いてください。"
+              "minimum": 4,
+              "message": "ひな形の1つに加えて、引数2つ・1つ・0個の3つを、それぞれラムダ（`->`）で書いてください。"
             }
           ]
         }
@@ -204,7 +204,7 @@
       "objectiveIds": [
         "ch17-o2"
       ],
-      "explanation": "この回でできるようになること … **「偶数である」のような条件を部品にして、組み合わせる**。\n\n## 標準の関数型インターフェース\n\n自分で `Calc` を作ったように、よく使う形は **`java.util.function`** に用意されています。\n自分で宣言しなくても使えます。\n\nまずは **`Predicate<T>`** です。「条件を判定する」ためのもので、\nメソッドは `test` の1つだけ、戻り値は `boolean` です。\n\n```java\nimport java.util.function.Predicate;\n\nPredicate<Integer> isEven = n -> n % 2 == 0;\n\nSystem.out.println(isEven.test(4));      // true\nSystem.out.println(isEven.test(5));      // false\n```\n\n「条件」を変数に入れて持ち回せるようになります。\n\n## 組み合わせる\n\n`Predicate` には `default` メソッド（第12章）が用意されていて、条件をつなげられます。\n\n| メソッド | 意味 |\n|---|---|\n| `and(other)` | 両方が真 |\n| `or(other)` | どちらかが真 |\n| `negate()` | 反転する |\n\n```java\nPredicate<Integer> isEven = n -> n % 2 == 0;\nPredicate<Integer> isPositive = n -> n > 0;\n\nPredicate<Integer> bothOk = isEven.and(isPositive);\nPredicate<Integer> isOdd = isEven.negate();\n```\n\n## removeIf — 条件に合うものを消す\n\n`List` には `Predicate` を渡せるメソッドがあります。**`removeIf`** です。\n\n```java\nList<Integer> list = new ArrayList<>(List.of(1, 2, 3, 4, 5));\nlist.removeIf(n -> n % 2 == 0);        // 偶数を削除\nSystem.out.println(list);              // [1, 3, 5]\n```\n\n第16章で見た「ループの中で削除すると添字がずれる」問題を、これが解決します。\n`removeIf` は内部で `Iterator` を使って安全に削除してくれるので、\n取りこぼしも `ConcurrentModificationException` も起きません。\n\n`while (list.contains(v))` でくり返す必要もありません。**1行で全部消えます**。\n\n```java\nlist.removeIf(n -> n == v);            // 値 v をすべて削除\n```\n\n> ⚠️ 間違えやすい点 … `removeIf` は不変リストには使えません。`List.of(...)` に対して呼ぶと `UnsupportedOperationException` です（第16章）。\n\n## マイナスの余りに注意\n\n「偶数か」を `n % 2 == 0` と書くのは正しいですが、\n「奇数か」を **`n % 2 == 1` と書くと間違い** です。\n\n```java\nSystem.out.println(-3 % 2);        // -1（1 ではない）\n```\n\nJavaの `%` は **左側の符号** を引き継ぎます。そのため負の奇数では `-1` になり、\n`== 1` の判定をすり抜けてしまいます。\n\n```java\nn % 2 == 1        // ❌ 負の奇数を見落とす\nn % 2 != 0        // ✅ どんな数でも正しい\n```\n\n> 💡 `0` は偶数です。`0 % 2` は `0` なので、`n % 2 == 0` で正しく判定されます。",
+      "explanation": "この回でできるようになること … **「偶数である」のような条件を部品にして、組み合わせる**。\n\n## 標準の関数型インターフェース\n\n自分で `Calc` を作ったように、よく使う形は **`java.util.function`** に用意されています。\n自分で宣言しなくても使えます。\n\nまずは **`Predicate<T>`** です。「条件を判定する」ためのもので、\nメソッドは `test` の1つだけ、戻り値は `boolean` です。\n\n```java\nimport java.util.function.Predicate;\n\nPredicate<Integer> isEven = n -> n % 2 == 0;\n\nSystem.out.println(isEven.test(4));      // true\nSystem.out.println(isEven.test(5));      // false\n```\n\n「条件」を変数に入れて持ち回せるようになります。\n\n## 組み合わせる\n\n`Predicate` には `default` メソッド（第12章）が用意されていて、条件をつなげられます。\n\n| メソッド | 意味 |\n|---|---|\n| `and(other)` | 両方が真 |\n| `or(other)` | どちらかが真 |\n| `negate()` | 反転する |\n\n```java\nPredicate<Integer> isEven = n -> n % 2 == 0;\nPredicate<Integer> isPositive = n -> n > 0;\n\nPredicate<Integer> bothOk = isEven.and(isPositive);\nPredicate<Integer> isOdd = isEven.negate();\n```\n\n## removeIf — 条件に合うものを消す\n\n`List` には `Predicate` を渡せるメソッドがあります。**`removeIf`** です。\n\n```java\nList<Integer> list = new ArrayList<>(List.of(1, 2, 3, 4, 5));\nlist.removeIf(n -> n % 2 == 0);        // 偶数を削除\nSystem.out.println(list);              // [1, 3, 5]\n```\n\n第16章で見た「ループの中で削除すると添字がずれる」問題を、これが解決します。\n`removeIf` は内部で安全に要素をたどりながら削除してくれる仕組み（`Iterator`）を使っているため、\n取りこぼしも `ConcurrentModificationException` も起きません。\n\n`while (list.contains(v))` でくり返す必要もありません。**1行で全部消えます**。\n\n```java\nlist.removeIf(n -> n == v);            // 値 v をすべて削除\n```\n\n> ⚠️ 間違えやすい点 … `removeIf` は不変リストには使えません。`List.of(...)` に対して呼ぶと `UnsupportedOperationException` です（第16章）。\n\n## マイナスの余りに注意\n\n「偶数か」を `n % 2 == 0` と書くのは正しいですが、\n「奇数か」を **`n % 2 == 1` と書くと間違い** です。\n\n```java\nSystem.out.println(-3 % 2);        // -1（1 ではない）\n```\n\nJavaの `%` は **左側の符号** を引き継ぎます。そのため負の奇数では `-1` になり、\n`== 1` の判定をすり抜けてしまいます。\n\n```java\nn % 2 == 1        // ❌ 負の奇数を見落とす\nn % 2 != 0        // ✅ どんな数でも正しい\n```\n\n> 💡 `0` は偶数です。`0 % 2` は `0` なので、`n % 2 == 0` で正しく判定されます。",
       "samples": [
         {
           "caption": "Predicate を作って組み合わせる",
@@ -267,6 +267,23 @@
         "2行目は `numbers.removeIf(isEven);` の1行です。作った `Predicate` をそのまま渡せます。"
       ],
       "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.function.Predicate;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<Integer> numbers = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            numbers.add(sc.nextInt());\n        }\n\n        Predicate<Integer> isEven = n -> n % 2 == 0;\n\n        int count = 0;\n        for (int n : numbers) {\n            if (isEven.test(n)) {\n                count++;\n            }\n        }\n        System.out.println(count);\n\n        numbers.removeIf(isEven);\n        System.out.println(numbers);\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "Predicate\\s*<",
+          "minimum": 1,
+          "message": "条件は `Predicate<Integer>` 型の変数として作ってください。"
+        },
+        {
+          "pattern": "\\.test\\s*\\(",
+          "minimum": 1,
+          "message": "偶数の個数は `Predicate` の `test` メソッドで判定して数えてください。"
+        },
+        {
+          "pattern": "\\.removeIf\\s*\\(",
+          "minimum": 1,
+          "message": "偶数の削除は `numbers.removeIf(...)` を使ってください。"
+        }
+      ],
       "extraTasks": [
         {
           "kind": "applied",
@@ -342,8 +359,26 @@
               "pattern": "\\.negate\\s*\\(",
               "minimum": 1,
               "message": "否定は条件を書き直さず `negate()` を使ってください。"
+            },
+            {
+              "pattern": "\\.removeIf\\s*\\(",
+              "minimum": 1,
+              "message": "4行目の削除は `numbers.removeIf(...)` を使ってください。"
             }
           ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`Predicate<Integer> isOdd = n -> n % 2 == 1;` を作ったとき、`isOdd.test(-3)` の結果はどうなるでしょう。",
+          "choices": [
+            "`true` が返る（`-3` は奇数として判定されるため）",
+            "`false` が返る（`-3 % 2` の結果が `-1` のため）",
+            "実行時に `ArithmeticException` などの例外になる",
+            "`Predicate` に負の数を渡せずコンパイルエラーになる"
+          ],
+          "answer": 1,
+          "explanation": "Javaの `%` は左側の符号を引き継ぐため、`-3 % 2` は `1` ではなく `-1` になります。したがって `n % 2 == 1` は `false` を返し、`true` にはなりません。負の数に対する `%` も `Predicate` への負の数の受け渡しも問題ないため、例外にもコンパイルエラーにもなりません。奇数を正しく判定するには `n % 2 != 0` または偶数判定の `negate()` を使います。"
         }
       ]
     },
@@ -469,13 +504,18 @@
           "sourceChecks": [
             {
               "pattern": "::",
-              "minimum": 1,
-              "message": "ラムダを書かずに済むところは `String::length` のようなメソッド参照を使ってください。"
+              "minimum": 2,
+              "message": "ラムダを書かずに済む2箇所（`String::length` と `System.out::println`）はメソッド参照を使ってください。"
             },
             {
               "pattern": "andThen\\s*\\(",
               "minimum": 1,
               "message": "2つの処理をつなぐところは `andThen` を使ってください。"
+            },
+            {
+              "pattern": "\\.forEach\\s*\\(",
+              "minimum": 1,
+              "message": "④の出力は `words.forEach(System.out::println);` を使ってください。"
             }
           ]
         }
@@ -555,6 +595,11 @@
           "label": "同じ単語が2つ",
           "stdin": "3\nab ab a",
           "expected": "[a, ab, ab]\n[a, ab, ab]\n[ab, ab, a]"
+        },
+        {
+          "label": "大文字が混ざる",
+          "stdin": "3\nBanana apple Cherry",
+          "expected": "[Banana, Cherry, apple]\n[apple, Banana, Cherry]\n[apple, Cherry, Banana]"
         }
       ],
       "hints": [
@@ -617,7 +662,7 @@
             "②は、①のかっこの中のうしろに `.thenComparing(Comparator.naturalOrder())` をつなげます。",
             "③は `words.sort(Comparator.reverseOrder());` です。"
           ],
-          "solution": "import java.util.ArrayList;\nimport java.util.Comparator;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n\n        List<String> longFirst = new ArrayList<>(words);\n        longFirst.sort(Comparator.comparingInt(String::length).reversed());\n        System.out.println(\"長い順 \" + longFirst);\n\n        List<String> longThenDict = new ArrayList<>(words);\n        longThenDict.sort(Comparator.comparingInt(String::length).reversed()\n                .thenComparing(Comparator.naturalOrder()));\n        System.out.println(\"長い順→辞書順 \" + longThenDict);\n\n\n        System.out.println(\"元 \" + words);\n\n        words.sort(Comparator.reverseOrder());\n        System.out.println(\"破壊的 \" + words);\n    }\n}\n",
+          "solution": "import java.util.ArrayList;\nimport java.util.Comparator;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n\n        List<String> longFirst = new ArrayList<>(words);\n        longFirst.sort(Comparator.comparingInt(String::length).reversed());\n        System.out.println(\"長い順 \" + longFirst);\n\n        List<String> longThenDict = new ArrayList<>(words);\n        longThenDict.sort(Comparator.comparingInt(String::length).reversed()\n                .thenComparing(Comparator.naturalOrder()));\n        System.out.println(\"長い順→辞書順 \" + longThenDict);\n\n        System.out.println(\"元 \" + words);\n\n        words.sort(Comparator.reverseOrder());\n        System.out.println(\"破壊的 \" + words);\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "Comparator\\.comparingInt\\s*\\(",
@@ -645,15 +690,15 @@
           "explanation": "負なら `a` が前、正なら `a` が後、`0` なら同じ扱いです。整数比較を `a - b` で書くとオーバーフローし得るため、昇順は `Integer.compare(a, b)`、降順は `Integer.compare(b, a)` と書きます。"
         },
         {
-          "question": "次の並べ替えで、値段が同じ商品どうしはどう並ぶでしょう。\n\n```java\nitems.sort(Comparator.comparingInt(Item::price)\n        .thenComparing(Item::name)\n        .reversed());\n```",
+          "question": "次の並べ替えで、文字数が同じ単語どうしはどう並ぶでしょう。\n\n```java\nwords.sort(Comparator.comparingInt(String::length)\n        .thenComparing(Comparator.naturalOrder())\n        .reversed());\n```",
           "choices": [
-            "名前の辞書順（`reversed` は値段だけにかかる）",
-            "名前の辞書順の**逆**（`reversed` は手前の全部にかかる）",
+            "辞書順のまま（`reversed` は文字数だけにかかる）",
+            "辞書順の**逆**（`reversed` は手前の全部にかかる）",
             "元のリストに入っていた順のまま",
             "`reversed` を最後に書けないのでコンパイルエラー"
           ],
           "answer": 1,
-          "explanation": "`.reversed()` は、**そこまでに組み立てた並び順の全体**を逆にします。値段の高い順になるのと同時に、名前も逆順になります。値段だけを逆にしたいときは `comparingInt(Item::price).reversed().thenComparing(Item::name)` と、値段のすぐうしろに付けます。書く場所はどこでもよく、コンパイルは通ります。元の順が残るのは、2つ目の基準が無いときです。"
+          "explanation": "`.reversed()` は、**そこまでに組み立てた並び順の全体**を逆にします。長い順になるのと同時に、同じ文字数の並びも辞書順の逆になります。文字数だけを逆にしたいときは `comparingInt(String::length).reversed().thenComparing(Comparator.naturalOrder())` と、文字数のすぐうしろに付けます。書く場所はどこでもよく、コンパイルは通ります。元の順が残るのは、2つ目の基準が無いときです。"
         }
       ]
     },
@@ -661,7 +706,8 @@
       "id": "17-5",
       "title": "章末演習：ラムダ式",
       "objectiveIds": [
-        "ch17-o1"
+        "ch17-o1",
+        "ch17-o2"
       ],
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 処理を変数に入れる | `Calc add = (a, b) -> a + b;` |\n| 条件を部品にする | `Predicate<Integer> isEven = n -> n % 2 == 0;` → `isEven.test(4)` |\n| 変換を部品にする | `Function<String, Integer> len = s -> s.length();` → `len.apply(\"ab\")` |\n| 受け取って使うだけ・作って返すだけ | `Consumer<String>` の `accept` / `Supplier<String>` の `get` |\n| 条件に合うものを消す | `list.removeIf(n -> n < 0);` |\n| 全部に同じことをする | `list.forEach(System.out::println);` |\n| 並べ替える | `list.sort(Comparator.comparingInt(String::length));` |\n| 逆順・次の基準を足す | `.reversed()` / `.thenComparing(…)` |\n\n### 間違えやすいところ\n\n- `{ }` を付けたら `return` と `;` が要る。1つの式だけなら、どちらも書かない\n- ラムダ式を渡しただけでは動かない。受け取った側が `test` や `apply` を呼んだときに動く\n- `.reversed()` は、そこまでに書いた並び順を逆にする。`thenComparing` のあとに付けると、2つ目の基準まで逆になる",
       "samples": [],
@@ -784,14 +830,19 @@
           "solution": "import java.util.*;\nimport java.util.function.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int n = new Scanner(System.in).nextInt();\n        Function<Integer, Integer> twice = x -> x * 2;\n        Function<Integer, Integer> plusThree = x -> x + 3;\n        System.out.println(twice.andThen(plusThree).apply(n));\n    }\n}\n",
           "sourceChecks": [
             {
-              "pattern": "x\\s*\\*\\s*2|2\\s*\\*\\s*x",
+              "pattern": "\\b[a-zA-Z_]\\w*\\s*\\*\\s*2\\b|\\b2\\s*\\*\\s*[a-zA-Z_]\\w*\\b|\\b([a-zA-Z_]\\w*)\\s*\\+\\s*\\1\\b",
               "minimum": 1,
-              "message": "1つ目の `Function` は2倍にするので `x -> x * 2` と書いてください。"
+              "message": "1つ目の `Function` は2倍にするラムダ式（例：`x -> x * 2`）を書いてください。"
             },
             {
-              "pattern": "x\\s*\\+\\s*3|3\\s*\\+\\s*x",
+              "pattern": "\\b[a-zA-Z_]\\w*\\s*\\+\\s*3\\b|\\b3\\s*\\+\\s*[a-zA-Z_]\\w*\\b",
               "minimum": 1,
-              "message": "2つ目の `Function` は3を足すので `x -> x + 3` と書いてください。"
+              "message": "2つ目の `Function` は3を足すラムダ式（例：`x -> x + 3`）を書いてください。"
+            },
+            {
+              "pattern": "\\.andThen\\s*\\(",
+              "minimum": 1,
+              "message": "2つの処理をつなぐ `andThen` を残したまま使ってください。"
             }
           ]
         }
@@ -803,9 +854,14 @@
           "message": "受け取った条件は `cond.test(v)` で調べてください。"
         },
         {
-          "pattern": "sumIf\\s*\\([^)]*->",
+          "pattern": "\\bsumIf\\s*\\(",
+          "minimum": 3,
+          "message": "`main` では、`sumIf` を条件を変えて2回呼んでください。"
+        },
+        {
+          "pattern": "->",
           "minimum": 2,
-          "message": "`main` では、`sumIf` に条件の違うラムダ式を渡して2回呼んでください。"
+          "message": "偶数・正の2つの条件をラムダ式（`->`）で書いてください。"
         }
       ]
     }

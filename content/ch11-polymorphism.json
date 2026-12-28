@@ -18,7 +18,7 @@
     },
     {
       "id": "ch11-o4",
-      "text": "親の型の配列やリストへ複数の種類を入れ、まとめて集計できる"
+      "text": "親の型の配列へ複数の種類を入れ、まとめて集計できる"
     }
   ],
   "lessons": [
@@ -130,7 +130,14 @@
             "中は `System.out.println(\"種類 \" + a.kind);` と `a.cry();` の2行です。",
             "②は `System.out.println(\"直接 \" + d.kind);` です。`d` は `Dog` 型の変数なので、`Dog` の `kind` が読まれます。"
           ],
-          "solution": "import java.util.Scanner;\n\nclass Animal {\n    protected String name;\n    String kind = \"動物\";\n\n    Animal(String name) {\n        this.name = name;\n    }\n\n    void cry() {\n        System.out.println(name + \"「…」\");\n    }\n}\n\nclass Dog extends Animal {\n    String kind = \"犬\";\n\n    Dog(String name) {\n        super(name);\n    }\n\n    @Override\n    void cry() {\n        System.out.println(name + \"「ワン」\");\n    }\n}\n\nclass Cat extends Animal {\n    String kind = \"猫\";\n\n    Cat(String name) {\n        super(name);\n    }\n\n    @Override\n    void cry() {\n        System.out.println(name + \"「ニャー」\");\n    }\n}\n\npublic class Main {\n\n    static void show(Animal a) {\n        System.out.println(\"種類 \" + a.kind);\n        a.cry();\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String dogName = sc.next();\n        String catName = sc.next();\n\n        Dog d = new Dog(dogName);\n        Cat c = new Cat(catName);\n\n        show(d);\n        show(c);\n\n        System.out.println(\"直接 \" + d.kind);\n        System.out.println(\"直接 \" + c.kind);\n    }\n}\n"
+          "solution": "import java.util.Scanner;\n\nclass Animal {\n    protected String name;\n    String kind = \"動物\";\n\n    Animal(String name) {\n        this.name = name;\n    }\n\n    void cry() {\n        System.out.println(name + \"「…」\");\n    }\n}\n\nclass Dog extends Animal {\n    String kind = \"犬\";\n\n    Dog(String name) {\n        super(name);\n    }\n\n    @Override\n    void cry() {\n        System.out.println(name + \"「ワン」\");\n    }\n}\n\nclass Cat extends Animal {\n    String kind = \"猫\";\n\n    Cat(String name) {\n        super(name);\n    }\n\n    @Override\n    void cry() {\n        System.out.println(name + \"「ニャー」\");\n    }\n}\n\npublic class Main {\n\n    static void show(Animal a) {\n        System.out.println(\"種類 \" + a.kind);\n        a.cry();\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String dogName = sc.next();\n        String catName = sc.next();\n\n        Dog d = new Dog(dogName);\n        Cat c = new Cat(catName);\n\n        show(d);\n        show(c);\n\n        System.out.println(\"直接 \" + d.kind);\n        System.out.println(\"直接 \" + c.kind);\n    }\n}\n",
+          "sourceChecks": [
+            {
+              "pattern": "static\\s+void\\s+show\\s*\\(\\s*Animal\\b",
+              "minimum": 1,
+              "message": "`Animal` 型で受け取る `static void show(Animal a)` を定義してください。"
+            }
+          ]
         }
       ],
       "quiz": [
@@ -146,15 +153,27 @@
           "explanation": "フィールドと `static` メソッドは**変数の型**で決まるので、対象外です。コンストラクタは親から順に全部走ります（第10章）。実体の型で選ばれるのは、上書きしたインスタンスメソッドだけです。これが **ポリモーフィズム** の効く範囲です。"
         },
         {
-          "question": "`Dog extends Animal` で、`Dog` にだけ `fetch()` があるとします。次のうち **コンパイルエラーになる** のはどれでしょう。",
+          "question": "`Dog extends Animal` で、`Animal` には `cry()` があり、`Dog` にだけ `fetch()` があるとします。次のうち **コンパイルエラーになる** のはどれでしょう。",
           "choices": [
             "`Animal a = new Dog(); a.fetch();`",
             "`Dog d = new Dog(); d.cry();`",
-            "`Animal a = new Dog(); ((Dog) a).fetch();`",
+            "`Dog d = new Dog(); d.fetch();`",
             "`Animal a = new Dog(); a.cry();`"
           ],
           "answer": 0,
-          "explanation": "呼べるメソッドは **変数の型** で決まります。`Animal` に `fetch()` がないのでコンパイルエラーです。実体が `Dog` でも関係ありません。キャストすれば呼べます。"
+          "explanation": "呼べるメソッドは **変数の型** で決まります。`Animal a` は変数の型が `Animal` なので、実体が `Dog` でも `Animal` に無い `fetch()` は呼べずコンパイルエラーです。`Dog d` なら `Dog` 自身の `fetch()` も親から受け継いだ `cry()` も呼べますし、`Animal a` でも `Animal` にある `cry()` は問題なく呼べます。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "\\.cry\\s*\\(\\s*\\)",
+          "minimum": 1,
+          "message": "ループの中で `a.cry();` のように `cry()` を呼んで鳴かせてください。"
+        },
+        {
+          "pattern": "new\\s+Dog\\s*\\(",
+          "minimum": 1,
+          "message": "`type` が `\"dog\"` のときは `new Dog(name)` を作って `animals[i]` に入れてください。"
         }
       ]
     },
@@ -275,7 +294,7 @@
           "sourceChecks": [
             {
               "pattern": "\\binstanceof\\b",
-              "minimum": 2,
+              "minimum": 3,
               "message": "種類の判定は `instanceof` で行ってください（`null instanceof` は必ず `false` なので、`null` チェックも兼ねます）。"
             }
           ]
@@ -291,10 +310,10 @@
             "`Cat` が `Dog` へ変換されて問題なく動く"
           ],
           "answer": 2,
-          "explanation": "`Animal` から `Dog` へのダウンキャストは文法上ありえるのでコンパイルは通ります。しかし実体は `Cat` なので **実行時** に `ClassCastException` です。`instanceof` で確かめてからキャストします。"
+          "explanation": "`Animal` から `Dog` へのダウンキャストは継承関係があり文法上ありえるためコンパイルエラーにはなりません。しかし実行時の実体は `Cat` なので、`Dog` へ変換されることも `null` が入ることもなく、**実行時** に `ClassCastException` が発生します。`instanceof` で確かめてからキャストします。"
         },
         {
-          "question": "`String s = \"x\";` のとき `s instanceof Integer` と書くとどうなるでしょう。",
+          "question": "`String s = \"x\";` のとき `s instanceof Dog` と書くとどうなるでしょう。",
           "choices": [
             "実行時に `false` になる",
             "継承関係が無いのでコンパイルエラー",
@@ -302,7 +321,14 @@
             "型が違っても `true` になる"
           ],
           "answer": 1,
-          "explanation": "実行時に `false` になるのは、継承関係のある型どうしで実体が違うときです。例外は投げられず、`true` にもなりません。`String` と `Integer` にはまったく継承関係が無いので、判定するまでもなくコンパイル時に弾かれます。`instanceof` は「ありえる関係かどうか」を先に見ます。"
+          "explanation": "実行時に `false` になるのは、継承関係のある型どうしで実体が違うときです。例外は投げられず、`true` にもなりません。`String` と `Dog` にはまったく継承関係が無いので、判定するまでもなくコンパイル時に弾かれます。`instanceof` は「ありえる関係かどうか」を先に見ます。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "\\binstanceof\\b",
+          "minimum": 1,
+          "message": "実体が `Dog` かどうかは `instanceof` で確かめてください。"
         }
       ]
     },
@@ -312,7 +338,7 @@
       "objectiveIds": [
         "ch11-o3"
       ],
-      "explanation": "この回でできるようになること … **「面積を持つ」とだけ決めておいて、計算のしかたは子クラスに必ず書かせる**。\n\n## 「図形」そのものは作れない\n\n図形を継承で表すとします。四角形の面積は `幅 × 高さ`、正方形は `一辺 × 一辺`。\nでは **「図形」の面積** はどう書けばよいでしょう。書けません。\n\n```java\nclass Shape {\n    int area() {\n        return 0;        // ← 意味のない値を返すしかない\n    }\n}\n```\n\n`return 0;` は嘘です。そして `new Shape()` という「面積が0の図形」を\n作れてしまうのも困ります。\n\nこういうときは **抽象クラス** にします。\n\n```java\nabstract class Shape {              // new できないクラス\n    protected String label;\n\n    Shape(String label) {\n        this.label = label;\n    }\n\n    abstract int area();            // 中身を書かない（サブクラスに任せる）\n\n    void show() {                   // 普通のメソッドも書ける\n        System.out.println(label + \" 面積 \" + area());\n    }\n}\n```\n\n- `abstract class` … **`new` できない**。継承されるためだけに存在する\n- `abstract` なメソッド … **本体（`{}`）を書かず、セミコロンで終える**\n\n```java\nabstract int area();        // ✅ 中身なし。セミコロンで終わる\nabstract int area() { }     // ❌ 本体があるのに abstract\n```\n\n## サブクラスは実装する義務を負う\n\n`abstract` メソッドを持つクラスを継承したら、**必ず実装しなければなりません**。\n\n```java\nclass Rect extends Shape {\n    private int width;\n    private int height;\n\n    Rect(int width, int height) {\n        super(\"四角形\");\n        this.width = width;\n        this.height = height;\n    }\n\n    @Override\n    int area() {\n        return width * height;      // ここで初めて中身が決まる\n    }\n}\n```\n\n実装しないと **そのサブクラス自身も `abstract`** にしなければコンパイルエラーになります。\n「実装を忘れる」ことがコンパイル時に分かるのが、抽象クラスの大きな利点です。\n\n## show() が area() を呼べる不思議\n\n`Shape` の `show()` は、中身のない `area()` を呼んでいます。\nこれは動きます。実行されるときには必ず **サブクラスの `area()`** が入っているからです。\n\n```java\nShape s = new Rect(3, 4);\ns.show();                   // 四角形 面積 12\n```\n\n「共通の流れは親に書き、変わる部分だけ子に任せる」という設計です。\n`show()` の形式を変えたければ親を1か所直すだけで、すべての図形に効きます。\n\n:::more 抽象クラスのそのほかの細かい決まり\n- `abstract` クラスも **コンストラクタとフィールドを持てます**（`super(...)` で呼びます）\n- `abstract` メソッドが1つもなくても `abstract` クラスにできます（`new` させたくないだけのとき）\n- `abstract` と `final` は **同時に付けられません**（継承されないと実装できないので矛盾）\n- `abstract` メソッドを `private` にはできません（サブクラスから見えないと実装できない）\n:::\n\n> ⚠️ 間違えやすい点 … 抽象クラスは `new` できませんが、**抽象クラス型の変数は作れます**。`Shape s = new Rect(3, 4);` は正しい書き方です。\n\n> 💡 `abstract` は「未完成である」という宣言です。未完成なものは組み立てられないけれど、置き場所（変数）は用意できる、と考えると分かりやすいです。",
+      "explanation": "この回でできるようになること … **「面積を持つ」とだけ決めておいて、計算のしかたは子クラスに必ず書かせる**。\n\n## 「図形」そのものは作れない\n\n図形を継承で表すとします。四角形の面積は `幅 × 高さ`、正方形は `一辺 × 一辺`。\nでは **「図形」の面積** はどう書けばよいでしょう。書けません。\n\n```java\nclass Shape {\n    int area() {\n        return 0;        // ← 意味のない値を返すしかない\n    }\n}\n```\n\n`return 0;` は嘘です。そして `new Shape()` という「面積が0の図形」を\n作れてしまうのも困ります。\n\nこういうときは **抽象クラス** にします。\n\n```java\nabstract class Shape {              // new できないクラス\n    protected String label;\n\n    Shape(String label) {\n        this.label = label;\n    }\n\n    abstract int area();            // 中身を書かない（サブクラスに任せる）\n\n    void show() {                   // 普通のメソッドも書ける\n        System.out.println(label + \" 面積 \" + area());\n    }\n}\n```\n\n- `abstract class` … **`new` できない**。継承されるためだけに存在する\n- `abstract` なメソッド … **本体（`{}`）を書かず、セミコロンで終える**\n\n```java\nabstract int area();        // ✅ 中身なし。セミコロンで終わる\nabstract int area() { }     // ❌ 本体があるのに abstract\n```\n\n## サブクラスは実装する義務を負う\n\n`abstract` メソッドを持つクラスを継承したら、**必ず実装しなければなりません**。\n\n```java\nclass Rect extends Shape {\n    private int width;\n    private int height;\n\n    Rect(int width, int height) {\n        super(\"四角形\");\n        this.width = width;\n        this.height = height;\n    }\n\n    @Override\n    int area() {\n        return width * height;      // ここで初めて中身が決まる\n    }\n}\n```\n\n実装しないと **そのサブクラス自身も `abstract`** にしなければコンパイルエラーになります。\n「実装を忘れる」ことがコンパイル時に分かるのが、抽象クラスの大きな利点です。\n\n## show() が area() を呼べる不思議\n\n`Shape` の `show()` は、中身のない `area()` を呼んでいます。\nこれは動きます。実行されるときには必ず **サブクラスの `area()`** が入っているからです。\n\n```java\nShape s = new Rect(3, 4);\ns.show();                   // 四角形 面積 12\n```\n\n「共通の流れは親に書き、変わる部分だけ子に任せる」という設計です。\n`show()` の形式を変えたければ親を1か所直すだけで、すべての図形に効きます。\n\n:::more 抽象クラスのそのほかの細かい決まり（確認クイズに1問出ます）\n- `abstract` クラスも **コンストラクタとフィールドを持てます**（`super(...)` で呼びます）\n- `abstract` メソッドが1つもなくても `abstract` クラスにできます（`new` させたくないだけのとき）\n- `abstract` と `final` は **同時に付けられません**（継承されないと実装できないので矛盾）\n- `abstract` メソッドを `private` にはできません（サブクラスから見えないと実装できない）\n:::\n\n> ⚠️ 間違えやすい点 … 抽象クラスは `new` できませんが、**抽象クラス型の変数は作れます**。`Shape s = new Rect(3, 4);` は正しい書き方です。\n\n> 💡 `abstract` は「未完成である」という宣言です。未完成なものは組み立てられないけれど、置き場所（変数）は用意できる、と考えると分かりやすいです。",
       "samples": [
         {
           "caption": "共通の流れは親、変わる部分は子",
@@ -419,7 +445,14 @@
             "`Shape` の `area()` には中身がありませんが、実行されるときには必ず `Rect` や `Tri` の `area()` が動きます。",
             "`Tri` のコンストラクタは `Tri(int w, int h) { super(\"三角形\", w, h); }`、`area()` は `return w * h / 2;` です。"
           ],
-          "solution": "import java.util.Scanner;\n\nabstract class Shape {\n    protected String label;\n\n    Shape(String label) {\n        this.label = label;\n    }\n\n    abstract int area();\n\n    abstract String detail();\n\n    void show() {\n        System.out.println(label + \" \" + detail() + \" 面積 \" + area());\n    }\n}\n\nabstract class Angular extends Shape {\n    protected int w;\n    protected int h;\n\n    Angular(String label, int w, int h) {\n        super(label);\n        this.w = w;\n        this.h = h;\n    }\n\n    @Override\n    String detail() {\n        return w + \"x\" + h;\n    }\n}\n\nclass Rect extends Angular {\n    Rect(int w, int h) {\n        super(\"四角形\", w, h);\n    }\n\n    @Override\n    int area() {\n        return w * h;\n    }\n}\n\nclass Tri extends Angular {\n    Tri(int w, int h) {\n        super(\"三角形\", w, h);\n    }\n\n    @Override\n    int area() {\n        return w * h / 2;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        Shape[] shapes = new Shape[k];\n\n        for (int i = 0; i < k; i++) {\n            String type = sc.next();\n            int a = sc.nextInt();\n            int b = sc.nextInt();\n            if (type.equals(\"R\")) {\n                shapes[i] = new Rect(a, b);\n            } else {\n                shapes[i] = new Tri(a, b);\n            }\n        }\n\n        for (Shape s : shapes) {\n            s.show();\n        }\n    }\n}\n"
+          "solution": "import java.util.Scanner;\n\nabstract class Shape {\n    protected String label;\n\n    Shape(String label) {\n        this.label = label;\n    }\n\n    abstract int area();\n\n    abstract String detail();\n\n    void show() {\n        System.out.println(label + \" \" + detail() + \" 面積 \" + area());\n    }\n}\n\nabstract class Angular extends Shape {\n    protected int w;\n    protected int h;\n\n    Angular(String label, int w, int h) {\n        super(label);\n        this.w = w;\n        this.h = h;\n    }\n\n    @Override\n    String detail() {\n        return w + \"x\" + h;\n    }\n}\n\nclass Rect extends Angular {\n    Rect(int w, int h) {\n        super(\"四角形\", w, h);\n    }\n\n    @Override\n    int area() {\n        return w * h;\n    }\n}\n\nclass Tri extends Angular {\n    Tri(int w, int h) {\n        super(\"三角形\", w, h);\n    }\n\n    @Override\n    int area() {\n        return w * h / 2;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        Shape[] shapes = new Shape[k];\n\n        for (int i = 0; i < k; i++) {\n            String type = sc.next();\n            int a = sc.nextInt();\n            int b = sc.nextInt();\n            if (type.equals(\"R\")) {\n                shapes[i] = new Rect(a, b);\n            } else {\n                shapes[i] = new Tri(a, b);\n            }\n        }\n\n        for (Shape s : shapes) {\n            s.show();\n        }\n    }\n}\n",
+          "sourceChecks": [
+            {
+              "pattern": "extends\\s+Angular",
+              "minimum": 2,
+              "message": "`Tri` は `Rect` と同様に `extends Angular` で受け継いでください。"
+            }
+          ]
         }
       ],
       "quiz": [
@@ -432,7 +465,7 @@
             "`abstract` メソッドを持たない `abstract` クラスも作れる"
           ],
           "answer": 2,
-          "explanation": "`abstract` クラスは `new` できません。ただし **変数の型としては使えます**（`Shape s = new Rect(3, 4);`）。コンストラクタも持てて、サブクラスから `super(...)` で呼ばれます。"
+          "explanation": "`abstract` クラスは未完成なので `new` できません。ほかの3つは正しく、**変数の型として宣言でき**（`Shape s = new Rect(3, 4);`）、サブクラスから `super(...)` で呼ぶためのコンストラクタも持てます。また `new` を防ぐ目的だけで `abstract` メソッドを1つも持たない `abstract` クラスを作ることもできます。"
         },
         {
           "question": "`abstract` メソッドの書き方として正しいのはどれでしょう。",
@@ -444,6 +477,23 @@
           ],
           "answer": 0,
           "explanation": "`abstract` メソッドは本体を書かず、セミコロンで終えます。`{}` を付けると「本体があるのに abstract」でエラーです。`private` にもできません（サブクラスから見えないと実装できないため）。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "abstract\\s+class\\s+Shape",
+          "minimum": 1,
+          "message": "`Shape` は `abstract class Shape` として抽象クラスにしてください。"
+        },
+        {
+          "pattern": "abstract\\s+int\\s+area\\s*\\(\\s*\\)\\s*;",
+          "minimum": 1,
+          "message": "`Shape` に本体を書かない `abstract int area();` を宣言してください。"
+        },
+        {
+          "pattern": "@Override",
+          "minimum": 2,
+          "message": "`Rect` と `Square` の `area()` にそれぞれ `@Override` を付けて実装してください。"
         }
       ]
     },
@@ -596,7 +646,7 @@
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 親の型で受ける | `Animal a = new Dog();` |\n| 種類の違うものをまとめて回す | `for (Animal a : animals) { a.cry(); }` |\n| 中身を子に任せる | `abstract class Shape { abstract int area(); }` |\n| 実体の型を調べる | `if (a instanceof Dog) { … }` |\n| 調べて、そのまま使う | `if (a instanceof Dog d) { d.fetch(); }` |\n\n### 間違えやすいところ\n\n- 呼べるメソッドは**変数の型**で決まり、動く中身は**実体の型**で決まる\n- 抽象クラスは `new` できない。変数や配列の型として使う\n- `instanceof` で種類を分けて計算しそうになったら、同じ名前のメソッドを上書きして任せられないかを先に考える",
       "samples": [],
       "task": "【基本】抽象クラス `Shape` は「面積 `area()` を必ず持つ」ことだけを決めています。2つの図形で、その中身を書いてください。\n\n- `Square` … 1辺 × 1辺\n- `Rectangle` … 幅 × 高さ\n\n`main` は、どちらの図形も `Shape` 型で受け取って `area()` を呼びます（ひな形にあります）。\n\n入力は `square 1辺` か `rectangle 幅 高さ` の1行です。`square 4` なら `16` と表示されます。",
-      "starterCode": "import java.util.*;\n\nabstract class Shape {\n    abstract int area();\n}\n\nclass Square extends Shape {\n    int size;\n\n    Square(int size) {\n        this.size = size;\n    }\n\n    int area() {\n        // TODO: size × size を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\nclass Rectangle extends Shape {\n    int w, h;\n\n    Rectangle(int w, int h) {\n        this.w = w;\n        this.h = h;\n    }\n\n    int area() {\n        // TODO: w × h を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String type = sc.next();\n        Shape shape = type.equals(\"square\") ? new Square(sc.nextInt()) : new Rectangle(sc.nextInt(), sc.nextInt());\n        System.out.println(shape.area());\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\nabstract class Shape {\n    abstract int area();\n}\n\nclass Square extends Shape {\n    int size;\n\n    Square(int size) {\n        this.size = size;\n    }\n\n    @Override\n    int area() {\n        // TODO: size × size を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\nclass Rectangle extends Shape {\n    int w, h;\n\n    Rectangle(int w, int h) {\n        this.w = w;\n        this.h = h;\n    }\n\n    @Override\n    int area() {\n        // TODO: w × h を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String type = sc.next();\n        Shape shape = type.equals(\"square\") ? new Square(sc.nextInt()) : new Rectangle(sc.nextInt(), sc.nextInt());\n        System.out.println(shape.area());\n    }\n}\n",
       "visibleCases": [
         {
           "label": "正方形",
@@ -625,7 +675,7 @@
         "`area()` の中身だけが、形ごとに違います。それぞれのフィールドを掛けて返します。",
         "正方形は `return size * size;`、長方形は `return w * h;` です。"
       ],
-      "solution": "import java.util.*;\n\nabstract class Shape {\n    abstract int area();\n}\n\nclass Square extends Shape {\n    int size;\n\n    Square(int size) {\n        this.size = size;\n    }\n\n    int area() {\n        return size * size;\n    }\n}\n\nclass Rectangle extends Shape {\n    int w, h;\n\n    Rectangle(int w, int h) {\n        this.w = w;\n        this.h = h;\n    }\n\n    int area() {\n        return w * h;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String type = sc.next();\n        Shape shape = type.equals(\"square\") ? new Square(sc.nextInt()) : new Rectangle(sc.nextInt(), sc.nextInt());\n        System.out.println(shape.area());\n    }\n}\n",
+      "solution": "import java.util.*;\n\nabstract class Shape {\n    abstract int area();\n}\n\nclass Square extends Shape {\n    int size;\n\n    Square(int size) {\n        this.size = size;\n    }\n\n    @Override\n    int area() {\n        return size * size;\n    }\n}\n\nclass Rectangle extends Shape {\n    int w, h;\n\n    Rectangle(int w, int h) {\n        this.w = w;\n        this.h = h;\n    }\n\n    @Override\n    int area() {\n        return w * h;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String type = sc.next();\n        Shape shape = type.equals(\"square\") ? new Square(sc.nextInt()) : new Rectangle(sc.nextInt(), sc.nextInt());\n        System.out.println(shape.area());\n    }\n}\n",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -675,7 +725,7 @@
         {
           "kind": "applied",
           "task": "【実践】時給の人と固定給の人が混ざった、給料の合計を出します。抽象クラス `Employee` が「`pay()` で給料を返す」ことを決めています。\n\n1. `Hourly` の `pay()` … 時給 × 時間を返す\n2. `Salaried` の `pay()` … 固定給を返す\n3. `main` のくり返しの中で、`pay()` の結果を `total` に足す。**種類で分ける `if` は要りません**\n\n入力は1行で、人数 `n`、続けて `n` 人ぶんの `hourly 時給 時間` か `salaried 固定給` です。\n`2 hourly 1000 8 salaried 20000` なら `28000` と表示されます。",
-          "starterCode": "import java.util.*;\n\nabstract class Employee {\n    abstract int pay();\n}\n\nclass Hourly extends Employee {\n    int rate, hours;\n\n    Hourly(int rate, int hours) {\n        this.rate = rate;\n        this.hours = hours;\n    }\n\n    int pay() {\n        // TODO: rate × hours を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\nclass Salaried extends Employee {\n    int salary;\n\n    Salaried(int salary) {\n        this.salary = salary;\n    }\n\n    int pay() {\n        // TODO: salary を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), total = 0;\n        for (int i = 0; i < n; i++) {\n            String type = sc.next();\n            Employee e = type.equals(\"hourly\") ? new Hourly(sc.nextInt(), sc.nextInt()) : new Salaried(sc.nextInt());\n            // TODO: この人の給料を total に足す\n        }\n        System.out.println(total);\n    }\n}\n",
+          "starterCode": "import java.util.*;\n\nabstract class Employee {\n    abstract int pay();\n}\n\nclass Hourly extends Employee {\n    int rate, hours;\n\n    Hourly(int rate, int hours) {\n        this.rate = rate;\n        this.hours = hours;\n    }\n\n    @Override\n    int pay() {\n        // TODO: rate × hours を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\nclass Salaried extends Employee {\n    int salary;\n\n    Salaried(int salary) {\n        this.salary = salary;\n    }\n\n    @Override\n    int pay() {\n        // TODO: salary を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), total = 0;\n        for (int i = 0; i < n; i++) {\n            String type = sc.next();\n            Employee e = type.equals(\"hourly\") ? new Hourly(sc.nextInt(), sc.nextInt()) : new Salaried(sc.nextInt());\n            // TODO: この人の給料を total に足す\n        }\n        System.out.println(total);\n    }\n}\n",
           "visibleCases": [
             {
               "label": "2種類",
@@ -701,10 +751,10 @@
             }
           ],
           "hints": [
-            "給料の決め方は、クラスごとの `pay()` に書きます。時給の人は `return rate * hours;`、月給の人は `return salary;` です。",
+            "給料の決め方は、クラスごとの `pay()` に書きます。時給の人は `return rate * hours;`、固定給の人は `return salary;` です。",
             "`e` がどちらの人でも、`total += e.pay();` の1行で済みます。実体に合った `pay()` が呼ばれます。"
           ],
-          "solution": "import java.util.*;\n\nabstract class Employee {\n    abstract int pay();\n}\n\nclass Hourly extends Employee {\n    int rate, hours;\n\n    Hourly(int rate, int hours) {\n        this.rate = rate;\n        this.hours = hours;\n    }\n\n    int pay() {\n        return rate * hours;\n    }\n}\n\nclass Salaried extends Employee {\n    int salary;\n\n    Salaried(int salary) {\n        this.salary = salary;\n    }\n\n    int pay() {\n        return salary;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), total = 0;\n        for (int i = 0; i < n; i++) {\n            String type = sc.next();\n            Employee e = type.equals(\"hourly\") ? new Hourly(sc.nextInt(), sc.nextInt()) : new Salaried(sc.nextInt());\n            total += e.pay();\n        }\n        System.out.println(total);\n    }\n}\n",
+          "solution": "import java.util.*;\n\nabstract class Employee {\n    abstract int pay();\n}\n\nclass Hourly extends Employee {\n    int rate, hours;\n\n    Hourly(int rate, int hours) {\n        this.rate = rate;\n        this.hours = hours;\n    }\n\n    @Override\n    int pay() {\n        return rate * hours;\n    }\n}\n\nclass Salaried extends Employee {\n    int salary;\n\n    Salaried(int salary) {\n        this.salary = salary;\n    }\n\n    @Override\n    int pay() {\n        return salary;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), total = 0;\n        for (int i = 0; i < n; i++) {\n            String type = sc.next();\n            Employee e = type.equals(\"hourly\") ? new Hourly(sc.nextInt(), sc.nextInt()) : new Salaried(sc.nextInt());\n            total += e.pay();\n        }\n        System.out.println(total);\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "rate\\s*\\*\\s*(?:this\\s*\\.\\s*)?hours|hours\\s*\\*\\s*(?:this\\s*\\.\\s*)?rate",

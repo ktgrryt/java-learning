@@ -141,6 +141,19 @@
             }
           ]
         }
+      ],
+      "quiz": [
+        {
+          "question": "整数 `n` に `5` が入っているとき、コンパイルエラーにならず `true` になる条件はどれでしょう。",
+          "choices": [
+            "`if (n == 5)`",
+            "`if (n = 5)`",
+            "`if (n > 5)`",
+            "`if (n != 5)`"
+          ],
+          "answer": 0,
+          "explanation": "値が等しいか比べるときは `=` を2つ書いた `==` を使います。`n = 5` は代入なので `if` の条件に書くとコンパイルエラーになり、`n > 5` は `5` そのものを含まない（より大きい）ため `false`、`n != 5` は「等しくない」なので `false` になります。"
+        }
       ]
     },
     {
@@ -149,7 +162,7 @@
       "objectiveIds": [
         "ch04-o1"
       ],
-      "explanation": "## 分岐を増やす\n\n`if` と `else` だけだと2択です。3つ以上に分けたいときは `else if` をはさみます。\n\n```java\nif (score >= 80) {\n    System.out.println(\"合格\");\n} else if (score >= 60) {\n    System.out.println(\"追試\");\n} else {\n    System.out.println(\"不合格\");\n}\n```\n\n`else if` は好きな数だけ並べられます。最後の `else` は省略もできます。\n\n## 大事なルール: 上から順に調べ、最初に当たった1つだけ実行される\n\n`score` が `85` のとき、何が起きるか追ってみます。\n\n1. `score >= 80` → true → **`合格` を出力してここで終わり**\n2. `score >= 60` は **調べられない**（もう抜けている）\n\n`score` が `70` のときは、\n\n1. `score >= 80` → false → 次へ\n2. `score >= 60` → true → `追試` を出力して終わり\n\nつまり `else if (score >= 60)` は、実際には\n「80未満で、かつ60以上」を意味します。`score < 80 && score >= 60` と書く必要はありません。\n\n```svg 上から順に調べ、最初に当たった1つだけを実行してそこで終わる\n<svg viewBox=\"0 0 720 258\">\n  <polygon class=\"fig-box-accent\" points=\"200,44 320,70 200,96 80,70\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"200\" y=\"70\" text-anchor=\"middle\">score &gt;= 80</text>\n  <line class=\"fig-line-ok\" x1=\"322\" y1=\"70\" x2=\"398\" y2=\"70\" marker-end=\"arrow-ok\"/>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"360\" y=\"56\" text-anchor=\"middle\">true</text>\n  <rect class=\"fig-box\" x=\"402\" y=\"50\" width=\"150\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"477\" y=\"70\" text-anchor=\"middle\">合格</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"562\" y=\"70\">ここで終わり</text>\n\n  <line class=\"fig-line\" x1=\"200\" y1=\"98\" x2=\"200\" y2=\"122\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"214\" y=\"110\">false</text>\n\n  <polygon class=\"fig-box-accent\" points=\"200,124 320,150 200,176 80,150\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"200\" y=\"150\" text-anchor=\"middle\">score &gt;= 60</text>\n  <line class=\"fig-line-ok\" x1=\"322\" y1=\"150\" x2=\"398\" y2=\"150\" marker-end=\"arrow-ok\"/>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"360\" y=\"136\" text-anchor=\"middle\">true</text>\n  <rect class=\"fig-box\" x=\"402\" y=\"130\" width=\"150\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"477\" y=\"150\" text-anchor=\"middle\">追試</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"562\" y=\"150\">80未満かつ60以上</text>\n\n  <line class=\"fig-line\" x1=\"200\" y1=\"178\" x2=\"200\" y2=\"202\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"214\" y=\"190\">false</text>\n  <rect class=\"fig-box\" x=\"125\" y=\"206\" width=\"150\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"200\" y=\"226\" text-anchor=\"middle\">不合格</text>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"402\" y=\"200\">score が 85 なら1つ目で終わるので、</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"402\" y=\"222\">2つ目の条件は調べられもしない</text>\n</svg>\n```\n\n## 順番を間違えるとどうなるか\n\n条件のゆるいほうを先に書くと、後ろが永久に実行されません。\n\n```java\n// ✗ よくない例\nif (score >= 60) {\n    System.out.println(\"追試\");\n} else if (score >= 80) {   // ここには絶対に来ない\n    System.out.println(\"合格\");\n}\n```\n\n`score` が 85 でも、最初の `score >= 60` が true なので `追試` になってしまいます。\n**きびしい条件（範囲のせまいほう）から先に書く** のがコツです。\n\n> 💡 分岐を書いたら、必ず**境界の値**（この例なら 59, 60, 79, 80）を自分で追ってみましょう。\n> バグはほぼ必ず境界にひそんでいます。",
+      "explanation": "## 分岐を増やす\n\n`if` と `else` だけだと2択です。3つ以上に分けたいときは `else if` をはさみます。\n\n```java\nif (score >= 80) {\n    System.out.println(\"合格\");\n} else if (score >= 60) {\n    System.out.println(\"追試\");\n} else {\n    System.out.println(\"不合格\");\n}\n```\n\n`else if` は好きな数だけ並べられます。最後の `else` は省略もできます。\n\n## 大事なルール: 上から順に調べ、最初に当たった1つだけ実行される\n\n`score` が `85` のとき、何が起きるか追ってみます。\n\n1. `score >= 80` → true → **`合格` を出力してここで終わり**\n2. `score >= 60` は **調べられない**（もう抜けている）\n\n`score` が `70` のときは、\n\n1. `score >= 80` → false → 次へ\n2. `score >= 60` → true → `追試` を出力して終わり\n\nつまり `else if (score >= 60)` は、実際には\n「80未満で、かつ60以上」を意味します。80未満かどうかをもう一度書き直す必要はありません（2つの条件をつなぐ書き方は次のレッスンで学びます）。\n\n```svg 上から順に調べ、最初に当たった1つだけを実行してそこで終わる\n<svg viewBox=\"0 0 720 258\">\n  <polygon class=\"fig-box-accent\" points=\"200,44 320,70 200,96 80,70\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"200\" y=\"70\" text-anchor=\"middle\">score &gt;= 80</text>\n  <line class=\"fig-line-ok\" x1=\"322\" y1=\"70\" x2=\"398\" y2=\"70\" marker-end=\"arrow-ok\"/>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"360\" y=\"56\" text-anchor=\"middle\">true</text>\n  <rect class=\"fig-box\" x=\"402\" y=\"50\" width=\"150\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"477\" y=\"70\" text-anchor=\"middle\">合格</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"562\" y=\"70\">ここで終わり</text>\n\n  <line class=\"fig-line\" x1=\"200\" y1=\"98\" x2=\"200\" y2=\"122\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"214\" y=\"110\">false</text>\n\n  <polygon class=\"fig-box-accent\" points=\"200,124 320,150 200,176 80,150\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"200\" y=\"150\" text-anchor=\"middle\">score &gt;= 60</text>\n  <line class=\"fig-line-ok\" x1=\"322\" y1=\"150\" x2=\"398\" y2=\"150\" marker-end=\"arrow-ok\"/>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"360\" y=\"136\" text-anchor=\"middle\">true</text>\n  <rect class=\"fig-box\" x=\"402\" y=\"130\" width=\"150\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"477\" y=\"150\" text-anchor=\"middle\">追試</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"562\" y=\"150\">80未満かつ60以上</text>\n\n  <line class=\"fig-line\" x1=\"200\" y1=\"178\" x2=\"200\" y2=\"202\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"214\" y=\"190\">false</text>\n  <rect class=\"fig-box\" x=\"125\" y=\"206\" width=\"150\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"200\" y=\"226\" text-anchor=\"middle\">不合格</text>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"402\" y=\"200\">score が 85 なら1つ目で終わるので、</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"402\" y=\"222\">2つ目の条件は調べられもしない</text>\n</svg>\n```\n\n## 順番を間違えるとどうなるか\n\n条件のゆるいほうを先に書くと、後ろが永久に実行されません。\n\n```java\n// ✗ よくない例\nif (score >= 60) {\n    System.out.println(\"追試\");\n} else if (score >= 80) {   // ここには絶対に来ない\n    System.out.println(\"合格\");\n}\n```\n\n`score` が 85 でも、最初の `score >= 60` が true なので `追試` になってしまいます。\n**きびしい条件（範囲のせまいほう）から先に書く** のがコツです。\n\n> 💡 分岐を書いたら、必ず**境界の値**（この例なら 59, 60, 79, 80）を自分で追ってみましょう。\n> バグはほぼ必ず境界にひそんでいます。",
       "samples": [
         {
           "caption": "気温で服装を決める（入力は 22）",
@@ -206,13 +219,13 @@
       "hints": [
         "きびしい条件から書きます。まず `if (score >= 80)`、次に `else if (score >= 60)`、最後に `else` です。",
         "`>` ではなく `>=` を使うことに注意。ちょうど80点は合格なので `score >= 80` です。",
-        "`else if (score >= 60)` は「80未満で60以上」を自動的に意味します。`&&` は必要ありません。"
+        "`else if (score >= 60)` は「80未満で60以上」を自動的に意味します。80未満かどうかを書き直す必要はありません。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int score = sc.nextInt();\n\n        if (score >= 80) {\n            System.out.println(\"合格\");\n        } else if (score >= 60) {\n            System.out.println(\"追試\");\n        } else {\n            System.out.println(\"不合格\");\n        }\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "こんどは `<=`（以下）で判定します。`>=` で「大きいほうから」並べるのとは逆で、せまい条件は「**小さいほう**」になるので、並べる順番も逆になります。\n\n手紙の重さ（g、整数）が入力されます。料金を数字だけで出力してください。\n\n| 重さ | 料金 |\n|---|---|\n| 25g 以下 | 84 |\n| 50g 以下 | 94 |\n| 100g 以下 | 140 |\n| それより重い | 210 |\n\nちょうど `25` は `84`、`26` は `94` です。\n\n順番を逆（重いほうから）に並べると、軽い手紙まで全部が最初の条件に吸い込まれてしまいます。なぜそうなるか考えてから書いてみてください。",
+          "task": "こんどは `<=`（以下）で判定します。`>=` で「大きいほうから」並べるのとは逆で、せまい条件は「**小さいほう**」になるので、並べる順番も逆になります。\n\n手紙の重さ（g、`1` 以上の整数）が入力されます。料金を数字だけで出力してください。\n\n| 重さ | 料金 |\n|---|---|\n| 25g 以下 | 84 |\n| 25g より重く 50g 以下 | 94 |\n| 50g より重く 100g 以下 | 140 |\n| 100g より重い | 210 |\n\nちょうど `25` は `84`、`26` は `94` です。\n\n順番を逆（重いほうから）に並べると、軽い手紙まで全部が最初の条件に吸い込まれてしまいます。なぜそうなるか考えてから書いてみてください。",
           "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int weight = sc.nextInt();\n\n        // if / else if / else で4つに分けよう\n    }\n}\n",
           "visibleCases": [
             {
@@ -285,7 +298,7 @@
       "objectiveIds": [
         "ch04-o2"
       ],
-      "explanation": "## 条件を組み合わせる\n\n2つ以上の条件をまとめたいときに使います。\n\n| 記号 | 読み | true になるのは |\n|---|---|---|\n| `&&` | かつ (AND) | **両方** true のとき |\n| `\\|\\|` | または (OR) | **どちらか一方でも** true のとき |\n| `!` | ではない (NOT) | true と false を逆にする |\n\n```java\nif (age >= 18 && age < 65) {\n    System.out.println(\"大人料金\");\n}\n```\n\nこれは「18以上 **かつ** 65未満」です。`age` が 30 なら両方 true なので実行されます。\n`age` が 70 だと `age < 65` が false なので、全体も false です。\n\n### 「または」の例\n\n```java\nif (day == 6 || day == 7) {\n    System.out.println(\"週末です\");\n}\n```\n\n`day` が 6 でも 7 でも true になります。\n\n### やってしまいがちな間違い\n\n数学のように範囲をつなげて書くことはできません。\n\n```java\nif (18 <= age < 65)       // ✗ エラー。Javaではこう書けない\nif (18 <= age && age < 65) // ○ 条件を2つに分けて && でつなぐ\n```\n\n`age` を2回書くのが正しい形です。\n\n### && と || を混ぜるときはかっこを付ける\n\n```java\nif ((a && b) || c)     // 意図が明確\nif (a && b || c)       // && が先に効くので同じ意味だが、読み手が迷う\n```\n\n迷ったらかっこを付けましょう。読みやすさはバグを減らします。\n\n### ! で反転する\n\n```java\nboolean isMember = false;\nif (!isMember) {\n    System.out.println(\"会員ではありません\");\n}\n```\n\n`!isMember` は「isMember が false のとき true」です。\n\n> 💡 `&&` は左が false だと右を**評価しません**（そこで答えが決まるため）。\n> これは後々「null チェックを先に書く」というテクニックにつながります。",
+      "explanation": "## 条件を組み合わせる\n\n2つ以上の条件をまとめたいときに使います。\n\n| 記号 | 読み | true になるのは |\n|---|---|---|\n| `&&` | かつ (AND) | **両方** true のとき |\n| `\\|\\|` | または (OR) | **どちらか一方でも** true のとき |\n| `!` | ではない (NOT) | true と false を逆にする |\n\n```java\nif (age >= 18 && age < 65) {\n    System.out.println(\"大人料金\");\n}\n```\n\nこれは「18以上 **かつ** 65未満」です。`age` が 30 なら両方 true なので実行されます。\n`age` が 70 だと `age < 65` が false なので、全体も false です。\n\n### 「または」の例\n\n```java\nif (day == 6 || day == 7) {\n    System.out.println(\"週末です\");\n}\n```\n\n`day` が 6 でも 7 でも true になります。\n\n### やってしまいがちな間違い\n\n数学のように範囲をつなげて書くことはできません。\n\n```java\nif (18 <= age < 65)       // ✗ エラー。Javaではこう書けない\nif (18 <= age && age < 65) // ○ 条件を2つに分けて && でつなぐ\n```\n\n`age` を2回書くのが正しい形です。\n\n### && と || を混ぜるときはかっこを付ける\n\n```java\nif ((a && b) || c)     // 意図が明確\nif (a && b || c)       // && が先に効くので同じ意味だが、読み手が迷う\n```\n\n迷ったらかっこを付けましょう。読みやすさはバグを減らします。\n\n### ! で反転する\n\n```java\nboolean isMember = false;\nif (!isMember) {\n    System.out.println(\"会員ではありません\");\n}\n```\n\n`!isMember` は「isMember が false のとき true」です。\n\n> 💡 `&&` は左が false だと右の条件を調べません（そこで答えが決まるため）。\n> このしくみの使い道は `4-6` で詳しく学びます。",
       "samples": [
         {
           "caption": "範囲の中に入っているかを調べる（入力は 30）",
@@ -344,11 +357,18 @@
         "ちょうど65歳は割引なので `age <= 65` ではなく `age < 65` です。",
         "形はこうなります: `if (age >= 18 && age < 65) { ... } else { ... }`"
       ],
+      "sourceChecks": [
+        {
+          "pattern": "&&",
+          "minimum": 1,
+          "message": "18以上かつ65未満の条件を `&&` で1つにまとめて書いてください。"
+        }
+      ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int age = sc.nextInt();\n\n        if (age >= 18 && age < 65) {\n            System.out.println(\"大人料金\");\n        } else {\n            System.out.println(\"割引料金\");\n        }\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "ここでは `&&` に加えて、残りの2つ **`||`（または）** と **`!`（ではない）** も使います。\n\n曜日の番号（整数）が1つ入力されます。次のように出力してください。\n\n1. `boolean isWeekend` を作り、`day` が `6` **または** `7` のときだけ `true` になるようにする（`||` を使う）\n2. `isWeekend` が `true` なら `休み` と出力\n3. **`else` を使わず**、`!isWeekend` を条件にした別の `if` で `仕事` と出力\n4. `day` が `1` 以上 `5` 以下 **かつ** `3` ではないなら、続けて `会議あり` と出力\n\n`1` が入力されたら:\n\n```\n仕事\n会議あり\n```\n\n`6` が入力されたら `休み` の1行だけです。`3` なら `仕事` だけ（会議はありません）。",
+          "task": "ここでは `&&` に加えて、残りの2つ **`||`（または）** と **`!`（ではない）** も使います。\n\n曜日の番号（整数）が1つ入力されます。次のように出力してください。\n\n1. `boolean isWeekend` を作り、`day` が `6` **または** `7` のときだけ `true` になるようにする（`||` を使う）\n2. `isWeekend` が `true` なら `休み` と出力\n3. **`else` を使わず**、`!isWeekend` を条件にした別の `if` で `仕事` と出力\n4. `day` が `1` 以上 `5` 以下 **かつ** `3` ではないなら、続けて `会議あり` と出力\n\n`1` が入力されたら:\n\n```\n仕事\n会議あり\n```\n\n`6` が入力されたら `休み` の1行だけです。`3` なら `仕事` だけ（会議はありません）。`1`〜`7` 以外の整数が入力されることもあります（その場合は平日・会議なしとして扱います）。",
           "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int day = sc.nextInt();\n\n        // || で isWeekend を作ろう\n\n        // isWeekend と !isWeekend で分けて出力しよう\n\n        // && で会議の判定をしよう\n    }\n}\n",
           "visibleCases": [
             {
@@ -407,6 +427,11 @@
               "message": "`6` または `7` の判定は `||` で書いてください。"
             },
             {
+              "pattern": "&&",
+              "minimum": 1,
+              "message": "会議ありの判定は `&&` で条件をつないで書いてください。"
+            },
+            {
               "pattern": "!\\s*isWeekend",
               "minimum": 1,
               "message": "`仕事` の判定は `else` ではなく `!isWeekend` を条件にした別の `if` で書いてください。"
@@ -427,7 +452,7 @@
       "objectiveIds": [
         "ch04-o3"
       ],
-      "explanation": "## 文字列に == を使ってはいけない\n\n数を比べるときは `==` でよいのですが、**文字列では `==` を使いません**。\n\n```java\nString name = sc.next();\n\nif (name == \"admin\") { ... }        // ✗ うまく動かないことがある\nif (name.equals(\"admin\")) { ... }   // ○ こちらが正しい\n```\n\n理由をざっくり言うと、`==` は「同じ**箱**か？」を調べ、\n`equals` は「同じ**中身**か？」を調べるからです。\n文字列は同じ内容でも別の箱に入っていることがあるため、`==` では false になり得ます。\n\nやっかいなのは、**コードに直接書いた同じ文字列（リテラル）は使い回される**ため、\nその場合だけ `==` でも true になってしまうことです。文字列の長さは関係ありません。\nそのため「動いたから大丈夫」とは言えません。**文字列は必ず `equals`** と覚えてください。\n（なぜ使い回されるのかは第14章で詳しく扱います。）\n\n### 使い方\n\n```java\nname.equals(\"admin\")      // name の中身が \"admin\" なら true\n!name.equals(\"admin\")     // 違うなら true（! で反転）\n```\n\n### 大文字・小文字を無視して比べる\n\n`equals` は大文字と小文字を区別します。`Admin` と `admin` は別物です。\n区別せず比べたいときは `equalsIgnoreCase` を使います。\n\n```java\n\"Admin\".equals(\"admin\");             // false\n\"Admin\".equalsIgnoreCase(\"admin\");   // true\n```\n\n### 文字列でよく使う操作\n\n```java\nString s = \"Hello\";\ns.length()          // 5      文字数\ns.charAt(0)         // 'H'    0番目の文字\ns.toUpperCase()     // \"HELLO\"\ns.contains(\"ell\")   // true   含んでいるか\ns.isEmpty()         // false  空文字か\n```\n\n`charAt` が返すのは文字列ではなく **`char`**（文字1つ）です。そのため `'H'` と\nシングルクォートで書いてあります（`2-5`）。\n\n`length()` にはかっこが付くことに注意してください（配列の `length` はかっこ無しです。第6章で出てきます）。\n\n> 💡 `sc.next()` は空白までの1単語を、`sc.nextLine()` は改行までの1行を読みます。\n> 名前など空白を含まないものは `next()` で十分です。",
+      "explanation": "## 文字列に == を使ってはいけない\n\n数を比べるときは `==` でよいのですが、**文字列では `==` を使いません**。\n\n```java\nString name = sc.next();\n\nif (name == \"admin\") { ... }        // ✗ うまく動かないことがある\nif (name.equals(\"admin\")) { ... }   // ○ こちらが正しい\n```\n\n理由をざっくり言うと、`==` は「同じ**箱**か？」を調べ、\n`equals` は「同じ**中身**か？」を調べるからです。\n文字列は同じ内容でも別の箱に入っていることがあるため、`==` では false になり得ます。\n\nやっかいなのは、**コードに直接書いた同じ文字列（リテラル）は使い回される**ため、\nその場合だけ `==` でも true になってしまうことです。文字列の長さは関係ありません。\nそのため「動いたから大丈夫」とは言えません。**文字列は必ず `equals`** と覚えてください。\n（なぜ使い回されるのかは第14章で詳しく扱います。）\n\n### 使い方\n\n```java\nname.equals(\"admin\")      // name の中身が \"admin\" なら true\n!name.equals(\"admin\")     // 違うなら true（! で反転）\n```\n\n### 大文字・小文字を無視して比べる\n\n`equals` は大文字と小文字を区別します。`Admin` と `admin` は別物です。\n区別せず比べたいときは `equalsIgnoreCase` を使います。\n\n```java\n\"Admin\".equals(\"admin\");             // false\n\"Admin\".equalsIgnoreCase(\"admin\");   // true\n```\n\n### 文字列でよく使う操作\n\n```java\nString s = \"Hello\";\ns.length()          // 5      文字数\ns.charAt(0)         // 'H'    0番目の文字\ns.toUpperCase()     // \"HELLO\"\ns.contains(\"ell\")   // true   含んでいるか\ns.isEmpty()         // false  空文字か\n```\n\n`charAt` が返すのは文字列ではなく **`char`**（文字1つ）です。そのため `'H'` と\nシングルクォートで書いてあります（`2-5`）。Javaでは位置を 0 から数えるので、先頭の文字は 0 番目です。\n\n`length()` にはかっこが付くことに注意してください（配列の `length` はかっこ無しです。第6章で出てきます）。\n\n> 💡 `sc.next()` は空白までの1単語を、`sc.nextLine()` は改行までの1行を読みます。\n> 名前など空白を含まないものは `next()` で十分です。",
       "samples": [
         {
           "caption": "== と equals のちがい（入力は admin）",
@@ -554,10 +579,10 @@
             "`if (s = \"abc\")`",
             "`if (s.equals(\"abc\"))`",
             "`if (s == \"abc\")`",
-            "`if (s.compareTo(\"abc\"))`"
+            "`if (s.contains(\"abc\"))`"
           ],
           "answer": 1,
-          "explanation": "`==` は同じ本体を指しているかを見るので、内容が同じでも `false` になることがあります。内容の比較は `equals` です。`=` は代入、`compareTo` は `int` を返すので `if` の条件には書けません。"
+          "explanation": "ちょうど同じ中身かを比べるには `equals` を使います。`==` は同じ入れ物かを見るので、中身が同じでも `false` になることがあります。`=` は代入なので `if` の条件に書くとコンパイルエラーになり、`contains` は `\"abcd\"` のような部分一致でも `true` になってしまいます。"
         }
       ]
     },
@@ -567,7 +592,7 @@
       "objectiveIds": [
         "ch04-o4"
       ],
-      "explanation": "## 1つの値を、たくさんの候補と比べるとき\n\n`else if` を何段も並べると読みにくくなります。\n「1つの変数が、どの値と等しいか」だけを見る場合は `switch` がすっきりします。\n\n```java\nswitch (day) {\n    case 1 -> System.out.println(\"月曜日\");\n    case 2 -> System.out.println(\"火曜日\");\n    default -> System.out.println(\"そんな曜日はありません\");\n}\n```\n\n- `case 1 ->` … `day` が 1 のとき、矢印の右側を実行します\n- `default ->` … どの `case` にも当てはまらなかったとき（`else` にあたる）\n- 実行されるのは **当たった1つだけ** です。下の `case` へ流れていきません\n\nこの `->`（矢印）の形はJava 14から使えます（**アロー構文** と呼びます）。**今から書くならこちらです。**\n\n### 矢印の右側に何行も書きたいとき\n\n`{ }` で囲むと、複数行を書けます。\n\n```java\nswitch (day) {\n    case 1 -> {\n        System.out.println(\"月曜日\");\n        System.out.println(\"今週のはじまりです\");\n    }\n    default -> System.out.println(\"そんな曜日はありません\");\n}\n```\n\n### まとめて同じ処理にしたいとき\n\n値を `,`（カンマ）で並べると、複数の値を1つの処理にまとめられます。\n\n```java\nswitch (day) {\n    case 6, 7 -> System.out.println(\"週末\");\n    default -> System.out.println(\"平日\");\n}\n```\n\n`day` が 6 でも 7 でも `週末` になります。\n\n### 古い書き方（`case ...:` と `break`）\n\nJava 14より前は、次の形だけでした。**今も動くので、人の書いたコードを読むために形を知っておきます。**\n\n```java\nswitch (day) {\n    case 1:\n        System.out.println(\"月曜日\");\n        break;\n    case 2:\n        System.out.println(\"火曜日\");\n        break;\n    default:\n        System.out.println(\"そんな曜日はありません\");\n}\n```\n\n- `case 1:` … `day` が 1 のとき **ここから** 実行します\n- `break;` … switch を抜けます。**これを忘れると次の case に流れ込みます**\n\n### break を忘れると起こること\n\n矢印の形には無い、古い形だけの落とし穴です。\n\n```java\nswitch (day) {\n    case 1:\n        System.out.println(\"月曜日\");\n        // break を書き忘れた\n    case 2:\n        System.out.println(\"火曜日\");\n        break;\n}\n```\n\n`day` が 1 のとき、`月曜日` と `火曜日` の **両方** が出力されます。\nこれは「フォールスルー」と呼ばれる仕様で、バグの原因になりがちです。\n`case` を書いたら `break` をセットで書きます。**矢印の形ならこれは起きないので、`break` も要りません。**\n\n```svg `break` があれば1つだけ、無ければ下の `case` に流れ込む（フォールスルー）\n<svg viewBox=\"0 0 720 252\">\n  <text class=\"fig-t fig-title\" x=\"197\" y=\"22\" text-anchor=\"middle\">break がある</text>\n  <text class=\"fig-t fig-title\" x=\"537\" y=\"22\" text-anchor=\"middle\">break を書き忘れた</text>\n\n  <rect class=\"fig-box-accent\" x=\"44\" y=\"40\" width=\"306\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"60\" y=\"56\">case 1:</text>\n  <text class=\"fig-t fig-small\" x=\"60\" y=\"74\">月曜日 を出力 → break</text>\n  <path class=\"fig-line-accent\" d=\"M 44 62 L 22 62 L 22 186 L 40 186\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"14\" y=\"124\" text-anchor=\"middle\" transform=\"rotate(-90 14 124)\">break で抜ける</text>\n  <rect class=\"fig-box-dim\" x=\"44\" y=\"104\" width=\"306\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-faint\" x=\"60\" y=\"120\">case 2:</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"60\" y=\"138\">実行されない</text>\n  <rect class=\"fig-box\" x=\"44\" y=\"166\" width=\"306\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"197\" y=\"186\" text-anchor=\"middle\">switch の外へ</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"44\" y=\"234\">出力は 月曜日 だけ</text>\n\n  <rect class=\"fig-box-accent\" x=\"384\" y=\"40\" width=\"306\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"400\" y=\"56\">case 1:</text>\n  <text class=\"fig-t fig-small\" x=\"400\" y=\"74\">月曜日 を出力（break なし）</text>\n  <line class=\"fig-line-ng\" x1=\"537\" y1=\"84\" x2=\"537\" y2=\"100\" marker-end=\"arrow-ng\"/>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"549\" y=\"94\">下へ流れ込む</text>\n  <rect class=\"fig-box-ng\" x=\"384\" y=\"104\" width=\"306\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"400\" y=\"120\">case 2:</text>\n  <text class=\"fig-t fig-small\" x=\"400\" y=\"138\">火曜日 も出力されてしまう</text>\n  <rect class=\"fig-box\" x=\"384\" y=\"166\" width=\"306\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"537\" y=\"186\" text-anchor=\"middle\">switch の外へ</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"384\" y=\"234\">出力は 月曜日 と 火曜日 の両方</text>\n</svg>\n```\n\nまとめる形は、こちらでは「処理を書かずに `case` を続けて並べる」書き方になります。\n\n```java\nswitch (day) {\n    case 6:\n    case 7:\n        System.out.println(\"週末\");\n        break;\n    default:\n        System.out.println(\"平日\");\n}\n```\n\n`:` と `->` を **同じ switch の中で混ぜることはできません**。どちらかにそろえます。\n\n> 💡 `switch` は `int` や `String` などに使えます。「範囲」（`x > 10` など）は\n> 書けないので、そういうときは `else if` を使います。\n",
+      "explanation": "## 1つの値を、たくさんの候補と比べるとき\n\n`else if` を何段も並べると読みにくくなります。\n「1つの変数が、どの値と等しいか」だけを見る場合は `switch` がすっきりします。\n\n```java\nswitch (day) {\n    case 1 -> System.out.println(\"月曜日\");\n    case 2 -> System.out.println(\"火曜日\");\n    default -> System.out.println(\"そんな曜日はありません\");\n}\n```\n\n- `case 1 ->` … `day` が 1 のとき、矢印の右側を実行します\n- `default ->` … どの `case` にも当てはまらなかったとき（`else` にあたる）\n- 実行されるのは **当たった1つだけ** です。下の `case` へ流れていきません\n\nこの `->`（矢印）の形はJava 14から使えます（**アロー構文** と呼びます）。**今から書くならこちらです。**\n\n### 矢印の右側に何行も書きたいとき\n\n`{ }` で囲むと、複数行を書けます。\n\n```java\nswitch (day) {\n    case 1 -> {\n        System.out.println(\"月曜日\");\n        System.out.println(\"今週のはじまりです\");\n    }\n    default -> System.out.println(\"そんな曜日はありません\");\n}\n```\n\n### まとめて同じ処理にしたいとき\n\n値を `,`（カンマ）で並べると、複数の値を1つの処理にまとめられます。\n\n```java\nswitch (day) {\n    case 6, 7 -> System.out.println(\"週末\");\n    default -> System.out.println(\"平日\");\n}\n```\n\n`day` が 6 でも 7 でも `週末` になります。\n\n### 古い書き方（`case ...:` と `break`）\n\nJava 14より前は、次の形だけでした。**今も動くので、人の書いたコードを読むために形を知っておきます。**\n\n```java\nswitch (day) {\n    case 1:\n        System.out.println(\"月曜日\");\n        break;\n    case 2:\n        System.out.println(\"火曜日\");\n        break;\n    default:\n        System.out.println(\"そんな曜日はありません\");\n}\n```\n\n- `case 1:` … `day` が 1 のとき **ここから** 実行します\n- `break;` … switch を抜けます。**これを忘れると次の case に流れ込みます**\n\n### break を忘れると起こること\n\n矢印の形には無い、古い形だけの落とし穴です。\n\n```java\nswitch (day) {\n    case 1:\n        System.out.println(\"月曜日\");\n        // break を書き忘れた\n    case 2:\n        System.out.println(\"火曜日\");\n        break;\n}\n```\n\n`day` が 1 のとき、`月曜日` と `火曜日` の **両方** が出力されます。\nこれは「フォールスルー」と呼ばれる仕様で、バグの原因になりがちです。\n`case` を書いたら `break` をセットで書きます。**矢印の形ならこれは起きないので、`break` も要りません。**\n\n```svg `break` があれば1つだけ、無ければ下の `case` に流れ込む（フォールスルー）\n<svg viewBox=\"0 0 720 252\">\n  <text class=\"fig-t fig-title\" x=\"197\" y=\"22\" text-anchor=\"middle\">break がある</text>\n  <text class=\"fig-t fig-title\" x=\"537\" y=\"22\" text-anchor=\"middle\">break を書き忘れた</text>\n\n  <rect class=\"fig-box-accent\" x=\"44\" y=\"40\" width=\"306\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"60\" y=\"56\">case 1:</text>\n  <text class=\"fig-t fig-small\" x=\"60\" y=\"74\">月曜日 を出力 → break</text>\n  <path class=\"fig-line-accent\" d=\"M 44 62 L 22 62 L 22 186 L 40 186\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"14\" y=\"124\" text-anchor=\"middle\" transform=\"rotate(-90 14 124)\">break で抜ける</text>\n  <rect class=\"fig-box-dim\" x=\"44\" y=\"104\" width=\"306\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-faint\" x=\"60\" y=\"120\">case 2:</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"60\" y=\"138\">実行されない</text>\n  <rect class=\"fig-box\" x=\"44\" y=\"166\" width=\"306\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"197\" y=\"186\" text-anchor=\"middle\">switch の外へ</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"44\" y=\"234\">出力は 月曜日 だけ</text>\n\n  <rect class=\"fig-box-accent\" x=\"384\" y=\"40\" width=\"306\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"400\" y=\"56\">case 1:</text>\n  <text class=\"fig-t fig-small\" x=\"400\" y=\"74\">月曜日 を出力（break なし）</text>\n  <line class=\"fig-line-ng\" x1=\"537\" y1=\"84\" x2=\"537\" y2=\"100\" marker-end=\"arrow-ng\"/>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"549\" y=\"94\">下へ流れ込む</text>\n  <rect class=\"fig-box-ng\" x=\"384\" y=\"104\" width=\"306\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"400\" y=\"120\">case 2:</text>\n  <text class=\"fig-t fig-small\" x=\"400\" y=\"138\">火曜日 も出力されてしまう</text>\n  <rect class=\"fig-box\" x=\"384\" y=\"166\" width=\"306\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"537\" y=\"186\" text-anchor=\"middle\">switch の外へ</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"384\" y=\"234\">出力は 月曜日 と 火曜日 の両方</text>\n</svg>\n```\n\nまとめる形は、こちらでは「処理を書かずに `case` を続けて並べる」書き方になります。\n\n```java\nswitch (day) {\n    case 6:\n    case 7:\n        System.out.println(\"週末\");\n        break;\n    default:\n        System.out.println(\"平日\");\n}\n```\n\n`:` と `->` を **同じ switch の中で混ぜることはできません**。どちらかにそろえます。\n\n> 💡 `switch` は `int` や `String` などに使えますが、`double`（小数）や `boolean` には使えません。「範囲」（`x > 10` など）も\n> 書けないので、そういうときは `else if` を使います。\n",
       "samples": [
         {
           "caption": "数字を漢数字に変える（入力は 2）",
@@ -643,7 +668,7 @@
       ],
       "hints": [
         "`case 1 -> System.out.println(\"月曜日\");` を `case 7` まで並べ、最後に `default ->` を書きます。",
-        "矢印の右側は1行で済みます。`break;` は要りません（`case` を書いた順に上から見て、当たった1つだけが実行されます）。",
+        "矢印の右側は1行で済みます。`break;` は要りません（値が一致した `case` の1つだけが実行されます）。",
         "古いコロンの書き方（`case 1:` … `break;`）でも正解になります。その場合は `break;` の書き忘れに注意してください。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int day = sc.nextInt();\n\n        switch (day) {\n            case 1 -> System.out.println(\"月曜日\");\n            case 2 -> System.out.println(\"火曜日\");\n            case 3 -> System.out.println(\"水曜日\");\n            case 4 -> System.out.println(\"木曜日\");\n            case 5 -> System.out.println(\"金曜日\");\n            case 6 -> System.out.println(\"土曜日\");\n            case 7 -> System.out.println(\"日曜日\");\n            default -> System.out.println(\"そんな曜日はありません\");\n        }\n    }\n}\n",
@@ -719,7 +744,7 @@
       ],
       "sourceChecks": [
         {
-          "pattern": "\\bswitch\\s*[({]",
+          "pattern": "\\bswitch\\s*\\(",
           "minimum": 1,
           "message": "値ごとの分岐は `switch` で書いてください（`else if` を並べても同じ出力になりますが、この問題は `switch` の練習です）。"
         }
@@ -734,7 +759,7 @@
             "コンパイルエラーになる"
           ],
           "answer": 2,
-          "explanation": "`break` がないと下の `case` へ流れ込みます（フォールスルー）。アロー構文（`case 1 -> ...`）ならこれは起きません。"
+          "explanation": "従来の `case ...:` の書き方では、`break` を書き忘れてもコンパイルエラーにはならず、その `case` だけで止まらず続く `case` の処理も実行されます（フォールスルー）。`default` だけが実行されるのでもありません。アロー構文（`case 1 -> ...`）ならこれは起きません。"
         }
       ]
     },
@@ -744,7 +769,7 @@
       "objectiveIds": [
         "ch04-o5"
       ],
-      "explanation": "## if を1行で書く — 三項演算子\n\n「条件によって値を選ぶ」だけなら、`if` を使わずに1行で書けます。\n\n```java\n条件 ? 条件が真のときの値 : 条件が偽のときの値\n```\n\n例えば次の2つはまったく同じ意味です。\n\n```java\n// if で書く\nString msg;\nif (score >= 80) {\n    msg = \"合格\";\n} else {\n    msg = \"不合格\";\n}\n\n// 三項演算子で書く\nString msg = (score >= 80) ? \"合格\" : \"不合格\";\n```\n\n`?` と `:` を使うので **条件演算子** とも呼ばれます。Javaで唯一、値を3つ取る演算子です。\n\n`println` の中に直接書くこともできます。\n\n```java\nint n = -5;\nSystem.out.println(n >= 0 ? \"0以上\" : \"マイナス\");\n```\n\nつなげて3択以上にもできますが、深くすると途端に読めなくなります。\n\n```java\nString rank = score >= 80 ? \"A\" : score >= 60 ? \"B\" : \"C\";\n```\n\n> 💡 「値を選ぶだけ」なら三項演算子、「処理を分ける」なら `if`。迷ったら `if` で構いません。\n\n## 短絡評価 — 右側が調べられないことがある\n\n`&&` と `||` は、**左側だけで答えが決まったら、右側を調べません**。\n\n- `A && B` … `A` が **偽** なら、その時点で答えは偽に決まる。そのため **`B` は評価されない**\n- `A || B` … `A` が **真** なら、その時点で答えは真に決まる。そのため **`B` は評価されない**\n\nこれを **短絡評価（ショートサーキット）** といいます。\n\n```java\nint b = 0;\nif (b != 0 && 10 / b > 1) {      // b != 0 が偽なので 10 / b は実行されない → 安全\n    System.out.println(\"大きい\");\n}\n```\n\nもし順番を入れ替えて `10 / b > 1 && b != 0` と書くと、`10 / 0` が先に実行されて\n**ArithmeticException で落ちます**。つまり `&&` の左右の順番には意味があります。\n\n同じ理由で、`null` チェックは必ず左に書きます。`null` は「**何も指していない**」ことを表す\n特別な値で、`String` などの変数に入っていることがあります。`null` のまま `s.length()` を呼ぶと\n`NullPointerException` で落ちるので、**先に `null` でないことを確かめます**\n（`null` の正体は第8章で扱います）。\n\n```java\nif (s != null && s.length() > 0) {   // ✅ s が null なら length() を呼ばない\n```\n\n```svg `&&` は左が false と分かった時点で右を評価しない。そのため危険な式は右に置く\n<svg viewBox=\"0 0 720 258\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"22\">b が 0 のとき</text>\n\n  <path class=\"fig-line-ok\" d=\"M 118 54 L 118 38 L 595 38 L 595 54\" marker-end=\"arrow-ok\"/>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"356\" y=\"30\" text-anchor=\"middle\">左だけで答えが決まるので、そのまま結果へ</text>\n  <rect class=\"fig-box-accent\" x=\"30\" y=\"56\" width=\"176\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"118\" y=\"72\" text-anchor=\"middle\">b != 0</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"118\" y=\"90\" text-anchor=\"middle\">false</text>\n  <line class=\"fig-line-ng fig-dashed\" x1=\"210\" y1=\"78\" x2=\"240\" y2=\"78\"/>\n  <line class=\"fig-line-ng\" x1=\"246\" y1=\"72\" x2=\"258\" y2=\"84\"/>\n  <line class=\"fig-line-ng\" x1=\"258\" y1=\"72\" x2=\"246\" y2=\"84\"/>\n  <rect class=\"fig-box-dim\" x=\"266\" y=\"56\" width=\"200\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-faint\" x=\"366\" y=\"72\" text-anchor=\"middle\">10 / b &gt; 1</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"366\" y=\"90\" text-anchor=\"middle\">評価されない → 落ちない</text>\n  <rect class=\"fig-box-ok\" x=\"510\" y=\"56\" width=\"170\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-ok\" x=\"595\" y=\"78\" text-anchor=\"middle\">全体は false</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"140\">左右を入れ替えると</text>\n  <rect class=\"fig-box-ng\" x=\"30\" y=\"156\" width=\"200\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"130\" y=\"172\" text-anchor=\"middle\">10 / b &gt; 1</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"130\" y=\"190\" text-anchor=\"middle\">先に評価される</text>\n  <line class=\"fig-line-ng\" x1=\"234\" y1=\"178\" x2=\"286\" y2=\"178\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box-ng\" x=\"290\" y=\"156\" width=\"290\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-ng\" x=\"435\" y=\"178\" text-anchor=\"middle\">ArithmeticException で落ちる</text>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"14\" y=\"228\"><tspan class=\"fig-mono\">s != null &amp;&amp; s.length() &gt; 0</tspan> の順に書く。null なら length() は呼ばれない</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"250\">似ている <tspan class=\"fig-mono\">&amp;</tspan> <tspan class=\"fig-mono\">|</tspan> は短絡しないので、右側も必ず評価される</text>\n</svg>\n```\n\n:::more `&` と `|` — 必ず両方を調べる、似た記号\n`&&` `||` に似た `&` `|` もあり、結果（真偽）は同じですが **短絡しません**。\n右側も必ず評価されます。\n\n条件をつなぐときは `&&` `||` を使います。`&` を1つ打ち忘れても動いてしまうので、違いを知っておきます。\n\n```java\nint i = 0;\nboolean r1 = false && (i++ > 0);   // 右は評価されない → i は 0 のまま\nboolean r2 = false &  (i++ > 0);   // 右も評価される   → i は 1 になる\n```\n\n`r1` も `r2` も `false` ですが、`i` の値が変わります。右側に値を変える式を書くと、結果が同じでも変数の値が変わってしまいます。\n:::",
+      "explanation": "## if を1行で書く — 三項演算子\n\n「条件によって値を選ぶ」だけなら、`if` を使わずに1行で書けます。\n\n```java\n条件 ? 条件が true（真）のときの値 : 条件が false（偽）のときの値\n```\n\n条件が `true`（真）なら `?` のうしろ、`false`（偽）なら `:` のうしろの値が選ばれます。例えば次の2つはまったく同じ意味です。\n\n```java\n// if で書く\nString msg;\nif (score >= 80) {\n    msg = \"合格\";\n} else {\n    msg = \"不合格\";\n}\n\n// 三項演算子で書く\nString msg = (score >= 80) ? \"合格\" : \"不合格\";\n```\n\n`?` と `:` を使うので **条件演算子** とも呼ばれます。Javaで唯一、値を3つ取る演算子です。\n\n`println` の中に直接書くこともできます。\n\n```java\nint n = -5;\nSystem.out.println(n >= 0 ? \"0以上\" : \"マイナス\");\n```\n\nつなげて3択以上にもできますが、深くすると途端に読めなくなります。\n\n```java\nString rank = score >= 80 ? \"A\" : score >= 60 ? \"B\" : \"C\";\n```\n\n> 💡 「値を選ぶだけ」なら三項演算子、「処理を分ける」なら `if`。迷ったら `if` で構いません。\n\n## 短絡評価 — 右側が調べられないことがある\n\n`&&` と `||` は、**左側だけで答えが決まったら、右側を調べません**。\n\n- `A && B` … `A` が `false`（偽）なら、その時点で答えは `false` に決まる。そのため **`B` は評価されない**\n- `A || B` … `A` が `true`（真）なら、その時点で答えは `true` に決まる。そのため **`B` は評価されない**\n\nこれを **短絡評価（ショートサーキット）** といいます。\n\n```java\nint b = 0;\nif (b != 0 && 10 / b > 1) {      // b != 0 が false（偽）なので 10 / b は実行されない → 安全\n    System.out.println(\"大きい\");\n}\n```\n\nもし順番を入れ替えて `10 / b > 1 && b != 0` と書くと、`10 / 0` が先に実行されて\n**`ArithmeticException`（0で割ったときの計算エラー）で落ちます**。つまり `&&` の左右の順番には意味があります。\n\n同じ理由で、`null` チェックは必ず左に書きます。`null` は「**何も指していない**」ことを表す\n特別な値で、`String` などの変数に入っていることがあります。`null` のまま `s.length()` を呼ぶと\n`NullPointerException`（中身が無いものへ操作したエラー）で落ちるので、**先に `null` でないことを確かめます**\n（エラーの読み方は第64章、`null` の正体は第8章で詳しく学びます）。\n\n```java\nif (s != null && s.length() > 0) {   // ✅ s が null なら length() を呼ばない\n```\n\n```svg `&&` は左が false と分かった時点で右を評価しない。そのため危険な式は右に置く\n<svg viewBox=\"0 0 720 258\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"22\">b が 0 のとき</text>\n\n  <path class=\"fig-line-ok\" d=\"M 118 54 L 118 38 L 595 38 L 595 54\" marker-end=\"arrow-ok\"/>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"356\" y=\"30\" text-anchor=\"middle\">左だけで答えが決まるので、そのまま結果へ</text>\n  <rect class=\"fig-box-accent\" x=\"30\" y=\"56\" width=\"176\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"118\" y=\"72\" text-anchor=\"middle\">b != 0</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"118\" y=\"90\" text-anchor=\"middle\">false</text>\n  <line class=\"fig-line-ng fig-dashed\" x1=\"210\" y1=\"78\" x2=\"240\" y2=\"78\"/>\n  <line class=\"fig-line-ng\" x1=\"246\" y1=\"72\" x2=\"258\" y2=\"84\"/>\n  <line class=\"fig-line-ng\" x1=\"258\" y1=\"72\" x2=\"246\" y2=\"84\"/>\n  <rect class=\"fig-box-dim\" x=\"266\" y=\"56\" width=\"200\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-faint\" x=\"366\" y=\"72\" text-anchor=\"middle\">10 / b &gt; 1</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"366\" y=\"90\" text-anchor=\"middle\">評価されない → 落ちない</text>\n  <rect class=\"fig-box-ok\" x=\"510\" y=\"56\" width=\"170\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-ok\" x=\"595\" y=\"78\" text-anchor=\"middle\">全体は false</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"140\">左右を入れ替えると</text>\n  <rect class=\"fig-box-ng\" x=\"30\" y=\"156\" width=\"200\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"130\" y=\"172\" text-anchor=\"middle\">10 / b &gt; 1</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"130\" y=\"190\" text-anchor=\"middle\">先に評価される</text>\n  <line class=\"fig-line-ng\" x1=\"234\" y1=\"178\" x2=\"286\" y2=\"178\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box-ng\" x=\"290\" y=\"156\" width=\"290\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-ng\" x=\"435\" y=\"178\" text-anchor=\"middle\">ArithmeticException で落ちる</text>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"14\" y=\"228\"><tspan class=\"fig-mono\">s != null &amp;&amp; s.length() &gt; 0</tspan> の順に書く。null なら length() は呼ばれない</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"250\">似ている <tspan class=\"fig-mono\">&amp;</tspan> <tspan class=\"fig-mono\">|</tspan> は短絡しないので、右側も必ず評価される</text>\n</svg>\n```\n\n### `&` と `|` — 必ず両方を調べる、似た記号\n\n`&&` `||` に似た `&` `|` もあり、結果（`true` / `false`）は同じですが **短絡せず右側も必ず評価されます**。\n条件をつなぐときは `&&` `||` を使います。`&` を1つ打ち忘れても動いてしまうので、違いを知っておきます。\n\n```java\nint i = 0;\nboolean r1 = false && (i++ > 0);   // 右は評価されない → i は 0 のまま\nboolean r2 = false &  (i++ > 0);   // 右も評価される   → i は 1 になる\n```\n\n`r1` も `r2` も `false` ですが、`&` は右側の `i++` まで実行されるため `i` が `1` になります。",
       "samples": [
         {
           "caption": "短絡評価で右側が評価されないことを確かめる",
@@ -855,7 +880,7 @@
           "hints": [
             "1行目は `n >= 80 ? \"A\" : n >= 60 ? \"B\" : \"C\"` です。`:` の右側にもう一段の三項演算子を書くと3択になります。",
             "2行目の条件は `n == 0 || 100 / n > 5` です。`n == 0` を **左** に置くと、`n` が `0` のとき右側の割り算は評価されません。",
-            "名前は `String name = raw.equals(\"-\") ? null : raw;` で `null` にできます。3行目の条件は `name != null && name.length() >= 3` です。左右を入れ替えると、名前が無いときに落ちます。"
+            "ひな形の `name` は `null` になっていることがあるので、3行目の条件は `name != null && name.length() >= 3` にします。左右を入れ替えると、名前が無いときに落ちます。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String raw = sc.next();\n        String name = raw.equals(\"-\") ? null : raw;\n\n        System.out.println(n >= 80 ? \"A\" : n >= 60 ? \"B\" : \"C\");\n        System.out.println((n == 0 || 100 / n > 5) ? \"小さめ\" : \"大きめ\");\n        // null の確認を左に置く。右へ置くと name が null のとき length() で落ちる\n        System.out.println(name != null && name.length() >= 3 ? \"長い名前\" : \"短いか無し\");\n    }\n}\n",
           "sourceChecks": [
@@ -867,8 +892,8 @@
             },
             {
               "pattern": "\\?",
-              "minimum": 3,
-              "message": "1行目は三項演算子を入れ子にして3択にします（`?` は合計3つ以上になります）。"
+              "minimum": 5,
+              "message": "1行目の3択と2・3行目の判定を三項演算子で書きます（ひな形の1つと合わせて `?` は合計5つ以上になります）。"
             },
             {
               "pattern": "\\|\\|",
@@ -876,7 +901,7 @@
               "message": "2行目は `||` を使い、`n == 0` を左に置いて短絡させてください（`0` で落ちないようにするのがポイントです）。"
             },
             {
-              "pattern": "!=\\s*null",
+              "pattern": "!=\\s*null|null\\s*!=",
               "minimum": 1,
               "message": "3行目は `&&` の左へ `name != null` を置いて短絡させてください。右へ置くと、名前が無いときに `length()` を呼んで落ちます。"
             }
@@ -893,7 +918,7 @@
             "`-1`"
           ],
           "answer": 2,
-          "explanation": "`&` は **短絡しません**。左が `false` でも右辺が評価されるので `i++` が実行され、`i` は `1` になります。`&&` に変えると右辺は評価されず `i` は `0` のままです。"
+          "explanation": "`&` は文法上正しいのでコンパイルエラーにはならず、**短絡しません**。左が `false` でも右辺が評価されて `i++` が実行されるため、`i` は `0` のままや `-1` ではなく `1` になります。`&&` に変えると右辺は評価されず `i` は `0` のままです。"
         },
         {
           "question": "`String s` が `null` かもしれないとき、安全に「空でない文字列か」を判定できるのはどれでしょう。",
@@ -925,7 +950,7 @@
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 条件に合うときだけ | `if (n > 0) { … }` |\n| どちらか一方 | `if (…) { … } else { … }` |\n| 3つ以上に分ける | `if (…) { … } else if (…) { … } else { … }` |\n| かつ・または・ではない | `a && b` / `a \\|\\| b` / `!a` |\n| 範囲に入っているか | `n >= 10 && n < 20` |\n| 文字列が同じか | `s.equals(\"ok\")` |\n| 1つの値で分ける | `switch (n) { case 1 -> …; default -> …; }` |\n| 条件で値を選ぶ | `条件 ? 真のときの値 : 偽のときの値` |\n\n### 間違えやすいところ\n\n- 「以上・以下」は `>=` `<=`。ちょうどの値がどちらへ入るかを、入力例で確かめる\n- `else if` は上から順に見て、最初に当たった1つだけを実行する。きびしい条件を先に書く\n- `&&` と `||` を混ぜるときは、先に決まるまとまりを `( )` で囲むと読み違えない",
       "samples": [],
       "task": "【基本】点数で、3つのランクに分けます。\n\n- `80` 以上 … `A`\n- `60` 以上 `80` 未満 … `B`\n- `60` 未満 … `C`\n\n入力は、`0` 以上 `100` 以下の整数が1つです。`80` なら `A` と表示します。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int score = new Scanner(System.in).nextInt();\n        // TODO: score で A / B / C に分けて表示する\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int score = sc.nextInt();\n        // TODO: score で A / B / C に分けて表示する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "A",
@@ -959,12 +984,12 @@
         "高い点数から順に調べます。最初の条件は `if (score >= 80)` です。",
         "次は `else if (score >= 60)` です。ここへ来た時点で80未満だと分かっているので、`score < 80` は書きません。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int score = new Scanner(System.in).nextInt();\n        if (score >= 80) {\n            System.out.println(\"A\");\n        } else if (score >= 60) {\n            System.out.println(\"B\");\n        } else {\n            System.out.println(\"C\");\n        }\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int score = sc.nextInt();\n        if (score >= 80) {\n            System.out.println(\"A\");\n        } else if (score >= 60) {\n            System.out.println(\"B\");\n        } else {\n            System.out.println(\"C\");\n        }\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "drill",
           "task": "【組み合わせ】年齢 `age`（`0` 以上の整数）と、保護者同伴かを表す `accompanied`（`true` か `false`）が、この順で1行に入力されます。12歳以上、または保護者同伴なら `入場可`、それ以外は `入場不可` と表示してください。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int age = sc.nextInt();\n        boolean accompanied = sc.nextBoolean();\n        // TODO: 「入場可」か「入場不可」を表示する\n    }\n}\n",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int age = sc.nextInt();\n        boolean accompanied = sc.nextBoolean(); // true か false を読む\n        // TODO: 「入場可」か「入場不可」を表示する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "年齢で可",
@@ -981,6 +1006,11 @@
             {
               "label": "どちらも満たさない",
               "stdin": "8 false",
+              "expected": "入場不可"
+            },
+            {
+              "label": "境界11歳",
+              "stdin": "11 false",
               "expected": "入場不可"
             },
             {
@@ -1005,7 +1035,7 @@
         {
           "kind": "applied",
           "task": "【実践】購入額 `amount`（`0` 以上の整数）と、会員かどうかを表す `member`（`true` か `false`）が、この順で1行に入力されます。5000円以上、または会員かつ3000円以上なら `送料=0`、それ以外は `送料=500` と表示してください。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int amount = sc.nextInt();\n        boolean member = sc.nextBoolean();\n        // TODO: 送料が 0 になる条件を考えて「送料=…」と表示する\n    }\n}\n",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int amount = sc.nextInt();\n        boolean member = sc.nextBoolean(); // true か false を読む\n        // TODO: 送料が 0 になる条件を考えて「送料=…」と表示する\n    }\n}\n",
           "visibleCases": [
             {
               "label": "通常の無料条件",
@@ -1022,6 +1052,11 @@
             {
               "label": "非会員3000円",
               "stdin": "3000 false",
+              "expected": "送料=500"
+            },
+            {
+              "label": "非会員4999円（境界）",
+              "stdin": "4999 false",
               "expected": "送料=500"
             },
             {

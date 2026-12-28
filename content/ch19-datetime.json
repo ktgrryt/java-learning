@@ -14,7 +14,7 @@
     },
     {
       "id": "ch19-o3",
-      "text": "`Period` と `ChronoUnit` で2つの日付・時刻の差を求められる"
+      "text": "`Period`・`Duration` と `ChronoUnit` で2つの日付・時刻の差を求められる"
     },
     {
       "id": "ch19-o4",
@@ -32,11 +32,11 @@
       "samples": [
         {
           "caption": "作って、取り出す",
-          "code": "import java.time.LocalDate;\n\npublic class Main {\n    public static void main(String[] args) {\n        LocalDate d = LocalDate.of(2024, 5, 3);\n\n        System.out.println(\"そのまま      : \" + d);\n        System.out.println(\"年            : \" + d.getYear());\n        System.out.println(\"月（数字）     : \" + d.getMonthValue());\n        System.out.println(\"月（enum）     : \" + d.getMonth());\n        System.out.println(\"日            : \" + d.getDayOfMonth());\n        System.out.println(\"曜日          : \" + d.getDayOfWeek());\n        System.out.println(\"その月の日数   : \" + d.lengthOfMonth());\n        System.out.println(\"うるう年か     : \" + d.isLeapYear());\n\n        System.out.println(\"parse         : \" + LocalDate.parse(\"2000-01-01\"));\n    }\n}\n"
+          "code": "import java.time.LocalDate;\nimport java.time.LocalTime;\n\npublic class Main {\n    public static void main(String[] args) {\n        LocalDate d = LocalDate.of(2024, 5, 3);\n\n        System.out.println(\"そのまま      : \" + d);\n        System.out.println(\"年            : \" + d.getYear());\n        System.out.println(\"月（数字）     : \" + d.getMonthValue());\n        System.out.println(\"月（enum）     : \" + d.getMonth());\n        System.out.println(\"日            : \" + d.getDayOfMonth());\n        System.out.println(\"曜日          : \" + d.getDayOfWeek());\n        System.out.println(\"その月の日数   : \" + d.lengthOfMonth());\n        System.out.println(\"うるう年か     : \" + d.isLeapYear());\n        System.out.println(\"時刻          : \" + LocalTime.of(9, 5));\n\n        System.out.println(\"parse         : \" + LocalDate.parse(\"2000-01-01\"));\n    }\n}\n"
         },
         {
           "caption": "ありえない日付とうるう年",
-          "code": "import java.time.LocalDate;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[] years = {2000, 1900, 2024, 2023, 2100};\n        for (int y : years) {\n            System.out.println(y + \" はうるう年か: \" + LocalDate.of(y, 1, 1).isLeapYear());\n        }\n\n        try {\n            LocalDate.of(2023, 2, 29);   // 2023年に2月29日は無いので例外になる\n        } catch (Exception e) {\n            System.out.println(\"2023-02-29 → \" + e.getClass().getSimpleName());\n        }\n\n        try {\n            LocalDate.of(2024, 13, 1);\n        } catch (Exception e) {\n            System.out.println(\"13月 → \" + e.getClass().getSimpleName());\n        }\n    }\n}\n"
+          "code": "import java.time.DateTimeException;\nimport java.time.LocalDate;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[] years = {2000, 1900, 2024, 2023, 2100};\n        for (int y : years) {\n            System.out.println(y + \" はうるう年か: \" + LocalDate.of(y, 1, 1).isLeapYear());\n        }\n\n        try {\n            LocalDate.of(2023, 2, 29);   // 2023年に2月29日は無いので例外になる\n        } catch (DateTimeException e) {\n            System.out.println(\"2023-02-29 → \" + e.getClass().getSimpleName());\n        }\n\n        try {\n            LocalDate.of(2024, 13, 1);\n        } catch (DateTimeException e) {\n            System.out.println(\"13月 → \" + e.getClass().getSimpleName());\n        }\n    }\n}\n"
         }
       ],
       "task": "整数が3つ、`年 月 日` の順で入力されます（正しい日付だけが入力されます）。\n\n`LocalDate` を作って、次の **5行** を出力してください。\n\n1. 日付をそのまま `println` に渡した結果\n2. 年\n3. 月（**数字** で）\n4. 日\n5. うるう年かどうか（`true` / `false`）\n\n`2024 5 3` が入力されたときの出力はこうです。\n\n```\n2024-05-03\n2024\n5\n3\ntrue\n```\n\n- 1行目は月日が **2桁にそろえられます**（`5` 月なら `05`）\n- 3行目は `getMonth()` ではなく **`getMonthValue()`** を使います（`MAY` ではなく `5`）\n- `1900` 年や `2100` 年も試されます",
@@ -90,7 +90,7 @@
         {
           "kind": "applied",
           "task": "日付を文字列から作り、ありえない日付も試します。次の4行を出力してください。\n\n1. `parse ` + 1行目の入力を `LocalDate.parse` で読み込んだ日付\n2. `月 ` + `getMonth()`（`MAY` のような英語で出る）\n3. `曜日 ` + `getDayOfWeek()`\n4. `別の日 ` + 2行目の数で `LocalDate.of` した日付。ありえない日付なら例外が起きるので、`e.getClass().getSimpleName()` を出力する\n\n入力は、1行目に日付、2行目に `年 月 日` です。`2024-05-03` / `2023 2 29` なら、出力はこうです。\n\n```\nparse 2024-05-03\n月 MAY\n曜日 FRIDAY\n別の日 DateTimeException\n```\n\n2023年はうるう年ではないので、2月29日はありません。",
-          "starterCode": "import java.time.LocalDate;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.next();\n        int y = sc.nextInt();\n        int m = sc.nextInt();\n        int d = sc.nextInt();\n\n        // 1. parse で読み込んで出力\n\n        // 2. 月（enum）\n\n        // 3. 曜日\n\n        // 4. 2行目の日付を try-catch で作る\n    }\n}\n",
+          "starterCode": "import java.time.DateTimeException;\nimport java.time.LocalDate;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.next();\n        int y = sc.nextInt();\n        int m = sc.nextInt();\n        int d = sc.nextInt();\n\n        // 1. parse で読み込んで出力\n\n        // 2. 月（enum）\n\n        // 3. 曜日\n\n        // 4. 2行目の日付を try-catch で作る\n    }\n}\n",
           "visibleCases": [
             {
               "label": "2024-05-03 とうるう年でない2月29日",
@@ -133,9 +133,9 @@
           "hints": [
             "1行目は `LocalDate date = LocalDate.parse(s);` です。ISO 形式（`2024-05-03`）ならそのまま読めます。",
             "`getMonth()` は `Month` の enum、`getDayOfWeek()` は `DayOfWeek` の enum を返すので、`MAY` `FRIDAY` のように出力されます。数字が欲しいときが `getMonthValue()` です。",
-            "4行目は `try { System.out.println(\"別の日 \" + LocalDate.of(y, m, d)); } catch (Exception e) { System.out.println(\"別の日 \" + e.getClass().getSimpleName()); }` です。"
+            "4行目は `import java.time.DateTimeException;` を使って `try { System.out.println(\"別の日 \" + LocalDate.of(y, m, d)); } catch (DateTimeException e) { System.out.println(\"別の日 \" + e.getClass().getSimpleName()); }` です。"
           ],
-          "solution": "import java.time.LocalDate;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.next();\n        int y = sc.nextInt();\n        int m = sc.nextInt();\n        int d = sc.nextInt();\n\n        LocalDate date = LocalDate.parse(s);\n\n        System.out.println(\"parse \" + date);\n        System.out.println(\"月 \" + date.getMonth());\n        System.out.println(\"曜日 \" + date.getDayOfWeek());\n\n        try {\n            System.out.println(\"別の日 \" + LocalDate.of(y, m, d));\n        } catch (Exception e) {\n            System.out.println(\"別の日 \" + e.getClass().getSimpleName());\n        }\n    }\n}\n",
+          "solution": "import java.time.DateTimeException;\nimport java.time.LocalDate;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.next();\n        int y = sc.nextInt();\n        int m = sc.nextInt();\n        int d = sc.nextInt();\n\n        LocalDate date = LocalDate.parse(s);\n\n        System.out.println(\"parse \" + date);\n        System.out.println(\"月 \" + date.getMonth());\n        System.out.println(\"曜日 \" + date.getDayOfWeek());\n\n        try {\n            System.out.println(\"別の日 \" + LocalDate.of(y, m, d));\n        } catch (DateTimeException e) {\n            System.out.println(\"別の日 \" + e.getClass().getSimpleName());\n        }\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "LocalDate\\.parse\\s*\\(",
@@ -160,7 +160,7 @@
             "`12`"
           ],
           "answer": 1,
-          "explanation": "`lengthOfMonth()` はその月の日数を返し、うるう年の2月なら `29` です。年で見るなら `lengthOfYear()`、うるう年かどうかだけなら `isLeapYear()` があります。月末の日付は `withDayOfMonth(date.lengthOfMonth())` で求められます。"
+          "explanation": "`lengthOfMonth()` はその月の日数を返し、うるう年の2月なら `29` です。年で見るなら `lengthOfYear()`、うるう年かどうかだけなら `isLeapYear()` があります。月末の日付は `withDayOfMonth(date.lengthOfMonth())`（次のレッスン `19-2` で学びます）で求められます。"
         },
         {
           "question": "`LocalDate.of(2024, 5, 3)` の `5` は何を表すでしょう。",
@@ -304,6 +304,16 @@
               "pattern": "withDayOfMonth\\s*\\(",
               "minimum": 1,
               "message": "月初は日付を作り直さず `withDayOfMonth(1)` で求めてください。"
+            },
+            {
+              "pattern": "\\.isBefore\\s*\\(",
+              "minimum": 1,
+              "message": "より前かどうかの判定は `isBefore` を使ってください。"
+            },
+            {
+              "pattern": "\\.isEqual\\s*\\(",
+              "minimum": 1,
+              "message": "同じ日かどうかの判定は `isEqual` を使ってください。"
             }
           ]
         }
@@ -318,7 +328,7 @@
             "`2024-02-31`"
           ],
           "answer": 2,
-          "explanation": "「2月31日」は存在しないので、その月の **最後の日** に丸められます。2024年はうるう年なので `29` 日です（2023年なら `28` 日）。足して引いても元の日には戻りません。"
+          "explanation": "「2月31日」は存在しないので、その月の **最後の日** に丸められます。2024年はうるう年なので `2024-02-29` です（2023年なら `2023-02-28`）。`2024-03-02` のように翌月へ繰り上がることはなく、例外も起きません。足して引いても元の日には戻りません。"
         }
       ]
     },
@@ -328,7 +338,7 @@
       "objectiveIds": [
         "ch19-o3"
       ],
-      "explanation": "この回でできるようになること … **2つの日付が何年何か月離れているか、全部で何日かを求める**。\n\n## 2つの日付の差\n\n「何年何か月何日離れているか」を求めるのが **`Period`** です。\n\n```java\nimport java.time.Period;\n\nLocalDate from = LocalDate.of(2020, 1, 1);\nLocalDate to = LocalDate.of(2024, 3, 15);\n\nPeriod p = Period.between(from, to);\n\nSystem.out.println(p.getYears());      // 4\nSystem.out.println(p.getMonths());     // 2\nSystem.out.println(p.getDays());       // 14\n```\n\n`Period.between(前, 後)` の順で渡します。逆にすると値がマイナスになります。\n\n> ⚠️ 間違えやすい点 … `getDays()` は **「余りの日数」** です。総日数ではありません。\n\n上の例で `getDays()` が返すのは `14` で、「4年2か月と14日」の `14` です。\n**総日数（1535日）ではない** ことに注意してください。\n`getYears()` `getMonths()` `getDays()` を足しても意味のある数にはなりません。\n\n## 総日数は ChronoUnit\n\n「何日離れているか」を1つの数で知りたいときは **`ChronoUnit`** を使います。\n\n```java\nimport java.time.temporal.ChronoUnit;\n\nlong days = ChronoUnit.DAYS.between(from, to);       // 1535\n```\n\n`ChronoUnit` は enum（第18章）で、単位を選べます。\n\n| 単位 | 意味 |\n|---|---|\n| `ChronoUnit.DAYS` | 日数 |\n| `ChronoUnit.MONTHS` | 月数（丸ごと何か月分か） |\n| `ChronoUnit.YEARS` | 年数 |\n| `ChronoUnit.HOURS` | 時間（時刻を含む型に使う） |\n\n戻り値は **`long`** です。`int` で受けるとコンパイルエラーになります。\n\n```java\nint days = ChronoUnit.DAYS.between(from, to);        // ❌ long は int に入らない\nlong days = ChronoUnit.DAYS.between(from, to);       // ✅\n```\n\n## 時間の差は Duration\n\n日付ではなく **時間** の差には `Duration` を使います。\n\n```java\nimport java.time.Duration;\n\nDuration d = Duration.between(\n        LocalDateTime.of(2024, 5, 3, 9, 0),\n        LocalDateTime.of(2024, 5, 3, 17, 30));\n\nSystem.out.println(d.toHours());        // 8\nSystem.out.println(d.toMinutes());      // 510\n```\n\n使い分けはこうです。\n\n| クラス | 単位 | 使う相手 |\n|---|---|---|\n| `Period` | 年・月・日 | `LocalDate` |\n| `Duration` | 時・分・秒 | `LocalTime` / `LocalDateTime` |\n\n> ⚠️ 間違えやすい点 … `Period` を `LocalTime` に使ったり、`Duration` を `LocalDate` に使ったりはできません（`Duration.between` に `LocalDate` を渡すと実行時に例外になります）。\n\n> 💡 `Period` は「カレンダー上の見え方」、`ChronoUnit.DAYS` は「実際に何日か」。誕生日から年齢を出すなら `Period.getYears()`、締め切りまでの残り日数なら `ChronoUnit.DAYS` です。",
+      "explanation": "この回でできるようになること … **2つの日付が何年何か月離れているか、全部で何日かを求める**。\n\n## 2つの日付の差\n\n「何年何か月何日離れているか」を求めるのが **`Period`** です。\n\n```java\nimport java.time.Period;\n\nLocalDate from = LocalDate.of(2020, 1, 1);\nLocalDate to = LocalDate.of(2024, 3, 15);\n\nPeriod p = Period.between(from, to);\n\nSystem.out.println(p.getYears());      // 4\nSystem.out.println(p.getMonths());     // 2\nSystem.out.println(p.getDays());       // 14\n```\n\n`Period.between(前, 後)` の順で渡します。逆にすると値がマイナスになります。\n\n> ⚠️ 間違えやすい点 … `getDays()` は **「余りの日数」** です。総日数ではありません。\n\n上の例で `getDays()` が返すのは `14` で、「4年2か月と14日」の `14` です。\n**総日数（1535日）ではない** ことに注意してください。\n`getYears()` `getMonths()` `getDays()` を足しても意味のある数にはなりません。\n\n## 総日数は ChronoUnit\n\n「何日離れているか」を1つの数で知りたいときは **`ChronoUnit`** を使います。\n\n```java\nimport java.time.temporal.ChronoUnit;\n\nlong days = ChronoUnit.DAYS.between(from, to);       // 1535\n```\n\n`ChronoUnit` は enum（第18章）で、単位を選べます。\n\n| 単位 | 意味 |\n|---|---|\n| `ChronoUnit.DAYS` | 日数 |\n| `ChronoUnit.MONTHS` | 月数（丸ごと何か月分か） |\n| `ChronoUnit.YEARS` | 年数 |\n| `ChronoUnit.HOURS` | 時間（時刻を含む型に使う） |\n\n戻り値は **`long`** です。`int` で受けるとコンパイルエラーになります。\n\n```java\nint days = ChronoUnit.DAYS.between(from, to);        // ❌ long は int に入らない\nlong days = ChronoUnit.DAYS.between(from, to);       // ✅\n```\n\n## 時間の差は Duration\n\n日付ではなく **時間** の差には `Duration` を使います。\n\n```java\nimport java.time.Duration;\n\nDuration d = Duration.between(\n        LocalDateTime.of(2024, 5, 3, 9, 0),\n        LocalDateTime.of(2024, 5, 3, 17, 30));\n\nSystem.out.println(d.toHours());        // 8\nSystem.out.println(d.toMinutes());      // 510\n```\n\nなお `toMinutes()` は余りの30分ではなく、総分数の510分を返します。\n\n使い分けはこうです。\n\n| クラス | 単位 | 使う相手 |\n|---|---|---|\n| `Period` | 年・月・日 | `LocalDate` |\n| `Duration` | 時・分・秒 | `LocalTime` / `LocalDateTime` |\n\n> ⚠️ 間違えやすい点 … `Period` を `LocalTime` に使ったり、`Duration` を `LocalDate` に使ったりはできません（`Duration.between` に `LocalDate` を渡すと実行時に例外になります）。\n\n> 💡 `Period` は「カレンダー上の見え方」、`ChronoUnit.DAYS` は「実際に何日か」。誕生日から年齢を出すなら `Period.getYears()`、締め切りまでの残り日数なら `ChronoUnit.DAYS` です。",
       "samples": [
         {
           "caption": "Period と ChronoUnit のちがい",
@@ -395,7 +405,7 @@
         {
           "kind": "applied",
           "task": "単位を選んで差を求めます。日付 `from` `to` と、時刻 `start` `end` はひな形で作ってあります。\n\n1. `月数 ` + `from` から `to` までの月数（`ChronoUnit.MONTHS.between`）\n2. `逆 ` + `to` から `from` までの日数（順番を逆にして `ChronoUnit.DAYS.between`）\n3. `時間 ` + `start` から `end` までの時間（`Duration.between(...)` の `toHours()`）\n\n入力は、1行目に2つの日付（`from`、`to` の順）、2行目に2つの時刻です。`2020 1 1 2024 3 15` / `9 0 17 30` なら、出力はこうです。\n\n```\n月数 50\n逆 -1535\n時間 8\nだめ 例外\n```\n\n- 2行目 … 順番を逆にすると **マイナス** になります\n- 4行目（ひな形にあります） … `Duration` は時・分・秒のためのものなので、`LocalDate` を渡すと例外になります",
-          "starterCode": "import java.time.Duration;\nimport java.time.LocalDate;\nimport java.time.LocalDateTime;\nimport java.time.temporal.ChronoUnit;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate from = LocalDate.of(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        LocalDate to = LocalDate.of(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        LocalDateTime start = from.atTime(sc.nextInt(), sc.nextInt());\n        LocalDateTime end = from.atTime(sc.nextInt(), sc.nextInt());\n\n        // ① 月数を出力する\n        // ② 順番を逆にした日数を出力する\n        // ③ 時間の差を出力する\n\n        try {\n            Duration.between(from, to);\n            System.out.println(\"だめ 例外なし\");\n        } catch (Exception e) {\n            System.out.println(\"だめ 例外\");\n        }\n    }\n}\n",
+          "starterCode": "import java.time.Duration;\nimport java.time.LocalDate;\nimport java.time.LocalDateTime;\nimport java.time.temporal.ChronoUnit;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate from = LocalDate.of(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        LocalDate to = LocalDate.of(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        // atTime(時, 分) で、日付 from に時刻を合わせた LocalDateTime を作る\n        LocalDateTime start = from.atTime(sc.nextInt(), sc.nextInt());\n        LocalDateTime end = from.atTime(sc.nextInt(), sc.nextInt());\n\n        // ① 月数を出力する\n        // ② 順番を逆にした日数を出力する\n        // ③ 時間の差を出力する\n\n        try {\n            Duration.between(from, to);\n            System.out.println(\"だめ 例外なし\");\n        } catch (Exception e) {\n            System.out.println(\"だめ 例外\");\n        }\n    }\n}\n",
           "visibleCases": [
             {
               "label": "4年2か月14日",
@@ -481,11 +491,11 @@
       "objectiveIds": [
         "ch19-o4"
       ],
-      "explanation": "この回でできるようになること … **日付を `2024/05/03` や `2024年5月3日` のような好きな形で表示する**。\n\n## 好きな形で文字列にする\n\n`println` にそのまま渡すと ISO 形式（`2024-05-03`）になりますが、\n`2024/05/03` や `2024年5月3日` のように出したいこともあります。\n\nそのときは **`DateTimeFormatter`** を使います。\n\n```java\nimport java.time.format.DateTimeFormatter;\n\nLocalDate d = LocalDate.of(2024, 5, 3);\nDateTimeFormatter f = DateTimeFormatter.ofPattern(\"yyyy/MM/dd\");\n\nSystem.out.println(d.format(f));        // 2024/05/03\n```\n\n`日付.format(フォーマッタ)` の順です。逆に文字列から日付を作るときは `parse` に渡します。\n\n```java\nLocalDate d = LocalDate.parse(\"2024/05/03\", f);\n```\n\n## パターン文字\n\n| 文字 | 意味 | `2024-05-03 09:05` の例 |\n|---|---|---|\n| `yyyy` | 年（4桁） | `2024` |\n| `MM` | 月（2桁） | `05` |\n| `M` | 月（そのまま） | `5` |\n| `dd` | 日（2桁） | `03` |\n| `d` | 日（そのまま） | `3` |\n| `HH` | 時（24時間・2桁） | `09` |\n| `hh` | 時（12時間・2桁） | `09` |\n| `mm` | 分（2桁） | `05` |\n| `ss` | 秒（2桁） | `00` |\n| `E` | 曜日 | `金` |\n\n**文字を重ねる数で桁がそろうかどうかが決まります。** `MM` なら `05`、`M` なら `5` です。\n\n> ⚠️ 間違えやすい点 … **`MM` は月、`mm` は分** です。大文字と小文字で意味がまったく違います。同じく **`HH` は24時間制、`hh` は12時間制** です。`hh` を使うと `13時` が `01` になります。\n\n:::more 曜日を日本語で出すか英語で出すか（`Locale`）\n上の表の `E` が `金` になるのは、**実行環境の既定ロケールが日本語だから**です。同じコードを英語の環境で動かすと `Fri` になります。出したい言語を決めておきたいときは、`ofPattern` の**第2引数**へ `Locale` を渡します。\n\n```java\nimport java.util.Locale;\n\nDateTimeFormatter jp = DateTimeFormatter.ofPattern(\"yyyy年M月d日(E)\", Locale.JAPANESE);\nDateTimeFormatter en = DateTimeFormatter.ofPattern(\"yyyy年M月d日(E)\", Locale.ENGLISH);\n\nSystem.out.println(d.format(jp));       // 2024年5月3日(金)\nSystem.out.println(d.format(en));       // 2024年5月3日(Fri)\n```\n\n> ⚠️ ロケールを渡さないと、**同じコードが端末によって違う言語で出ます**。出力を決めたいときは必ず渡してください。\n:::\n\nパターンの中に日本語などを混ぜるのはそのままでできます。\n\n```java\nDateTimeFormatter f = DateTimeFormatter.ofPattern(\"yyyy年M月d日\");\nSystem.out.println(d.format(f));        // 2024年5月3日\n```\n\nただし **アルファベットは予約されている** ので、そのまま出したいときは\nシングルクォートで囲みます（`\"yyyy'年'\"` のように）。\n\n## LocalDateTime の標準の形\n\n`LocalDateTime` をそのまま出力すると、日付と時刻が `T` で区切られます。\n\n```java\nSystem.out.println(LocalDateTime.of(2024, 5, 3, 9, 5));      // 2024-05-03T09:05\n```\n\n**秒が `0` のときは秒が省略されます。** `09:05:00` ではなく `09:05` になります。\nここは出力を合わせるときに気をつけてください。\n\n> 💡 `DateTimeFormatter` には `ISO_DATE` などの定義済みのものもあります。自分でパターンを書くのは「決まった形式に合わせたいとき」です。",
+      "explanation": "この回でできるようになること … **日付を `2024/05/03` や `2024年5月3日` のような好きな形で表示する**。\n\n## 好きな形で文字列にする\n\n`println` にそのまま渡すと ISO 形式（`2024-05-03`）になりますが、\n`2024/05/03` や `2024年5月3日` のように出したいこともあります。\n\nそのときは **`DateTimeFormatter`** を使います。\n\n```java\nimport java.time.format.DateTimeFormatter;\n\nLocalDate d = LocalDate.of(2024, 5, 3);\nDateTimeFormatter f = DateTimeFormatter.ofPattern(\"yyyy/MM/dd\");\n\nSystem.out.println(d.format(f));        // 2024/05/03\n```\n\n`日付.format(フォーマッタ)` の順です。逆に文字列から日付を作るときは `parse` に渡します。\n\n```java\nLocalDate d = LocalDate.parse(\"2024/05/03\", f);\n```\n\n## パターン文字\n\n| 文字 | 意味 | `2024-05-03 13:05` の例 |\n|---|---|---|\n| `yyyy` | 年（4桁） | `2024` |\n| `MM` | 月（2桁） | `05` |\n| `M` | 月（そのまま） | `5` |\n| `dd` | 日（2桁） | `03` |\n| `d` | 日（そのまま） | `3` |\n| `HH` | 時（24時間・2桁） | `13` |\n| `hh` | 時（12時間・2桁） | `01` |\n| `mm` | 分（2桁） | `05` |\n| `ss` | 秒（2桁） | `00` |\n| `E` | 曜日 | `金` |\n\n**文字を重ねる数で桁がそろうかどうかが決まります。** `MM` なら `05`、`M` なら `5` です。\n\n> ⚠️ 間違えやすい点 … **`MM` は月、`mm` は分** です。大文字と小文字で意味がまったく違います。同じく **`HH` は24時間制、`hh` は12時間制** です。`hh` を使うと `13時` が `01` になります。\n\n:::more 曜日を日本語で出すか英語で出すか（`Locale`）\n上の表の `E` が `金` になるのは、**実行環境の既定ロケールが日本語だから**です。同じコードを英語の環境で動かすと `Fri` になります。出したい言語を決めておきたいときは、`ofPattern` の**第2引数**へ `Locale` を渡します。\n\n```java\nimport java.util.Locale;\n\nDateTimeFormatter jp = DateTimeFormatter.ofPattern(\"yyyy年M月d日(E)\", Locale.JAPANESE);\nDateTimeFormatter en = DateTimeFormatter.ofPattern(\"yyyy年M月d日(E)\", Locale.ENGLISH);\n\nSystem.out.println(d.format(jp));       // 2024年5月3日(金)\nSystem.out.println(d.format(en));       // 2024年5月3日(Fri)\n```\n\n> ⚠️ ロケールを渡さないと、**同じコードが端末によって違う言語で出ます**。出力を決めたいときは必ず渡してください。\n:::\n\nパターンの中に日本語などを混ぜるのはそのままでできます。\n\n```java\nDateTimeFormatter f = DateTimeFormatter.ofPattern(\"yyyy年M月d日\");\nSystem.out.println(d.format(f));        // 2024年5月3日\n```\n\nただし **アルファベットは予約されている** ので、そのまま出したいときは\nシングルクォートで囲みます（`\"yyyy'y'M'm'd'd'\"` や `\"yyyy-MM-dd'T'HH:mm\"` のように）。\n\n## LocalDateTime の標準の形\n\n`LocalDateTime` をそのまま出力すると、日付と時刻が `T` で区切られます。\n\n```java\nSystem.out.println(LocalDateTime.of(2024, 5, 3, 9, 5));      // 2024-05-03T09:05\n```\n\n**秒が `0` のときは秒が省略されます。** `09:05:00` ではなく `09:05` になります。\nここは出力を合わせるときに気をつけてください。\n\n> 💡 `DateTimeFormatter` には `ISO_DATE` などの定義済みのものもあります。自分でパターンを書くのは「決まった形式に合わせたいとき」です。",
       "samples": [
         {
           "caption": "いろいろな書式で出力する",
-          "code": "import java.time.LocalDateTime;\nimport java.time.format.DateTimeFormatter;\n\npublic class Main {\n    public static void main(String[] args) {\n        LocalDateTime dt = LocalDateTime.of(2024, 5, 3, 9, 5);\n\n        System.out.println(\"そのまま  : \" + dt);\n        System.out.println(\"yyyy/MM/dd: \" + dt.format(DateTimeFormatter.ofPattern(\"yyyy/MM/dd\")));\n        System.out.println(\"yyyy年M月d日: \" + dt.format(DateTimeFormatter.ofPattern(\"yyyy年M月d日\")));\n        System.out.println(\"HH:mm     : \" + dt.format(DateTimeFormatter.ofPattern(\"HH:mm\")));\n        System.out.println(\"HH:mm:ss  : \" + dt.format(DateTimeFormatter.ofPattern(\"HH:mm:ss\")));\n        System.out.println(\"曜日      : \" + dt.format(DateTimeFormatter.ofPattern(\"E\")));\n    }\n}\n"
+          "code": "import java.time.LocalDateTime;\nimport java.time.format.DateTimeFormatter;\nimport java.util.Locale;\n\npublic class Main {\n    public static void main(String[] args) {\n        LocalDateTime dt = LocalDateTime.of(2024, 5, 3, 9, 5);\n\n        System.out.println(\"そのまま  : \" + dt);\n        System.out.println(\"yyyy/MM/dd: \" + dt.format(DateTimeFormatter.ofPattern(\"yyyy/MM/dd\")));\n        System.out.println(\"yyyy年M月d日: \" + dt.format(DateTimeFormatter.ofPattern(\"yyyy年M月d日\")));\n        System.out.println(\"HH:mm     : \" + dt.format(DateTimeFormatter.ofPattern(\"HH:mm\")));\n        System.out.println(\"HH:mm:ss  : \" + dt.format(DateTimeFormatter.ofPattern(\"HH:mm:ss\")));\n        System.out.println(\"曜日      : \" + dt.format(DateTimeFormatter.ofPattern(\"E\", Locale.JAPANESE)));\n    }\n}\n"
         },
         {
           "caption": "MM と mm、HH と hh のちがい",
@@ -539,6 +549,13 @@
         "4行目のパターンは `\"yyyy年M月d日\"` です。`MM` `dd` にすると `05` `03` と0埋めされてしまいます。"
       ],
       "solution": "import java.time.LocalDateTime;\nimport java.time.format.DateTimeFormatter;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int y = sc.nextInt();\n        int m = sc.nextInt();\n        int d = sc.nextInt();\n        int h = sc.nextInt();\n        int mi = sc.nextInt();\n\n        LocalDateTime dt = LocalDateTime.of(y, m, d, h, mi);\n\n        System.out.println(dt);\n        System.out.println(dt.format(DateTimeFormatter.ofPattern(\"yyyy/MM/dd\")));\n        System.out.println(dt.format(DateTimeFormatter.ofPattern(\"HH:mm\")));\n        System.out.println(dt.format(DateTimeFormatter.ofPattern(\"yyyy年M月d日\")));\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "DateTimeFormatter\\s*\\.\\s*ofPattern",
+          "minimum": 1,
+          "message": "書式の指定には `DateTimeFormatter.ofPattern(...)` を使ってください。"
+        }
+      ],
       "extraTasks": [
         {
           "kind": "applied",

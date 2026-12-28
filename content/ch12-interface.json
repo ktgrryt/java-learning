@@ -39,7 +39,7 @@
           "code": "interface Config {\n    int MAX = 100;              // public static final が付いている\n    String NAME = \"設定\";\n}\n\nclass Sample implements Config {\n    void show() {\n        System.out.println(NAME + \" の上限は \" + MAX);\n        // MAX = 200;           ← final なので代入はできない\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        new Sample().show();\n\n        // インターフェース名から直接読める（static だから）\n        System.out.println(Config.MAX);\n    }\n}\n"
         }
       ],
-      "task": "「挨拶できる」という約束 `Greeter` を決めて、日本語と英語の2通りで守ります。\n\n1. `Greeter` インターフェースを書く … `String greet(String name);` を1つ宣言する\n2. `JapaneseGreeter` … `Greeter` を実装し、`こんにちは、田中さん` の形の文字列を返す\n3. `EnglishGreeter` … `Greeter` を実装し、`Hello, Smith!` の形の文字列を返す\n\n実装するメソッドには **`public`** を付けてください（無いとコンパイルエラーになります）。\n\n入力は、1行目に個数 `k`（`0` もあります）、続く `k` 行に「種類 名前」（種類は `JP` か `EN`）です。\n\n`2` / `JP 田中` / `EN Smith` なら、出力はこうです（カンマのあとは半角スペース1つ）。\n\n```\nこんにちは、田中さん\nHello, Smith!\n```",
+      "task": "「挨拶できる」という約束 `Greeter` を決めて、日本語と英語の2通りで守ります。\n\n1. `Greeter` インターフェースを書く … `String greet(String name);` を1つ宣言する\n2. `JapaneseGreeter` … `Greeter` を実装し、`こんにちは、田中さん` の形の文字列を返す\n3. `EnglishGreeter` … `Greeter` を実装し、`Hello, Smith!` の形の文字列を返す\n\n実装するメソッドには **`public`** を付けてください（無いとコンパイルエラーになります）。\n\n入力は、1行目に個数 `k`（`0` もあります）、続く `k` 行に「種類 名前」（種類は `JP` か `EN`）です。\n\n`2` / `JP 田中` / `EN Smith` なら、出力はこうです（英語のカンマのあとは半角スペース1つ）。\n\n```\nこんにちは、田中さん\nHello, Smith!\n```",
       "starterCode": "import java.util.Scanner;\n\n// ① interface Greeter を書く\n\n// ② class JapaneseGreeter implements Greeter を書く\n\n// ③ class EnglishGreeter implements Greeter を書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        /* ①〜③が書けたら、この行と、下の「ここまで」の行を消す\n        for (int i = 0; i < k; i++) {\n            String type = sc.next();\n            String name = sc.next();\n\n            Greeter g;\n            if (type.equals(\"JP\")) {\n                g = new JapaneseGreeter();\n            } else {\n                g = new EnglishGreeter();\n            }\n            System.out.println(g.greet(name));\n        }\n        ここまで */\n    }\n}\n",
       "visibleCases": [
         {
@@ -138,9 +138,9 @@
           "solution": "import java.util.Scanner;\n\ninterface Priced {\n    int TAX = 10;\n    String UNIT = \"円\";\n\n    int price();\n}\n\nclass Book implements Priced {\n    private int base;\n    private int count;\n\n    Book(int base, int count) {\n        this.base = base;\n        this.count = count;\n    }\n\n    @Override\n    public int price() {\n        return base * count;\n    }\n\n    String label() {\n        return \"本 \" + price() + UNIT;\n    }\n}\n\nclass Ticket implements Priced {\n    private int base;\n\n    Ticket(int base) {\n        this.base = base;\n    }\n\n    @Override\n    public int price() {\n        return base;\n    }\n\n    String label() {\n        return \"券 \" + price() + UNIT;\n    }\n}\n\npublic class Main {\n\n    static int taxOf(Priced item) {\n        return item.price() * Priced.TAX / 100;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            String type = sc.next();\n            if (type.equals(\"B\")) {\n                int base = sc.nextInt();\n                int count = sc.nextInt();\n                Book b = new Book(base, count);\n                System.out.println(b.label() + \" 税 \" + taxOf(b) + Priced.UNIT);\n            } else {\n                int base = sc.nextInt();\n                Ticket t = new Ticket(base);\n                System.out.println(t.label() + \" 税 \" + taxOf(t) + Priced.UNIT);\n            }\n        }\n\n        System.out.println(\"税率 \" + Priced.TAX + \"%\");\n    }\n}\n",
           "sourceChecks": [
             {
-              "pattern": "Priced\\s*\\.\\s*(TAX|UNIT)",
-              "minimum": 3,
-              "message": "インターフェースの定数は `Priced.TAX` のようにインターフェース名からも読めます。両方の読み方を使ってください。"
+              "pattern": "Priced\\s*\\.\\s*TAX",
+              "minimum": 2,
+              "message": "`taxOf` の計算と最後の税率表示の両方で、数値を直書きせず定数 `Priced.TAX` を使ってください。"
             }
           ]
         }
@@ -155,7 +155,19 @@
             "`class A implements Greeter { }`"
           ],
           "answer": 1,
-          "explanation": "インターフェースのメソッドは暗黙的に `public` なので、実装側で `public` を省くと「狭くなっている」ためコンパイルエラーです。クラスがインターフェースを実装するときは `implements` を使います。"
+          "explanation": "クラスがインターフェースを実装するときは `extends` ではなく `implements` を使います。また、インターフェースの抽象メソッドはすべて実装する義務があるため、中身を書かない `class A implements Greeter { }` はコンパイルエラーになります。さらにインターフェースのメソッドは暗黙的に `public` なので、実装側で `public` を省くと「狭くなっている」ためコンパイルエラーです。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "interface\\s+Greeter",
+          "minimum": 1,
+          "message": "`interface Greeter` を定義してください。"
+        },
+        {
+          "pattern": "implements\\s+Greeter",
+          "minimum": 2,
+          "message": "`JapaneseGreeter` と `EnglishGreeter` の両方で `implements Greeter` を書いてください。"
         }
       ]
     },
@@ -227,7 +239,7 @@
         {
           "kind": "applied",
           "task": "インターフェースは、**別のインターフェースを `extends` でまとめられます**。「水陸両用」という型を作りましょう。\n\n1. `Flyable` と `Swimmable` の両方を受け継ぐ `Amphibious` を書く（中身は空）\n2. `Duck` が実装するものを、`Amphibious` 1つに書き換える\n3. ループの中で、要素ごとに当てはまるものをすべて出力する（`else` は使わない）\n\n| 判定 | 出力 |\n|---|---|\n| `Flyable` である | `fly()` の結果 |\n| `Swimmable` である | `swim()` の結果 |\n| `Duck` である | `カモは水陸両用` の形（名前は `getName()`） |\n\n入力は、1行目に個数 `k`（`0` もあります）、続く `k` 行に「種類 名前」（種類は両用が `A`、鳥が `B`、魚が `F`）です。`2` / `A カモ` / `B ツバメ` なら、出力はこうです。\n\n```\nカモは飛ぶ\nカモは泳ぐ\nカモは水陸両用\nツバメは飛ぶ\n```",
-          "starterCode": "import java.util.Scanner;\n\ninterface Flyable {\n    String fly();\n}\n\ninterface Swimmable {\n    String swim();\n}\n\n// ① interface Amphibious を書く\n\n// ② implements のあとを Amphibious だけにする\nclass Duck implements Flyable, Swimmable {\n    private String name;\n\n    Duck(String name) {\n        this.name = name;\n    }\n\n    String getName() {\n        return name;\n    }\n\n    @Override\n    public String fly() {\n        return name + \"は飛ぶ\";\n    }\n\n    @Override\n    public String swim() {\n        return name + \"は泳ぐ\";\n    }\n}\n\nclass Bird implements Flyable {\n    private String name;\n\n    Bird(String name) {\n        this.name = name;\n    }\n\n    @Override\n    public String fly() {\n        return name + \"は飛ぶ\";\n    }\n}\n\nclass Fish implements Swimmable {\n    private String name;\n\n    Fish(String name) {\n        this.name = name;\n    }\n\n    @Override\n    public String swim() {\n        return name + \"は泳ぐ\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        Object[] items = new Object[k];\n\n        for (int i = 0; i < k; i++) {\n            String type = sc.next();\n            String name = sc.next();\n            if (type.equals(\"A\")) {\n                items[i] = new Duck(name);\n            } else if (type.equals(\"B\")) {\n                items[i] = new Bird(name);\n            } else {\n                items[i] = new Fish(name);\n            }\n        }\n\n        for (Object o : items) {\n            // ③ 3つの if で、当てはまるものをすべて出力する\n        }\n    }\n}\n",
+          "starterCode": "import java.util.Scanner;\n\ninterface Flyable {\n    String fly();\n}\n\ninterface Swimmable {\n    String swim();\n}\n\n// ① interface Amphibious を書く\n\n// ② implements のあとを Amphibious だけにする\nclass Duck implements Flyable, Swimmable {\n    private String name;\n\n    Duck(String name) {\n        this.name = name;\n    }\n\n    String getName() {\n        return name;\n    }\n\n    @Override\n    public String fly() {\n        return name + \"は飛ぶ\";\n    }\n\n    @Override\n    public String swim() {\n        return name + \"は泳ぐ\";\n    }\n}\n\nclass Bird implements Flyable {\n    private String name;\n\n    Bird(String name) {\n        this.name = name;\n    }\n\n    @Override\n    public String fly() {\n        return name + \"は飛ぶ\";\n    }\n}\n\nclass Fish implements Swimmable {\n    private String name;\n\n    Fish(String name) {\n        this.name = name;\n    }\n\n    @Override\n    public String swim() {\n        return name + \"は泳ぐ\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        Object[] items = new Object[k];   // どのクラスも Object の子なので、まとめて入れられる\n\n        for (int i = 0; i < k; i++) {\n            String type = sc.next();\n            String name = sc.next();\n            if (type.equals(\"A\")) {\n                items[i] = new Duck(name);\n            } else if (type.equals(\"B\")) {\n                items[i] = new Bird(name);\n            } else {\n                items[i] = new Fish(name);\n            }\n        }\n\n        for (Object o : items) {\n            // ③ 3つの if で、当てはまるものをすべて出力する\n        }\n    }\n}\n",
           "visibleCases": [
             {
               "label": "3種類",
@@ -278,6 +290,11 @@
               "pattern": "implements\\s+Amphibious",
               "minimum": 1,
               "message": "`Flyable` と `Swimmable` を個別に書かず、両方を継承した `Amphibious` を `implements` してください。"
+            },
+            {
+              "pattern": "interface\\s+Amphibious\\s+extends\\s+(?:Flyable\\s*,\\s*Swimmable|Swimmable\\s*,\\s*Flyable)",
+              "minimum": 1,
+              "message": "`Amphibious` は `interface Amphibious extends Flyable, Swimmable` の形で両方のインターフェースを継承してください。"
             }
           ]
         }
@@ -289,7 +306,7 @@
       "objectiveIds": [
         "ch12-o3"
       ],
-      "explanation": "この回でできるようになること … **インターフェースに「既定の動き」を用意して、必要なクラスだけ書き直す**。\n\n## インターフェースにも実装を書ける\n\nインターフェースのメソッドは抽象メソッドだけではありません。Java 8で `default` と `static`、\nJava 9で `private` と `private static` メソッドが使えるようになりました。\n\n### default メソッド — 既定の実装\n\n```java\ninterface Greeter {\n    String name();\n\n    default String greet() {\n        return \"こんにちは、\" + name() + \"さん\";\n    }\n}\n```\n\n実装クラスは `name()` だけを実装して `greet()` をそのまま使うことも、`greet()` を上書きすることもできます。\n既定実装付きでメソッドを追加できるため、既存の実装クラスを壊さずにインターフェースを拡張しやすくなります。\n\n### static メソッド — インターフェース名から呼ぶ\n\n```java\ninterface Greeter {\n    static String rule() {\n        return \"挨拶は大事\";\n    }\n}\n\nSystem.out.println(Greeter.rule());\n```\n\nインターフェースの `static` メソッドは実装クラスへ継承されません。`Greeter.rule()` と呼びます。\n\n:::more `private` メソッド — インターフェースの中だけで使う共通処理\n`private` メソッドは、複数の `default` メソッドなどから使う内部ヘルパーです。実装クラスからは呼べず、上書きもできません。\n\n```java\ninterface Greeter {\n    String name();\n\n    private String decoratedName() {\n        return \"【\" + name() + \"】\";\n    }\n\n    default String greet() {\n        return \"こんにちは、\" + decoratedName();\n    }\n}\n```\n\n`private static` メソッドも定義でき、インスタンスに依存しない内部処理を共有できます。\n:::\n\n## まとめ\n\n| 種類 | 中身 | 実装クラスでの扱い |\n|---|---|---|\n| 暗黙に `public abstract` なメソッド | なし | 実装する義務がある |\n| `default` | あり | 継承され、上書きできる |\n| `static` | あり | 継承されず、インターフェース名から呼ぶ |\n| `private` / `private static` | あり | インターフェース内部だけで使う |\n\n> 💡 `default` から抽象メソッドを呼べます。実行時には実装クラス側の処理が選ばれます。",
+      "explanation": "この回でできるようになること … **インターフェースに「既定の動き」を用意して、必要なクラスだけ書き直す**。\n\n## インターフェースにも実装を書ける\n\nインターフェースのメソッドは抽象メソッドだけではありません。Java 8で `default` と `static`、\nJava 9で `private` と `private static` メソッドが使えるようになりました。\n\n### default メソッド — 既定の実装\n\n```java\ninterface Greeter {\n    String name();\n\n    default String greet() {\n        return \"こんにちは、\" + name() + \"さん\";\n    }\n}\n```\n\n実装クラスは `name()` だけを実装して `greet()` をそのまま使うことも、`greet()` を上書きすることもできます。\n既定実装付きでメソッドを追加できるため、既存の実装クラスを壊さずにインターフェースを拡張しやすくなります。\n\nなお、2つのインターフェースに同じ名前の `default` メソッドがある場合は、実装クラス側で上書きしてどちらを使うか決める必要があります（書かないとコンパイルエラーになります）。\n\n### static メソッド — インターフェース名から呼ぶ\n\n```java\ninterface Greeter {\n    static String rule() {\n        return \"挨拶は大事\";\n    }\n}\n\nSystem.out.println(Greeter.rule());\n```\n\nインターフェースの `static` メソッドは実装クラスへ継承されません。`Greeter.rule()` と呼びます。\n\n:::more `private` メソッド — インターフェースの中だけで使う共通処理\n`private` メソッドは、複数の `default` メソッドなどから使う内部ヘルパーです。実装クラスからは呼べず、上書きもできません。\n\n```java\ninterface Greeter {\n    String name();\n\n    private String decoratedName() {\n        return \"【\" + name() + \"】\";\n    }\n\n    default String greet() {\n        return \"こんにちは、\" + decoratedName();\n    }\n}\n```\n\n`private static` メソッドも定義でき、インスタンスに依存しない内部処理を共有できます。\n:::\n\n## まとめ\n\n| 種類 | 中身 | 実装クラスでの扱い |\n|---|---|---|\n| 暗黙に `public abstract` なメソッド | なし | 実装する義務がある |\n| `default` | あり | 継承され、上書きできる |\n| `static` | あり | 継承されず、インターフェース名から呼ぶ |\n| `private` / `private static` | あり | インターフェース内部だけで使う |\n\n> 💡 `default` から抽象メソッドを呼べます。実行時には実装クラス側の処理が選ばれます。",
       "samples": [
         {
           "caption": "default をそのまま使う / 上書きする",
@@ -345,7 +362,7 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "**1つ上書きすると、それを呼んでいる側の結果も変わります。** 税金のかからない商品 `TaxFree` で確かめます。\n\nひな形の `Item` では、`total()` が `price() + tax()` を返します。\n\n1. `TaxFree` で、`tax()` だけを上書きして `0` を返す（`total()` は書かない）\n2. ループの中で、1件を次の形で出力する。`円` は `u`（`Item.unit()` の結果）を使う\n\n```\n1000円 税 100円 合計 1100円\n```\n\n入力は、1行目に個数 `k`（`0` もあります）、続く `k` 行に「種類 価格」（ふつうの商品が `N`、税なしが `F`。価格は `0` 以上の整数）です。`2` / `N 1000` / `F 1000` なら、出力はこうです。\n\n```\n1000円 税 100円 合計 1100円\n1000円 税 0円 合計 1000円\n```",
+          "task": "**1つ上書きすると、それを呼んでいる側の結果も変わります。** 税金のかからない商品 `TaxFree` で確かめます。\n\nひな形の `Item` では、`total()` が `price() + tax()` を返します。\n\n1. `TaxFree` で、`@Override` を付けて `tax()` だけを上書きし、`0` を返す（`total()` は書かない）\n2. ループの中で、1件を次の形で出力する。`円` は `u`（`Item.unit()` の結果）を使う\n\n```\n1000円 税 100円 合計 1100円\n```\n\n入力は、1行目に個数 `k`（`0` もあります）、続く `k` 行に「種類 価格」（ふつうの商品が `N`、税なしが `F`。価格は `0` 以上の整数）です。`2` / `N 1000` / `F 1000` なら、出力はこうです。\n\n```\n1000円 税 100円 合計 1100円\n1000円 税 0円 合計 1000円\n```",
           "starterCode": "import java.util.Scanner;\n\ninterface Item {\n    int price();\n\n    default int tax() {\n        return price() / 10;\n    }\n\n    default int total() {\n        return price() + tax();\n    }\n\n    static String unit() {\n        return \"円\";\n    }\n}\n\nclass Normal implements Item {\n    private int p;\n\n    Normal(int p) {\n        this.p = p;\n    }\n\n    @Override\n    public int price() {\n        return p;\n    }\n}\n\nclass TaxFree implements Item {\n    private int p;\n\n    TaxFree(int p) {\n        this.p = p;\n    }\n\n    @Override\n    public int price() {\n        return p;\n    }\n\n    // ① tax() だけを上書きする\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            String type = sc.next();\n            int p = sc.nextInt();\n\n            Item item;\n            if (type.equals(\"N\")) {\n                item = new Normal(p);\n            } else {\n                item = new TaxFree(p);\n            }\n\n            String u = Item.unit();\n            // ② 価格・税・合計を1行で出力する\n        }\n    }\n}\n",
           "visibleCases": [
             {
@@ -411,7 +428,7 @@
             "実装クラスから `Impl.rule()` として呼べる"
           ],
           "answer": 0,
-          "explanation": "インターフェースの `static` メソッドは **実装クラスに継承されません**。インターフェース名から呼ぶだけです。一方 `default` メソッドは継承され、上書きもできます。"
+          "explanation": "インターフェースの `static` メソッドは **実装クラスに継承されない** ため、実装クラスで上書きできず、インスタンスからの `impl.rule()` や実装クラスからの `Impl.rule()` もコンパイルエラーになります。インターフェース名から `Greeter.rule()` としてだけ呼べます。一方 `default` メソッドは継承され、上書きもできます。"
         }
       ]
     },
@@ -421,7 +438,7 @@
       "objectiveIds": [
         "ch12-o4"
       ],
-      "explanation": "この回でできるようになること … **「中身も共有したいなら抽象クラス、できることの約束ならインターフェース」と選び分ける**。\n\n## どちらを使えばいいのか\n\n抽象クラスとインターフェースには次の違いがあります。\n\n| | 抽象クラス | インターフェース |\n|---|---|---|\n| いくつ使えるか | 直接継承は1つ（`extends`） | 複数実装できる（`implements`） |\n| インスタンスの状態 | フィールドを持てる | インスタンスフィールドは持てない。宣言したフィールドは定数 |\n| コンストラクタ | 持てる | 持てない |\n| 実装のあるメソッド | アクセス修飾子を含め自由に書ける | `default`、`static`、`private`、`private static` を書ける |\n| 抽象メソッド | 任意の可視性（`private` を除く）を選べる | 暗黙に `public abstract` |\n\n:::more `private` メソッドは、外からどう見えるか\n`private` なインターフェースメソッドは内部ヘルパーであり、実装クラスへ公開されません。\n外部へ見せるインスタンスメソッドは、基本的に `public` な抽象メソッドまたは `default` メソッドです。\n:::\n\n判断の目安は次のとおりです。\n\n- **共通の状態や基底実装を共有する密接な型階層** → 抽象クラス\n- **実装クラスをまたいで能力や契約を表す** → インターフェース\n\n## 両方を同時に使う\n\n```java\nabstract class Employee {\n    protected final String name;\n    protected final int salary;\n\n    Employee(String name, int salary) {\n        this.name = name;\n        this.salary = salary;\n    }\n\n    abstract String role();\n}\n\ninterface Bonusable {\n    int bonus();\n}\n\nclass Manager extends Employee implements Bonusable {\n    Manager(String name, int salary) { super(name, salary); }\n    @Override String role() { return \"管理職\"; }\n    @Override public int bonus() { return salary / 10; }\n}\n```\n\n`Manager` は共通の状態を `Employee` から受け継ぎ、賞与を計算できるという契約を `Bonusable` で表します。\n\n```java\nfor (Employee e : employees) {\n    int total = e.salary;\n    if (e instanceof Bonusable b) {\n        total += b.bonus();\n    }\n    System.out.println(e.name + \" \" + e.role() + \" 支給 \" + total);\n}\n```\n\n> ⚠️ クラス宣言では `extends` を先、`implements` を後に書きます。",
+      "explanation": "この回でできるようになること … **「中身も共有したいなら抽象クラス、できることの約束ならインターフェース」と選び分ける**。\n\n## どちらを使えばいいのか\n\n抽象クラスとインターフェースには次の違いがあります。\n\n| | 抽象クラス | インターフェース |\n|---|---|---|\n| いくつ使えるか | 直接継承は1つ（`extends`） | 複数実装できる（`implements`） |\n| インスタンスの状態 | フィールドを持てる | インスタンスフィールドは持てない。宣言したフィールドは定数 |\n| コンストラクタ | 持てる | 持てない |\n| 実装のあるメソッド | アクセス修飾子を含め自由に書ける | `default`、`static`、`private`、`private static` を書ける |\n| 抽象メソッド | 任意の見える範囲（`private` を除く）を選べる | 暗黙に `public abstract` |\n\n:::more `private` メソッドは、外からどう見えるか\n`private` なインターフェースメソッドは内部ヘルパーであり、実装クラスへ公開されません。\n外部へ見せるインスタンスメソッドは、基本的に `public` な抽象メソッドまたは `default` メソッドです。\n:::\n\n判断の目安は次のとおりです。\n\n- **共通の状態や共通の実装を共有する、親子関係がはっきりした型** → 抽象クラス\n- **実装クラスをまたいで能力や約束を表す** → インターフェース\n\n## 両方を同時に使う\n\n```java\nabstract class Employee {\n    protected final String name;\n    protected final int salary;\n\n    Employee(String name, int salary) {\n        this.name = name;\n        this.salary = salary;\n    }\n\n    abstract String role();\n}\n\ninterface Bonusable {\n    int bonus();\n}\n\nclass Manager extends Employee implements Bonusable {\n    Manager(String name, int salary) { super(name, salary); }\n    @Override String role() { return \"管理職\"; }\n    @Override public int bonus() { return salary / 10; }\n}\n```\n\n`Manager` は共通の状態を `Employee` から受け継ぎ、賞与を計算できるという約束を `Bonusable` で表します。\n\n```java\nfor (Employee e : employees) {\n    int total = e.salary;\n    if (e instanceof Bonusable b) {\n        total += b.bonus();\n    }\n    System.out.println(e.name + \" \" + e.role() + \" 支給 \" + total);\n}\n```\n\n> ⚠️ クラス宣言では `extends` を先、`implements` を後に書きます。",
       "samples": [
         {
           "caption": "抽象クラス + インターフェースの組み合わせ",
@@ -560,7 +577,7 @@
             "`class Manager extends Employee, Bonusable`"
           ],
           "answer": 1,
-          "explanation": "順番は **`extends` が先、`implements` が後** です。`extends` に書けるクラスは1つだけ、`implements` はカンマでいくつでも並べられます。"
+          "explanation": "順番は **`extends` が先、`implements` が後** です（`implements` を先に書くとコンパイルエラー）。また、クラス（`Employee`）を受け継ぐのは `extends`、インターフェース（`Bonusable`）を実装するのは `implements` なので、抽象クラスを `implements` に並べたり、インターフェースを `extends` に並べたりすることもできません。`extends` に書けるクラスは1つだけ、`implements` はカンマでいくつでも並べられます。"
         }
       ]
     },
@@ -572,10 +589,10 @@
         "ch12-o2",
         "ch12-o3"
       ],
-      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| できることだけを決める | `interface Greeter { String greet(); }` |\n| 中身を書く | `class Cat implements Greeter { public String greet() { … } }` |\n| 2つ以上を実装する | `class A implements Named, Priced { … }` |\n| 継承と両方 | `class A extends Base implements Named { … }` |\n| 共通の中身を用意しておく | `default String hello() { return \"hi\"; }` |\n| 使う側 | `Greeter g = new Cat();`（実装クラスを差し替えられる） |\n\n### 間違えやすいところ\n\n- 実装するメソッドには `public` が要る。省くとコンパイルエラーになる\n- `default` メソッドの中から、まだ中身の決まっていないメソッドを呼べる。実際に動くのは実装クラスのもの\n- インターフェースは値を覚えておけない。値を持たせたいときは抽象クラスを使う",
+      "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| できることだけを決める | `interface Greeter { String greet(); }` |\n| 中身を書く | `class Cat implements Greeter { public String greet() { … } }` |\n| 2つ以上を実装する | `class A implements Named, Priced { … }` |\n| 継承と両方 | `class A extends Base implements Named { … }` |\n| 共通の中身を用意しておく | `default String hello() { return \"hi\"; }` |\n| 使う側 | `Greeter g = new Cat();`（実装クラスを差し替えられる） |\n\n### 間違えやすいところ\n\n- 実装するメソッドには `public` が要る。省くとコンパイルエラーになる\n- `default` メソッドの中から、まだ中身の決まっていないメソッドを呼べる。実際に動くのは実装クラスのもの\n- インターフェースはインスタンスごとに違う値を覚えておけない（定数しか置けない）。値を持たせたいときは抽象クラスを使う",
       "samples": [],
       "task": "【基本】同じ `format` という約束を、2つのクラスがそれぞれの方法で守ります。\n\n- `UpperFormatter` … `text` を大文字にして返す\n- `BracketFormatter` … `text` を `[` と `]` で囲んで返す\n\nどちらを使うかを決めるところは、ひな形にあります。\n\n入力は「`upper` か `bracket` 文字列」です。`upper java` なら `JAVA`、`bracket java` なら `[java]` と出力します。",
-      "starterCode": "import java.util.*;\n\ninterface Formatter {\n    String format(String text);\n}\n\nclass UpperFormatter implements Formatter {\n    public String format(String text) {\n        // TODO: text を大文字にして返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\nclass BracketFormatter implements Formatter {\n    public String format(String text) {\n        // TODO: text を [ ] で囲んで返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String mode = sc.next(), text = sc.next();\n        Formatter f = mode.equals(\"upper\") ? new UpperFormatter() : new BracketFormatter();\n        System.out.println(f.format(text));\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\ninterface Formatter {\n    String format(String text);\n}\n\nclass UpperFormatter implements Formatter {\n    @Override\n    public String format(String text) {\n        // TODO: text を大文字にして返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\nclass BracketFormatter implements Formatter {\n    @Override\n    public String format(String text) {\n        // TODO: text を [ ] で囲んで返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String mode = sc.next(), text = sc.next();\n        Formatter f = mode.equals(\"upper\") ? new UpperFormatter() : new BracketFormatter();\n        System.out.println(f.format(text));\n    }\n}\n",
       "visibleCases": [
         {
           "label": "大文字",
@@ -604,12 +621,12 @@
         "どちらのクラスも同じ名前のメソッドを持ち、中身だけが違います。",
         "大文字にするのは `return text.toUpperCase();`、囲むのは `return \"[\" + text + \"]\";` です。"
       ],
-      "solution": "import java.util.*;\n\ninterface Formatter {\n    String format(String text);\n}\n\nclass UpperFormatter implements Formatter {\n    public String format(String text) {\n        return text.toUpperCase();\n    }\n}\n\nclass BracketFormatter implements Formatter {\n    public String format(String text) {\n        return \"[\" + text + \"]\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String mode = sc.next(), text = sc.next();\n        Formatter f = mode.equals(\"upper\") ? new UpperFormatter() : new BracketFormatter();\n        System.out.println(f.format(text));\n    }\n}\n",
+      "solution": "import java.util.*;\n\ninterface Formatter {\n    String format(String text);\n}\n\nclass UpperFormatter implements Formatter {\n    @Override\n    public String format(String text) {\n        return text.toUpperCase();\n    }\n}\n\nclass BracketFormatter implements Formatter {\n    @Override\n    public String format(String text) {\n        return \"[\" + text + \"]\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String mode = sc.next(), text = sc.next();\n        Formatter f = mode.equals(\"upper\") ? new UpperFormatter() : new BracketFormatter();\n        System.out.println(f.format(text));\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "drill",
-          "task": "【組み合わせ】1つのクラスで、インターフェースを**2つ同時に**実装します。`Product` は `Named`（名前を返す）と `Priced`（価格を返す）の両方です。\n\n- `name()` … フィールドの `name` を返す\n- `price()` … フィールドの `price` を返す\n\n入力は1行で「商品名 価格」です。`coffee 450` なら `coffee:450円` と表示されます。",
-          "starterCode": "import java.util.*;\n\ninterface Named {\n    String name();\n}\n\ninterface Priced {\n    int price();\n}\n\nclass Product implements Named, Priced {\n    private String name;\n    private int price;\n\n    Product(String n, int p) {\n        name = n;\n        price = p;\n    }\n\n    public String name() {\n        // TODO: フィールドの name を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public int price() {\n        // TODO: フィールドの price を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product p = new Product(sc.next(), sc.nextInt());\n        System.out.println(p.name() + \":\" + p.price() + \"円\");\n    }\n}\n",
+          "task": "【組み合わせ】1つのクラスで、インターフェースを**2つ同時に**実装します。`Product` は `Named`（名前を返す）と `Priced`（価格を返す）の両方です。\n\n- `Product` に `implements Named, Priced` を付ける\n- `name()` … フィールドの `name` を返す\n- `price()` … フィールドの `price` を返す\n\n入力は1行で「商品名 価格」です。`coffee 450` なら `coffee:450円` と表示されます。",
+          "starterCode": "import java.util.*;\n\ninterface Named {\n    String name();\n}\n\ninterface Priced {\n    int price();\n}\n\n/* Product が書けたら、この行と、下の「ここまで」の行を消す\n// TODO: Named と Priced の両方を implements する\nclass Product {\n    private String name;\n    private int price;\n\n    Product(String n, int p) {\n        name = n;\n        price = p;\n    }\n\n    @Override\n    public String name() {\n        // TODO: フィールドの name を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    @Override\n    public int price() {\n        // TODO: フィールドの price を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n}\nここまで */\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        /* Product が書けたら、この行と、下の「ここまで」の行を消す\n        Product p = new Product(sc.next(), sc.nextInt());\n        System.out.println(p.name() + \":\" + p.price() + \"円\");\n        ここまで */\n    }\n}\n",
           "visibleCases": [
             {
               "label": "商品",
@@ -630,15 +647,22 @@
             }
           ],
           "hints": [
-            "メソッドの名前は、`Named` と `Priced` で決まっています。書くのは、返す値だけです。",
+            "`class Product implements Named, Priced {` のように、カンマで区切って2つのインターフェースを並べます。",
             "`name()` は `return name;`、`price()` は `return price;` です。かっこの付かないほうが、フィールドです。"
           ],
-          "solution": "import java.util.*;\n\ninterface Named {\n    String name();\n}\n\ninterface Priced {\n    int price();\n}\n\nclass Product implements Named, Priced {\n    private String name;\n    private int price;\n\n    Product(String n, int p) {\n        name = n;\n        price = p;\n    }\n\n    public String name() {\n        return name;\n    }\n\n    public int price() {\n        return price;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product p = new Product(sc.next(), sc.nextInt());\n        System.out.println(p.name() + \":\" + p.price() + \"円\");\n    }\n}\n"
+          "solution": "import java.util.*;\n\ninterface Named {\n    String name();\n}\n\ninterface Priced {\n    int price();\n}\n\nclass Product implements Named, Priced {\n    private String name;\n    private int price;\n\n    Product(String n, int p) {\n        name = n;\n        price = p;\n    }\n\n    @Override\n    public String name() {\n        return name;\n    }\n\n    @Override\n    public int price() {\n        return price;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product p = new Product(sc.next(), sc.nextInt());\n        System.out.println(p.name() + \":\" + p.price() + \"円\");\n    }\n}\n",
+          "sourceChecks": [
+            {
+              "pattern": "implements\\s+(?:Named\\s*,\\s*Priced|Priced\\s*,\\s*Named)",
+              "minimum": 1,
+              "message": "`Product` に `implements Named, Priced` と書いて、2つのインターフェースを同時に実装してください。"
+            }
+          ]
         },
         {
           "kind": "applied",
           "task": "【実践】どの配送方法にも共通する「5000円以上なら送料無料」を、`Shipping` の `default` メソッドに**1回だけ**書きます。\n\n- `fee(int amount)` … 購入額が `5000` 以上なら `0`、それより少なければ `baseFee()` の値を返す\n\n`baseFee()` は配送方法ごとに違うので、`StandardShipping` が `600` と決めています（ひな形にあります）。\n\n入力は、購入額（`0` 以上の整数）が1つです。`5000` なら `0`、`4999` なら `600` と表示されます。",
-          "starterCode": "import java.util.*;\n\ninterface Shipping {\n    int baseFee();\n\n    default int fee(int amount) {\n        // TODO: 5000 以上なら 0、それ以外は baseFee() を返す\n        return -1;   // 仮の値。書けたら消す\n    }\n}\n\nclass StandardShipping implements Shipping {\n    public int baseFee() {\n        return 600;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Shipping s = new StandardShipping();\n        System.out.println(s.fee(new Scanner(System.in).nextInt()));\n    }\n}\n",
+          "starterCode": "import java.util.*;\n\ninterface Shipping {\n    int baseFee();\n\n    default int fee(int amount) {\n        // TODO: 5000 以上なら 0、それ以外は baseFee() を返す\n        return -1;   // 仮の値。書けたら消す\n    }\n}\n\nclass StandardShipping implements Shipping {\n    @Override\n    public int baseFee() {\n        return 600;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Shipping s = new StandardShipping();\n        System.out.println(s.fee(new Scanner(System.in).nextInt()));\n    }\n}\n",
           "visibleCases": [
             {
               "label": "送料無料",
@@ -667,12 +691,17 @@
             "`5000` 以上なら `0`、そうでなければ `baseFee()` の結果を返します。",
             "`baseFee()` は、このインターフェースを実装するクラスが中身を書くメソッドです。`default` メソッドの中から呼べます。"
           ],
-          "solution": "import java.util.*;\n\ninterface Shipping {\n    int baseFee();\n\n    default int fee(int amount) {\n        return amount >= 5000 ? 0 : baseFee();\n    }\n}\n\nclass StandardShipping implements Shipping {\n    public int baseFee() {\n        return 600;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Shipping s = new StandardShipping();\n        System.out.println(s.fee(new Scanner(System.in).nextInt()));\n    }\n}\n",
+          "solution": "import java.util.*;\n\ninterface Shipping {\n    int baseFee();\n\n    default int fee(int amount) {\n        return amount >= 5000 ? 0 : baseFee();\n    }\n}\n\nclass StandardShipping implements Shipping {\n    @Override\n    public int baseFee() {\n        return 600;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Shipping s = new StandardShipping();\n        System.out.println(s.fee(new Scanner(System.in).nextInt()));\n    }\n}\n",
           "sourceChecks": [
             {
-              "pattern": "amount\\s*>=\\s*5000|5000\\s*<=\\s*amount",
+              "pattern": "amount\\s*(?:>=|<)\\s*5000|5000\\s*(?:<=|>)\\s*amount",
               "minimum": 1,
               "message": "`fee` の中で購入額が5000円以上かを判定してください（`default` メソッドの中に判定を書きます）。"
+            },
+            {
+              "pattern": "baseFee\\s*\\(\\s*\\)",
+              "minimum": 3,
+              "message": "送料の金額を直書きせず、`default` メソッド `fee` の中から `baseFee()` を呼んでください。"
             }
           ]
         }

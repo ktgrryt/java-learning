@@ -28,7 +28,7 @@
       "objectiveIds": [
         "ch10-o1"
       ],
-      "explanation": "この回でできるようになること … **すでにあるクラスを受け継いで、足りない分だけを書く**。\n\n## 同じものを2回書きたくない\n\n犬のクラスと猫のクラスを作るとします。名前を持ち、自己紹介する — ここは同じです。\n\n```java\nclass Dog {\n    String name;\n    void intro() { System.out.println(\"私は\" + name + \"です\"); }\n    void cry()   { System.out.println(name + \"「ワン」\"); }\n}\n\nclass Cat {\n    String name;                                              // 同じ\n    void intro() { System.out.println(\"私は\" + name + \"です\"); }  // 同じ\n    void cry()   { System.out.println(name + \"「ニャー」\"); }\n}\n```\n\n共通部分を1か所にまとめたい。そのための仕組みが **継承** です。\n\n```java\nclass Animal {                    // 共通部分をここに集める\n    String name;\n\n    void intro() {\n        System.out.println(\"私は\" + name + \"です\");\n    }\n}\n\nclass Dog extends Animal {        // Animal を受け継ぐ\n    void cry() {\n        System.out.println(name + \"「ワン」\");\n    }\n}\n\nclass Cat extends Animal {\n    void cry() {\n        System.out.println(name + \"「ニャー」\");\n    }\n}\n```\n\n`extends` を書くだけで、`Dog` は `Animal` のフィールドとメソッドを\n**自分のものとして** 使えます。\n\n```java\nDog d = new Dog();\nd.name = \"ポチ\";       // Animal から受け継いだフィールド\nd.intro();             // Animal から受け継いだメソッド\nd.cry();               // Dog 自身のメソッド\n```\n\n```svg 共通部分を親に集め、`extends` で受け継ぐ。親を知らなくても子は親のものを使える\n<svg viewBox=\"0 0 720 268\">\n  <rect class=\"fig-box-accent\" x=\"250\" y=\"40\" width=\"220\" height=\"80\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"360\" y=\"60\" text-anchor=\"middle\">class Animal</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"268\" y=\"86\">String name;</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"268\" y=\"108\">void intro()</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"490\" y=\"60\">受け継ぐ … フィールド・メソッド</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"490\" y=\"86\">受け継がない … private・コンストラクタ</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"490\" y=\"110\">private の代わりに protected を使う</text>\n\n  <rect class=\"fig-box\" x=\"60\" y=\"160\" width=\"220\" height=\"76\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"170\" y=\"180\" text-anchor=\"middle\">class Dog extends Animal</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"78\" y=\"206\">void cry() 「ワン」</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"78\" y=\"226\">name と intro() も持っている</text>\n\n  <rect class=\"fig-box\" x=\"440\" y=\"160\" width=\"220\" height=\"76\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"550\" y=\"180\" text-anchor=\"middle\">class Cat extends Animal</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"458\" y=\"206\">void cry() 「ニャー」</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"458\" y=\"226\">違うのは cry() だけ</text>\n\n  <line class=\"fig-line-accent\" x1=\"170\" y1=\"158\" x2=\"300\" y2=\"124\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line-accent\" x1=\"550\" y1=\"158\" x2=\"420\" y2=\"124\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"196\" y=\"140\">extends</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"470\" y=\"140\">extends</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"258\" text-anchor=\"middle\">extends に書けるクラスは1つだけ。「Dog は Animal である」が成り立つときに使う</text>\n</svg>\n```\n\n### 呼び方\n\n- `Animal` … **スーパークラス**（親クラス、基底クラス）\n- `Dog` `Cat` … **サブクラス**（子クラス、派生クラス）\n\n継承は「**Dog は Animal である**（is-a 関係）」が成り立つときに使います。\n「犬は動物である」は自然なので継承が合っています。\n逆に「車はエンジンである」は変なので、そこは継承ではなくフィールドとして持たせます。\n\n## 継承で受け継がないもの\n\nすべてが受け継がれるわけではありません。\n\n- **`private` なメンバー** … サブクラスからは見えません\n- **コンストラクタ** … 受け継がれません（次のレッスンで扱います）\n\n`private` の代わりに **`protected`** を使うと、サブクラスからは見えるようになります\n（第9章の表を思い出してください）。\n\n```java\nclass Animal {\n    private String secret;      // Dog からは見えない\n    protected String name;      // Dog からは見える\n}\n```\n\n## Java の継承は1つだけ\n\n**`extends` に書けるクラスは1つだけ** です。2つ以上の親を持つことはできません。\n\n```java\nclass Dog extends Animal, Pet { }    // ❌ コンパイルエラー\n```\n\n「複数の性質を持たせたい」ときはインターフェース（第12章）を使います。\n\n> 💡 何も `extends` しないクラスは、暗黙のうちに `Object` クラスを継承しています。そのためどんなクラスでも `toString()` や `equals()` を持っています（第10章の最後で扱います）。\n\n> ⚠️ 間違えやすい点 … `final` を付けたクラスは継承できません。`String` が `final class` なのは、勝手に振る舞いを変えられると困るからです。",
+      "explanation": "この回でできるようになること … **すでにあるクラスを受け継いで、足りない分だけを書く**。\n\n## 同じものを2回書きたくない\n\n犬のクラスと猫のクラスを作るとします。名前を持ち、自己紹介する — ここは同じです。\n\n```java\nclass Dog {\n    String name;\n    void intro() { System.out.println(\"私は\" + name + \"です\"); }\n    void cry()   { System.out.println(name + \"「ワン」\"); }\n}\n\nclass Cat {\n    String name;                                              // 同じ\n    void intro() { System.out.println(\"私は\" + name + \"です\"); }  // 同じ\n    void cry()   { System.out.println(name + \"「ニャー」\"); }\n}\n```\n\n共通部分を1か所にまとめたい。そのための仕組みが **継承** です。\n\n```java\nclass Animal {                    // 共通部分をここに集める\n    String name;\n\n    void intro() {\n        System.out.println(\"私は\" + name + \"です\");\n    }\n}\n\nclass Dog extends Animal {        // Animal を受け継ぐ\n    void cry() {\n        System.out.println(name + \"「ワン」\");\n    }\n}\n\nclass Cat extends Animal {\n    void cry() {\n        System.out.println(name + \"「ニャー」\");\n    }\n}\n```\n\n`extends` を書くだけで、`Dog` は `Animal` のフィールドとメソッドを\n**自分のものとして** 使えます。\n\n```java\nDog d = new Dog();\nd.name = \"ポチ\";       // Animal から受け継いだフィールド\nd.intro();             // Animal から受け継いだメソッド\nd.cry();               // Dog 自身のメソッド\n```\n\n```svg 共通部分を親に集め、`extends` で受け継ぐ。子に書き直さなくても親のものを使える\n<svg viewBox=\"0 0 720 268\">\n  <rect class=\"fig-box-accent\" x=\"250\" y=\"40\" width=\"220\" height=\"80\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"360\" y=\"60\" text-anchor=\"middle\">class Animal</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"268\" y=\"86\">String name;</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"268\" y=\"108\">void intro()</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"490\" y=\"60\">受け継ぐ … フィールド・メソッド</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"490\" y=\"86\">受け継がない … private・コンストラクタ</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"490\" y=\"110\">private の代わりに protected を使う</text>\n\n  <rect class=\"fig-box\" x=\"60\" y=\"160\" width=\"220\" height=\"76\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"170\" y=\"180\" text-anchor=\"middle\">class Dog extends Animal</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"78\" y=\"206\">void cry() 「ワン」</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"78\" y=\"226\">name と intro() も持っている</text>\n\n  <rect class=\"fig-box\" x=\"440\" y=\"160\" width=\"220\" height=\"76\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"550\" y=\"180\" text-anchor=\"middle\">class Cat extends Animal</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"458\" y=\"206\">void cry() 「ニャー」</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"458\" y=\"226\">違うのは cry() だけ</text>\n\n  <line class=\"fig-line-accent\" x1=\"170\" y1=\"158\" x2=\"300\" y2=\"124\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line-accent\" x1=\"550\" y1=\"158\" x2=\"420\" y2=\"124\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"196\" y=\"140\">extends</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"470\" y=\"140\">extends</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"258\" text-anchor=\"middle\">extends に書けるクラスは1つだけ。「Dog は Animal である」が成り立つときに使う</text>\n</svg>\n```\n\n### 呼び方\n\n- `Animal` … **スーパークラス**（親クラス、基底クラス）\n- `Dog` `Cat` … **サブクラス**（子クラス、派生クラス）\n\n継承は「**Dog は Animal である**（is-a 関係）」が成り立つときに使います。\n「犬は動物である」は自然なので継承が合っています。\n逆に「車はエンジンである」は変なので、そこは継承ではなくフィールドとして持たせます。\n\n## 継承で受け継がないもの\n\nすべてが受け継がれるわけではありません。\n\n- **`private` なメンバー** … サブクラスからは見えません\n- **コンストラクタ** … 受け継がれません（`10-3` で扱います）\n\n`private` の代わりに **`protected`** を使うと、サブクラスからは見えるようになります\n（第9章の表を思い出してください）。\n\n```java\nclass Animal {\n    private String secret;      // Dog からは見えない\n    protected String name;      // Dog からは見える\n}\n```\n\n## Java の継承は1つだけ\n\n**`extends` に書けるクラスは1つだけ** です。2つ以上の親を持つことはできません。\n\n```java\nclass Dog extends Animal, Pet { }    // ❌ コンパイルエラー\n```\n\n「複数の性質を持たせたい」ときはインターフェース（第12章）を使います。\n\n> 💡 何も `extends` しないクラスは、暗黙のうちに `Object` クラスを継承しています。そのためどんなクラスでも `toString()` や `equals()` を持っています（`10-4` で扱います）。\n\n> ⚠️ 間違えやすい点 … `final` を付けたクラスは継承できません。`String` が `final class` なのは、勝手に振る舞いを変えられると困るからです。",
       "samples": [
         {
           "caption": "共通部分を Animal にまとめる",
@@ -130,9 +130,21 @@
             {
               "pattern": "getHidden\\s*\\(",
               "minimum": 2,
-              "message": "`hidden` は `private` なのでサブクラスから直接は読めません。`getHidden()` を作り、`Child` から呼んでください。"
+              "message": "`hidden` は `private` なので直接読めません。親の `getHidden()` を `Child` から呼んでください。"
             }
           ]
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "class\\s+Dog\\s+extends\\s+Animal",
+          "minimum": 1,
+          "message": "`Dog` は `class Dog extends Animal` として `Animal` を継承してください。"
+        },
+        {
+          "pattern": "class\\s+Cat\\s+extends\\s+Animal",
+          "minimum": 1,
+          "message": "`Cat` は `class Cat extends Animal` として `Animal` を継承してください。"
         }
       ]
     },
@@ -142,7 +154,7 @@
       "objectiveIds": [
         "ch10-o2"
       ],
-      "explanation": "この回でできるようになること … **受け継いだメソッドの動きを、自分用に書き直す**。\n\n## 受け継いだメソッドを作り直す\n\n親のメソッドが自分に合わないなら、**同じ形のメソッドをサブクラスで書き直せます**。\nこれを **オーバーライド（上書き）** といいます。\n\n```java\nclass Animal {\n    String name;\n\n    void cry() {\n        System.out.println(name + \"「…」\");\n    }\n}\n\nclass Dog extends Animal {\n    @Override\n    void cry() {                                   // 上書きする\n        System.out.println(name + \"「ワン」\");\n    }\n}\n```\n\n`Dog` に対して `cry()` を呼ぶと、**サブクラスの方** が動きます。\n\n```java\nDog d = new Dog();\nd.name = \"ポチ\";\nd.cry();              // ポチ「ワン」 ← Animal の方は動かない\n```\n\n## @Override は保険\n\n`@Override` は「これは上書きのつもりです」というコンパイラへの申告です。\n書かなくても動きますが、**書いておくと間違いをコンパイルエラーで教えてくれます**。\n\n```java\nclass Dog extends Animal {\n    @Override\n    void cly() { }         // ❌ コンパイルエラー：親にそんなメソッドはない\n}\n```\n\n`@Override` がないと、これは「`cly` という新しいメソッドを作った」と解釈され、\n**エラーにならないまま `cry()` は親のまま** になります。原因を探すのに苦労する種類のバグです。\n上書きするときは必ず付けましょう。\n\n:::more 上書きになるための、くわしい条件（確認クイズに1問出ます）\n「同じ形」の意味は厳密に決まっています。安全に実装するために押さえましょう。\n\n| 項目 | 条件 |\n|---|---|\n| メソッド名 | 完全に同じ |\n| 引数の型と数と順番 | 完全に同じ |\n| 戻り値の型 | 同じ、またはそのサブクラス（共変戻り値） |\n| アクセス修飾子 | 同じか、**より広い**（`protected` → `public` はOK） |\n| 検査例外 | 同じか、**より狭い**（増やせない） |\n\n> ⚠️ 間違えやすい点 … 引数の型を変えると、それは上書きではなく **オーバーロード**（別のメソッド）になります。\n\n```java\nclass Animal {\n    void cry() { }\n}\n\nclass Dog extends Animal {\n    void cry(int times) { }     // 上書きではない。cry() は親のまま残る\n}\n```\n\n> ⚠️ 間違えやすい点 … アクセス修飾子を **狭く** するとコンパイルエラーです。\n\n```java\nclass Animal {\n    public void cry() { }\n}\n\nclass Dog extends Animal {\n    private void cry() { }      // ❌ public より狭いのでエラー\n}\n```\n\n「親の型で使えていたものが、子になったら使えなくなる」ことを防ぐためです。\n:::\n\n:::more 上書きできないもの（`final` と `static`）\n- **`final` なメソッド** … 上書き禁止の宣言です\n- **`static` なメソッド** … 上書きではなく **隠蔽（hiding）** になります\n\n隠蔽になると何が変わるのか、同じ名前で両方を書いて比べます。\n\n```java\nclass Animal {\n    String name()        { return \"動物\"; }     // static なし\n    static String kind() { return \"動物\"; }     // static あり\n}\n\nclass Dog extends Animal {\n    @Override\n    String name()        { return \"犬\"; }\n    static String kind() { return \"犬\"; }\n}\n```\n\n```java\nAnimal a = new Dog();      // 変数の型は Animal、実体は Dog\n\nSystem.out.println(a.name());   // 犬     ← 実体（Dog）で決まる＝上書き\nSystem.out.println(a.kind());   // 動物   ← 変数の型（Animal）で決まる＝隠蔽\n```\n\n同じ `a` に対する呼び出しなのに、答えの決め方が違います。上書きされたインスタンスメソッドは\n**実行時に実体を見て** 選ばれますが、`static` メソッドは **コンパイル時に書かれた型を見て**\n選ばれます。`Dog` を入れたのに `動物` が返るのは、この行が `Animal.kind()` と書いたのと\n同じ意味になるためです。\n\n> 💡 `static` メソッドを継承先で同じ名前で書くのは混乱の元なので、避けるのが無難です。呼ぶときも `Animal.kind()` のようにクラス名から書けば、どちらが動くか読んで分かります。\n:::",
+      "explanation": "この回でできるようになること … **受け継いだメソッドの動きを、自分用に書き直す**。\n\n## 受け継いだメソッドを作り直す\n\n親のメソッドが自分に合わないなら、**同じ形のメソッドをサブクラスで書き直せます**。\nこれを **オーバーライド（上書き）** といいます。\n\n```java\nclass Animal {\n    String name;\n\n    void cry() {\n        System.out.println(name + \"「…」\");\n    }\n}\n\nclass Dog extends Animal {\n    @Override\n    void cry() {                                   // 上書きする\n        System.out.println(name + \"「ワン」\");\n    }\n}\n```\n\n`Dog` に対して `cry()` を呼ぶと、**サブクラスの方** が動きます。\n\n```java\nDog d = new Dog();\nd.name = \"ポチ\";\nd.cry();              // ポチ「ワン」 ← Animal の方は動かない\n```\n\n## @Override は保険\n\n`@Override` は「これは上書きのつもりです」というコンパイラへの申告です。\n書かなくても動きますが、**書いておくと間違いをコンパイルエラーで教えてくれます**。\n\n```java\nclass Dog extends Animal {\n    @Override\n    void cly() { }         // ❌ コンパイルエラー：親にそんなメソッドはない\n}\n```\n\n`@Override` がないと、これは「`cly` という新しいメソッドを作った」と解釈され、\n**エラーにならないまま `cry()` は親のまま** になります。原因を探すのに苦労する種類のバグです。\n上書きするときは必ず付けましょう。\n\n:::more 上書きになるための、くわしい条件（確認クイズに1問出ます）\n「同じ形」の意味は厳密に決まっています。安全に実装するために押さえましょう。\n\n| 項目 | 条件 |\n|---|---|\n| メソッド名 | 完全に同じ |\n| 引数の型と数と順番 | 完全に同じ |\n| 戻り値の型 | 同じ、またはそのサブクラス（親が返す型より具体的な子クラスに変えることもでき、共変戻り値といいます） |\n| アクセス修飾子 | 同じか、**より広い**（`protected` → `public` はOK） |\n| 検査例外（第13章で扱います） | 同じか、**より狭い**（増やせない） |\n\n> ⚠️ 間違えやすい点 … 引数の型を変えると、それは上書きではなく **オーバーロード**（別のメソッド）になります。\n\n```java\nclass Animal {\n    void cry() { }\n}\n\nclass Dog extends Animal {\n    void cry(int times) { }     // 上書きではない。cry() は親のまま残る\n}\n```\n\n> ⚠️ 間違えやすい点 … アクセス修飾子を **狭く** するとコンパイルエラーです。\n\n```java\nclass Animal {\n    public void cry() { }\n}\n\nclass Dog extends Animal {\n    private void cry() { }      // ❌ public より狭いのでエラー\n}\n```\n\n「親の型で使えていたものが、子になったら使えなくなる」ことを防ぐためです。\n:::\n\n:::more 上書きできないもの（`final` と `static`）\n- **`final` なメソッド** … 上書き禁止の宣言です\n- **`static` なメソッド** … 上書きではなく **隠蔽（hiding）** になります\n\n隠蔽になると何が変わるのか、同じ名前で両方を書いて比べます。\n\n```java\nclass Animal {\n    String name()        { return \"動物\"; }     // static なし\n    static String kind() { return \"動物\"; }     // static あり\n}\n\nclass Dog extends Animal {\n    @Override\n    String name()        { return \"犬\"; }\n    static String kind() { return \"犬\"; }\n}\n```\n\n（親の型に子を入れる書き方は第11章で詳しく扱います。）\n\n```java\nAnimal a = new Dog();      // 変数の型は Animal、実体は Dog\n\nSystem.out.println(a.name());   // 犬     ← 実体（Dog）で決まる＝上書き\nSystem.out.println(a.kind());   // 動物   ← 変数の型（Animal）で決まる＝隠蔽\n```\n\n同じ `a` に対する呼び出しなのに、答えの決め方が違います。上書きされたインスタンスメソッドは\n**実行時に実体を見て** 選ばれますが、`static` メソッドは **コンパイル時に書かれた型を見て**\n選ばれます。`Dog` を入れたのに `動物` が返るのは、この行が `Animal.kind()` と書いたのと\n同じ意味になるためです。\n\n> 💡 `static` メソッドを継承先で同じ名前で書くのは混乱の元なので、避けるのが無難です。呼ぶときも `Animal.kind()` のようにクラス名から書けば、どちらが動くか読んで分かります。\n:::",
       "samples": [
         {
           "caption": "同じ cry() が、実体によって変わる",
@@ -198,7 +210,7 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "**引数を変えると、上書きではなく別のメソッド（オーバーロード）になります。** 親のメソッドは残ったままです。`Animal` はひな形にあります。\n\n| クラス | 作るメソッド |\n|---|---|\n| `Dog extends Animal` | `public void cry()` … **上書き**。`ポチ「ワン」` の形で出力（`@Override` を付ける） |\n| `Parrot extends Animal` | `void cry(int times)` … **別のメソッド**。`オウム「ピー」` の形を `times` 行出力 |\n\n入力は「犬の名前 鳥の名前 回数」（回数は `0` 以上の整数）です。`ポチ オウム 3` なら、出力はこうです。\n\n```\nポチ「ワン」\nオウム「…」\nオウム「ピー」\nオウム「ピー」\nオウム「ピー」\n```\n\n2行目は、引数なしの `cry()` を `Parrot` に対して呼んだ結果です。上書きしていないので、`Animal` のものが動いています。",
+          "task": "**引数を変えると、上書きではなく別のメソッド（オーバーロード）になります。** 親のメソッドは残ったままです。`Animal` はひな形にあります。\n\n| クラス | 作るメソッド |\n|---|---|\n| `Dog extends Animal` | `public void cry()` … **上書き**。`ポチ「ワン」` の形で出力（`@Override` を付ける） |\n| `Parrot extends Animal` | `void cry(int times)` … **別のメソッド**。`オウム「ピー」` の形を `times` 行出力 |\n\n親の `cry()` は `protected` なので、`public` へ広げても上書きできます。\n\n入力は「犬の名前 鳥の名前 回数」（回数は `0` 以上の整数）です。`ポチ オウム 3` なら、出力はこうです。\n\n```\nポチ「ワン」\nオウム「…」\nオウム「ピー」\nオウム「ピー」\nオウム「ピー」\n```\n\n2行目は、引数なしの `cry()` を `Parrot` に対して呼んだ結果です。上書きしていないので、`Animal` のものが動いています。",
           "starterCode": "import java.util.Scanner;\n\nclass Animal {\n    protected String name;\n\n    protected void cry() {\n        System.out.println(name + \"「…」\");\n    }\n}\n\n// ① class Dog extends Animal を書く（public void cry() を上書き）\n\n// ② class Parrot extends Animal を書く（void cry(int times) を足す）\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String dogName = sc.next();\n        String birdName = sc.next();\n        int times = sc.nextInt();\n\n        /* ①と②が書けたら、この行と、下の「ここまで」の行を消す\n        Dog d = new Dog();\n        d.name = dogName;\n        d.cry();\n\n        Parrot p = new Parrot();\n        p.name = birdName;\n        p.cry();\n        p.cry(times);\n        ここまで */\n    }\n}\n",
           "visibleCases": [
             {
@@ -269,7 +281,19 @@
             "`protected void run()`"
           ],
           "answer": 3,
-          "explanation": "オーバーライドではアクセス修飾子を **狭くできません**（`public` → `protected` は不可）。`run(int n)` は引数が違うので上書きではなくオーバーロードになり、エラーにはなりません。"
+          "explanation": "オーバーライドではアクセス修飾子を **狭くできません**（`public` → `protected` は不可）。`public void run()` は `@Override` の有無にかかわらずどちらも正しく上書きでき、コンパイルできます。また `run(int n)` は引数が違うので上書きではなくオーバーロードになり、エラーにはなりません。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "@Override",
+          "minimum": 2,
+          "message": "`Dog` と `Cat` の両方の `cry()` に `@Override` を付けて上書きしてください。"
+        },
+        {
+          "pattern": "extends\\s+Animal",
+          "minimum": 2,
+          "message": "`Dog` と `Cat` の両方で `extends Animal` を書いて継承してください。"
         }
       ]
     },
@@ -290,8 +314,8 @@
           "code": "class Animal {\n    protected String name;\n\n    Animal(String name) {\n        this.name = name;\n    }\n\n    void intro() {\n        System.out.println(\"私は\" + name + \"です\");\n    }\n}\n\nclass Dog extends Animal {\n    private String trick;\n\n    Dog(String name, String trick) {\n        super(name);\n        this.trick = trick;\n    }\n\n    @Override\n    void intro() {\n        super.intro();                                    // 親の分\n        System.out.println(\"得意技は\" + trick + \"です\");    // 足した分\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        new Dog(\"ポチ\", \"おすわり\").intro();\n        System.out.println(\"---\");\n        new Animal(\"なぞの生き物\").intro();\n    }\n}\n"
         }
       ],
-      "task": "親のコンストラクタを **`super(...)`** で呼びます。`Animal` はひな形にあります（名前を受け取り、作られたときに `Animal` と出力します）。\n\n`Animal` を受け継ぐ `Dog` を作ってください。\n\n- フィールド … `String trick`（得意技）\n- コンストラクタ `Dog(String name, String trick)` … まず `super(name);` で親に名前を渡し、`Dog` と出力してから、`trick` をフィールドに入れる\n\n入力は名前と得意技の2語です。`ポチ おすわり` なら、出力はこうです。\n\n```\nAnimal\nDog\n私はポチです\n得意技はおすわりです\n```\n\n`Animal` が先に出ています。**親の初期化が終わってから、子の続きが動く** ということです。",
-      "starterCode": "import java.util.Scanner;\n\nclass Animal {\n    protected String name;\n\n    Animal(String name) {\n        System.out.println(\"Animal\");\n        this.name = name;\n    }\n\n    void intro() {\n        System.out.println(\"私は\" + name + \"です\");\n    }\n}\n\n// class Dog extends Animal を書く（trick とコンストラクタ）\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        String trick = sc.next();\n\n        /* Dog が書けたら、この行と、下の「ここまで」の行を消す\n        Dog d = new Dog(name, trick);\n        d.intro();\n        System.out.println(\"得意技は\" + d.trick + \"です\");\n        ここまで */\n    }\n}\n",
+      "task": "親のコンストラクタを **`super(...)`** で呼びます。`Animal` はひな形にあります（名前を受け取り、作られたときに `Animal` と出力します）。\n\n`Animal` を受け継ぐ `Dog` を作ってください。\n\n- フィールド … `String trick`（得意技。`Main` から `d.trick` で直接読むため、`trick` には `private` を付けないで書きます）\n- コンストラクタ `Dog(String name, String trick)` … まず `super(name);` で親に名前を渡し、`Dog` と出力してから、`trick` をフィールドに入れる\n\n入力は名前と得意技の2語です。`ポチ おすわり` なら、出力はこうです。\n\n```\nAnimal\nDog\n私はポチです\n得意技はおすわりです\n```\n\n`Animal` が先に出ています。**親の初期化が終わってから、子の続きが動く** ということです。",
+      "starterCode": "import java.util.Scanner;\n\nclass Animal {\n    protected String name;\n\n    Animal(String name) {\n        System.out.println(\"Animal\");\n        this.name = name;\n    }\n\n    void intro() {\n        System.out.println(\"私は\" + name + \"です\");\n    }\n}\n\n// class Dog extends Animal を書く（trick とコンストラクタ。Main から d.trick で直接読むため、trick には private を付けないで書きます）\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        String trick = sc.next();\n\n        /* Dog が書けたら、この行と、下の「ここまで」の行を消す\n        Dog d = new Dog(name, trick);\n        d.intro();\n        System.out.println(\"得意技は\" + d.trick + \"です\");\n        ここまで */\n    }\n}\n",
       "visibleCases": [
         {
           "label": "ポチとおすわり",
@@ -317,8 +341,8 @@
         },
         {
           "label": "長い語",
-          "stdin": "ハチロウ ちんちん",
-          "expected": "Animal\nDog\n私はハチロウです\n得意技はちんちんです"
+          "stdin": "ハチロウ ふせ",
+          "expected": "Animal\nDog\n私はハチロウです\n得意技はふせです"
         },
         {
           "label": "数字を含む",
@@ -396,7 +420,19 @@
             "問題なくコンパイルできる"
           ],
           "answer": 0,
-          "explanation": "`super(...)` を書かないと **暗黙の `super()`** が挿入されますが、`Animal` には引数なしのコンストラクタがないので呼べません。`Dog() { super(\"名前\"); }` のように明示すれば解決します。"
+          "explanation": "`Animal` のコンストラクタ自体は正しいため `Animal` 側でエラーにはならず、問題なくコンパイルできて実行時に例外になることもありません。`Dog` のコンストラクタで `super(...)` を書かないと **暗黙の `super()`** が挿入されますが、`Animal` には引数なしのコンストラクタがないため、`Dog` 側でコンパイルエラーになります。`Dog() { super(\"名前\"); }` のように明示すれば解決します。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "super\\s*\\(",
+          "minimum": 1,
+          "message": "`Dog` のコンストラクタの先頭で `super(name);` を呼んで親を初期化してください。"
+        },
+        {
+          "pattern": "extends\\s+Animal",
+          "minimum": 1,
+          "message": "`Dog` は `extends Animal` で `Animal` を継承してください。"
         }
       ]
     },
@@ -406,7 +442,7 @@
       "objectiveIds": [
         "ch10-o4"
       ],
-      "explanation": "この回でできるようになること … **自作クラスを `println` したときの表示と、「等しい」の意味を自分で決める**。\n\n## すべてのクラスは Object を継承している\n\n何も `extends` しないクラスも、実は `Object` クラスを継承しています。\nそのため自作クラスにも、最初から `toString()` や `equals()` があります。\n\n### toString — 文字列にしたときの姿\n\n`Object` の `toString()` は `クラス名@ハッシュ値` を返します。人間には読めません。\n\n```java\nPoint p = new Point(1, 2);\nSystem.out.println(p);        // Point@1b6d3586\n```\n\n`println` にオブジェクトを渡すと、Javaは自動で `toString()` を呼びます。\n文字列と `+` でつないだときも同じです。そのため **`toString()` を上書きすると表示が変わります**。\n\n```java\nclass Point {\n    private int x;\n    private int y;\n\n    @Override\n    public String toString() {\n        return \"(\" + x + \", \" + y + \")\";\n    }\n}\n\nSystem.out.println(p);        // (1, 2)\n```\n\nデバッグのときに中身がそのまま見えるので、値を持つクラスには書いておくと便利です。\n\n> 💡 `toString()` は `public String toString()` という形が決まっています。第10章のオーバーライドの条件を思い出してください。アクセス修飾子を狭くするとエラーです。\n\n## equals — 「中身が同じ」を自分で決める\n\n`Object` の `equals()` は `==` と同じで、**同じ本体かどうか** しか見ません（第8章）。\n「座標が同じなら等しい」と言いたいなら、自分で上書きします。\n\n```java\n@Override\npublic boolean equals(Object o) {\n    if (!(o instanceof Point)) {\n        return false;               // Point でなければ等しくない\n    }\n    Point other = (Point) o;        // Point として見直す\n    return this.x == other.x && this.y == other.y;\n}\n```\n\nやっていることは3段階です。\n\n1. 相手が `Point` かどうか確かめる（`null` もここで弾かれます）\n2. `Point` 型に変換する（キャスト）\n3. フィールドを比べる\n\n> 💡 `instanceof` と、この「別の型として見直す」キャストは第11章で詳しく扱います。\n> ここでは `equals` の決まった形として、そのまま書ければ十分です。\n\n引数の型は `Point` ではなく、**必ず `Object`** と書きます。\n\n:::more 引数の型を `Point` にすると、なぜだめなのか（確認クイズに1問出ます）\n> ⚠️ 間違えやすい点 … 引数の型は **必ず `Object`** です。`equals(Point p)` と書くと、それは上書きではなく **オーバーロード**（別のメソッド）になります。\n\n```java\npublic boolean equals(Point p) { ... }     // ❌ 上書きになっていない\n```\n\nこの間違いが厄介なのは、`p1.equals(p2)` と直接書いたときは自分のメソッドが呼ばれて\n**うまく動いてしまう** ことです。ところが `Object` 型の変数を経由すると、\n親の `equals` が動いて `false` になります。\n\n```java\nObject o = p2;\nSystem.out.println(p1.equals(o));    // 上書きできていないと false\n```\n\n`@Override` を付けておけば、この間違いは最初からコンパイルエラーになります。\n:::\n\n### hashCode も一緒に\n\n`equals` を上書きしたら **`hashCode()` も上書きする** のが約束です。\n`HashMap` や `HashSet`（第16章）が正しく動かなくなるからです。\n\n```java\n@Override\npublic int hashCode() {\n    return x * 31 + y;\n}\n```\n\n> ⚠️ 間違えやすい点 … 「`equals` が `true` を返す2つのオブジェクトは、`hashCode` も同じでなければならない」が規約です。逆（`hashCode` が同じなら `equals` も `true`）は成り立ちません。",
+      "explanation": "この回でできるようになること … **自作クラスを `println` したときの表示と、「等しい」の意味を自分で決める**。\n\n## すべてのクラスは Object を継承している\n\n何も `extends` しないクラスも、実は `Object` クラスを継承しています。\nそのため自作クラスにも、最初から `toString()` や `equals()` があります。\n\n### toString — 文字列にしたときの姿\n\n`Object` の `toString()` は `クラス名@ハッシュ値`（オブジェクトごとに割り当てられる識別用の数値）を返します。人間には読めません。\n\n```java\nPoint p = new Point(1, 2);\nSystem.out.println(p);        // Point@1b6d3586\n```\n\n`println` にオブジェクトを渡すと、Javaは自動で `toString()` を呼びます。\n文字列と `+` でつないだときも同じです。そのため **`toString()` を上書きすると表示が変わります**。\n\n```java\nclass Point {\n    private int x;\n    private int y;\n\n    @Override\n    public String toString() {\n        return \"(\" + x + \", \" + y + \")\";\n    }\n}\n\nSystem.out.println(p);        // (1, 2)\n```\n\nデバッグのときに中身がそのまま見えるので、値を持つクラスには書いておくと便利です。\n\n> 💡 `toString()` は `public String toString()` という形が決まっています。第10章のオーバーライドの条件を思い出してください。アクセス修飾子を狭くするとエラーです。\n\n## equals — 「中身が同じ」を自分で決める\n\n`Object` の `equals()` は `==` と同じで、**同じ本体かどうか** しか見ません（第8章）。\n「座標が同じなら等しい」と言いたいなら、自分で上書きします。\n\n```java\n@Override\npublic boolean equals(Object o) {\n    if (!(o instanceof Point)) {\n        return false;               // Point でなければ等しくない\n    }\n    Point other = (Point) o;        // Point として見直す\n    return this.x == other.x && this.y == other.y;\n}\n```\n\nやっていることは3段階です。\n\n1. 相手が `Point` かどうか確かめる（`null` もここで弾かれます）\n2. `Point` 型に変換する（キャスト）\n3. フィールドを比べる\n\n> 💡 `instanceof` と、この「別の型として見直す」キャストは第11章で詳しく扱います。\n> ここでは `equals` の決まった形として、そのまま書ければ十分です。\n\n引数の型は `Point` ではなく、**必ず `Object`** と書きます。\n\n:::more 引数の型を `Point` にすると、なぜだめなのか（確認クイズに1問出ます）\n> ⚠️ 間違えやすい点 … 引数の型は **必ず `Object`** です。`equals(Point p)` と書くと、それは上書きではなく **オーバーロード**（別のメソッド）になります。\n\n```java\npublic boolean equals(Point p) { ... }     // ❌ 上書きになっていない\n```\n\nこの間違いが厄介なのは、`p1.equals(p2)` と直接書いたときは自分のメソッドが呼ばれて\n**うまく動いてしまう** ことです。ところが `Object` 型の変数を経由すると、\n親の `equals` が動いて `false` になります。\n\n```java\nObject o = p2;\nSystem.out.println(p1.equals(o));    // 上書きできていないと false\n```\n\n`@Override` を付けておけば、この間違いは最初からコンパイルエラーになります。\n:::\n\n### hashCode も一緒に\n\n`equals` を上書きしたら **`hashCode()` も上書きする** のが約束です。\n`HashMap` や `HashSet`（第16章）が正しく動かなくなるからです。\n\n```java\n@Override\npublic int hashCode() {\n    return x * 31 + y;\n}\n```\n\n> ⚠️ 間違えやすい点 … 「`equals` が `true` を返す2つのオブジェクトは、`hashCode` も同じでなければならない」が規約です。逆（`hashCode` が同じなら `equals` も `true`）は成り立ちません。",
       "samples": [
         {
           "caption": "上書きする前と、した後",
@@ -417,7 +453,7 @@
           "code": "class Good {\n    int x;\n    Good(int x) { this.x = x; }\n\n    @Override\n    public boolean equals(Object o) {\n        if (!(o instanceof Good)) {\n            return false;\n        }\n        return this.x == ((Good) o).x;\n    }\n}\n\nclass Bad {\n    int x;\n    Bad(int x) { this.x = x; }\n\n    // 引数が Bad なので上書きになっていない（オーバーロード）\n    public boolean equals(Bad b) {\n        return this.x == b.x;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Good g1 = new Good(1), g2 = new Good(1);\n        Bad  b1 = new Bad(1),  b2 = new Bad(1);\n\n        System.out.println(\"Good 直接      : \" + g1.equals(g2));\n        System.out.println(\"Bad  直接      : \" + b1.equals(b2));\n\n        Object og = g2, ob = b2;\n        System.out.println(\"Good Object経由: \" + g1.equals(og));\n        System.out.println(\"Bad  Object経由: \" + b1.equals(ob));   // false になる\n    }\n}\n"
         }
       ],
-      "task": "`Point` を `println` したときに、座標が読める形で出るようにします。\n\n1. `toString()` を上書きする … `(1, 2)` の形の文字列を **返す**（カンマのあとに半角スペース1つ）\n2. `main` で、`p1` をそのまま出力する\n3. `main` で、`2つ目は ` に `p2` をつないで出力する\n\n②と③では `toString()` と書きません。`println` や `+` が自動で呼んでくれます。\n\n整数が4つ、`x1 y1 x2 y2` の順で入力されます（マイナスも来ます）。`1 2 1 2` なら、出力はこうです。\n\n```\n(1, 2)\n2つ目は (1, 2)\n等しいか false\n```\n\n3行目は、中身が同じなのに `false` です。`equals` をまだ書いていないからです。次の問題で直します。",
+      "task": "`Point` を `println` したときに、座標が読める形で出るようにします。\n\n1. `@Override` を付けて `public String toString()` を上書きする … `(1, 2)` の形の文字列を **返す**（カンマのあとに半角スペース1つ）\n2. `main` で、`p1` をそのまま出力する\n3. `main` で、`2つ目は ` に `p2` をつないで出力する\n\n②と③では `toString()` と書きません。`println` や `+` が自動で呼んでくれます。\n\n整数が4つ、`x1 y1 x2 y2` の順で入力されます（マイナスも来ます）。`1 2 1 2` なら、出力はこうです。\n\n```\n(1, 2)\n2つ目は (1, 2)\n等しいか false\n```\n\n3行目は、中身が同じなのに `false` です。`equals` をまだ書いていないからです。次の問題で直します。",
       "starterCode": "import java.util.Scanner;\n\nclass Point {\n    private int x;\n    private int y;\n\n    Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    // ① toString() を上書きする\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int x1 = sc.nextInt();\n        int y1 = sc.nextInt();\n        int x2 = sc.nextInt();\n        int y2 = sc.nextInt();\n\n        Point p1 = new Point(x1, y1);\n        Point p2 = new Point(x2, y2);\n\n        // ② p1 をそのまま出力する\n        // ③ 「2つ目は 」に p2 をつないで出力する\n        System.out.println(\"等しいか \" + p1.equals(p2));\n    }\n}\n",
       "visibleCases": [
         {
@@ -467,7 +503,7 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "こんどは **`equals`** と **`hashCode`** を上書きして、「題名と年が両方同じなら等しい」という `Book` にします。ほかの部分はひな形にあります。\n\n**① `public boolean equals(Object o)`** は、次の順に書きます。\n\n1. `o` が `Book` で **なければ** `false` を返す\n2. `o` を `Book` 型に変換して、変数 `other` に入れる\n3. `title` と `year` が両方同じかどうかを返す（`title` は文字列なので `equals` で比べる）\n\n**② `public int hashCode()`** は、`title.hashCode() * 31 + year` を返します。`equals` で等しいものどうしは同じ数になる、という決まりを守るためです。\n\n入力は `題名1 年1 題名2 年2` の4つです。`Java 2020 Java 2020` なら、出力はこうです。\n\n```\nJava(2020)\nequals true\nコピーと true\nhash一致 true\nnull false\n```",
+          "task": "こんどは **`equals`** と **`hashCode`** を上書きして、「題名と年が両方同じなら等しい」という `Book` にします。ほかの部分はひな形にあります。\n\n**① `public boolean equals(Object o)`** は、次の順に書きます。\n\n1. `o` が `Book` で **なければ** `false` を返す\n2. `o` を `Book` 型に変換して、変数 `other` に入れる\n3. `title` と `year` が両方同じかどうかを返す（`title` は文字列なので `equals` で比べる）\n\n**② `public int hashCode()`** は、`title.hashCode() * 31 + year` を返します。`equals` で等しいものどうしは同じ数になる、という決まりを守るためです。①②のどちらにも `@Override` を付けます。\n\n入力は `題名1 年1 題名2 年2` の4つです。`Java 2020 Java 2020` なら、出力はこうです。\n\n```\nJava(2020)\nequals true\nコピーと true\nhash一致 true\nnull false\n```",
           "starterCode": "import java.util.Scanner;\n\nclass Book {\n    private String title;\n    private int year;\n\n    Book(String title, int year) {\n        this.title = title;\n        this.year = year;\n    }\n\n    @Override\n    public String toString() {\n        return title + \"(\" + year + \")\";\n    }\n\n    // ① equals(Object o) を上書きする\n\n    // ② hashCode() を上書きする\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String title1 = sc.next();\n        int year1 = sc.nextInt();\n        String title2 = sc.next();\n        int year2 = sc.nextInt();\n\n        Book b1 = new Book(title1, year1);\n        Book b2 = new Book(title2, year2);\n        Book b3 = new Book(title1, year1);\n\n        System.out.println(b1);\n        System.out.println(\"equals \" + b1.equals(b2));\n        System.out.println(\"コピーと \" + b1.equals(b3));\n        System.out.println(\"hash一致 \" + (b1.hashCode() == b3.hashCode()));\n        System.out.println(\"null \" + b1.equals(null));\n    }\n}\n",
           "visibleCases": [
             {
@@ -543,7 +579,7 @@
             "`public boolean equals(Object o)`"
           ],
           "answer": 3,
-          "explanation": "引数は必ず `Object` で、`public` が必要です。`equals(Point p)` と書くと **オーバーロード** になってしまい、`Object` 型の変数から呼ばれたときに親の実装（同じ本体かの判定）が動いてしまいます。`@Override` を付けておけば間違いに気づけます。"
+          "explanation": "引数は `Object` 1つで、`public` が必要です。`public` を省いた `boolean equals(Object o)` はアクセス修飾子が狭くなるためコンパイルエラーになります。`equals(Point p)` や引数を2つにした `equals(Object o, Object p)` は引数の型や数が違うため **オーバーロード** になってしまい、`Object` 型の変数から呼ばれたときに親の実装（同じ本体かの判定）が動いてしまいます。`@Override` を付けておけば間違いに気づけます。"
         },
         {
           "question": "`toString()` を上書きしていないクラスのインスタンスを `println` するとどうなるでしょう。",
@@ -555,6 +591,18 @@
           ],
           "answer": 0,
           "explanation": "`Object` から `toString()` を受け継いでいるので、コンパイルは通り、何かは出力されます。ただし中身は見てくれないので、フィールドの一覧にはなりません。出るのは `クラス名@ハッシュ値` です。読める形にしたければ `public String toString()` を上書きします（第18章で学ぶ `record` なら自動で作られます）。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "public\\s+String\\s+toString\\s*\\(\\s*\\)",
+          "minimum": 1,
+          "message": "`Point` に `public String toString()` を定義して上書きしてください。"
+        },
+        {
+          "pattern": "@Override",
+          "minimum": 1,
+          "message": "上書きする `toString()` には `@Override` を付けてください。"
         }
       ]
     },
@@ -568,7 +616,7 @@
       ],
       "explanation": "## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 受け継ぐ | `class Dog extends Animal { … }` |\n| 親のメソッドを書き換える | `@Override` を付けて、同じ名前・同じ引数で書く |\n| 親のコンストラクタへ渡す | 子のコンストラクタの**1行目**に `super(name);` |\n| 親の処理も使う | `super.cry()` |\n| 子から見えるフィールド | `protected String name;` |\n| `println` で読める形にする | `@Override public String toString() { … }` |\n\n### 間違えやすいところ\n\n- 親に引数なしのコンストラクタが無いとき、`super(…)` を書かないとコンパイルエラーになる\n- `toString` と `equals` は `public` が要る（親より見える範囲を狭くできない）\n- 名前や引数を打ち間違えると、上書きではなく別のメソッドになる。`@Override` があれば、その場で気づける",
       "samples": [],
-      "task": "【基本】親の `Vehicle` は、`run()` で `移動` を返します。これを継承した `Bicycle` で、`run()` を**上書き**して `自転車で移動` を返してください。\n\n表示するところは、ひな形にあります。",
+      "task": "【基本】親の `Vehicle` は、`run()` で `移動` を返します。これを継承した `Bicycle` で、`@Override` を付けて `run()` を**上書き**し、`自転車で移動` を返してください。\n\n表示するところは、ひな形にあります。",
       "starterCode": "class Vehicle {\n    String run() {\n        return \"移動\";\n    }\n}\n\nclass Bicycle extends Vehicle {\n    // TODO: run() を上書きして「自転車で移動」を返す\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(new Bicycle().run());\n    }\n}\n",
       "visibleCases": [
         {
@@ -593,8 +641,8 @@
       "extraTasks": [
         {
           "kind": "drill",
-          "task": "【組み合わせ】`Person`（名前を持つ）を継承して、`Student`（名前と学年を持つ）を完成させます。名前は `super(name)` で親に渡してあります。\n\n1. コンストラクタで、`grade` を自分のフィールドに保存する\n2. `profile()` で、`名前(学年年)` の形の文字列を返す。名前は、親から受け継いだフィールドを使う\n\n入力は1行で「名前 学年」です。`Aki 1` なら `Aki(1年)` と表示されます。",
-          "starterCode": "import java.util.*;\n\nclass Person {\n    protected String name;\n\n    Person(String name) {\n        this.name = name;\n    }\n}\n\nclass Student extends Person {\n    private int grade;\n\n    Student(String name, int grade) {\n        super(name);\n        // TODO: grade を自分のフィールドに保存する\n    }\n\n    String profile() {\n        // TODO: name(grade年) の形の文字列を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new Student(sc.next(), sc.nextInt()).profile());\n    }\n}\n",
+          "task": "【組み合わせ】`Person`（名前を持つ）を継承して、`Student`（名前と学年を持つ）を完成させます。\n\n1. コンストラクタの1行目で `super(name);` を呼んで名前を親へ渡し、`grade` を自分のフィールドに保存する\n2. `profile()` で、`名前(学年年)` の形の文字列を返す。名前は、親から受け継いだフィールドを使う\n\n入力は1行で「名前 学年」です。`Aki 1` なら `Aki(1年)` と表示されます。",
+          "starterCode": "import java.util.*;\n\nclass Person {\n    protected String name;\n\n    Person(String name) {\n        this.name = name;\n    }\n}\n\n/* Student が書けたら、この行と、下の「ここまで」の行を消す\nclass Student extends Person {\n    private int grade;\n\n    Student(String name, int grade) {\n        // TODO: 親のコンストラクタに name を渡し、grade を自分のフィールドに保存する\n    }\n\n    String profile() {\n        // TODO: name(grade年) の形の文字列を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\nここまで */\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        /* Student が書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(new Student(sc.next(), sc.nextInt()).profile());\n        ここまで */\n    }\n}\n",
           "visibleCases": [
             {
               "label": "1年生",
@@ -615,14 +663,21 @@
             }
           ],
           "hints": [
-            "引数と同じ名前なので、`this.grade = grade;` と書きます。",
+            "コンストラクタの1行目に `super(name);` を書いて親へ名前を渡し、続けて引数と同じ名前なので `this.grade = grade;` と書きます。",
             "`name` は親から受け継いだフィールドなので、そのまま使えます。`return name + \"(\" + grade + \"年)\";` です。"
           ],
-          "solution": "import java.util.*;\n\nclass Person {\n    protected String name;\n\n    Person(String name) {\n        this.name = name;\n    }\n}\n\nclass Student extends Person {\n    private int grade;\n\n    Student(String name, int grade) {\n        super(name);\n        this.grade = grade;\n    }\n\n    String profile() {\n        return name + \"(\" + grade + \"年)\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new Student(sc.next(), sc.nextInt()).profile());\n    }\n}\n"
+          "solution": "import java.util.*;\n\nclass Person {\n    protected String name;\n\n    Person(String name) {\n        this.name = name;\n    }\n}\n\nclass Student extends Person {\n    private int grade;\n\n    Student(String name, int grade) {\n        super(name);\n        this.grade = grade;\n    }\n\n    String profile() {\n        return name + \"(\" + grade + \"年)\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new Student(sc.next(), sc.nextInt()).profile());\n    }\n}\n",
+          "sourceChecks": [
+            {
+              "pattern": "super\\s*\\(\\s*name\\s*\\)",
+              "minimum": 1,
+              "message": "`Student` のコンストラクタの1行目で `super(name);` を呼んで親へ名前を渡してください。"
+            }
+          ]
         },
         {
           "kind": "applied",
-          "task": "【実践】平面の点 `Point`（`x` と `y`）を継承して、高さ `z` を足した `Point3D` を完成させます。\n\n- `toString()` を上書きして、`(x,y,z)` の形の文字列を返す（間にスペースは入れない）\n\n`main` では、`Point` 型の変数に `Point3D` を入れて `println` に渡しています。それでも、動くのは**実体のほう**の `toString()` です。\n\n入力は1行で、整数が3つです（マイナスも来ます）。`1 2 3` なら `(1,2,3)` と表示されます。",
+          "task": "【実践】平面の点 `Point`（`x` と `y`）を継承して、高さ `z` を足した `Point3D` を完成させます。\n\n- `@Override` を付けて `toString()` を上書きし、`(x,y,z)` の形の文字列を返す（間にスペースは入れない）\n\n`main` では、`Point` 型の変数に `Point3D` を入れて `println` に渡しています（詳しくは第11章で扱います）。それでも、動くのは**実体のほう**の `toString()` です。\n\n入力は1行で、整数が3つです（マイナスも来ます）。`1 2 3` なら `(1,2,3)` と表示されます。",
           "starterCode": "import java.util.*;\n\nclass Point {\n    protected int x, y;\n\n    Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n}\n\nclass Point3D extends Point {\n    private int z;\n\n    Point3D(int x, int y, int z) {\n        super(x, y);\n        this.z = z;\n    }\n\n    // TODO: toString() を上書きして (x,y,z) の形の文字列を返す\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Point p = new Point3D(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        System.out.println(p);\n    }\n}\n",
           "visibleCases": [
             {
@@ -644,7 +699,7 @@
             }
           ],
           "hints": [
-            "1行目は `public String toString() {` です。`public` を付けないと、コンパイルエラーになります。",
+            "1行目は `@Override` を付けて `public String toString() {` です。`public` を付けないと、コンパイルエラーになります。",
             "`x` と `y` は親から受け継いだフィールドなので、そのまま使えます。`\"(\" + x + \",\" + y + \",\" + z + \")\"` を返します。"
           ],
           "solution": "import java.util.*;\n\nclass Point {\n    protected int x, y;\n\n    Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n}\n\nclass Point3D extends Point {\n    private int z;\n\n    Point3D(int x, int y, int z) {\n        super(x, y);\n        this.z = z;\n    }\n\n    @Override\n    public String toString() {\n        return \"(\" + x + \",\" + y + \",\" + z + \")\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Point p = new Point3D(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        System.out.println(p);\n    }\n}\n",

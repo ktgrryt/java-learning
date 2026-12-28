@@ -26,7 +26,7 @@ bad()  { printf '  NG   %s\n' "$1"; fail=1; }
 
 # 1. src をまとめてコンパイルできる（=「見せる」と決めたものが足りている）
 if javac -encoding UTF-8 -d "$WORK/out" $(find "$WORK/src" -name '*.java') > "$WORK/javac.log" 2>&1; then
-  pass 'src の3ファイルをまとめてコンパイルできました'
+  pass 'src の4ファイルをまとめてコンパイルできました'
 else
   bad 'コンパイルできません。javac の1件目のエラーを読んでください'
   sed 's/^/       /' "$WORK/javac.log" | head -12

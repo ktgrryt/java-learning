@@ -11,6 +11,8 @@ public class Item {
     String name;
     int stock;
 
+    // ※ 下の throw new ...（不正値をエラーで止める処理）はJava基礎編『例外処理』で詳しく学びます。
+    //    いまは書き換えずそのままにして、TODO の箇所だけ編集してください。
     public Item(String name, int stock) {
         if (name == null || name.isEmpty()) {
             throw new IllegalArgumentException("name は空にできません");
