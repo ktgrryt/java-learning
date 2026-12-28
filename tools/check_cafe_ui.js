@@ -331,6 +331,18 @@ function connect(url) {
   })()`);
   check(words.length === 0, 'カフェの説明に、内部の言葉（Rank・系統覚醒・シナジーなど）が出ない', words);
 
+  // ── 店舗の画面は、店舗数と得られた効果だけ。学習で育つ倍率は混ぜない ────────────
+  const network = await ev(`(async () => {
+    if (!document.getElementById('cafePanelnetwork')) { document.getElementById('cafeTabnetwork').click(); }
+    await new Promise(r => setTimeout(r, 200));
+    const cafe = (await (await fetch('/api/state')).json()).progress.cafe;
+    const panel = document.getElementById('cafePanelnetwork');
+    const stats = [...panel.querySelectorAll('.cafe-expansion-stats b')].map(b => b.textContent).join();
+    return { stats, want: cafe.storeCount.toLocaleString('ja-JP') + '店舗,×' + cafe.effectiveStores.toLocaleString('ja-JP'),
+             brand: panel.textContent.indexOf('ブランド倍率') >= 0 };
+  })()`);
+  check(network.stats === network.want && !network.brand, '店舗の画面の数字は、店舗数と得られた効果の2つだけ', network);
+
   const closed = await ev(`(async () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await new Promise(r => setTimeout(r, 100));
@@ -576,12 +588,11 @@ function connect(url) {
     const labels = [...document.querySelectorAll('#cafePanelequipment .equipment-title-row > b')]
       .map(n => n.textContent.trim());
     const help = document.getElementById('equipmentHelp-review');
-    const chips = [...document.querySelectorAll('#cafePanelequipment .cafe-effects span')]
-      .map(n => n.textContent.trim());
+    const effect = document.querySelector('#cafePanelequipment .effect-review .equipment-next em');
     return {
       labels: labels,
       helpTitle: help ? (help.textContent || '').trim().slice(0, 40) : '',
-      chip: chips.find(t => t.indexOf('復習報酬') === 0) || ''
+      effect: effect ? effect.textContent.trim() : ''
     };
   })()`);
   check(reviewTrack.labels.indexOf('復習手当') >= 0,
@@ -590,7 +601,7 @@ function connect(url) {
     '差し替えた常連サービスは残っていない', reviewTrack.labels);
   check(reviewTrack.helpTitle.indexOf('復習手当') >= 0,
     '「?」の説明が復習手当のものになっている', reviewTrack.helpTitle);
-  check(reviewTrack.chip.length > 0, '概要に「復習報酬 +N%」が出ている', reviewTrack.chip);
+  check(/^復習報酬 \+\d+%$/.test(reviewTrack.effect), '復習手当のカードに「復習報酬 +N%」が出ている', reviewTrack.effect);
 
   // ── 期限が来た問題を復習で通すとコインが入り、通知と履歴に残るか ──────
   //
