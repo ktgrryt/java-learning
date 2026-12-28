@@ -11,7 +11,7 @@
  * reliefs: 画素ごとの高さと日の当たり方の絵（relief-….webp）がある背景。人の影を物の形に沿って曲げるのに使う
  * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */
 window.CAFE_ART = {
-  v: 'd7dc8185f0',
+  v: 'acfe46f046',
   props: {
     day: {
       pots: [0, 2551, 841, 692, 286, 81, 746],
