@@ -1342,7 +1342,7 @@ final class CafeEconomy {
                     + "で全報酬+" + totalBonus + "%（" + cafeItems.size() + "個所持）");
         }
 
-        // 14. 終盤大型プロジェクトの記念ボーナス（完了1段階につき+20%）
+        // 14. 終盤大型プロジェクトの記念ボーナス（完了1段階につき+15%）
         if (cafeInvestmentLevel > 0) {
             long invBonus = (long) cafeInvestmentLevel * ENDGAME_INVESTMENT_BONUS_PERCENT_PER_LEVEL;
             rewardedCash = applyPercent(rewardedCash, 100L + invBonus);

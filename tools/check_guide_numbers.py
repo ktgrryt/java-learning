@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 docs/guide.md に書いた集計を、content/ から数え直した値と突き合わせる。
+カフェのアイテムの表と主な数字は、サーバのソースに書いてある値と突き合わせる。
 
 check-guide-numbers.sh から呼ばれる。`--list` で全項目の実測値を出す。
 
@@ -16,6 +17,8 @@ import sys
 GREEN, RED, YELLOW, DIM, RESET = "\033[32m", "\033[31m", "\033[33m", "\033[2m", "\033[0m"
 
 GUIDE = "docs/guide.md"
+CATALOG = "src/main/java/jq/progress/CafeCatalog.java"
+ECONOMY = "src/main/java/jq/progress/CafeEconomy.java"
 
 
 def task_type(task):
@@ -210,6 +213,57 @@ def checks(m):
     ]
 
 
+def coins(value):
+    """ガイドの書き方に合わせた金額（60000000 → 6,000万）。"""
+    for unit, name in ((10 ** 12, "兆"), (10 ** 8, "億"), (10 ** 4, "万")):
+        if value >= unit and value % unit == 0:
+            return f"{value // unit:,}{name}"
+    return f"{value:,}"
+
+
+def cafe_rows():
+    """ガイドのアイテムの表にあるべき行。文言は CafeCatalog の ITEMS / ACHIEVEMENT_NOTES と同じにする。"""
+    source = open(CATALOG, encoding="utf-8").read()
+    notes = dict(re.findall(r'Map\.entry\("([^"]+)",\s*"([^"]+)"\)', source))
+    items = re.findall(r'new CafeItem\("[^"]+", "([^"]+)", "([^"]+)",\s*"([^"]+)",'
+                       r'\s*[\d_]+L, (\d+), ([\d_]+)L, "([^"]*)"', source)
+    if len(items) != source.count("new CafeItem("):
+        raise SystemExit(f"{RED}{CATALOG} のアイテムを読み取れません（書き方が変わっています）{RESET}")
+    return [f"| {emoji} {name} | {effect} | "
+            + (notes[key] if key else f"★{stars} + 累計{coins(int(lifetime))}コイン") + " |"
+            for name, emoji, effect, stars, lifetime, key in items]
+
+
+def cafe_checks(m):
+    """カフェの (表示名, ガイドの正規表現, 期待する値)。"""
+    source = open(ECONOMY, encoding="utf-8").read()
+
+    def constant(name):
+        return int(re.search(rf"\b{name} = ([\d_]+)L?;", source).group(1))
+
+    unlocks = re.search(r"STORE_UNLOCK_STARS =\s*\{([^}]*)\}", source).group(1).split(",")
+    start, step = constant("ENDGAME_INVESTMENT_START_STARS"), constant("ENDGAME_INVESTMENT_STAR_INTERVAL")
+    levels = max(0, (m["stars"] - start) // step)
+    growth = constant("ENDGAME_INVESTMENT_STEP_NUMERATOR") / constant("ENDGAME_INVESTMENT_STEP_DENOMINATOR")
+    return [
+        ("スペシャルアイテムの数", r"いまは全(\d+)種です", [len(cafe_rows())]),
+        ("設備の段数", r"それぞれ(\d+)段階あり、現在の",
+         [open(CATALOG, encoding="utf-8").read().count("new CafeAutomation(")]),
+        ("出店上限", r"出店上限は★(\d+)〜(\d+)で\n段階的に広がり、最大([\d,]+)店舗です",
+         [unlocks[0], unlocks[-1], f"{constant('MAX_CAFE_STORES'):,}"]),
+        ("終盤プロジェクトの効果", r"すべての報酬が(\d+)%ずつ\n増えます。(\d+)問分の★",
+         [constant("ENDGAME_INVESTMENT_BONUS_PERCENT_PER_LEVEL"), step]),
+        ("終盤プロジェクトの段階", r"現行教材（(\d+)★）では\n★(\d+)から(\d+)までの(\d+)刻みで(\d+)段階",
+         [m["stars"], start + step, start + step * levels, step, levels]),
+        ("終盤プロジェクトの価格", r"価格は基準([\d,]+[兆億万])コインから\*\*1段ごとに([\d.]+)倍",
+         [coins(constant("ENDGAME_INVESTMENT_BASE_COST")), growth]),
+        ("ラッキーコインの抽選", r"\*\*(\d+)%の確率\*\*で抽選します[\s\S]{0,80}?\*\*(\d+)回外れ続けることはなく",
+         [constant("LUCKY_COIN_UNLOCK_CHANCE_PER_MILLE") // 10, constant("LUCKY_COIN_UNLOCK_GUARANTEE_DRAWS")]),
+        ("ひらめきメガホンの連続数", r"`CafeEconomy\.QUIZ_STREAK_ITEM_RUN`（(\d+)問",
+         [constant("QUIZ_STREAK_ITEM_RUN")]),
+    ]
+
+
 def main():
     if not os.path.exists(GUIDE):
         print(f"{RED}{GUIDE} がありません。プロジェクトのルートから実行してください。{RESET}")
@@ -232,7 +286,7 @@ def main():
 
     failures = []
     checked = 0
-    for label, pattern, expected in checks(m):
+    for label, pattern, expected in checks(m) + cafe_checks(m):
         found = re.findall(pattern, guide)
         if not found:
             failures.append(
@@ -248,14 +302,19 @@ def main():
             if str(got).strip() != str(want).strip():
                 failures.append(f"{label}: ガイドは「{got}」だが実際は「{want}」")
 
-    print(f"docs/guide.md の数字を{checked}件、content/ と突き合わせました。")
+    for row in cafe_rows():
+        checked += 1
+        if row not in guide:
+            failures.append(f"アイテムの表: {CATALOG} と同じ行がありません → {row}")
+
+    print(f"docs/guide.md の数字を{checked}件、content/ とカフェのソースに突き合わせました。")
     if failures:
         print(f"{RED}食い違い {len(failures)}件{RESET}")
         for f in failures:
             print(f"  {RED}· {f}{RESET}")
         print(f"\n{DIM}実測値の一覧は --list で出せます。{RESET}")
         return 1
-    print(f"  {GREEN}ガイドの集計は教材と一致しています。{RESET}")
+    print(f"  {GREEN}ガイドの数字は教材・カフェと一致しています。{RESET}")
     return 0
 
 
