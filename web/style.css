@@ -1650,6 +1650,7 @@ body.view-onboarding .content { margin-right: 0; }
 /* スクロール・ピンチで寄せ、つかんで動かす。指の動きをブラウザのスクロールや拡大に渡さない */
 .cafe-page .cafe-scene-slot { touch-action: none; user-select: none; -webkit-user-select: none; }
 .cafe-page .cafe-scene.closer { cursor: grab; }
+.cafe-page .cafe-scene.on-thing { cursor: pointer; }      /* 押すと揺れる設備・喋る人の上 */
 .cafe-page .cafe-scene.closer:active { cursor: grabbing; }
 .cafe-scene { position: absolute; inset: 0; }
 .cafe-canvas {
@@ -1661,6 +1662,41 @@ body.view-onboarding .content { margin-right: 0; }
   transition: opacity 0.45s ease;
 }
 .cafe-scene.ready .cafe-canvas { opacity: 1; }
+
+/* お客さんと店の人の吹き出し。位置は cafe-scene.js が頭の上へ動かす。絵は昼にも夜にもなるので、色はテーマに関係なく明るい紙に固定する */
+.cafe-say {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(15.5em, 70vw);
+  padding: 7px 12px 8px;
+  border-radius: 13px;
+  background: #fffaf0;
+  box-shadow: 0 3px 12px rgba(30, 16, 6, 0.35);
+  color: #3a2415;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  pointer-events: none;
+  text-wrap: balance;
+  line-break: strict;
+  word-break: auto-phrase;      /* 文節の切れ目で折り返す（効かないブラウザでは、ふつうに折り返す） */
+  overflow-wrap: anywhere;
+  animation: cafe-say 0.22s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.cafe-say::after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 1px);
+  left: var(--tail, 50%);
+  border: 7px solid transparent;
+  border-top-color: #fffaf0;
+  border-bottom: 0;
+  transform: translateX(-50%);
+}
+@keyframes cafe-say { from { opacity: 0; scale: 0.7; } }
 
 /* 絵の上に重ねる札。絵は昼にも夜にもなるので、色はテーマに関係なく暗い札に固定する。 */
 .cafe-hud {
@@ -1938,6 +1974,7 @@ body.view-onboarding .content { margin-right: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cafe-opening { animation: none; }
+  .cafe-say { animation: none; }
   .next-cafe:hover .cafe-canvas { transform: none; }
   .cafe-canvas,
   .cafe-scene-slot,

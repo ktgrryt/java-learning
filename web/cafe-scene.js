@@ -259,6 +259,8 @@
       free: false, goal: 0,
       lens: fullLens(), aim: fullLens(),      // 見る人が寄せた拡大。lens がいまの姿、aim が向かう先
       oldLevel: 0, fade: 1, visible: true, running: false,
+      // jolts: 押されて揺れている品 → 揺れ始めた時刻。says: 出ている吹き出し。talk: セリフを決める関数（カフェ画面だけが渡す）
+      jolts: {}, says: [], talk: null, nextTalk: 4,
       last: 0, clock: 0, nextCar: 0, nextFirework: 2, nextStar: 3, puff: 0
     };
     if (window.ResizeObserver) { new ResizeObserver(function () { fit(s); }).observe(canvas); }
@@ -954,6 +956,7 @@
       s.onSale(crowd.watched ? [buyer.x, buyer.y] : fromStreet({ level: view.level, door: 0, road: crowd.road, people: [buyer] }).people.map(function (p) { return [p.x, p.y]; })[0]);
     }
     s.cast = castReady(s) ? Math.min(1, s.cast + dt / 0.5) : 0;
+    chatter(s, dt);
 
     s.cars.forEach(function (m) { advance(m, dt); });
     s.cars = s.cars.filter(function (m) { return !m.done; });
@@ -1089,6 +1092,8 @@
     var alpha = clearView([at[0], at[1] - 45], 30) * presence * (m.fade === undefined ? 1 : m.fade);
     if (alpha <= 0) { return; }
     var k = m.small ? stature : 1;
+    seen[m.id] = { x: at[0], y: at[1], k: k, tall: 104 };
+    at[1] -= hop(m) * k;
     ctx.globalAlpha = alpha;
     ctx.drawImage(cut.img, cell[0], cut.y, box[0] * box[4], tall, at[0] - box[2] * k, at[1] - box[3] * k, box[0] * k, box[1] * k);
     ctx.globalAlpha = 1;
@@ -1542,7 +1547,8 @@
     }
     list.push({ y: on ? front[6] + 0.01 + (at[1] - front[6]) * 1e-4 : at[1], draw: function () {
       ctx.globalAlpha = alpha;
-      ctx.drawImage(cut.img, (seat[9] % 4 * SIT_FRAMES + frame) * w, cut.y, w, h, at[0] - BODY[2], at[1] - BODY[3], BODY[0], BODY[1]);
+      seen[m.id] = { x: at[0], y: at[1], k: 1, tall: on ? 104 - 14 * q : 104 };
+      ctx.drawImage(cut.img, (seat[9] % 4 * SIT_FRAMES + frame) * w, cut.y, w, h, at[0] - BODY[2], at[1] - BODY[3] - hop(m) * (on ? 0.4 : 1), BODY[0], BODY[1]);
       if (on) { drawNearSide(ctx, crowd.level, seat); }
       ctx.globalAlpha = 1;
     } });
@@ -1677,6 +1683,8 @@
     if (light === 'space') { at[1] += Math.sin(clock * 1.6 + m.wave) * 7 - 44; }
     var a = light === 'space' ? clamp(Math.min(m.dist, 38 - m.dist) / 2, 0, 1) : 1;
     a = Math.min(a, clearView([at[0], at[1] - 40], 100));
+    m.at = at.slice();
+    at[1] -= hop(m) * 0.8;
     sprite(ctx, 'cars-' + light, m.dir, m.kind, 320, 250, 130, 165, at, a);
   }
 
@@ -1792,6 +1800,13 @@
       img = trimmed(fix, img, box, k);
       box.sx = box.sy = 0;
     }
+    if (jolting(s, name)) {
+      ctx.save();
+      jolt(ctx, s, name, box);
+      ctx.drawImage(img, box.sx, box.sy, box.w * k, box.h * k, x, y, box.w, box.h);
+      ctx.restore();
+      return;
+    }
     if (age < 0.7) {   // 新しく買った物は弾んで現れる
       var t = age / 0.7;
       var swell = 1 + Math.pow(2, -9 * t) * Math.sin((t * 9 - 0.75) * 2.1) * 0.8;
@@ -1827,6 +1842,7 @@
 
     var crowd = inside ? s.crowd : fromStreet(s.crowd);
     presence = reducedMotion() ? 1 : s.cast;
+    seen = sightings[inside ? 1 : 0] = {};
     if (!inside && !open) { stature = statureAt(s); }
     // 奥から手前へ。人も小物の間を通る
     var depth = function (n) { return (placed(n, light, s.view.level) || { depth: 0 }).depth; };
@@ -1925,6 +1941,7 @@
     }
     ctx.restore();
     if (!s.zoom) { drawCoins(ctx, s); }
+    placeSays(s);
   }
 
   /** 画面の x0..x1 に描いた絵の左右と、下端 y1 を、内側へ幅 band だけ透けさせる。 */
@@ -2065,6 +2082,7 @@
       s.view = Object.assign({}, s.view, { inside: inside });
       s.props = propsFor(s.view);
       s.sig = signature(s.view);
+      hushAll(s);
     }
     if (reducedMotion()) {
       s.cam.at = s.goal;
@@ -2214,6 +2232,253 @@
     return true;
   }
 
+  // ------------------------------------------------------- 押すと揺れる・喋る
+
+  /* 絵の中の物と人は、押すと動く。設備と飾りはゴトゴト揺れ、人は小さく跳ねて喋り、車はクラクションを鳴らす。
+     押さなくても、たまに誰かが喋る。何を喋るかはここでは決めず、カフェ画面が渡した talk に聞く（web/cafe-talk.js）。 */
+  var seen = {};                 // いま描いている側での、人の足元の位置と大きさ（人の番号 → { x, y, k, tall }）
+  var sightings = [{}, {}];      // それを外（0）と店内（1）で分けて持つ。押された所に誰がいるかは、最後に描いた位置で決める
+  var JOLT = 0.85;               // 揺れている秒数
+  var HOP = 0.38;                // 跳ねている秒数
+
+  function hop(m) {
+    var t = m.hop == null || !stage ? 1 : (stage.clock - m.hop) / HOP;
+    return t >= 0 && t < 1 ? Math.sin(Math.PI * t) * 13 : 0;
+  }
+  function jolting(s, name) { return s.jolts[name] != null && s.clock - s.jolts[name] < JOLT; }
+  /** 品の足元を軸に、左右へ傾けながら小さく跳ねさせる。背の高い品は、てっぺんが大きく振れすぎないよう角度を抑える。 */
+  function jolt(ctx, s, name, box) {
+    var t = s.clock - s.jolts[name];
+    var power = Math.pow(1 - t / JOLT, 1.4);
+    var b = bodyOf(name, s) || { x: box.w * 0.2, y: 0, w: box.w * 0.45, h: box.h };
+    var x = box.x + b.x + b.w / 2;
+    var y = box.y + b.y + b.h;
+    ctx.translate(x, y - Math.abs(Math.sin(t * 19)) * 8 * power);
+    ctx.rotate(Math.sin(t * 38) * Math.min(0.07, 9 / b.h) * power);
+    ctx.translate(-x, -y);
+  }
+
+  var bodies = {};
+  /** 品の絵のうち、影を除いた体の範囲と形。形は画素ごとの高さの絵（relief）から取り、まだ無ければ絵の濃い所で代える。 */
+  function bodyOf(name, s) {
+    var box = placed(name, lightOf(s.view.level), s.view.level);
+    if (!box) { return null; }
+    var relief = pic('relief-' + box.sheet);
+    var img = relief || pic(box.sheet);
+    if (!img) { return null; }
+    var key = box.sheet + name + !!relief;
+    if (bodies[key]) { return bodies[key]; }
+    var g = sheetOf(box.w, box.h);
+    g.drawImage(img, box.sx, box.sy, box.w, box.h, 0, 0, box.w, box.h);
+    var data = g.getImageData(0, 0, box.w, box.h).data;
+    var solid = new Uint8Array(box.w * box.h);
+    var left = box.w;
+    var top = box.h;
+    var right = 0;
+    var bottom = 0;
+    for (var i = 0; i < solid.length; i++) {
+      if (relief ? !data[i * 4] : data[i * 4 + 3] < 200) { continue; }
+      solid[i] = 1;
+      var x = i % box.w;
+      var y = (i - x) / box.w;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+    if (right < left) { return null; }
+    return (bodies[key] = { x: left, y: top, w: right - left + 1, h: bottom - top + 1, solid: solid, wide: box.w, high: box.h });
+  }
+  /** 絵の上の点 at が、品の体に当たっているか。小さな品も押せるよう、slack だけ外れていても当たりにする。 */
+  function onProp(s, name, at, slack) {
+    var box = placed(name, lightOf(s.view.level), s.view.level);
+    if (!box || at[0] < box.x - slack || at[1] < box.y - slack || at[0] > box.x + box.w + slack || at[1] > box.y + box.h + slack) { return false; }
+    var body = bodyOf(name, s);
+    return !!body && [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]].some(function (d) {
+      var x = Math.round(at[0] - box.x + d[0] * slack);
+      var y = Math.round(at[1] - box.y + d[1] * slack);
+      return x >= 0 && y >= 0 && x < body.wide && y < body.high && body.solid[y * body.wide + x];
+    });
+  }
+
+  /** いま見えている側。屋台は、近づいていても外の1枚。 */
+  function sideOf(s) { return s.mix > 0.5 && !openAir(s.view.level) ? 1 : 0; }
+  /** 見えている側の人たち。{ key, x, y, k, tall, m（動く人だけ）, staff }。絵に描き込まれた動かない人（folk）も入る。 */
+  function folkIn(s) {
+    var side = sideOf(s);
+    var now = sightings[side];
+    var out = s.cast < 0.5 && !reducedMotion() ? [] : s.crowd.people.filter(function (m) { return now[m.id]; }).map(function (m) {
+      return Object.assign({ key: 'm' + m.id, m: m }, now[m.id]);
+    });
+    if (s.fade < 1) { return out; }
+    ((ART.folk || {})[backdrop(s.view.level, !!side)] || []).forEach(function (p, i) {
+      out.push({ key: 'f' + side + '-' + i, x: p[0], y: p[2], k: 1, tall: p[2] - p[1] + 12, staff: !!p[3], still: true });
+    });
+    return out;
+  }
+  /** 絵の上の点から画面の点へ（canvas の座標）。 */
+  function toStage(s, x, y) {
+    var at = onScreen(s, [x, y]);
+    return [(at[0] - s.lens.x) / s.lens.w, (at[1] - s.lens.y) / s.lens.w];
+  }
+  /** 押された画面の点が、絵の上のどこか。reach は、指でも押せるように画面での 1px が絵のいくつぶんか。 */
+  function fromStage(s, clientX, clientY) {
+    var at = onCanvas(s, clientX, clientY);
+    var a = approachOf(s, s.mix > 0.5);
+    return { x: a.x + (at.x * s.lens.w + s.lens.x - a.x) / a.k, y: a.y + (at.y * s.lens.w + s.lens.y - a.y) / a.k, reach: s.lens.w / at.k / a.k };
+  }
+  /** その点にある物か人。{ person } / { prop } / { car }。何も無ければ null。 */
+  function under(s, clientX, clientY, slack) {
+    var at = fromStage(s, clientX, clientY);
+    var near = (slack || 4) * at.reach;
+    var person = null;
+    var best = 1;
+    folkIn(s).forEach(function (p) {
+      var dx = Math.abs(at.x - p.x) / Math.max(19 * p.k, 8 * at.reach + near);
+      var top = p.y - p.tall * p.k;
+      var dy = Math.max(0, top - at.y, at.y - p.y) / (near + 3);
+      var d = Math.max(dx, dy);
+      if (d < best) { best = d; person = p; }
+    });
+    var side = sideOf(s);
+    var names = side === (s.view.inside ? 1 : 0) || openAir(s.view.level) ? s.props : [];
+    var light = lightOf(s.view.level);
+    var prop = null;
+    names.forEach(function (name) {
+      var depth = (placed(name, light, s.view.level) || {}).depth;
+      if ((!prop || depth > prop.depth) && onProp(s, name, [at.x, at.y], near)) { prop = { name: name, depth: depth }; }
+    });
+    // 品の陰にいる人より、手前の品が先
+    if (person && !(prop && prop.depth > person.y + 2 && onProp(s, prop.name, [at.x, at.y], 0))) { return { person: person }; }
+    if (prop) { return { prop: prop.name }; }
+    var e = side ? entry(s.view.level) : [1, 0, 0];
+    var car = s.cars.filter(function (m) {
+      if (!m.at) { return false; }
+      var dx = (at.x - m.at[0] * e[0] - e[1]) / (105 * e[0]);
+      var dy = (at.y - (m.at[1] - 40) * e[0] - e[2]) / (78 * e[0]);
+      return dx * dx + dy * dy < 1;
+    }).pop();
+    return car ? { car: car } : null;
+  }
+
+  /** 押された所の物を動かす。人なら必ず喋る。何かあれば true。 */
+  function poke(clientX, clientY, slack) {
+    var s = stage;
+    if (!s || !s.view || s.zoom || s.walk) { return false; }
+    var hit = under(s, clientX, clientY, slack);
+    if (!hit) { return false; }
+    if (hit.prop) {
+      if (!reducedMotion() && !jolting(s, hit.prop)) { s.jolts[hit.prop] = s.clock; }
+    } else if (hit.car) {
+      hit.car.hop = s.clock;
+      say(s, { key: 'c', car: hit.car }, lightOf(s.view.level) === 'space' ? 'ピピッ' : 'プップー');
+    } else {
+      if (hit.person.m) { hit.person.m.hop = s.clock; }
+      speak(s, hit.person);
+    }
+    wake();
+    return true;
+  }
+  /** その点に、押すと動く物があるか（マウスの形を変えるため）。 */
+  function touchable(clientX, clientY) {
+    var s = stage;
+    var yes = !!s && !!s.view && !s.zoom && !s.walk && !!under(s, clientX, clientY);
+    if (s) { s.node.classList.toggle('on-thing', yes); }
+    return yes;
+  }
+
+  /** セリフを選ぶ手がかり。その人がいま何をしているところか。 */
+  function doingOf(s, p) {
+    var m = p.m;
+    if (p.staff) { return 'staff'; }
+    if (!m) { return sideOf(s) || openAir(s.view.level) ? 'seated' : 'inside'; }
+    if (m.sit) { return m.sit.phase === 'on' ? 'seated' : m.sit.phase === 'up' ? 'leaving' : 'found'; }
+    if (!m.visitor) { return 'passing'; }
+    if (m.ordering) { return 'ordering'; }
+    if (m.stop && !m.stop.done) { return m.line ? 'queued' : outdoors(m) ? 'coming' : 'choosing'; }
+    return m.cup && m.seat ? 'served' : 'leaving';
+  }
+  function speak(s, p) {
+    var text = s.talk && s.talk({ doing: doingOf(s, p), space: lightOf(s.view.level) === 'space', level: s.view.level });
+    if (text) { say(s, p, text); }
+  }
+  /** 吹き出しを出す。文字がはっきり読めるよう、絵には描かず上に重ねる。同じ人・重なる所の前の吹き出しは消す。 */
+  function say(s, who, text) {
+    var at = whereIs(s, who);
+    if (!at) { return; }
+    s.says.slice().forEach(function (o) {
+      var was = o.who.key === who.key && o.who.car === who.car ? at : whereIs(s, o.who);
+      if (!was || Math.abs(was[0] - at[0]) < 380 && Math.abs(was[1] - at[1]) < 170) { hush(s, o); }
+    });
+    var el = document.createElement('div');
+    el.className = 'cafe-say';
+    el.setAttribute('aria-hidden', 'true');
+    el.textContent = text;
+    s.node.appendChild(el);
+    // 折り返すと、枠は1行ぶんの幅のまま右が余る。文字の幅に合わせて縮める（出だしの動きで縮んでいるぶんは割り戻す）
+    var words = document.createRange();
+    words.selectNodeContents(el);
+    var full = el.offsetWidth;
+    var pad = window.getComputedStyle(el);
+    el.style.width = Math.min(full, Math.ceil(words.getBoundingClientRect().width * full / el.getBoundingClientRect().width
+      + parseFloat(pad.paddingLeft) + parseFloat(pad.paddingRight)) + 1) + 'px';
+    var one = { who: who, el: el, w: el.offsetWidth, h: el.offsetHeight };
+    s.says.push(one);
+    window.setTimeout(function () { hush(s, one); }, clamp(1900 + text.length * 95, 1800, 6500));
+    placeSays(s);
+  }
+  function hush(s, one) {
+    var i = s.says.indexOf(one);
+    if (i < 0) { return; }
+    s.says.splice(i, 1);
+    if (one.el.parentNode) { one.el.parentNode.removeChild(one.el); }
+  }
+  function hushAll(s) { s.says.slice().forEach(function (one) { hush(s, one); }); }
+  /** 喋っている人の頭の上（canvas の座標）。もう見えない所にいれば null。 */
+  function whereIs(s, who) {
+    if (who.car) {
+      if (!who.car.at || s.cars.indexOf(who.car) < 0) { return null; }
+      var e = sideOf(s) ? entry(s.view.level) : [1, 0, 0];
+      return toStage(s, who.car.at[0] * e[0] + e[1], (who.car.at[1] - 118) * e[0] + e[2]);
+    }
+    var now = folkIn(s).filter(function (p) { return p.key === who.key; })[0];
+    return now ? toStage(s, now.x, now.y - (now.tall + 6) * now.k) : null;
+  }
+  /** 吹き出しを、喋っている人に付いて動かす。画面の端では、尾だけを人へ向けて枠の中に収める。 */
+  function placeSays(s) {
+    if (!s.says.length) { return; }
+    var box = s.canvas.getBoundingClientRect();
+    var origin = onCanvas(s, box.left, box.top);
+    s.says.slice().forEach(function (one) {
+      var at = s.zoom ? null : whereIs(s, one.who);
+      var x = at && (at[0] - origin.x) * origin.k;
+      var y = at && (at[1] - origin.y) * origin.k;
+      if (!at || x < 0 || y < 0 || x > box.width || y > box.height + 60) { hush(s, one); return; }
+      var left = clamp(x - one.w / 2, 8, Math.max(8, box.width - one.w - 8));
+      var top = Math.max(8, y - one.h - 9);
+      one.el.style.transform = 'translate(' + left.toFixed(1) + 'px,' + top.toFixed(1) + 'px)';
+      one.el.style.setProperty('--tail', clamp(x - left, 14, one.w - 14).toFixed(1) + 'px');
+    });
+  }
+  /** 押さなくても、たまに誰かが喋る。一度に喋るのは2人まで。 */
+  function chatter(s, dt) {
+    if (!s.talk || s.zoom || moving(s)) { return; }
+    s.nextTalk -= dt;
+    if (s.nextTalk > 0) { return; }
+    s.nextTalk = rnd(5, 11);
+    if (s.says.length > 1) { return; }
+    var box = s.canvas.getBoundingClientRect();
+    var from = onCanvas(s, box.left, box.top);
+    var to = onCanvas(s, box.right, box.bottom);
+    var others = s.says.map(function (one) { return whereIs(s, one.who); }).filter(Boolean);
+    var free = folkIn(s).filter(function (p) {      // 画面に入っていて、いま喋っている人から離れている人
+      var at = toStage(s, p.x, p.y - p.tall * p.k);
+      return at[0] > from.x + 60 && at[0] < to.x - 60 && at[1] > from.y + 90 && at[1] < to.y - 90
+        && others.every(function (o) { return Math.abs(o[0] - at[0]) > 420 || Math.abs(o[1] - at[1]) > 200; });
+    });
+    if (free.length) { speak(s, free[Math.floor(Math.random() * free.length)]); }
+  }
+
   function drawCoins(ctx, s) {
     var img = pic('coin');
     s.coins.forEach(function (c) {
@@ -2250,6 +2515,7 @@
    * （秒数を入れると、歩き出す前にその間だけ立ち止まって見せる）。無ければその場で切り替わる。
    * view.onSide は、見えている側が外と店内で入れ替わったときに呼ぶ（引数は店内なら true）。
    * view.onSale は、見えている側でお客さんが1人買い終えるたびに呼ぶ（引数は、その人の立っている所）。
+   * view.talk は、人が喋るたびに呼ぶ（引数は、その人がいま何をしているところか。返した文を吹き出しに出す）。
    * view.opened は、新しい店の開店を祝うとき。見た目を選び直しただけのときは付けず、静かに入れ替える。
    * 自動売上のたびに呼ばれるので、同じ店なら動いている人や車をそのまま続ける。
    */
@@ -2257,6 +2523,7 @@
     var walk = view.walk;
     var onSide = view.onSide;
     var onSale = view.onSale;
+    var talk = view.talk;
     var opened = !!view.opened;
     var level = clamp(Math.round(view.level) || 1, 1, MAX_LEVEL);
     view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), bustle: view.bustle, decor: view.decor || [], decorInside: view.decorInside || [], from: view.from, inside: !!view.inside };
@@ -2268,7 +2535,12 @@
     }
     var s = stage;
     var sig = signature(view);
-    if (onSide || !view.inside) { s.onSide = onSide; s.onSale = onSale; }
+    if (onSide || !view.inside) {
+      s.onSide = onSide;
+      s.onSale = onSale;
+      if (s.talk && !talk) { s.node.classList.remove('on-thing'); hushAll(s); }      // カフェ画面を離れたら黙る
+      s.talk = talk || null;
+    }
     if (!onSide && s.free) {     // カフェ画面を離れたら、途中で止めていた視点も元へ戻す
       arrive(s);
       setAim(s, fullLens());
@@ -2288,6 +2560,7 @@
     var fresh = first || turned ? [] : names.filter(function (n) { return s.props.indexOf(n) < 0; });
     s.props = names;
     s.view = view;
+    if (turned || opening) { hushAll(s); }
     if (turned) { endZoom(s); setAim(s, fullLens()); }
     if (turned && walk != null && !reducedMotion()) {
       s.walk = { t: 0, hold: s.walk ? 0 : walk, gait: walk ? STROLL : s.walk ? s.walk.gait : BRISK };
@@ -2425,6 +2698,8 @@
     depth: function () { return stage ? stage.goal + Math.log(magnification()) : 0; },
     pan: pan,
     widen: widen,
+    poke: poke,                // 押された所の物を動かす・人を喋らせる
+    touchable: touchable,
     propOf: propOf,
     icon: icon,
     networkMap: networkMap,
@@ -2441,6 +2716,31 @@
     stepCrowd: stepCrowd,
     fromStreet: fromStreet,
     indoors: indoors,
+    folk: function () {        // いま見えている人と、押す所（画面の座標）
+      var s = stage;
+      if (!s || !s.view) { return []; }
+      var box = s.canvas.getBoundingClientRect();
+      var from = onCanvas(s, box.left, box.top);
+      return folkIn(s).map(function (p) {
+        var at = toStage(s, p.x, p.y - p.tall * p.k * 0.6);
+        return { key: p.key, doing: doingOf(s, p), x: box.left + (at[0] - from.x) * from.k, y: box.top + (at[1] - from.y) * from.k };
+      });
+    },
+    gear: function () {        // いま並んでいる品と、押す所（画面の座標）、揺れているか
+      var s = stage;
+      if (!s || !s.view) { return []; }
+      var box = s.canvas.getBoundingClientRect();
+      var from = onCanvas(s, box.left, box.top);
+      return s.props.map(function (name) {
+        var spot = placed(name, lightOf(s.view.level), s.view.level);
+        var body = spot && bodyOf(name, s);
+        if (!body) { return null; }
+        var on = body.solid.indexOf(1, Math.round(body.y + body.h / 2) * body.wide);
+        while (body.solid[on + 1] && on % body.wide < body.x + body.w / 2) { on++; }
+        var at = toStage(s, spot.x + on % body.wide, spot.y + Math.floor(on / body.wide));
+        return { name: name, shaking: jolting(s, name), x: box.left + (at[0] - from.x) * from.k, y: box.top + (at[1] - from.y) * from.k };
+      }).filter(Boolean);
+    },
     castNames: castNames,
     gapOf: gapOf,
     tracks: TRACKS,

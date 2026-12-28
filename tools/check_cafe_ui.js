@@ -256,6 +256,51 @@ function connect(url) {
   check(zoom.back === 'inside' && zoom.arrived === 'inside1', '寄せると店内へ戻り、「店内」を押すと全体が見える', zoom);
   check(zoom.panel === 'inside1', '開いている画面の上でのスクロールでは、店の絵は動かない', zoom);
 
+  // ── 設備を押すと揺れ、人を押すと喋る ──────────────────────
+  // 検査用の窓は低く、品が下のボタンの列に隠れるので、この間だけ普通の大きさにする
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  const touch = await ev(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const slot = document.getElementById('cafeSceneSlot');
+    if (!document.getElementById('cafePanel').hidden) { document.querySelector('.cafe-panel-close').click(); await wait(500); }
+    CafeScene.widen(); await wait(600);
+    const say = () => [...document.querySelectorAll('.cafe-say')].map(n => n.textContent);
+    slot.setPointerCapture = () => {};
+    const press = (at, move = 0) => {
+      const fire = (type, x) => slot.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'mouse', button: 0, bubbles: true, clientX: x, clientY: at.y }));
+      fire('pointerdown', at.x); if (move) { fire('pointermove', at.x + move); } fire('pointerup', at.x + move);
+    };
+    const inView = p => document.elementFromPoint(p.x, p.y) && slot.contains(document.elementFromPoint(p.x, p.y));
+    const out = { gear: 0, shook: 0, people: 0, spoke: 0 };
+    for (const name of CafeScene.gear().map(g => g.name)) {
+      const g = CafeScene.gear().find(x => x.name === name);
+      if (!inView(g)) { continue; }
+      out.gear++; press(g); await wait(60);
+      if (CafeScene.gear().find(x => x.name === name).shaking) { out.shook++; }
+    }
+    await wait(1000); out.settled = !CafeScene.gear().some(g => g.shaking);
+    for (const key of CafeScene.folk().filter(p => /^f/.test(p.key)).map(p => p.key).slice(0, 4)) {
+      const p = CafeScene.folk().find(x => x.key === key);
+      if (!inView(p)) { continue; }
+      out.people++; press(p); await wait(60);
+      if (say().length && say().every(t => t.length > 1)) { out.spoke++; }
+    }
+    const box = [...document.querySelectorAll('.cafe-say')].map(n => [n.scrollWidth - n.clientWidth, n.getBoundingClientRect().left - slot.getBoundingClientRect().left]);
+    out.fits = box.every(b => b[0] <= 0 && b[1] >= 0);
+    const real = CafeScene.poke; let pokes = 0; CafeScene.poke = () => { pokes++; };
+    press({ x: 300, y: 300 }, 40); out.dragPokes = pokes; CafeScene.poke = real;
+    delete slot.setPointerCapture;
+    location.hash = '#menu'; await wait(500); out.home = say().length; location.hash = '#cafe'; await wait(500);
+    for (let i = 0; i < 40 && document.querySelector('#cafeView [aria-pressed="true"]').dataset.view !== 'inside'; i++) { await wait(250); }
+    document.getElementById('cafeTabrecord').click(); await wait(300);
+    return out;
+  })()`);
+  await send('Emulation.clearDeviceMetricsOverride');
+  await sleep(300);
+  check(touch.gear > 0 && touch.shook === touch.gear && touch.settled, '店の設備を押すと揺れ、すぐに収まる', touch);
+  check(touch.people > 0 && touch.spoke === touch.people && touch.fits, '店の人やお客さんを押すと、必ず何か喋る', touch);
+  check(touch.dragPokes === 0 && touch.home === 0, 'つかんで動かしたときは反応せず、カフェ画面を離れると吹き出しは消える', touch);
+
   // ── 設備と飾りは1つのボタンにまとまり、画面の上で切り替える ──────────────
   const merged = await ev(`(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));

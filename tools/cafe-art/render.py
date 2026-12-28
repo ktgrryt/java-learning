@@ -112,6 +112,8 @@ def one_shop(n, a):
     crop(a)
     if a.what == 'relief':
         return relief('shop-%02d' % n, a)
+    if a.what == 'folk':
+        return folk('shop-%02d' % n)
     if a.what == 'seats':
         return covers(n, a, os.path.join(a.out, 'shop-%02d.webp' % n))
     p = os.path.join(a.work, 'shop-%02d.png' % n)
@@ -286,6 +288,55 @@ def seats(n, a):
     one_shop(n, a) if n == 1 else one_room(n, a)
 
 
+FOLK = os.path.join(HERE, 'folk.json')          # folk が書き出す、絵に描き込まれた人
+
+
+def folk(name):
+    """店の絵に描き込まれていて動かない人（店の人・ソファ席の客など）の場所を folk.json へ書く。押すと喋るようにするため。
+
+    1人は、舞台での [頭の x, 頭の y, 足元の y, 店の人なら 1]。物や壁の陰で顔も胸も見えない人は入れない。"""
+    kit.bpy.context.view_layer.update()
+    sc, deps = kit.bpy.context.scene, kit.bpy.context.evaluated_depsgraph_get()
+    toward = sc.camera.matrix_world.to_3x3() @ kit.Vector((0, 0, 1))       # カメラのある向き（正投影なので、どこでも同じ）
+    rows = []
+    for M, s, sit, staff in people.DRAWN:
+        head = M @ kit.Vector((0, 0, 1.5 * s))
+        see = 0
+        for dx, dz in ((0, 0), (0, .12), (-.08, .05), (.08, .05), (0, -.1), (-.08, -.35), (0, -.35), (.08, -.35)):
+            side = sc.camera.matrix_world.to_3x3() @ kit.Vector((dx * s, dz * s, 0))
+            at = head + side + toward * .32 * s
+            for _ in range(8):          # ガラスは透けて見える
+                hit, where, _n, _i, o, _m = sc.ray_cast(deps, at, toward)
+                if not hit or not clear(o):
+                    break
+                at = where + toward * .01
+            see += not hit
+        if see < 3:
+            continue
+        x, y = stage.project(*head)
+        if 0 < x < stage.W and 0 < y < stage.H:
+            rows.append([round(x), round(y), round(stage.project(*(M @ kit.Vector((0, 0, .25 * s if sit else 0))))[1]), int(staff)])
+    out = json.load(open(FOLK)) if os.path.exists(FOLK) else {}
+    out[name] = rows
+    with open(FOLK, 'w') as f:
+        f.write('{\n%s\n}\n' % ',\n'.join('  "%s": %s' % (k, json.dumps(out[k])) for k in sorted(out)))
+    print('人', name, len(rows), '/', len(people.DRAWN), flush=True)
+    people.DRAWN.clear()
+
+
+def clear(o):
+    """透けて見える物（ガラスなど）か。"""
+    ms = [m.material for m in o.material_slots if m.material]
+    return bool(ms) and all('glass' in m.name.lower() for m in ms)
+
+
+def folks(n, a):
+    """外観と店内に描き込まれた人。"""
+    one_shop(n, a)
+    if n > 1:
+        one_room(n, a)
+
+
 def reliefs(n, a):
     one_shop(n, a)
     if n > 1:
@@ -354,6 +405,8 @@ def one_room(n, a):
     crop(a)
     if a.what == 'relief':
         return relief('room-%02d' % n, a)
+    if a.what == 'folk':
+        return folk('room-%02d' % n)
     if a.what == 'seats':
         return covers(n, a, os.path.join(a.out, 'room-%02d.webp' % n))
     p = os.path.join(a.work, 'room-%02d.png' % n)
@@ -1161,6 +1214,7 @@ def index(a):
         seats_[n] = [q + [round(x - far * math.sin(math.radians(turn)), 3), round(y + far * math.cos(math.radians(turn)), 3), round(turn / 45) % 8, come, leave, round(up, 3), int(stand_)]
                      for q, ((x, y), turn, far, up, stand_, come, leave) in zip(at, rows_)]
     lines = lambda d: ',\n'.join('    %d: %s' % (k, json.dumps(v)) for k, v in d.items())
+    folk_ = ',\n'.join('    "%s": %s' % (k, json.dumps(v)) for k, v in json.load(open(FOLK)).items() if v)
     enter = ',\n'.join('    %d: %s' % (n, json.dumps(nearer(n))) for n in range(1, 17))
     doors = {}
     for n, (wide, tall, z, two) in DOORS.items():
@@ -1179,15 +1233,16 @@ def index(a):
                 ' * fronts: ランク → 店内の家具 [front-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]。設備・人と奥行き順に重ねる\n'
                 ' * seats: ランク → 客が入れ替わる席 [seats-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 家具の番号（fronts の何番目か）,\n'
                 ' *        座る場所の x, y（ここからは地面の座標）, 椅子の向き（45度単位）, 注文した所から椅子の横までの道, 椅子の横から帰りの列までの道, 席の高さの差, 立ち席なら 1]\n'
+                ' * folk: 背景の絵 → 絵に描き込まれていて動かない人 [頭の x, 頭の y, 足元の y, 店の人なら 1]\n'
                 ' * reliefs: 画素ごとの高さと日の当たり方の絵（relief-….webp）がある背景。人の影を物の形に沿って曲げるのに使う\n'
                 ' * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */\n'
-                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  doors: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  seats: {\n%s\n  },\n  reliefs: %s,\n  icons: %s,\n  decorIcons: %s\n};\n"
-                % (h.hexdigest()[:10], props_, decor_, enter, lines(doors), lines(shift), lines(fronts_), lines(seats_), json.dumps(reliefs), json.dumps(ICONS), json.dumps(list(decor.ITEMS))))
+                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  doors: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  seats: {\n%s\n  },\n  folk: {\n%s\n  },\n  reliefs: %s,\n  icons: %s,\n  decorIcons: %s\n};\n"
+                % (h.hexdigest()[:10], props_, decor_, enter, lines(doors), lines(shift), lines(fronts_), lines(seats_), folk_, json.dumps(reliefs), json.dumps(ICONS), json.dumps(list(decor.ITEMS))))
 
 
 if __name__ == '__main__':
     q = argparse.ArgumentParser()
-    q.add_argument('what', choices=['shop', 'room', 'seats', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index', 'paths'])
+    q.add_argument('what', choices=['shop', 'room', 'seats', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index', 'paths', 'folk'])
     q.add_argument('ids', nargs='*', help='shop/room/thumb はランク、props/decor/casts/actors は day dusk night space、icons は空か decor')
     q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
     q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
@@ -1213,4 +1268,4 @@ if __name__ == '__main__':
     if a.what == 'paths':
         paths([int(i) for i in a.ids] or range(1, 17), a)
     for i in a.ids if a.what not in ('icons', 'paths') else ():
-        dict(shop=one_shop, room=one_room, seats=seats, relief=reliefs, thumb=thumb, network=net, props=one_prop, decor=one_decor, casts=casts, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
+        dict(shop=one_shop, room=one_room, seats=seats, relief=reliefs, folk=folks, thumb=thumb, network=net, props=one_prop, decor=one_decor, casts=casts, actors=actors)[a.what](int(i) if i.isdigit() else i, a)

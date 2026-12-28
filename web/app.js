@@ -3981,10 +3981,13 @@
   /**
    * 店の絵を、スクロールかピンチで寄せたり離したりする。「店の外 → 店内 → 店内のアップ」が一続きで、
    * 上へ回すと近づき、下へ回すと離れる（地図と同じ向き）。どこで止めてもよく、寄っている間はつかんで動かせる。
+   * 動かさずに押して離したときは、そこにある設備を揺らすか、そこにいる人を喋らせる。
    */
   function bindCafeZoom(root) {
     var slot = document.getElementById('cafeSceneSlot');
     var fingers = {};    // 絵に触れている指（マウスなら1本）の位置
+    var tap = null;      // 押し始めた所。動かしたり、指が増えたりしたら、押したことにしない
+    var hovered = 0;
     root.addEventListener('wheel', function (event) {
       if (event.target.closest('.cafe-panel')) { return; }    // 開いている画面は、いつもどおりスクロールする
       event.preventDefault();
@@ -3995,11 +3998,19 @@
     slot.addEventListener('pointerdown', function (event) {
       if (event.pointerType === 'mouse' && event.button !== 0) { return; }
       fingers[event.pointerId] = { x: event.clientX, y: event.clientY };
+      tap = Object.keys(fingers).length === 1 ? { x: event.clientX, y: event.clientY, slack: event.pointerType === 'mouse' ? 4 : 12 } : null;
       slot.setPointerCapture(event.pointerId);
     });
     slot.addEventListener('pointermove', function (event) {
       var was = fingers[event.pointerId];
-      if (!was) { return; }
+      if (!was) {        // 触れていないマウスが通ったとき。押せる物の上なら、指の形に変える
+        if (event.pointerType === 'mouse' && event.timeStamp - hovered > 60) {
+          hovered = event.timeStamp;
+          CafeScene.touchable(event.clientX, event.clientY);
+        }
+        return;
+      }
+      if (tap && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > (tap.slack === 4 ? 5 : 10)) { tap = null; }
       var ids = Object.keys(fingers);
       var now = { x: event.clientX, y: event.clientY };
       if (ids.length === 1) {
@@ -4011,6 +4022,10 @@
         if (before > 0 && after > 0) { CafeScene.travel(Math.log(after / before), (now.x + other.x) / 2, (now.y + other.y) / 2); }
       }
       fingers[event.pointerId] = now;
+    });
+    slot.addEventListener('pointerup', function (event) {
+      if (tap && fingers[event.pointerId]) { CafeScene.poke(tap.x, tap.y, tap.slack); }
+      tap = null;
     });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (type) {
       slot.addEventListener(type, function (event) { delete fingers[event.pointerId]; });
@@ -4094,6 +4109,7 @@
       if (turned) { paintCafeScene(false); }     // スクロールで外と店内の境目を越えた
     };
     view.onSale = serveCafeGuest;
+    view.talk = function (who) { return CafeTalk.line(who, cafeTalkState()); };
     placeCafeScene(slot, view);
     // 縦長の画面で絵の上下に空く所へ、同じ絵をぼかして敷く
     slot.style.setProperty('--cafe-around', 'url("' + CafeScene.picture(view.level, cafeInside) + '")');
@@ -4243,6 +4259,38 @@
         + (shown === level.level ? '' : '・見た目はLv.' + shown + '「' + cafeLevelTitle(shown) + '」')
         + '・内装' + furnishing + '）。置いてある設備' + Object.keys(tiers).length + '点'
         + (seen.length ? '。' + (inside ? cafeInsideName() : cafeOutsideName()) + 'の飾り: ' + seen.map(function (item) { return item.name; }).join('、') : '')
+    };
+  }
+
+  /** 店の人やお客さんのセリフが、店と学習の進み具合に合うように渡す材料（cafe-talk.js）。喋るときにだけ集める。 */
+  function cafeTalkState() {
+    var cafe = cafeState();
+    var level = cafeLevel();
+    var view = cafeSceneView(cafeInside);
+    var stars = state.progress.starCount;
+    var studying = state.chapters.filter(function (ch) { return !ch.cleared && ch.clearedCount > 0; }).pop();
+    function nameOf(item) { return item.name; }
+    return {
+      level: level.level,
+      toNext: level.next ? level.next - stars : 0,
+      // いま店に立っている品の名前（模様替えで選んだ見た目のほう）
+      gear: view.inside || view.level === 1 ? (cafe.upgrades || []).filter(function (item) { return view.tiers[item.effectType] === item.tier; })
+        .concat((cafe.automation || []).filter(function (item) { return view.tiers.auto === item.tier; })).map(nameOf) : [],
+      decor: (cafe.decor || []).filter(function (item) { return item.placed && (view.level === 1 || !!item.inside === view.inside); }).map(nameOf),
+      equipped: Object.keys(view.tiers).length,
+      buyable: cafeBuyableGear() + cafeBuyableDecor(),
+      cups: Number(cafe.cups || 0), cupsText: cafeNumberText(cafe.cups),
+      stores: Number(cafe.storeCount || 1), storesText: numberText(cafe.storeCount || 1),
+      capped: cafe.passiveCashPerMinute > 0 && !(cafe.passiveCashRemaining > 0),
+      rush: cafe.rushRemaining > 0,
+      vipNext: !!cafe.vipOwned && cafe.vipNextIn === 1,
+      stars: stars,
+      streak: Number(state.progress.streak || 0),
+      reviews: Number(cafe.reviewedTasks || 0),
+      chapter: studying ? studying.title : '',
+      chapters: state.chapters.filter(function (ch) { return ch.cleared; }).length,
+      finished: state.chapters.every(function (ch) { return ch.cleared; }),
+      lessons: allLessons().filter(function (lesson) { return lesson.cleared; }).map(function (lesson) { return lesson.id; })
     };
   }
 

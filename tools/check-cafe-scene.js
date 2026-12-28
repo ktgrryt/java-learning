@@ -439,9 +439,67 @@ ok('店舗数 1・2・4・…・2048 が12枚の絵に1対1で対応する', [1,
   && scene.networkStage(3) === 1 && scene.networkStage(99999) === 11);
 ok('店舗網の絵を1枚の画像で返す', /^<img class="csn-img[^>]+network-05\.webp\?v=/.test(scene.networkMap({ storeCount: 40 })));
 
+// ---- 押すと喋る・揺れる
+/* 絵に描き込まれた店の人や常連の位置は、画面では絵を見ても分からない。店内の絵がある店には、必ず注文台の店員がいる。 */
+ok('絵に描き込まれた人の位置が、店の人も含めて全部の店内にあり、絵の中に収まる', (function () {
+  for (var n = 1; n <= scene.maxLevel; n++) {
+    var folk = index.folk[n === 1 ? 'shop-01' : 'room-' + two(n)] || [];
+    if (!folk.some(function (p) { return p[3] === 1; }) || !folk.some(function (p) { return p[3] === 0; })) { return false; }
+  }
+  return Object.keys(index.folk).every(function (name) {
+    return fs.existsSync(path.join(art, name + '.webp')) && index.folk[name].every(function (p) {
+      return p[0] > 0 && p[0] < 1920 && p[1] > 0 && p[2] < 1080 && p[2] - p[1] > 60 && p[2] - p[1] < 110;
+    });
+  });
+})());
+vm.runInNewContext(fs.readFileSync(path.join(root, 'web/cafe-talk.js'), 'utf8'), context);
+var talk = context.window.CafeTalk;
+var lessons = {};
+fs.readdirSync(path.join(root, 'content')).filter(function (f) { return /^ch.*\.json$/.test(f); }).forEach(function (f) {
+  JSON.parse(fs.readFileSync(path.join(root, 'content', f), 'utf8')).lessons.forEach(function (lesson) { lessons[lesson.id] = true; });
+});
+ok('Javaの話は、全部が実在するレッスンに結び付いている（' + Object.keys(talk.java).length + 'レッスン）',
+  Object.keys(talk.java).every(function (id) { return lessons[id] && talk.java[id].length; }));
+var lines = [];
+talk.fixed.concat([talk.java]).forEach(function (group) { Object.keys(group).forEach(function (key) { lines = lines.concat(group[key]); }); });
+var long = lines.filter(function (text) { return !text || text.length > 40; });
+if (long.length) { console.log(long.join('\n')); }
+ok('セリフはどれも40字までで、同じものが2つ無い（' + lines.length + '個）', !long.length && new Set(lines).size === lines.length);
+/* 始めたばかり・途中・全部終えた人の3通りで、どの人に聞いても必ず何か返り、習っていないレッスンの話は出ないこと。 */
+function shopState(lessonIds, more) {
+  return Object.assign({ level: 1, toNext: 6, gear: [], decor: [], equipped: 0, buyable: 0, cups: 0, cupsText: '0', stores: 1, storesText: '1', capped: false,
+    rush: false, vipNext: false, stars: 0, streak: 0, reviews: 0, chapter: '', chapters: 0, finished: false, lessons: lessonIds }, more || {});
+}
+[['始めたばかり', shopState([])],
+  ['第8章の途中', shopState(['1-1', '2-1', '8-1'], { level: 4, gear: ['追加マグセット'], equipped: 1, stars: 50, streak: 5, chapters: 7, chapter: 'クラスとインスタンス' })],
+  ['全部終えた', shopState(Object.keys(lessons), { level: 16, toNext: 0, stores: 2048, storesText: '2,048', cups: 1e9, cupsText: '10億', finished: true, chapters: 71, stars: 672 })]
+].forEach(function (each) {
+  var now = each[1];
+  var allowed = {};
+  now.lessons.forEach(function (id) { (talk.java[id] || []).forEach(function (text) { allowed[text] = true; }); });
+  var java = {};
+  Object.keys(talk.java).forEach(function (id) { talk.java[id].forEach(function (text) { java[text] = true; }); });
+  var heard = 0;
+  var bad = [];
+  var again = 0;
+  var last = '';
+  ['seated', 'ordering', 'queued', 'choosing', 'served', 'found', 'leaving', 'coming', 'passing', 'inside', 'staff'].forEach(function (doing) {
+    for (var i = 0; i < 400; i++) {
+      var text = talk.line({ doing: doing, space: now.level > 11, level: now.level }, now);
+      if (!text || /undefined|NaN|null杯/.test(text) || (java[text] && !allowed[text])) { bad.push(text); }
+      if (text === last) { again++; }
+      if (java[text]) { heard++; }
+      last = text;
+    }
+  });
+  if (bad.length) { console.log(bad.slice(0, 5)); }
+  ok(each[0] + '人の店でも必ず何か喋り、習っていないことの話はしない（Javaの話は' + Math.round(heard / 44) + '%）', !bad.length && (now.lessons.length ? heard > 100 : heard === 0));
+  ok(each[0] + '人の店で、同じセリフを続けて言わない', again === 0);
+});
+
 /* 店名の表記は「Java Café」で統一する。画面の小さなラベルも総大文字にしない
    （店舗網の見出し・報酬通知の小見出し・獲得履歴の小見出しが該当）。 */
-ok('画面のどこにも「JAVA CAFÉ」と書かない', ['web/app.js', 'web/cafe-scene.js']
+ok('画面のどこにも「JAVA CAFÉ」と書かない', ['web/app.js', 'web/cafe-scene.js', 'web/cafe-talk.js']
   .every(function (file) {
     return fs.readFileSync(path.join(root, file), 'utf8').indexOf('JAVA CAF') < 0;
   }));
