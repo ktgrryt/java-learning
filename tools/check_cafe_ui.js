@@ -710,22 +710,29 @@ function connect(url) {
 
   await ev(`window.__slowDown(); location.hash = '#1-1'`);
   await sleep(12000);
+  // 通知の出る所にマウスを置いたまま入る。乗っていても5秒で消えること
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 100, y: 170 });
   const away = await ev(`(async () => {
     const cash = async () => (await (await fetch('/api/state')).json()).progress.cafe.cash;
     location.hash = '#cafe';
     await new Promise(r => setTimeout(r, 1200));
     const text = (document.getElementById('toast').innerText || '').replace(/\s+/g, ' ');
     const shown = document.getElementById('toast').classList.contains('show');
+    const under = document.getElementById('toast').matches(':hover');
+    await new Promise(r => setTimeout(r, 5500));
+    const gone = !document.getElementById('toast').classList.contains('show');
     const log = JSON.parse(localStorage.getItem('jq-coin-log') || '[]').length;
     location.hash = '#menu';
     await new Promise(r => setTimeout(r, 800));
     location.hash = '#cafe';
     await new Promise(r => setTimeout(r, 1200));
-    return { shown, text, cash: await cash(), log,
+    return { shown, under, gone, text, cash: await cash(), log,
       again: document.getElementById('toast').classList.contains('show') };
   })()`);
-  check(away.shown && /問題を解いている間の売上/.test(away.text) && /お客さんが3人/.test(away.text) && /[+]3杯/.test(away.text) && /自動売上は/.test(away.text),
+  check(away.shown && /問題を解いている間の売上/.test(away.text) && /[+][0-9.,万億]+コイン/.test(away.text) && /お客さん3人と自動売上/.test(away.text)
+    && !/残高|杯/.test(away.text),
     'レッスンからカフェへ入ると、その間の売上を知らせる（3店舗に1人ずつ）', away);
+  check(away.under && away.gone, 'その間の売上の知らせは、マウスが乗っていても時間で消える', away);
   check(!away.again, '知らせた売上は、すぐ入り直しても繰り返さない', away);
 
   // ── 復習手当の設備が設備の画面に出ているか ────────────────

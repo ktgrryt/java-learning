@@ -5186,17 +5186,14 @@
         renderHeader();
         var away = res.away;
         if (!(away.guests > 0) || !rewardToastOn || currentView !== 'cafe') { return; }
+        // 残高はヘッダに、杯数は人数と同じなので出さない。入った所にマウスが重なりやすいので、乗っていても消す
         enqueueNotification({
-          type: 'reward',
+          type: 'sales',
           kicker: '問題を解いている間の売上',
-          title: 'これだけ売り上げました！',
-          label: 'お客さんが' + cafeNumberText(away.guests) + '人来てくれました。'
-            + (away.autoCash > 0 ? 'うち自動売上は' + cafeNumberText(away.autoCash) + 'コインです。' : ''),
-          cash: away.guestCash + away.autoCash,
-          cups: away.guests,
-          balance: cafeState().cash,
-          events: [],
-          duration: 7000
+          title: '+' + cafeNumberText(away.guestCash + away.autoCash) + 'コイン',
+          label: 'お客さん' + cafeNumberText(away.guests) + '人' + (away.autoCash > 0 ? 'と自動売上' : ''),
+          duration: 5000,
+          keepsTime: true
         });
       })
       .catch(function () { /* 数えたぶんはサーバに残っているので、次に入ったときに出る */ });
@@ -7996,6 +7993,10 @@
         + chapterHtml + levelHtml + eventsHtml
         + balanceHtml
         + actionHtml;
+    } else if (notification.type === 'sales') {
+      el.innerHTML = '<div class="toast-head"><div class="toast-title"><small>' + esc(notification.kicker)
+        + '</small><strong>' + esc(notification.title) + '</strong></div>' + toastCloseButtonHtml() + '</div>'
+        + '<p class="toast-label">' + esc(notification.label) + '</p>';
     } else {
       el.innerHTML = '<div class="toast-message-body"><span>' + esc(notification.message) + '</span>'
         + toastCloseButtonHtml() + '</div>'
@@ -8042,7 +8043,7 @@
   }
 
   function pauseNotificationTimer() {
-    if (!activeNotification || !notificationTimer) { return; }
+    if (!activeNotification || !notificationTimer || activeNotification.keepsTime) { return; }
     clearTimeout(notificationTimer);
     notificationTimer = null;
     notificationRemainingMs = Math.max(800,
