@@ -10,7 +10,7 @@
     },
     {
       "id": "ch59-o2",
-      "text": "イベントに合うレベルを選び、例外のstack traceを残せる"
+      "text": "イベントに合うレベルを選び、例外のスタックトレースを残せる"
     },
     {
       "id": "ch59-o3",
@@ -94,7 +94,7 @@
             "両方を依存へ入れると、同じログが2回出力される"
           ],
           "answer": 0,
-          "explanation": "SLF4Jはアプリが呼ぶ共通APIです。Logbackなどのproviderが設定に従って実際のログイベントを処理します。providerは通常、プロジェクトの構成に合うものを一つ選びます。"
+          "explanation": "SLF4Jがアプリから呼ぶ共通APIで、Logbackはその呼び出しを受けて整形・選別・出力先への配送を行う実装（provider）の一つです。窓口と実装の関係は逆ではなく、出力先を決めるのもSLF4Jではなく実装側です。APIと実装を1組で使うのが基本構成なので、両方を依存へ入れても二重出力にはなりません。"
         },
         {
           "question": "本番コードでロガーを使う主な利点はどれでしょう。",
@@ -281,7 +281,7 @@
             "スレッドを返すときにMDCが自動で複製され、増え続けるから"
           ],
           "answer": 1,
-          "explanation": "MDCはスレッドに関連付いた文脈です。finallyやtry-with-resources相当で片付けないと、再利用されたスレッドで別要求のログを誤って関連付けます。"
+          "explanation": "MDCはスレッドに関連付いた文脈です。finallyやtry-with-resources相当で片付けないと、再利用されたスレッドで別要求のログへ古いrequestIdが混ざります。項目数の上限による例外や `put` の失敗、スレッド返却時の自動複製が起きるわけではありません。"
         },
         {
           "question": "構造化ログの項目を選ぶ方法として、より安全なのはどれでしょう。",
@@ -292,7 +292,7 @@
             "値を文字列へ連結してから記録し、構造を持たせない"
           ],
           "answer": 2,
-          "explanation": "許可リストなら、今後入力項目が増えても意図せずログへ流れにくくなります。プレースホルダーやJSON化は秘密情報を自動除去せず、あとから消すのも配送済みには間に合いません。"
+          "explanation": "調査目的を説明できる項目だけを許可リストで選べば、入力項目が増えても意図せず機密が流れにくくなります。あとから消すのでは配送済みに間に合わず、パスワードだけ除く拒否リスト方式ではトークンや自由入力の個人情報が漏れます。文字列連結で構造を失うと検索性も安全性も下がります。"
         }
       ]
     },
@@ -302,7 +302,7 @@
       "objectiveIds": [
         "ch59-o4"
       ],
-      "explanation": "## コードはイベントを作り、設定が届け方を決める\n\nアプリのコードは「このレベルで、この項目を記録したい」とログイベントを作ります。その後の選別、整形、出力先はproviderの設定で決まります。Logbackでは出力先を担当する部品を**appender**と呼びます。ConsoleAppenderはコンソールへ、FileAppenderはファイルへ出します。RollingFileAppenderは一定の条件でファイルを切り替えます。\n\n```xml\n<configuration>\n  <appender name=\"CONSOLE\" class=\"ch.qos.logback.core.ConsoleAppender\">\n    <encoder>\n      <pattern>%date %-5level [%thread] %logger - %msg%n</pattern>\n    </encoder>\n  </appender>\n\n  <logger name=\"com.example.orders\" level=\"DEBUG\"/>\n  <root level=\"INFO\">\n    <appender-ref ref=\"CONSOLE\"/>\n  </root>\n</configuration>\n```\n\n`root`は個別設定がない全ロガーに使う既定値です。この例では全体はINFO以上、注文パッケージだけDEBUG以上です。ロガー名は通常クラスの完全修飾名にするため、`com.example.orders`の設定が配下へ継承されます。子のイベントを親の出力先へも渡す設定をadditivityと呼び、出力先の組み合わせによっては同じイベントが二重に出ます。ログが重複したときは、コードだけでなく設定経路を確認します。\n\n:::more ファイルの切り替えと、本番で詳しいログを出すとき\nファイルへ出す場合、無制限に増えるとディスクを使い切ります。そこで日付やサイズで新しいファイルへ切り替える**ローテーション**を設定します。しかし、切り替えるだけでは古いファイルを何日残すか、合計何GBまでかは決まりません。保持期間、圧縮、削除、アクセス権も運用要件から設定します。\n\nコンテナ環境では標準出力・標準エラーへ出し、プラットフォーム側が収集・保存する構成が一般的です。アプリ内ファイルが常に悪いのではなく、配備先の収集方法に合わせます。非同期出力は要求処理を待たせにくい一方、キュー満杯や異常終了時の扱いが増えるため、必要性を計測し、欠落方針も確認します。\n\n## 本番DEBUGは範囲と終了時刻を決める\n\n障害調査でDEBUGを有効にすると、量、費用、機密情報露出、性能への影響が増えます。「注文機能だけ」「15分だけ」のように範囲と期限を決め、元へ戻したことまで確認します。設定変更そのものも変更記録へ残します。\n:::\n\n公式資料: [Logback appenders](https://logback.qos.ch/manual/appenders.html)",
+      "explanation": "## コードはイベントを作り、設定が届け方を決める\n\nアプリのコードは「このレベルで、この項目を記録したい」とログイベントを作ります。その後の選別、整形、出力先はproviderの設定で決まります。Logbackでは出力先を担当する部品を**appender**と呼びます。ConsoleAppenderはコンソールへ、FileAppenderはファイルへ出します。RollingFileAppenderは一定の条件でファイルを切り替えます。\n\n```xml\n<configuration>\n  <appender name=\"CONSOLE\" class=\"ch.qos.logback.core.ConsoleAppender\">\n    <encoder>\n      <pattern>%date %-5level [%thread] %logger - %msg%n</pattern>\n    </encoder>\n  </appender>\n\n  <logger name=\"com.example.orders\" level=\"DEBUG\"/>\n  <root level=\"INFO\">\n    <appender-ref ref=\"CONSOLE\"/>\n  </root>\n</configuration>\n```\n\n`root`は個別設定がない全ロガーに使う既定値です。この例では全体はINFO以上、注文パッケージだけDEBUG以上です。ロガー名は通常クラスの完全修飾名にするため、`com.example.orders`の設定が配下へ継承されます。子のイベントを親の出力先へも渡す設定をadditivityと呼び、出力先の組み合わせによっては同じイベントが二重に出ます。ログが重複したときは、コードだけでなく設定経路を確認します。\n\n:::more ファイルの切り替えと、本番で詳しいログを出すとき（確認クイズに1問出ます）\nファイルへ出す場合、無制限に増えるとディスクを使い切ります。そこで日付やサイズで新しいファイルへ切り替える**ローテーション**を設定します。しかし、切り替えるだけでは古いファイルを何日残すか、合計何GBまでかは決まりません。保持期間、圧縮、削除、アクセス権も運用要件から設定します。\n\nコンテナ環境では標準出力・標準エラーへ出し、プラットフォーム側が収集・保存する構成が一般的です。アプリ内ファイルが常に悪いのではなく、配備先の収集方法に合わせます。非同期出力は要求処理を待たせにくい一方、キュー満杯や異常終了時の扱いが増えるため、必要性を計測し、欠落方針も確認します。\n\n## 本番DEBUGは範囲と終了時刻を決める\n\n障害調査でDEBUGを有効にすると、量、費用、機密情報露出、性能への影響が増えます。「注文機能だけ」「15分だけ」のように範囲と期限を決め、元へ戻したことまで確認します。設定変更そのものも変更記録へ残します。\n:::\n\n公式資料: [Logback appenders](https://logback.qos.ch/manual/appenders.html)",
       "samples": [
         {
           "caption": "設定の無いロガーは、名前の近い親の設定を受け継ぐ",
@@ -393,7 +393,7 @@
         }
       ],
       "kind": "applied",
-      "task": "たくさんのログから、1つの依頼のログだけを取り出して、時刻の順に並べます。`timeline` を完成させてください。\n\n1. `requestId` が `target` と同じものだけを残す\n2. `time` の小さい順に並べる。同じ時刻なら、`sequence`（入力の順番）の小さい順にする\n3. リストにして返す\n\n最初の `ERROR` を探すところは、ひな形にあります。\n\n入力は、調べる `requestId`、件数、「時刻 `requestId` サービス レベル 出来事」です。\n\n```\nr-20\n4\n4 r-20 order ERROR cancel_failed\n1 r-10 gateway INFO received\n3 r-20 database ERROR connection_timeout\n2 r-20 order INFO cancel_started\n```\n\nこの入力なら、出力はこうです。目立つのは `cancel_failed` ですが、先に起きたのはデータベースの失敗だと分かります。\n\n```\n2 order INFO cancel_started\n3 database ERROR connection_timeout\n4 order ERROR cancel_failed\nfirstError=database:connection_timeout@3\n```",
+      "task": "たくさんのログから、1つの依頼のログだけを取り出して時刻順に並べます。`timeline` を完成させてください。\n\n1. `requestId` が `target` と同じものだけ残す\n2. `time` 昇順、同時刻なら `sequence`（入力順）昇順に並べる（`comparingInt` と `thenComparingInt` が使えます）\n3. リストにして返す\n\n最初の `ERROR` を探す処理はひな形にあります。\n\n入力は、調べる `requestId`、件数、「時刻 `requestId` サービス レベル 出来事」です。\n\n```\nr-20\n4\n4 r-20 order ERROR cancel_failed\n1 r-10 gateway INFO received\n3 r-20 database ERROR connection_timeout\n2 r-20 order INFO cancel_started\n```\n\n出力例（目立つのは `cancel_failed` ですが、先に起きたのはDBの失敗です）：\n\n```\n2 order INFO cancel_started\n3 database ERROR connection_timeout\n4 order ERROR cancel_failed\nfirstError=database:connection_timeout@3\n```",
       "starterCode": "import java.util.*;\n\nrecord LogEvent(int time, String requestId, String service,\n                String level, String event, int sequence) { }\n\npublic class Main {\n    static List<LogEvent> timeline(String target, List<LogEvent> all) {\n        // TODO target のログだけを、時刻の順に並べる\n        return List.of();   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String target = sc.next();\n        int n = sc.nextInt();\n        List<LogEvent> all = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            all.add(new LogEvent(sc.nextInt(), sc.next(), sc.next(),\n                    sc.next(), sc.next(), i));\n        }\n\n        List<LogEvent> events = timeline(target, all);\n        if (events.isEmpty()) System.out.println(\"timeline=NONE\");\n        for (LogEvent e : events) {\n            System.out.println(e.time() + \" \" + e.service() + \" \"\n                    + e.level() + \" \" + e.event());\n        }\n        LogEvent first = events.stream()\n                .filter(e -> e.level().equals(\"ERROR\"))\n                .findFirst().orElse(null);\n        System.out.println(first == null ? \"firstError=NONE\"\n                : \"firstError=\" + first.service() + \":\" + first.event() + \"@\" + first.time());\n    }\n}\n",
       "visibleCases": [
         {
@@ -452,7 +452,7 @@
             "証拠を見る前に直前のリリースを取り消し、様子を見る"
           ],
           "answer": 2,
-          "explanation": "まず症状と調査範囲を固定します。その後、同じ要求を時系列で追い、最初の異常と別の証拠を照合して仮説を検証します。緊急緩和が必要な場合も、判断根拠を残します。"
+          "explanation": "まず発生時刻・機能・影響・識別子で症状と調査範囲を固定します。いちばん長いスタックトレースが真因とは限らず、全サーバーでDEBUGを有効にすると負荷や容量を圧迫します。証拠を見ずにリリースを取り消すと、原因確認や再発防止につなげられません。"
         },
         {
           "question": "配備直後にエラーが増えたことから言えるのはどれでしょう。",
@@ -629,7 +629,7 @@
             "復旧した時刻から逆算して原因を決める"
           ],
           "answer": 1,
-          "explanation": "時間の前後関係は仮説を絞る根拠ですが、因果の証明ではありません。旧設定と新設定を同じ負荷で比べ、DB側の証拠も照合します。"
+          "explanation": "時間の前後関係は仮説を絞る根拠ですが原因の確定ではないため、旧設定と新設定の差分を同じ負荷で比べ、DB側の証拠とも照合します。配備後に出た最後のERRORは二次的な結果のことが多く、復旧時刻からの逆算だけでは因果を証明できません。"
         },
         {
           "question": "設定を元に戻すと、500エラーが減りました。同じ障害を繰り返さないために、次に何をするとよいでしょう。",
@@ -640,7 +640,7 @@
             "秘密値も含めてログを増やして再発を待つ"
           ],
           "answer": 2,
-          "explanation": "設定の切り戻しは緩和策です。同じ変更で再発しないよう、原因候補を検証し、配備前の検査と監視へつなげます。"
+          "explanation": "設定の切り戻しは緩和策にすぎないため、原因候補を検証したうえで接続上限の整合検査と再現試験を加えて再発を防ぎます。切り戻しで調査を終えたり、再起動運用を増やしたりしても根本原因は残ります。秘密値をログへ出すのも情報漏えいにつながるため厳禁です。"
         }
       ],
       "rubric": [

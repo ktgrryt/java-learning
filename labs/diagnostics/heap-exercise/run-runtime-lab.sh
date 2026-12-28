@@ -12,7 +12,7 @@ fail_all() {
   exit 1
 }
 
-if ! javac --release 21 -d out/classes \
+if ! javac -encoding UTF-8 --release 21 -d out/classes \
     exercise/RecentOrders.java exercise/OrderTotals.java HeapProbe.java \
     >out/javac.log 2>&1; then
   # 学習者のコードがそのまま検査結果として読まれないよう、行頭の印だけ無効化する。

@@ -29,7 +29,7 @@
     {
       "id": "62-0",
       "lessonType": "preflight",
-      "title": "事前確認：Quarkus labを起動する準備",
+      "title": "事前確認：Quarkus演習を起動する準備",
       "explanation": "## JVMモードと任意のNativeビルドを分けて確認する\n\n`labs/frameworks/quarkus`をJVMモードで動かすには、JDK 21、Maven 3.9以上、localhostの8080番ポートが必要です。DockerはNative Imageをコンテナでビルドする場合だけ必要で、この章のJVM演習には必須ではありません。任意項目が失敗しても「準備完了」になります。\n\n```bash\ncd labs/frameworks/quarkus\nmvn quarkus:dev\n# 別のターミナルで確認\ncurl 'http://localhost:8080/api/greeting?name=Java'\n```\n\n初回はExtensionなどの依存関係を取得します。8080番が使用中なら既存サーバーを停止するか、`quarkus.http.port`を変更します。Native Imageへ進むのは、まずJVMモードでテストと動作確認を終え、起動時間やメモリの要件がある場合です。",
       "preflight": {
         "buttonLabel": "Quarkusの準備を確認する",
@@ -61,9 +61,9 @@
             "id": "docker-native",
             "type": "tool",
             "tool": "docker",
-            "label": "Docker daemon（Native build用）",
+            "label": "Dockerデーモン（Nativeビルド用）",
             "required": false,
-            "help": "Native Imageをcontainer buildするときだけDocker Desktop等を起動してください。JVM演習には不要です。"
+            "help": "Native ImageをコンテナビルドするときだけDocker Desktop等を起動してください。JVM演習には不要です。"
           }
         ]
       }
@@ -74,7 +74,7 @@
       "objectiveIds": [
         "ch62-o1"
       ],
-      "explanation": "**Quarkus** は、Javaのアプリを、小さなメモリで速く起動できるようにしたフレームワークです。ふつうは起動するたびに行う「クラスを探す」「部品をつなぐ」といった仕事を、**アプリを作るとき（ビルド時）に済ませておく** のが特徴です。\n\n## 先に、3つの言葉\n\n- **ビルド時** … ソースコードから、配るファイルを作るとき\n- **実行時** … できたファイルを動かすとき\n- **Extension（拡張）** … RESTやDBなどの機能を足す部品。Spring BootのStarterにあたります\n\n## Extensionは pom.xml に書く\n\n```xml\n<dependency>\n  <groupId>io.quarkus</groupId>\n  <artifactId>quarkus-rest-jackson</artifactId>\n</dependency>\n```\n\n`groupId` は、どれも `io.quarkus` です。**版（`<version>`）は書きません。** 先に書いてある **BOM**（うまく動く版の対応表）が、まとめて決めてくれます。\n\n| やりたいこと | Extension |\n|---|---|\n| Web APIを、JSONで作る | `quarkus-rest-jackson` |\n| 入力を検査する | `quarkus-hibernate-validator` |\n| 動いているかを答える | `quarkus-smallrye-health` |\n| PostgreSQLにつなぐ | `quarkus-jdbc-postgresql` |\n\n## 動かし方\n\n```bash\nmvn quarkus:dev          # 開発中。コードを直すと、すぐ反映される\nmvn package              # 配るファイルを作る\njava -jar target/quarkus-app/quarkus-run.jar\n```\n\n配るときは、`quarkus-run.jar` だけでなく、`quarkus-app` フォルダを **まるごと** 運びます。使うライブラリが、同じフォルダに分かれて入っているからです。\n\n:::more JVMモードとNative Image\n動かし方は2つあります。\n\n- **JVMモード** … ふつうのJavaと同じように動かす\n- **Native Image** … 先に機械語に変えて、Javaなしで動くファイルにする。起動がとても速い\n\n「Quarkusだから必ずNative」ではありません。まずJVMモードで正しく動かし、起動時間やメモリが本当に困っているときに考えます（62-5）。\n:::",
+      "explanation": "**Quarkus** は、Javaのアプリを、小さなメモリで速く起動できるようにしたフレームワークです。ふつうは起動するたびに行う「クラスを探す」「部品をつなぐ」といった仕事を、**アプリを作るとき（ビルド時）に済ませておく** のが特徴です。\n\n## 先に、3つの言葉\n\n- **ビルド時** … ソースコードから、配るファイルを作るとき\n- **実行時** … できたファイルを動かすとき\n- **Extension（拡張）** … RESTやDBなどの機能を足す部品。Spring BootのStarterにあたります\n\n## Extensionは pom.xml に書く\n\n```xml\n<dependency>\n  <groupId>io.quarkus</groupId>\n  <artifactId>quarkus-rest-jackson</artifactId>\n</dependency>\n```\n\n`groupId` は、どれも `io.quarkus` です。**版（`<version>`）は書きません。** 先に書いてある **BOM**（うまく動く版の対応表）が、まとめて決めてくれます。\n\n| やりたいこと | Extension |\n|---|---|\n| Web APIを、JSONで作る | `quarkus-rest-jackson` |\n| 入力を検査する | `quarkus-hibernate-validator` |\n| 動いているかを答える | `quarkus-smallrye-health` |\n| PostgreSQLにつなぐ | `quarkus-jdbc-postgresql` |\n\n## 動かし方\n\n```bash\nmvn quarkus:dev          # 開発中。コードを直すと、すぐ反映される\nmvn package              # 配るファイルを作る\njava -jar target/quarkus-app/quarkus-run.jar\n```\n\n配るときは、`quarkus-run.jar` だけでなく、`quarkus-app` フォルダを **まるごと** 運びます。使うライブラリが、同じフォルダに分かれて入っているからです。\n\n:::more JVMモードとNative Image（確認クイズに1問出ます）\n動かし方は2つあります。\n\n- **JVMモード** … ふつうのJavaと同じように動かす\n- **Native Image** … 先に機械語に変えて、Javaなしで動くファイルにする。起動がとても速い\n\n「Quarkusだから必ずNative」ではありません。まずJVMモードで正しく動かし、起動時間やメモリが本当に困っているときに考えます（62-5）。\n:::",
       "samples": [],
       "type": "artifact",
       "task": "注文APIに必要なExtensionを、`pom.xml` に書きます。必要なことは4つです。\n\n1. Web APIを、JSONで公開する\n2. 入力を検査する\n3. 動いているかを答えるURLを公開する\n4. PostgreSQLに、JDBCでつなぐ\n\n- `groupId` は、どれも `io.quarkus` です\n- `<version>` は書きません。すでに書いてあるBOMが決めます\n- 上の4つに要らないExtensionは、足しません\n\nどれを選ぶかは、解説の表を見てください。",
@@ -143,7 +143,7 @@
             "依存を書き換えず版だけをそろえる、Mavenの管理定義"
           ],
           "answer": 2,
-          "explanation": "Extensionはライブラリの追加に加え、Quarkusがビルド時に最適化できるよう統合します。解析は実行時ではなくビルド時に行い、ミドルウェア本体が付いてくるわけでもありません。"
+          "explanation": "Extensionはライブラリの追加に加え、Quarkusのビルド時処理・設定・開発機能へ統合する部品です。解析は実行時ではなくビルド時に行い、DBやMQ本体を同梱するわけではなく、版をそろえる役割はBOMが担います。"
         },
         {
           "question": "Quarkusアプリは必ずNative Imageにする必要がありますか？",
@@ -188,7 +188,7 @@
             "DI対象やアノテーションの解析と、バイトコード生成"
           ],
           "answer": 3,
-          "explanation": "DI対象の解析やメタデータ生成など、アプリ構造に関する解析を事前に済ませて起動時の仕事を減らします。リクエストごとの判定や接続の確立は実行時の仕事です。"
+          "explanation": "Quarkusがビルド時へ移すのは、DI対象やアノテーションの解析、メタデータやバイトコード生成などアプリ構造の組み立てです。環境変数の反映、リクエストごとの権限判定・入力検証、DBホスト名解決や接続プール確立は実行時の仕事です。"
         },
         {
           "question": "ビルド時設定を配布後に変更したい場合の基本対応はどれですか？",
@@ -333,7 +333,7 @@
           "question": "Quarkus RESTでJakarta RESTの知識を再利用できる理由はどれですか？",
           "choices": [
             "`@Path`や`@GET`など標準APIに基づいている",
-            "Quarkusが独自のannotationへ実行時に読み替えるから",
+            "Quarkusが独自のアノテーションへ実行時に読み替えるから",
             "Jakarta RESTのコードをSpring MVCへ変換するから",
             "RESTの処理をリバースプロキシ側で行うから"
           ],
@@ -435,10 +435,10 @@
             "dev profileではDev Servicesを使えないため",
             "接続先が設定済みで、自動作成する必要がないため",
             "Continuous Testingを開始していないため",
-            "REST endpointが一つもないため"
+            "RESTエンドポイントが1つもないため"
           ],
           "answer": 1,
-          "explanation": "Dev Servicesは必要な接続設定がない開発・test環境を補う仕組みです。接続先が明示されていれば通常はそちらを使います。"
+          "explanation": "Dev Servicesは接続先が未設定の開発・テスト環境を補う仕組みなので、接続先が明示されていればそちらを使います。devプロファイルこそDev Servicesが動く環境であり、Continuous Testingの開始有無やRESTエンドポイントの有無とは無関係です。"
         }
       ]
     },
@@ -454,13 +454,13 @@
         {
           "question": "Native Imageが特に有利になりやすい場面はどれですか？",
           "choices": [
-            "リフレクションや動的proxyを広く使うライブラリを載せる場面",
-            "cold startと初期メモリが重要なServerlessや急速なPod拡縮",
+            "リフレクションや動的プロキシを広く使うライブラリを載せる場面",
+            "コールドスタートと初期メモリが重要なServerlessや急速なPod拡縮",
             "ビルド時間を短く保ちながら、何度も作り直したい場面",
             "長時間動かして、JITの最適化を効かせたい場面"
           ],
           "answer": 1,
-          "explanation": "リフレクションや動的proxyを広く使うライブラリは、Nativeでは追加の設定が必要になり不利です。ビルド時間はNativeのほうが長く、長時間動かしてJITを効かせたい用途もJVMが向きます。Nativeが効くのは、起動の速さと初期メモリが要件になる場面です。ビルド時間・動的機能・長時間性能・調査性も含めてJVMと比べて選びます。"
+          "explanation": "リフレクションや動的プロキシを広く使うライブラリは、Nativeでは追加の設定が必要になり不利です。ビルド時間はNativeのほうが長く、長時間動かしてJITを効かせたい用途もJVMが向きます。Nativeが効くのは、起動の速さと初期メモリが要件になる場面です。ビルド時間・動的機能・長時間性能・調査性も含めてJVMと比べて選びます。"
         },
         {
           "question": "ReadinessがDOWNのときの基本動作はどれですか？",
@@ -471,7 +471,7 @@
             "新しい通信の宛先から外し、回復を待つ"
           ],
           "answer": 3,
-          "explanation": "プロセス再起動の判定であるLivenessとは目的を分けます。Readinessは宛先から外して回復を待つもので、再起動も接続の作り直しもしません。"
+          "explanation": "ReadinessがDOWNのときは新しい通信の宛先から外し、回復を待ちます。プロセスを再起動するのはLivenessの役割であり、受け付けを止めず失敗を返し続けたり自動で接続プールを作り直したりする仕組みではありません。"
         }
       ],
       "kind": "applied",
@@ -488,7 +488,7 @@
           "./run-runtime-lab.sh"
         ],
         "timeoutSeconds": 60,
-        "verification": "JUnit後にJVM配布物をbuild・起動し、REST、Validation、SmallRye Health、停止を確認する",
+        "verification": "JUnit後にJVM配布物をビルド・起動し、REST、Validation、SmallRye Health、停止を確認する",
         "capabilities": [
           "server",
           "http"
@@ -522,7 +522,7 @@
           },
           {
             "id": "quarkus-stop",
-            "label": "検証後にJVM processとHTTP listenerを停止する"
+            "label": "検証後にJVMプロセスとHTTPリスナーを停止する"
           }
         ],
         "editableFiles": [
@@ -568,7 +568,7 @@
               "./run-native-lab.sh"
             ],
             "timeoutSeconds": 600,
-            "verification": "Native executableをcontainer buildし、実containerのREST、Health、cleanupを確認する",
+            "verification": "ネイティブ実行ファイルをコンテナビルドし、実コンテナのREST、Health、後片付けを確認する",
             "capabilities": [
               "container",
               "server",
@@ -587,19 +587,19 @@
             "checks": [
               {
                 "id": "quarkus-native-build",
-                "label": "Mandrel containerでNative executableをbuildする"
+                "label": "Mandrelコンテナでネイティブ実行ファイルをビルドする"
               },
               {
                 "id": "quarkus-native-api",
-                "label": "Native containerのRESTが期待したJSONを返す"
+                "label": "NativeコンテナのRESTが期待したJSONを返す"
               },
               {
                 "id": "quarkus-native-health",
-                "label": "Native containerのreadinessがUPを返す"
+                "label": "NativeコンテナのreadinessがUPを返す"
               },
               {
                 "id": "quarkus-native-stop",
-                "label": "検証後にNative containerとlistenerを停止する"
+                "label": "検証後にNativeコンテナとリスナーを停止する"
               }
             ],
             "editableFiles": [
@@ -631,7 +631,7 @@
         "ch62-o1",
         "ch62-o5"
       ],
-      "explanation": "Quarkusは継続的に更新され、Feature releaseやmajor updateでは依存関係、設定、APIの変更が必要になる場合があります。ランタイムだけを更新すればアプリ変更を原則不要にする、という互換保証はありません。その代わり、Quarkus CLIやMaven Pluginのupdate機能がOpenRewrite recipe（定義済みの変換ルール）を使い、依存関係、ソースコード、設定の一部を自動変換します。\n\n```bash\nquarkus update\n# または公式手順にあるMaven Pluginのupdate goal\ngit diff\nmvn test\n```\n\n## 自動で直るのは、一部だけ\n\nUpdate Toolは移行の全作業を保証しません。必ず対象版のMigration Guideを読み、実行前にGitで復元可能にし、実行後のdiffをレビューし、JVM/Nativeの採用形態でテストします。自動変更の意味を理解せず、そのまま本番へ出してはいけません。\n\n## Springの書き方も、一部は使える\n\n既存Spring開発者向けに、QuarkusにはSpring DI、Spring Web、Spring Data、Spring Securityなど一部APIの互換Extensionがあります。`@RestController`、`@GetMapping`など使い慣れた書き方の一部をQuarkusのビルドモデル上で利用できます。これは完全なSpring FrameworkやSpring BootをQuarkus内で動かす仕組みではありません。Spring ApplicationContext、すべての拡張点、全Starter、動的なBean操作がそのまま使えるわけではなく、対応範囲を公式ガイドで確認します。\n\n:::more 移し方の選び方\n移行には2つの道があります。短期間で移す必要がある既存アプリは、対応するSpring互換Extensionを使って段階的にJakarta REST/CDIへ寄せられます。新規アプリや変更余力がある場合は、最初からQuarkus REST、CDI、MicroProfile ConfigなどネイティブなAPIを選ぶと、対応範囲の誤解が少なくなります。\n\n製品選定では「Springアノテーションが少し動く」だけで完全互換と判断せず、利用中のSpring機能を一覧化し、対応・書き換え・廃止を小さな検証アプリで分類してください。ここでいうspike（スパイク）とは、対応可否やリスクを短期間の小さな試作で確かめる調査作業です。移行コストはアノテーション数より、トランザクション、Security、Data、運用、独自Extensionの差で決まります。\n:::",
+      "explanation": "Quarkusは継続的に更新され、Feature releaseやmajor updateでは依存関係、設定、APIの変更が必要になる場合があります。ランタイムだけを更新すればアプリ変更を原則不要にする、という互換保証はありません。その代わり、Quarkus CLIやMaven Pluginのupdate機能がOpenRewrite recipe（定義済みの変換ルール）を使い、依存関係、ソースコード、設定の一部を自動変換します。\n\n```bash\nquarkus update\n# または公式手順にあるMaven Pluginのupdate goal\ngit diff\nmvn test\n```\n\n## 自動で直るのは、一部だけ\n\nUpdate Toolは移行の全作業を保証しません。必ず対象版のMigration Guideを読み、実行前にGitで復元可能にし、実行後のdiffをレビューし、JVM/Nativeの採用形態でテストします。自動変更の意味を理解せず、そのまま本番へ出してはいけません。\n\n## Springの書き方も、一部は使える\n\n既存Spring開発者向けに、QuarkusにはSpring DI、Spring Web、Spring Data、Spring Securityなど一部APIの互換Extensionがあります。`@RestController`、`@GetMapping`など使い慣れた書き方の一部をQuarkusのビルドモデル上で利用できます。これは完全なSpring FrameworkやSpring BootをQuarkus内で動かす仕組みではありません。Spring ApplicationContext、すべての拡張点、全Starter、動的なBean操作がそのまま使えるわけではなく、対応範囲を公式ガイドで確認します。\n\n:::more 移し方の選び方（確認クイズに1問出ます）\n移行には2つの道があります。短期間で移す必要がある既存アプリは、対応するSpring互換Extensionを使って段階的にJakarta REST/CDIへ寄せられます。新規アプリや変更余力がある場合は、最初からQuarkus REST、CDI、MicroProfile ConfigなどネイティブなAPIを選ぶと、対応範囲の誤解が少なくなります。\n\n製品選定では「Springアノテーションが少し動く」だけで完全互換と判断せず、利用中のSpring機能を一覧化し、対応・書き換え・廃止を小さな検証アプリで分類してください。ここでいうspike（スパイク）とは、対応可否やリスクを短期間の小さな試作で確かめる調査作業です。移行コストはアノテーション数より、トランザクション、Security、Data、運用、独自Extensionの差で決まります。\n:::",
       "samples": [],
       "quiz": [
         {
@@ -659,13 +659,13 @@
         {
           "question": "既存Spring Bootアプリが独自のApplicationContext拡張を使っています。QuarkusのSpring互換Extensionへ移す前に行うことはどれでしょう。",
           "choices": [
-            "annotation名が似ているので全面移行する",
+            "アノテーション名が似ているので全面移行する",
             "Update Toolが変換した結果を検証せず本番へ出す",
-            "公式の対応範囲を確認し、小さなspikeで動作を確かめる",
+            "公式の対応範囲を確認し、小さく試して確かめる",
             "互換Extensionを使えばSpring Boot全体が動くとみなす"
           ],
           "answer": 2,
-          "explanation": "互換Extensionは対応するAPIの範囲を提供するもので、Spring全体の実行環境ではありません。利用機能ごとに対応を確認し、小さく検証します。"
+          "explanation": "Spring互換Extensionは対応APIの一部を提供するだけでSpring Boot全体が動くわけではなく、アノテーション名の類似で全面移行したり変換結果を検証せず本番へ出したりすると危険です。まず公式の対応範囲を調べ、小さな検証（スパイク）で動作を確かめます。"
         }
       ],
       "lessonType": "concept"

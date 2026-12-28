@@ -29,8 +29,8 @@
     {
       "id": "60-0",
       "lessonType": "preflight",
-      "title": "事前確認：Spring Boot labを起動する準備",
-      "explanation": "## Spring Bootのコードを書く前に確認する\n\n`labs/frameworks/spring-boot`はJDK 21、Maven 3.9以上、localhostの8080番ポートを使います。ここではツールの版とポートの空きを実測します。確認には★が付かず、失敗しても他のレッスンは開けます。\n\n```bash\ncd labs/frameworks/spring-boot\nmvn spring-boot:run\n# 別のターミナルで確認\ncurl 'http://localhost:8080/api/greeting?name=Java'\n```\n\n初回起動では依存関係を取得するため、ネットワーク環境によって時間がかかります。8080番が使用中なら、先に動いている開発サーバーを停止するか、`server.port`を明示してlabと確認URLを同じ番号へ変更します。環境のエラーを解消してから、ControllerやServiceのコードを直します。",
+      "title": "事前確認：Spring Boot演習を起動する準備",
+      "explanation": "## Spring Bootのコードを書く前に確認する\n\n`labs/frameworks/spring-boot`はJDK 21、Maven 3.9以上、localhostの8080番ポートを使います。ここではツールの版とポートの空きを実測します。確認には★が付かず、失敗しても他のレッスンは開けます。\n\n```bash\ncd labs/frameworks/spring-boot\nmvn spring-boot:run\n# 別のターミナルで確認\ncurl 'http://localhost:8080/api/greeting?name=Java'\n```\n\n初回起動では依存関係を取得するため、ネットワーク環境によって時間がかかります。8080番が使用中なら、先に動いている開発サーバーを停止するか、`server.port`を明示して演習と確認URLを同じ番号へ変更します。環境のエラーを解消してから、ControllerやServiceのコードを直します。",
       "preflight": {
         "buttonLabel": "Spring Bootの準備を確認する",
         "checks": [
@@ -55,7 +55,7 @@
             "type": "port",
             "port": 8080,
             "label": "Spring BootのHTTPポート",
-            "help": "localhost:8080を使用しているプロセスを停止するか、labのserver.portを変更してください。"
+            "help": "localhost:8080を使用しているプロセスを停止するか、演習のserver.portを変更してください。"
           }
         ]
       }
@@ -86,7 +86,7 @@
             "用途が近いStarterなら、どれを選んでも中身は同じになる"
           ],
           "answer": 0,
-          "explanation": "Starterは用途別の依存関係セットで、版の組み合わせがそろっています。アプリ固有のBeanや設計まで用意するものではなく、依存を足せば読み込むクラスは増えます。"
+          "explanation": "Starterは用途別の依存関係セットで、互換性のある版の組み合わせをまとめて追加できます。用途ごとに中身は異なり、依存を足せば読み込むクラスは増えます。業務ロジックのBeanまで用意する仕組みでもありません。"
         },
         {
           "question": "組み込みサーバーの説明として正しいものはどれですか？",
@@ -97,7 +97,7 @@
             "HTTPの待ち受けをOSへ任せ、アプリはポートを開かない"
           ],
           "answer": 2,
-          "explanation": "Spring BootはTomcatなどを組み込み、自己完結したHTTPアプリとして起動できます。同梱するのはWebサーバーで、JVMは実行環境に必要です。"
+          "explanation": "組み込みサーバーはTomcatなどのWebサーバーを依存関係として含め、JARから直接起動できる方式です。外部TomcatへWARを配る方式ではなく、ポートもアプリ側で開きます。また同梱するのはWebサーバーであり、JVM自体は実行環境に必要です。"
         }
       ],
       "type": "artifact",
@@ -277,7 +277,7 @@
             "同時アクセスした利用者の値が混ざる可能性がある"
           ],
           "answer": 3,
-          "explanation": "Controllerは既定で共有されるため、可変なリクエスト状態を持たせず、ローカル変数や引数で扱います。作り直されないからこそ値が残り、混ざります。"
+          "explanation": "Controllerは既定で共有される1つのインスタンスを使い回すため、リクエストごとの可変値をフィールドへ置くと同時アクセスした利用者の値が混ざります。フィールドがあってもコンストラクタ注入は使え、リクエストごとに初期化や再生成が起きないからこそ危険です。"
         },
         {
           "question": "Serviceの単体テストは通りました。それだけでは、Controllerの入力検証を確かめたことにならないのはなぜでしょう。",
@@ -288,7 +288,7 @@
             "Repositoryの差し替えを禁止しているから"
           ],
           "answer": 1,
-          "explanation": "Serviceへ直接値を渡すだけではHTTPのバインドや400応答は通りません。60-5で実際のWeb境界も確認します。"
+          "explanation": "Serviceの単体テストではServiceの戻り値や内部例外、Repository差し替えは確認できますが、HTTP経由のパラメータ変換やControllerの検証注釈（400応答）は通りません。60-5で実際のWeb境界も確認します。"
         }
       ]
     },
@@ -404,12 +404,12 @@
           "question": "自分でDataSource Beanを定義したところ、Spring Boot既定のDataSourceが作られなくなりました。これは何を示すでしょう。",
           "choices": [
             "外部設定を読めずDataSource作成に失敗した障害",
-            "利用者定義を優先し、auto configが後退する仕組み",
-            "JDK feature versionが起動時に変更された状態",
-            "test scopeでだけBeanを定義できる制約"
+            "利用者定義を優先し、自動構成が後退する仕組み",
+            "JDKのバージョンが起動時に変更された状態",
+            "testスコープでだけBeanを定義できる制約"
           ],
           "answer": 1,
-          "explanation": "Auto Configurationは条件付きで適用され、利用者が同種のBeanを定義した場合は通常そちらを優先して後退します。"
+          "explanation": "自動構成は条件付きで適用され、利用者が同種のBeanを定義した場合はそちらを優先して後退（back off）します。外部設定の読み込み失敗やJDKバージョンの変更ではなく、testスコープ限定の制約でもありません。"
         }
       ]
     },
@@ -502,15 +502,15 @@
           "explanation": "リクエスト全体を囲むと、外部API呼び出しの待ち時間までDB接続と行ロックを保持します。Repositoryのメソッド単位や行単位で区切ると、一緒に成功しなければ意味がない更新が分かれてしまいます。境界は「注文確定」のように、**一緒に成功または失敗させたい業務操作**へ置きます。"
         },
         {
-          "question": "REST APIとhealth endpointだけが必要で、DBやbatchは使いません。Starter選択として適切なのはどれでしょう。",
+          "question": "REST APIとヘルスエンドポイントだけが必要で、DBやバッチは使いません。Starter選択として適切なのはどれでしょう。",
           "choices": [
-            "webとactuatorだけを選ぶ",
+            "WebとActuatorだけを選ぶ",
             "利用可能なStarterをまとめて追加する",
-            "starter-testを本番runtime scopeへ変える",
+            "starter-testを本番のruntimeスコープへ変える",
             "Starterを使わずJDK内部APIだけで置き換える"
           ],
           "answer": 0,
-          "explanation": "要件に対応するWebとActuatorを選び、使わないStarterによる自動構成や依存の増加を避けます。"
+          "explanation": "要件に対応するWebとActuatorだけを選び、使わないStarterによる自動構成や依存の増加を避けます。不要なStarterをまとめて入れたりテスト用Starterを本番スコープにしたりするのは誤りで、JDK内部APIで置き換える必要もありません。"
         }
       ]
     },
@@ -562,7 +562,7 @@
           "test"
         ],
         "timeoutSeconds": 60,
-        "verification": "Starter、constructor injection、Validation、外部設定、@WebMvcTest、Service単体テストをmvn testで確認する",
+        "verification": "Starter、コンストラクタ注入、Validation、外部設定、@WebMvcTest、Service単体テストをmvn testで確認する",
         "editableFiles": [
           {
             "path": "pom.xml",
@@ -607,7 +607,7 @@
       "objectiveIds": [
         "ch60-o5"
       ],
-      "explanation": "本番のアプリは、「動いているか」「どのくらい遅いか」を、外から分かるようにしておきます。Spring Bootでは **Actuator** が、そのためのURL（管理エンドポイント）を用意します。\n\n| URL | 分かること |\n|---|---|\n| `/actuator/health` | 動いているか |\n| `/actuator/info` | アプリの名前や版 |\n| `/actuator/metrics` | 件数や時間などの測定値 |\n| `/actuator/loggers` | ログの細かさ（**外から変更もできる**） |\n| `/actuator/env` | 設定の値（**秘密が見えることがある**） |\n\n## 公開するものを、名前で決める\n\n`application.properties` に書きます。\n\n```properties\n# 公開するものを名前で並べる。* は全部という意味\nmanagement.endpoints.web.exposure.include=health,info\n\n# 下で説明する、2つの確認用のURLを使えるようにする\nmanagement.endpoint.health.probes.enabled=true\n\n# つないでいるDBなどの細かい状態を、外に出さない\nmanagement.endpoint.health.show-details=never\n```\n\n`endpoints`（複数形）は公開の範囲全体、`endpoint`（単数形）は1つ1つの設定です。`env` や `loggers` は、インターネットに公開してはいけません。\n\n## 「生きているか」と「受けられるか」\n\nKubernetes（たくさんのコンテナを管理する仕組み）などは、2つのことを別々に聞いてきます。\n\n- **Liveness** … 生きているか。だめなら、再起動される\n- **Readiness** … 今、要求を受けられるか。だめなら、要求が来なくなるだけ\n\nDBが一時的に止まったときに、Livenessまで「だめ」と答えると、全部のアプリが一斉に再起動して、かえって悪くなります。\n\n:::more Spring Bootの版を上げるとき\n版を上げると、設定の名前や、何も書かないときの動きが変わることがあります。上げる前に、公式のRelease NotesとMigration Guideを読みます。\n\n1. ライブラリの版は、まとめて決めてくれるBOM（版の対応表）に任せる\n2. `spring-boot-properties-migrator` を一時的に入れると、古い設定の名前を教えてくれる。直し終わったら外す\n3. 全部のテストと、実際の起動を確かめる\n4. 元の版に戻す手順も用意しておく\n:::",
+      "explanation": "本番のアプリは、「動いているか」「どのくらい遅いか」を、外から分かるようにしておきます。Spring Bootでは **Actuator** が、そのためのURL（管理エンドポイント）を用意します。\n\n| URL | 分かること |\n|---|---|\n| `/actuator/health` | 動いているか |\n| `/actuator/info` | アプリの名前や版 |\n| `/actuator/metrics` | 件数や時間などの測定値 |\n| `/actuator/loggers` | ログの細かさ（**外から変更もできる**） |\n| `/actuator/env` | 設定の値（**秘密が見えることがある**） |\n\n## 公開するものを、名前で決める\n\n`application.properties` に書きます。\n\n```properties\n# 公開するものを名前で並べる。* は全部という意味\nmanagement.endpoints.web.exposure.include=health,info\n\n# 下で説明する、2つの確認用のURLを使えるようにする\nmanagement.endpoint.health.probes.enabled=true\n\n# つないでいるDBなどの細かい状態を、外に出さない\nmanagement.endpoint.health.show-details=never\n```\n\n`endpoints`（複数形）は公開の範囲全体、`endpoint`（単数形）は1つ1つの設定です。`env` や `loggers` は、インターネットに公開してはいけません。\n\n## 「生きているか」と「受けられるか」\n\nKubernetes（たくさんのコンテナを管理する仕組み）などは、2つのことを別々に聞いてきます。\n\n- **Liveness** … 生きているか。だめなら、再起動される\n- **Readiness** … 今、要求を受けられるか。だめなら、要求が来なくなるだけ\n\nDBが一時的に止まったときに、Livenessまで「だめ」と答えると、全部のアプリが一斉に再起動して、かえって悪くなります。\n\n:::more Spring Bootの版を上げるとき（確認クイズに1問出ます）\n版を上げると、設定の名前や、何も書かないときの動きが変わることがあります。上げる前に、公式のRelease NotesとMigration Guideを読みます。\n\n1. ライブラリの版は、まとめて決めてくれるBOM（版の対応表）に任せる\n2. `spring-boot-properties-migrator` を一時的に入れると、古い設定の名前を教えてくれる。直し終わったら外す\n3. 全部のテストと、実際の起動を確かめる\n4. 元の版に戻す手順も用意しておく\n:::",
       "samples": [],
       "task": "`application.properties` を直して、管理用のURLの公開を必要なものだけにします。今は `*` なので、**設定の値やログの変更まで、全部が外に公開されています**。\n\n1. 公開するのは `health` と `info` だけにする\n2. LivenessとReadinessの確認用のURLを使えるようにする\n3. healthの細かい状態は、外に出さない（`never`）\n\n`app.greeting.prefix` は `Hello` のまま変えません。\n\n設定の名前は、解説の例を見てください。",
       "hints": [

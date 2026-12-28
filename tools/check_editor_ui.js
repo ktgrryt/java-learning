@@ -38,7 +38,7 @@ const TASK = '1';
  * 文言を変えるときは `content/ch02-variables.json` の `2-1` を直す。
  */
 const TIP_LESSON = '2-1';
-const MORE_LESSON = '8-5';   // 解説に :::more があるレッスン
+const MORE_LESSON = '8-1';   // 解説に :::more があるレッスン
 
 let failures = 0;
 function check(ok, message, detail) {

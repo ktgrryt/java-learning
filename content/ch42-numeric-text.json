@@ -20,7 +20,7 @@
       "objectiveIds": [
         "ch42-o1"
       ],
-      "explanation": "## `double` で金額を計算すると、合わなくなる\n\n```java\nSystem.out.println(0.1 + 0.2);   // 0.30000000000000004\n```\n\n`double` は中身を2進数の近似値で持つので、`0.1` をぴったり表せません。1回の誤差は小さくても、金額の計算では1円のずれになります。\n\n**`BigDecimal`** は、10進数のまま正確に計算する型です。\n\n```java\nBigDecimal price = new BigDecimal(\"12.30\");               // 文字列から作る\nBigDecimal total = price.multiply(BigDecimal.valueOf(3)); // 掛け算\nSystem.out.println(total);                                // 36.90\n```\n\n```svg `double` は2進数の近似値。10進の桁が決まっている計算は `BigDecimal` で持つ\n<svg viewBox=\"0 0 720 246\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"24\">10進の 0.1 を2進数で表すと</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"40\" width=\"340\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"184\" y=\"60\" text-anchor=\"middle\">0.000110011001100110011...</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"184\" y=\"80\" text-anchor=\"middle\">循環して終わらない → 有限桁に収まらない</text>\n  <line class=\"fig-line-ng\" x1=\"358\" y1=\"68\" x2=\"400\" y2=\"68\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box-ng\" x=\"406\" y=\"40\" width=\"300\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"556\" y=\"60\" text-anchor=\"middle\">0.1000000000000000055511...</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"556\" y=\"80\" text-anchor=\"middle\">double が実際に持っている値</text>\n\n  <text class=\"fig-t fig-mono fig-small\" x=\"14\" y=\"140\">0.1 + 0.2</text>\n  <line class=\"fig-line-ng\" x1=\"104\" y1=\"140\" x2=\"140\" y2=\"140\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box-ng\" x=\"146\" y=\"124\" width=\"260\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"276\" y=\"140\" text-anchor=\"middle\">0.30000000000000004</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"420\" y=\"140\">== 0.3 は false になる</text>\n\n  <rect class=\"fig-box-ok\" x=\"14\" y=\"176\" width=\"340\" height=\"52\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"184\" y=\"196\" text-anchor=\"middle\">new BigDecimal(\"12.30\")</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"184\" y=\"214\" text-anchor=\"middle\">10進の桁と scale をそのまま保つ</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"374\" y=\"192\">new BigDecimal(0.1) は誤差ごと取り込む</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"374\" y=\"212\">equals は scale も見る（1.0 ≠ 1.00）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"374\" y=\"232\">値そのものを比べるなら compareTo</text>\n</svg>\n```\n\n### 使い方の決まりは4つ\n\n| やりたいこと | 書き方 |\n|---|---|\n| 小数から作る | `new BigDecimal(\"0.1\")` のように **文字列** で渡す |\n| 計算する | `add` `subtract` `multiply` `divide`（`+` や `*` は使えない） |\n| 桁をそろえて丸める | `setScale(2, RoundingMode.HALF_UP)` … 小数第2位まで、四捨五入 |\n| 大きさを比べる | `a.compareTo(b)` … 同じなら `0`、`a` が大きければ正、小さければ負 |\n\n`BigDecimal` は **不変** です。`total.add(x);` と書いただけでは何も変わらないので、`total = total.add(x);` のように結果を受け取ります。\n\n> ⚠️ 間違えやすい点 … 等しいかどうかを `equals` で調べると、`1.0` と `1.00` は **違う値** になります。小数点以下の桁数（scale）まで比べるからです。値として比べるときは `compareTo` を使います。\n\n:::more `new BigDecimal(0.1)` と、割り切れない割り算\n`new BigDecimal(0.1)` のように `double` を渡すと、`double` の誤差までそのまま取り込みます。`double` の変数しかないときは `BigDecimal.valueOf(d)` を使います。\n\n`1 ÷ 3` のように割り切れない `divide` は、桁数を決めないと `ArithmeticException` になります。`a.divide(b, 2, RoundingMode.HALF_UP)` のように、桁数と丸め方を渡します。\n:::",
+      "explanation": "## `double` で金額を計算すると、合わなくなる\n\n```java\nSystem.out.println(0.1 + 0.2);   // 0.30000000000000004\n```\n\n`double` は中身を2進数の近似値で持つので、`0.1` をぴったり表せません。1回の誤差は小さくても、金額の計算では1円のずれになります。\n\n**`BigDecimal`** は、10進数のまま正確に計算する型です。\n\n```java\nBigDecimal price = new BigDecimal(\"12.30\");               // 文字列から作る\nBigDecimal total = price.multiply(BigDecimal.valueOf(3)); // 掛け算\nSystem.out.println(total);                                // 36.90\n```\n\n```svg `double` は2進数の近似値。10進の桁が決まっている計算は `BigDecimal` で持つ\n<svg viewBox=\"0 0 720 246\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"24\">10進の 0.1 を2進数で表すと</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"40\" width=\"340\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"184\" y=\"60\" text-anchor=\"middle\">0.000110011001100110011...</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"184\" y=\"80\" text-anchor=\"middle\">循環して終わらない → 有限桁に収まらない</text>\n  <line class=\"fig-line-ng\" x1=\"358\" y1=\"68\" x2=\"400\" y2=\"68\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box-ng\" x=\"406\" y=\"40\" width=\"300\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"556\" y=\"60\" text-anchor=\"middle\">0.1000000000000000055511...</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"556\" y=\"80\" text-anchor=\"middle\">double が実際に持っている値</text>\n\n  <text class=\"fig-t fig-mono fig-small\" x=\"14\" y=\"140\">0.1 + 0.2</text>\n  <line class=\"fig-line-ng\" x1=\"104\" y1=\"140\" x2=\"140\" y2=\"140\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box-ng\" x=\"146\" y=\"124\" width=\"260\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"276\" y=\"140\" text-anchor=\"middle\">0.30000000000000004</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"420\" y=\"140\">== 0.3 は false になる</text>\n\n  <rect class=\"fig-box-ok\" x=\"14\" y=\"176\" width=\"340\" height=\"52\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"184\" y=\"196\" text-anchor=\"middle\">new BigDecimal(\"12.30\")</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"184\" y=\"214\" text-anchor=\"middle\">10進の桁と scale をそのまま保つ</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"374\" y=\"192\">new BigDecimal(0.1) は誤差ごと取り込む</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"374\" y=\"212\">equals は scale も見る（1.0 ≠ 1.00）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"374\" y=\"232\">値そのものを比べるなら compareTo</text>\n</svg>\n```\n\n### 使い方の決まりは4つ\n\n| やりたいこと | 書き方 |\n|---|---|\n| 文字列・整数から作る | 小数は `new BigDecimal(\"0.1\")`、整数は `BigDecimal.valueOf(3)` |\n| 計算する | `add` `subtract` `multiply` `divide`（`+` や `*` は使えない） |\n| 桁をそろえて丸める | `setScale(2, RoundingMode.HALF_UP)` … 小数第2位まで、四捨五入 |\n| 大きさを比べる | `a.compareTo(b)` … 同じなら `0`、`a` が大きければ正、小さければ負 |\n\n`BigDecimal` は **不変** です。`total.add(x);` と書いただけでは何も変わらないので、`total = total.add(x);` のように結果を受け取ります。\n\n> ⚠️ 間違えやすい点 … 等しいかどうかを `equals` で調べると、`1.0` と `1.00` は **違う値** になります。小数点以下の桁数（scale）まで比べるからです。値として比べるときは `compareTo` を使います。\n\n:::more `new BigDecimal(0.1)` と、割り切れない割り算（確認クイズに出ます）\n`new BigDecimal(0.1)` のように `double` を渡すと、`double` の誤差までそのまま取り込みます。`double` の変数しかないときは `BigDecimal.valueOf(d)` を使います。\n\n`1 ÷ 3` のように割り切れない `divide` は、桁数を決めないと `ArithmeticException` になります。`a.divide(b, 2, RoundingMode.HALF_UP)` のように、桁数と丸め方を渡します。\n:::",
       "samples": [
         {
           "caption": "税を計算して丸める",
@@ -73,6 +73,18 @@
         "続けて `.setScale(2, RoundingMode.HALF_UP)` をつなぐと、小数第2位まで四捨五入されます。`BigDecimal total` に入れて出力します。"
       ],
       "solution": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String price = sc.next();\n        int count = sc.nextInt();\n        BigDecimal total = new BigDecimal(price)\n                .multiply(BigDecimal.valueOf(count))\n                .setScale(2, RoundingMode.HALF_UP);\n        System.out.println(\"total=\" + total);\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "new\\s+BigDecimal\\s*\\(",
+          "minimum": 1,
+          "message": "単価の文字列は `new BigDecimal(price)` で `BigDecimal` にして計算してください。"
+        },
+        {
+          "pattern": "setScale\\s*\\(",
+          "minimum": 1,
+          "message": "桁数と丸め方は `setScale(2, RoundingMode.HALF_UP)` で明示してください。"
+        }
+      ],
       "extraTasks": [
         {
           "kind": "applied",
@@ -135,21 +147,21 @@
         {
           "question": "金額の `0.1` を `BigDecimal` で正確に作るには、どう書くでしょう。",
           "choices": [
-            "new BigDecimal(0.1)",
-            "(BigDecimal)0.1",
-            "BigDecimalを使わずfloat",
-            "new BigDecimal(\"0.1\")"
+            "`new BigDecimal(0.1)`",
+            "`(BigDecimal) 0.1`",
+            "`BigDecimal` を使わず `float` にする",
+            "`new BigDecimal(\"0.1\")`"
           ],
           "answer": 3,
-          "explanation": "`new BigDecimal(0.1)` は `double` を受け取るので、二進では正確に表せない `0.1` の誤差をそのまま取り込み、`0.1000000000000000055511...` になります。`(BigDecimal)0.1` はキャストできません。`float` を使うのは誤差を招く選択です。文字列から作れば、書いた10進の値をそのまま表せます。"
+          "explanation": "`new BigDecimal(0.1)` は `double` を受け取るので、二進では正確に表せない `0.1` の誤差をそのまま取り込み、`0.1000000000000000055511...` になります。`(BigDecimal) 0.1` はキャストできません。`float` を使うのは誤差を招く選択です。文字列から作れば、書いた10進の値をそのまま表せます。"
         },
         {
           "question": "`BigDecimal` の `1.0` と `1.00` を、数値として同じと判定したいとき、使うのはどれでしょう。",
           "choices": [
-            "hashCode",
-            "compareTo",
-            "==",
-            "equalsだけ"
+            "`hashCode`",
+            "`compareTo`",
+            "`==`",
+            "`equals` だけ"
           ],
           "answer": 1,
           "explanation": "`hashCode` は等価判定そのものではなく、`==` は同じインスタンスかを見るだけです。`equals` は scale まで一致を求めるので、`1.0` と `1.00` が別物になります。数値として同じかを見たいなら、`compareTo` が0かどうかで判定します。"
@@ -206,7 +218,7 @@
         }
       ],
       "hints": [
-        "`Math.addExact(a, b)` は、`int` に入りきらないと例外を投げます。これを `try { … }` の中に書きます。",
+        "`Math.addExact(a, b)` は、`long` に入りきらないと例外を投げます。これを `try { … }` の中に書きます。",
         "あふれたときは `catch (ArithmeticException e) { … }` へ来ます。そこで `overflow` を出力します。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long a = sc.nextLong(), b = sc.nextLong();\n        try {\n            System.out.println(Math.addExact(a, b));\n        } catch (ArithmeticException e) {\n            System.out.println(\"overflow\");\n        }\n    }\n}\n",
@@ -269,7 +281,7 @@
             "通常は値が回り込み、例外にならない",
             "桁があふれると、自動的に `BigInteger` へ切り替わる",
             "コンパイルエラーになる",
-            "常にArithmeticException"
+            "常に `ArithmeticException` になる"
           ],
           "answer": 0,
           "explanation": "自動で `BigInteger` になることはなく、コンパイルエラーにもならず、例外も出ません。上限を超えると**静かに回り込んで**負の値などになるので、間違った結果に気づけないのが怖いところです。検出したいときは `Math.addExact` などの Exact 系メソッドを使います。"
@@ -336,6 +348,18 @@
         "最後に `setScale(2, RoundingMode.HALF_UP)` を呼ぶと、桁数と丸め方が決まります。"
       ],
       "solution": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        BigDecimal price = new BigDecimal(sc.next());\n        int count = sc.nextInt();\n        int rate = sc.nextInt();\n        BigDecimal total = price.multiply(BigDecimal.valueOf(count))\n                .multiply(BigDecimal.valueOf(100 - rate))\n                .divide(BigDecimal.valueOf(100))\n                .setScale(2, RoundingMode.HALF_UP);\n        System.out.println(\"total=\" + total);\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "\\.multiply\\s*\\(",
+          "minimum": 1,
+          "message": "金額計算は `double` に戻さず、`BigDecimal` の `multiply` などで計算してください。"
+        },
+        {
+          "pattern": "RoundingMode\\s*\\.\\s*HALF_UP",
+          "minimum": 1,
+          "message": "丸め方は `RoundingMode.HALF_UP` で明示してください。"
+        }
+      ],
       "extraTasks": [
         {
           "objectiveIds": [
@@ -458,7 +482,7 @@
             "`3` になる。整数部分だけが残り、小数は切り捨てられる"
           ],
           "answer": 1,
-          "explanation": "`divide` は割り切れないときに必ず `ArithmeticException` を投げます。桁数と丸め方は言語が決めず、書く人が `divide(divisor, 2, RoundingMode.HALF_UP)` のように渡します。既定の丸めはありません。`double` の精度になることもありません。"
+          "explanation": "`divide` は割り切れないときに必ず `ArithmeticException` を投げます。桁数と丸め方は言語が決めず、書く人が `divide(divisor, 2, RoundingMode.HALF_UP)` のように渡します。既定の丸めや切り捨てはなく、`double` の精度になることもありません。"
         },
         {
           "question": "`long` の掛け算があふれたとき、`*` 演算子はどう振る舞いますか。",
@@ -469,7 +493,7 @@
             "コンパイルエラーになる"
           ],
           "answer": 2,
-          "explanation": "`*` は黙って回り込んだ値を返します。そのため「結果が負になった」などの症状で初めて気づくことになります。`Math.multiplyExact` は同じ計算をして、あふれたときだけ `ArithmeticException` を投げるので、その場で気づけます。"
+          "explanation": "`*` はコンパイルエラーにならず、`Long.MAX_VALUE` で止まることも例外を投げることもなく、黙って上位の桁を捨てた回り込み値を返します。そのため「結果が負になった」などの症状で初めて気づくことになります。あふれをその場で検出したいときは `Math.multiplyExact` を使います。"
         }
       ]
     }

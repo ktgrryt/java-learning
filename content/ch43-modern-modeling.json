@@ -32,7 +32,7 @@
       "samples": [
         {
           "caption": "閉じた支払型",
-          "code": "sealed interface Payment permits Cash, Card { }\n\nrecord Cash(int amount) implements Payment { }\n\nrecord Card(int amount) implements Payment { }\n\npublic class Main {\n    public static void main(String[] a) {\n        Payment p = new Cash(100);\n        System.out.println(p);\n    }\n}\n"
+          "code": "sealed interface Payment permits Cash, Card { }\n\nrecord Cash(int amount) implements Payment { }\n\nrecord Card(int amount) implements Payment { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Payment p = new Cash(100);\n        System.out.println(p);\n    }\n}\n"
         }
       ],
       "task": "処理の結果を、「成功」と「失敗」の **2つしかない型** で表します。\n\n1. `sealed interface Result` を書き、`permits` で `Ok` と `Error` だけを許す\n2. `record Ok(String value)` と `record Error(String message)` を書き、`Result` を実装する\n3. `main` の `null` を、`kind` が `ok` なら `Ok`、それ以外なら `Error` を作る式に置き換える\n\n入力は、種類 `kind`、文字列 `text` の順です。`kind` には `ok` のほか、`error` や `ng` なども来ます。`ok saved` なら `Ok[value=saved]`、`error denied` なら `Error[message=denied]` と出力されます。",
@@ -123,9 +123,9 @@
         {
           "question": "`sealed` な型を直接継承するクラスには、何を付けるでしょう。",
           "choices": [
-            "必ず public static である",
-            "final/sealed/non-sealedのいずれか",
-            "abstract を付けることが求められる",
+            "必ず `public static` である",
+            "`final` / `sealed` / `non-sealed` のいずれか",
+            "`abstract` を付けることが求められる",
             "追加の修飾子は宣言できない"
           ],
           "answer": 1,
@@ -146,11 +146,11 @@
       "objectiveIds": [
         "ch43-o2"
       ],
-      "explanation": "## 型の確認・型変換・分岐を1つのcaseへまとめる\n\n型ごとに処理を変えるコードを `instanceof` とキャストで並べると、確認した型と変換する型を間違えたり、新しい候補を追加したときに分岐を直し忘れたりします。\n\nJava 21で正式機能になった **pattern matching for switch** では、型の確認と変数への取り出しを1つのcaseへ書けます。\n\n```java\nstatic String describe(Result result) {\n    return switch (result) {\n        case Ok(String value) -> \"成功: \" + value;\n        case Error(String message) -> \"失敗: \" + message;\n    };\n}\n```\n\n`Result` が `Ok` と `Error` だけのsealed型なので、2つを扱えば `default` は不要です。後で新しいサブタイプを追加すると、このswitchがコンパイルエラーになり、修正箇所を知らせます。\n\n型に加えて値の条件を付けるときは `when` を使います。\n\n```java\ncase Ok(String value) when value.isBlank() -> \"空の成功\";\ncase Ok(String value)                      -> \"成功: \" + value;\n```\n\n条件付きの狭いcaseを、すべての `Ok` に一致する広いcaseより先に置きます。逆にすると後のcaseへ到達できないため、コンパイルエラーになります。\n\nswitchへ渡す値そのものが `null` だと、`case null` が無い限り `NullPointerException` になります。nullを許す設計なら `case null` を明示し（`default` より前に置きます）、許さないならswitchへ渡す前の境界で拒否します。一方、record patternの中の型パターンは、成分の `null` にも一致します。`case Ok(String value) when value.isBlank()` は `new Ok(null)` で `NullPointerException` になるので、成分にnullが来うるなら先に確かめます。\n\n今回の演習では、`Add` と `Reset` だけを持つCommandをdefaultなしで処理します。短く書くことより、候補追加時に処理漏れをコンパイラへ検出させることが利点です。",
+      "explanation": "## 型の確認・型変換・分岐を1つのcaseへまとめる\n\n型ごとに処理を変えるコードを `instanceof` とキャストで並べると、確認した型と変換する型を間違えたり、新しい候補を追加したときに分岐を直し忘れたりします。\n\nJava 21で正式機能になった **pattern matching for switch** では、型の確認と変数への取り出しを1つのcaseへ書けます。たとえば `case Integer n ->` のように型だけで受け取ることも、recordなら `case Ok(String value) ->` のように中身を直接取り出すこともできます（分解の詳細は次のレッスンで学びます）。\n\n```java\nstatic String describe(Result result) {\n    return switch (result) {\n        case Ok(String value) -> \"成功: \" + value;\n        case Error(String message) -> \"失敗: \" + message;\n    };\n}\n```\n\n`Result` が `Ok` と `Error` だけのsealed型なので、2つを扱えば `default` は不要です。後で新しいサブタイプを追加すると、このswitchがコンパイルエラーになり、修正箇所を知らせます。\n\n型に加えて値の条件を付けるときは `when` を使います。\n\n```java\ncase Ok(String value) when value.isBlank() -> \"空の成功\";\ncase Ok(String value)                      -> \"成功: \" + value;\n```\n\n条件付きの狭いcaseを、すべての `Ok` に一致する広いcaseより先に置きます。逆にすると後のcaseへ到達できないため、コンパイルエラーになります。\n\nswitchへ渡す値そのものが `null` だと、`case null` が無い限り `NullPointerException` になります。nullを許す設計なら `case null` を明示し（`default` より前に置きます）、許さないならswitchへ渡す前の境界で拒否します。一方、record patternの中の型パターンは、成分の `null` にも一致します。`case Ok(String value) when value.isBlank()` は `new Ok(null)` で `NullPointerException` になるので、成分にnullが来うるなら先に確かめます。\n\n今回の演習では、`Add` と `Reset` だけを持つCommandをdefaultなしで処理します。短く書くことより、候補追加時に処理漏れをコンパイラへ検出させることが利点です。",
       "samples": [
         {
           "caption": "型switch",
-          "code": "public class Main {\n    static String describe(Object x) {\n        return switch (x) {\n            case null -> \"null\";   // 書いておかないと、null で例外になる\n            case Integer n when n > 0 -> \"positive\";   // 型が合い、条件も満たすとき\n            case Integer n -> \"integer\";   // 残りの整数\n            case String s -> \"text\";\n            default -> \"other\";\n        };\n    }\n\n    public static void main(String[] a) {\n        for (Object x : new Object[] {3, -1, \"abc\", 2.5, null}) {\n            System.out.println(x + \" -> \" + describe(x));\n        }\n    }\n}"
+          "code": "public class Main {\n    static String describe(Object x) {\n        return switch (x) {\n            case null -> \"null\";   // 書いておかないと、null で例外になる\n            case Integer n when n > 0 -> \"positive\";   // 型が合い、条件も満たすとき\n            case Integer n -> \"integer\";   // 残りの整数\n            case String s -> \"text\";\n            default -> \"other\";\n        };\n    }\n\n    public static void main(String[] args) {\n        for (Object x : new Object[] {3, -1, \"abc\", 2.5, null}) {\n            System.out.println(x + \" -> \" + describe(x));\n        }\n    }\n}"
         }
       ],
       "task": "`Command` は、`Add`（足す）と `Reset`（0に戻す）の2種類だけです。`switch` で分けて、結果を返す `apply` を書いてください。\n\n| 命令 | 返す値 |\n|---|---|\n| `Add(int value)` | `start` に `value` を足した値 |\n| `Reset()` | `0` |\n\n`sealed` なので、2つの `case` で全部です。**`default` は書きません**。\n\n入力は、初期値 `start`、続けて `add n` か `reset` です（数はマイナスも来ます）。`10 add -3` なら `7`、`10 reset` なら `0` です。",
@@ -259,13 +259,13 @@
         {
           "question": "型パターンの `switch` で、コンパイルエラーになるのはどの書き方でしょう。",
           "choices": [
-            "case nullを追加",
-            "CharSequenceをStringより前",
-            "sealed型を網羅",
-            "StringをCharSequenceより前"
+            "`case null` を `default` より前に追加する",
+            "`case Object o` を `case String s` より前に置く",
+            "`sealed` 型を `default` なしで網羅する",
+            "`case String s` を `case Object o` より前に置く"
           ],
           "answer": 1,
-          "explanation": "`case null` の追加は認められています。sealed型の網羅はむしろ推奨される書き方です。`String` を `CharSequence` より前に置くのは、狭いほうが先なので問題ありません。逆に広い `CharSequence` を先に置くと `String` は必ずそこで捕まるので、後ろの `case String` へ到達できずコンパイルエラーになります。"
+          "explanation": "`case null` の追加は認められています。`sealed` 型の網羅はむしろ推奨される書き方です。`String` を `Object` より前に置くのは、狭いほうが先なので問題ありません。逆に広い `Object` を先に置くと `String` は必ずそこで捕まるので、後ろの `case String s` へ到達できずコンパイルエラーになります。"
         }
       ]
     },
@@ -279,7 +279,7 @@
       "samples": [
         {
           "caption": "入れ子recordを分解",
-          "code": "record Point(int x, int y) { }\n\nrecord Line(Point from, Point to) { }\n\npublic class Main {\n    public static void main(String[] a) {\n        Object x = new Line(new Point(1, 2), new Point(3, 4));\n        if (x instanceof Line(Point(int x1, int y1), Point(int x2, int y2))) System.out.println(x1 + y1 + x2 + y2);\n    }\n}\n"
+          "code": "record Point(int x, int y) { }\n\nrecord Line(Point from, Point to) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Object x = new Line(new Point(1, 2), new Point(3, 4));\n        if (x instanceof Line(Point(int x1, int y1), Point(int x2, int y2))) System.out.println(x1 + y1 + x2 + y2);\n    }\n}\n"
         }
       ],
       "task": "入れ子になった record を **1つのパターンで分解** して、名前と金額を取り出します。`label` を書いてください。\n\n`Order` の中には `Customer` が入っていて、その中に `name` があります。`value` が `Order` なら `name:amount` の形の文字列を、違えば `unknown` を返します。\n\n入力は、名前、金額（整数。マイナスも来ます）の順です。`alice 1200` なら `alice:1200` です。",
@@ -392,11 +392,11 @@
       "objectiveIds": [
         "ch43-o4"
       ],
-      "explanation": "## アノテーションは処理ではなく、処理する側へ渡す目印\n\n`@Transactional` や `@Path` を付けると動作が変わりますが、アノテーション自身がトランザクションを開始したりHTTPを受けたりするわけではありません。アノテーションは型やメソッドへ付ける **メタデータ** で、サーバーやフレームワークがそれを読み、対応する処理を行います。\n\n```java\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.METHOD)\n@interface Command {\n    String value();\n}\n```\n\n`@Retention` は目印をいつまで残すかを指定します。実行中に読みたい場合は `RUNTIME` が必要です。既定の `CLASS` ではクラスファイルには残りますが、実行時の通常のリフレクションからは読めません。`@Target(METHOD)` は、誤ってクラスやフィールドへ付けられないよう、利用場所をメソッドへ限定します。\n\n**リフレクション** は、実行中にクラス、メソッド、フィールド、アノテーションなどプログラム自身の構造を調べるAPIです。\n\n```java\nfor (Method method : Handler.class.getDeclaredMethods()) {\n    Command command = method.getAnnotation(Command.class);\n    if (command != null) {\n        System.out.println(command.value());\n    }\n}\n```\n\nこれにより、特定の注釈が付いた処理を起動時に集める仕組みなどを作れます。一方、メソッド名の誤りやアクセス制限の問題が実行時まで見えにくく、通常のメソッド呼び出しより追跡も難しくなります。アプリの業務処理へ無差別に使わず、フレームワークとの境界や動的な発見が必要な場所へ限定します。\n\n今回の演習では、実行時まで残る `@Command` をメソッドへ付け、リフレクションで目印とメソッド名を読み取ります。",
+      "explanation": "## アノテーションは処理ではなく、処理する側へ渡す目印\n\n`@Transactional` や `@Path` を付けると動作が変わりますが、アノテーション自身がトランザクション（複数のDB更新をまとめて確定・取り消しする単位。第46章で学びます）を開始したりHTTPを受けたりするわけではありません。アノテーションは型やメソッドへ付ける **メタデータ** で、サーバーやフレームワークがそれを読み、対応する処理を行います。\n\n```java\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.METHOD)\n@interface Command {\n    String value();\n}\n```\n\n`@Retention` は目印をいつまで残すかを指定します。実行中に読みたい場合は `RUNTIME` が必要です。既定の `CLASS` ではクラスファイルには残りますが、実行時の通常のリフレクションからは読めません。`@Target(METHOD)` は、誤ってクラスやフィールドへ付けられないよう、利用場所をメソッドへ限定します。\n\n**リフレクション** は、実行中にクラス、メソッド、フィールド、アノテーションなどプログラム自身の構造を調べるAPIです。\n\n```java\nfor (Method method : Handler.class.getDeclaredMethods()) {\n    Command command = method.getAnnotation(Command.class);\n    if (command != null) {\n        System.out.println(command.value());\n    }\n}\n```\n\nこれにより、特定の注釈が付いた処理を起動時に集める仕組みなどを作れます。一方、メソッド名の誤りやアクセス制限の問題が実行時まで見えにくく、通常のメソッド呼び出しより追跡も難しくなります。アプリの業務処理へ無差別に使わず、フレームワークとの境界や動的な発見が必要な場所へ限定します。\n\n今回の演習では、実行時まで残る `@Command` をメソッドへ付け、リフレクションで目印とメソッド名を読み取ります。",
       "samples": [
         {
           "caption": "注釈を読み取る",
-          "code": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\n\n@Retention(RetentionPolicy.RUNTIME)   // 実行中も読めるように残す\n@Target(ElementType.METHOD)\n@interface Label {\n    String value();\n}\n\nclass Job {\n    @Label(\"daily\")\n    void run() { }\n}\n\npublic class Main {\n    public static void main(String[] a) throws Exception {\n        Method m = Job.class.getDeclaredMethod(\"run\");   // 名前からメソッドを探す\n        System.out.println(m.getAnnotation(Label.class).value());\n    }\n}\n"
+          "code": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\n\n@Retention(RetentionPolicy.RUNTIME)   // 実行中も読めるように残す\n@Target(ElementType.METHOD)\n@interface Label {\n    String value();\n}\n\nclass Job {\n    @Label(\"daily\")\n    void run() { }\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Method m = Job.class.getDeclaredMethod(\"run\");   // 名前からメソッドを探す\n        System.out.println(m.getAnnotation(Label.class).value());\n    }\n}\n"
         }
       ],
       "task": "目印になるアノテーション `@Command` を作り、それが付いたメソッドを実行時に探します。\n\n1. `@interface Command` を書く。文字列 `value()` を1つ持ち、**メソッドにだけ付けられて**（`ElementType.METHOD`）、**実行時まで残る**（`RetentionPolicy.RUNTIME`）ようにする\n2. `methods`（メソッドの一覧）を回し、`@Command` が付いていれば `値->メソッド名` を出力する\n\n`Handler` には、付いているメソッドが2つと、付いていないメソッドが1つあります。入力はありません。出力はこうです。\n\n```\ncreate->add\nlist->show\n```",
@@ -430,7 +430,7 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "アノテーションに書いた範囲を使って、入力を検査します。`User` の `age` には `@Range(min = 0, max = 150)` が付いています。\n\n1. `User` の最初の構成要素から、`@Range` を取り出す\n2. `u.age()` が `min()` 以上 `max()` 以下なら `valid`、違えば `invalid` を出力する\n\nrecord の構成要素（かっこの中に並ぶ項目）は、`User.class.getRecordComponents()` で配列として取れます。\n\n入力は、年齢の整数が1つです。`150` なら `valid` です。",
+          "task": "アノテーションに書いた範囲を使って、入力を検査します。`User` の `age` には `@Range(min = 0, max = 150)` が付いています（`ElementType.RECORD_COMPONENT` は record の構成要素に付ける指定です）。\n\n1. `User` の最初の構成要素から、`@Range` を取り出す\n2. `u.age()` が `min()` 以上 `max()` 以下なら `valid`、違えば `invalid` を出力する\n\nrecord の構成要素（かっこの中に並ぶ項目）は、`User.class.getRecordComponents()` で配列として取れます。\n\n入力は、年齢の整数が1つです。`150` なら `valid` です。",
           "starterCode": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.RECORD_COMPONENT)\n@interface Range {\n    int min();\n    int max();\n}\n\nrecord User(@Range(min = 0, max = 150) int age) { }\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        User u = new User(new Scanner(System.in).nextInt());\n        // ① @Range を取り出す\n\n        // ② u.age() が範囲内かを調べて出力する\n    }\n}\n",
           "visibleCases": [
             {
@@ -474,10 +474,10 @@
         {
           "question": "実行中にアノテーションを読み取りたいとき、`@Retention` に何を指定するでしょう。",
           "choices": [
-            "SOURCE",
-            "RUNTIME",
-            "NONE",
-            "CLASSだけ"
+            "`SOURCE`",
+            "`RUNTIME`",
+            "`NONE`",
+            "`CLASS` だけ"
           ],
           "answer": 1,
           "explanation": "`SOURCE` はコンパイル時に捨てられるので `.class` にも残りません。`NONE` という値はありません。`CLASS` は `.class` には残りますが実行時のリフレクションからは読めず、しかも**これが既定値**なので、指定を忘れると1つも取れません。実行時に読むなら `RUNTIME` を明示します。"
@@ -491,11 +491,11 @@
         "ch43-o1",
         "ch43-o2"
       ],
-      "explanation": "## 章末では、候補を型で閉じて分岐漏れを防ぐ\n\nsealed型、record、パターンswitchは、別々の短縮構文ではありません。候補が決まった業務状態を型として表し、その処理漏れをコンパイラに確認させるために組み合わせます。\n\n```text\nsealed型       → 許可する候補を決める\nrecord         → 各候補が持つ値を表す\nrecord pattern → 型の確認と値の取り出しを行う\nswitch         → すべての候補を処理する\n```\n\n候補を追加すると、そのsealed型を網羅するswitchがコンパイルエラーになります。これにより、新しい状態を追加したのに画面表示や料金計算だけ直し忘れる事故を減らせます。ただし、外部利用者が自由に実装を追加すべきAPIまで閉じてはいけません。\n\nアノテーションは型階層とは役割が異なり、型だけでは表しにくい付加情報を処理側へ渡します。実行時に読むならRetentionを明示し、リフレクションの利用範囲を限定します。\n\n章末演習では、温度単位、式、配送状態を閉じた型として表し、defaultのないswitchで処理します。コンパイルエラーが出たときはdefaultで隠さず、扱っていない候補がないか確認してください。",
+      "explanation": "## 章末では、候補を型で閉じて分岐漏れを防ぐ\n\nsealed型、record、パターンswitchは、別々の短縮構文ではありません。候補が決まった業務状態を型として表し、その処理漏れをコンパイラに確認させるために組み合わせます。\n\n```text\nsealed型       → 許可する候補を決める\nrecord         → 各候補が持つ値を表す\nrecord pattern → 型の確認と値の取り出しを行う\nswitch         → すべての候補を処理する\n```\n\n候補を追加すると、そのsealed型を網羅するswitchがコンパイルエラーになります。これにより、新しい状態を追加したのに画面表示や料金計算だけ直し忘れる事故を減らせます。ただし、外部利用者が自由に実装を追加すべきAPIまで閉じてはいけません。\n\nアノテーションは型階層とは役割が異なり、型だけでは表しにくい付加情報を処理側へ渡します。実行時に読むならRetentionを明示し、リフレクションの利用範囲を限定します。\n\n章末演習では、温度単位と通知を閉じた型としてdefaultのないswitchで処理し、さらにenum定数へ付けたアノテーションをリフレクションで読み取ります。コンパイルエラーが出たときはdefaultで隠さず、扱っていない候補がないか確認してください。",
       "samples": [
         {
           "caption": "状態を網羅する",
-          "code": "sealed interface State permits Ready, Failed { }\n\nrecord Ready(int count) implements State { }\n\nrecord Failed(String reason) implements State { }\n\npublic class Main {\n    static String show(State s) {\n        return switch (s) {\n            case Ready(int n) -> \"ready:\" + n;\n            case Failed(String r) -> \"failed:\" + r;\n        };\n    }\n\n    public static void main(String[] a) {\n        System.out.println(show(new Ready(2)));\n    }\n}\n"
+          "code": "sealed interface State permits Ready, Failed { }\n\nrecord Ready(int count) implements State { }\n\nrecord Failed(String reason) implements State { }\n\npublic class Main {\n    static String show(State s) {\n        return switch (s) {\n            case Ready(int n) -> \"ready:\" + n;\n            case Failed(String r) -> \"failed:\" + r;\n        };\n    }\n\n    public static void main(String[] args) {\n        System.out.println(show(new Ready(2)));\n    }\n}\n"
         }
       ],
       "task": "【基本】温度の単位を `Celsius`（摂氏）と `Fahrenheit`（華氏）の2つに閉じてあります。`switch` で、どちらも **摂氏** にして返す `celsius` を書いてください。\n\n- 摂氏はそのまま返します\n- 華氏は `(値 - 32) * 5 / 9` で摂氏に直します\n- `sealed` なので、`default` は書きません\n\n入力は、単位（`C` か `F`）、温度（小数。マイナスも来ます）の順です。`C 20` なら `20.0`、`F 32` なら `0.0` です（小数1桁の出力はひな形にあります）。",
@@ -638,12 +638,12 @@
           "explanation": "実行時に型情報が消えるのは型消去の話で、利点ではありません。sealedは継承範囲をむしろ狭めます。`default` を書いてもコンパイルエラーにはなりません。利点は、候補が閉じているためコンパイラが網羅を確認でき、サブタイプを追加したときに**直すべき `switch` を教えてくれる**ことです。"
         },
         {
-          "question": "recordは暗黙に何として扱われる？",
+          "question": "`record` は暗黙的に何として扱われるでしょう。",
           "choices": [
-            "non-sealed",
-            "abstract",
-            "interface",
-            "final"
+            "`non-sealed`",
+            "`abstract`",
+            "`interface`",
+            "`final`"
           ],
           "answer": 3,
           "explanation": "`non-sealed` はsealed階層の子に付ける修飾子で、recordの既定ではありません。`abstract` にはできず（必ず実体を持つため）、`interface` でもありません。recordは暗黙に `final` なので継承できません。値をそのまま表す型なので、振る舞いを差し替える余地を作らない設計です。"

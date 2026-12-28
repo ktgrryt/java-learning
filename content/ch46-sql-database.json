@@ -26,16 +26,16 @@
       "id": "46-0",
       "lessonType": "preflight",
       "title": "事前確認：任意のPostgreSQL演習を動かす準備",
-      "explanation": "## 章末の、任意の演習で使う準備です\n\n章末演習の最後にある任意の演習では、コンテナで本物のPostgreSQL 16を動かします。**やらない人は、ここを飛ばしてください。** 章のほかの問題は、何も用意しなくても動きます。\n\nDockerまたはPodmanのどちらかと、`postgres:16-alpine`イメージを使います。イメージが無いときに自動で大きなダウンロードを始めることはなく、先に実行するコマンドを表示します。\n\n```bash\ndocker pull postgres:16-alpine\ndocker image inspect postgres:16-alpine\n```\n\nここでそろえておけば、このあとの実DB・実サーバを使う演習（第24章・第27章・第54章・第55章など）でも同じ準備がそのまま使えます。\n\n演習は、動的なlocalhostポートと一意なコンテナ名を使い、成功・失敗・タイムアウトのいずれでもコンテナを削除します。ただしDocker自体の強制終了などで残った場合は、表示された`jq-`で始まるコンテナを確認してから削除してください。\n\nSQLを手元で書き試す方法は、`labs/sql/README.md`にもあります。この事前確認は★対象外です。",
+      "explanation": "## 章末の、任意の演習で使う準備です\n\n章末演習の最後にある任意の演習では、コンテナで本物のPostgreSQL 16を動かします。**やらない人は、ここを飛ばしてください。** 章のほかの問題は、何も用意しなくても動きます。\n\nコンテナを動かす道具（DockerまたはPodman）のどちらかと、`postgres:16-alpine`イメージを使います。イメージが無いときに自動で大きなダウンロードを始めることはなく、先に実行するコマンドを表示します。\n\n```bash\ndocker pull postgres:16-alpine\ndocker image inspect postgres:16-alpine\n```\n\nここでそろえておけば、このあとの実DB・実サーバーを使う演習（第24章・第27章・第54章・第55章など）でも同じ準備がそのまま使えます。\n\n演習は、動的なlocalhostポートと一意なコンテナ名を使い、成功・失敗・タイムアウトのいずれでもコンテナを削除します。ただしDocker自体の強制終了などで残った場合は、表示された`jq-`で始まるコンテナを確認してから削除してください。\n\nSQLを手元で書き試す方法は、`labs/sql/README.md`にもあります。この事前確認は★対象外です。",
       "preflight": {
-        "buttonLabel": "SQL labの準備を確認する",
+        "buttonLabel": "SQL演習の準備を確認する",
         "checks": [
           {
             "id": "docker-db",
             "type": "tool",
             "tool": "docker-or-podman",
-            "label": "PostgreSQL用container runtime",
-            "help": "DockerまたはPodmanのどちらかを起動してください。次にdocker pull postgres:16-alpine（Podmanならpodman pull postgres:16-alpine）で演習用imageを準備します。"
+            "label": "PostgreSQL用のコンテナ実行環境",
+            "help": "DockerまたはPodmanのどちらかを起動してください。次にdocker pull postgres:16-alpine（Podmanならpodman pull postgres:16-alpine）で演習用イメージを準備します。"
           }
         ]
       }
@@ -46,7 +46,7 @@
       "objectiveIds": [
         "ch46-o1"
       ],
-      "explanation": "## データのルールをDBにも持たせる\n\n**データベース**（DB）は、たくさんのデータを安全に保存し、条件で探せるようにする専用のソフトです。データは **テーブル**（表）に入れます。1件が1行、項目が1列です。\n\nDBへの命令は **SQL** という言葉で書きます。1つの命令の終わりには `;` を付けます。`--` から行の終わりまではメモで、実行されません。\n\n### CREATE TABLE … 表を作る\n\n列ごとに、名前・型・守らせたい決まりを書き、カンマで区切ります。\n\n```sql\nCREATE TABLE orders (\n  id BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status VARCHAR(20) NOT NULL CHECK (status IN ('NEW', 'PAID', 'CANCELLED')),\n  total INTEGER NOT NULL CHECK (total >= 0)\n);\n```\n\n| 型 | 入るもの |\n|---|---|\n| `INTEGER` / `BIGINT` | 整数。Javaの `int` / `long` にあたる |\n| `VARCHAR(20)` | 20文字までの文字列 |\n| `DECIMAL(12,2)` | 小数2桁までの正確な数。小数の出る金額に使う |\n| `DATE` | 日付 |\n\n`DOUBLE` は、第42章の `0.1 + 0.2` と同じ誤差が出るので、金額には使いません。\n\n### 制約 … 決まりに合わないデータを断る\n\n型の後ろに書いた決まりを **制約** と呼びます。合わない行を入れようとすると、DBが断ります。\n\n| 制約 | 防ぐもの |\n|---|---|\n| `PRIMARY KEY`（主キー） | 同じ番号の行が2つできること。行を1つに決める番号に付ける |\n| `NOT NULL` | 値の入っていない行 |\n| `UNIQUE` | 同じ値の行が2つできること（同じメールで2人登録、など） |\n| `CHECK (条件)` | 条件に合わない値（負の金額、決めていない状態） |\n| `REFERENCES 表(列)`（外部キー） | 相手の表に無い番号（存在しない顧客の注文） |\n\n### INSERT … 行を入れる\n\n```sql\nINSERT INTO customers (id, name) VALUES (1, '山田');\n```\n\n列の名前と値を、同じ順に並べます。文字列と日付は `'山田'` `'2026-04-01'` のように **一重引用符** で囲みます。\n\n:::more 注文の表に、顧客の名前を書かない理由（正規化）\n注文の行には、顧客の名前を書き写さず、**顧客のIDだけ** を入れます。名前が変わっても、`customers` の1か所を直すだけで済むからです。このように同じデータを1か所にまとめることを **正規化** と呼びます。\n:::\n\n:::more 日時の列の型（TIMESTAMP WITH TIME ZONE）\n日時は、何を保存したいかで型を選びます。PostgreSQLの `TIMESTAMP WITH TIME ZONE`（`timestamptz`）は、入力された日時をUTC基準の同じ瞬間へ変換して保存します。そのため別のタイムゾーンでも同じ瞬間を表せますが、入力時の `Asia/Tokyo` のような地域名や元のオフセット自体は保持しません。元の地域も必要なら、タイムゾーンIDを別の列へ保存します。\n:::\n\n> ⚠️ 間違えやすい点 … 「アプリで検証しているからDBは緩くていい」は成り立ちません。\n> データが入る経路はアプリだけではなく、移行スクリプト、運用の手作業、別のサービス、\n> 障害時の直接投入があります。**DBを最後の防波堤** にしておけば、どの経路から来ても\n> 不正なデータは入りません。制約は後から足すほうが（既存データが違反しているため）\n> ずっと大変です。\n\n:::more 練習で使うデータベースについて\nこの章の「▶ 試しに実行」と採点では、アプリに入っている **H2** という本物のデータベースを動かします。何も用意しなくても、書いたSQLがその場で動きます。実行のたびに新しいDBを作るので、壊れる心配はありません。基本のSQLは、仕事でよく使うPostgreSQLなどでも同じです。違うところは、その場で書き添えます。\n:::",
+      "explanation": "## データのルールをDBにも持たせる\n\n**データベース**（DB）は、たくさんのデータを安全に保存し、条件で探せるようにする専用のソフトです。データは **テーブル**（表）に入れます。1件が1行、項目が1列です。\n\nDBへの命令は **SQL** という言葉で書きます。1つの命令の終わりには `;` を付けます。`--` から行の終わりまではメモで、実行されません。\n\n### CREATE TABLE … 表を作る\n\n列ごとに、名前・型・守らせたい決まりを書き、カンマで区切ります。\n\n```sql\nCREATE TABLE orders (\n  id BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status VARCHAR(20) NOT NULL CHECK (status IN ('NEW', 'PAID', 'CANCELLED')),\n  total INTEGER NOT NULL CHECK (total >= 0)\n);\n```\n\n| 型 | 入るもの |\n|---|---|\n| `INTEGER` / `BIGINT` | 整数。Javaの `int` / `long` にあたる |\n| `VARCHAR(20)` | 20文字までの文字列 |\n| `DECIMAL(12,2)` | 小数2桁までの正確な数。小数の出る金額に使う |\n| `DATE` | 日付 |\n\n`DOUBLE` は、第42章の `0.1 + 0.2` と同じ誤差が出るので、金額には使いません。\n\n### 制約 … 決まりに合わないデータを断る\n\n型の後ろに書いた決まりを **制約** と呼びます。合わない行を入れようとすると、DBが断ります。\n\n| 制約 | 防ぐもの |\n|---|---|\n| `PRIMARY KEY`（主キー） | 同じ番号の行が2つできること。行を1つに決める番号に付ける |\n| `NOT NULL` | 値の入っていない行 |\n| `UNIQUE` | 同じ値の行が2つできること（同じメールで2人登録、など） |\n| `CHECK (条件)` | 条件に合わない値（負の金額、決めていない状態） |\n| `REFERENCES 表(列)`（外部キー／`FOREIGN KEY`） | 相手の表に無い番号（存在しない顧客の注文） |\n\n### INSERT … 行を入れる\n\n```sql\nINSERT INTO customers (id, name) VALUES (1, '山田');\n```\n\n列の名前と値を、同じ順に並べます。文字列と日付は `'山田'` `'2026-04-01'` のように **一重引用符** で囲みます。\n\n:::more 注文の表に、顧客の名前を書かない理由（正規化）\n注文の行には、顧客の名前を書き写さず、**顧客のIDだけ** を入れます。名前が変わっても、`customers` の1か所を直すだけで済むからです。このように同じデータを1か所にまとめることを **正規化** と呼びます。\n:::\n\n:::more 日時の列の型（TIMESTAMP WITH TIME ZONE）（確認クイズに1問出ます）\n日時は、何を保存したいかで型を選びます。PostgreSQLの `TIMESTAMP WITH TIME ZONE`（`timestamptz`）は、入力された日時をUTC基準の同じ瞬間へ変換して保存します。そのため別のタイムゾーンでも同じ瞬間を表せますが、入力時の `Asia/Tokyo` のような地域名や元のオフセット自体は保持しません。元の地域も必要なら、タイムゾーンIDを別の列へ保存します。\n:::\n\n> ⚠️ 間違えやすい点 … 「アプリで検証しているからDBは緩くていい」は成り立ちません。\n> データが入る経路はアプリだけではなく、移行スクリプト、運用の手作業、別のサービス、\n> 障害時の直接投入があります。**DBを最後の防波堤** にしておけば、どの経路から来ても\n> 不正なデータは入りません。制約は後から足すほうが（既存データが違反しているため）\n> ずっと大変です。\n\n:::more 練習で使うデータベースについて\nこの章の「▶ 試しに実行」と採点では、アプリに入っている **H2** という本物のデータベースを動かします。何も用意しなくても、書いたSQLがその場で動きます。実行のたびに新しいDBを作るので、壊れる心配はありません。基本のSQLは、仕事でよく使うPostgreSQLなどでも同じです。違うところは、その場で書き添えます。\n:::",
       "samples": [
         {
           "caption": "顧客を2人入れて、表の中身を見る（SELECT は次の回）",
@@ -60,8 +60,8 @@
       "type": "sql",
       "task": "顧客の表 `customers` を作ってください。\n\n| 列 | 型 | 決まり |\n|---|---|---|\n| `id` | `BIGINT` | 主キー |\n| `name` | `VARCHAR(100)` | 必ず入れる |\n| `email` | `VARCHAR(255)` | 必ず入れる。同じ値は2つ登録できない |\n\n採点では、あなたが作った表に、正しい行と決まりに反する行を入れて、断られるかを確かめます。",
       "setup": "",
-      "starterCode": "CREATE TABLE customers (\n  -- ここに、列を3つ書く\n);\n",
-      "solution": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  email VARCHAR(255) NOT NULL UNIQUE\n);\n",
+      "starterCode": "CREATE TABLE customers(--ここに、 列を3つ書く);\n",
+      "solution": "CREATE TABLE customers(id BIGINT PRIMARY KEY, name VARCHAR(100) NOT NULL, email VARCHAR(255) NOT NULL UNIQUE);\n",
       "visibleCases": [
         {
           "label": "決まりを1つずつ試す",
@@ -92,7 +92,7 @@
           "task": "注文の表 `orders` を作ってください。顧客の表 `customers` は、もうあります（`id` が `1` の山田さんだけが入っています）。\n\n| 列 | 型 | 決まり |\n|---|---|---|\n| `id` | `BIGINT` | 主キー |\n| `customer_id` | `BIGINT` | 必ず入れる。`customers` の `id` にある番号だけ |\n| `status` | `VARCHAR(20)` | 必ず入れる。`NEW`・`PAID`・`CANCELLED` のどれか |\n| `total` | `INTEGER` | 必ず入れる。`0` 以上 |",
           "setup": "CREATE TABLE customers (id BIGINT PRIMARY KEY, name VARCHAR(100) NOT NULL);\nINSERT INTO customers (id, name) VALUES (1, '山田');",
           "starterCode": "-- ここに、orders を作る CREATE TABLE を書く\n",
-          "solution": "CREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL CHECK (status IN ('NEW', 'PAID', 'CANCELLED')),\n  total       INTEGER NOT NULL CHECK (total >= 0)\n);\n",
+          "solution": "CREATE TABLE orders(id BIGINT PRIMARY KEY, customer_id BIGINT NOT NULL REFERENCES customers(id), status VARCHAR(20) NOT NULL CHECK(status IN('NEW', 'PAID', 'CANCELLED')), total INTEGER NOT NULL CHECK(total >= 0));\n",
           "visibleCases": [
             {
               "label": "決まりを1つずつ試す",
@@ -149,13 +149,13 @@
         {
           "question": "「注文の顧客番号は、必ず顧客の表にある」ことをDBに守らせる制約はどれでしょう。",
           "choices": [
-            "INDEXだけ",
-            "ORDER BY",
+            "UNIQUE",
+            "NOT NULL",
             "FOREIGN KEY",
-            "GROUP BY"
+            "CHECK"
           ],
           "answer": 2,
-          "explanation": "`INDEX` は探す速さのための仕組みで、行の存在は保証しません。`ORDER BY` は並び順、`GROUP BY` はまとめ方の指定です。参照先の行が必ずあることを保証するのは `FOREIGN KEY` で、無い値を入れようとしたときや、参照されている行を消そうとしたときにDBが止めてくれます。"
+          "explanation": "`UNIQUE` は同じ値の重複を防ぎ、`NOT NULL` は値が空の行を防ぎます。`CHECK` は1行の中の値が条件に合うかを確かめる制約で、別の表に同じ番号があるかまでは見ません。参照先の表に行が必ずあることを保証するのは `FOREIGN KEY`（外部キー）で、無い値を入れようとしたときや、参照されている行を消そうとしたときにDBが止めてくれます。"
         },
         {
           "question": "アプリ側で必ず検証しているのに、DBにも `NOT NULL` や `CHECK` を付けるのはなぜでしょう。",
@@ -163,10 +163,10 @@
             "アプリを通らない投入でも、不正データを入口で拒否できるため",
             "制約があれば正規化しなくてもよくなるため",
             "検索のSQLを短く書けるようになるため",
-            "制約を付けると、対応するインデックスも自動で作られて速くなるため"
+            "制約があれば、アプリ側の検証を書かなくて済むようになるため"
           ],
           "answer": 0,
-          "explanation": "制約は正規化の代わりにはならず、SQLが短くなるわけでもありません。インデックスが自動で作られるのは `PRIMARY KEY` や `UNIQUE` のように一意性を保つ制約で、`NOT NULL` や `CHECK` では作られません。DBへ制約を置く理由は、移行スクリプト・運用の手作業・別のサービスなど**アプリを通らない経路**から入るデータも入口で拒否できることです。"
+          "explanation": "制約は正規化の代わりにはならず、SQLが短くなるわけでもありません。また、アプリ側の検証を省くと利用者へ分かりやすいエラーを返せなくなるため、両方が必要です。DBへ制約を置く理由は、移行スクリプト・運用の手作業・別のサービスなど**アプリを通らない経路**から入るデータも入口で拒否できることです。"
         },
         {
           "question": "PostgreSQLの `TIMESTAMP WITH TIME ZONE` が保持するものとして最も正確なのはどれでしょう。",
@@ -177,7 +177,7 @@
             "日付だけで、時刻は保持しない"
           ],
           "answer": 2,
-          "explanation": "PostgreSQLのtimestamptzは、入力をUTC基準の同じ瞬間へ変換して保存し、表示時にセッションのタイムゾーンへ変換します。入力時の地域名やオフセットを残したい場合は別の列が必要です。"
+          "explanation": "PostgreSQLの `timestamptz` は、入力をUTC基準の同じ瞬間へ変換して保存し、表示するときに接続先のタイムゾーンに合わせて見せます。入力時の `Asia/Tokyo` という地域名そのものや、入力した文字列とタイムゾーン表記をそのまま保存するわけではなく、元の地域名を残したい場合は別の列が必要です。また、日付だけでなく時刻も保持します（日付だけを持つのは `DATE` 型です）。"
         }
       ]
     },
@@ -187,7 +187,7 @@
       "objectiveIds": [
         "ch46-o2"
       ],
-      "explanation": "## 表から、ほしい行と列を取り出す\n\n`SELECT` は、表からデータを取り出す命令です。\n\n```sql\nSELECT id, total\nFROM orders\nWHERE status = 'PAID'\nORDER BY total DESC;\n```\n\n「`orders` の表から（`FROM`）、状態が `PAID` の行を選び（`WHERE`）、`id` と `total` の列を（`SELECT`）、金額の大きい順に（`ORDER BY`）」と読みます。\n\n| 書くところ | 決めること |\n|---|---|\n| `SELECT 列, 列` | どの列を出すか。`*` は「全部の列」 |\n| `FROM 表` | どの表から出すか |\n| `WHERE 条件` | どの行を残すか。無ければ全部の行 |\n| `ORDER BY 列` | 並び順。`DESC` を付けると大きい順、無ければ小さい順 |\n\n`ORDER BY` を書かないと、**並び順は決まりません**。たまたま番号順に見えても、当てにできません。\n\n### 条件の書き方\n\n| 書き方 | 意味 |\n|---|---|\n| `status = 'PAID'` | 等しい。Javaと違い、`=` は1つ |\n| `status <> 'PAID'` | 等しくない |\n| `total >= 1000` | 1000以上 |\n| `条件 AND 条件` / `条件 OR 条件` | 両方 / どちらか |\n| `status IN ('NEW', 'PAID')` | かっこの中のどれか |\n\n並べ替えの列は2つ書けます。`ORDER BY total DESC, id` は、「金額の大きい順。同じ金額なら番号の小さい順」です。\n\n### NULL … 値が無い\n\n`NULL` は「値が無い」という印です。`0` や空の文字列とは違います。\n\n**`= NULL` では見つかりません。** `phone IS NULL`（値が無い）、`phone IS NOT NULL`（値がある）と書きます。",
+      "explanation": "## 表から、ほしい行と列を取り出す\n\n`SELECT` は、表からデータを取り出す命令です。\n\n```sql\nSELECT id, total\nFROM orders\nWHERE status = 'PAID'\nORDER BY total DESC;\n```\n\n「`orders` の表から（`FROM`）、状態が `PAID` の行を選び（`WHERE`）、`id` と `total` の列を（`SELECT`）、金額の大きい順に（`ORDER BY`）」と読みます。\n\n| 書くところ | 決めること |\n|---|---|\n| `SELECT 列, 列` | どの列を出すか。`*` は「全部の列」 |\n| `FROM 表` | どの表から出すか |\n| `WHERE 条件` | どの行を残すか。無ければ全部の行 |\n| `ORDER BY 列` | 並び順。`DESC` を付けると大きい順、無ければ小さい順 |\n\n`ORDER BY` を書かないと、**並び順は決まりません**。たまたま番号順に見えても、当てにできません。\n\n### 条件の書き方\n\n| 書き方 | 意味 |\n|---|---|\n| `status = 'PAID'` | 等しい。Javaと違い、`=` は1つ |\n| `status <> 'PAID'` | 等しくない |\n| `total >= 1000` | 1000以上 |\n| `条件 AND 条件` / `条件 OR 条件` | 両方 / どちらか |\n| `status IN ('NEW', 'PAID')` | かっこの中のどれか |\n\n`AND` は `OR` より先に結び付きます。`OR` と `AND` を混ぜるときは `(status = 'NEW' OR status = 'PAID') AND total >= 500` のようにかっこで囲むか、`IN` を使います。\n\n並べ替えの列は2つ書けます。`ORDER BY total DESC, id` は、「金額の大きい順。同じ金額なら番号の小さい順」です。\n\n### NULL … 値が無い\n\n`NULL` は「値が無い」という印です。`0` や空の文字列とは違います。\n\n**`= NULL` では見つかりません。** `phone IS NULL`（値が無い）、`phone IS NOT NULL`（値がある）と書きます。",
       "samples": [
         {
           "caption": "PAIDの注文を、金額の大きい順に出す",
@@ -232,7 +232,7 @@
           "task": "`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n**まだ終わっていない大きな注文** を探します。次の両方に当てはまる注文の `id`・`status`・`total` を、番号の小さい順に出してください。\n\n- 状態が `NEW` か `PAID`\n- 金額が `500` 以上",
           "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
           "starterCode": "-- ここに SELECT を書く\n",
-          "solution": "SELECT id, status, total\nFROM orders\nWHERE status IN ('NEW', 'PAID')\n  AND total >= 500\nORDER BY id;\n",
+          "solution": "SELECT id, status, total FROM orders WHERE status IN('NEW', 'PAID') AND total >= 500 ORDER BY id;\n",
           "visibleCases": [
             {
               "label": "用意してある注文",
@@ -286,12 +286,12 @@
           "question": "`SELECT id FROM orders WHERE status = 'PAID';` を2回実行したところ、行の並び順が変わりました。最も適切な説明はどれでしょう。",
           "choices": [
             "`ORDER BY` が無いので、並び順は決まっていない",
-            "主キーの番号順に必ず並ぶはずなので、DBが壊れている",
+            "主キーの番号順に並ぶ仕様なので、DBが壊れている",
             "`WHERE` を付けると、並び順は毎回ばらばらになる",
             "`SELECT` に書いた列が少ないと、並び順が決まらない"
           ],
           "answer": 0,
-          "explanation": "`ORDER BY` を書かない問い合わせの並び順は、約束されていません。たまたま番号順に見えていても、データの量や探し方が変わると変わります。順番に意味があるなら、必ず `ORDER BY` を書きます。"
+          "explanation": "`ORDER BY` を書かない問い合わせの並び順は約束されておらず、データ量や探し方が変わると変わります。主キー順に並ぶ仕様ではないのでDBが壊れているわけではなく、`WHERE` を付けたから毎回ばらばらになるわけでも、`SELECT` に書いた列の少なさが原因でもありません。順番に意味があるなら必ず `ORDER BY` を書きます。"
         },
         {
           "question": "`WHERE status = 'NEW' OR status = 'PAID' AND total >= 500` は、どの行を残すでしょう。",
@@ -302,7 +302,7 @@
             "`OR` と `AND` は一緒に書けないので、エラーになる"
           ],
           "answer": 1,
-          "explanation": "`AND` は `OR` より先に結び付くので、`status = 'NEW' OR (status = 'PAID' AND total >= 500)` と同じ意味になります。両方に金額の条件をかけたいなら、`OR` の側をかっこで囲むか、`status IN ('NEW', 'PAID')` と書きます。"
+          "explanation": "`AND` は `OR` より先に結び付くため、`status = 'NEW' OR (status = 'PAID' AND total >= 500)` と同じ意味になります。`OR` と `AND` は一緒に書けてエラーにはならず、状態条件が無視されて金額500以上だけになるわけでもありません。`NEW` か `PAID` で金額500以上の行だけにするには、`OR` の側をかっこで囲むか `status IN ('NEW', 'PAID')` と書きます。"
         }
       ]
     },
@@ -417,7 +417,7 @@
             "注文のない顧客がWHEREで落ち、内部結合に近い結果になる"
           ],
           "answer": 3,
-          "explanation": "外部結合が作るNULL行はWHEREで除外されます。残したい絞り込みはONへ書きます。注文のない顧客の `o.status` はNULLなので、条件に一致しません。"
+          "explanation": "注文の件数だけ顧客が重複するのは `JOIN` の対応付けによるもので、`WHERE` を足したからではありません。また外部結合した表の列を `WHERE` に書いても構文エラーにはなりません。注文のない顧客の `o.status` は `NULL` なので `WHERE o.status = 'PAID'` に一致せず落ちてしまい、残らない結果になります。注文のない顧客も残したい絞り込みは `ON` へ書きます。"
         },
         {
           "question": "顧客が3人、注文が5件あります。`FROM customers c JOIN orders o ON o.customer_id = c.id` の結果は何行になるでしょう。どの注文にも、存在する顧客の番号が入っています。",
@@ -428,7 +428,7 @@
             "15行（掛けた数）"
           ],
           "answer": 1,
-          "explanation": "注文1件につき、つながる顧客はちょうど1人なので、注文の数と同じ5行になります。注文が3件ある顧客の名前は、3行に出ます。`ON` を書き忘れたり、条件を間違えたりすると、全部の組み合わせの15行に増えます。"
+          "explanation": "注文1件につきつながる顧客はちょうど1人なので、注文の数と同じ5行になります。顧客の数と同じ3行にまとまるわけではなく、行数を足した8行になるわけでもありません。掛けた数の15行になるのは `ON` の条件を書き忘れたり間違えたりして全組み合わせになったときです。"
         }
       ]
     },
@@ -503,7 +503,7 @@
           ],
           "sourceChecks": [
             {
-              "pattern": "\\bHAVING\\b",
+              "pattern": "(?i)\\bHAVING\\b",
               "minimum": 1,
               "message": "合計で絞るところは、`HAVING` を使ってください。"
             }
@@ -561,7 +561,7 @@
             "`HAVING`をJOINより前へ置く"
           ],
           "answer": 1,
-          "explanation": "外部結合先の絞り込みを`ON`句へ置けば、該当注文がない顧客も左側の行として残せます。"
+          "explanation": "`WHERE o.status = 'PAID'` に置くと、注文のない顧客の `NULL` 行が落ちてしまいます。`ORDER BY` は並び順を決める句で絞り込みにはならず、`HAVING` は `GROUP BY` の後ろに書く句で `JOIN` より前には置けません。外部結合先の絞り込みを `ON` 句へ置けば、該当注文がない顧客も左側の行として残せます。"
         }
       ]
     },
@@ -618,7 +618,7 @@
           "task": "`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n**4月15日より前に取り消された注文** を、表から消してください。消すのは、次の両方に当てはまる行です。\n\n- 状態が `CANCELLED`\n- `ordered_on` が `2026-04-15` より前",
           "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
           "starterCode": "-- ここに DELETE を書く\n",
-          "solution": "DELETE FROM orders\nWHERE status = 'CANCELLED'\n  AND ordered_on < '2026-04-15';\n",
+          "solution": "DELETE FROM orders WHERE status = 'CANCELLED' AND ordered_on < '2026-04-15';\n",
           "visibleCases": [
             {
               "label": "古い取り消しを消す",
@@ -667,12 +667,12 @@
           ],
           "sourceChecks": [
             {
-              "pattern": "\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
+              "pattern": "(?i)\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
               "minimum": 1,
               "message": "2つの更新がばらばらに確定しないように、`BEGIN;` で始めてください。"
             },
             {
-              "pattern": "\\bCOMMIT\\b",
+              "pattern": "(?i)\\bCOMMIT\\b",
               "minimum": 1,
               "message": "最後に `COMMIT;` で確定してください。"
             }
@@ -689,7 +689,7 @@
             "`COMMIT` を書くまでは、どんな設定でも変わらない"
           ],
           "answer": 1,
-          "explanation": "`WHERE` の無い `UPDATE` は、全部の行に当てはまるという意味になり、エラーにはなりません。`BEGIN` で始めていなければ、その場で確定することがほとんどです。先に同じ条件で `SELECT` して、変わる行を確かめます。"
+          "explanation": "`WHERE` の無い `UPDATE` は全部の行に当てはまるという意味になり、エラーにはなりません。最後に追加した1行だけが変わるわけでもなく、`BEGIN` で始めていなければその場で確定するのが一般的です。先に同じ条件で `SELECT` して、変わる行を確かめてから実行します。"
         },
         {
           "question": "`BEGIN` のあと、1つ目の `UPDATE` は成功し、2つ目の `UPDATE` が制約に反してエラーになりました。`ROLLBACK` すると、どうなるでしょう。",
@@ -700,7 +700,7 @@
             "`orders` の表そのものが、消えてしまう"
           ],
           "answer": 1,
-          "explanation": "トランザクションは、全部やるか、全部やめるかのどちらかです。`ROLLBACK` すると、成功していた1つ目の更新も取り消されます。片方だけ残って、お金が消えることを防げます。"
+          "explanation": "トランザクションは全部やるか全部やめるかのどちらかです。`ROLLBACK` すると、成功していた1つ目の更新も取り消され `BEGIN` の前に戻ります。1つ目だけが残ることも、制約に反する2つ目がそのまま入ることもなく、表そのものが消えるわけでもありません。"
         }
       ]
     },
@@ -710,7 +710,7 @@
       "objectiveIds": [
         "ch46-o3"
       ],
-      "explanation": "## 推測せず実行計画を見る\n\n**インデックス** は、本の索引と同じです。「この値の行はどこにあるか」を先に並べておくので、全部の行を読まずに探せます。\n\n```sql\nCREATE INDEX idx_orders_status_date ON orders (status, ordered_on);\n```\n\nかっこの中が、索引に使う列です。2列以上を使うものを **複合インデックス** と呼びます。\n\nただし、作ればいつも速くなるわけではありません。行を足したり変えたりするたびに索引も直すので、**書き込みは遅くなります**。\n\n### 実行計画を読む\n\nSQLの前に `EXPLAIN` を付けると、DBがどうやって行を探すつもりか（**実行計画**）が表示されます。`EXPLAIN ANALYZE` なら、**実際に実行して**、読んだ行の数なども出します。\n\n```sql\nEXPLAIN ANALYZE SELECT id FROM orders WHERE status = 'NEW';\n```\n\nこの画面では、結果を次の形に短く直して表示します。\n\n| この画面の表示 | PostgreSQLの表示 | 意味 |\n|---|---|---|\n| `全部の行を読む` | Seq Scan | 1行目から最後まで読む。件数が増えると、その分だけ遅くなる |\n| `インデックス … で探す` | Index Scan など | 索引を使って、必要な行の近くだけを読む |\n\n1万行を読んで10行だけ返しているなら、9,990行は無駄に読んでいます。`読んだ行` と、返ってくる行の数の差を見てください。\n\n### 複合インデックスは列の順番が効く\n\n`(status, ordered_on)` のインデックスは、次のように効き方が変わります。\n\n| 条件 | 一般的な効き方 |\n|---|---|\n| `status = ?` | 先頭列から絞れるため効きやすい |\n| `status = ? AND ordered_on >= ?` | 2列を順に使って範囲を狭めやすい |\n| `ordered_on >= ?` だけ | 先頭列の条件がなく、通常は効率が落ちる |\n\n:::more 先頭の列が無いと、絶対に使えないのか\n電話帳が「姓 → 名」で並んでいると、姓が分からない検索では候補範囲を狭めにくいのと同じです。ただし「先頭列が無ければ絶対に使えない」わけではありません。DB製品やバージョンによってはインデックス全体を走査したり、先頭列の値を順に試すskip scanを選んだりします。使われるか、使われても速いかは別なので、`EXPLAIN`と実測で確認します。\n:::\n\n迷ったら、**`=` で比べる列を先、`>=` などの範囲で比べる列を後** にするところから始めます。\n\n> ⚠️ 間違えやすい点 … インデックスは書き込みを遅くし、容量も食います。\n> 「とりあえず全列に付ける」は逆効果です。代表的なSQLを決めて、その形に合う\n> インデックスを最小限だけ作り、**追加の前後で実際に測る**のが順序です。\n> 件数の少ないテーブルでは全件読むほうが速く、DBがインデックスを使わない判断を\n> することもあります。\n\n### 列を計算してから比べると、使えない\n\n`WHERE EXTRACT(YEAR FROM ordered_on) = 2026` のように、**列を計算した結果で比べる** と、索引の並び順が役に立ちません。列をそのまま範囲で比べる形に直します。\n\n```sql\nWHERE ordered_on >= '2026-01-01' AND ordered_on < '2027-01-01'\n```",
+      "explanation": "## 推測せず実行計画を見る\n\n**インデックス** は、本の索引と同じです。「この値の行はどこにあるか」を先に並べておくので、全部の行を読まずに探せます。\n\n```sql\nCREATE INDEX idx_orders_status_date ON orders (status, ordered_on);\n```\n\nかっこの中が、索引に使う列です。2列以上を使うものを **複合インデックス** と呼びます。\n\nただし、作ればいつも速くなるわけではありません。行を足したり変えたりするたびに索引も直すので、**書き込みは遅くなります**。\n\n### 実行計画を読む\n\nSQLの前に `EXPLAIN` を付けると、DBがどうやって行を探すつもりか（**実行計画**）が表示されます。`EXPLAIN ANALYZE` なら、**実際に実行して**、読んだ行の数なども出します。\n\n```sql\nEXPLAIN ANALYZE SELECT id FROM orders WHERE status = 'NEW';\n```\n\nこの画面では、結果を次の形に短く直して表示します。\n\n| この画面の表示 | PostgreSQLの表示 | 意味 |\n|---|---|---|\n| `全部の行を読む` | Seq Scan | 1行目から最後まで読む。件数が増えると、その分だけ遅くなる |\n| `インデックス … で探す` | Index Scan など | 索引を使って、必要な行の近くだけを読む |\n\n1万行を読んで10行だけ返しているなら、9,990行は無駄に読んでいます。`読んだ行` と、返ってくる行の数の差を見てください。\n\n### 複合インデックスは列の順番が効く\n\n`(status, ordered_on)` のインデックスは、次のように効き方が変わります。\n\n| 条件 | 一般的な効き方 |\n|---|---|\n| `status = ?` | 先頭列から絞れるため効きやすい |\n| `status = ? AND ordered_on >= ?` | 2列を順に使って範囲を狭めやすい |\n| `ordered_on >= ?` だけ | 先頭列の条件がなく、通常は効率が落ちる |\n\n:::more 先頭の列が無いと、絶対に使えないのか\n電話帳が「姓 → 名」で並んでいると、姓が分からない検索では候補範囲を狭めにくいのと同じです。ただし「先頭列が無ければ絶対に使えない」わけではありません。DB製品やバージョンによってはインデックス全体を走査したり、先頭列の値を順に試すスキップスキャンを選んだりします。使われるか、使われても速いかは別なので、`EXPLAIN`と実測で確認します。\n:::\n\n迷ったら、**`=` で比べる列を先、`>=` などの範囲で比べる列を後** にするところから始めます。\n\n> ⚠️ 間違えやすい点 … インデックスは書き込みを遅くし、容量も食います。\n> 「とりあえず全列に付ける」は逆効果です。代表的なSQLを決めて、その形に合う\n> インデックスを最小限だけ作り、**追加の前後で実際に測る**のが順序です。\n> 件数の少ないテーブルでは全件読むほうが速く、DBがインデックスを使わない判断を\n> することもあります。\n\n### 列を計算してから比べると、使えない\n\n`WHERE EXTRACT(YEAR FROM ordered_on) = 2026` のように、**列を計算した結果で比べる** と、索引の並び順が役に立ちません。列をそのまま範囲で比べる形に直します。\n\n```sql\nWHERE ordered_on >= '2026-01-01' AND ordered_on < '2027-01-01'\n```",
       "samples": [
         {
           "caption": "インデックスを作る前と、あと",
@@ -817,7 +817,7 @@
             "列に関数を適用した結果で絞り込むため"
           ],
           "answer": 3,
-          "explanation": "インデックスは列の値の順序で並んでいます。`EXTRACT(YEAR FROM ordered_on)` のように関数を通した結果で絞り込むと、その順序をそのまま使えません。範囲条件（`ordered_on >= ... AND < ...`）へ書き換えると使えます。"
+          "explanation": "日付列にもインデックスは作れますし、`NOT NULL` かどうかや数値との比較自体はインデックスを使えない理由ではありません。インデックスは列の値そのものの順序で並んでいるため、`EXTRACT(YEAR FROM ordered_on)` のように関数を通した結果で絞り込むと順序をそのまま使えません。範囲条件（`ordered_on >= ... AND ordered_on < ...`）へ書き換えると使えます。"
         },
         {
           "question": "`EXPLAIN ANALYZE`で推定10行に対して実測10,000行でした。最初に疑うものとして適切なのはどれでしょう。",
@@ -828,7 +828,7 @@
             "SELECT句の列を改行していること"
           ],
           "answer": 0,
-          "explanation": "推定行数と実測行数の大きな差は、統計情報やデータ分布、条件の見積もりを調べる手がかりです。"
+          "explanation": "SQLキーワードの大小文字、主キーの列名、`SELECT` 句の改行はいずれも実行計画の行数見積もりには影響しません。推定行数と実測行数の大きな差は、統計情報の古さやデータ分布の偏り、条件の見積もりのずれを調べる手がかりです。"
         }
       ]
     },
@@ -838,7 +838,7 @@
       "objectiveIds": [
         "ch46-o4"
       ],
-      "explanation": "## 同時に使われても壊れないようにする\n\n2人が同時に同じ行を変えると、片方の変更が消えてしまうことがあります。防ぎ方は2つあります。\n\n### 先に鍵をかける … SELECT … FOR UPDATE\n\n`FOR UPDATE` を付けて読むと、その行に **ロック**（鍵）がかかります。ほかの人は、`COMMIT` か `ROLLBACK` するまで、その行を変えられずに待ちます。\n\n```sql\nBEGIN;\nSELECT id, balance FROM accounts WHERE id = 1 FOR UPDATE;\nUPDATE accounts SET balance = balance - 10000 WHERE id = 1;\nCOMMIT;\n```\n\n### 変える瞬間に確かめる … 楽観ロック\n\n行に `version`（版の番号）の列を持たせ、**読んだときと同じ版のときだけ** 変えます。変えるときに版を1つ進めます。\n\n```sql\nUPDATE products SET stock = 9, version = version + 1\nWHERE id = 1 AND version = 3;\n```\n\n先に誰かが変えていれば、版は `4` になっています。条件に合わないので **0行** の変更で終わり、アプリは「ほかの人が先に変えました」と気づけます。\n\n### デッドロック … お互いを待って止まる\n\nここで、片方が「1番 → 2番」、もう片方が「2番 → 1番」の順にロックすると、互いに相手を待って進めなくなります。これが **デッドロック** です。**いつも同じ順番（たとえばIDの小さい順）でロックする** と防げます。\n\n### 分離レベルで何が起きるか\n\n同時に走るトランザクションから、他人の途中の状態がどこまで見えるかの設定です。\n\n| 分離レベル | 起きうること |\n|---|---|\n| READ UNCOMMITTED | コミット前の値が見える（dirty read） |\n| READ COMMITTED | 同じ問い合わせを2回すると結果が変わる（non-repeatable read） |\n| REPEATABLE READ | 件数が増える（phantom read）。製品によっては防ぐ |\n| SERIALIZABLE | 順番に実行したのと同じ結果。競合すると失敗する |\n\n:::more 製品による違い（PostgreSQLの場合）\nこの表は、まず違いをつかむためのSQL標準に沿った概念図です。実際の挙動はDB製品によって異なります。たとえばPostgreSQLは `READ UNCOMMITTED` を指定しても `READ COMMITTED` と同じように扱い、`REPEATABLE READ` ではphantom readも防ぎます。\n\nPostgreSQLの既定は READ COMMITTED です。**名前だけで挙動を決めつけず、使う製品の文書を確認する**ことが必要です。\n:::\n\n### 強くすれば安全、ではない\n\n`SERIALIZABLE` にすると衝突が増え、トランザクションが失敗して**やり直しが必要**に\nなります。つまりアプリ側に再試行の実装が要ります。強い分離を選ぶのは\n「失敗したら再試行する」設計とセットです。\n\n多くの場合は、分離レベルを上げるより **必要な行だけロックする**\n（`FOR UPDATE`）か、楽観ロックのほうが扱いやすくなります。\n\n### マイグレーション … 表の変更にも番号を付ける\n\n動いているシステムの表を変えるときは、`ALTER TABLE` を使います。\n\n| 書き方 | すること |\n|---|---|\n| `ALTER TABLE 表 ADD COLUMN 列 型` | 列を足す。今ある行の値は `NULL` になる |\n| `ALTER TABLE 表 ALTER COLUMN 列 SET NOT NULL` | 「必ず入れる」を後から付ける。`NULL` の行が残っていると断られる |\n\n変更のSQLには番号を付けてファイルに残し、順に適用します。これを **マイグレーション** と呼びます。一度適用したファイルは書き換えず、次の番号で新しい変更を足します。\n\n> ⚠️ 間違えやすい点 … `ALTER TABLE` は、製品や変更の内容によって **テーブル全体をロック** します。\n> 件数の多いテーブルでは、その間ずっと書き込みが止まります。本番と同じくらいの件数で時間を測り、\n> 必要なら段階を分けます（列の追加 → データ埋め → 制約の追加）。\n\n実務ではFlywayやLiquibaseなどの検査をCIとデプロイ手順へ組み込みます。",
+      "explanation": "## 同時に使われても壊れないようにする\n\n2人が同時に同じ行を変えると、片方の変更が消えてしまうことがあります。防ぎ方は2つあります。\n\n### 先に鍵をかける … SELECT … FOR UPDATE\n\n`FOR UPDATE` を付けて読むと、その行に **ロック**（鍵）がかかります。ほかの人は、`COMMIT` か `ROLLBACK` するまで、その行を変えられずに待ちます。\n\n```sql\nBEGIN;\nSELECT id, balance FROM accounts WHERE id = 1 FOR UPDATE;\nUPDATE accounts SET balance = balance - 10000 WHERE id = 1;\nCOMMIT;\n```\n\n### 変える瞬間に確かめる … 楽観ロック\n\n行に `version`（版の番号）の列を持たせ、**読んだときと同じ版のときだけ** 変えます。変えるときに版を1つ進めます。\n\n```sql\nUPDATE products SET stock = 9, version = version + 1\nWHERE id = 1 AND version = 3;\n```\n\n先に誰かが変えていれば、版は `4` になっています。条件に合わないので **0行** の変更で終わり、アプリは「ほかの人が先に変えました」と気づけます。\n\n### デッドロック … お互いを待って止まる\n\nここで、片方が「1番 → 2番」、もう片方が「2番 → 1番」の順にロックすると、互いに相手を待って進めなくなります。これが **デッドロック** です。**いつも同じ順番（たとえばIDの小さい順）でロックする** と防げます。\n\n### 分離レベルで何が起きるか\n\n同時に走るトランザクションから、他人の途中の状態がどこまで見えるかの設定です。\n\n| 分離レベル | 起きうること |\n|---|---|\n| READ UNCOMMITTED | コミット前の値が見える（dirty read） |\n| READ COMMITTED | 同じ問い合わせを2回すると結果が変わる（non-repeatable read） |\n| REPEATABLE READ | 件数が増える（phantom read）。製品によっては防ぐ |\n| SERIALIZABLE | 順番に実行したのと同じ結果。競合すると失敗する |\n\n:::more 製品による違い（PostgreSQLの場合）\nこの表は、まず違いをつかむためのSQL標準に沿った概念図です。実際の挙動はDB製品によって異なります。たとえばPostgreSQLは `READ UNCOMMITTED` を指定しても `READ COMMITTED` と同じように扱い、`REPEATABLE READ` では件数が増える現象（ファントムリード）も防ぎます。\n\nPostgreSQLの既定は READ COMMITTED です。**名前だけで挙動を決めつけず、使う製品の文書を確認する**ことが必要です。\n:::\n\n### 強くすれば安全、ではない\n\n`SERIALIZABLE` にすると衝突が増え、トランザクションが失敗して**やり直しが必要**に\nなります。つまりアプリ側に再試行の実装が要ります。強い分離を選ぶのは\n「失敗したら再試行する」設計とセットです。\n\n多くの場合は、分離レベルを上げるより **必要な行だけロックする**\n（`FOR UPDATE`）か、楽観ロックのほうが扱いやすくなります。\n\n### マイグレーション … 表の変更にも番号を付ける\n\n動いているシステムの表を変えるときは、`ALTER TABLE` を使います。\n\n| 書き方 | すること |\n|---|---|\n| `ALTER TABLE 表 ADD COLUMN 列 型` | 列を足す。今ある行の値は `NULL` になる |\n| `ALTER TABLE 表 ALTER COLUMN 列 SET NOT NULL` | 「必ず入れる」を後から付ける。`NULL` の行が残っていると断られる |\n\n変更のSQLには番号を付けてファイルに残し、順に適用します。これを **マイグレーション** と呼びます。一度適用したファイルは書き換えず、次の番号で新しい変更を足します。\n\n> ⚠️ 間違えやすい点 … `ALTER TABLE` は、製品や変更の内容によって **テーブル全体をロック** します。\n> 件数の多いテーブルでは、その間ずっと書き込みが止まります。本番と同じくらいの件数で時間を測り、\n> 必要なら段階を分けます（列の追加 → データ埋め → 制約の追加）。\n\n実務ではFlywayやLiquibaseなどの検査をCIとデプロイ手順へ組み込みます。",
       "samples": [
         {
           "caption": "古い版で変えようとすると、0行の変更になる",
@@ -902,12 +902,12 @@
           ],
           "sourceChecks": [
             {
-              "pattern": "\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
+              "pattern": "(?i)\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
               "minimum": 1,
               "message": "ロックは、トランザクションが終わると外れます。`BEGIN;` で始めてください。"
             },
             {
-              "pattern": "\\bORDER\\s+BY\\s+id\\b[^;]*\\bFOR\\s+UPDATE\\b",
+              "pattern": "(?i)\\bORDER\\s+BY\\s+id\\b[^;]*\\bFOR\\s+UPDATE\\b",
               "minimum": 1,
               "message": "`ORDER BY id FOR UPDATE` で、番号の小さい順にロックしてください。逆の順だと、デッドロックの原因になります。"
             }
@@ -973,7 +973,7 @@
             "全テーブルを削除してV1から作り直す"
           ],
           "answer": 1,
-          "explanation": "適用済みファイルは履歴と一致する状態へ戻し、変更は新しいマイグレーションとして前へ進めます。"
+          "explanation": "本番の履歴テーブルからV2の行を削除すると環境間の適用履歴が食い違い、検査を無効化して再適用すると二重適用や履歴崩壊の原因になります。全テーブル削除は本番データを失うため採れません。適用済みファイルは履歴と一致する状態へ戻し、必要な変更は新しい版のマイグレーションとして前へ進めます。"
         }
       ]
     },
@@ -993,7 +993,7 @@
       "task": "【基本】注文の明細の表 `order_items` を作ってください。商品 `products`（番号 `1`〜`3`）と注文 `orders`（番号 `1`〜`3`）の表は、もうあります。\n\n| 列 | 型 | 決まり |\n|---|---|---|\n| `id` | `BIGINT` | 主キー |\n| `order_id` | `BIGINT` | 必ず入れる。`orders` にある番号だけ |\n| `product_id` | `BIGINT` | 必ず入れる。`products` にある番号だけ |\n| `quantity` | `INTEGER` | 必ず入れる。`1` 以上 |",
       "setup": "CREATE TABLE products (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  price INTEGER NOT NULL,\n  stock INTEGER NOT NULL CHECK (stock >= 0)\n);\nINSERT INTO products (id, name, price, stock) VALUES\n  (1, 'ノート', 200, 10),\n  (2, 'ペン',   100, 50),\n  (3, 'はさみ', 600,  3);\nCREATE TABLE orders (\n  id     BIGINT PRIMARY KEY,\n  status VARCHAR(20) NOT NULL\n);\nINSERT INTO orders (id, status) VALUES (1, 'PAID'), (2, 'NEW'), (3, 'CANCELLED');",
       "starterCode": "-- ここに CREATE TABLE を書く\n",
-      "solution": "CREATE TABLE order_items (\n  id         BIGINT PRIMARY KEY,\n  order_id   BIGINT NOT NULL REFERENCES orders(id),\n  product_id BIGINT NOT NULL REFERENCES products(id),\n  quantity   INTEGER NOT NULL CHECK (quantity >= 1)\n);\n",
+      "solution": "CREATE TABLE order_items(id BIGINT PRIMARY KEY, order_id BIGINT NOT NULL REFERENCES orders(id), product_id BIGINT NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL CHECK(quantity >= 1));\n",
       "visibleCases": [
         {
           "label": "決まりを1つずつ試す",
@@ -1018,8 +1018,8 @@
           "type": "sql",
           "task": "【組み合わせ】\n\n`products`（商品）\n\n| id | name | price | stock |\n|---|---|---|---|\n| 1 | ノート | 200 | 10 |\n| 2 | ペン | 100 | 50 |\n| 3 | はさみ | 600 | 3 |\n\n`orders`（注文）\n\n| id | status |\n|---|---|\n| 1 | PAID |\n| 2 | NEW |\n| 3 | CANCELLED |\n\n`order_items`（注文の明細）\n\n| id | order_id | product_id | quantity |\n|---|---|---|---|\n| 1 | 1 | 1 | 3 |\n| 2 | 1 | 2 | 5 |\n| 3 | 2 | 1 | 1 |\n| 4 | 3 | 3 | 1 |\n\n商品ごとに、**`PAID` の注文で売れた個数と売上** を出してください。1つも売れていない商品も `0` で残します。\n\n- 列は、商品の `name`、個数の合計 `sold`、売上 `amount`（単価 × 個数の合計）\n- 売上の大きい順に並べる。同じ売上なら、商品の番号の小さい順\n\n表を3つつなぎます。先に明細と注文をつないだ形を、ひな形の `paid` に用意してあります。`paid` は表と同じように使えて、列は `product_id` と `quantity` です。",
           "setup": "CREATE TABLE products (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  price INTEGER NOT NULL,\n  stock INTEGER NOT NULL CHECK (stock >= 0)\n);\nINSERT INTO products (id, name, price, stock) VALUES\n  (1, 'ノート', 200, 10),\n  (2, 'ペン',   100, 50),\n  (3, 'はさみ', 600,  3);\nCREATE TABLE orders (\n  id     BIGINT PRIMARY KEY,\n  status VARCHAR(20) NOT NULL\n);\nINSERT INTO orders (id, status) VALUES (1, 'PAID'), (2, 'NEW'), (3, 'CANCELLED');\nCREATE TABLE order_items (\n  id         BIGINT PRIMARY KEY,\n  order_id   BIGINT NOT NULL REFERENCES orders(id),\n  product_id BIGINT NOT NULL REFERENCES products(id),\n  quantity   INTEGER NOT NULL CHECK (quantity > 0)\n);\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES\n  (1, 1, 1, 3),\n  (2, 1, 2, 5),\n  (3, 2, 1, 1),\n  (4, 3, 3, 1);",
-          "starterCode": "-- PAID の注文の明細だけを取り出したものに、paid という名前を付ける\nWITH paid AS (\n  SELECT i.product_id, i.quantity\n  FROM order_items i\n  JOIN orders o ON o.id = i.order_id\n  WHERE o.status = 'PAID'\n)\n-- ここに、products と paid をつなぐ SELECT を書く\n",
-          "solution": "-- PAID の注文の明細だけを取り出したものに、paid という名前を付ける\nWITH paid AS (\n  SELECT i.product_id, i.quantity\n  FROM order_items i\n  JOIN orders o ON o.id = i.order_id\n  WHERE o.status = 'PAID'\n)\nSELECT p.name,\n       COALESCE(SUM(s.quantity), 0) AS sold,\n       COALESCE(SUM(p.price * s.quantity), 0) AS amount\nFROM products p\nLEFT JOIN paid s ON s.product_id = p.id\nGROUP BY p.id, p.name\nORDER BY amount DESC, p.id;\n",
+          "starterCode": "--PAID の注文の明細だけを取り出したものに、 paid という名前を付ける WITH paid AS(SELECT i.product_id, i.quantity FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.status = 'PAID')-- ここに、 products と paid をつなぐ SELECT を書く\n",
+          "solution": "--PAID の注文の明細だけを取り出したものに、 paid という名前を付ける WITH paid AS(SELECT i.product_id, i.quantity FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.status = 'PAID') SELECT p.name, COALESCE(SUM(s.quantity), 0) AS sold, COALESCE(SUM(p.price * s.quantity), 0) AS amount FROM products p LEFT JOIN paid s ON s.product_id = p.id GROUP BY p.id, p.name ORDER BY amount DESC, p.id;\n",
           "visibleCases": [
             {
               "label": "用意してある注文",
@@ -1080,12 +1080,12 @@
           ],
           "sourceChecks": [
             {
-              "pattern": "\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
+              "pattern": "(?i)\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
               "minimum": 1,
               "message": "2つの更新がばらばらに確定しないように、`BEGIN;` で始めてください。"
             },
             {
-              "pattern": "\\bCOMMIT\\b",
+              "pattern": "(?i)\\bCOMMIT\\b",
               "minimum": 1,
               "message": "最後に `COMMIT;` で確定してください。"
             }
@@ -1099,7 +1099,7 @@
           "type": "runtime-lab",
           "task": "【任意・本物のPostgreSQLで確かめる】`labs/sql` の4つのファイルを完成させてください。上から順に進めると、少しずつ確かめられます。\n\n| ファイル | 書くこと |\n|---|---|\n| `schema.sql` | 主キー・外部キー・`NOT NULL`・`UNIQUE`・`CHECK` の制約（46-1） |\n| `paid_totals.sql` | 顧客ごとの `PAID` の合計。注文の無い顧客も `0` で残す（46-7） |\n| `high_value_customers.sql` | `PAID` の合計が `1000` 以上の顧客だけ（46-7） |\n| `explain.sql` | `(status, created_at)` の複合インデックスを作り、`EXPLAIN ANALYZE` を実行する（46-3） |\n\n- `paid_totals.sql` は、`LEFT JOIN` の `ON` で `PAID` に絞ります\n- `high_value_customers.sql` は、`HAVING` で絞ります\n\n提出すると、DockerまたはPodmanで一時的なPostgreSQL 16を起動し、2万件のデータを入れて確かめ、最後にコンテナを消します。",
           "runtimeLab": {
-            "name": "SQL fundamentals PostgreSQL lab",
+            "name": "PostgreSQLでのSQL基礎の実機演習",
             "source": "labs/sql",
             "exclude": [
               "reference"
@@ -1108,7 +1108,7 @@
               "./run-runtime-lab.sh"
             ],
             "timeoutSeconds": 60,
-            "verification": "PostgreSQLでDDL制約、LEFT JOIN、GROUP BY、HAVING、複合index、EXPLAIN ANALYZEを確認する",
+            "verification": "PostgreSQLでDDL制約、LEFT JOIN、GROUP BY、HAVING、複合インデックス、EXPLAIN ANALYZEを確認する",
             "capabilities": [
               "db",
               "container"
@@ -1142,11 +1142,11 @@
               },
               {
                 "id": "sql-index",
-                "label": "status・created_atの複合indexを作成する"
+                "label": "status・created_atの複合インデックスを作成する"
               },
               {
                 "id": "sql-explain",
-                "label": "EXPLAIN ANALYZEでindex利用と実測行数を確認する"
+                "label": "EXPLAIN ANALYZEでインデックス利用と実測行数を確認する"
               }
             ],
             "editableFiles": [

@@ -1,3 +1,5 @@
+-- TODO: 全列に NOT NULL、主キー・外部キー、email に UNIQUE、
+--       status IN ('NEW', 'PAID', 'CANCELLED')、total >= 0 の CHECK を付ける
 CREATE TABLE customers (
     id BIGINT,
     name VARCHAR(100),

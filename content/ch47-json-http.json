@@ -10,7 +10,7 @@
     },
     {
       "id": "ch47-o2",
-      "text": "`HttpClient` でリクエストを組み立て、timeoutが何を制限するかを説明できる"
+      "text": "`HttpClient` でリクエストを組み立て、タイムアウトが何を制限するかを説明できる"
     },
     {
       "id": "ch47-o3",
@@ -32,11 +32,11 @@
       "samples": [
         {
           "caption": "最小限の文字列エスケープ",
-          "code": "public class Main {\n    static String quote(String s) {\n        return \"\\\"\" + s.replace(\"\\\\\", \"\\\\\\\\\").replace(\"\\\"\", \"\\\\\\\"\").replace(\"\\n\", \"\\\\n\") + \"\\\"\";\n    }\n\n    public static void main(String[] a) {\n        System.out.println(quote(\"A\\\"B\"));\n    }\n}\n"
+          "code": "public class Main {\n    static String quote(String s) {\n        return \"\\\"\" + s.replace(\"\\\\\", \"\\\\\\\\\").replace(\"\\\"\", \"\\\\\\\"\").replace(\"\\n\", \"\\\\n\") + \"\\\"\";\n    }\n\n    public static void main(String[] args) {\n        System.out.println(quote(\"A\\\"B\"));\n    }\n}\n"
         }
       ],
-      "task": "文字列を、JSONの文字列に変える `quote` を完成させてください。1文字ずつ見て、次の4つだけ書き換えます。\n\n| 文字 | 書き換えたあと |\n|---|---|\n| `\\` | `\\\\` |\n| `\"` | `\\\"` |\n| 改行 | `\\n` |\n| タブ | `\\t` |\n\n全体を `\"` で囲む部分と、ほかの文字をそのまま加える部分は、ひな形にあります。\n\n入力は、名前の1行です（空白だけの行も来ます）。`A\"B` なら、出力は `{\"name\":\"A\\\"B\"}` です。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    static String quote(String value) {\n        StringBuilder b = new StringBuilder(\"\\\"\");\n        for (char c : value.toCharArray()) {\n            switch (c) {\n                // TODO 4つの文字の case を書く\n                default -> b.append(c);\n            }\n        }\n        return b.append('\"').toString();\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.nextLine();\n        System.out.println(\"{\\\"name\\\":\" + quote(name) + \"}\");\n    }\n}\n",
+      "task": "文字列を、JSONの文字列に変える `quote` を完成させてください。1文字ずつ見て、次の4つだけ書き換えます。\n\n| 文字 | 書き換えたあと |\n|---|---|\n| `\\` | `\\\\` |\n| `\"` | `\\\"` |\n| 改行 | `\\n` |\n| タブ | `\\t` |\n\n全体を `\"` で囲む部分と、ほかの文字をそのまま加える部分は、ひな形にあります。\n\n入力は、名前の文字列です（空白だけの行や、複数行の入力も来ます）。`A\"B` なら、出力は `{\"name\":\"A\\\"B\"}` です。",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    static String quote(String value) {\n        StringBuilder b = new StringBuilder(\"\\\"\");\n        for (char c : value.toCharArray()) {\n            switch (c) {\n                // TODO 4つの文字の case を書く\n                default -> b.append(c);\n            }\n        }\n        return b.append('\"').toString();\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> lines = new ArrayList<>();\n        while (sc.hasNextLine()) {\n            lines.add(sc.nextLine());\n        }\n        String name = String.join(\"\\n\", lines);\n        System.out.println(\"{\\\"name\\\":\" + quote(name) + \"}\");\n    }\n}\n",
       "visibleCases": [
         {
           "label": "通常",
@@ -69,13 +69,18 @@
           "label": "空白だけ",
           "stdin": " ",
           "expected": "{\"name\":\" \"}"
+        },
+        {
+          "label": "改行を含む",
+          "stdin": "1行目\n2行目",
+          "expected": "{\"name\":\"1行目\\n2行目\"}"
         }
       ],
       "hints": [
         "Javaのコードの中でも `\\` は2つ重ねて書きます。1文字の `\\` は `'\\\\'`、出力したい `\\\\` は `\"\\\\\\\\\"` です。`case '\\\\' -> b.append(\"\\\\\\\\\");` となります。",
         "`\"` は `case '\"' -> b.append(\"\\\\\\\"\");`、改行は `case '\\n' -> b.append(\"\\\\n\");` です。タブも同じ形です。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    static String quote(String value) {\n        StringBuilder b = new StringBuilder(\"\\\"\");\n        for (char c : value.toCharArray()) {\n            switch (c) {\n                case '\\\\' -> b.append(\"\\\\\\\\\");\n                case '\"' -> b.append(\"\\\\\\\"\");\n                case '\\n' -> b.append(\"\\\\n\");\n                case '\\t' -> b.append(\"\\\\t\");\n                default -> b.append(c);\n            }\n        }\n        return b.append('\"').toString();\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.nextLine();\n        System.out.println(\"{\\\"name\\\":\" + quote(name) + \"}\");\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    static String quote(String value) {\n        StringBuilder b = new StringBuilder(\"\\\"\");\n        for (char c : value.toCharArray()) {\n            switch (c) {\n                case '\\\\' -> b.append(\"\\\\\\\\\");\n                case '\"' -> b.append(\"\\\\\\\"\");\n                case '\\n' -> b.append(\"\\\\n\");\n                case '\\t' -> b.append(\"\\\\t\");\n                default -> b.append(c);\n            }\n        }\n        return b.append('\"').toString();\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> lines = new ArrayList<>();\n        while (sc.hasNextLine()) {\n            lines.add(sc.nextLine());\n        }\n        String name = String.join(\"\\n\", lines);\n        System.out.println(\"{\\\"name\\\":\" + quote(name) + \"}\");\n    }\n}\n",
       "quiz": [
         {
           "question": "JSONを、文字列の連結で組み立てると、何が問題になるでしょう。",
@@ -94,10 +99,10 @@
             "文字列がそこで終わったと解釈され、構造が壊れる",
             "その文字だけ無視されて出力される",
             "書き出すときに自動的にエスケープされる",
-            "文字列ではなくnumberとして扱われる"
+            "文字列ではなく `number` として扱われる"
           ],
           "answer": 0,
-          "explanation": "文字列を連結して組み立てている限り、自動でエスケープはされません。その文字だけ無視されることも、numberとして扱われることもありません。`\"` がそのまま入ると、そこで文字列が終わったと解釈され、以降の構造が崩れます。悪意ある入力なら構造を書き換えられます（JSONインジェクション）。そのため手で組み立てず、JSON-B / JSON-Pなどへ任せます。"
+          "explanation": "文字列を連結して組み立てている限り、自動でエスケープはされません。その文字だけ無視されることも、`number` として扱われることもありません。`\"` がそのまま入ると、そこで文字列が終わったと解釈され、以降の構造が崩れます。悪意ある入力なら構造を書き換えられます（JSONインジェクション）。そのため手で組み立てず、JSON-B / JSON-Pなどへ任せます。"
         }
       ]
     },
@@ -111,11 +116,11 @@
       "samples": [
         {
           "caption": "送信せずリクエストを組み立てる",
-          "code": "import java.net.*;\nimport java.net.http.*;\nimport java.time.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        var r = HttpRequest.newBuilder(URI.create(\"https://example.test/items\")).timeout(Duration.ofSeconds(2)).GET().build();\n        System.out.println(r.method() + \" \" + r.uri().getPath());\n    }\n}\n"
+          "code": "import java.net.*;\nimport java.net.http.*;\nimport java.time.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        var r = HttpRequest.newBuilder(URI.create(\"https://example.test/items\")).timeout(Duration.ofSeconds(2)).GET().build();\n        System.out.println(r.method() + \" \" + r.uri().getPath());\n    }\n}\n"
         }
       ],
       "task": "送る前のリクエストを組み立てます（通信はしません）。\n\n1. `https://host/items/id` へのGETリクエストを、タイムアウト3秒で組み立てる\n2. **組み立てたリクエストから読み出して**、種類・パス・秒数を `GET /items/42 timeout=3` の形で出力する\n\n入力は、送り先の名前 `host`、整数 `id`（`0` 以上）の順です。`api.example.test 42` なら、上の出力になります。",
-      "starterCode": "import java.net.*;\nimport java.net.http.*;\nimport java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String host = sc.next();\n        int id = sc.nextInt();\n        // ① リクエストを組み立てる\n\n        // ② request から読み出して出力する\n    }\n}\n",
+      "starterCode": "import java.net.*;\nimport java.net.http.*;\nimport java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String host = sc.next();\n        int id = sc.nextInt();\n        // ① リクエストを組み立てる\n\n        // ② request から読み出して出力する\n    }\n}\n",
       "visibleCases": [
         {
           "label": "構築",
@@ -144,7 +149,7 @@
         "送り先は `URI.create(\"https://\" + host + \"/items/\" + id)` です。`HttpRequest.newBuilder(uri)` に続けて `.timeout(…)`、`.GET()`、`.build()` をつなぎます。",
         "`request.method()`、`request.uri().getPath()`、`request.timeout().orElseThrow().toSeconds()` で読み出せます。"
       ],
-      "solution": "import java.net.*;\nimport java.net.http.*;\nimport java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        String host = sc.next();\n        int id = sc.nextInt();\n        URI uri = URI.create(\"https://\" + host + \"/items/\" + id);\n        HttpRequest request = HttpRequest.newBuilder(uri)\n                .timeout(Duration.ofSeconds(3))\n                .GET()\n                .build();\n\n        long seconds = request.timeout().orElseThrow().toSeconds();\n        System.out.println(request.method() + \" \" + request.uri().getPath() + \" timeout=\" + seconds);\n    }\n}\n",
+      "solution": "import java.net.*;\nimport java.net.http.*;\nimport java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String host = sc.next();\n        int id = sc.nextInt();\n        URI uri = URI.create(\"https://\" + host + \"/items/\" + id);\n        HttpRequest request = HttpRequest.newBuilder(uri)\n                .timeout(Duration.ofSeconds(3))\n                .GET()\n                .build();\n\n        long seconds = request.timeout().orElseThrow().toSeconds();\n        System.out.println(request.method() + \" \" + request.uri().getPath() + \" timeout=\" + seconds);\n    }\n}\n",
       "quiz": [
         {
           "question": "`HttpRequest` の `timeout` が制限するのは、どの時間でしょう。",
@@ -160,13 +165,13 @@
         {
           "question": "`connectTimeout` を3秒にしたのに、応答が返らないリクエストが待ち続けました。理由はどれでしょう。",
           "choices": [
-            "GETのリクエストには、timeoutが効かないため",
+            "GETのリクエストには、タイムアウトが効かないため",
             "指定した値の単位が、秒ではなく分だったため",
             "`HttpClient` には、応答待ちの上限を設ける方法が無いため",
             "接続確立までの上限で、確立後の応答待ちには効かないため"
           ],
           "answer": 3,
-          "explanation": "応答待ちは `HttpRequest` 側の `timeout` で制限します。2つは別のタイムアウトです。"
+          "explanation": "GETリクエストにも応答タイムアウトは効きますし、`Duration.ofSeconds(3)` の単位は秒であり分ではありません。また `HttpRequest.Builder.timeout` で応答待ちの上限を設ける方法があります。`connectTimeout` は接続確立までの上限で、確立後の応答待ちには効かないため、応答待ちは `HttpRequest` 側の `timeout` で別に制限します。"
         }
       ],
       "sourceChecks": [
@@ -193,15 +198,15 @@
       "objectiveIds": [
         "ch47-o3"
       ],
-      "explanation": "## 成功以外を通常の分岐として扱う\n\n応答が返ってきても、成功とは限りません。結果は3桁の番号（**ステータスコード**）で分かります。\n\n| 番号 | 意味 | 例 |\n|---|---|---|\n| 200番台（2xx） | 成功 | `200` 成功、`201` 作成した |\n| 400番台（4xx） | 送った側の間違い | `400` 形がおかしい、`404` 見つからない、`429` 送りすぎ |\n| 500番台（5xx） | サーバー側の失敗 | `500` 故障、`503` 混雑中 |\n\n要求の種類（**メソッド**）も4つ覚えておきます。`GET` は取得、`POST` は新しく作る、`PUT` は置き換え、`DELETE` は削除です。\n\n一時的な失敗なら、少し待ってもう一度送れば成功することがあります。これを **再試行**（リトライ）と呼びます。\n\n### 何を再試行してよいかを、コードで決める\n\n```java\nstatic boolean retryable(int status) {\n    return status == 429 || status == 502 || status == 503 || status == 504;\n}\n```\n\n`4xx` は基本的に要求側の問題なので、同じ要求を送り直しても直りません（`429` は例外）。\n`5xx` のうち一時的なものだけを対象にします。\n\n:::more 待ち時間は、倍々に伸ばしてばらつかせる\n```\n1回目失敗 → 0.2秒待つ\n2回目失敗 → 0.4秒\n3回目失敗 → 0.8秒\n4回目失敗 → あきらめる（全体の期限も超える）\n```\n\n倍にしていくのが **指数バックオフ** です。さらに **ジッター**（±ランダム）を足します。\n同時に失敗した100件が同じ間隔で再試行すると、回復しかけたサーバーへ\nまた一斉に押し寄せるからです。\n\n`429` や `503` に `Retry-After` ヘッダーが付いていれば、自分の計算より\n**そちらを優先**します。\n:::\n\n### 2回送っても大丈夫か（冪等性）\n\n再試行してよいのは、2回実行しても結果が同じになる操作だけです。この性質を **冪等**（べきとう）と呼びます。\n\n| メソッド | 2回送ると |\n|---|---|\n| GET / PUT / DELETE | 状態の意味は変わらない（冪等） |\n| POST | **二重登録になりうる** |\n\nPOSTを安全に再試行するには、サーバーが冪等性キー（同じキーの要求は1回だけ処理する）に\n対応している必要があります。対応していなければ、再試行は勝手にやってはいけません。\n\n> ⚠️ 間違えやすい点 … 応答が返らなかったときは「届かなかった」のか\n> 「処理されたが応答が失われた」のか **区別できません**。そのためタイムアウトは\n> 「失敗」ではなく「不明」として扱い、冪等でない操作は問い合わせてから決めます。",
+      "explanation": "## 成功以外を通常の分岐として扱う\n\n応答が返ってきても、成功とは限りません。結果は3桁の番号（**ステータスコード**）で分かります。\n\n| 番号 | 意味 | 例 |\n|---|---|---|\n| 200番台（2xx） | 成功 | `200` 成功、`201` 作成した |\n| 400番台（4xx） | 送った側の間違い | `400` 形がおかしい、`404` 見つからない、`429` 送りすぎ |\n| 500番台（5xx） | サーバー側の失敗 | `500` 故障、`503` 混雑中 |\n\n要求の種類（**メソッド**）も4つ覚えておきます。`GET` は取得、`POST` は新しく作る、`PUT` は置き換え、`DELETE` は削除です。\n\n一時的な失敗なら、少し待ってもう一度送れば成功することがあります。これを **再試行**（リトライ）と呼びます。\n\n### 何を再試行してよいかを、コードで決める\n\n```java\nstatic boolean retryable(int status) {\n    return status == 429 || status == 502 || status == 503 || status == 504;\n}\n```\n\n`4xx` は基本的に要求側の問題なので、同じ要求を送り直しても直りません（`429` は例外）。\n`5xx` のうち一時的なものだけを対象にします。\n\n:::more 待ち時間は、倍々に伸ばしてばらつかせる（確認クイズに1問出ます）\n```\n1回目失敗 → 0.2秒待つ\n2回目失敗 → 0.4秒\n3回目失敗 → 0.8秒\n4回目失敗 → あきらめる（全体の期限も超える）\n```\n\n倍にしていくのが **指数バックオフ** です。さらに **ジッター**（±ランダム）を足します。\n同時に失敗した100件が同じ間隔で再試行すると、回復しかけたサーバーへ\nまた一斉に押し寄せるからです。\n\n`429` や `503` に `Retry-After` ヘッダーが付いていれば、自分の計算より\n**そちらを優先**します。\n:::\n\n### 2回送っても大丈夫か（冪等性）\n\n再試行してよいのは、2回実行しても結果が同じになる操作だけです。この性質を **冪等**（べきとう）と呼びます。\n\n| メソッド | 2回送ると |\n|---|---|\n| GET / PUT / DELETE | 状態の意味は変わらない（冪等） |\n| POST | **二重登録になりうる** |\n\nPOSTを安全に再試行するには、サーバーが冪等性キー（同じキーの要求は1回だけ処理する）に\n対応している必要があります。対応していなければ、再試行は勝手にやってはいけません。\n\n> ⚠️ 間違えやすい点 … 応答が返らなかったときは「届かなかった」のか\n> 「処理されたが応答が失われた」のか **区別できません**。そのためタイムアウトは\n> 「失敗」ではなく「不明」として扱い、冪等でない操作は問い合わせてから決めます。",
       "samples": [
         {
           "caption": "再試行対象を分類",
-          "code": "public class Main {\n    static boolean retryable(int status) {\n        return status == 429 || status == 502 || status == 503 || status == 504;\n    }\n\n    public static void main(String[] a) {\n        for (int status : new int[] {400, 429, 503}) {\n            System.out.println(status + \" -> \" + (retryable(status) ? \"再試行する\" : \"再試行しない\"));\n        }\n    }\n}"
+          "code": "public class Main {\n    static boolean retryable(int status) {\n        return status == 429 || status == 502 || status == 503 || status == 504;\n    }\n\n    public static void main(String[] args) {\n        for (int status : new int[] {400, 429, 503}) {\n            System.out.println(status + \" -> \" + (retryable(status) ? \"再試行する\" : \"再試行しない\"));\n        }\n    }\n}"
         }
       ],
       "task": "送ったメソッドと、返ってきたステータスから、次にどうするかを決める `classify` を書いてください。上から順に調べます。\n\n| 条件 | 返す文字列 |\n|---|---|\n| ステータスが 200〜299 | `SUCCESS` |\n| メソッドが `GET`・`PUT`・`DELETE` のどれかで、ステータスが 429・502・503・504 のどれか | `RETRY` |\n| それ以外 | `FAIL` |\n\n入力は、メソッド、ステータス（整数）の順です。`GET 503` なら `RETRY`、`POST 503` なら `FAIL` です。",
-      "starterCode": "import java.util.*;\n\npublic class Main {\n    static String classify(String method, int status) {\n        // TODO method と status から SUCCESS / RETRY / FAIL を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(classify(sc.next(), sc.nextInt()));\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    static String classify(String method, int status) {\n        // TODO method と status から SUCCESS / RETRY / FAIL を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(classify(sc.next(), sc.nextInt()));\n    }\n}\n",
       "visibleCases": [
         {
           "label": "成功",
@@ -255,13 +260,13 @@
         "まず `status >= 200 && status < 300` なら `SUCCESS` を返します。",
         "「メソッドの条件」と「ステータスの条件」を、それぞれ `||` でつないで `boolean` の変数に入れると、`RETRY` の条件は2つの `&&` で書けます。"
       ],
-      "solution": "import java.util.*;\n\npublic class Main {\n    static String classify(String method, int status) {\n        if (status >= 200 && status < 300) {\n            return \"SUCCESS\";\n        }\n\n        boolean canRepeat = method.equals(\"GET\") || method.equals(\"PUT\") || method.equals(\"DELETE\");\n        boolean temporary = status == 429 || status == 502 || status == 503 || status == 504;\n        return canRepeat && temporary ? \"RETRY\" : \"FAIL\";\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(classify(sc.next(), sc.nextInt()));\n    }\n}\n",
+      "solution": "import java.util.*;\n\npublic class Main {\n    static String classify(String method, int status) {\n        if (status >= 200 && status < 300) {\n            return \"SUCCESS\";\n        }\n\n        boolean canRepeat = method.equals(\"GET\") || method.equals(\"PUT\") || method.equals(\"DELETE\");\n        boolean temporary = status == 429 || status == 502 || status == 503 || status == 504;\n        return canRepeat && temporary ? \"RETRY\" : \"FAIL\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(classify(sc.next(), sc.nextInt()));\n    }\n}\n",
       "quiz": [
         {
           "question": "POSTの応答が返ってこなかったので、同じ内容を送り直します。何に気をつけるでしょう。",
           "choices": [
             "本文の無いPOSTになってしまうこと",
-            "再送した分が必ず404になること",
+            "再送した分が404として扱われること",
             "同じものが2つ登録されること",
             "応答の文字コードが変わること"
           ],
@@ -273,7 +278,7 @@
           "choices": [
             "再試行が許されるのは、GETだけと決まっているため",
             "要求内容の問題なので、送り直しても結果が変わらないため",
-            "4xxでも時間をおいて再試行すれば、必ず成功するため",
+            "4xxでも時間をおいて再試行すれば成功するため",
             "4xxの応答には `Retry-After` が付いてくるため"
           ],
           "answer": 1,
@@ -291,11 +296,11 @@
       "samples": [
         {
           "caption": "DTOから検証済みモデルへ",
-          "code": "record UserDto(String name, Integer age) { }\n\nrecord User(String name, int age) {\n    static User from(UserDto d) {\n        if (d.name() == null || d.name().isBlank() || d.age() == null || d.age() < 0) throw new IllegalArgumentException();\n        return new User(d.name().strip(), d.age());\n    }\n}\n\npublic class Main {\n    public static void main(String[] a) {\n        System.out.println(User.from(new UserDto(\" Aki \", 20)));\n    }\n}\n"
+          "code": "record UserDto(String name, Integer age) { }\n\nrecord User(String name, int age) {\n    static User from(UserDto d) {\n        if (d.name() == null || d.name().isBlank() || d.age() == null || d.age() < 0) throw new IllegalArgumentException();\n        return new User(d.name().strip(), d.age());\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(User.from(new UserDto(\" Aki \", 20)));\n    }\n}\n"
         }
       ],
       "task": "外から受け取った利用者の情報を確かめる `map` を書いてください。\n\n- 名前が文字列 `null`（値が無い印）か、年齢が `0`〜`150` の外なら、空の `Optional` を返す\n- それ以外は、`name:age` の形の文字列を入れた `Optional` を返す\n\n空だったときに `INVALID 行番号` を出力する部分は、ひな形にあります。\n\n入力は、件数 `n`（`1` 以上）、続けて `名前 年齢` が `n` 組です。年齢はマイナスや `150` より大きい値も来ます。`3 aki 20 null 30 bob -1` なら、出力はこうです。\n\n```\naki:20\nINVALID 2\nINVALID 3\n```",
-      "starterCode": "import java.util.*;\n\nrecord UserDto(String name, int age) { }\n\npublic class Main {\n    static Optional<String> map(UserDto dto) {\n        // TODO 妥当なら name:age、そうでなければ空の Optional を返す\n        return Optional.empty();   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 1; i <= n; i++) {\n            var dto = new UserDto(sc.next(), sc.nextInt());\n            var value = map(dto);\n            System.out.println(value.orElse(\"INVALID \" + i));\n        }\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\nrecord UserDto(String name, int age) { }\n\npublic class Main {\n    static Optional<String> map(UserDto dto) {\n        // TODO 妥当なら name:age、そうでなければ空の Optional を返す\n        return Optional.empty();   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 1; i <= n; i++) {\n            var dto = new UserDto(sc.next(), sc.nextInt());\n            var value = map(dto);\n            System.out.println(value.orElse(\"INVALID \" + i));\n        }\n    }\n}\n",
       "visibleCases": [
         {
           "label": "混在",
@@ -329,14 +334,14 @@
         "だめな場合を先に調べます。名前が文字列の `null` か、年齢が `0` より小さいか、`150` より大きければ `return Optional.empty();` です。",
         "正しいときは `return Optional.of(dto.name() + \":\" + dto.age());` です。"
       ],
-      "solution": "import java.util.*;\n\nrecord UserDto(String name, int age) { }\n\npublic class Main {\n    static Optional<String> map(UserDto dto) {\n        if (dto.name().equals(\"null\") || dto.age() < 0 || dto.age() > 150) {\n            return Optional.empty();\n        }\n        return Optional.of(dto.name() + \":\" + dto.age());\n    }\n\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 1; i <= n; i++) {\n            var dto = new UserDto(sc.next(), sc.nextInt());\n            var value = map(dto);\n            System.out.println(value.orElse(\"INVALID \" + i));\n        }\n    }\n}\n",
+      "solution": "import java.util.*;\n\nrecord UserDto(String name, int age) { }\n\npublic class Main {\n    static Optional<String> map(UserDto dto) {\n        if (dto.name().equals(\"null\") || dto.age() < 0 || dto.age() > 150) {\n            return Optional.empty();\n        }\n        return Optional.of(dto.name() + \":\" + dto.age());\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 1; i <= n; i++) {\n            var dto = new UserDto(sc.next(), sc.nextInt());\n            var value = map(dto);\n            System.out.println(value.orElse(\"INVALID \" + i));\n        }\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
           "type": "runtime-lab",
-          "task": "【実機演習】`labs/http-client` で、本物のHTTP通信をします。\n\n今の `exercise/ApiClient.java` は、サーバーの応答が遅いと待ち続けてしまいます。リクエストにタイムアウトを付けて、次の3つを区別できるようにしてください。\n\n- 成功した\n- 404（見つからない）が返ってきた\n- 時間内に応答が来なかった\n\n提出すると、手元でサーバーを起動して実際に要求を送り、確かめたあとにサーバーを止めます。",
+          "task": "【実機演習】`labs/http-client` で、本物のHTTP通信をします。\n\n今の `exercise/ApiClient.java` は、リクエストに応答タイムアウトが設定されておらず、`HttpTimeoutException` も捕まえていないため、サーバーの応答が遅いと待ち続けてしまいます。500msの応答タイムアウトを設定し、時間切れのときは `TIMEOUT パス` を出力して、次の3つを区別できるようにしてください。\n\n- 成功した（`200` とJSON本文）\n- `404`（見つからない）が返ってきた\n- 時間内に応答が来なかった（`TIMEOUT /api/slow`）\n\n提出すると、手元でサーバーを起動して実際に要求を送り、確かめたあとにサーバーを止めます。",
           "runtimeLab": {
-            "name": "local HTTP boundary lab",
+            "name": "ローカルHTTP通信の境界実機演習",
             "source": "labs/http-client",
             "exclude": [
               "reference"
@@ -345,7 +350,7 @@
               "./run-runtime-lab.sh"
             ],
             "timeoutSeconds": 15,
-            "verification": "実サーバーへのHTTP 200・404・request timeoutをクライアントが区別する",
+            "verification": "実サーバーへのHTTP 200・404・応答タイムアウトをクライアントが区別する",
             "capabilities": [
               "server",
               "http"
@@ -366,7 +371,7 @@
               },
               {
                 "id": "http-timeout",
-                "label": "遅い応答をrequest timeoutとして扱う"
+                "label": "遅い応答を応答タイムアウトとして扱う"
               }
             ],
             "editableFiles": [
@@ -377,8 +382,9 @@
             ]
           },
           "hints": [
-            "接続のタイムアウトではなく、`HttpRequest.Builder.timeout`が応答（ステータスとヘッダー）を待つ上限です。",
-            "サーバーの遅延は2秒です。`Duration.ofMillis(500)`なら、遅い応答だけがタイムアウトになります。"
+            "接続のタイムアウトではなく、`HttpRequest.Builder.timeout` が応答（ステータスとヘッダー）を待つ上限です。",
+            "サーバーの遅延は2秒です。`.timeout(Duration.ofMillis(500))` なら、遅い応答だけがタイムアウトになります。",
+            "`HttpTimeoutException` は `IOException` のサブクラスなので、`catch (IOException e)` より前に `catch (HttpTimeoutException e)` を書き、`\"TIMEOUT \" + request.uri().getPath()` を出力します。"
           ],
           "rubric": [
             "implement",
@@ -458,7 +464,7 @@
       "samples": [
         {
           "caption": "復習用サンプル：`\\` を先に、`\"` を後にエスケープする",
-          "code": "public class Main {\n    public static void main(String[] a) {\n        String raw = \"A\\\"B\\\\C\";\n        System.out.println(raw.replace(\"\\\\\", \"\\\\\\\\\").replace(\"\\\"\", \"\\\\\\\"\"));\n    }\n}\n",
+          "code": "public class Main {\n    public static void main(String[] args) {\n        String raw = \"A\\\"B\\\\C\";\n        System.out.println(raw.replace(\"\\\\\", \"\\\\\\\\\").replace(\"\\\"\", \"\\\\\\\"\"));\n    }\n}\n",
           "expected": "A\\\"B\\\\C"
         }
       ],
@@ -612,6 +618,11 @@
               "label": "0件",
               "stdin": "0",
               "expected": "[]"
+            },
+            {
+              "label": "負の年齢は不正",
+              "stdin": "2 aki -1 active bob 25 inactive",
+              "expected": "INVALID 1 AGE\n[{\"name\":\"bob\",\"age\":25,\"status\":\"INACTIVE\"}]"
             }
           ],
           "hints": [

@@ -28,7 +28,7 @@ jshell -q --execution local -J-cp -Jout/classes --class-path out/classes exercis
 
 - `-q` … 起動時の案内を出さない。出力の比較を邪魔しない
 - `--execution local` … 別プロセスを起こさずに評価する。起動が速く、環境差も小さい
-- `-J-cp -Jout/classes` … local実行側からも、compile済みのアプリを読めるようにする
+- `-J-cp -Jout/classes` … local実行側からも、コンパイル済みのアプリを読めるようにする
 - 最後に `/exit` が無いと終わりません
 
 ## jpackageの生成物は置き場がプラットフォームで違う
@@ -36,11 +36,11 @@ jshell -q --execution local -J-cp -Jout/classes --class-path out/classes exercis
 `--type app-image` で作った配布物の起動可能ファイルは、次の場所にできます。
 
 ```text
-macOS : dist/CafeOrders.app/Contents/MacOS/CafeOrders
-Linux : dist/CafeOrders/bin/CafeOrders
+macOS : out/dist/CafeOrders.app/Contents/MacOS/CafeOrders
+Linux : out/dist/CafeOrders/bin/CafeOrders
 ```
 
-この lab は名前で探すので、どちらでも同じように採点できます。
+このラボは名前で探すので、どちらでも同じように採点できます。
 `dmg` や `deb` のようなインストーラ形式を選ぶと、そのままでは起動できないため落ちます。
 
 `jpackage` はプラットフォーム側の道具に依存します。作れない環境では、採点側が要件確認の段で

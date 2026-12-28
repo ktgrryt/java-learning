@@ -28,8 +28,8 @@ value() {
 
 if ! javac -encoding UTF-8 --release 21 -d out/classes \
     RaceHarness.java exercise/StockCounter.java >out/javac.log 2>&1; then
-  show 'compileの失敗' out/javac.log
-  fail_all 'StockCounter.javaをcompileできません'
+  show 'コンパイルの失敗' out/javac.log
+  fail_all 'StockCounter.javaをコンパイルできません'
 fi
 
 if ! java -cp out/classes RaceHarness >out/harness.log 2>&1; then

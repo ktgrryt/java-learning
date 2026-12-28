@@ -28,8 +28,8 @@ value() {
 
 if ! javac -encoding UTF-8 --release 21 -d out/classes \
     TaskHarness.java ExitProbe.java exercise/ReportService.java >out/javac.log 2>&1; then
-  show 'compileの失敗' out/javac.log
-  fail_all 'ReportService.javaをcompileできません'
+  show 'コンパイルの失敗' out/javac.log
+  fail_all 'ReportService.javaをコンパイルできません'
 fi
 
 if ! java -cp out/classes TaskHarness >out/harness.log 2>&1; then
@@ -55,7 +55,7 @@ else
   bad tasks-parallel "同時に走ったのは最大${peak}件、所要${parallel_millis}msでした。4本のプールへ投入して並行に走らせてください"
 fi
 
-# ── 2. 遅いjobを打ち切ったか ────────────────────────────────────────────
+# ── 2. 遅いタスクを打ち切ったか ────────────────────────────────────────────
 timeout_millis="$(value timeout-millis)"
 timeout_order="$(value timeout-order)"
 expected_timeout='fast-1,TIMEOUT,fast-2,TIMEOUT'
@@ -64,16 +64,16 @@ if [ -z "$timeout_millis" ]; then
 elif [ "$timeout_order" = "$expected_timeout" ] && [ "$timeout_millis" -lt 2500 ]; then
   pass tasks-timeout "600msの制限で遅い2件を打ち切り、${timeout_millis}msで戻りました"
 else
-  bad tasks-timeout "結果は${timeout_order}、所要${timeout_millis}msでした。期待は${expected_timeout}で、4秒かかるjobを待たずに戻ることです"
+  bad tasks-timeout "結果は${timeout_order}、所要${timeout_millis}msでした。期待は${expected_timeout}で、4秒かかるタスクを待たずに戻ることです"
 fi
 
 # ── 3. 失敗の原因が呼び出し元へ届いたか ──────────────────────────────────
 thrown="$(value error-thrown)"
 message="$(value error-message)"
 if [ "$thrown" = none ]; then
-  bad tasks-error "jobが例外を投げたのに、collectは例外を投げず $(value error-results) を返しました"
+  bad tasks-error "タスクが例外を投げたのに、collectは例外を投げず $(value error-results) を返しました"
 elif printf '%s' "$message" | grep -q 'boom-42'; then
-  pass tasks-error "失敗したjobの原因が呼び出し元へ届きました（${message}）"
+  pass tasks-error "失敗したタスクの原因が呼び出し元へ届きました（${message}）"
 else
   bad tasks-error "例外は届きましたが原因が失われています（${message}）。原因をcauseに保つか、原因そのものを投げ直してください"
 fi
@@ -105,6 +105,6 @@ fi
 
 printf '%s\n' '--- 見るところ（答えは出しません） ---'
 printf '%s\n' 'invokeAll は投入順のFutureを返す。制限時間つきの版は間に合わなかったタスクを取り消す'
-printf '%s\n' '取り消されたFutureのget と、失敗したjobのget では投げられる例外が違う'
+printf '%s\n' '取り消されたFutureのget と、失敗したタスクのget では投げられる例外が違う'
 printf '%s\n' 'プールのスレッドはdaemonではない。shutdown を呼ばないとJVMは終われない'
 exit "$fail"

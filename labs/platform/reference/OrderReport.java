@@ -9,7 +9,7 @@ import java.util.Locale;
  * 注文1件の要約を出す。データファイルはUTF-8で保存されている。
  *
  * 環境の既定値に任せる代わりに、文字集合・ロケール・タイムゾーンを明示している。
- * だからこのclass fileは、どのJVMのどの既定値のもとでも同じ出力になる。
+ * だからこのクラスファイルは、どのJVMのどの既定値のもとでも同じ出力になる。
  */
 public class OrderReport {
     public static void main(String[] args) throws Exception {

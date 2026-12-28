@@ -28,10 +28,10 @@
     {
       "id": "27-0",
       "lessonType": "preflight",
-      "title": "事前確認：実DBでトランザクション labを動かす準備",
-      "explanation": "## 実DBを使う範囲を先に確認する\n\nこの章の`runtime-lab`はコンテナ上で一時的なPostgreSQL 16を起動し、commitとrollback・同時更新・冪等性を本物のDBで確認します。DockerまたはPodmanのどちらかが必須で、接続できて必要イメージがある方を採点側が選びます。提出時に`postgres:16-alpine`イメージがローカルに無ければ、自動で大きなダウンロードを始めず、先に実行するpullコマンドを表示します。\n\n```bash\ndocker pull postgres:16-alpine\ndocker image inspect postgres:16-alpine\n```\n\nJDBCドライバはMavenで取得します（`mvn dependency:copy-dependencies`）。ビルドもtestもMavenには任せず、取り出したjarを使って`javac`と`java`を直接動かします。初回はドライバのダウンロードに時間がかかることがあります。\n\nlabは動的なlocalhostポートと一意なコンテナ名を使い、成功・失敗・タイムアウトのいずれでもコンテナを削除します。ただしDocker自体の強制終了などで残った場合は、表示された`jq-`で始まるコンテナを確認してから削除してください。この事前確認は★対象外です。",
+      "title": "事前確認：実DBでトランザクション演習を動かす準備",
+      "explanation": "## 実DBを使う範囲を先に確認する\n\nこの章の実機演習は、コンテナ上で一時的なPostgreSQL 16を起動し、commitとrollback・同時更新・冪等性を本物のDBで確認します。DockerまたはPodmanのどちらかが必須で、接続できて必要イメージがある方を採点側が選びます。提出時に`postgres:16-alpine`イメージがローカルに無ければ、自動で大きなダウンロードを始めず、先に実行するpullコマンドを表示します。\n\n```bash\ndocker pull postgres:16-alpine\ndocker image inspect postgres:16-alpine\n```\n\nJDBCドライバはMavenで取得します（`mvn dependency:copy-dependencies`）。ビルドもテストもMavenには任せず、取り出したJARを使って`javac`と`java`を直接動かします。初回はドライバのダウンロードに時間がかかることがあります。\n\n演習は動的なlocalhostポートと一意なコンテナ名を使い、成功・失敗・タイムアウトのいずれでもコンテナを削除します。ただしDocker自体の強制終了などで残った場合は、表示された`jq-`で始まるコンテナを確認してから削除してください。この事前確認は★対象外です。",
       "preflight": {
-        "buttonLabel": "実DB labの準備を確認する",
+        "buttonLabel": "実DB演習の準備を確認する",
         "checks": [
           {
             "id": "java-runtime",
@@ -61,8 +61,8 @@
             "id": "docker-db",
             "type": "tool",
             "tool": "docker-or-podman",
-            "label": "PostgreSQL用container runtime",
-            "help": "DockerまたはPodmanのどちらかを起動してください。次にdocker pull postgres:16-alpine（Podmanならpodman pull postgres:16-alpine）で演習用imageを準備します。"
+            "label": "PostgreSQL用のコンテナ実行環境",
+            "help": "DockerまたはPodmanのどちらかを起動してください。次にdocker pull postgres:16-alpine（Podmanならpodman pull postgres:16-alpine）で演習用イメージを準備します。"
           }
         ]
       }
@@ -77,11 +77,11 @@
       "samples": [
         {
           "caption": "rollbackOnを宣言する",
-          "code": "import jakarta.transaction.Transactional;\n\nclass BusinessException extends Exception { }\n\nclass PaymentService {\n    @Transactional(rollbackOn = BusinessException.class)\n    void pay(boolean fail) throws BusinessException {\n        if (fail) throw new BusinessException();\n    }\n}\n\npublic class TransactionAnnotationSample {\n    public static void main(String[] a) throws Exception {\n        Transactional t = PaymentService.class.getDeclaredMethod(\"pay\", boolean.class).getAnnotation(Transactional.class);\n        System.out.println(t.rollbackOn()[0].getSimpleName());\n    }\n}\n"
+          "code": "import jakarta.transaction.Transactional;\n\nclass BusinessException extends Exception { }\n\nclass PaymentService {\n    @Transactional(rollbackOn = BusinessException.class)\n    void pay(boolean fail) throws BusinessException {\n        if (fail) throw new BusinessException();\n    }\n}\n\npublic class TransactionAnnotationSample {\n    public static void main(String[] args) throws Exception {\n        Transactional t = PaymentService.class.getDeclaredMethod(\"pay\", boolean.class).getAnnotation(Transactional.class);\n        System.out.println(t.rollbackOn()[0].getSimpleName());\n    }\n}\n"
         }
       ],
       "task": "口座から口座へ送金する `transfer` を書きます。残高は `balances` に入っています（最初は A=1000、B=500）。\n\n1. メソッドに `@Transactional` を付ける\n2. 次のどれかなら、**残高を何も変えずに** `失敗` を返す\n   - 送金元と送金先が同じ\n   - どちらかの口座が無い\n   - 金額が `0` 以下\n   - 送金元の残高が足りない\n3. 送金元から引き、送金先に足して、`A=700 B=800` の形で返す\n\n全部の条件を確かめてから残高を変えるのが大事です。注釈は書き方の練習で、この教材では効き目はありません。\n\n入力は、1行に送金元、送金先、金額が並び、終わりまで何行か続きます（登録の無い口座や、`0` 以下の金額も来ます）。`A B 300` なら、出力は `A=700 B=800` です。",
-      "starterCode": "import jakarta.transaction.Transactional;\nimport java.util.*;\n\nclass TransferService {\n    private final Map<String, Integer> balances = new LinkedHashMap<>(Map.of(\"A\", 1000, \"B\", 500));\n\n    // ① ここに注釈を付ける\n    String transfer(String from, String to, int amount) {\n        // TODO ② 失敗の条件を調べ、③ 残高を変えて結果を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class TxTransfer {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        TransferService service = new TransferService();\n        while (sc.hasNext()) {\n            System.out.println(service.transfer(sc.next(), sc.next(), sc.nextInt()));\n        }\n    }\n}\n",
+      "starterCode": "import jakarta.transaction.Transactional;\nimport java.util.*;\n\nclass TransferService {\n    private final Map<String, Integer> balances = new LinkedHashMap<>(Map.of(\"A\", 1000, \"B\", 500));\n\n    // ① ここに注釈を付ける\n    String transfer(String from, String to, int amount) {\n        // TODO ② 失敗の条件を調べ、③ 残高を変えて結果を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class TxTransfer {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        TransferService service = new TransferService();\n        while (sc.hasNext()) {\n            System.out.println(service.transfer(sc.next(), sc.next(), sc.nextInt()));\n        }\n    }\n}\n",
       "visibleCases": [
         {
           "label": "成功",
@@ -147,7 +147,7 @@
         "失敗の条件を `||` でつなぎます。`null` の確認は、`f < amount` より前に書きます。",
         "成功なら `balances.put(from, f - amount);` と `balances.put(to, t + amount);` です。成功しても失敗しても、合計は1500のままです。"
       ],
-      "solution": "import jakarta.transaction.Transactional;\nimport java.util.*;\n\nclass TransferService {\n    private final Map<String, Integer> balances = new LinkedHashMap<>(Map.of(\"A\", 1000, \"B\", 500));\n\n    @Transactional\n    String transfer(String from, String to, int amount) {\n        Integer f = balances.get(from);\n        Integer t = balances.get(to);\n        if (from.equals(to) || f == null || t == null || amount <= 0 || f < amount) {\n            return \"失敗\";\n        }\n\n        balances.put(from, f - amount);\n        balances.put(to, t + amount);\n        return \"A=\" + balances.get(\"A\") + \" B=\" + balances.get(\"B\");\n    }\n}\n\npublic class TxTransfer {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        TransferService service = new TransferService();\n        while (sc.hasNext()) {\n            System.out.println(service.transfer(sc.next(), sc.next(), sc.nextInt()));\n        }\n    }\n}\n",
+      "solution": "import jakarta.transaction.Transactional;\nimport java.util.*;\n\nclass TransferService {\n    private final Map<String, Integer> balances = new LinkedHashMap<>(Map.of(\"A\", 1000, \"B\", 500));\n\n    @Transactional\n    String transfer(String from, String to, int amount) {\n        Integer f = balances.get(from);\n        Integer t = balances.get(to);\n        if (from.equals(to) || f == null || t == null || amount <= 0 || f < amount) {\n            return \"失敗\";\n        }\n\n        balances.put(from, f - amount);\n        balances.put(to, t + amount);\n        return \"A=\" + balances.get(\"A\") + \" B=\" + balances.get(\"B\");\n    }\n}\n\npublic class TxTransfer {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        TransferService service = new TransferService();\n        while (sc.hasNext()) {\n            System.out.println(service.transfer(sc.next(), sc.next(), sc.nextInt()));\n        }\n    }\n}\n",
       "sourceChecks": [
         {
           "pattern": "@Transactional\\b",
@@ -159,7 +159,7 @@
         {
           "kind": "applied",
           "task": "履歴の保存に失敗したのに、残高だけが減ってしまうコードを直します。今は `catch` の中が空なので、失敗したことが誰にも伝わりません。\n\n`catch` の中に書いてください。\n\n1. 残高を、出金する前の値 `before` に戻す\n2. 捕まえた例外を、もう一度投げる\n\n入力はありません。正しく直せば、出力はこうです。\n\n```\nrollback balance=1000\n```",
-          "starterCode": "import jakarta.transaction.Transactional;\n\nclass AccountService {\n    int balance = 1000;\n\n    @Transactional\n    void withdraw(int amount) {\n        int before = balance;\n        try {\n            balance -= amount;\n            saveHistory();\n        } catch (RuntimeException e) {\n            // TODO 残高を元に戻して、例外を投げ直す\n        }\n    }\n\n    void saveHistory() {\n        throw new IllegalStateException(\"DB error\");\n    }\n}\n\npublic class TxException {\n    public static void main(String[] a) {\n        AccountService s = new AccountService();\n        try {\n            s.withdraw(100);\n        } catch (RuntimeException e) {\n            System.out.println(\"rollback balance=\" + s.balance);\n        }\n    }\n}\n",
+          "starterCode": "import jakarta.transaction.Transactional;\n\nclass AccountService {\n    int balance = 1000;\n\n    @Transactional\n    void withdraw(int amount) {\n        int before = balance;\n        try {\n            balance -= amount;\n            saveHistory();\n        } catch (RuntimeException e) {\n            // TODO 残高を元に戻して、例外を投げ直す\n        }\n    }\n\n    void saveHistory() {\n        throw new IllegalStateException(\"DB error\");\n    }\n}\n\npublic class TxException {\n    public static void main(String[] args) {\n        AccountService s = new AccountService();\n        try {\n            s.withdraw(100);\n        } catch (RuntimeException e) {\n            System.out.println(\"rollback balance=\" + s.balance);\n        }\n    }\n}\n",
           "visibleCases": [
             {
               "label": "例外を外へ伝える",
@@ -179,7 +179,7 @@
               "message": "結果を直接書かず、catchの中で `throw e;` として例外を外へ伝えてください（握りつぶさないことがこの問題の要点です）。"
             }
           ],
-          "solution": "import jakarta.transaction.Transactional;\n\nclass AccountService {\n    int balance = 1000;\n\n    @Transactional\n    void withdraw(int amount) {\n        int before = balance;\n        try {\n            balance -= amount;\n            saveHistory();\n        } catch (RuntimeException e) {\n            balance = before;\n            throw e;\n        }\n    }\n\n    void saveHistory() {\n        throw new IllegalStateException(\"DB error\");\n    }\n}\n\npublic class TxException {\n    public static void main(String[] a) {\n        AccountService s = new AccountService();\n        try {\n            s.withdraw(100);\n        } catch (RuntimeException e) {\n            System.out.println(\"rollback balance=\" + s.balance);\n        }\n    }\n}\n",
+          "solution": "import jakarta.transaction.Transactional;\n\nclass AccountService {\n    int balance = 1000;\n\n    @Transactional\n    void withdraw(int amount) {\n        int before = balance;\n        try {\n            balance -= amount;\n            saveHistory();\n        } catch (RuntimeException e) {\n            balance = before;\n            throw e;\n        }\n    }\n\n    void saveHistory() {\n        throw new IllegalStateException(\"DB error\");\n    }\n}\n\npublic class TxException {\n    public static void main(String[] args) {\n        AccountService s = new AccountService();\n        try {\n            s.withdraw(100);\n        } catch (RuntimeException e) {\n            System.out.println(\"rollback balance=\" + s.balance);\n        }\n    }\n}\n",
           "rubric": [
             "implement",
             "diagnose"
@@ -197,7 +197,7 @@
       "samples": [
         {
           "caption": "伝播属性を読み取る",
-          "code": "import jakarta.transaction.Transactional;\n\nclass Audit {\n    @Transactional(Transactional.TxType.REQUIRES_NEW)\n    void write() { }\n}\n\npublic class PropagationSample {\n    public static void main(String[] a) throws Exception {\n        System.out.println(Audit.class.getDeclaredMethod(\"write\").getAnnotation(Transactional.class).value());\n    }\n}\n"
+          "code": "import jakarta.transaction.Transactional;\n\nclass Audit {\n    @Transactional(Transactional.TxType.REQUIRES_NEW)\n    void write() { }\n}\n\npublic class PropagationSample {\n    public static void main(String[] args) throws Exception {\n        System.out.println(Audit.class.getDeclaredMethod(\"write\").getAnnotation(Transactional.class).value());\n    }\n}\n"
         }
       ],
       "lessonType": "concept",
@@ -211,7 +211,7 @@
             "既存のものを先にcommitする"
           ],
           "answer": 0,
-          "explanation": "`REQUIRED`は既存のトランザクションがあれば参加し、なければ新しく開始します。"
+          "explanation": "`REQUIRED` は既存のトランザクションがあればそのまま参加し、無ければ新しく開始します。外側を一時停止して別に作るのは `REQUIRES_NEW`、トランザクション無しで動かすのは外側が無いときの `SUPPORTS` などであり、既存のトランザクションを途中で先に確定することもありません。"
         },
         {
           "question": "注文処理は`REQUIRED`、監査記録は`REQUIRES_NEW`です。監査がcommitした後に注文処理が失敗した場合、どうなるでしょう。",
@@ -222,7 +222,7 @@
             "どちらも自動的に再試行される"
           ],
           "answer": 1,
-          "explanation": "`REQUIRES_NEW`は外側を一時停止して別のトランザクションを確定するため、外側のrollbackとは独立します。"
+          "explanation": "`REQUIRES_NEW` は外側を一時停止して別のトランザクションで確定するため、注文処理が後で失敗しても監査はコミット済みで残ります。外側と一緒にロールバックされるのは `REQUIRED` であり、注文だけ確定して監査を消したり自動で再試行したりする仕組みではありません。"
         },
         {
           "question": "既存のトランザクションがない場所で`MANDATORY`の処理を呼ぶと、どうなるでしょう。",
@@ -233,29 +233,29 @@
             "`SUPPORTS` を指定したのと同じ動きになる"
           ],
           "answer": 2,
-          "explanation": "`MANDATORY`は既存のトランザクションへの参加を要求し、存在しなければ例外にします。"
+          "explanation": "`MANDATORY` は既存のトランザクションへの参加を必須とするため、存在しなければ例外になります。新しく開始するのは `REQUIRED`、トランザクション無しで続行するのは `SUPPORTS` であり、動きが異なります。"
         },
         {
           "question": "外部HTTP APIが数秒待つ可能性があります。DBトランザクションを短く保つ構成として適切なのはどれでしょう。",
           "choices": [
-            "DB更新を開始して行をlockしたままHTTP応答を待つ",
-            "外部呼び出しとDB更新を一つの長いtransactionへまとめる",
-            "接続poolを増やすだけで境界は変えない",
-            "必要な外部情報を先に取得し、DB更新だけを短いtransactionにする"
+            "DB更新を開始して行をロックしたままHTTP応答を待つ",
+            "外部呼び出しとDB更新を1つの長いトランザクションへまとめる",
+            "接続プールを増やすだけで境界は変えない",
+            "必要な外部情報を先に取得し、DB更新だけを短いトランザクションにする"
           ],
           "answer": 3,
-          "explanation": "長い外部待ちをトランザクションの外へ出すと、DB接続や行ロックを保持する時間を減らせます。"
+          "explanation": "必要な外部情報を先に取得し、DB更新だけを短いトランザクションにすることで、接続や行ロックの保持時間を減らせます。ロックしたまま応答を待ったり1つの長い境界へまとめたりすると待ちが連鎖し、接続プールを増やすだけでは根本的なロック待ちを解消できません。"
         },
         {
           "question": "同じクラス内で`this.audit()`を呼び、`audit()`だけへ`REQUIRES_NEW`を付けました。注意すべき点はどれでしょう。",
           "choices": [
-            "内部呼び出しでは別transactionにならないことがある",
-            "内部呼び出しは別JVMへ移り、そこでtransactionを作る",
+            "内部呼び出しでは別トランザクションにならないことがある",
+            "内部呼び出しは別JVMへ移り、そこでトランザクションを作る",
             "`REQUIRES_NEW`は外側も先にcommitしてから呼ぶ",
-            "注釈付きの内部methodはHTTP経由で呼ばれる"
+            "注釈付きの内部メソッドはHTTP経由で呼ばれる"
           ],
           "answer": 0,
-          "explanation": "通常の内部呼び出しはインターセプター境界を通らないため、別Beanの境界として設計する必要があります。"
+          "explanation": "同じクラス内の `this.audit()` 呼び出しは通常インターセプターの境界を通らないため、`REQUIRES_NEW` が効かず別トランザクションにならないことがあります。別JVMへ移ったりHTTP経由になったりするわけではなく、外側を先にcommitしてから呼ぶ動きでもないため、境界となる別Beanとして分けます。"
         }
       ]
     },
@@ -270,11 +270,11 @@
       "samples": [
         {
           "caption": "冪等性キーで重複を防ぐ",
-          "code": "import java.util.*;\n\npublic class IdempotencySample {\n    public static void main(String[] a) {\n        Set<String> done = new HashSet<>();\n        for (String k : List.of(\"req-1\", \"req-1\")) System.out.println(done.add(k) ? \"created\" : \"same result\");\n    }\n}\n"
+          "code": "import java.util.*;\n\npublic class IdempotencySample {\n    public static void main(String[] args) {\n        Set<String> done = new HashSet<>();\n        for (String k : List.of(\"req-1\", \"req-1\")) System.out.println(done.add(k) ? \"created\" : \"same result\");\n    }\n}\n"
         }
       ],
       "task": "同じ注文が2回届いても、二重に作らないようにします。1回目の結果は、キーごとに `done` に入れておきます。\n\n- 初めてのキーなら … 注文番号を1つ進めて `Result` を作り、`done` に入れて、`created key=k1 order=1 item=book` と出力する\n- 2回目からのキーなら … 何も作らず、**1回目の結果** を使って `replay key=k1 order=1 item=book` と出力する\n\n2回目に商品名が違っていても、1回目の商品名を出します。\n\n入力は、1行にキーと商品名が並び、終わりまで何行か続きます。`k1 book` が2回来ると、出力はこうです。\n\n```\ncreated key=k1 order=1 item=book\nreplay key=k1 order=1 item=book\n```",
-      "starterCode": "import java.util.*;\n\nrecord Result(int order, String item) { }\n\npublic class TxIdempotency {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, Result> done = new LinkedHashMap<>();\n        int sequence = 0;\n        while (sc.hasNext()) {\n            String key = sc.next();\n            String item = sc.next();\n            // TODO 初めてのキーか調べて、作るか、前の結果を使うか\n        }\n    }\n}\n",
+      "starterCode": "import java.util.*;\n\nrecord Result(int order, String item) { }\n\npublic class TxIdempotency {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, Result> done = new LinkedHashMap<>();\n        int sequence = 0;\n        while (sc.hasNext()) {\n            String key = sc.next();\n            String item = sc.next();\n            // TODO 初めてのキーか調べて、作るか、前の結果を使うか\n        }\n    }\n}\n",
       "visibleCases": [
         {
           "label": "再送",
@@ -293,12 +293,12 @@
         "`Result r = done.get(key);` で、前の結果を探します。`null` なら初めてのキーです。",
         "初めてなら `r = new Result(++sequence, item);` を作り、`done.put(key, r);` で入れます。どちらの場合も、出力には `r.order()` と `r.item()` を使います。"
       ],
-      "solution": "import java.util.*;\n\nrecord Result(int order, String item) { }\n\npublic class TxIdempotency {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, Result> done = new LinkedHashMap<>();\n        int sequence = 0;\n        while (sc.hasNext()) {\n            String key = sc.next();\n            String item = sc.next();\n            Result r = done.get(key);\n            if (r == null) {\n                r = new Result(++sequence, item);\n                done.put(key, r);\n                System.out.println(\"created key=\" + key + \" order=\" + r.order() + \" item=\" + r.item());\n            } else {\n                System.out.println(\"replay key=\" + key + \" order=\" + r.order() + \" item=\" + r.item());\n            }\n        }\n    }\n}\n",
+      "solution": "import java.util.*;\n\nrecord Result(int order, String item) { }\n\npublic class TxIdempotency {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, Result> done = new LinkedHashMap<>();\n        int sequence = 0;\n        while (sc.hasNext()) {\n            String key = sc.next();\n            String item = sc.next();\n            Result r = done.get(key);\n            if (r == null) {\n                r = new Result(++sequence, item);\n                done.put(key, r);\n                System.out.println(\"created key=\" + key + \" order=\" + r.order() + \" item=\" + r.item());\n            } else {\n                System.out.println(\"replay key=\" + key + \" order=\" + r.order() + \" item=\" + r.item());\n            }\n        }\n    }\n}\n",
       "extraTasks": [
         {
           "kind": "applied",
           "task": "在庫5個の商品に、注文が順に届きます。在庫を超えて売らないようにしてください。\n\n- 購入数が1以上で、在庫以下なら、在庫を減らして `ok rest=残り` と出力する\n- それ以外は、在庫を変えずに `ng rest=残り` と出力する\n\n入力は、購入数の整数が、空白区切りで1行に並びます（`0` 以下も来ます）。`2 3 1` なら、出力はこうです。\n\n```\nok rest=3\nok rest=0\nng rest=0\n```",
-          "starterCode": "import java.util.*;\n\npublic class TxStock {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int stock = 5;\n        while (sc.hasNextInt()) {\n            int count = sc.nextInt();\n            // TODO 売れるか調べて、結果を出力する\n        }\n    }\n}\n",
+          "starterCode": "import java.util.*;\n\npublic class TxStock {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int stock = 5;\n        while (sc.hasNextInt()) {\n            int count = sc.nextInt();\n            // TODO 売れるか調べて、結果を出力する\n        }\n    }\n}\n",
           "visibleCases": [
             {
               "label": "境界と不足",
@@ -317,7 +317,7 @@
             "売れるのは `count > 0 && stock >= count` のときです。両方を満たす必要があります。",
             "売れるときだけ `stock -= count;` をして、`ok rest=…` と出力します。だめなときは、`stock` を変えずに `ng rest=…` です。"
           ],
-          "solution": "import java.util.*;\n\npublic class TxStock {\n    public static void main(String[] a) {\n        Scanner sc = new Scanner(System.in);\n        int stock = 5;\n        while (sc.hasNextInt()) {\n            int count = sc.nextInt();\n            if (count > 0 && stock >= count) {\n                stock -= count;\n                System.out.println(\"ok rest=\" + stock);\n            } else {\n                System.out.println(\"ng rest=\" + stock);\n            }\n        }\n    }\n}\n",
+          "solution": "import java.util.*;\n\npublic class TxStock {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int stock = 5;\n        while (sc.hasNextInt()) {\n            int count = sc.nextInt();\n            if (count > 0 && stock >= count) {\n                stock -= count;\n                System.out.println(\"ok rest=\" + stock);\n            } else {\n                System.out.println(\"ng rest=\" + stock);\n            }\n        }\n    }\n}\n",
           "sourceChecks": [
             {
               "pattern": "stock\\s*>=\\s*count|count\\s*<=\\s*stock",
@@ -334,9 +334,9 @@
         {
           "kind": "applied",
           "type": "runtime-lab",
-          "task": "【実行演習】`labs/transactions/conflict-exercise` の `exercise/TransferService.java` を直して、本物のPostgreSQLで送金を動かします。1人で試すと動きますが、3つの問題があります。\n\n1. **途中までの送金** … 送金先が無いと、送金元だけ減って戻らない。`UPDATE` は、変わった行が **0行でもエラーになりません**\n2. **同時の送金** … 2つのスレッドが同時に送ると、片方の計算が上書きされて、金額が合わなくなる\n3. **同じ送金が2回** … 同じ送金IDが2回届くと、2回とも動いてしまう\n\n直し方の方針です。\n\n- 1件の送金を、1つのトランザクションにまとめ、変わった行数を確かめる\n- 金額の計算は、読んで書き戻すのではなく、SQLの中でする（`balance = balance - ?`）\n- 済んだ送金IDなら、何もせずに戻る\n\nまとめると、A→BとB→Aが同時に来たときに、互いに待ち合って失敗することがあります（デッドロック）。更新する順番をいつも同じにすれば防げます。\n\nクラス名、コンストラクタ、`transfer` の形は変えません。提出すると、PostgreSQLを起動し、最後に残った残高を読んで確かめます。動かす準備は、27-0にあります。",
+          "task": "【実行演習】`labs/transactions/conflict-exercise` の `exercise/TransferService.java` を直して、本物のPostgreSQLで送金を動かします。1人で試すと動きますが、3つの問題があります。\n\n1. **途中までの送金** … 送金先が無いと、送金元だけ減って戻らない。`UPDATE` は、変わった行が **0行でもエラーになりません**\n2. **同時の送金** … 2つのスレッドが同時に送ると、片方の計算が上書きされて、金額が合わなくなる\n3. **同じ送金が2回** … 同じ送金IDが2回届くと、2回とも動いてしまう\n\n直し方の方針です。\n\n- 1件の送金を、1つのトランザクションにまとめ、変わった行数を確かめる\n- 金額の計算は、読んで書き戻すのではなく、SQLの中でする（`balance = balance - ?`）\n- 済んだ送金IDなら、何もせずに戻る（一意制約違反の `SQLState` `\"23505\"` などで重複を検知します）\n\nまとめると、A→BとB→Aが同時に来たときに、互いに待ち合って失敗することがあります（デッドロック）。更新する順番をいつも同じにすれば防げます。\n\nクラス名、コンストラクタ、`transfer` の形は変えません。提出すると、PostgreSQLを起動し、最後に残った残高を読んで確かめます。動かす準備は、この章の最初の事前確認レッスンにあります。",
           "runtimeLab": {
-            "name": "transfer transaction conflict lab",
+            "name": "送金トランザクションと競合対策の実機演習",
             "source": "labs/transactions/conflict-exercise",
             "exclude": [
               "reference"
@@ -397,7 +397,7 @@
       ],
       "quiz": [
         {
-          "question": "@Transactionalの既定でrollback対象になるのは一般にどれ？",
+          "question": "@Transactionalの既定でrollback対象になるのは、一般にどれでしょう。",
           "choices": [
             "ログ出力に使う例外",
             "すべての検査例外だけが対象",

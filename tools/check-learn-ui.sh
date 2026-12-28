@@ -250,7 +250,12 @@ def quizzes_of(chapter_id, skip=0):
 quizzes = quizzes_of('ch01')
 if len(quizzes) < 2:
     raise SystemExit('第1章のクイズが2問未満です（検査の前提が崩れています）')
-for lesson_id, index in quizzes[:-1] + quizzes_of('ch02', skip=2):
+ch02_tip_quizzes = {(lesson['id'], 0)
+                    for chapter in state['chapters'] if chapter['id'] == 'ch02'
+                    for lesson in chapter['lessons'][:2]
+                    if lesson.get('quizzes')}
+ch02_prime = [q for q in quizzes_of('ch02') if q not in ch02_tip_quizzes]
+for lesson_id, index in quizzes[:-1] + ch02_prime:
     body = json.dumps({'lessonId': lesson_id, 'index': index, 'choice': 0}).encode()
     request = urllib.request.Request(f'http://localhost:{port}/api/quiz', data=body,
                                      headers={'Content-Type': 'application/json'})
