@@ -409,8 +409,9 @@
       var e = (ART.enter || {})[level] || [1, 0, 0];
       var move = function (p) { return [e[0] * p[0] + e[1], e[0] * p[1] + e[2]]; };
       pass = pass.map(function (w) { return w.map(move); });
-      come = come.map(function (w) { return w.concat([slant(-LANE, DOORSTEP + 2.4)]).map(move).concat([[SILL, -LANE - SILL]]); });
-      leave = leave.map(function (w) { return [[SILL + LANE, -SILL]].concat([slant(LANE, DOORSTEP + 2.4)].concat(w).map(move)); });
+      // 入口の手前で曲げると、出る人とすれ違えずに外で待つことになる。歩道から入口までは、まっすぐ結ぶ
+      come = come.map(function (w) { return w.map(move).concat([[SILL, -LANE - SILL]]); });
+      leave = leave.map(function (w) { return [[SILL + LANE, -SILL]].concat(w.map(move)); });
       if (gate) { gate = { x: e[0] * gate.x + e[1], y: e[0] * gate.y + e[2], r: e[0] * gate.r + e[1] }; }
       big = e[0] * OUTSIDE;
     }
@@ -698,12 +699,47 @@
     return c.people.every(function (o) {
       if (o === m || o === self || resting(o)) { return true; }
       var theirs = claimed(o);
-      if (o.queued && o.still > m.still + 1.5) { theirs = theirs.concat(o.way.dots.slice(Math.floor(o.queued[0] / PACE), Math.ceil(o.queued[1] / PACE) + 1)); }
+      // 注文の順番が先頭でない人は、まだ動けないので譲る相手に入れない（先頭の人と譲り合って固まる）
+      if (o.queued && o.still > m.still + 1.5 && !(o.lock && !o.lock.past && inLine(c, o).length)) { theirs = theirs.concat(o.way.dots.slice(Math.floor(o.queued[0] / PACE), Math.ceil(o.queued[1] / PACE) + 1)); }
       // 離れている人が大半なので、区間のまわりに居ない点は先に外す
       return !theirs.some(function (b) {
         return b.x > x1 && b.x < x2 && b.y > y1 && b.y < y2 && mine.some(function (a) { return clash(a, b); });
       });
     });
+  }
+  var LINE = 1.03;        // 注文の列の間隔（画面で見た間隔。tooClose で止まる 1 より広く）
+  /** 自分より前で、注文の順番を待っている人。line は、注文する所から何歩ぶん手前に立つか（並んでいなければ 0）。 */
+  function inLine(c, m) {
+    return c.people.filter(function (o) { return o !== m && o.line && o.stop && o.stop.at - o.dist < m.stop.at - m.dist; });
+  }
+  /**
+   * 前の人の注文が済むまで、店に入って列に並ぶ。空いている一番前の場所まで進み、前が空けば詰める。
+   * 並んで立つ所が、先に並んだ人のこのあと通る道にかかると互いに動けなくなるので、そこは選ばない。
+   */
+  function lineUp(c, m, goal) {
+    var first = inLine(c, m);
+    var last = first.reduce(function (n, o) { return o.line > n.line ? o : n; }, { line: 0, way: m.way, stop: m.stop });
+    var tail = last.way.dots[Math.round((last.stop.at - last.line) / PACE)];
+    for (var back = last.line + 1; back < m.stop.at - m.way.inner[0] - 0.4; back += 0.2) {
+      var spot = m.stop.at - back;
+      if (spot <= Math.max(m.claim, m.dist)) { return; }
+      var here = m.way.dots[Math.round(spot / PACE)];
+      if (gapOf(here.x, here.y, tail.x, tail.y) < LINE) { continue; }
+      // 席のすぐ脇に立つと、座る人・立つ人と重なる（外からは人が大きめに見えるので、そのぶんも空ける）
+      if (c.seats.some(function (q) {
+        var end = q.way.come[0].path[q.way.come[0].path.length - 1];
+        return gapOf(here.x, here.y, end[0], end[1]) < 0.8;
+      })) { continue; }
+      var blocks = first.some(function (o) {
+        return o.way.dots.slice(Math.floor(o.dist / PACE), Math.ceil(o.goal / PACE) + 1).some(function (p) { return clash(p, here, 0.1); });
+      });
+      if (!blocks && mayEnter(c, m, [0, spot])) {
+        m.claim = spot;
+        m.line = back;
+        m.goal = goal;      // 並んだあと、ひと続きに通り抜ける所の終わり
+        return;
+      }
+    }
   }
   /** 同じ列の前の人に近づきすぎているか。 */
   function tooClose(c, m) {
@@ -739,8 +775,8 @@
       level: c.level, inside: false, door: c.door, seats: [],
       road: { door: true, gate: gate && { x: (gate.x - e[1]) / e[0], y: (gate.y - e[2]) / e[0], r: (gate.r - e[1]) / e[0] } },
       people: c.people.filter(function (m) {
-        // 扉のすぐ奥の席に着いた人は、扉が閉まり切るまでは中に見えている
-        var seated = m.sit && m.sit.phase === 'down' && c.door > 0 && onAxis(m) && fromDoor(c, m) < DOORSTEP;
+        // 扉のすぐ奥の席に着く人・立つ人は、開いた扉から見えている。急に消えたり出たりしないよう、薄くしていく（fade）
+        var seated = m.sit && !resting(m) && c.door > 0 && onAxis(m) && fromDoor(c, m) < DOORSTEP;
         return (outdoors(m) || seated) && (m.big !== 1 || fromDoor(c, m) > 1);
       }).map(function (m) {
         var p = Object.create(m);
@@ -748,6 +784,7 @@
         p.y = (m.y - e[2]) / e[0];
         p.small = true;
         p.stairs = onAxis(m);
+        p.fade = m.sit ? 1 - clamp(m.sit.t / TO_SIT, 0, 1) : 1;
         return p;
       })
     };
@@ -775,11 +812,14 @@
       var zone = m.way.junctions.filter(function (z) { return z[1] > m.claim; })[0];
       m.queued = null;
       if (zone && m.v && to >= zone[0] - 0.3) {
-        if (mayEnter(c, m, zone)) {
+        var order = !!m.lock && !m.lock.past && zone[1] > m.stop.at;      // 注文しに行くところ
+        if (!(order && inLine(c, m).length) && mayEnter(c, m, zone)) {
           m.claim = zone[1];
+          m.line = 0;
         } else {
           m.queued = zone;
-          to = Math.max(m.dist, Math.min(to, zone[0] - PACE));
+          if (order) { lineUp(c, m, zone[1]); }
+          to = Math.max(m.dist, Math.min(to, m.line ? m.claim : zone[0] - PACE));
           m.v = Math.min(m.v, (to - m.dist) / dt);
         }
       }
@@ -1027,7 +1067,7 @@
     var cut = strip(sheet + light + '-' + m.kind, cell[1] / tall, tall);
     if (!cut) { return; }
     var at = project(m.x, m.y, heightAt(m));
-    var alpha = clearView([at[0], at[1] - 45], 30) * presence;
+    var alpha = clearView([at[0], at[1] - 45], 30) * presence * (m.fade === undefined ? 1 : m.fade);
     if (alpha <= 0) { return; }
     var k = m.small ? stature : 1;
     ctx.globalAlpha = alpha;

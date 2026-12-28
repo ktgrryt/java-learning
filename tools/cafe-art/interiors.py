@@ -438,7 +438,6 @@ def stand(n, t, g, B, S):
                 stand_(P @ T((dx, dy, 0)) @ R(a), c)
     with group(-4.9, -3.3) as P:
         bench_(P @ T((-.35, 0, 0)) @ R(90), n, t, 2.0)
-        sit(P @ T((-.3, .3, 0)) @ R(90), 0)
     with group(-4.8, -5.0) as P:
         for x, y, z in ((0, 0, 0), (.62, .05, 0), (.25, .02, .46)):
             boxes([((x, y - .22 + j * .44, z + .07 + i * .14), (.56, .025, .12)) for i in range(3) for j in range(2)] + [((x + s * .27, y, z + .07 + i * .14), (.025, .44, .12)) for i in range(3) for s in (-1, 1)], wood('#b48a5c', 'x', .7), P, .004, .2)

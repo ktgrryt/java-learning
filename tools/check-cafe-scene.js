@@ -297,7 +297,7 @@ vm.runInContext('Math', context).random = function () {
 function hidden(crowd, m) {
   var at = scene.project(m.x, m.y, 0);
   var gate = crowd.road.gate;
-  return at[0] < -45 || at[0] > 1965 || at[1] > 1080 + 118
+  return m.fade < 0.1 || at[0] < -45 || at[0] > 1965 || at[1] > 1080 + 118
     || (!!crowd.road.door && Math.abs(m.x + m.y) < 1 && m.x - m.y < (crowd.door < 0.2 ? 2.9 : 2.1))
     || (!!gate && (m.x < gate.x - 0.7 || m.y > gate.y + 0.7));
 }
@@ -309,7 +309,7 @@ for (var store = 1; store <= scene.maxLevel; store++) {
     crowd.watched = inside || store === 1;
     if (!crowd.watched) { crowd.tall = crowd.road.big; }
     var seen = function () { return inside ? crowd : scene.fromStreet(crowd); };
-    var people = function () { return seen().people.map(function (m) { return { id: m.id, x: m.x, y: m.y, sit: m.sit, stairs: m.stairs }; }); };
+    var people = function () { return seen().people.map(function (m) { return { id: m.id, x: m.x, y: m.y, sit: m.sit, stairs: m.stairs, fade: m.fade }; }); };
     var closest = 9;
     var popped = 0;
     var jumped = 0;
@@ -318,6 +318,7 @@ for (var store = 1; store <= scene.maxLevel; store++) {
     var stuck = {};
     var astray = 0;
     var unseen = 0;
+    var shut = 0;
     var sales = [];
     var odd = 0;
     for (var time = 0; time < 120; time += 0.05) {
@@ -334,6 +335,9 @@ for (var store = 1; store <= scene.maxLevel; store++) {
         stuck[m.id] = m.v < 0.05 && !(m.wait > 0) && !m.sit ? (stuck[m.id] || 0) + 0.05 : 0;
         longest = Math.max(longest, stuck[m.id]);
       });
+      if (store > 1 && crowd.people.some(function (m) {
+        return m.v < 0.05 && !m.sit && m.lock && !m.lock.past && Math.abs(m.x + m.y) < 2.2 && m.x - m.y > 11.2 && m.x - m.y < 15;
+      })) { shut += 0.05; }
       // 外観に出てよいのは、歩道と、扉へ続くまっすぐな道にいる人だけ。そこにいる人は、必ず描かれること（利用者の指摘）
       if (!inside && store > 1) {
         now.forEach(function (m) {
@@ -353,6 +357,9 @@ for (var store = 1; store <= scene.maxLevel; store++) {
       closest >= (inside || store === 1 ? 0.5 : 0.42) && popped === 0 && jumped === 0 && passed > 0);
     if (!inside && store > 1) {
       ok('ランク' + store + 'の外観には、歩道と店の正面にいる人だけが出て、歩いている途中で消えない', astray === 0 && unseen === 0);
+    }
+    if (store > 1) {
+      ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'で、注文を待つ人は店に入って並ぶ（扉の前に立つのは2分のうち' + shut.toFixed(0) + '秒）', shut < 20);
     }
     // サーバは2秒より速い会計に払わないので、それより詰まるとコインの出ない人ができる
     ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'の会計は、買いに来た人だけが、2秒以上の間を空けてする（2分で' + sales.length + '人）',
