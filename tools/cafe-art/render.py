@@ -627,6 +627,15 @@ def save_layer(im, path):
     Image.fromarray(p).save(path, quality=82, method=6, alpha_quality=75)
 
 
+def save_cast(im, name, lt, a, wide, tall, abreast=1):
+    """人の絵を、見た目1つごとに1枚（name-光-番号.webp）へ分けて保存する。wide × tall が1人ぶん、横に abreast 人が並ぶ。
+
+    全員を1枚にすると、1人を描くだけでも展開後64MBの絵が丸ごと要り、画面がカクつく（2026-12・利用者の指摘）。"""
+    for k in range(im.width // wide * (im.height // tall)):
+        x, y = k % abreast * wide, k // abreast * tall
+        save_layer(im.crop((x, y, x + wide, y + tall)), os.path.join(a.out, '%s-%s-%d.webp' % (name, lt, k)))
+
+
 def fade_right(im, cell, start=88):
     """長い影が升目の右端で四角く切れないよう、端へ向けて薄くする（体は start より左に収まる）。"""
     import numpy as np
@@ -957,7 +966,10 @@ def walkers(lt, a, only):
                 x, y = round(((i + .5) * gw - foot[0]) * z), round(((j + .78) * gh - foot[1]) * z)
                 c = im.crop((x, y, x + cw, y + ch))
                 out.paste(c if body else fade_right(c, cw, cw * .5), (i * cw, (k0 // 2 * dirs + j) * ch))
-    save_layer(out, os.path.join(a.out, '%s-%s.webp' % ('carry' if cup else 'people' if body else 'shades', lt)))
+    if body:
+        save_cast(out, 'carry' if cup else 'people', lt, a, POSES * cw, dirs * ch, 2)
+    else:
+        save_layer(out, os.path.join(a.out, 'shades-%s.webp' % lt))
 
 
 # (腰の下ろし具合, カップ)。買って来て立つ → 腰を下ろす途中 → 座る → 飲み終えて立つ途中 → 立つ
@@ -981,7 +993,7 @@ def sitters(lt, a):
             for i in range(cols):
                 x, y = round(((i + .5) * gw - FOOT[0]) * z), round(((j + .78) * gh - FOOT[1]) * z)
                 out.paste(im.crop((x, y, x + cw, y + ch)), (i * cw, (kd * 2 + j) * ch))
-    save_layer(out, os.path.join(a.out, 'sitters-%s.webp' % lt))
+    save_cast(out, 'sitters', lt, a, cols * cw, 2 * ch)
 
 
 # 宇宙の足場の両端に立つ転送ゲート。歩いてきた人が光の膜から出入りする（画面側の GATES と同じ場所）

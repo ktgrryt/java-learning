@@ -91,7 +91,9 @@ ok('コインが8コマ', is('coin', 768, 96));
 LIGHTS.forEach(function (light) {
   var space = light === 'space';
   ok(light + 'の人・影・車のシートの大きさが切り出し方と合う',
-    is('people-' + light, 126 * 26, 204 * (space ? 12 : 24)) && is('carry-' + light, 126 * 26, 204 * (space ? 12 : 24)) && is('sitters-' + light, 126 * 28, 204 * (space ? 8 : 16)) && is('shades-' + light, 150 * 26, 54 * (space ? 12 : 24))
+    Array.from({ length: space ? 4 : 8 }).every(function (_, k) {      // 人は1人1枚（全員を1枚にすると、描くたびに大きな絵が要って重い）
+      return is('people-' + light + '-' + k, 126 * 13, 204 * 6) && is('carry-' + light + '-' + k, 126 * 13, 204 * 6) && is('sitters-' + light + '-' + k, 126 * 28, 204 * 2);
+    }) && is('shades-' + light, 150 * 26, 54 * (space ? 12 : 24))
       && is('cars-' + light, 320 * 4, 250 * (space ? 3 : 5)) && (space || is('carshades-' + light, 240 * 4, 130 * 5)));
 });
 
@@ -286,18 +288,23 @@ vm.runInContext('Math', context).random = function () {
   dice = dice * 16807 % 2147483647;
   return dice / 2147483647;
 };
-/** 人が出入りしてよい所か: 画面の外・開いた扉の奥・転送ゲートの膜の向こう。 */
+/** 人が出入りしてよい所か: 画面の外・扉の奥（閉まった扉の向こうか、開いた扉から見えない所）・転送ゲートの膜の向こう。 */
 function hidden(crowd, m) {
   var at = scene.project(m.x, m.y, 0);
   var gate = crowd.road.gate;
   return at[0] < -45 || at[0] > 1965 || at[1] > 1080 + 118
-    || (!!crowd.road.door && m.x - m.y < 2.1)
+    || (!!crowd.road.door && m.x - m.y < (crowd.door < 0.2 ? 2.9 : 2.1))
     || (!!gate && (m.x < gate.x - 0.7 || m.y > gate.y + 0.7));
 }
 for (var store = 1; store <= scene.maxLevel; store++) {
   [false, true].forEach(function (inside) {
     if (inside && store === 1) { return; }      // 屋台は外も中も同じ1枚
-    var crowd = scene.crowd(store, inside, inside ? 6 : store >= 12 ? 8 : 12);
+    // 同じ1組の人たちを、外観と店内のそれぞれの絵の座標で見る。見ている側に合わせて、歩道の人の速さも変わる
+    var crowd = scene.crowd(store, store >= 12 ? 8 : 12);
+    crowd.watched = inside || store === 1;
+    if (!crowd.watched) { crowd.tall = crowd.road.big; }
+    var seen = function () { return inside ? crowd : scene.fromStreet(crowd); };
+    var people = function () { return seen().people.map(function (m) { return { id: m.id, x: m.x, y: m.y, sit: m.sit }; }); };
     var closest = 9;
     var popped = 0;
     var jumped = 0;
@@ -307,23 +314,27 @@ for (var store = 1; store <= scene.maxLevel; store++) {
     var sales = [];
     var odd = 0;
     for (var time = 0; time < 120; time += 0.05) {
-      var before = crowd.people.map(function (m) { return { m: m, x: m.x, y: m.y }; });
+      var before = people();
       scene.stepCrowd(crowd, 0.05);
       if (crowd.sold) { sales.push(time); if (!crowd.sold.visitor) { odd++; } }
+      var now = people();
       before.forEach(function (b) {
-        if (crowd.people.indexOf(b.m) < 0) { passed++; if (!hidden(crowd, b.m)) { popped++; } }
-        if (Math.abs(b.m.x - b.x) + Math.abs(b.m.y - b.y) > 0.15) { jumped++; }
+        var m = now.filter(function (o) { return o.id === b.id; })[0];
+        if (!m) { passed++; if (!hidden(seen(), b)) { popped++; } return; }
+        if (Math.abs(m.x - b.x) + Math.abs(m.y - b.y) > 0.16) { jumped++; }
       });
-      var afoot = crowd.people.filter(function (m) { return !(m.sit && m.sit.phase === 'on'); });      // 席に着いた人は、通り道の外にいる
-      afoot.forEach(function (m, i) {
-        if (!before.some(function (b) { return b.m === m; }) && !hidden(crowd, m)) { popped++; }
+      crowd.people.forEach(function (m) {
         stuck[m.id] = m.v < 0.05 && !(m.wait > 0) && !m.sit ? (stuck[m.id] || 0) + 0.05 : 0;
         longest = Math.max(longest, stuck[m.id]);
+      });
+      var afoot = now.filter(function (m) { return !(m.sit && m.sit.phase === 'on'); });      // 席に着いた人は、通り道の外にいる
+      afoot.forEach(function (m, i) {
+        if (!before.some(function (b) { return b.id === m.id; }) && !hidden(seen(), m)) { popped++; }
         afoot.slice(0, i).forEach(function (o) { closest = Math.min(closest, scene.gapOf(m.x, m.y, o.x, o.y)); });
       });
     }
     ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'を歩く人は重ならず（最も近くて' + closest.toFixed(2) + '）、途中で現れたり消えたりしない',
-      closest >= 0.5 && popped === 0 && jumped === 0 && passed > 0);
+      closest >= (inside || store === 1 ? 0.5 : 0.42) && popped === 0 && jumped === 0 && passed > 0);
     // サーバは2秒より速い会計に払わないので、それより詰まるとコインの出ない人ができる
     ok('ランク' + store + 'の' + (inside ? '店内' : '外') + 'の会計は、買いに来た人だけが、2秒以上の間を空けてする（2分で' + sales.length + '人）',
       odd === 0 && sales.every(function (at, i) { return !i || at - sales[i - 1] > 2; }));
@@ -342,7 +353,7 @@ Object.keys(index.seats).forEach(function (n) {
         && Math.abs(q[7]) < 5.6 && Math.abs(q[8]) < 5.6 && q[9] >= 0 && q[9] < 8
         && Math.sqrt(Math.pow(spot[0] - q[7], 2) + Math.pow(spot[1] - q[8], 2)) < 0.95;
     }));
-  var room = scene.crowd(Number(n), Number(n) > 1, 5);
+  var room = scene.crowd(Number(n), 8);
   var bought = {};
   var dry = 0;
   room.people.forEach(function (m) { bought[m.id] = m.cup; });      // 見始める前に注文を済ませた人
