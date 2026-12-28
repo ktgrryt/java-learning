@@ -198,14 +198,19 @@ import json, sys
 # 問題の★だけを置く。**クイズの回答はここへ書かない** ―― 進捗ファイルのクイズキーは
 # 読み込み時に読み替えられる（ProgressStore の QUIZ_MOVES）ので、印を立てずに書くと
 # 別の問いの回答として移ってしまう。クイズはサーバが起きたあとAPIで答える（下）。
+#
+# 第2章は逆に**最後の問題だけ**を残す。問題で章が終わった回の知らせを見るため。
 work = sys.argv[1]
-chapter = json.load(open('content/ch01-hello.json', encoding='utf-8'))
 cleared = {}
-for lesson in chapter['lessons']:
-    tasks = ([lesson] if lesson.get('task') is not None else []) + list(lesson.get('extraTasks') or [])
-    for index, _ in enumerate(tasks, start=1):
-        cleared[f"{lesson['id']}#{index}"] = {
-            'clearedAt': '2026-08-10', 'hintsUsed': 0, 'attempts': 1}
+for name in ('ch01-hello', 'ch02-variables'):
+    chapter = json.load(open(f'content/{name}.json', encoding='utf-8'))
+    for lesson in chapter['lessons']:
+        tasks = ([lesson] if lesson.get('task') is not None else []) + list(lesson.get('extraTasks') or [])
+        for index, _ in enumerate(tasks, start=1):
+            cleared[f"{lesson['id']}#{index}"] = {
+                'clearedAt': '2026-08-10', 'hintsUsed': 0, 'attempts': 1}
+    if name == 'ch02-variables':
+        del cleared[f"{lesson['id']}#{len(tasks)}"]
 json.dump({'onboardingCompleted': True, 'cafeGuideCompleted': True, 'cleared': cleared, 'clearDates': ['2026-08-10'],
            'cafe': {'economyVersion': 2, 'cash': 0}},
           open(f'{work}/progress.json', 'w'), ensure_ascii=False)
@@ -231,21 +236,21 @@ fi
 
 # 第1章のクイズを、**最後の1問だけ残して**APIで答える。正誤は見ない判定なので選択肢は0でよい。
 # APIを通すのは、進捗ファイルへ直接書くとキーの読み替えで別の問いへ移ってしまうため。
+# 第2章は先頭の2レッスンぶんだけ残す（確認クイズのコインの通知を、画面から答えて見る）。
 python3 - "$CLEAR_PORT" <<'PRIME'
 import json, sys, urllib.request
 
 port = sys.argv[1]
 state = json.load(urllib.request.urlopen(f'http://localhost:{port}/api/state'))
-quizzes = []
-for chapter in state['chapters']:
-    if chapter['id'] != 'ch01':
-        continue
-    for lesson in chapter['lessons']:
-        for index, _ in enumerate(lesson.get('quizzes') or []):
-            quizzes.append((lesson['id'], index))
+def quizzes_of(chapter_id, skip=0):
+    return [(lesson['id'], index)
+            for chapter in state['chapters'] if chapter['id'] == chapter_id
+            for lesson in chapter['lessons'][skip:]
+            for index, _ in enumerate(lesson.get('quizzes') or [])]
+quizzes = quizzes_of('ch01')
 if len(quizzes) < 2:
     raise SystemExit('第1章のクイズが2問未満です（検査の前提が崩れています）')
-for lesson_id, index in quizzes[:-1]:
+for lesson_id, index in quizzes[:-1] + quizzes_of('ch02', skip=2):
     body = json.dumps({'lessonId': lesson_id, 'index': index, 'choice': 0}).encode()
     request = urllib.request.Request(f'http://localhost:{port}/api/quiz', data=body,
                                      headers={'Content-Type': 'application/json'})

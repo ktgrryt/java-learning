@@ -619,15 +619,15 @@ function connect(url) {
       added: log.length - before,
       passed: !!document.querySelector('#result-1 .card-result.ok'),
       toastShown: toast.classList.contains('show'),
-      toastText: (toast.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60),
+      reward: ((document.querySelector('#result-1 .pass-reward') || {}).textContent || '').trim(),
       newest: log.length ? { reason: log[0].reason, cash: log[0].cash, star: !!log[0].newStar } : null
     };
   })()`);
   check(!paid.missing && paid.passed, '復習でも模範解答が合格になる（この検査の前提）', paid);
   check(paid.added === 1 && paid.newest && paid.newest.cash > 0,
     '期限が来た問題を復習で通すとコインが入る', paid);
-  check(paid.toastShown && paid.toastText.indexOf('復習の注文') >= 0,
-    '復習の報酬通知が出る', paid.toastText);
+  check(paid.reward.indexOf('コイン') >= 0 && !paid.toastShown,
+    '復習の報酬は採点結果の1枚だけに出る（右上の通知は出ない）', paid);
   check(paid.newest && paid.newest.reason === '復習の注文',
     '獲得の履歴に「復習の注文」として残る', paid.newest);
   check(paid.newest && !paid.newest.star, '★は付けない（増えたのはコインだけ）', paid.newest);
@@ -647,11 +647,12 @@ function connect(url) {
     await new Promise(r => setTimeout(r, 900));
     return {
       added: logOf().length - before,
+      reward: !!document.querySelector('#result-1 .pass-reward'),
       toastShown: document.getElementById('toast').classList.contains('show')
     };
   })()`);
   check(second.added === 0, '同じ日の2回目はコインが入らない', second);
-  check(!second.toastShown, '2回目は通知も出ない', second);
+  check(!second.toastShown && !second.reward, '2回目は報酬の表示も通知も出ない', second);
 
   // ── 買い物の通知に、上がった効果が「前 → 後」で出る ───────────────
   await ev(`location.hash = '#cafe'`);
