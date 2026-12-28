@@ -37,6 +37,9 @@ const CLEAR_PORT = process.argv[5];
 const GREEN = '\x1b[32m', RED = '\x1b[31m', RESET = '\x1b[0m';
 
 /** 検査対象の問題。`1-1` は最初のレッスン（Hello, Java!）。 */
+const fs = require('fs');
+const path = require('path');
+
 const LESSON = '1-1';
 const TASK = '1';
 /** クイズのしおりを試すレッスン。`1-1` にはクイズが無いので、クイズを持つ最初のレッスンを使う。 */
@@ -378,14 +381,15 @@ const HELPERS = `window.__t = {
   const coinsBefore = await ev(`window.__t.coins()`);
   const pass = await ev(`(async () => {
     const r = await window.__t.submit();
-    // 通知は数秒で消えるので、消える前に拾う
+    await window.__t.sleep(500);               // 右上の通知が出るなら、この間に出ている
     const toast = document.querySelector('#toast');
+    const reward = document.querySelector('#result-${TASK} .pass-reward');
     return Object.assign(r, {
       stars: window.__t.stars(),
       coins: window.__t.coins(),
       status: window.__t.status(),
-      toast: (toast ? toast.textContent : '').replace(/\\s+/g, ' ').trim().slice(0, 120),
-      toastStats: !!document.querySelector('#toast .toast-stats'),
+      toastShown: !!(toast && toast.classList.contains('show')),
+      reward: (reward ? reward.textContent : '').replace(/\\s+/g, ' ').trim(),
       nextButton: !!document.getElementById('lessonNextBtn'),
       stamp: !!document.querySelector('#result-${TASK} .pass-panel .stamp'),
       goesTo: (document.querySelector('#result-${TASK} [data-role="pass-next"]') || { dataset: {} }).dataset.step || '',
@@ -402,7 +406,10 @@ const HELPERS = `window.__t = {
   check(pass.stamp && pass.goesTo === 'task-2',
     '合格の表示に判が押され、次の問題へ進むボタンが付く', { stamp: pass.stamp, goesTo: pass.goesTo });
   check(pass.coins !== coinsBefore, 'カフェのコインが増える', { before: coinsBefore, after: pass.coins });
-  check(pass.toastStats && pass.toast.length > 0, '報酬の通知が出る', pass.toast);
+  // 同じ額を右上の通知にも出すと、どちらを見ればよいか分からない（2026-12・利用者の指摘）
+  check(/\+[1-9][\d,.]*\S*コイン/.test(pass.reward) && pass.reward.indexOf('★ +1') >= 0,
+    '受け取ったコインと★が、採点結果の1枚に出る', pass.reward);
+  check(!pass.toastShown, '同じ報酬を右上の通知に重ねて出さない', pass.toastShown);
   // 次への導線はレッスンを開いた時点から出ている（クリアで現れるものではない）。
   // 消えていないことだけを見る
   check(pass.nextButton, 'レッスンの末尾に次へ進む導線がある', pass.nextButton);
@@ -891,6 +898,7 @@ const HELPERS = `window.__t = {
         } catch (e) { return null; }
       })(),
       toastShown: el.classList.contains('show'),
+      reward: ((document.querySelector('#result-${TASK} .pass-reward') || {}).textContent || '').trim(),
       toastText: (el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80),
       footer: (foot ? foot.textContent : '').replace(/\\s+/g, ' ').trim().slice(0, 60),
       badge: ((document.querySelector('#reviewWeight-${TASK}') || {}).textContent || '').trim()
@@ -904,6 +912,8 @@ const HELPERS = `window.__t = {
     '提出した問題には「もう解いた」印が付く', reviewPass.servedTasks);
   check(reviewPass.toastText.indexOf('復習クリア') < 0,
     '「🔁 復習クリア」のトーストは戻っていない', reviewPass.toastText);
+  check(reviewPass.reward.indexOf('コイン') >= 0 && !reviewPass.toastShown,
+    '復習の報酬も採点結果の1枚だけに出る（右上の通知は出ない）', reviewPass);
   check(reviewPass.dueDays === null || reviewPass.dueDays > 0,
     'たったいまクリアした問題なので期限前（＝「早めの復習」の側）', reviewPass.dueDays);
   check(reviewPass.logAdded === 1 && reviewPass.reason === '復習の注文',
@@ -2245,7 +2255,7 @@ const HELPERS = `window.__t = {
       verdict: card && card.classList.contains('ok') ? 'ok' : 'ng',
       awarded: !!(res.cafeAward && res.cafeAward.cash > 0),
       newStar: res.newStar === true,
-      stats: !!el.querySelector('.toast-stats'),
+      reward: ((host.querySelector('.pass-reward') || {}).textContent || '').trim(),
       shown: el.classList.contains('show'),
       text: (el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 60),
       logBefore: logBefore,
@@ -2254,7 +2264,8 @@ const HELPERS = `window.__t = {
   })()`);
   check(quiet.verdict === 'ok' && quiet.awarded && quiet.newStar,
     '「表示しない」でもクリアと報酬そのものは起きる（この検査の前提）', quiet);
-  check(!quiet.stats, '「表示しない」のときは報酬の通知が出ない', quiet);
+  check(quiet.reward.indexOf('コイン') >= 0 && !quiet.shown,
+    '「表示しない」でも、採点結果の1枚には報酬が出る', quiet);
   check(quiet.logAfter === quiet.logBefore + 1,
     '通知を出さなくても獲得の履歴には残る（あとから読み返せる）', quiet);
 
@@ -2481,6 +2492,64 @@ const HELPERS = `window.__t = {
     check(cleared.earned === false && cleared.balance === false,
       '金額の段は出さない（報酬は問題側で払い終えている）', cleared);
     check(cleared.confetti > 0, '紙吹雪も降る', cleared.confetti);
+
+    // ── 右上の「+○○コイン」が残るのは確認クイズ。設定で切れるのもこちら ─────────
+    const ch02 = JSON.parse(fs.readFileSync(
+      path.join(__dirname, '..', 'content', 'ch02-variables.json'), 'utf8'));
+    const tip = async (lesson, on) => {
+      await open('#' + lesson.id, CLEAR_PORT);
+      await ev(`localStorage.setItem('jq-reward-toast', '${on ? 1 : 0}')`);
+      await open('#' + lesson.id, CLEAR_PORT);     // 設定は起動時に読む
+      return ev(`(async () => {
+        const log = () => JSON.parse(localStorage.getItem('jq-coin-log') || '[]').length;
+        const before = log();
+        window.__t.step('quiz');
+        document.querySelector('.quiz-item').querySelectorAll('.quiz-choice')[${lesson.quiz[0].answer}].click();
+        await window.__t.until(() => document.querySelector('.quiz-feedback'), 40);
+        await window.__t.sleep(400);
+        return { earned: !!document.querySelector('#toast.show .toast-earned'), added: log() - before };
+      })()`);
+    };
+    const tipOff = await tip(ch02.lessons[0], false);
+    check(!tipOff.earned && tipOff.added === 1,
+      '「表示しない」のときは確認クイズのコインの通知が出ず、履歴には残る', tipOff);
+    const tipOn = await tip(ch02.lessons[1], true);
+    check(tipOn.earned && tipOn.added === 1, '「表示する」なら確認クイズのコインの通知が出る', tipOn);
+
+    // ── 問題で章が終わった回は、金額は採点結果、「次の章へ進む」は右上に分ける ─────
+    const lastLesson = ch02.lessons[ch02.lessons.length - 1];
+    const lastTask = lastLesson.extraTasks.length + 1;
+    await open('#' + lastLesson.id, CLEAR_PORT);
+    const byTask = await ev(`(async () => {
+      window.__t.step('task-${lastTask}');
+      // クイズの無いレッスンの最後の問題でも、ほかの問題と同じく1画面に収まる
+      const page = document.getElementById('content');
+      const extra = page.scrollHeight - page.clientHeight;
+      const card = document.getElementById('lessonNext').checkVisibility();
+      const ta = document.querySelector('#task-${lastTask} .editor-input');
+      ta.value = ${JSON.stringify(lastLesson.extraTasks[lastTask - 2].solution)};
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('submitBtn-${lastTask}').click();
+      await window.__t.until(() => document.querySelector('#result-${lastTask} .pass-reward'));
+      await window.__t.sleep(500);
+      const text = sel => ((document.querySelector(sel) || {}).textContent || '').replace(/\\s+/g, ' ').trim();
+      return {
+        extra, card, after: page.scrollHeight - page.clientHeight,
+        nextLesson: text('#result-${lastTask} [data-role="pass-next"]'),
+        reward: text('#result-${lastTask} .pass-reward'),
+        notes: text('#result-${lastTask} .pass-reward-notes'),
+        chapter: text('#toast.show .toast-chapter'),
+        next: !!document.querySelector('#toast.show [data-role="next"]'),
+        money: !!document.querySelector('#toast .toast-earned, #toast .toast-balance, #toast .toast-stats')
+      };
+    })()`);
+    check(byTask.extra <= 0 && byTask.after <= 0 && !byTask.card,
+      'レッスンの最後の問題も1画面に収まり、下に「次のレッスン」の札を足さない', byTask);
+    check(byTask.nextLesson === '次のレッスンへ', '次のレッスンへは、合格の1枚から進める', byTask.nextLesson);
+    check(byTask.reward.indexOf('コイン') >= 0 && byTask.notes.indexOf('章制覇ボーナス') >= 0,
+      '問題で章が終わった回は、章制覇ボーナスまで採点結果の1枚に出る', byTask);
+    check(/^第\d+章クリア/.test(byTask.chapter) && byTask.next && !byTask.money,
+      '右上には章クリアと「次の章へ進む」だけを出し、金額は重ねない', byTask);
   }
 
   // ── 📣の解放条件は誰にも出さない（2026-08-22に所持者へ、2026-08-26に全員へ）──────
