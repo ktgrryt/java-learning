@@ -2586,7 +2586,8 @@
     if (s.fade < 1) { return out; }
     painted(s, side).forEach(function (p, i) {
       var piece = (side || openAir(s.view.level)) && pieceOf(s.view.level, p) || { depth: 0 };      // 外の絵に描き込まれた人は、動くものの後ろ
-      out.push({ key: 'f' + side + '-' + i, x: p[0], y: p[2], k: 1, tall: p[2] - p[1] + 12, look: p[3], still: true, depth: piece.depth, piece: piece.ink });
+      var k = side ? 1 : Math.min(1, (p[2] - p[1]) / 77);      // 外観の窓の奥の人は、店内より小さく描いてある
+      out.push({ key: 'f' + side + '-' + i, x: p[0], y: p[2], k: k, tall: (p[2] - p[1]) / k + 12, look: p[3], still: true, depth: piece.depth, piece: piece.ink });
     });
     return out;
   }
@@ -2644,8 +2645,8 @@
     if (p.edge && (x < p.edge[0] || x > p.edge[0] + p.edge[1])) { return false; }
     if (p.ink) { return inked(p.ink, x, y, GRACE); }
     // 店の絵に描き込まれた人には1人ぶんの絵が無いので、頭と体のおおよその形で代える
-    var head = p.y - p.tall + 12;
-    var on = y < head + 12 ? Math.pow(x - p.x, 2) + Math.pow(y - head, 2) <= 256 : y <= p.y && Math.abs(x - p.x) <= 18;
+    var head = p.y - (p.tall - 12) * p.k;
+    var on = y < head + 12 * p.k ? Math.hypot(x - p.x, y - head) <= 16 * p.k : y <= p.y && Math.abs(x - p.x) <= 18 * p.k;
     return on && (!p.piece || inked(p.piece, x, y, GRACE));
   }
 

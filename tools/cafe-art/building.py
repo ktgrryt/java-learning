@@ -34,7 +34,7 @@ class Plan:
 
 
 def interior(plan, z, h, glow, depth=1.15, floor='#d09a68', wallc='#ffe3b8', people=True, shelves=True, warm='#ffc98a', faces=(0, 2)):
-    """窓から見える店内。見下ろす角度では手前の床と低い位置しか見えないので、
+    """上の階の窓から見える部屋（1階は inside）。見下ろす角度では手前の床と低い位置しか見えないので、
     棚を低く浅く置き、窓際に人・ペンダントライト・カウンターを寄せてある。"""
     prism(plan.poly(-.2), z - .05, z + .06, wood(floor, 'x'), I, 0)
     prism(plan.poly(-.05), z + h - .08, z + h, mat('#f0dfc0', .9), I, 0)
@@ -77,8 +77,91 @@ def interior(plan, z, h, glow, depth=1.15, floor='#d09a68', wallc='#ffe3b8', peo
                        hair=random.choice(['#3a2720', '#a5672f', '#201a1c']), style=random.choice(['short', 'bob', 'bun']), apron='#2f6f64' if staff else None)
 
 
+SMALL = .7                      # 外観の窓の奥に入れる家具と人の大きさ
+RAISED = {9: .33, 16: .31}      # 窓の奥の床の高さ。店の土台の天面（.16〜.24）より上に敷く。土台の高い店だけ別に書く
+
+
+def carve(obs, cutter, how='DIFFERENCE'):
+    """形の引き算（INTERSECT なら重なった所だけを残す）。cutter は描かれない。"""
+    cutter.hide_render = cutter.hide_viewport = True
+    for o in obs:
+        if o.type == 'MESH':
+            b = o.modifiers.new('cut', 'BOOLEAN')
+            b.object, b.operation, b.solver = cutter, how, 'EXACT'
+
+
+def inside(n, plan, h, glow, lit, region=None):
+    """1階の窓から見える店内。画面で入っていく部屋（rooms.room）そのものを、建物に納まるように縮めて入れる。h は天井、lit は灯りの高さ。
+
+    別に作ると、窓の奥と入った先とで席や人が食い違う。部屋は建物より広く作ってあるので（render.nearer）、置く場所は
+    建物の広さに合わせて詰める。家具と人まで同じだけ縮めると外を歩く人の半分ほどになるので、壁にめり込まない範囲で SMALL まで大きくする。
+    region は、建物が四角くない店で、物を見せてよい範囲（床から上へ立てた柱。はみ出す所は切り落とす）と、その点が中かを答える関数。"""
+    import interiors
+    import people
+    import rooms
+    x0, x1, y0, y1 = plan.b
+    side, low = rooms.A + .2, RAISED.get(n, .27)
+    u = (x1 - x0) / (rooms.A + side) * .985          # 手前の縁が外壁の面と重なってちらつかないよう、わずかに小さくする
+    to = lambda x, y: (x0 + (x + side) * u, y1 - (side - y) * u)
+    limit = x1 - y0 - plan.c - .15                   # 角を落とした壁の内側（x - y）
+    top = h - .1
+    scene = kit.bpy.context.scene
+    old, seeds, first = set(scene.objects), (random.getstate(), np.random.get_state()), len(people.DRAWN)
+    rooms.room(n, glow, 2 * rooms.A + 2 * side - (limit - x0 + y1) / u)
+    random.setstate(seeds[0])                        # 間取りを直しても、外の植え込みなどは変わらない
+    np.random.set_state(seeds[1])
+    kit.bpy.context.view_layer.update()
+
+    def move(M, k, obs, cast):
+        for o in obs:
+            if o.type == 'LIGHT':
+                o.data.energy *= k * k
+            if o.parent is None:
+                o.matrix_world = M @ o.matrix_world
+        for i in cast:
+            people.DRAWN[i] = (M @ people.DRAWN[i][0], *people.DRAWN[i][1:])
+    rest, extras, gone = set(scene.objects) - old, set(range(first, len(people.DRAWN))), set()
+    for (x, y, obs), (a, b) in zip(interiors.GROUPS, interiors.CAST):
+        rest -= set(obs)
+        extras -= set(range(a, b))
+        X, Y = to(x, y)
+        if region and not region[1](X, Y):
+            gone |= set(range(a, b))
+            for o in obs:
+                kit.bpy.data.objects.remove(o)
+            continue
+        pts = [o.matrix_world @ Vector(c) - Vector((x, y, rooms.Z)) for o in obs if o.type != 'LIGHT' for c in o.bound_box]
+        if not pts:         # 小さな絵（render.thumb）で、中身を置かなかった家具
+            continue
+        far = lambda k: (max(p.x for p in pts) * k + X - x1 + .22, y0 + .22 - Y - min(p.y for p in pts) * k,
+                         max(p.x - p.y for p in pts) * k + X - Y - limit, x0 + .08 - X - min(p.x for p in pts) * k, Y + max(p.y for p in pts) * k - y1 + .08)
+        k = SMALL
+        while k > u and (max(far(k)) > 0 or low + max(p.z for p in pts) * k > top):
+            k -= .01
+        e, s, corner = (max(0, v) for v in far(k)[:3])          # まだ手前の壁を突き抜ける物は、その分だけ奥へずらす
+        c = max(0, corner - e - s) / 2
+        move(T((X - e - c, Y + s + c, low)) @ S(k) @ T((-x, -y, -rooms.Z)), k, obs, range(a, b))
+    tall = interiors.SHELL[n][0]
+    k = min(SMALL, (top - .1 - low) / (tall + .2))
+    move(T((*to(0, 0), low)) @ Matrix.Diagonal((u, u, k, 1)) @ T((0, 0, -rooms.Z)), u, rest, extras)
+    if gone:
+        people.DRAWN[:] = [q for i, q in enumerate(people.DRAWN) if i not in gone]
+    if region:
+        carve(rest, region[0], 'INTERSECT')
+    else:                                            # 部屋の壁の上から天井まで
+        z, m = low + tall * k, mat(rooms.THEMES[n]['wall'], .85, var=.05)
+        box(I, ((x0 + x1) / 2, y1 - .06, (z + top) / 2), (x1 - x0, .1, top - z), m, 0)
+        box(I, (x0 + .06, (y0 + y1) / 2, (z + top) / 2), (.1, y1 - y0, top - z), m, 0)
+        prism(plan.poly(-.05), h - .08, h, mat('#f0dfc0', .9), I, 0)
+    for W, L in plan.faces(0, -.24)[::2]:
+        o = lamp((0, 0, 0), '#ffe0c0', (330 - 35 * glow) * L / 3, L * .9, 'AREA', shape=.7)
+        o.matrix_world = W @ T((L / 2, .5, lit))
+
+
 def storey(P, z, h, ha, hc, wm, g, frame='#5c3b27', panes=2, pattern=None, bar=True, inn='room', curtain=None, fl=None, hb=None, sill=True, trimc=None, gl=None, **kw):
-    """1階ぶんの壁・窓・中身。ha / hc は左右の壁の窓 (x, 下端, 幅, 高さ)、hb は角の開口。"""
+    """1階ぶんの壁・窓・中身。ha / hc は左右の壁の窓 (x, 下端, 幅, 高さ)、hb は角の開口。
+
+    inn は窓の奥。数ならそのランクの店内（inside）、'room' はどの店でもない部屋（店内の絵が無い上の階）、'lit' は灯りだけ、None は何も入れない。"""
     A, B, C = P.faces(z)
     for F, hs in ((A, ha), (C, hc)):
         M, L = F
@@ -93,7 +176,9 @@ def storey(P, z, h, ha, hc, wm, g, frame='#5c3b27', panes=2, pattern=None, bar=T
         if hb and not (len(hb) == 1 and hb[0][1] < .3):
             for x, zz, w, hh in hb:
                 window(B[0], x, zz, w, hh, frame, 2, bar, sill, fl, curtain, gl)
-    if inn == 'room':
+    if isinstance(inn, int):
+        inside(inn, P, z + h, g, z + max(q[1] + q[3] for q in ha) + .12)     # 灯りは、窓の上の飾り板に遮られない高さ
+    elif inn == 'room':
         interior(P, z + (.1 if z < .5 else 0), h - .12, g, **kw)
     elif inn == 'lit':
         upper(P, z, h, g)

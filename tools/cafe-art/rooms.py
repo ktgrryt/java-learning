@@ -43,7 +43,7 @@ THEMES = {n: dict(zip(KEYS, v)) for n, v in {
 }.items()}
 
 
-def floor(t):
+def floor(t, CUT=CUT):
     P = [(-A, -A), (A - CUT, -A), (A, -A + CUT), (A, A), (-A, A)]
     prism(P, .02, Z - .03, mat(t['trim'], .6), I, .01)
     c, it, it2 = t['fcol'], [], []
@@ -309,11 +309,11 @@ def boards(C, fr, n, k=3):
         boxes([((x - .06 * (j % 2), -.1, 2.68 - .15 * j), (.5 - .12 * (j % 3), .006, .03)) for j in range(6)], mat('#fbf0d8', .8, emit=.4), C, 0)
 
 
-def shell(n, g, t):
-    """床・壁・窓・入口。戻り値は壁の座標系（右奥, 左奥）。"""
+def shell(n, g, t, cut=None):
+    """床・壁・窓・入口。戻り値は壁の座標系（右奥, 左奥）。cut は room() を参照。"""
     from interiors import LIT, SHELL
     H, tex, kind, wins, _, _ = SHELL[n]
-    floor(t)
+    floor(t, cut or CUT)
     tr, trz, lo, wl = wood(t['trim'], 'x'), wood(t['trim'], 'z'), mat(t['low'], .6, var=.05), marble(t['wall']) if tex == 'marble' else mat(t['wall'], .85, var=.05)
     gd = gold()
     base = T((0, 0, Z))
@@ -358,6 +358,8 @@ def shell(n, g, t):
     box(T((-A - .1, A + .1, Z)), (0, 0, H + .05), (.52, .52, .13), tr, .012)      # 奥の角
     if n in (7, 9, 14, 15, 16):
         box(T((-A - .1, A + .1, Z)), (0, 0, H + .13), (.42, .42, .06), gd, .01)
+    if cut:
+        return BACK, SIDE
     # 手前の壁は腰の高さで切る。角は入口
     for p, q in (((-A, -A), (A - CUT, -A)), ((A, -A + CUT), (A, A))):
         M, L = wallM(p, q, 0)
@@ -380,13 +382,15 @@ def shell(n, g, t):
     return BACK, SIDE
 
 
-def room(n, g):
+def room(n, g, cut=None):
+    """店内。cut は外観の窓の奥に同じ部屋を入れるとき（building.inside）の、入口の角の大きさ。手前の壁と入口は外観の側にあるので作らない。"""
     import interiors
     from interiors import SHELL, group
     interiors.GROUPS.clear()
+    interiors.CAST.clear()
     interiors.FREE.clear()
     t = THEMES[n]
-    BACK, SIDE = shell(n, g, t)
+    BACK, SIDE = shell(n, g, t, cut)
     H = SHELL[n][0]
     x0, bar = SHELL[n][4:]
     body, gd = mat(t['body'], .5, var=.06), gold()
