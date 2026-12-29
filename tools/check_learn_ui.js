@@ -304,6 +304,34 @@ const HELPERS = `window.__t = {
   check(tried.submits === 0 && tried.stars === '0' && tried.status === '',
     '/api/submit を呼ばず、★もクリア済みの印も動かない', tried);
 
+  // 結果を畳むと、縮めていたコード欄が元の高さへ戻る。もう一度走らせたら開いて出る
+  const fold = await ev(`(async () => {
+    const host = document.getElementById('result-${TASK}');
+    const work = host.closest('.task-work');
+    const ta = document.querySelector('#task-${TASK} .editor-input');
+    const card = () => host.querySelector('.card-try');
+    const open = ta.offsetHeight;
+    card().querySelector('summary').click();
+    await window.__t.sleep(200);
+    const head = card().querySelector('summary').getBoundingClientRect();
+    const got = { open: open, folded: ta.offsetHeight, shut: !card().open,
+      headInView: head.height > 0 && head.bottom <= work.getBoundingClientRect().bottom + 1,
+      overflow: work.scrollHeight - work.clientHeight };
+    card().querySelector('summary').click();
+    await window.__t.sleep(200);
+    got.reopened = ta.offsetHeight;
+    card().querySelector('summary').click();
+    const before = card();
+    document.getElementById('tryBtn-${TASK}').click();
+    await window.__t.until(() => card() && card() !== before);
+    got.again = card().open;
+    return got;
+  })()`);
+  check(fold.shut && fold.folded >= fold.open + 80 && fold.headInView && fold.overflow <= 1
+    && fold.reopened === fold.open,
+    '試しに実行した結果を畳むとコード欄が広がり、見出しは見えたまま残る', fold);
+  check(fold.again, 'もう一度試しに実行すると、結果は開いて出る', fold);
+
   // ── 誤答（採点結果の描画と、★が増えないこと）──────────────────
   const wrong = await ev(`(async () => {
     window.__t.type('public class Main {\\n  public static void main(String[] args) {\\n'
@@ -397,9 +425,10 @@ const HELPERS = `window.__t = {
       submitResponse: window.__jqSubmits[window.__jqSubmits.length - 1] || null
     });
   })()`);
-  check(pass.verdict === 'ok' && pass.passedCases >= 1, '模範解答が合格として描かれる', {
-    verdict: pass.verdict, passed: pass.passedCases, text: pass.text
+  check(pass.verdict === 'ok' && pass.stamp, '模範解答が合格として描かれる', {
+    verdict: pass.verdict, stamp: pass.stamp, text: pass.text
   });
+  check(pass.passedCases === 0, '全部通ったときは、ケースの一覧を出さない', { passed: pass.passedCases, text: pass.text });
   check(pass.stars === '1' && pass.status.indexOf('クリア済み') >= 0 && pass.stepDone,
     '★が増え、問題の見出しと「レッスンの流れ」に済みの印が付く',
     { stars: pass.stars, status: pass.status, stepDone: pass.stepDone });
@@ -2667,8 +2696,18 @@ const HELPERS = `window.__t = {
     const ta = block.querySelector('.editor-input');
     ta.focus();
     document.execCommand('insertText', false, '/*書きかけ*/');
-    block.querySelector('.code-head .task-focus-btn').click();
+    const button = block.querySelector('.task-focus-btn');
+    button.click();
+    const restore = document.querySelector('.task-focus [data-role="restore"]').getBoundingClientRect();
+    const back = button.getBoundingClientRect();
+    window.__f.back = { label: button.textContent.trim(), count: block.querySelectorAll('.task-focus-btn').length,
+      gap: Math.round(back.left - restore.right), level: Math.round(back.top - restore.top),
+      seen: back.width > 0 && back.right <= innerWidth };
   })()`);
+  const backBtn = await ev(`window.__f.back`);
+  check(backBtn.label === '元の表示に戻す' && backBtn.count === 1 && backBtn.seen
+    && backBtn.gap >= 0 && backBtn.gap <= 12 && backBtn.level === 0,
+    '「元の表示に戻す」は「ひな形に戻す」の右に出る（押した所から動かない）', backBtn);
   // 結果が出る前（コード欄がいちばん高いとき）に見る。書く欄が枠より低いと、下に敷いた
   // 色付けと高さが食い違い、スクロールした位置で文字とカーソルがずれる
   const filled = await ev(`(() => {
