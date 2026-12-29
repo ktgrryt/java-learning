@@ -4367,7 +4367,7 @@
       (networkUnlocked ? cell('営業中', numberText(cafe.storeCount || 1) + '店舗')
         + cell('ブランド倍率', '×' + multiplierText(cafe.brandMultiplierBasisPoints), '問題を解いたり復習したりするたびに上がり、もらえるコイン全体に掛かります') : '') +
       ((cafe.synergyMultiplierBasisPoints || 10000) > 10000
-        ? cell('そろえボーナス', '×' + multiplierText(cafe.synergyMultiplierBasisPoints), '6種類のうち自動売上を除く5種類の設備をそろえると、すべての売上が増えます') : '') +
+        ? cell('そろえボーナス', '+' + numberText(synergyPercent(cafe.synergyMultiplierBasisPoints)) + '%', '5つの設備のLvをそろえると、すべての売上が増えます') : '') +
       ((cafe.comfortPercent || 0) > 0 ? cell('居心地', '+' + numberText(cafe.comfortPercent) + '%', '飾りをそろえるほど、入るコインが増えます') : '') +
       ((cafe.investmentLevel || 0) > 0
         ? cell('終盤プロジェクト', 'Lv.' + numberText(cafe.investmentLevel)) : '') +
@@ -4755,20 +4755,36 @@
       '<div class="equipment-action">' + button + shortage + '</div></article>';
   }
 
-  /** 5種類の設備をそろえると掛かるボーナスの、いまの倍率と次の目標。 */
+  /** そろえボーナスの対象になる設備。並びは設備の画面と同じ（自動売上は入らない）。 */
+  var SYNERGY_TRACKS = ['sales', 'cups', 'chapter', 'tips', 'review'];
+
+  /** そろえボーナスで売上が何%増えるか。設備の効果と同じ「+15%」の形で見せるために、倍率から直す。 */
+  function synergyPercent(basisPoints) {
+    return Math.round((Number(basisPoints || 10000) - 10000) / 100);
+  }
+
+  /**
+   * 5種類の設備をそろえると掛かるボーナス。何をすれば何が増えるかを1文で言い、
+   * どれが足りないかは、設備の名前と今のLvを並べて見せる（2026-12・利用者の指摘「説明がわかりにくい」。
+   * 以前は「×1.00」「自動売上を除く5種類」「あと5種類」とだけ出て、どの設備のことか分からなかった）。
+   */
   function renderCafeSynergyBanner(cafe) {
-    var mult = Number(cafe.synergyMultiplierBasisPoints || 10000);
-    var nextRank = cafe.nextSynergyRank;
-    var nextMult = cafe.nextSynergyMultiplierBasisPoints;
-    var missing = Number(cafe.nextSynergyMissingTracks || 0);
-    var currentText = 'そろえボーナス · すべての売上 <b>×' + multiplierText(mult) + '</b>';
-    var nextText = nextRank
-      ? '自動売上を除く5種類を、すべて Lv.' + numberText(nextRank) + ' にすると <b>×' + multiplierText(nextMult)
-        + '</b>（あと <b>' + numberText(missing) + '種類</b>）'
-      : '5種類すべてが最高レベルです';
-    return '<div class="cafe-synergy-banner' + (mult > 10000 ? ' active' : '') + '">' +
-      '<div class="cafe-synergy-main">' + currentText + '</div>' +
-      '<div class="cafe-synergy-next">' + nextText + '</div>' +
+    var now = synergyPercent(cafe.synergyMultiplierBasisPoints);
+    var goal = cafe.nextSynergyRank;
+    var next = '+' + numberText(synergyPercent(cafe.nextSynergyMultiplierBasisPoints)) + '%';
+    return '<div class="cafe-synergy-banner' + (now > 0 ? ' active' : '') + '">' +
+      '<div class="cafe-synergy-head"><b>そろえボーナス</b>' +
+      (now > 0 ? '<span>いま すべての売上 <b>+' + numberText(now) + '%</b></span>' : '') + '</div>' +
+      (goal
+        ? '<p>次の5つをすべて <b>Lv.' + numberText(goal) + '</b> にすると、'
+          + (now > 0 ? '<b>' + next + '</b> に上がります' : 'すべての売上が <b>' + next + '</b>') + '</p>' +
+          '<ul>' + SYNERGY_TRACKS.map(function (track) {
+            var tier = (cafeOwnedGear(track)[0] || { tier: 0 }).tier;
+            var done = tier >= goal;
+            return '<li' + (done ? ' class="done"' : '') + '>' + (done ? '<i role="img" aria-label="達成">✓</i>' : '')
+              + esc(EQUIPMENT_LABEL[track]) + ' <b>Lv.' + numberText(tier) + '</b></li>';
+          }).join('') + '</ul>'
+        : '<p>5つの設備がすべて最高レベルです</p>') +
       '</div>';
   }
 
@@ -4778,8 +4794,6 @@
     if (!upgrades.length) {
       return '<section class="cafe-section cafe-empty-panel" id="cafePanelequipment">設備はまだありません。</section>';
     }
-
-    var trackOrder = ['sales', 'cups', 'chapter', 'tips', 'review'];
 
     function effectText(type, value) {
       if (type === 'cups') { return '1回に +' + numberText(value) + '杯'; }
@@ -4796,7 +4810,7 @@
         ? '<p class="menu-note cafe-section-note">マイスター工具箱の効果で、設備費は現在 '
           + cafe.equipmentDiscountPercent + '%OFF です。</p>'
         : '') +
-      '<div class="equipment-paths">' + trackOrder.map(function (type) {
+      '<div class="equipment-paths">' + SYNERGY_TRACKS.map(function (type) {
         var items = upgrades.filter(function (u) { return u.effectType === type; })
           .sort(function (a, b) { return a.tier - b.tier; });
         var current = null;
@@ -7811,7 +7825,6 @@
   /** 買う前と買ったあとを比べて、上がった効果だけを返す（{ label, before, after, percent }）。 */
   function cafeGains(was, now) {
     function plusPercent(value) { return '+' + numberText(value) + '%'; }
-    function times(value) { return '×' + multiplierText(value); }
     function trophy(cafe) {   // 生涯学習トロフィーは、アイテムの数だけ学習報酬を増やす
       var owned = (cafe.items || []).filter(function (item) { return item.owned; });
       return owned.reduce(function (sum, item) {
@@ -7833,7 +7846,7 @@
     add('章ボーナス', was.chapterBonusPercent, now.chapterBonusPercent, plusPercent);
     add('正解チップ', was.quizTipPercent, now.quizTipPercent, plusPercent);
     add('復習報酬', was.reviewBonusPercent, now.reviewBonusPercent, plusPercent);
-    add('そろえボーナス', was.synergyMultiplierBasisPoints || 10000, now.synergyMultiplierBasisPoints || 10000, times);
+    add('そろえボーナス', synergyPercent(was.synergyMultiplierBasisPoints), synergyPercent(now.synergyMultiplierBasisPoints), plusPercent);
     add('居心地', was.comfortPercent, now.comfortPercent, plusPercent);
     add('店舗数', was.storeCount, now.storeCount, function (value) { return numberText(value) + '店舗'; });
     add('投資の上乗せ', was.investmentBonusPercent, now.investmentBonusPercent, plusPercent);
