@@ -12,7 +12,7 @@
  * reliefs: 画素ごとの高さと日の当たり方の絵（relief-….webp）がある背景。人の影を物の形に沿って曲げるのに使う
  * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */
 window.CAFE_ART = {
-  v: 'eca2f2fc86',
+  v: 'daac9cd7b5',
   props: {
     day: {
       pots: [1611, 2426, 841, 692, 286, 81, 746],
@@ -627,15 +627,16 @@ window.CAFE_ART = {
     "room-15": [[1262, 523, 615, "b0"], [1113, 428, 521, "b1"], [779, 283, 375, "g5"], [951, 595, 672, "g1"], [923, 541, 618, "g2"], [1032, 555, 632, "g6"], [569, 559, 636, "g0"], [588, 599, 676, "g7"], [627, 496, 573, "g4"], [733, 443, 520, "g5"], [823, 788, 865, "g7"]],
     "room-16": [[1262, 523, 615, "b0"], [1113, 428, 521, "b1"], [538, 563, 640, "g0"], [497, 583, 660, "g6"], [610, 497, 574, "g5"], [682, 533, 610, "g4"], [680, 550, 627, "g1"], [823, 788, 865, "g7"], [1058, 797, 874, "g2"]],
     "shop-01": [[1136, 469, 561, "b0"], [1369, 525, 602, "g0"]],
-    "shop-05": [[713, 519, 612, "g0"], [797, 561, 654, "b0"], [1160, 543, 635, "b1"]],
+    "shop-03": [[724, 546, 592, "g0"]],
     "shop-06": [[859, 92, 184, "g0"], [1045, 140, 232, "g1"]],
-    "shop-08": [[702, 514, 606, "g3"], [790, 558, 650, "b1"], [1160, 543, 635, "b1"], [995, 345, 438, "g0"]],
-    "shop-09": [[797, 561, 654, "b1"]],
-    "shop-10": [[728, 522, 614, "g0"]],
-    "shop-11": [[711, 519, 611, "g0"], [796, 561, 653, "b1"], [1147, 549, 642, "b1"]],
-    "shop-12": [[730, 528, 620, "g0"], [815, 571, 663, "b1"], [1143, 551, 644, "b1"]],
-    "shop-14": [[723, 524, 617, "g0"], [804, 565, 657, "b1"]],
-    "shop-15": [[804, 565, 657, "b0"]]
+    "shop-08": [[652, 535, 583, "g4"], [679, 521, 570, "g1"], [1137, 590, 638, "g5"], [998, 344, 436, "g0"]],
+    "shop-09": [[661, 523, 576, "g0"]],
+    "shop-10": [[670, 555, 600, "g0"], [742, 519, 565, "g5"]],
+    "shop-11": [[677, 506, 563, "g4"], [1162, 578, 625, "g4"]],
+    "shop-12": [[714, 543, 591, "g5"]],
+    "shop-14": [[678, 545, 593, "g7"]],
+    "shop-15": [[724, 521, 575, "g0"]],
+    "shop-16": [[700, 525, 574, "g0"]]
   },
   reliefs: ["decor-day", "decor-dusk", "decor-night", "decor-space", "props-day", "props-dusk", "props-night", "props-space", "room-02", "room-03", "room-04", "room-05", "room-06", "room-07", "room-08", "room-09", "room-10", "room-11", "room-12", "room-13", "room-14", "room-15", "room-16", "shop-01", "shop-02", "shop-03", "shop-04", "shop-05", "shop-06", "shop-07", "shop-08", "shop-09", "shop-10", "shop-11", "shop-12", "shop-13", "shop-14", "shop-15", "shop-16"],
   icons: ["mat", "menuboard", "grindstand", "espressobar", "roaster", "pos", "cupstatue", "flagroaster", "airboard", "globe", "holosign", "goldcup", "cloudtower", "orrery", "hourglass", "altar", "mugs", "handmill", "brew", "barseats", "kitchen", "mobile", "delivery", "robot", "smartkitchen", "lab", "orbitroaster", "planetbrew", "cluster", "sunball", "singularity", "omega", "stampdesk", "dripstand", "pastry", "livestage", "longtable", "beancrates", "packline", "catering", "festbar", "ferris", "summit", "roundtable", "galaxybar", "musicbox", "portal", "genesis", "tipjar", "cookies", "latte", "cakes", "flight", "school", "vipseat", "concierge", "sofa", "champagne", "chest", "trophy", "oracle", "starbar", "wisdom", "throne", "refill", "memoboard", "shelfcase", "herbs", "siphon", "journal", "bell", "archive", "clock", "library", "bookcase", "memroaster", "neural", "corridor", "memory", "immortal", "warmpot", "selfbar", "kiosk", "brewline", "checkout", "server", "forecast", "control", "vending", "autocafe", "grid", "aicore", "cloudcore", "dronedock", "quantum", "eternalai", "drip_statue", "tamper", "stampbook", "luckycoin", "madeleine", "megaphone", "rushbell", "boostblend", "truck", "holecake", "mapboard", "invitation", "toolbox", "droplet", "goldencoin", "notebook", "lifetrophy", "ooroaster", "pipeline", "threads", "hq", "triblend", "ctltower", "blueprint", "crown"],

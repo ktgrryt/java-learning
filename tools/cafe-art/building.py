@@ -131,6 +131,8 @@ def inside(n, plan, h, glow, lit, region=None):
                 kit.bpy.data.objects.remove(o)
             continue
         pts = [o.matrix_world @ Vector(c) - Vector((x, y, rooms.Z)) for o in obs if o.type != 'LIGHT' for c in o.bound_box]
+        if not pts:         # 小さな絵（render.thumb）で、中身を置かなかった家具
+            continue
         far = lambda k: (max(p.x for p in pts) * k + X - x1 + .22, y0 + .22 - Y - min(p.y for p in pts) * k,
                          max(p.x - p.y for p in pts) * k + X - Y - limit, x0 + .08 - X - min(p.x for p in pts) * k, Y + max(p.y for p in pts) * k - y1 + .08)
         k = SMALL
