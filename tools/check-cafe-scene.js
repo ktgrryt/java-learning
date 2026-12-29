@@ -463,7 +463,8 @@ ok('Javaの話は、全部が実在するレッスンに結び付いている（
 var lines = talk.beginners.slice();
 var PARTS = ['any', 'seated', 'order', 'wait', 'cup', 'leaving', 'out', 'space'];
 Object.keys(talk.cast).forEach(function (look) { PARTS.forEach(function (part) { lines = lines.concat(talk.cast[look][part] || []); }); });
-[talk.shop, talk.java].forEach(function (group) { Object.keys(group).forEach(function (key) { lines = lines.concat(group[key]); }); });
+[talk.shop, talk.java].concat(Object.keys(talk.stage).map(function (level) { return talk.stage[level]; }), Object.keys(talk.course).map(function (id) { return talk.course[id]; }))
+  .forEach(function (group) { Object.keys(group).forEach(function (key) { lines = lines.concat(group[key]); }); });
 var long = lines.filter(function (text) { return !text || text.length > 40; });
 var twice = lines.filter(function (text, i) { return lines.indexOf(text) !== i; });
 if (long.length || twice.length) { console.log(long.concat(twice).join('\n')); }
@@ -471,18 +472,33 @@ ok('セリフはどれも40字までで、同じものが2つ無い（' + lines.
 var LOOKS_NEEDED = [0, 1, 2, 3, 4, 5, 6, 7].map(function (k) { return 'p' + k; }).concat([0, 1, 2, 3].map(function (k) { return 's' + k; }));
 Object.keys(index.folk).forEach(function (name) { index.folk[name].forEach(function (p) { LOOKS_NEEDED.push(p[3]); }); });
 ok('絵に出てくる人の全員に、その人のセリフがある（' + Object.keys(talk.cast).length + '人）', LOOKS_NEEDED.every(function (look) { return !!talk.cast[look]; }));
+var missing = [];
+for (var rank = 1; rank <= scene.maxLevel; rank++) {
+  // その店に居る人 = 歩いている人（宇宙の店では宇宙服の4人）と、店の外・店内の絵に描き込まれた人
+  LOOKS_NEEDED.slice(0, 12).filter(function (look) { return look[0] === (scene.lightOf(rank) === 'space' ? 's' : 'p'); })
+    .concat((index.folk['shop-' + two(rank)] || []).concat(index.folk['room-' + two(rank)] || []).map(function (p) { return p[3]; }))
+    .forEach(function (look) { if (!((talk.stage[rank] || {})[look] || []).length) { missing.push(rank + look); } });
+}
+if (missing.length) { console.log(missing.join(' ')); }
+ok('どのランクの店でも、そこに居る全員に、その店を見て言うことがある', !missing.length);
+var partIds = JSON.parse(fs.readFileSync(path.join(root, 'content/manifest.json'), 'utf8')).parts.map(function (part) { return part.id; });
+ok('編の話が、教材の編と1対1で対応する（' + partIds.length + '編）', partIds.slice().sort().join() === Object.keys(talk.course).sort().join()
+  && partIds.every(function (id) { return talk.course[id].going.length && talk.course[id].done.length; }));
 
 /* 始めたばかり・途中・全部終えた人の3通りで確かめる。 */
 function shopState(lessonIds, more) {
   return Object.assign({ level: 1, toNext: 6, gear: [], decor: [], equipped: 0, buyable: 0, cups: 0, cupsText: '0', stores: 1, storesText: '1', capped: false,
-    rush: false, vipNext: false, stars: 0, streak: 0, reviews: 0, chapter: '', chapters: 0, finished: false, lessons: lessonIds }, more || {});
+    rush: false, vipNext: false, stars: 0, streak: 0, reviews: 0, quizzes: 0, invest: 0, chapter: '', left: 0, done: '', chapters: 0, percent: 0,
+    part: '', partId: '', lastPartId: '', partsDone: 0, finished: false, lessons: lessonIds }, more || {});
 }
 var DOINGS = ['seated', 'ordering', 'queued', 'choosing', 'served', 'found', 'leaving', 'coming', 'passing', 'inside'];
 [['始めたばかりの人', shopState([]), [1, 2]],
   ['第8章の途中の人', shopState(['1-1', '2-1', '4-1', '5-1', '6-1', '7-1', '8-1'], { gear: ['追加マグセット'], decor: ['木の看板'], equipped: 1, buyable: 2, stores: 14, storesText: '14', cups: 5e4, cupsText: '5万',
-    rush: true, vipNext: true, capped: true, toNext: 3, reviews: 4, stars: 50, streak: 5, chapters: 7, chapter: 'クラスとインスタンス' }), [3, 4, 5, 6]],
+    rush: true, vipNext: true, capped: true, toNext: 3, reviews: 4, stars: 50, streak: 5, chapters: 7, chapter: 'クラスとインスタンス',
+    left: 3, done: 'メソッド', quizzes: 40, percent: 7, part: 'Java基礎編', partId: 'java-se' }), [3, 4, 5, 6]],
   ['全部終えた人', shopState(Object.keys(lessons), { toNext: 0, gear: ['星雲の焙煎機', '銀河の棚'], equipped: 9, stores: 2048, storesText: '2,048', cups: 1e9, cupsText: '10億',
-    finished: true, streak: 30, reviews: 99, chapters: 71, stars: 672 }), [7, 8, 9, 10, 11, 12, 13, 14, 15, 16]]
+    finished: true, streak: 30, reviews: 99, chapters: 71, stars: 672,
+    done: '開発の全体像と工程', quizzes: 1200, invest: 5, percent: 100, lastPartId: 'business-capstone', partsDone: 8 }), [7, 8, 9, 10, 11, 12, 13, 14, 15, 16]]
 ].forEach(function (each) {
   var owner = {};
   Object.keys(talk.java).forEach(function (id) { talk.java[id].forEach(function (text) { owner[text] = id; }); });
@@ -532,6 +548,47 @@ var DOINGS = ['seated', 'ordering', 'queued', 'choosing', 'served', 'found', 'le
   ok(each[0] + 'の店で、別々の人が同じセリフを言わない（同じ見た目の人どうしでも）', !shared.length && !same.length);
   ok(each[0] + 'の店で、1人が同じセリフを続けて言わない', !stuck.length);
 });
+
+/* 進み具合の話は、数や名前を埋めて文にする。値の境目を総当たりして、どの組み合わせでも読める文になり、人どうしでかぶらないことを見る。 */
+(function () {
+  var owners = { town: {}, space: {} };      // 街の人と宇宙の人は同じ店に居ないので、別々に見る
+  var broken = [];
+  var count = 0;
+  var told = {};       // 「数や名前で変わる話」を、1度でも言った人
+  var STEPS = { left: [0, 1, 2, 3, 4, 12], streak: [0, 3, 7, 10, 14, 30, 1000], stars: [1, 10, 30, 50, 100, 672], reviews: [0, 1, 5, 10, 672], quizzes: [0, 5, 10, 30, 1500],
+    percent: [0, 1, 50, 80, 99], chapters: [0, 1, 2, 3, 5, 71], partsDone: [0, 1, 7], stores: [1, 2, 4, 8, 16, 100, 1000, 2048], level: [1, 2, 3, 4, 6, 8, 10, 16], toNext: [0, 1, 5, 60],
+    cups: [0, 1000, 1e6, 1e12], equipped: [0, 1, 5, 8, 26], invest: [0, 1, 99] };
+  function look(now) {
+    ['town', 'space'].forEach(function (place) {
+      var owner = owners[place];
+      Object.keys(talk.cast).filter(function (who) { return who[0] !== (place === 'space' ? 'p' : 's'); }).forEach(function (who) {
+        talk.repertoire({ key: 'x', look: who, doing: 'passing', space: place === 'space', level: 1 }, now).now.forEach(function (text) {
+          count++;
+          told[who] = true;
+          if (typeof text !== 'string' || text.length > 40 || /undefined|NaN|null|false|\[object/.test(text)) { broken.push(who + ': ' + text); }
+          if (owner[text] && owner[text] !== who) { broken.push(owner[text] + 'と' + who + ': ' + text); }
+          owner[text] = who;
+        });
+      });
+    });
+  }
+  var names = { chapter: '計算とキーボード入力あいうえ', done: 'モダンな書き方あいうえおかき', part: 'システム開発ライフサイクル編', partId: 'sdlc', lastPartId: 'java-se',
+    gear: ['世界ブランドの地球儀あいうえお'], decor: ['カップのステンドグラスあいうえ', 'カップのステンドグラスあいうえ'], buyable: 1, rush: true, vipNext: true, capped: true };
+  look(shopState([]));
+  Object.keys(STEPS).forEach(function (key) {
+    STEPS[key].forEach(function (value) {
+      [false, true].forEach(function (finished) {
+        var now = shopState(['1-1'], Object.assign({ finished: finished }, names));
+        now[key] = value;
+        now.storesText = now.stores.toLocaleString('ja-JP');
+        now.cupsText = now.cups < 1e4 ? String(now.cups) : '1,234.5兆';
+        look(now);
+      });
+    });
+  });
+  if (broken.length) { console.log(broken.slice(0, 8).join('\n')); }
+  ok('店と学習の進み具合の話は、どんな値でも40字までの文になり、人どうしでかぶらない（のべ' + count + '個）', !broken.length && Object.keys(talk.cast).every(function (who) { return told[who]; }));
+})();
 
 /* 店名の表記は「Java Café」で統一する。画面の小さなラベルも総大文字にしない
    （店舗網の見出し・報酬通知の小見出し・獲得履歴の小見出しが該当）。 */

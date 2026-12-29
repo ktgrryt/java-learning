@@ -4209,6 +4209,9 @@
     var view = cafeSceneView(cafeInside);
     var stars = state.progress.starCount;
     var studying = state.chapters.filter(function (ch) { return !ch.cleared && ch.clearedCount > 0; }).pop();
+    var doneChapters = state.chapters.filter(function (ch) { return ch.cleared; });
+    var doneParts = curriculumParts().filter(function (part) { return chaptersOfPart(part).every(function (ch) { return ch.cleared; }); });
+    var part = studying && partOfChapter(studying);
     function nameOf(item) { return item.name; }
     return {
       level: level.level,
@@ -4227,9 +4230,19 @@
       stars: stars,
       streak: Number(state.progress.streak || 0),
       reviews: Number(cafe.reviewedTasks || 0),
+      quizzes: Number(state.quizCorrect || 0),
+      invest: Number(cafe.investmentLevel || 0),
       chapter: studying ? studying.title : '',
-      chapters: state.chapters.filter(function (ch) { return ch.cleared; }).length,
-      finished: state.chapters.every(function (ch) { return ch.cleared; }),
+      // いまの章の残りのレッスン。事前確認は章のクリアに要らないので数えない
+      left: studying ? studying.lessons.filter(function (lesson) { return !lesson.cleared && lesson.type !== 'preflight'; }).length : 0,
+      done: doneChapters.length ? doneChapters[doneChapters.length - 1].title : '',
+      chapters: doneChapters.length,
+      percent: state.totalTasks ? Math.floor(stars / state.totalTasks * 100) : 0,      // 切り捨て。全部終える前に100%と言わないため
+      part: part ? part.title : '',
+      partId: part ? part.id : '',
+      lastPartId: doneParts.length ? doneParts[doneParts.length - 1].id : '',
+      partsDone: doneParts.length,
+      finished: doneChapters.length === state.chapters.length,
       lessons: allLessons().filter(function (lesson) { return lesson.cleared; }).map(function (lesson) { return lesson.id; })
     };
   }

@@ -395,7 +395,8 @@ function connect(url) {
     const real = CafeTalk.line;
     CafeTalk.line = (who, now) => {
       const text = real(who, now);
-      if (by[text] && by[text] !== who.key) { same.push(text); }
+      // 帰った人が言ったことは、後から来た人が言ってもよい（cafe-talk.js の line）。居合わせている人どうしだけを比べる
+      if (by[text] && by[text] !== who.key && who.here.includes(by[text])) { same.push(text); }
       by[text] = who.key; people.add(who.key);
       return text;
     };
@@ -406,7 +407,7 @@ function connect(url) {
     CafeTalk.line = real;
     return { people: people.size, lines: Object.keys(by).length, same };
   })()`);
-  check(voices.people > 3 && voices.lines > voices.people * 2 && !voices.same.length, '1人がいくつもセリフを持ち、別々の人が同じことを言わない', voices);
+  check(voices.people > 3 && voices.lines > voices.people * 2 && !voices.same.length, '1人がいくつもセリフを持ち、居合わせた別々の人が同じことを言わない', voices);
   await send('Emulation.clearDeviceMetricsOverride');
   await sleep(300);
   check(touch.gear > 0 && touch.shook === touch.gear && touch.settled, '店の設備を押すと揺れ、すぐに収まる', touch);
