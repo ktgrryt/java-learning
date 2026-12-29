@@ -531,6 +531,10 @@ const KEYS = {
   check(mac ? note.indexOf('Ctrl+P / Ctrl+N') >= 0 : note.indexOf('Ctrl+P') < 0,
     mac ? 'ショートカットの案内に Ctrl+P / Ctrl+N が出ている'
         : 'macOS以外では案内に Ctrl+P / Ctrl+N を出さない', note);
+  // 「⇧ を足すと」のように省くと、Shift だけ押せばよいように読める
+  const mod = mac ? '⌘' : 'Ctrl';
+  check(note.indexOf(`${mod} + Enter で提出`) >= 0 && note.indexOf(`${mod} + Shift + Enter で試しに実行`) >= 0,
+    '提出と試しに実行のキーを、省略せずに書いている', note);
 
   if (!mac) {
     console.log('    （macOS以外なので Ctrl+P / Ctrl+N の割り当ては無効。移動の検査は飛ばす）');

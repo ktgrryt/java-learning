@@ -3306,7 +3306,8 @@
       '<article class="lesson-view review-view review-quiz-view">' +
       '  <div class="task-block-head">' +
       '    <h2 class="task-no">クイズ</h2>' +
-      '    <span class="task-lesson">' + esc(displayLessonId(lesson)) + ' ' + esc(lesson.title) + '</span>' +
+      '    <span class="task-lesson">' + lessonPlaceHtml(lesson,
+             lesson.quizzes.length > 1 ? 'Q' + (entry.index + 1) : '') + '</span>' +
       '    <span class="quiz-note">チップは出ません</span>' +
       '    <span class="task-head-status"></span>' +
       '    <nav class="review-nav" id="reviewNav" aria-label="復習の進み方"></nav>' +
@@ -3360,8 +3361,7 @@
     }).join('');
     return '<div class="quiz-item">' +
       '  <div class="quiz-item-head">' +
-      '    <div class="quiz-q"><span class="quiz-no">Q' + (index + 1) + '</span>' +
-           renderMarkdown(quiz.question) + '</div>' +
+      '    <div class="quiz-q">' + renderMarkdown(quiz.question) + '</div>' +
            quizBookmarkButtonHtml(lesson, index) +
       '  </div>' +
       '  <div class="quiz-choices">' + choices + '</div>' +
@@ -3429,6 +3429,17 @@
       if (candidate.id === task.id) { index = i; }
     });
     return index;
+  }
+
+  /**
+   * 見出しに添える、教材の中での場所（「1-1 Hello, Java! · 問題1」）。
+   *
+   * 復習では、教材での番号を見出しの「問題」「クイズ」に付けない。ヘッダに「3 / 7項目」と
+   * 出ている隣に「問題1」とあると、復習の1問目なのか教材の1問目なのかが読めない
+   * （2026-12・利用者の指摘）。番号はレッスン名に続けて、復習ホームの一覧と同じ書き方にする。
+   */
+  function lessonPlaceHtml(lesson, name) {
+    return esc(displayLessonId(lesson)) + ' ' + esc(lesson.title) + (name ? ' · ' + esc(name) : '');
   }
 
   /** 復習のヘッダに出す現在地。セットの何項目目か、1問だけ開いているのか。 */
@@ -3499,20 +3510,23 @@
   }
 
   /**
-   * 「もう理解した」のボタン1つ。押したあとは「戻す」に変わる。
+   * 「もう理解した」と、それを押したあとの表示。
    *
-   * 見た目を ghost にしてあるのは、復習の主動線があくまで「解いて次へ」で、こちらは
+   * <b>いまの状態は文字、これからする操作はボタン</b>、と形を分ける。以前はどちらの状態も
+   * 「120日後まで出しません」と書いたボタン1つで、押す前なのか押したあとなのかが読めなかった
+   * （2026-12・利用者の指摘）。押す前は「押すとどうなるか」をボタンの下に添え、押したあとは
+   * 状態を枠のない文字にして、ボタンは「元に戻す」だけにする。
+   *
+   * ボタンの見た目を ghost にしてあるのは、復習の主動線があくまで「解いて次へ」で、こちらは
    * 寄り道の操作だからである（主ボタンと同じ強さで並べると、飛ばすほうへ誘ってしまう）。
    */
   function reviewEaseButtonHtml(key) {
     var eased = reviewEased && reviewEased.key === key ? reviewEased : null;
+    var button = '<button class="ghost-btn' + (eased ? ' small' : '') + '" id="reviewEaseBtn" type="button"'
+      + ' aria-describedby="reviewEaseNote">' + (eased ? '元に戻す' : 'もう理解した') + '</button>';
     return eased
-      ? '<button class="ghost-btn done" id="reviewEaseBtn" type="button"'
-        + ' title="次に出るのは' + eased.days + '日後です。押すと元の期限へ戻します">'
-        + '' + eased.days + '日後まで出しません（戻す）</button>'
-      : '<button class="ghost-btn" id="reviewEaseBtn" type="button"'
-        + ' title="復習の間隔をいちばん先まで飛ばします（あとで一覧から選べば解き直せます）">'
-        + 'もう理解した（' + reviewEaseDays() + '日後まで出しません）</button>';
+      ? '<b class="review-ease-done" id="reviewEaseNote">' + CHECK_ICON + eased.days + '日後まで出しません</b>' + button
+      : button + '<small id="reviewEaseNote">押すと、次に出るのは' + reviewEaseDays() + '日後になります</small>';
   }
 
   /**
@@ -3524,7 +3538,7 @@
     var host = document.getElementById('reviewEase');
     if (!host) { return; }
     host.innerHTML = reviewEaseButtonHtml(target.key);
-    host.firstChild.addEventListener('click', function () { toggleReviewEase(target); });
+    document.getElementById('reviewEaseBtn').addEventListener('click', function () { toggleReviewEase(target); });
   }
 
   function renderTaskEase() {
@@ -3569,6 +3583,9 @@
             : 'この問題はまだ復習の対象ではありません');
         }
         renderReviewEase(target);
+        // 描き直すとボタンが入れ替わる。キーボードで押した人の居場所を失わせない
+        var next = document.getElementById('reviewEaseBtn');
+        if (next && document.activeElement === document.body) { next.focus({ preventScroll: true }); }
       })
       .catch(function (err) { reviewEased = null; renderReviewEase(target); toastError(err); });
   }
@@ -5385,7 +5402,7 @@
     if (currentView === 'reviewTask') {
       var task = findTask(lesson, reviewTaskId);
       return [{ key: 'read', label: '解説' }].concat(task
-        ? [{ key: 'task-' + task.id, label: taskName(task, taskIndexOf(lesson, task)) }] : []);
+        ? [{ key: 'task-' + task.id, label: '問題' }] : []);
     }
     var steps = [{ key: 'read', label: '解説', done: lessonStarted(lesson) }];
     lesson.tasks.forEach(function (task, index) {
@@ -5909,11 +5926,14 @@
     var tryable = !artifact && !multiFile;
     // SQLは入力を読まない。用意した表に対して流す
     var tryInput = tryable && !sql ? tryInputHtml(task) : '';
-    var shortcut = multiFile
-      ? '⌘/Ctrl + Enter で実行'
-      : artifact
-      ? '⌘/Ctrl + Enter で検証'
-      : (sql ? '' : 'Tab で補完　') + '⌘/Ctrl + Enter で提出　⇧ を足すと試しに実行';
+    // キーは省略せずに全部書く。「⇧ を足すと試しに実行」では、Shift だけ押せばよいように読める
+    // （2026-12・利用者の指摘）。長くなるぶん、⌘ と Ctrl は使っているパソコンのほうだけを出す。
+    // 1つずつ span で包むのは、幅が足りないときに組み合わせの途中で折り返させないため
+    var mod = isMacKeys() ? '⌘' : 'Ctrl';
+    var shortcut = (multiFile ? [mod + ' + Enter で実行']
+      : artifact ? [mod + ' + Enter で検証']
+      : (sql ? [] : ['Tab で補完']).concat(mod + ' + Enter で提出', mod + ' + Shift + Enter で試しに実行'))
+      .map(function (text) { return '<span>' + text + '</span>'; }).join('　');
 
     // 復習モードでは緑にしない（→ taskStatusHtml）
     var cleared = !review && !!task.cleared;
@@ -5924,9 +5944,10 @@
     block.id = 'task-' + n;
     block.innerHTML =
       '<div class="task-block-head">' +
-      '  <h2 class="task-no">' + taskName(task, index) + '</h2>' +
+      '  <h2 class="task-no">' + (review ? '問題' : taskName(task, index)) + '</h2>' +
       '  <span class="task-kind task-kind-' + esc(task.kind) + '">' + esc(task.label) + '</span>' +
-      '  <span class="task-lesson">' + esc(displayLessonId(lesson)) + ' ' + esc(lesson.title) + '</span>' +
+      '  <span class="task-lesson">' + lessonPlaceHtml(lesson,
+           review && lesson.tasks.length > 1 ? taskName(task, index) : '') + '</span>' +
       '  <span class="task-head-status" id="taskStatus-' + n + '">' +
            taskStatusHtml(task, cleared) +
       '  </span>' +
@@ -6738,9 +6759,13 @@
         + '件</b> の隠しテストがあります。</p>'
       : '';
 
-    // 問題文にもう同じ出力が書いてあるなら、表をくり返さない
-    if (!usesStdin && task.type !== 'sql' && task.visibleCases.length === 1
-        && trimLines(task.task).indexOf(trimLines(task.visibleCases[0].expected)) >= 0) {
+    // 問題文にもう同じ出力が書いてあるなら、表をくり返さない。ただしスペースを含む出力は、
+    // コードの枠（```）で書いてあるときだけ「書いてある」とみなす ―― 文の中の `Java 21.0 ready=true` は
+    // 行の折り返しがスペースに当たると、そこにスペースがあることが見えない（2026-12・利用者の指摘）
+    var same = !usesStdin && task.type !== 'sql' && task.visibleCases.length === 1
+      ? trimLines(task.visibleCases[0].expected) : '';
+    var written = /\s/.test(same) ? (task.task.match(/```[\s\S]*?```/g) || []).join('\n') : task.task;
+    if (same && trimLines(written).indexOf(same) >= 0) {
       return '<div class="cases cases-same"><p class="case-hidden-note">上の例と同じ出力になれば合格です。</p>' + hiddenNote + '</div>';
     }
 
