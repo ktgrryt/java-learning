@@ -70,6 +70,10 @@ public final class ErrorTranslator {
             case "compiler.err.cant.resolve", "compiler.err.cant.resolve.args",
                  "compiler.err.cant.resolve.location", "compiler.err.cant.resolve.location.args" -> {
                 String name = symbolName(msg);
+                String typoHint = commonTypoHint(name);
+                if (typoHint != null) {
+                    return typoHint;
+                }
                 String importable = importPackageOf(name);
                 if (importable != null) {
                     return "「" + name + "」を使うには import が必要です。いちばん上（`class` より前）へ"
@@ -78,6 +82,26 @@ public final class ErrorTranslator {
                 String subject = name != null ? "「" + name + "」" : "この名前";
                 return subject + " が見つかりません。つづりが合っているか、使う前に値を用意できているか、"
                         + "大文字と小文字が合っているかを確かめましょう（Javaは大文字と小文字を区別します）。";
+            }
+            case "compiler.err.illegal.char" -> {
+                if (msg.contains("\\u3000")) {
+                    return "全角スペース（　）が混ざっています。見た目は空白ですが Java ではエラーになります。"
+                            + "半角スペースに打ち直しましょう。";
+                }
+                return "Java のコードに使えない文字（全角の記号 `；` `（` `）` `”` や全角スペースなど）が混ざっています。"
+                        + "半角で打ち直しましょう。";
+            }
+            case "compiler.err.cant.assign.val.to.var", "compiler.err.cant.assign.val.to.final.var" -> {
+                return "`final` を付けた変数は、最初の1回を入れたあとに書き換えられません。"
+                        + "後から値を変えたい変数なら `final` を外しましょう。";
+            }
+            case "compiler.err.unreported.exception.need.to.catch.or.throw" -> {
+                return "失敗するかもしれない処理（検査例外）の備えが必要です。"
+                        + "`try { ... } catch (...) { ... }` で受け止めるか、メソッド宣言に `throws ...` を付けましょう。";
+            }
+            case "compiler.err.method.does.not.override.superclass" -> {
+                return "`@Override` を付けたメソッドが、親クラスやインターフェースの宣言と一致していません。"
+                        + "メソッド名・引数の型と数・戻り値の型を見比べましょう。";
             }
             case "compiler.err.prob.found.req", "compiler.err.prob.found.req.1" -> {
                 if (msg.contains("double") && msg.contains("int")) {
@@ -170,6 +194,21 @@ public final class ErrorTranslator {
         }
     }
 
+    /** 初学者がよく打ち間違える代表的な識別子へのピンポイント案内。 */
+    private static String commonTypoHint(String name) {
+        if (name == null) {
+            return null;
+        }
+        return switch (name) {
+            case "string" -> "文字列の型は先頭が大文字の `String` です（小文字の `string` は使えません）。";
+            case "system" -> "`System` は先頭が大文字です（`System.out.println(...)`）。";
+            case "bool" -> "Java の真偽値の型は `bool` ではなく `boolean` です。";
+            case "printline", "pritln", "prinltn", "prinln" -> "画面出力のメソッド名は `println`（print + ln）です。";
+            case "lenght", "lenth" -> "長さは `length`（配列は `.length`、文字列は `.length()`）とつづります。";
+            default -> null;
+        };
+    }
+
     /** `';' expected` 系のヒント。足りない記号ごとに言い方を変える。 */
     private static String forMissingToken(String message) {
         String token = firstQuoted(message);
@@ -201,6 +240,9 @@ public final class ErrorTranslator {
         if (stderr.contains("StringIndexOutOfBoundsException")) {
             return "文字列の範囲外を見ています。`charAt` の添字は `0` から `length() - 1` までです。";
         }
+        if (stderr.contains("IndexOutOfBoundsException")) {
+            return "リストなどの範囲外の番号を見ています。添字は `0` から `size() - 1` までです。";
+        }
         if (stderr.contains("NullPointerException")) {
             return "まだ何も入っていない（null の）変数を使おうとしています。"
                     + "`new` や代入を忘れていないか確かめましょう。";
@@ -217,6 +259,14 @@ public final class ErrorTranslator {
         }
         if (stderr.contains("NoSuchElementException")) {
             return "読む入力が足りません。`Scanner` で読む回数と、与えられた入力の数が合っているか確かめましょう。";
+        }
+        if (stderr.contains("ConcurrentModificationException")) {
+            return "拡張 `for` ループで回している途中にリストを追加・削除しています。"
+                    + "`removeIf` を使うか、別のリストへ集めてから処理しましょう。";
+        }
+        if (stderr.contains("UnsupportedOperationException")) {
+            return "変更できないリストやマップ（`List.of(...)` / `Map.of(...)` など）を書き換えようとしています。"
+                    + "変更したいときは `new ArrayList<>(...)` などで作り直しましょう。";
         }
         if (stderr.contains("StackOverflowError")) {
             return "メソッドが自分自身を呼び続けています。再帰が止まる条件があるか確かめましょう。";
