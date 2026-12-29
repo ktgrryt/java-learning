@@ -7224,7 +7224,7 @@
         putResult(result, html + '</div>');
         return;
       }
-      html += res.allPass ? passPanelHtml(res, taskId, res.checks.length + '件すべて有効です', fresh)
+      html += res.allPass ? passPanelHtml(res, taskId, '正解', fresh)
         : '<h2 class="card-h">' + res.checks.length + '件中' + (res.checks.length - res.passedCount)
           + '件が、条件を満たしていません</h2>';
       if (!res.allPass) {
@@ -7253,10 +7253,10 @@
     var total = res.cases.length;
     var sourceFailures = res.sourceFailures || [];
     var outputAllPass = res.passedCount === total;
-    html += res.allPass ? passPanelHtml(res, taskId, total + '件すべて正解', fresh)
+    html += res.allPass ? passPanelHtml(res, taskId, '正解', fresh)
       : '<h2 class="card-h">' + (sourceFailures.length && outputAllPass
-        ? '出力は' + total + '件とも合っています。書き方を確認しましょう'
-        : total + '件中' + (total - res.passedCount) + '件で、' + (sqlTask ? '結果' : '出力') + 'が期待と違います')
+        ? '出力は合っています。書き方を確認しましょう'
+        : (total > 1 ? total + '件中' + (total - res.passedCount) + '件で、' : '') + (sqlTask ? '結果' : '出力') + 'が期待と違います')
         + '</h2>';
 
     if (sourceFailures.length) {
