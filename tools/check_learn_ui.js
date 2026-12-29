@@ -304,6 +304,34 @@ const HELPERS = `window.__t = {
   check(tried.submits === 0 && tried.stars === '0' && tried.status === '',
     '/api/submit を呼ばず、★もクリア済みの印も動かない', tried);
 
+  // 結果を畳むと、縮めていたコード欄が元の高さへ戻る。もう一度走らせたら開いて出る
+  const fold = await ev(`(async () => {
+    const host = document.getElementById('result-${TASK}');
+    const work = host.closest('.task-work');
+    const ta = document.querySelector('#task-${TASK} .editor-input');
+    const card = () => host.querySelector('.card-try');
+    const open = ta.offsetHeight;
+    card().querySelector('summary').click();
+    await window.__t.sleep(200);
+    const head = card().querySelector('summary').getBoundingClientRect();
+    const got = { open: open, folded: ta.offsetHeight, shut: !card().open,
+      headInView: head.height > 0 && head.bottom <= work.getBoundingClientRect().bottom + 1,
+      overflow: work.scrollHeight - work.clientHeight };
+    card().querySelector('summary').click();
+    await window.__t.sleep(200);
+    got.reopened = ta.offsetHeight;
+    card().querySelector('summary').click();
+    const before = card();
+    document.getElementById('tryBtn-${TASK}').click();
+    await window.__t.until(() => card() && card() !== before);
+    got.again = card().open;
+    return got;
+  })()`);
+  check(fold.shut && fold.folded >= fold.open + 80 && fold.headInView && fold.overflow <= 1
+    && fold.reopened === fold.open,
+    '試しに実行した結果を畳むとコード欄が広がり、見出しは見えたまま残る', fold);
+  check(fold.again, 'もう一度試しに実行すると、結果は開いて出る', fold);
+
   // ── 誤答（採点結果の描画と、★が増えないこと）──────────────────
   const wrong = await ev(`(async () => {
     window.__t.type('public class Main {\\n  public static void main(String[] args) {\\n'
@@ -397,9 +425,10 @@ const HELPERS = `window.__t = {
       submitResponse: window.__jqSubmits[window.__jqSubmits.length - 1] || null
     });
   })()`);
-  check(pass.verdict === 'ok' && pass.passedCases >= 1, '模範解答が合格として描かれる', {
-    verdict: pass.verdict, passed: pass.passedCases, text: pass.text
+  check(pass.verdict === 'ok' && pass.stamp, '模範解答が合格として描かれる', {
+    verdict: pass.verdict, stamp: pass.stamp, text: pass.text
   });
+  check(pass.passedCases === 0, '全部通ったときは、ケースの一覧を出さない', { passed: pass.passedCases, text: pass.text });
   check(pass.stars === '1' && pass.status.indexOf('クリア済み') >= 0 && pass.stepDone,
     '★が増え、問題の見出しと「レッスンの流れ」に済みの印が付く',
     { stars: pass.stars, status: pass.status, stepDone: pass.stepDone });
@@ -2416,6 +2445,17 @@ const HELPERS = `window.__t = {
     const before = { width: window.innerWidth, hidden: document.getElementById('toc').hidden };
     const host = document.getElementById('toc');
     if (host.hidden) { return { skipped: true, before: before }; }
+    // 読む列の左右の空き。サイドバーを閉じた広い窓では、目次があっても中央に来る
+    const sideWasHidden = document.body.classList.contains('sidebar-hidden');
+    document.body.classList.add('sidebar-hidden');
+    const area = document.getElementById('content');
+    const sheet = document.querySelector('.step-read').getBoundingClientRect();
+    const gaps = {
+      left: Math.round(sheet.left - area.getBoundingClientRect().left),
+      right: Math.round(area.getBoundingClientRect().left + area.clientWidth - sheet.right),
+      width: Math.round(sheet.width)
+    };
+    document.body.classList.toggle('sidebar-hidden', sideWasHidden);
     const links = [].slice.call(host.querySelectorAll('.toc-link'));
     const labels = links.map(b => b.textContent.trim().replace(/\s+/g, ' '));
     const main = document.getElementById('content');
@@ -2437,7 +2477,7 @@ const HELPERS = `window.__t = {
     window.__t.step('task-${TASK}');
     const inTask = !host.hidden;
     return {
-      inTask: inTask, wanted: taskLink.textContent.trim().replace(/\s+/g, ' '),
+      gaps: gaps, inTask: inTask, wanted: taskLink.textContent.trim().replace(/\s+/g, ' '),
       labels: labels,
       first: first.trim().replace(/\s+/g, ' '),
       jumped: jumped,
@@ -2451,6 +2491,8 @@ const HELPERS = `window.__t = {
     // 問題への移動はヘッダの「レッスンの流れ」が受け持つ。同じ行き先を2か所に置かない
     check(!toc.error && toc.labels.length >= 2 && !toc.labels.some(l => /問題\d/.test(l)),
       '目次に解説の見出しが並ぶ', toc.labels);
+    check(!!toc.gaps && Math.abs(toc.gaps.left - toc.gaps.right) <= 2 && toc.gaps.width === 860,
+      '目次が出ていても、解説は中央に置かれる', toc.gaps);
     check(toc.jumped && Math.abs(toc.offset) <= 24,
       '目次を押すとその段の先頭へスクロールする', { offset: toc.offset, jumped: toc.jumped });
     check(toc.current === toc.wanted && toc.current !== toc.first, '読んでいる段へ印が移る',
@@ -2675,8 +2717,18 @@ const HELPERS = `window.__t = {
     const ta = block.querySelector('.editor-input');
     ta.focus();
     document.execCommand('insertText', false, '/*書きかけ*/');
-    block.querySelector('.code-head .task-focus-btn').click();
+    const button = block.querySelector('.task-focus-btn');
+    button.click();
+    const restore = document.querySelector('.task-focus [data-role="restore"]').getBoundingClientRect();
+    const back = button.getBoundingClientRect();
+    window.__f.back = { label: button.textContent.trim(), count: block.querySelectorAll('.task-focus-btn').length,
+      gap: Math.round(back.left - restore.right), level: Math.round(back.top - restore.top),
+      seen: back.width > 0 && back.right <= innerWidth };
   })()`);
+  const backBtn = await ev(`window.__f.back`);
+  check(backBtn.label === '元の表示に戻す' && backBtn.count === 1 && backBtn.seen
+    && backBtn.gap >= 0 && backBtn.gap <= 12 && backBtn.level === 0,
+    '「元の表示に戻す」は「ひな形に戻す」の右に出る（押した所から動かない）', backBtn);
   // 結果が出る前（コード欄がいちばん高いとき）に見る。書く欄が枠より低いと、下に敷いた
   // 色付けと高さが食い違い、スクロールした位置で文字とカーソルがずれる
   const filled = await ev(`(() => {

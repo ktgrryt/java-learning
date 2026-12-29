@@ -129,7 +129,8 @@
   --topbar-h: 64px;
   --page-w: 1040px;      /* ホームと復習の幅 */
   --sidebar-w: 288px;
-  /* 目次の柱の幅。読む列（860px）とサイドバーの合計より窓が広いときだけ出す（app.js） */
+  --read-w: 860px;       /* 解説とクイズの読む列。app.js の TOC_READING_WIDTH と合わせる */
+  /* 目次の柱の幅。読む列（--read-w）とサイドバーの合計より窓が広いときだけ出す（app.js） */
   --toc-w: 210px;
 
   /* エディタの文字寸法。
@@ -695,7 +696,16 @@ body.view-cafe .stats { display: flex; align-items: center; margin-right: 8px; }
 .toc-link[aria-current="true"] { border-left-color: var(--accent); color: var(--text); font-weight: 700; }
 .toc-link-sub { padding-left: 26px; }
 
-body.toc-open .content { padding-right: calc(var(--toc-w) + 12px); }
+/* 目次の分を右だけ空けると、読む列がその半分だけ左へ寄って見える。左にも同じだけ空けて
+   中央に置く。窓が足りないときは、読む列を狭めずに済む分だけ左を空ける
+   （16px はスクロールバーの分）。 */
+body.toc-open .content {
+  --toc-room: calc(var(--toc-w) + 12px);
+  --side-room: var(--sidebar-w);
+  padding-right: var(--toc-room);
+  padding-left: clamp(24px, 100% - var(--side-room) - var(--read-w) - var(--toc-room) - 16px, var(--toc-room));
+}
+body.toc-open.sidebar-hidden .content { --side-room: 0px; }
 .loading { padding: 60px; text-align: center; color: var(--text-dim); }
 
 /* ── 設定（テーマ / コードの文字サイズ / 通知 / 実行環境 / 進捗のリセット） ──
@@ -2948,7 +2958,7 @@ kbd {
 .step-read,
 .lesson-view > .quiz:not(:empty),
 .lesson-view > .lesson-next {
-  max-width: 860px;
+  max-width: var(--read-w);
   margin-right: auto;
   margin-left: auto;
 }
@@ -3082,10 +3092,16 @@ kbd {
     resize: none;
   }
   /* 結果が出たら、コードの空いた所を詰めて、書いたコードと結果を1画面に並べる */
-  .task-block:not(.task-focus) .task-work:has(> .result:not(:empty)) > .card-code { flex: none; }
-  .task-block:not(.task-focus) .task-work:has(> .result:not(:empty)) > .card-code > .editor .editor-input {
+  .task-block:not(.task-focus) .task-work:has(> .result > .card:not(.card-try:not([open]))) > .card-code { flex: none; }
+  .task-block:not(.task-focus) .task-work:has(> .result > .card:not(.card-try:not([open]))) > .card-code > .editor .editor-input {
     min-height: 200px;
     max-height: max(200px, calc(var(--task-h) * 0.5));
+  }
+  /* 試しに実行した結果を畳んだら、残る見出し（52px）の分だけを空けて、コードへ高さを返す */
+  .task-block:not(.task-focus) .task-work:has(> .result > .card-try:not([open])) > .card-code { --ed-room: calc(var(--task-h) - 173px); }
+  .task-block:not(.task-focus) .task-work:has(> .result > .card-try:not([open])) > .card-code.has-try-input { --ed-room: calc(var(--task-h) - 320px); }
+  .task-block:not(.task-focus) .task-work:has(> .result > .card-try:not([open])) > .card-code > .editor .editor-input {
+    max-height: max(275px, var(--ed-room));
   }
 }
 
@@ -3115,8 +3131,6 @@ kbd {
    重なりは目次(20)・ヘッダ(40)より上、お祝い(100)・通知と補完の候補(120)より下。 */
 
 .task-focus-btn { display: inline-flex; align-items: center; gap: 7px; flex: none; white-space: nowrap; }
-/* ふだんはコード欄の見出しにある1つだけを見せる。見出し側は全画面から戻るときに使う */
-.task-block:not(.task-focus) .task-block-head .task-focus-btn { display: none; }
 
 body.task-focus-open { overflow: hidden; }
 
@@ -3132,7 +3146,8 @@ body.task-focus-open { overflow: hidden; }
 }
 .task-focus .task-block-head { flex: none; min-width: 0; margin: 0; padding: 6px 18px; background: var(--bg); }
 .task-focus .task-lesson { display: none; }              /* 題名は .task-focus-title が受け持つ */
-.task-focus .code-head-actions .task-focus-btn { display: none; }   /* 戻るボタンは帯の1つだけ */
+/* 戻るボタンはここにあるので、コードの列を下へ送っても隠れないようにする */
+.task-focus .code-head { position: sticky; top: 0; z-index: 3; }
 .task-focus-title {
   flex: 0 1 auto;
   min-width: 0;
@@ -3181,7 +3196,8 @@ body.task-focus-open { overflow: hidden; }
 .task-focus .task-focus-split.is-dragging { background: var(--accent); outline: none; }
 .task-focus-split-read { cursor: col-resize; }
 .task-focus-split-result { height: 9px; cursor: row-resize; }
-.task-focus .result:empty + .task-focus-split-result { display: none; }
+.task-focus .result:empty + .task-focus-split-result,
+.task-focus .result:has(> .card-try:not([open])) + .task-focus-split-result { display: none; }
 
 /* コード欄は列の残りを全部使う。行数から決めた高さ（editor.js が inline で入れる）は
    通常の表示へ戻ったときにそのまま使うので、消さずにここでだけ上書きする。 */
@@ -3208,8 +3224,8 @@ body.task-focus-open { overflow: hidden; }
 .task-focus .actions { padding-top: 10px; padding-bottom: 10px; }
 /* 結果が出たあとも、続きを直せるだけの行数を残す。入力欄は2行ぶんへ縮め（つまみで
    広げられる）、キーの案内は譲る。 */
-.task-focus .task-block-body:has(.result:not(:empty)) .try-stdin { height: 57px; }
-.task-focus .task-block-body:has(.result:not(:empty)) .shortcut-note { visibility: hidden; }
+.task-focus .task-block-body:has(.result > .card:not(.card-try:not([open]))) .try-stdin { height: 57px; }
+.task-focus .task-block-body:has(.result > .card:not(.card-try:not([open]))) .shortcut-note { visibility: hidden; }
 
 /* 復習のフッタ（次の問題へ・もう理解した）を下に敷く */
 .task-focus > .lesson-next {
@@ -3237,20 +3253,10 @@ body.task-focus-open { overflow: hidden; }
   .task-focus-title { display: none; }
 }
 
-/* 帯の幅が足りない画面では印だけにする（文字は読み上げ用に残す → .bookmark-label と同じ手） */
+/* 帯の幅が足りない画面では、種類とクリア済みの印を譲る */
 @media (max-width: 560px) {
   .task-focus .task-kind,
   .task-focus .task-clear-chip { display: none; }
-  .task-block-head .task-focus-btn { position: relative; padding: 7px 9px; }
-  .task-block-head .task-focus-btn span {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
 }
 
 /* ── マークダウン ───────────────────────────────────────────────────── */
@@ -3909,7 +3915,15 @@ pre.code-plain { color: var(--text); }
 .try-stdin:focus { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); outline: none; }
 
 /* 試しに実行した結果。採点の結果と同じ枠に出すので、採点でないことを見出しで言う */
-.try-result-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.try-result-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; cursor: pointer; list-style: none; user-select: none; }
+.try-result-head::-webkit-details-marker { display: none; }
+.try-result-head::after { content: '折りたたむ'; margin-left: auto; color: var(--text-dim); font-size: 13.5px; }
+.card-try:not([open]) > .try-result-head::after { content: '開く'; }
+.try-result-head:hover::after { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.card-try[open] > .try-result-head { margin-bottom: 8px; }
+/* 畳んだら1行の帯にする（高さは上の 52px と合わせる） */
+.task-work .result > .card-try:not([open]) { padding: 0 24px; }
+.card-try:not([open]) > .try-result-head { flex-wrap: nowrap; align-items: center; height: 51px; overflow: hidden; white-space: nowrap; }
 .try-result-head b { font-size: 16px; }
 .try-result-head small { color: var(--text-dim); font-size: 14px; }
 
@@ -4123,7 +4137,6 @@ pre.code-plain { color: var(--text); }
 .case-passed > summary:hover { color: var(--text); }
 .case-passed .case-result { padding: 7px 0; border: 0; }
 .case-passed .case-label { font-weight: 400; }
-.pass-panel + .case-passed { margin-top: 4px; margin-bottom: 10px; }
 
 .diff-input { margin-bottom: 8px; color: var(--text-dim); font-size: 14px; }
 .diff-input code { font-family: var(--mono); }
@@ -5052,6 +5065,7 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
   .actions .outline-btn,
   .actions .primary-btn { flex: 1 1 130px; min-width: 0; }
   .task-work .result > .card { padding: 18px 16px 20px; }
+  .task-work .result > .card-try:not([open]) { padding: 0 16px; }
   .code-head { padding-left: 16px; }
   .step-read,
   .lesson-view > .quiz:not(:empty) { padding: 26px 20px; }
@@ -5152,6 +5166,20 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
 
 /* 縦長の画面のカフェ。店の全体が入る高さで絵を置き、上下は同じ絵をぼかして埋める。
    設備などの画面は下から出し、店は上に残す。 */
+/* 右端の道具が2つ（用語辞典と設定）あるので、電話の幅ではロゴと段の間を詰めて収める */
+@media (max-width: 410px) {
+  .topbar, body.view-task:not(.view-lesson) .topbar { gap: 8px; }
+  .top-nav { gap: 10px; }
+  .top-nav-btn { font-size: 14px; }
+  .brand-logo { height: 20px; }
+  .bar-end { gap: 0; }
+}
+@media (max-width: 374px) {
+  .topbar, body.view-task:not(.view-lesson) .topbar { gap: 6px; }
+  .top-nav { gap: 8px; }
+  .brand-logo { height: 17px; }
+}
+
 @media (max-width: 760px) and (orientation: portrait) {
   .cafe-stage { --cafe-low: 0px; }
   .cafe-stage.panel-open { --cafe-side: 0px; --cafe-low: 62%; }

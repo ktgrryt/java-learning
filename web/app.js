@@ -5758,7 +5758,7 @@
    *
    * 見出しは**描いたDOMから拾う**（解説のMarkdownを2回解析しない）。`h2` `h3` に id を振る。
    */
-  var TOC_READING_WIDTH = 860;   // .step-read の max-width と合わせる
+  var TOC_READING_WIDTH = 860;   // style.css の --read-w と合わせる
   // #content の余白ぶん（左 32px ＋ 柱との隙間 12px）に、少しの余裕を足した値。
   // 大きすぎると広い窓でも目次が出ず、小さすぎると読む列が縮む。
   var TOC_SPARE = 64;
@@ -6030,7 +6030,6 @@
           + reviewWeightLevel(weight) + '">' + esc(reviewWeightText(weight)) + '</span>'
         : '') +
          bookmarkButtonHtml(lesson.id, task) +
-         taskFocusButtonHtml() +
       '</div>' +
 
       // 左＝読むもの（課題・ヒント・模範解答）、右＝書くもの（コード・結果）。
@@ -6112,10 +6111,8 @@
     var hintBtn = block.querySelector('.hint-btn');
     if (hintBtn) { hintBtn.addEventListener('click', function () { revealNextHint(n); }); }
     bindBookmarkButtons(block);
-    [].forEach.call(block.querySelectorAll('.task-focus-btn'), function (button) {
-      button.addEventListener('click', function () {
-        if (taskFocus) { leaveTaskFocus(true); } else { enterTaskFocus(n); }
-      });
+    block.querySelector('.task-focus-btn').addEventListener('click', function () {
+      if (taskFocus) { leaveTaskFocus(true); } else { enterTaskFocus(n); }
     });
 
     // 開示済みヒントの描画は、このかたまりを document に挿してから
@@ -6142,13 +6139,30 @@
     result: { key: 'jq-focus-result', css: '--focus-result', initial: 34, min: 8, max: 70 }
   };
 
+  /**
+   * 広げるボタンと戻すボタンは同じ1つで、コード欄の見出しの右端から動かない
+   * （押した所をもう一度押せば戻る）。文字と印だけを {@link setTaskFocusButton} が替える。
+   */
   function taskFocusButtonHtml() {
-    return '<button type="button" class="ghost-btn task-focus-btn"'
-      + ' title="この問題だけを画面いっぱいに広げます">'
+    return '<button type="button" class="ghost-btn task-focus-btn" title="' + FOCUS_BUTTON.off.title + '">'
       + '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">'
-      + '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor"'
+      + '<path d="' + FOCUS_BUTTON.off.icon + '" fill="none" stroke="currentColor"'
       + ' stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-      + '<span>全画面</span></button>';
+      + '<span>' + FOCUS_BUTTON.off.label + '</span></button>';
+  }
+
+  var FOCUS_BUTTON = {
+    off: { label: '全画面', title: 'この問題だけを画面いっぱいに広げます',
+      icon: 'M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4' },
+    on: { label: '元の表示に戻す', title: '元の表示に戻す（コードを書く欄の外なら Esc でも戻ります）',
+      icon: 'M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4' }
+  };
+
+  function setTaskFocusButton(button, on) {
+    var look = on ? FOCUS_BUTTON.on : FOCUS_BUTTON.off;
+    button.querySelector('span').textContent = look.label;
+    button.querySelector('path').setAttribute('d', look.icon);
+    button.title = look.title;
   }
 
   function focusSplitSize(split) {
@@ -6281,9 +6295,8 @@
     } else {
       head.insertBefore(buildFocusNav(lesson, taskId), head.querySelector('.bookmark-btn'));
     }
-    var toggle = head.querySelector('.task-focus-btn');
-    toggle.querySelector('span').textContent = '元の表示に戻す';
-    toggle.title = '元の表示に戻す（コードを書く欄の外なら Esc でも戻ります）';
+    var toggle = block.querySelector('.task-focus-btn');
+    setTaskFocusButton(toggle, true);
 
     // 後ろに隠れたものへ Tab で入れないようにする。パネルから #content まで遡り、
     // 途中の兄弟を止める（パネル自身の祖先を止めると、パネルごと動かなくなる）。
@@ -6313,7 +6326,6 @@
     if (!taskFocus) { return; }
     var was = taskFocus;
     var block = was.block;
-    var toggle = block.querySelector('.task-block-head .task-focus-btn');
     taskFocus = null;
     if (byUser) { reviewInFocus = false; }
 
@@ -6324,8 +6336,7 @@
       function (el) { el.remove(); });
     var footer = block.querySelector('#reviewFooter');
     if (footer) { block.closest('.lesson-view').appendChild(footer); }
-    toggle.querySelector('span').textContent = '全画面';
-    toggle.title = 'この問題だけを画面いっぱいに広げます';
+    setTaskFocusButton(block.querySelector('.task-focus-btn'), false);
 
     was.inert.forEach(function (el) { el.inert = false; });
     block.classList.remove('task-focus');
@@ -7068,6 +7079,9 @@
    * 結果は採点と同じ枠（#result-…）へ出す。1問1枚のパネルに箱を増やすと、どちらが
    * 最後の結果なのか読めなくなるため。入力は欄の中身をそのまま渡す（末尾の改行は
    * サーバ側の JavaRunner が足す）。
+   *
+   * 出力を見たあとコードへ戻れるように、結果は見出しで折りたためる（畳むと、縮めていた
+   * コード欄が元の高さへ戻る → style.css の .card-try）。走らせるたびに開いた形で出す。
    */
   function tryRun(taskId) {
     if (busyTask) { return; }
@@ -7087,11 +7101,11 @@
     })
       .then(function (res) {
         result.innerHTML =
-          '<div class="card card-result card-try">' +
-          '  <div class="try-result-head"><b>試しに実行した結果</b>' +
-          '  <small>採点はしていません</small></div>' +
+          '<details class="card card-result card-try" open>' +
+          '  <summary class="try-result-head"><b>試しに実行した結果</b>' +
+          '  <small>採点はしていません</small></summary>' +
           renderRunOutput(res) +
-          '</div>';
+          '</details>';
       })
       .catch(function (e) { showError(e, taskId); })
       .then(function () { setBusy(taskId, false, null, 'try'); revealResult(taskId); });
@@ -7369,9 +7383,9 @@
         + '<ul class="case-results">' + folded.map(function (c) { return caseResultHtml(c, sqlTask); }).join('')
         + '</ul></details>';
     }
-    if (passed.length) {
-      html += '<details class="case-passed"><summary>' + (res.allPass ? 'テストの内容' : '合っていたケース ' + passed.length + '件')
-        + '</summary><ul class="case-results">'
+    // 全部通ったときは出さない。中身はケースの名前だけで、開いても確かめられるものが無い
+    if (passed.length && !res.allPass) {
+      html += '<details class="case-passed"><summary>合っていたケース ' + passed.length + '件</summary><ul class="case-results">'
         + passed.map(function (c) { return caseResultHtml(c, sqlTask); }).join('') + '</ul></details>';
     }
 
