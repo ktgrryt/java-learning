@@ -5919,11 +5919,14 @@
     var tryable = !artifact && !multiFile;
     // SQLは入力を読まない。用意した表に対して流す
     var tryInput = tryable && !sql ? tryInputHtml(task) : '';
-    var shortcut = multiFile
-      ? '⌘/Ctrl + Enter で実行'
-      : artifact
-      ? '⌘/Ctrl + Enter で検証'
-      : (sql ? '' : 'Tab で補完　') + '⌘/Ctrl + Enter で提出　⇧ を足すと試しに実行';
+    // キーは省略せずに全部書く。「⇧ を足すと試しに実行」では、Shift だけ押せばよいように読める
+    // （2026-12・利用者の指摘）。長くなるぶん、⌘ と Ctrl は使っているパソコンのほうだけを出す。
+    // 1つずつ span で包むのは、幅が足りないときに組み合わせの途中で折り返させないため
+    var mod = isMacKeys() ? '⌘' : 'Ctrl';
+    var shortcut = (multiFile ? [mod + ' + Enter で実行']
+      : artifact ? [mod + ' + Enter で検証']
+      : (sql ? [] : ['Tab で補完']).concat(mod + ' + Enter で提出', mod + ' + Shift + Enter で試しに実行'))
+      .map(function (text) { return '<span>' + text + '</span>'; }).join('　');
 
     // 復習モードでは緑にしない（→ taskStatusHtml）
     var cleared = !review && !!task.cleared;
@@ -6744,9 +6747,13 @@
         + '件</b> の隠しテストがあります。</p>'
       : '';
 
-    // 問題文にもう同じ出力が書いてあるなら、表をくり返さない
-    if (!usesStdin && task.type !== 'sql' && task.visibleCases.length === 1
-        && trimLines(task.task).indexOf(trimLines(task.visibleCases[0].expected)) >= 0) {
+    // 問題文にもう同じ出力が書いてあるなら、表をくり返さない。ただしスペースを含む出力は、
+    // コードの枠（```）で書いてあるときだけ「書いてある」とみなす ―― 文の中の `Java 21.0 ready=true` は
+    // 行の折り返しがスペースに当たると、そこにスペースがあることが見えない（2026-12・利用者の指摘）
+    var same = !usesStdin && task.type !== 'sql' && task.visibleCases.length === 1
+      ? trimLines(task.visibleCases[0].expected) : '';
+    var written = /\s/.test(same) ? (task.task.match(/```[\s\S]*?```/g) || []).join('\n') : task.task;
+    if (same && trimLines(written).indexOf(same) >= 0) {
       return '<div class="cases cases-same"><p class="case-hidden-note">上の例と同じ出力になれば合格です。</p>' + hiddenNote + '</div>';
     }
 
