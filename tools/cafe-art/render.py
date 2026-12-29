@@ -947,12 +947,13 @@ def shelf_box(n):
 def shelf_close(n):
     """いま場にある店から、棚のまわりだけを細かく描く。棚の手前に重なる家具や照明は隠す。"""
     b = shelf_box(n)
-    core = b[0] + 60, b[1] + 40, b[2] - 60, b[3] - 40
+    core = b[0] + 90, b[1] + 40, b[2] - 90, b[3] - 40        # 端に少し掛かるだけの物は残す（隠すと、余白で半分だけ透けて見える）
+    kit.bpy.context.view_layer.update()       # 作ったばかりの物の大きさを、測れるようにする
     here = stage.project(*showcase.SPOT[n][:2])[1]
     for x, y, obs in interiors.GROUPS:
         if (x, y) == showcase.SPOT[n][:2] or stage.project(x, y)[1] <= here:
             continue
-        P = [stage.project(*(o.matrix_world @ kit.Vector(c))) for o in obs if o.type != 'LIGHT' for c in o.bound_box]
+        P = [stage.project(*q) for o in obs if o.type != 'LIGHT' for q in points(o)]
         if P and min(p[0] for p in P) < core[2] and max(p[0] for p in P) > core[0] and min(p[1] for p in P) < core[3] and max(p[1] for p in P) > core[1]:
             for o in obs:
                 o.hide_render = True

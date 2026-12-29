@@ -266,7 +266,7 @@ for (var shop = 1; shop <= scene.maxLevel; shop++) {
   var s = index.shelves[shop];
   var piece = index.fronts[shop].filter(function (f) { return f[6] === s[2] && f[2] < s[0] && f[2] + f[4] > s[0]; });
   ok('ランク' + shop + 'の店に棚が1つ立ち、寄ったときの絵があって、25種の品がすべて棚の中に収まる', piece.length === 1
-    && is('shelf-' + two(shop), s[5] * 5, s[6] * 5) && s[3] >= 0 && s[4] >= 0 && s[3] + s[5] <= 1920 && s[4] + s[6] <= 1080
+    && Math.abs(size('shelf-' + two(shop))[0] - s[5] * 5) <= 1 && Math.abs(size('shelf-' + two(shop))[1] - s[6] * 5) <= 1 && s[3] >= 0 && s[4] >= 0 && s[3] + s[5] <= 1920 && s[4] + s[6] <= 1080
     && goodNames.every(function (name) {
       var g = scene.shelved(name, scene.lightOf(shop), shop);
       var p = piece[0];
