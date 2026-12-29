@@ -179,10 +179,10 @@ def nook(y, n, t, a, b=None):
 
 
 def doorside(n, t, left=(), right=()):
-    """入口の両わきの席。人の通り道（入口から斜め奥）は空ける。"""
-    tableset(.7, -4.55, n, t, (90, 270), left)
-    tableset(2.7, -4.7, n, t, (0, 180), ((1, 7),))
-    tableset(4.7, -2.75, n, t, (45, 225), right)
+    """入口の両わきの席。人の通り道（入口から斜め奥）は空け、手前の壁（内側の面は A - .2）に椅子が刺さらない所に置く。"""
+    tableset(.45, -4.55, n, t, (90, 270), left)
+    tableset(2.42, -4.33, n, t, (0, 180), ((1, 7),))
+    tableset(4.44, -2.6, n, t, (45, 225), right)
     if not any(i == 1 for i, _ in right):
         FREE.pop()          # 門柱の陰の椅子。横に立つ所が無い
 
@@ -538,7 +538,7 @@ def popular(n, t, g, B, S):
     tableset(-2.35, -1.75, n, t, (90, 270), ((0, 4),))
     doorside(n, t)
     with group(5.05, 1.35) as P:
-        highbar(P @ T((.3, 0, 0)) @ R(-90), 1.5, n, t, 2, ())
+        highbar(P @ T((.13, 0, 0)) @ R(-90), 1.5, n, t, 2, ())
     for y in (-4.4, -3.0, -1.6):
         pendant_(-4.9, y, 2.45, 3.4, n, t, g)
     bunting((-5.4, 5.45, 3.4), (5.4, 5.45, 3.4), (t['seat'], '#e0a24c', '#fdf1da', '#a4543c'), .3, 22)
@@ -583,7 +583,7 @@ def roastery(n, t, g, B, S):
 
 def diner(n, t, g, B, S):
     """6: ボックス席が並ぶチェーン店。"""
-    for i, y in enumerate((-4.35, -2.05, .25)):
+    for i, y in enumerate((-4.25, -2.05, .25)):
         with group(-4.75, y) as P:
             booth(P @ T((-.05, 0, 0)) @ R(90), n, t, (((-1, 0, 0), (1, 0, 5)), ((1, .1, 2),), ((-1, 0, 7), (1, .1, 4)))[i])
         pendant_(-4.75, y, 2.3, 3.5, n, t, g)
@@ -595,7 +595,7 @@ def diner(n, t, g, B, S):
     for k in (-3.25, -.95, 1.35):
         box(S, (k, -.07, 2.0), (.12, .06, 1.7), gd, .01)
     with group(5.0, 1.35) as P:
-        highbar(P @ T((.3, 0, 0)) @ R(-90), 1.5, n, t, 2, ((1, 5),))
+        highbar(P @ T((.18, 0, 0)) @ R(-90), 1.5, n, t, 2, ((1, 5),))
 
 
 def paris(n, t, g, B, S):
@@ -603,10 +603,10 @@ def paris(n, t, g, B, S):
     with group(-4.35, -4.05) as P:        # 角のソファ席
         rug_(P @ T((.35, .1, 0)), n, t, size=(2.5, 2.4))
         sofa(P @ T((-.75, .1, 0)) @ R(90), 2.1, n, t)
-        sofa(P @ T((.65, -1.1, 0)) @ R(180), 1.5, n, t)
+        sofa(P @ T((.65, -.98, 0)) @ R(180), 1.5, n, t)
         lowtable(P @ T((.35, .1, 0)), n, t)
         sit(P @ T((-.65, .5, -.06)) @ R(90), 0)
-        sit(P @ T((.8, -.98, -.06)) @ R(180), 6)
+        sit(P @ T((.8, -.86, -.06)) @ R(180), 6)
     tableset(-1.15, .35, n, t, (45, 180, 315))
     nook(-1.85, n, t, 5, 4)
     tableset(-2.25, -1.95, n, t, (90, 270), ((0, 7),))
@@ -620,7 +620,7 @@ def paris(n, t, g, B, S):
         box(S, (y, -.06, 2.0), (.1, .04, .4), gold(), .015)
     with group(-1.15, .36):
         chandelier(T((-1.15, .35, 3.15)), n, t, g, .75, 2, 1.0)
-    with group(5.1, 1.1) as P:
+    with group(4.94, 1.1) as P:
         plant_(P @ T((0, .5, 0)), 1.2, n)
         plant_(P @ T((0, -.35, 0)), .9, n)
 
@@ -642,9 +642,9 @@ def tech(n, t, g, B, S):
             if i != 1:
                 sit(P @ T((.04, -.04, -.03)) @ R((60, 0, -60)[i]), (3, 0, 6)[i], cupheld=True)      # 机が無いので、カップは手に持つ
     with group(5.05, 1.35) as P:
-        highbar(P @ T((.3, 0, 0)) @ R(-90), 1.6, n, t, 2, ((1, 5),), True)
+        highbar(P @ T((.13, 0, 0)) @ R(-90), 1.6, n, t, 2, ((1, 5),), True)
     tableset(-2.4, -1.85, n, t, (90, 270), ((0, 4),))
-    tableset(4.7, -2.75, n, t, (45, 225), ((1, 7),))
+    tableset(4.44, -2.6, n, t, (45, 225), ((1, 7),))
     tableset(3.0, -4.9, n, t, (0,))
     screens(B, [(-3.45, 2.0, .7, 1.2)], t)
     for x in (-3.0, -1.0, 1.0):
@@ -681,7 +681,7 @@ def union(n, t, g, B, S):
         column(T((x, y, Z)), 4.25, n, t, .17)
     with group(1.6, .3):
         chandelier(T((1.6, .3, 3.5)), n, t, g, .7, 3, .9)
-    with group(5.1, 1.2) as P:
+    with group(5.04, 1.2) as P:
         plant_(P, 1.25, n)
 
 
@@ -708,7 +708,7 @@ def tatami(n, t, g, B, S):
     tableset(-.25, .95, n, t, (45, 225), ((0, 1),))
     tableset(.1, -1.35, n, t, (90, 270))
     doorside(n, t, (), ((0, 5),))
-    with group(-2.95, -5.1) as P:
+    with group(-2.95, -4.99) as P:
         bamboo(P)
     with group(5.0, 1.2) as P:            # 石灯籠と松
         st = mat('#9a968e', .9, var=.12, bump=.4)
@@ -762,14 +762,14 @@ def neon(n, t, g, B, S):
                 else:
                     sit(P @ R(90 + 180 * i) @ T((0, .5, 0)), c, .22)
     nook(-1.6, n, t, 0, 5)
-    tableset(4.7, -2.75, n, t, (45, 225), ((1, 2),))
+    tableset(4.44, -2.6, n, t, (45, 225), ((1, 2),))
     with group(-1.05, .36):               # ミラーボール
         N = T((-1.05, .35, 3.0))
         o = ball(N, .36, mat('#d8d4ea', .12, 1), 3)
         o.data.polygons.foreach_set('use_smooth', [False] * len(o.data.polygons))
         tube([(0, 0, .3), (0, 0, 1.0)], .012, frameof(n, t), N)
     with group(5.05, 1.35) as P:
-        highbar(P @ T((.3, 0, 0)) @ R(-90), 1.6, n, t, 2, ((0, 4),))
+        highbar(P @ T((.13, 0, 0)) @ R(-90), 1.6, n, t, 2, ((0, 4),))
     text(B @ T((-3.5, -.12, 2.3)), 'Java', .62, mat('#ff7ad9', .4, emit=2.6), .02)
     for i in range(6):                    # 床の光る升目
         for j in range(2):
@@ -830,7 +830,7 @@ def ribs(F, h, n, t, xs):
 def planet_(n, t, g, B, S):
     """13: ガラスの温室をかかえた、惑星の拠点。"""
     from shops import dome
-    with group(-4.1, -4.0) as P:
+    with group(-4.1, -3.9) as P:
         lathe(P, [(0, 0), (1.5, 0), (1.5, .3), (1.38, .34), (0, .34)], mat('#a85a3c', .85, var=.15, scale=3, bump=.4), 44)
         ring(P @ T((0, 0, .3)), 1.5, .04, frameof(n, t), 60)
         for i, (x, y, h) in enumerate(((-.5, .4, 1.1), (.4, .5, .8), (-.1, -.3, 1.25), (.7, -.35, .6), (-.8, -.4, .7), (.2, .9, .6))):
@@ -845,7 +845,7 @@ def planet_(n, t, g, B, S):
     doorside(n, t, (), ((1, 2),))
     ribs(S, 4.0, n, t, (-5.3, -1.95, 1.4))
     ribs(B, 4.0, n, t, (-3.55, 5.3))
-    with group(5.05, 1.2) as P:           # 赤い岩と、銅の貯水槽
+    with group(5.01, 1.2) as P:           # 赤い岩と、銅の貯水槽
         cyl(P @ T((0, .4, 0)), .36, .12, 1.7, mat('#c57f4e', .24, .7), 32)
         ball(P @ T((0, .4, 1.7)), .36, mat('#c57f4e', .24, .7), 3, (1, 1, .6))
         for z in (.4, 1.4):
@@ -939,7 +939,7 @@ def archive(n, t, g, B, S):
     tableset(-4.35, .55, n, t, (90, 270), ((0, 5),))
     doorside(n, t)
     from shops import globe
-    with group(5.0, 1.2) as P:
+    with group(4.92, 1.2) as P:
         globe(P @ T((0, 0, 1.05)), .5)
         for a in range(3):
             tube([(.12, 0, .55), (.42, 0, 0)], .03, wood(wd, 'z'), P @ R(a * 120))
@@ -985,7 +985,7 @@ def hall(n, t, g, B, S):
     nook(-1.75, n, t, 5, 4)
     tableset(-2.75, -2.1, n, t, (90, 270), ((0, 1),))
     doorside(n, t, (), ((1, 2),))
-    with group(5.0, 1.25) as P:            # 金のカップの像
+    with group(4.9, 1.25) as P:            # 金のカップの像
         box(P, (0, 0, .4), (.8, .8, .8), mb, .03)
         box(P, (0, 0, .84), (.94, .94, .1), mb, .03)
         cup(P @ T((0, 0, .9)) @ R(35), .62, '#e2b04a', metal=.5)
