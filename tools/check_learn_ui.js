@@ -739,14 +739,45 @@ const HELPERS = `window.__t = {
       hash: location.hash,
       code: (editor || {}).value || '',
       weightBadge: ((document.querySelector('#reviewWeight-${TASK}') || {}).textContent || '').trim(),
-      bar: !!document.querySelector('#reviewExitBtn')
+      bar: ((document.getElementById('lessonBack') || {}).innerText || '').trim(),
+      next: !!document.getElementById('reviewNextBtn')
     };
   })()`);
   check(session.hash === `#review/${LESSON}/${TASK}`, '復習セッションが始まる', session.hash);
   check(session.code.length > 0 && session.code.indexOf(SAVE_MARK) < 0,
     '復習はひな形から始まる（前に書いた解答が入っていない）', session.code.slice(0, 60));
   check(session.weightBadge.length > 0, '苦手度のバッジが出る', session.weightBadge);
-  check(session.bar, '復習を抜ける／飛ばす操作が出ている', session.bar);
+  check(session.bar === '復習を終える' && session.next, '復習を抜ける／飛ばす操作が出ている', session);
+
+  // ── 復習も学習と同じく1画面で解ける（2026-12・利用者の指摘）─────────────────
+  //
+  // 以前は問題の上に帯・パンくず・題名・解説の折りたたみ、下にフッタを積んでいて、窓の高さに
+  // よらず286pxはみ出していた。問題のかたまりは窓いっぱいの高さなので、**上下に1行でも足せば
+  // ここで落ちる**。解説は隣の段にあり、行き来しても書きかけのコードが残ることも一緒に見る。
+  const oneScreen = await ev(`(async () => {
+    const main = document.getElementById('content');
+    const over = () => main.scrollHeight - main.clientHeight;
+    const active = () => ((document.querySelector('.lesson-step.active') || {}).textContent || '').trim();
+    const inView = sel => { const b = document.querySelector(sel).getBoundingClientRect();
+      return b.height > 0 && b.top >= 0 && b.bottom <= innerHeight; };
+    const at = { over: over(), submit: inView('#submitBtn-${TASK}'), next: inView('#reviewNextBtn'),
+                 step: active(), wide: innerWidth > 1000 };
+    window.__t.type('// REVIEW-KEEP');
+    window.__t.step('read');
+    const read = { step: active(), shown: document.getElementById('stepRead').checkVisibility(),
+                   task: document.getElementById('task-${TASK}').checkVisibility() };
+    history.back();
+    await window.__t.until(() => document.getElementById('stepRead').hidden, 40);
+    const back = { step: active(), code: (window.__t.editor() || {}).value, hash: location.hash };
+    return { at, read, back };
+  })()`);
+  check(oneScreen.at.wide && oneScreen.at.over <= 0 && oneScreen.at.submit && oneScreen.at.next,
+    '復習の問題が1画面に収まり、提出も「次へ」もスクロールせずに押せる', oneScreen.at);
+  check(oneScreen.at.step !== '解説' && oneScreen.read.step === '解説' && oneScreen.read.shown && !oneScreen.read.task,
+    '復習は問題の段から始まり、解説は隣の段で読める', oneScreen);
+  check(oneScreen.back.step === oneScreen.at.step && oneScreen.back.code === '// REVIEW-KEEP'
+      && oneScreen.back.hash === session.hash,
+    'ブラウザの戻るで解説から問題へ帰り、書きかけのコードも残っている', oneScreen.back);
 
   // ── 復習の途中でカフェへ寄り道して帰る（2026-08-22・利用者の指摘）──────────
   //
@@ -756,7 +787,7 @@ const HELPERS = `window.__t = {
   // `render` が `reviewSession` を捨てるため、控え（`jq-review-run`）から戻す
   // （`resumeReviewFromCafe`）。帯が出ていることで「セットとして戻った」ことを見る。
   const reviewDetour = await ev(`(async () => {
-    const barText = () => ((document.querySelector('.review-bar-progress') || {}).textContent
+    const barText = () => ((document.querySelector('.review-progress') || {}).textContent
       || '').replace(/\s+/g, ' ').trim();
     const before = barText();
     document.getElementById('cafeBtn').click();
@@ -833,7 +864,7 @@ const HELPERS = `window.__t = {
   // 読み直し（`open` が about:blank を挟む）を通さないと測れない ―― 画面の変数に
   // 残っているだけでも1つめと2つめは通ってしまう。
   const leave = await ev(`(async () => {
-    document.getElementById('reviewExitBtn').click();
+    document.getElementById('lessonBack').click();
     await window.__t.until(() => location.hash === '#review');
     await window.__t.sleep(300);
     const card = document.querySelector('.review-resume');
@@ -859,8 +890,8 @@ const HELPERS = `window.__t = {
     await window.__t.sleep(600);
     return {
       hash: location.hash,
-      bar: ((document.querySelector('.review-bar-progress') || {}).textContent || '').trim(),
-      footer: (document.getElementById('reviewFooter') || {}).textContent || ''
+      bar: ((document.querySelector('.review-progress') || {}).textContent || '').trim(),
+      next: !!document.getElementById('reviewNextBtn')
     };
   })()`);
   check(resumed.hash === `#review/${LESSON}/${TASK}` && resumed.bar === '1 / 1項目',
@@ -882,14 +913,14 @@ const HELPERS = `window.__t = {
     await window.__t.until(() => location.hash.indexOf('#review/') === 0);
     await window.__t.sleep(600);
     return { hash: location.hash,
-             bar: ((document.querySelector('.review-bar-progress') || {}).textContent || '').trim() };
+             bar: ((document.querySelector('.review-progress') || {}).textContent || '').trim() };
   })()`);
   check(backIn.bar === '1 / 1項目', '読み直したあとの「続きから」でもセットとして戻る', backIn);
 
   // ── 復習で通したときの知らせ（🔁復習クリアのトーストは戻っていない）──────────
   //
   // 「通った」ことを言うトーストは2026-08-21に外した（利用者の判断）。同じ瞬間に採点結果・
-  // 苦手度バッジ・フッタの3つが示すので言い直しだった。ここで見るのは、そのトーストが
+  // 苦手度バッジ・合格の1枚の3つが示すので言い直しだった。ここで見るのは、そのトーストが
   // 戻っていないこと（文面に `復習クリア` が出ない）である。
   //
   // **コインの通知は別で、出るのが正しい。** この問題はこの検査の中でたったいま
@@ -910,7 +941,7 @@ const HELPERS = `window.__t = {
     const r = await window.__t.submit();
     await window.__t.sleep(700);                                 // 出るなら、この間に出ている
     const el = document.getElementById('toast');
-    const foot = document.getElementById('reviewFooter');
+    const next = document.getElementById('reviewNextBtn');
     const s = await (await fetch('/api/state')).json();
     const cafe = s.progress.cafe || {};
     const log = logOf();
@@ -934,7 +965,8 @@ const HELPERS = `window.__t = {
       toastShown: el.classList.contains('show'),
       reward: ((document.querySelector('#result-${TASK} .pass-reward') || {}).textContent || '').trim(),
       toastText: (el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80),
-      footer: (foot ? foot.textContent : '').replace(/\\s+/g, ' ').trim().slice(0, 60),
+      lead: ((document.querySelector('#result-${TASK} .pass-copy') || {}).textContent || '').trim(),
+      nextStrong: !!next && next.classList.contains('primary-btn'),
       badge: ((document.querySelector('#reviewWeight-${TASK}') || {}).textContent || '').trim()
     });
   })()`);
@@ -959,8 +991,8 @@ const HELPERS = `window.__t = {
   check(reviewPass.earlyLeft < reviewPass.earlyPerDay,
     '1日に払う本数が減っている（早めのぶんは本数で止まる）',
     `${reviewPass.earlyLeft} / ${reviewPass.earlyPerDay}`);
-  check(reviewPass.footer.indexOf('復習クリア') >= 0,
-    '通ったことは問題の下のフッタが示す', reviewPass.footer);
+  check(reviewPass.lead.indexOf('お見事') >= 0 && reviewPass.nextStrong,
+    '通ったことは合格の1枚が示し、「次へ」が主ボタンに変わる', reviewPass);
   check(reviewPass.badge.length > 0, '苦手度のバッジも残っている', reviewPass.badge);
 
   // ── 結果まで進んだセットは「続き」として残さない（2026-08-21）─────────────
@@ -969,7 +1001,7 @@ const HELPERS = `window.__t = {
   // 「もう出した」ぶんが抜けたままになる（`servedTaskKeys` が残るため）。また、正誤や獲得額は
   // 各項目ですでに分かるので、復習ホームに重複する結果カードは出さない。
   const finished = await ev(`(async () => {
-    document.getElementById('reviewFooterBtn').click();   // 「セットの結果へ →」
+    document.getElementById('reviewNextBtn').click();   // 「セットの結果へ →」
     await window.__t.until(() => location.hash === '#review');
     await window.__t.sleep(300);
     return {
@@ -983,8 +1015,8 @@ const HELPERS = `window.__t = {
 
   // ── 1問だけ復習したときの「通った」のひとこと（苦手度で出し分ける）──────
   //
-  // `#review/1-1/1` のようにセット外で1問だけ復習すると、フッタのこの1行が唯一の知らせに
-  // なる（右上の通知は出さないため）。苦手度0の問題は通しても0のままなので、そこへ
+  // `#review/1-1/1` のようにセット外で1問だけ復習したときも、合格の1枚にこの1行が出る
+  // （右上の通知は出さない）。苦手度0の問題は通しても0のままなので、そこへ
   // 「出題頻度が下がりました」と書くと起きていないことを言うことになる（2026-08-21）。
   //
   // **両方の分岐を通す。** わざと3回失敗させると 3×2=6単位（1.5点）まで上がり、そこから
@@ -993,11 +1025,12 @@ const HELPERS = `window.__t = {
   // （2回失敗だと1回目で0になり、片方の分岐しか通らない）。
   await open(`#review/${LESSON}/${TASK}`);
   const single = await ev(`(async () => {
-    const foot = () => (document.getElementById('reviewFooter').textContent || '')
+    const lead = () => ((document.querySelector('#result-${TASK} .pass-copy') || {}).textContent || '')
       .replace(/\\s+/g, ' ').trim();
+    const next = () => !!document.getElementById('reviewNextBtn');
     const badge = () => ((document.querySelector('#reviewWeight-${TASK}') || {}).textContent || '').trim();
-    const before = { footer: foot(), badge: badge(),
-                     bar: ((document.querySelector('.review-bar-progress') || {}).textContent || '').trim() };
+    const before = { next: next(), badge: badge(),
+                     bar: ((document.querySelector('.review-progress') || {}).textContent || '').trim() };
     for (let i = 0; i < 3; i++) {
       window.__t.type('public class Main {\\n  public static void main(String[] args) {\\n'
         + '    System.out.println("ちがう' + i + '");\\n  }\\n}');
@@ -1032,19 +1065,19 @@ const HELPERS = `window.__t = {
     await window.__t.sleep(300);
     window.__t.type(${JSON.stringify(solution.code || '')});
     const first = await window.__t.submit();
-    const lowered = { verdict: first.verdict, footer: foot(), badge: badge() };
+    const lowered = { verdict: first.verdict, lead: lead(), next: next(), badge: badge() };
     const second = await window.__t.submit();
-    const stable = { verdict: second.verdict, footer: foot(), badge: badge() };
+    const stable = { verdict: second.verdict, lead: lead(), next: next(), badge: badge() };
     return { before: before, failed: failed, lowered: lowered, stable: stable,
              listed: listed };
   })()`);
   check(single.before.bar === '1問だけ復習中'
-    && single.before.footer.indexOf('解き直せたら提出しましょう') >= 0,
-    'セット外の1問として開き、提出前はそう案内する', single.before);
+    && !single.before.next && single.lowered.next,
+    'セット外の1問として開き、「復習メニューへ」のボタンは通ってから出す（ヘッダの「‹」と重ねない）', single);
   check(single.failed.weight === 6,
     '失敗3回で苦手度が6単位（1.5点）まで上がる（失敗1回 = 0.5点）', single.failed);
   check(single.lowered.verdict === 'ok'
-    && single.lowered.footer.indexOf('出題頻度が下がりました') >= 0,
+    && single.lowered.lead.indexOf('出題頻度が下がりました') >= 0,
     '苦手度が残る問題では「出題頻度が下がりました」と出る', single.lowered);
   // ── 目盛りとバッジのしきい値が食い違っていないか（2026-08-22・利用者の指摘）────
   //
@@ -1061,7 +1094,7 @@ const HELPERS = `window.__t = {
   check(single.lowered.badge === 'もう一度',
     '1回通して0.5点まで下がると「もう一度」', single.lowered.badge);
   check(single.stable.verdict === 'ok' && single.stable.badge === '安定'
-    && single.stable.footer.indexOf('しっかり身についています') >= 0,
+    && single.stable.lead.indexOf('しっかり身についています') >= 0,
     '苦手度0になった問題には「下がりました」と言わない', single.stable);
 
   // ── 問題の「🎓 もう理解した」（2026-08-22・依頼）────────────────────────
@@ -1097,7 +1130,7 @@ const HELPERS = `window.__t = {
   })()`);
   check(easeTask.passed.label.indexOf('もう理解した') >= 0
       && easeTask.passed.label.indexOf('120日') >= 0,
-    '通ったフッタに「🎓 もう理解した（120日後まで出しません）」が出る', easeTask.passed);
+    '合格の1枚に「🎓 もう理解した（120日後まで出しません）」が出る', easeTask.passed);
   check(!!easeTask.eased && easeTask.eased.due === 120 && easeTask.eased.done,
     '押すと期限が120日後へ飛ぶ', easeTask.eased);
   check(!!easeTask.eased && easeTask.eased.weight === easeTask.passed.weight,
@@ -1206,7 +1239,7 @@ const HELPERS = `window.__t = {
     return {
       shown: !!view,
       feedback: !!(view && view.querySelector('.quiz-feedback')),
-      progress: ((document.querySelector('.review-bar-progress') || {}).textContent || '').trim()
+      progress: ((document.querySelector('.review-progress') || {}).textContent || '').trim()
     };
   })()`);
   check(singleQuiz.shown && !singleQuiz.feedback && singleQuiz.progress === '1問だけ復習中',
@@ -1237,7 +1270,7 @@ const HELPERS = `window.__t = {
     hash: location.hash,
     shown: !!document.querySelector('.review-quiz-view'),
     feedback: !!document.querySelector('.quiz-feedback'),
-    progress: ((document.querySelector('.review-bar-progress') || {}).textContent || '').trim(),
+    progress: ((document.querySelector('.review-progress') || {}).textContent || '').trim(),
     hub: document.body.classList.contains('view-menu')
   })`);
   check(quizDirect.shown && quizDirect.progress === '1問だけ復習中' && !quizDirect.feedback,
@@ -1255,18 +1288,15 @@ const HELPERS = `window.__t = {
       const st = getComputedStyle(n);
       return st.display === 'none' ? '非表示' : st.visibility === 'hidden' ? '隠し' : '表示'; };
     return { hub: document.body.classList.contains('view-menu'),
-             stats: vis('.stats'), bar: !!document.querySelector('.review-bar'),
-             progress: ((document.querySelector('.review-bar-progress') || {}).textContent || '').trim(),
-             exit: ((document.getElementById('reviewExitBtn') || {}).textContent || '').trim(),
-             skipInBar: !!document.getElementById('reviewSkipBtn'),
-             next: ((document.getElementById('reviewFooterBtn') || {}).textContent || '').trim(),
-             crumb: [...document.querySelectorAll('.crumb-home')].map(b => b.textContent.trim()).join('/'),
-             footer: !!document.getElementById('reviewFooter') };
+             stats: vis('.stats'), bar: document.body.classList.contains('view-lesson'),
+             progress: ((document.querySelector('.review-progress') || {}).textContent || '').trim(),
+             exit: ((document.getElementById('lessonBack') || {}).textContent || '').trim(),
+             next: ((document.getElementById('reviewNextBtn') || {}).textContent || '').trim(),
+             nav: !!document.querySelector('.task-block-head #reviewNav') };
   })()`;
   const quizChrome = await ev(chrome);
-  check(!quizChrome.skipInBar && quizChrome.next.length > 0,
-    '帯に「飛ばす」を置かない（フッタの次へと同じ動きの重複だった）',
-    { skipInBar: quizChrome.skipInBar, next: quizChrome.next });
+  check(quizChrome.bar && quizChrome.exit === '復習メニューへ' && quizChrome.nav && !quizChrome.next,
+    '1項目だけ開いたとき、答える前は同じ行き先のボタンを2つ出さない', quizChrome);
   await open(`#review/${LESSON}/${TASK}`);
   const taskChrome = await ev(chrome);
   check(JSON.stringify(quizChrome) === JSON.stringify(taskChrome),
@@ -1528,9 +1558,9 @@ const HELPERS = `window.__t = {
     const before = saved();
     if (!before) { return { noSave: true }; }
     const firstKeys = before.set.items.map(keyOf);
-    // 1問も解かず・1問も答えず、フッタの「次へ」だけで結果（＝復習ホーム）まで進む
+    // 1問も解かず・1問も答えず、「次へ」だけで結果（＝復習ホーム）まで進む
     for (let i = 0; i < 24; i++) {
-      const next = document.getElementById('reviewFooterBtn');
+      const next = document.getElementById('reviewNextBtn');
       if (!next) { break; }
       next.click();
       await window.__t.sleep(450);
@@ -1572,10 +1602,8 @@ const HELPERS = `window.__t = {
     document.getElementById('reviewStartBtn').click();
     await window.__t.until(() => location.hash.indexOf('#review/') === 0, 40);
     await window.__t.sleep(600);
-    // 次の項目へ進むのはフッタのボタン。帯の「この問題を飛ばす」は同じ
-    // advanceReviewItem を呼ぶだけの重複だったので外した（2026-09-02）
     for (let i = 0; i < 12 && !document.querySelector('.review-quiz-view'); i++) {
-      const next = document.getElementById('reviewFooterBtn');
+      const next = document.getElementById('reviewNextBtn');
       if (!next) { break; }
       next.click();
       await window.__t.sleep(600);
@@ -1585,10 +1613,10 @@ const HELPERS = `window.__t = {
     return {
       shown: !!view,
       feedback: !!(view && view.querySelector('.quiz-feedback')),
-      next: !!document.getElementById('reviewFooterBtn'),
+      next: !!document.getElementById('reviewNextBtn'),
       score: view ? (view.querySelector('.quiz-score') || {}).textContent : '',
       quizNote: view ? (view.querySelector('.quiz-note') || {}).textContent || '' : '',
-      bar: (document.querySelector('.review-bar-progress') || {}).textContent,
+      bar: (document.querySelector('.review-progress') || {}).textContent,
       kinds: saved && saved.set ? saved.set.items.map(item => item.kind) : []
     };
   })()`);
@@ -1598,7 +1626,7 @@ const HELPERS = `window.__t = {
       && quizPhase.kinds.slice(firstQuiz).every(kind => kind === 'quiz'),
     '共通の出題順は問題を先、クイズを後にまとめる', quizPhase.kinds);
   check(!quizPhase.feedback && quizPhase.next,
-    '答える前も正解と解説は隠し、画面下から次へ進める', quizPhase);
+    '答える前も正解と解説は隠し、次へは進める', quizPhase);
   // 📣ひらめきメガホンの解放条件（連続正解の数）は出さない ―― まだ手に入れていない
   // アイテムの話なので、学習の画面で明かさない（2026-08-26に利用者から「ネタバレ」と指摘）
   check(!quizPhase.score && String(quizPhase.bar).indexOf('項目') >= 0,
@@ -1627,7 +1655,7 @@ const HELPERS = `window.__t = {
       cashBefore: before.progress.cafe.cash,
       cashAfter: after.progress.cafe.cash,
       choice: ((lesson.quizResults || [])[0] || {}).choice,
-      next: ((document.getElementById('reviewFooterBtn') || {}).textContent || '')
+      next: ((document.getElementById('reviewNextBtn') || {}).textContent || '')
     };
   })()`);
   check(graded.verdict.indexOf('正解') >= 0 && graded.explain && graded.disabled,
@@ -1675,7 +1703,7 @@ const HELPERS = `window.__t = {
     back.click();
     await window.__t.until(() => document.querySelector('.review-view:not(.review-quiz-view)'), 40);
     const task = !!document.querySelector('.review-view:not(.review-quiz-view)');
-    document.getElementById('reviewFooterBtn').click();
+    document.getElementById('reviewNextBtn').click();
     await window.__t.until(() => document.querySelector('.review-quiz-view .quiz-feedback'), 40);
     const view = document.querySelector('.review-quiz-view');
     return {
@@ -2382,13 +2410,13 @@ const HELPERS = `window.__t = {
   // 2問ないと「戻る」を押せないので、この節はここに置いてある。
   //
   // 見るのは、1問目では戻るボタンを出さないこと、2問目には出ること、置き場所が
-  // 「次の問題へ」と同じフッタであること、押すと1問目に戻って何問目かの表示も戻ること、
+  // 「次の問題へ」と同じ場所であること、押すと1問目に戻って何問目かの表示も戻ること、
   // 戻った位置が控えにも残ること。さらに1問目を正解してから進み、戻ったときには
-  // 正解時のコード・採点結果・「復習クリア」の表示がそろって戻ることを見る。
+  // 正解時のコード・採点結果・「次へ」の強さがそろって戻ることを見る。
   // （途中で抜けても「続きから」戻る先が今いる問題になる → jq-review-run）。
   await open('#review');
   const stepBack = await ev(`(async () => {
-    const bar = () => ((document.querySelector('.review-bar-progress') || {}).textContent || '').trim();
+    const bar = () => ((document.querySelector('.review-progress') || {}).textContent || '').trim();
     const backBtn = () => document.getElementById('reviewBackBtn');
     const saved = () => (JSON.parse(localStorage.getItem('jq-review-run') || 'null') || {}).set || {};
     const codes = ${JSON.stringify({ [TASK]: solution.code || '', [PREF_TASK]: prefCode })};
@@ -2412,31 +2440,30 @@ const HELPERS = `window.__t = {
     const first = { bar: bar(), back: !!backBtn(), hash: location.hash, position: saved().position,
                     task: firstTask, submittedCode: submittedCode, passed: !!passed,
                     savedAnswer: !!((saved().answers || {})['${LESSON}#' + firstTask]) };
-    document.getElementById('reviewFooterBtn').click();
+    document.getElementById('reviewNextBtn').click();
     await window.__t.until(() => location.hash !== first.hash, 40);
     await window.__t.sleep(700);
     const second = { bar: bar(), back: !!backBtn(), hash: location.hash, position: saved().position,
-                     inFooter: !!(backBtn() && document.querySelector('.lesson-next').contains(backBtn())),
-                     inBar: !!(backBtn() && document.querySelector('.review-bar').contains(backBtn())) };
+                     inNav: !!(backBtn() && document.getElementById('reviewNav').contains(backBtn())) };
     if (!backBtn()) { return { first: first, second: second }; }
     backBtn().click();
     await window.__t.until(() => location.hash === first.hash, 40);
     await window.__t.sleep(700);
     const third = { bar: bar(), back: !!backBtn(), hash: location.hash, position: saved().position,
-                    forward: ((document.getElementById('reviewFooterBtn') || {}).textContent || '').trim(),
+                    forward: ((document.getElementById('reviewNextBtn') || {}).textContent || '').trim(),
                     code: ((document.querySelector('.review-view .editor-input') || {}).value || ''),
                     result: !!document.querySelector('.review-view .card-result.ok'),
-                    footer: ((document.getElementById('reviewFooter') || {}).textContent || '').trim() };
+                    strong: document.getElementById('reviewNextBtn').classList.contains('primary-btn') };
     return { first: first, second: second, third: third };
   })()`);
   check(stepBack.first.bar === '1 / 2項目' && stepBack.second.bar === '2 / 2項目',
     '2問のセットが組まれた（この検査の前提）', stepBack);
   check(!stepBack.first.back, '1項目目には「前の項目へ」を出さない', stepBack.first);
   check(stepBack.second.back, '2項目目には「前の項目へ」が出る', stepBack.second);
-  // 置き場所は帯ではなくフッタ（2026-08-24・利用者の要望）。id で引く検査だけだと、
-  // どこへ移しても通ってしまうので、どちらに入っているかまで見る
-  check(stepBack.second.inFooter && !stepBack.second.inBar,
-    '「前の項目へ」は帯ではなく「次へ」と同じフッタにある', stepBack.second);
+  // 「次へ」と同じ場所に置く（2026-08-24・利用者の要望）。id で引く検査だけだと、
+  // どこへ移しても通ってしまうので、入っている所まで見る
+  check(stepBack.second.inNav,
+    '「前の項目へ」は「次へ」と同じ場所にある', stepBack.second);
   check(!!stepBack.third && stepBack.third.hash === stepBack.first.hash
       && stepBack.third.bar === '1 / 2項目' && !stepBack.third.back,
     '押すと1つ前の項目へ戻り、何項目目かの表示も戻る', stepBack.third);
@@ -2448,7 +2475,7 @@ const HELPERS = `window.__t = {
     '1問目の正解時に、このセットの控えへ回答を保存する', stepBack.first);
   check(!!stepBack.third && stepBack.third.code === stepBack.first.submittedCode,
     '前の問題へ戻ると、正解時に提出したコードが残っている', stepBack.third);
-  check(!!stepBack.third && stepBack.third.result && stepBack.third.footer.indexOf('復習クリア') >= 0,
+  check(!!stepBack.third && stepBack.third.result && stepBack.third.strong,
     '前の問題へ戻ると、正解の採点結果と表示が残っている', stepBack.third);
 
   // セットの控えは再読み込みにも耐える。画面の変数だけに回答を置く実装では、ここで消える。
@@ -2464,12 +2491,12 @@ const HELPERS = `window.__t = {
       hash: location.hash,
       code: ((document.querySelector('.review-view .editor-input') || {}).value || ''),
       result: !!document.querySelector('.review-view .card-result.ok'),
-      footer: ((document.getElementById('reviewFooter') || {}).textContent || '').trim()
+      strong: (document.getElementById('reviewNextBtn') || document.body).classList.contains('primary-btn')
     };
   })()`);
   check(restoredReviewAnswer.resumed && restoredReviewAnswer.hash === stepBack.first.hash
       && restoredReviewAnswer.code === stepBack.first.submittedCode
-      && restoredReviewAnswer.result && restoredReviewAnswer.footer.indexOf('復習クリア') >= 0,
+      && restoredReviewAnswer.result && restoredReviewAnswer.strong,
     'セットの途中で再読み込みしても、正解時のコードと表示が残っている', restoredReviewAnswer);
 
   // ── 目次（右の柱）──────────────────────────────────────────────
@@ -2674,7 +2701,7 @@ const HELPERS = `window.__t = {
         await window.__t.until(() => location.hash.indexOf('#review/') === 0, 40);
         await window.__t.sleep(600);
         for (let i = 0; i < 12 && !document.querySelector('.review-quiz-view'); i++) {
-          const next = document.getElementById('reviewFooterBtn');
+          const next = document.getElementById('reviewNextBtn');
           if (!next) { break; }
           next.click();
           await window.__t.sleep(600);
@@ -2859,17 +2886,16 @@ const HELPERS = `window.__t = {
     await go('${TASK}');
     const first = !!document.querySelector('.task-focus');
     document.querySelector('.task-focus-btn').click();
-    const footer = window.__f.inView('#reviewFooterBtn');
+    const place = document.querySelector('.task-focus .task-block-head #reviewNav') !== null;
     await go('${PREF_TASK}');
-    const kept = window.__f.open() && window.__f.inView('#reviewFooterBtn');
+    const kept = window.__f.open();
     document.querySelector('.task-focus .task-focus-btn').click();
-    const footerBack = document.querySelector('.review-view').lastElementChild.id;
     await go('${TASK}');
-    return { first, footer, kept, footerBack, after: !!document.querySelector('.task-focus') };
+    return { first, place, kept, after: !!document.querySelector('.task-focus') };
   })()`);
-  check(!reviewWide.first && reviewWide.footer && reviewWide.kept,
-    '復習でも全画面にでき、次へ進むボタンが見えたまま次の問題へ引き継ぐ', reviewWide);
-  check(reviewWide.footerBack === 'reviewFooter' && !reviewWide.after,
+  check(!reviewWide.first && reviewWide.place && reviewWide.kept,
+    '復習でも全画面にでき、前後へ移るボタンの行ごと次の問題へ引き継ぐ', reviewWide);
+  check(!reviewWide.after,
     '復習で自分から戻すと、次の問題は通常の表示で開く', reviewWide);
 
   const errors = await ev(`window.__jqErrors || []`);
