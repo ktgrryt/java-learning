@@ -2634,17 +2634,17 @@ const HELPERS = `window.__t = {
       await window.__t.sleep(600);
       return {
         type: toast.className,
-        chapter: ((toast.querySelector('.toast-chapter') || {}).textContent || '').trim(),
+        chapter: ((toast.querySelector('.toast-title') || {}).textContent || '').trim(),
         next: !!toast.querySelector('[data-role="next"]'),
         earned: !!toast.querySelector('.toast-earned'),
         balance: !!toast.querySelector('.toast-balance'),
         confetti: confetti
       };
     })()`);
-    check(!cleared.error && /toast-reward/.test(cleared.type || ''),
+    check(!cleared.error && /toast-clear/.test(cleared.type || ''),
       'クイズで章が終わった回も、お祝いのカードで知らせる', cleared);
     check(/^第\d+章クリア/.test(cleared.chapter),
-      'カードに「第N章クリア」の段がある', cleared.chapter);
+      'カードの見出しが「第N章クリア」になっている', cleared.chapter);
     check(cleared.next === true, '「次の章へ進む」の導線がある', cleared.next);
     check(cleared.earned === false && cleared.balance === false,
       '金額の段は出さない（報酬は問題側で払い終えている）', cleared);
@@ -2695,7 +2695,9 @@ const HELPERS = `window.__t = {
         nextLesson: text('#result-${lastTask} [data-role="pass-next"]'),
         reward: text('#result-${lastTask} .pass-reward'),
         notes: text('#result-${lastTask} .pass-reward-notes'),
-        chapter: text('#toast.show .toast-chapter'),
+        chapter: text('#toast.show .toast-title'),
+        gain: text('#toast.show .toast-chapter-gain'),
+        clearText: text('#toast.show'),
         next: !!document.querySelector('#toast.show [data-role="next"]'),
         money: !!document.querySelector('#toast .toast-earned, #toast .toast-balance, #toast .toast-stats')
       };
@@ -2707,6 +2709,10 @@ const HELPERS = `window.__t = {
       '問題で章が終わった回は、章制覇ボーナスまで採点結果の1枚に出る', byTask);
     check(/^第\d+章クリア/.test(byTask.chapter) && byTask.next && !byTask.money,
       '右上には章クリアと「次の章へ進む」だけを出し、金額は重ねない', byTask);
+    check(/これからもらえるコイン\+[\d.]+%/.test(byTask.gain) && /×[\d.]+ → ×[\d.]+/.test(byTask.gain),
+      '章クリアのカードに、これから増える割合とブランド倍率の変化が出る', byTask.gain);
+    check((byTask.clearText.match(/クリア|終え/g) || []).length === 1,
+      '章を終えたことは見出しで1回だけ言う', byTask.clearText);
   }
 
   // ── 📣の解放条件は誰にも出さない（2026-08-22に所持者へ、2026-08-26に全員へ）──────

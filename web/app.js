@@ -626,15 +626,16 @@
    * ブランド倍率が伸びた幅を「これから何%多く受け取れるか」に直す。
    *
    * 倍率の差（例 ×1.34 → ×1.51）をそのまま出しても増減の実感に結びつかないので、
-   * 前の倍率を基準にした割合で見せる。基準が0や下がった場合は空文字を返し、
-   * 呼び出し側が行そのものを出さない。
+   * 前の倍率を基準にした割合で見せる。10%以上は整数にする（隣に出す倍率は小数2桁に丸めて
+   * あるので、細かく出しても見えている倍率からの計算とは合わない）。
+   * 基準が0や下がった場合は空文字を返し、呼び出し側が行そのものを出さない。
    */
   function brandGainPercentText(before, after) {
     if (!(before > 0) || !(after > before)) { return ''; }
     var gain = (after / before - 1) * 100;
     return gain.toLocaleString('ja-JP', {
       minimumFractionDigits: 0,
-      maximumFractionDigits: 1
+      maximumFractionDigits: gain < 10 ? 1 : 0
     });
   }
 
@@ -7663,7 +7664,6 @@
         showChapterClearNotification({
           number: chapter.number,
           title: chapter.title,
-          heading: 'この章を終えました',
           brandBefore: chapter.brandBefore,
           brandAfter: chapter.brandAfter,
           next: chapter.next
@@ -7734,32 +7734,23 @@
    * 経路によって消えるのを避けるため（2026-08-27・利用者の指摘「クイズで全部終わったときは
    * 演出が出ない」）。以前は1行の短い通知だけで、5秒で消え、次への導線も無かった。</p>
    *
+   * <p>「終えた」と言うのは見出しの1回だけ（2026-12・利用者の指摘「情報が重複しているし
+   * 文字も小さい」）。以前は「章クリア」「この章を終えました」「第2章クリア！」
+   * 「…をすべて終えました」と4回言っていて、肝心の増えたものが小さい字で埋もれていた。</p>
+   *
    * <p>コインの獲得履歴（📒）へは、ここでは記録しない（問題で終わった回は、呼び出し側の
    * showCafeRewardNotification が記録し終えている）。</p>
    */
   function showChapterClearNotification(options) {
     enqueueNotification({
-      type: 'reward',
-      moneyless: true,
-      kicker: '章クリア',
-      title: options.heading || '確認クイズまで終えました',
-      label: '',
-      cash: 0,
-      baseCash: 0,
-      cups: 0,
-      balance: 0,
-      newStar: false,
+      type: 'clear',
       chapter: {
         number: options.number,
         title: options.title || '',
-        summary: '「' + (options.title || '') + '」の問題と確認クイズをすべて終えました。',
-        bonusCash: 0,
         brandBefore: Number(options.brandBefore || 0),
         brandAfter: Number(options.brandAfter || 0),
         next: options.next || null
       },
-      levelUp: null,
-      events: [],
       // 章クリアは節目なので時間では消さない（画面を移れば閉じる → render）
       duration: 0
     });
@@ -7842,6 +7833,24 @@
     startNotificationTimer();
   }
 
+  /** 章クリアで増えたもの。学習者に効く「これから何%増えるか」を主役にし、倍率は内訳として添える。 */
+  function chapterGainHtml(chapter) {
+    var gain = brandGainPercentText(chapter.brandBefore, chapter.brandAfter);
+    if (!gain) { return ''; }
+    return '<div class="toast-chapter-gain"><span>これからもらえるコイン</span>'
+      + '<b>+' + gain + '%</b>'
+      + '<small>ブランド倍率 ×' + multiplierText(chapter.brandBefore)
+      + ' → ×' + multiplierText(chapter.brandAfter) + '</small></div>';
+  }
+
+  /** 「次の章へ進む」。最後の章では行き先が無いので出さない。 */
+  function chapterNextHtml(chapter) {
+    return chapter && chapter.next
+      ? '<div class="toast-actions"><button class="primary-btn toast-action" type="button"'
+        + ' data-role="next">次の章へ進む</button></div>'
+      : '';
+  }
+
   function renderNotification(notification) {
     var el = document.getElementById('toast');
     var ratio = rewardRatio(notification);
@@ -7862,32 +7871,13 @@
         stats.push('<div class="toast-stat"><span aria-hidden="true">☕</span>'
           + '<small>提供したコーヒー</small><b>+' + cafeNumberText(notification.cups) + '杯</b></div>');
       }
-      var chapterDetails = [];
-      if (notification.chapter && notification.chapter.bonusCash > 0) {
-        chapterDetails.push('章制覇ボーナス +'
-          + cafeNumberText(notification.chapter.bonusCash) + 'コイン<small>（上の獲得コインに含む）</small>');
-      }
-      var brandGain = notification.chapter
-        ? brandGainPercentText(notification.chapter.brandBefore, notification.chapter.brandAfter)
-        : '';
-      if (brandGain) {
-        chapterDetails.push('ブランド倍率 ×'
-          + multiplierText(notification.chapter.brandBefore) + ' → ×'
-          + multiplierText(notification.chapter.brandAfter)
-          + '<small>（これからのコイン報酬が +' + brandGain + '%）</small>');
-      }
-      var chapterHtml = notification.chapter
-        ? '<div class="toast-chapter"><span>第'
-          + numberText(notification.chapter.number) + '章クリア！</span>'
-          + '<b>' + esc(notification.chapter.summary
-            || ('「' + notification.chapter.title + '」を全問クリアしました。')) + '</b>'
-          + chapterDetails.map(function (line) {
-            return '<em>' + line + '</em>';
-          }).join('') + '</div>'
-        : '';
-      var actionHtml = notification.chapter && notification.chapter.next
-        ? '<div class="toast-actions"><button class="primary-btn toast-action" type="button"'
-          + ' data-role="next">次の章へ進む</button></div>'
+      var chapter = notification.chapter;
+      var chapterHtml = chapter
+        ? '<div class="toast-chapter"><strong>第' + numberText(chapter.number) + '章クリア！</strong>'
+          + '<span>' + esc(chapter.title) + '</span>'
+          + (chapter.bonusCash > 0
+            ? '<span>うち章制覇ボーナス <b>+' + cafeNumberText(chapter.bonusCash) + 'コイン</b></span>' : '')
+          + chapterGainHtml(chapter) + '</div>'
         : '';
       var levelHtml = notification.levelUp
         ? '<div class="toast-level-up"><span>店構えが成長しました</span><b>'
@@ -7902,17 +7892,13 @@
         ? '<div class="toast-multiplier">基本 ' + cafeNumberText(notification.baseCash)
           + ' × <b>総合 ' + ratioText(ratio) + '</b></div>'
         : '';
-      var moneyHtml = notification.moneyless
-        ? ''
-        : '<div class="toast-earned" title="正確な獲得 ' + numberText(notification.cash) + 'コイン">'
-          + '<span class="toast-earned-icon" aria-hidden="true">' + (isJackpot ? '💥' : '🪙') + '</span>'
-          + '<div><small>獲得コイン</small><strong><b>+' + cafeNumberText(notification.cash)
-          + '</b><span>コイン</span></strong>' + multiplierHtml + '</div></div>'
-          + (stats.length ? '<div class="toast-stats">' + stats.join('') + '</div>' : '');
-      var balanceHtml = notification.moneyless
-        ? ''
-        : '<div class="toast-balance" title="正確な残高 ' + numberText(notification.balance) + 'コイン">'
-          + '<span>現在の残高</span><b>' + cafeNumberText(notification.balance) + 'コイン</b></div>';
+      var moneyHtml = '<div class="toast-earned" title="正確な獲得 ' + numberText(notification.cash) + 'コイン">'
+        + '<span class="toast-earned-icon" aria-hidden="true">' + (isJackpot ? '💥' : '🪙') + '</span>'
+        + '<div><small>獲得コイン</small><strong><b>+' + cafeNumberText(notification.cash)
+        + '</b><span>コイン</span></strong>' + multiplierHtml + '</div></div>'
+        + (stats.length ? '<div class="toast-stats">' + stats.join('') + '</div>' : '');
+      var balanceHtml = '<div class="toast-balance" title="正確な残高 ' + numberText(notification.balance) + 'コイン">'
+        + '<span>現在の残高</span><b>' + cafeNumberText(notification.balance) + 'コイン</b></div>';
       el.innerHTML = '<div class="toast-head">'
         + '<div class="toast-title"><small>' + esc(notification.kicker)
         + '</small><strong>' + esc(notification.title) + '</strong></div>'
@@ -7921,7 +7907,13 @@
         + moneyHtml
         + chapterHtml + levelHtml + eventsHtml
         + balanceHtml
-        + actionHtml;
+        + chapterNextHtml(chapter);
+    } else if (notification.type === 'clear') {
+      el.innerHTML = '<div class="toast-head"><div class="toast-title"><strong>第'
+        + numberText(notification.chapter.number) + '章クリア！</strong><span>'
+        + esc(notification.chapter.title) + '</span></div>' + toastCloseButtonHtml() + '</div>'
+        + chapterGainHtml(notification.chapter)
+        + chapterNextHtml(notification.chapter);
     } else if (notification.type === 'sales') {
       el.innerHTML = '<div class="toast-head"><div class="toast-title"><small>' + esc(notification.kicker)
         + '</small><strong>' + esc(notification.title) + '</strong></div>' + toastCloseButtonHtml() + '</div>'
