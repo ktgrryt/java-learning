@@ -3300,7 +3300,8 @@
       '<article class="lesson-view review-view review-quiz-view">' +
       '  <div class="task-block-head">' +
       '    <h2 class="task-no">クイズ</h2>' +
-      '    <span class="task-lesson">' + esc(displayLessonId(lesson)) + ' ' + esc(lesson.title) + '</span>' +
+      '    <span class="task-lesson">' + lessonPlaceHtml(lesson,
+             lesson.quizzes.length > 1 ? 'Q' + (entry.index + 1) : '') + '</span>' +
       '    <span class="quiz-note">チップは出ません</span>' +
       '    <span class="task-head-status"></span>' +
       '    <nav class="review-nav" id="reviewNav" aria-label="復習の進み方"></nav>' +
@@ -3353,8 +3354,7 @@
     }).join('');
     return '<div class="quiz-item">' +
       '  <div class="quiz-item-head">' +
-      '    <div class="quiz-q"><span class="quiz-no">Q' + (index + 1) + '</span>' +
-           renderMarkdown(quiz.question) + '</div>' +
+      '    <div class="quiz-q">' + renderMarkdown(quiz.question) + '</div>' +
            quizBookmarkButtonHtml(lesson, index) +
       '  </div>' +
       '  <div class="quiz-choices">' + choices + '</div>' +
@@ -3422,6 +3422,17 @@
       if (candidate.id === task.id) { index = i; }
     });
     return index;
+  }
+
+  /**
+   * 見出しに添える、教材の中での場所（「1-1 Hello, Java! · 問題1」）。
+   *
+   * 復習では、教材での番号を見出しの「問題」「クイズ」に付けない。ヘッダに「3 / 7項目」と
+   * 出ている隣に「問題1」とあると、復習の1問目なのか教材の1問目なのかが読めない
+   * （2026-12・利用者の指摘）。番号はレッスン名に続けて、復習ホームの一覧と同じ書き方にする。
+   */
+  function lessonPlaceHtml(lesson, name) {
+    return esc(displayLessonId(lesson)) + ' ' + esc(lesson.title) + (name ? ' · ' + esc(name) : '');
   }
 
   /** 復習のヘッダに出す現在地。セットの何項目目か、1問だけ開いているのか。 */
@@ -5383,7 +5394,7 @@
     if (currentView === 'reviewTask') {
       var task = findTask(lesson, reviewTaskId);
       return [{ key: 'read', label: '解説' }].concat(task
-        ? [{ key: 'task-' + task.id, label: taskName(task, taskIndexOf(lesson, task)) }] : []);
+        ? [{ key: 'task-' + task.id, label: '問題' }] : []);
     }
     var steps = [{ key: 'read', label: '解説', done: lessonStarted(lesson) }];
     lesson.tasks.forEach(function (task, index) {
@@ -5922,9 +5933,10 @@
     block.id = 'task-' + n;
     block.innerHTML =
       '<div class="task-block-head">' +
-      '  <h2 class="task-no">' + taskName(task, index) + '</h2>' +
+      '  <h2 class="task-no">' + (review ? '問題' : taskName(task, index)) + '</h2>' +
       '  <span class="task-kind task-kind-' + esc(task.kind) + '">' + esc(task.label) + '</span>' +
-      '  <span class="task-lesson">' + esc(displayLessonId(lesson)) + ' ' + esc(lesson.title) + '</span>' +
+      '  <span class="task-lesson">' + lessonPlaceHtml(lesson,
+           review && lesson.tasks.length > 1 ? taskName(task, index) : '') + '</span>' +
       '  <span class="task-head-status" id="taskStatus-' + n + '">' +
            taskStatusHtml(task, cleared) +
       '  </span>' +

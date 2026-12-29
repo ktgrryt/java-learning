@@ -4808,9 +4808,22 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
 .review-explain-source > summary:hover { background: var(--bg-elev-2); }
 .review-explain-source-body { padding: 0 2px 12px; }
 
-/* 答えの解説が長くて送ったときも、「次へ」が見えているようにする */
+/* 答えの解説が長くて送ったときも、「次へ」が見えているようにする。
+   ヘッダの真下に、窓の幅いっぱいで付ける ―― 上の余白を .content に持たせたままだと、そのぶん
+   ヘッダから離れて止まり、カードの途中に帯が浮いて見える（2026-12・利用者の指摘）。
+   なので余白は見出し自身に持たせる。左右へは影で塗り広げる（幅を変えると中身の位置がずれる）。 */
 @media (min-width: 1001px) {
-  .review-quiz-view > .task-block-head { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+  body .content:has(> .review-quiz-view) { padding-top: 0; scroll-padding-top: 76px; }
+  .review-quiz-view > .task-block-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin-bottom: 0;
+    padding: 16px 4px 8px;
+    background: var(--bg);
+    box-shadow: 0 0 0 100vmax var(--bg);
+    clip-path: inset(0 -100vmax);
+  }
 }
 /* 1列の窓ではページごとスクロールするので、画面の下端に貼り付けて、いつでも押せるようにする */
 @media (max-width: 1000px) {
