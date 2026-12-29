@@ -39,6 +39,7 @@ CHECKS=(
   check-starter-syntax.sh
   check-hint-dependency.sh
   check-forward-terms.sh
+  check-furigana.sh
   check-task-reference.sh
   check-constant-output.sh
   check-copyable-output.sh

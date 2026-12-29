@@ -2564,6 +2564,34 @@ const HELPERS = `window.__t = {
     check(toc.inTask === false, '問題の段では目次を出さない（課題とコードに幅を使う）', toc.inTask);
   }
 
+  // ── ふりがな（読みにくい語へ、最初に出る1か所だけ付ける）──────────────────
+  //
+  // どのレッスンに付くかは check-furigana.sh が教材と突き合わせる。ここで見るのは描き方で、
+  // 目次へ読みが混ざらないこと（3-1 は見出しに付く）と、クイズに付いたものが
+  // 答えて描き直したあとも残ること（7-4 の「参照渡し」はクイズにしか出ない）。
+  await open('#3-1');
+  const furigana = await ev(`(() => ({
+    words: [].map.call(document.querySelectorAll('.card-explain .md-h2 ruby'), r => r.textContent),
+    count: document.querySelectorAll('ruby[data-word="演算子"]').length,
+    toc: [].map.call(document.querySelectorAll('.toc-link'), b => b.textContent)
+  }))()`);
+  check(furigana.words.join() === '演算子えんざんし' && furigana.count === 1,
+    '読みにくい語の最初の1か所にだけ、ふりがなが付く', furigana);
+  check(furigana.toc.some(t => t.includes('演算子')) && !furigana.toc.some(t => t.includes('えんざんし')),
+    '目次にはふりがなを混ぜない', furigana.toc);
+  await open('#7-4');
+  const quizFurigana = await ev(`(async () => {
+    const count = () => document.querySelectorAll('#quiz ruby[data-word="参照渡し"]').length;
+    const before = count();
+    window.__t.step('quiz');
+    document.querySelector('#quiz .quiz-choice').click();
+    const answered = await window.__t.until(() => document.querySelector('#quiz .quiz-feedback'));
+    return { before: before, answered: !!answered, after: count(),
+      all: document.querySelectorAll('ruby').length };
+  })()`);
+  check(quizFurigana.before === 1 && quizFurigana.answered && quizFurigana.after === 1,
+    'クイズに付いたふりがなは、答えたあとも1か所のまま残る', quizFurigana);
+
   // ── クイズで章が終わったときも、お祝いのカードと「次の章へ進む」が出る ────────
   //
   // 章クリアは**問題で終わる場合とクイズで終わる場合**があり、以前は後者だけ1行の短い通知で、

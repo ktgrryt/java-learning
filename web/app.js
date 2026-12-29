@@ -19,6 +19,7 @@
 
   var md = window.JQMarkdown.render;
   var mdInline = window.JQMarkdown.inline;
+  var furigana = window.JQFurigana;
   var esc = window.JQHighlight.escapeHtml;
   var hlJava = window.JQHighlight.java;
   var hlSql = window.JQHighlight.sql;
@@ -3178,7 +3179,7 @@
       (sources.length
         ? '    <section class="review-sources"><h2 class="card-h">この問題で使う単元の解説</h2>' +
           sources.map(function (source) {
-            return '<details class="review-explain-source">' +
+            return '<details class="review-explain-source" data-lesson="' + esc(source.id) + '">' +
               '<summary><span class="lesson-h1-id">' + esc(displayLessonId(source))
               + '</span>' + esc(source.title) + '</summary>' +
               '<div class="review-explain-source-body">'
@@ -3221,6 +3222,11 @@
 
     document.getElementById('tasks')
       .appendChild(buildTaskBlock(lesson, task, taskIndexOf(lesson, task), { review: true }));
+    // 元の単元の解説は、その単元のふりがなで出す（いまの問題のものより先に付ける）
+    Array.prototype.forEach.call(main.getElementsByClassName('review-explain-source'), function (source) {
+      furigana.apply(source, source.dataset.lesson);
+    });
+    furigana.apply(main, lesson.id);
     // 挿してから呼ぶ（開示済みヒントと模範解答ボタンは id で要素を引く）
     renderRevealedHints(lesson, task);
     var answer = reviewAnswer(lesson, task);
@@ -3307,6 +3313,7 @@
       '  </div>' +
       '  <section class="card card-quiz">' + reviewQuizItemHtml(lesson, quiz, entry.index, answered) + '</section>' +
       '</article>';
+    furigana.apply(main, lesson.id);
 
     // カフェへ寄り道しても「📚 学習」でここへ帰れるようにする（→ rememberLessonScroll）。
     // 答えたかどうかも控える ―― 控えたセット（jq-review-run）が無いときは、
@@ -5339,6 +5346,7 @@
     });
 
     renderQuiz(lesson);
+    furigana.apply(main, lesson.id);
     renderLessonNext(lesson);
     paintedLessonId = lesson.id;
 
@@ -5708,7 +5716,7 @@
         if (!head.id) { head.id = 'sec-' + index; }
         entries.push({
           id: head.id,
-          text: head.textContent.trim(),
+          text: furigana.plainText(head).trim(),
           sub: head.classList.contains('md-h3')
         });
       });
@@ -6585,7 +6593,12 @@
         applyDelta(res.delta);
         renderHeader();
         var lesson = findLesson(lessonId);
-        if (lesson && lessonId === currentId) { renderQuiz(lesson); renderLessonBar(); }
+        if (lesson && lessonId === currentId) {
+          renderQuiz(lesson);
+          // 描き直しでクイズのふりがなが消えるので、付け直す（ほかの段に付いた語は動かない）
+          furigana.apply(document.getElementById('content'), lessonId);
+          renderLessonBar();
+        }
         // 概念レッスンは、この回で全問そろうと★が付く。採点結果の1枚が無いので、
         // 報酬・章クリア・次への導線は右上の通知1枚にまとめて出す。
         if (res.newStar) {
