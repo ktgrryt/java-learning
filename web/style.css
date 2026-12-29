@@ -371,7 +371,7 @@ pre.code:not(.code-plain) {
 
 /* ── ヘッダ ───────────────────────────────────────────────────────────
    1本の濃い帯。左端は一覧を開く三本線。ふだんは「ロゴ・学習／復習・カフェ・設定」、レッスンを開いている
-   あいだは「章へ戻る・レッスンの流れ」に入れ替わる（body.view-lesson）。
+   あいだは「章へ戻る・レッスンの流れ」に入れ替わる（body.view-lesson。復習で解いているあいだも同じ）。
    解いているあいだに要るのは次の段と戻る道だけなので、両方は並べない。 */
 
 .topbar {
@@ -503,6 +503,8 @@ body.view-lesson .lesson-steps {
 }
 .lesson-steps::-webkit-scrollbar { display: none; }
 .lesson-step { padding: 0 18px; }
+/* 復習だけ、段の前にセットの何項目目かを置く */
+.review-progress { align-self: center; flex: none; padding-right: 14px; color: var(--bar-dim); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .bar-end { display: flex; align-items: center; flex: none; gap: 4px; }
 body.view-lesson .bar-end { flex: 1 1 0; justify-content: flex-end; }
@@ -1633,7 +1635,6 @@ body.view-onboarding .content { margin-right: 0; }
 .screen-heading h1 { margin: 0; font-size: 27px; font-weight: 900; line-height: 1.45; }
 .screen-heading p { margin: 0; color: var(--text-dim); font-size: 15px; }
 .screen-eyebrow { display: inline-block; color: var(--text-dim); font-size: 14px; }
-.screen-back { flex: none; }
 
 /* 復習ホームの先頭の1枚 */
 .menu-hero {
@@ -2982,21 +2983,9 @@ kbd {
 .lesson-h1-id { margin-right: 0.6em; color: var(--text-dim); font-size: 18px; font-weight: 500; }
 .lesson-h1 .badge { margin-left: 12px; vertical-align: 5px; }
 
-.crumb { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; color: var(--text-dim); font-size: 14px; }
-.crumb-home { padding: 0; border: 0; background: transparent; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-.crumb-sep { color: var(--text-faint); }
-
 .badge { padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .badge-clear { background: var(--ok-bg); color: var(--ok); }
 .badge-hidden { background: var(--bg-elev-2); color: var(--text-dim); }
-
-/* 復習で1問ずつ解く画面。題名は上の見出しにあるので、問題の見出しでは繰り返さない */
-.review-view > .lesson-head { max-width: 1440px; margin: 0 auto 12px; padding: 0 4px; }
-.review-view .lesson-h1 { font-size: 22px; }
-.review-view .lesson-h1-id { font-size: 16px; }
-.review-view .task-lesson { display: none; }
-.review-view > .lesson-next { max-width: 1440px; }
-.review-quiz-view > * { max-width: 860px !important; margin-right: auto; margin-left: auto; }
 
 /* ── カード ─────────────────────────────────────────────────────────── */
 
@@ -3145,18 +3134,9 @@ body.task-focus-open { overflow: hidden; }
   background: var(--bg-elev);
 }
 .task-focus .task-block-head { flex: none; min-width: 0; margin: 0; padding: 6px 18px; background: var(--bg); }
-.task-focus .task-lesson { display: none; }              /* 題名は .task-focus-title が受け持つ */
+.task-focus .task-lesson { display: none; }
 /* 戻るボタンはここにあるので、コードの列を下へ送っても隠れないようにする */
 .task-focus .code-head { position: sticky; top: 0; z-index: 3; }
-.task-focus-title {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-dim);
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .task-focus-nav { display: flex; flex: none; gap: 8px; }
 .task-focus .task-block-head .ghost-btn { min-height: 34px; padding: 3px 12px; font-size: 13.5px; }
 /* 通ったら、次へ進むほうを主ボタンの色にする（それまでは寄り道の強さ） */
@@ -3227,17 +3207,6 @@ body.task-focus-open { overflow: hidden; }
 .task-focus .task-block-body:has(.result > .card:not(.card-try:not([open]))) .try-stdin { height: 57px; }
 .task-focus .task-block-body:has(.result > .card:not(.card-try:not([open]))) .shortcut-note { visibility: hidden; }
 
-/* 復習のフッタ（次の問題へ・もう理解した）を下に敷く */
-.task-focus > .lesson-next {
-  flex: none;
-  max-width: none;
-  margin: 0;
-  padding: 10px 18px;
-  border-top: 1px solid var(--border-soft);
-  border-radius: 0;
-  background: var(--bg);
-}
-
 /* 横に並べると1列が狭くなりすぎる幅では、上に課題・下にコードを置く（境目は app.js と同じ） */
 @media (max-width: 900px) {
   .task-focus .task-block-body {
@@ -3249,8 +3218,7 @@ body.task-focus-open { overflow: hidden; }
   .task-focus .card-code { grid-area: 3 / 1; }
   .task-focus .task-focus-split-result { grid-area: 4 / 1; }
   .task-focus .result { grid-area: 5 / 1; }
-  .task-focus .shortcut-note,
-  .task-focus-title { display: none; }
+  .task-focus .shortcut-note { display: none; }
 }
 
 /* 帯の幅が足りない画面では、種類とクリア済みの印を譲る */
@@ -3315,7 +3283,6 @@ body.task-focus-open { overflow: hidden; }
 }
 .md-goal + .md-h1,
 .md-goal + .md-h2 { margin-top: 20px; }
-.review-explain-body > .md-goal:first-child,
 .review-explain-source-body > .md-goal:first-child { margin-top: 10px; }
 
 /* 折りたたみの補足。本筋を読むあいだは閉じておき、必要な人だけが開く */
@@ -4031,7 +3998,7 @@ pre.code-plain { color: var(--text); }
 .shortcut-note { flex: 1 1 180px; color: var(--text-dim); font-size: 13px; }
 .actions .primary-btn { min-width: 150px; }
 /* 通ったあとの主役は「次へ進む」。出し直すボタンは輪郭まで下げる */
-.task-work:has(.pass-next) .actions .primary-btn { border-color: var(--outline); background: transparent; color: var(--text); font-weight: 500; }
+.task-work:has(.pass-panel) .actions .primary-btn { border-color: var(--outline); background: transparent; color: var(--text); font-weight: 500; }
 
 /* ── 実行結果・採点結果 ─────────────────────────────────────────────── */
 
@@ -4075,6 +4042,9 @@ pre.code-plain { color: var(--text); }
 .pass-coins b { margin-right: 2px; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .pass-reward-notes { margin: 4px 0 0; padding: 0; list-style: none; color: var(--paper-dim); font-size: 13px; line-height: 1.6; }
 .pass-next { min-height: 52px; padding: 0 32px; font-size: 17px; background: #5a3a29; color: #ffffff; }
+/* 紙は配色によらず明るいので、上に置くボタンの色も紙に合わせる */
+.pass-panel #reviewEaseBtn { border-color: var(--paper-dim); color: var(--paper-text); }
+.pass-panel #reviewEaseBtn:hover:not(:disabled) { border-color: var(--paper-text); background: color-mix(in srgb, var(--paper-text) 6%, transparent); }
 
 .spinner { padding: 6px 0; color: var(--text-dim); font-size: 15px; }
 .spinner::after {
@@ -4168,14 +4138,6 @@ pre.code-plain { color: var(--text); }
 .lesson-next-copy b { display: flex; align-items: center; gap: 10px; font-size: 16px; }
 .lesson-next-copy b span { flex: none; color: var(--text-dim); font-weight: 500; font-variant-numeric: tabular-nums; }
 .lesson-next-btn { flex: none; }
-/* 次へ進む主ボタンと「もう理解した」を1つの塊にする。ばらばらに折り返すと、
-   狭い画面で「もう理解した」だけが下に取り残される（復習の帯と同じ手当て）。 */
-.lesson-next-actions { display: flex; align-items: center; justify-content: flex-end; flex: none; flex-wrap: wrap; gap: 10px; }
-.lesson-next-ease,
-.lesson-next-back { min-height: 48px; white-space: nowrap; }
-.lesson-next-ease.done,
-.lesson-next-ease.done:hover:not(:disabled) { border-color: transparent; background: var(--ok-bg); color: var(--ok); }
-
 /* ── ヒントと模範解答 ───────────────────────────────────────────────── */
 
 .hints > .card,
@@ -4874,50 +4836,49 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
 }
 .review-row .bookmark-btn { padding: 0 13px; }
 
-/* ── 復習で1問を解く画面 ──────────────────────────────────────────── */
+/* ── 復習で1問を解く画面 ────────────────────────────────────────────
+   形は学習の問題の段と同じで、高さも同じ所で決まる（--task-h）。見出しの行の右端に、
+   セットの前後へ移るボタンだけが増える。問題の上下に行を足すとページがスクロールするので足さない。 */
 
-.review-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  max-width: 1440px;
-  margin: 0 auto 12px;
-  padding: 0 4px;
-}
-.review-bar .spacer { flex: 1; }
-/* 帯のボタン（前の問題へ・飛ばす・終える）はひとまとめに折り返す（→ reviewBarHtml） */
-.review-bar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.review-bar-title { font-weight: 700; }
-.review-bar-progress {
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--bg-elev-2);
-  color: var(--text-dim);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.review-bar-note { color: var(--text-dim); font-size: 13px; }
+.review-nav { display: flex; flex: none; gap: 8px; }
+.review-nav:empty { display: none; }
+.review-nav button { min-height: 40px; padding: 0 16px; font-size: 14px; white-space: nowrap; }
 
-.review-explain { max-width: 1440px; margin: 0 auto 12px; padding: 0; }
-.review-explain > summary {
-  padding: 12px 16px;
-  color: var(--text-dim);
-  font-size: 14px;
-  cursor: pointer;
-}
-.review-explain > summary:hover { color: var(--text); }
-.review-explain[open] > summary { border-bottom: 1px solid var(--border-soft); }
-.review-explain-body { padding: 6px 20px 16px; }
-/* 章末演習の復習では、元の単元の解説をここへ畳んで並べる（→ reviewExplainHtml）。
-   1段深いので、つまみは細い線で区切るだけにして本文と紛れないようにする。 */
-.review-explain-source + .review-explain-source { border-top: 1px solid var(--border-soft); }
-.review-explain-source > summary {
-  cursor: pointer; padding: 10px 2px; color: var(--text-dim);
-  display: flex; align-items: center; gap: 8px;
-}
-.review-explain-source > summary:hover { color: var(--text); }
+.review-ease:empty { display: none; }
+.quiz-item > .review-ease { margin-top: 14px; }
+#reviewEaseBtn.done { font-weight: 700; }
+
+.review-quiz-view > * { max-width: var(--read-w); margin-right: auto; margin-left: auto; }
+.review-quiz-view .quiz-note { flex: none; margin: 0; }
+
+/* 章末演習の「解説」の段で、元の単元の解説を畳んで並べる（→ reviewExplainHtml） */
+.review-sources { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--border-soft); }
+.review-explain-source { border-top: 1px solid var(--border-soft); }
+.review-explain-source > summary { padding: 12px 2px; cursor: pointer; }
+.review-explain-source > summary:hover { background: var(--bg-elev-2); }
 .review-explain-source-body { padding: 0 2px 12px; }
+
+/* 答えの解説が長くて送ったときも、「次へ」が見えているようにする */
+@media (min-width: 1001px) {
+  .review-quiz-view > .task-block-head { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+}
+/* 1列の窓ではページごとスクロールするので、画面の下端に貼り付けて、いつでも押せるようにする */
+@media (max-width: 1000px) {
+  .review-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    justify-content: flex-end;
+    padding: 8px 16px;
+    border-top: 1px solid var(--border-soft);
+    background: var(--bg);
+  }
+  .review-nav button { min-height: 44px; }
+  .review-view:has(.review-nav:not(:empty)),
+  .task-focus:has(.review-nav:not(:empty)) { padding-bottom: 61px; }
+}
 
 /* ── 読みやすい文字寸法 ──────────────────────────────────────────────────
    情報量の多い画面でも、学習に必要な文字は12px未満にしない。
@@ -4945,10 +4906,8 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
 .side-hits-empty { font-size: 13px; }
 
 /* 復習モード。苦手度と件数は判断に使う文字なので、飾りより大きめに保つ。 */
-.review-row-copy small,
-.review-bar-note { font-size: 13px; }
+.review-row-copy small { font-size: 13px; }
 .review-row-copy strong,
-.review-bar-title,
 .review-resume strong,
 .review-empty strong { font-size: 15px; }
 .review-weight,
@@ -4956,8 +4915,7 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
 /* 期限と同じ列に並ぶ札なので、同じ寸法にする（外すと列の高さと幅が食い違う） */
 .quiz-bookmark-state,
 .review-row-kind,
-.review-row-id,
-.review-bar-progress { font-size: 13px; }
+.review-row-id { font-size: 13px; }
 .review-resume p,
 .review-empty p { font-size: 14px; }
 
@@ -5028,6 +4986,7 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
   body.view-lesson .bar-end { flex: none; height: 52px; }
   body.view-lesson .lesson-steps { order: 3; flex: 1 0 100%; height: 48px; margin: 0 -6px 0 -56px; padding: 0 4px; max-width: calc(100% + 62px); }
   .lesson-step { padding: 0 14px; font-size: 15px; }
+  .review-progress { padding-left: 14px; padding-right: 8px; }
   .onboarding-tour-card {
     right: 12px;
     bottom: 12px;
@@ -5056,6 +5015,11 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
   .chapter-detail { padding: 20px 8px 12px; }
   .chapter-sheet { position: static; }
   .task-lesson { display: none; }
+  /* 復習はどのレッスンの問題か分からずに始まるので、題名は次の行に残す */
+  .review-view .task-block-head { flex-wrap: wrap; row-gap: 0; }
+  .review-view .task-lesson { display: block; order: 1; flex: 1 0 100%; }
+  .review-view .task-focus .task-lesson { display: none; }
+  .review-nav button { flex: 1 1 0; padding: 0 8px; }
   .task-read > .card-task { padding: 22px 20px 0; }
   .task-read > .hints { padding: 18px 20px 0; }
   .task-read > .hint-row { padding: 18px 20px 22px; }
@@ -5092,14 +5056,16 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
   .cmp-popup { min-width: 0; max-width: calc(100vw - 20px); }
   .cmp-list { max-height: 180px; }
   .brand-logo { height: 25px; }
-  .topbar, body.view-task:not(.view-lesson) .topbar { gap: 12px; }
+  .topbar { gap: 12px; }
   .top-nav { gap: 14px; }
   .top-nav-btn { font-size: 15px; }
   /* 題名に1行を使い、期限と苦手度は次の行へ回す */
   .review-row-main { flex-wrap: wrap; }
   .review-row-copy { flex: 1 1 calc(100% - 116px); }
   .review-row-tail { flex: 1 0 100%; margin-left: 0; }
-  .review-row .review-due { padding-left: 0; }
+  /* 期限を行の頭に。苦手度の札はあるときだけ、その後ろに付く */
+  .review-row .review-due { order: -1; padding-left: 0; }
+  .review-row .review-weight:empty { display: none; }
   body.view-cafe .stats { display: none; }   /* コインは店の絵の上の札（.cafe-balance）で読める */
   .cafe-balance { display: block; }
   .learning-hero { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -5110,7 +5076,7 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
   .primary-btn.big { width: 100%; }
   /* 選択は縦に積んで横幅いっぱいにする（横に並べたままだと選択肢の字が読めない） */
   .review-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
-  .review-select { justify-content: space-between; }
+  .review-select-label { min-width: 3em; }
   .review-select select { flex: 1 1 auto; min-width: 0; }
   .review-toolbar-count { margin-left: 0; }
   .review-resume,
@@ -5123,7 +5089,6 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
   .review-row-id { min-width: 0; }
   /* 種類の言葉は残す。消すと問題とクイズが見分けられない */
   .review-row-kind { min-width: 0; }
-  .review-bar-note { display: none; }
   .part-tab-sub { display: none; }
   .screen-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .cafe-view { top: 10px; left: 10px; }
@@ -5157,25 +5122,20 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
   .cafe-buy { grid-column: 1 / -1; width: 100%; }
   .lesson-next { align-items: stretch; flex-direction: column; }
   .lesson-next-btn { width: 100%; }
-  /* 縦積みになる幅では「もう理解した」も横幅いっぱいにする（半端な幅で並ぶと、
-     どちらが主の操作なのか読めなくなる。順番は主ボタンが先） */
-  .lesson-next-actions { align-items: stretch; flex-direction: column-reverse; }
-  .lesson-next-ease { white-space: normal; }
-  .lesson-next-back { white-space: normal; }
 }
 
 /* 縦長の画面のカフェ。店の全体が入る高さで絵を置き、上下は同じ絵をぼかして埋める。
    設備などの画面は下から出し、店は上に残す。 */
 /* 右端の道具が2つ（用語辞典と設定）あるので、電話の幅ではロゴと段の間を詰めて収める */
 @media (max-width: 410px) {
-  .topbar, body.view-task:not(.view-lesson) .topbar { gap: 8px; }
+  .topbar { gap: 8px; }
   .top-nav { gap: 10px; }
   .top-nav-btn { font-size: 14px; }
   .brand-logo { height: 20px; }
   .bar-end { gap: 0; }
 }
 @media (max-width: 374px) {
-  .topbar, body.view-task:not(.view-lesson) .topbar { gap: 6px; }
+  .topbar { gap: 6px; }
   .top-nav { gap: 8px; }
   .brand-logo { height: 17px; }
 }
