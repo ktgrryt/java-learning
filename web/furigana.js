@@ -219,12 +219,13 @@
   }
 
   // ── 出すかどうか（設定パネルの「ふりがな」）─────────────────────────────
-  // 既定は出す。切っても読みは付けたままにして、CSS で隠すだけにする。画面を描き直さずに
-  // 切り替わるので、読んでいた位置も書きかけのコードも動かない。
+  // 既定は出さない（2026-12-29・利用者の指摘）。出さないときも読みは付けたままにして、
+  // CSS で隠すだけにする。画面を描き直さずに切り替わるので、読んでいた位置も
+  // 書きかけのコードも動かない。
   // 今の値を変数が持つのは theme.js と同じ理由（保存できない環境でも、その場では効かせる）。
   var KEY = 'jq-furigana';
-  var on = true;
-  try { on = localStorage.getItem(KEY) !== '0'; } catch (e) { /* 使えなくても既定で動く */ }
+  var on = false;
+  try { on = localStorage.getItem(KEY) === '1'; } catch (e) { /* 使えなくても既定で動く */ }
 
   function reflect() {
     if (on) { document.documentElement.removeAttribute('data-furigana'); }
