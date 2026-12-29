@@ -9187,6 +9187,7 @@
 
     function open() {
       closeCoinLog();          // 同じ列から2枚が重なって出ないように
+      closeGlossary();
       loadEnvInfo();           // 起動時に取れていなかったときの取り直し
       loadUpdateInfo();        // 同じく。失敗していた場合もサーバ側の控えが返るだけ
       pop.innerHTML = settingsHtml();
@@ -9314,7 +9315,107 @@
     }
   }
 
+  function closeGlossary() {
+    var pop = document.getElementById('glossaryPop');
+    var btn = document.getElementById('glossaryBtn');
+    if (pop) { pop.hidden = true; }
+    if (btn) { btn.setAttribute('aria-expanded', 'false'); }
+  }
+
+  /** 画面内ミニ用語辞典の開閉・絞り込み・レッスン遷移。 */
+  function setupGlossary() {
+    var btn = document.getElementById('glossaryBtn');
+    var pop = document.getElementById('glossaryPop');
+    if (!btn || !pop || !window.JQGlossary) { return; }
+
+    var currentQuery = '';
+    var currentCat = 'all';
+
+    function isOpen() { return !pop.hidden; }
+
+    function lessonLabel(lessonId) {
+      var l = findLesson(lessonId);
+      return l ? displayLessonId(l) + ' ' + l.title : lessonId;
+    }
+
+    function place() {
+      var r = btn.getBoundingClientRect();
+      pop.style.top = Math.round(r.bottom + 8) + 'px';
+      pop.style.left = 'auto';
+      pop.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
+    }
+
+    function refreshList() {
+      var list = pop.querySelector('#glossaryList');
+      if (list) {
+        list.innerHTML = window.JQGlossary.renderList(currentQuery, currentCat, lessonLabel);
+      }
+      [].forEach.call(pop.querySelectorAll('[data-glossary-cat]'), function (tab) {
+        var active = tab.getAttribute('data-glossary-cat') === currentCat;
+        tab.classList.toggle('is-active', active);
+        tab.setAttribute('aria-pressed', String(active));
+      });
+    }
+
+    function open() {
+      closeSettings();
+      closeCoinLog();
+      pop.innerHTML = window.JQGlossary.panelHtml(currentQuery, currentCat, lessonLabel);
+      pop.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      place();
+      var input = pop.querySelector('#glossarySearch');
+      if (input) { input.focus(); }
+    }
+
+    function close(focusBack) {
+      if (!isOpen()) { return; }
+      closeGlossary();
+      if (focusBack) { btn.focus(); }
+    }
+
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (isOpen()) { close(false); } else { open(); }
+    });
+
+    pop.addEventListener('click', function (e) {
+      var hit = e.target.closest ? e.target.closest('[data-role="close"]') : null;
+      if (hit) { close(true); return; }
+      var tab = e.target.closest ? e.target.closest('[data-glossary-cat]') : null;
+      if (tab) {
+        currentCat = tab.getAttribute('data-glossary-cat') || 'all';
+        refreshList();
+        return;
+      }
+      var jump = e.target.closest ? e.target.closest('[data-glossary-lesson]') : null;
+      if (jump) {
+        var targetId = jump.getAttribute('data-glossary-lesson');
+        close(false);
+        if (targetId && findLesson(targetId)) {
+          selectLesson(targetId);
+        }
+      }
+    });
+
+    pop.addEventListener('input', function (e) {
+      if (e.target && e.target.id === 'glossarySearch') {
+        currentQuery = e.target.value || '';
+        refreshList();
+      }
+    });
+
+    document.addEventListener('click', function (e) {
+      if (isOpen() && !pop.contains(e.target) && !btn.contains(e.target)) { close(false); }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (isOpen() && e.key === 'Escape') { e.preventDefault(); close(true); }
+    });
+    window.addEventListener('resize', function () { if (isOpen()) { place(); } });
+  }
+
   setupSettings();
+  setupGlossary();
   setupCoinLog();
 
   var progressTransferBusy = false;
