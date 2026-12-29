@@ -3940,6 +3940,7 @@ pre.code-plain { color: var(--text); }
   padding: 14px 20px 14px 24px;
 }
 .shortcut-note { flex: 1 1 180px; color: var(--text-dim); font-size: 13px; }
+.shortcut-note > span { display: inline-block; }
 .actions .primary-btn { min-width: 150px; }
 /* 通ったあとの主役は「次へ進む」。出し直すボタンは輪郭まで下げる */
 .task-work:has(.pass-panel) .actions .primary-btn { border-color: var(--outline); background: transparent; color: var(--text); font-weight: 500; }
@@ -4333,30 +4334,43 @@ pre.code-plain { color: var(--text); }
   border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
   background: color-mix(in srgb, var(--accent) 13%, transparent);
 }
-.toast-chapter span,
 .toast-level-up span { font-size: 12px; font-weight: 800; }
-.toast-chapter span { color: var(--accent); }
 .toast-level-up span { color: var(--ok); }
-.toast-chapter b,
 .toast-level-up b { font-size: 12px; line-height: 1.45; }
-/* 章クリアで増えたもの（ボーナス額・ブランド倍率）の内訳。320px幅で2行に折り返す前提。 */
-.toast-chapter em {
-  margin-top: 4px;
-  font-size: 12px;
-  font-style: normal;
-  font-weight: 700;
-  line-height: 1.4;
+.toast-chapter strong { color: var(--accent); font-size: 16px; line-height: 1.4; }
+.toast-chapter > span { font-size: 13px; line-height: 1.5; }
+
+/* 金額の無い章クリアのカード。見出し・増えたもの・次への導線の3つだけを、読める大きさで置く。 */
+.toast-clear .toast-title strong { color: var(--accent); font-size: 22px; line-height: 1.3; }
+.toast-clear .toast-title span { display: block; margin-top: 2px; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.toast-clear .toast-close { width: 32px; height: 32px; font-size: 22px; }
+
+/* 章クリアで増えたもの。効き目（+12%）を大きく、倍率の内訳は下の行に置く。 */
+.toast-chapter-gain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
 }
-/* 補足は行を分ける。同じ行に続けると括弧の途中で折り返して読みにくい。 */
-.toast-chapter em small { display: block; font-weight: 600; opacity: 0.78; }
+.toast-clear .toast-chapter-gain {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+}
+.toast-chapter .toast-chapter-gain { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border-soft); }
+.toast-chapter-gain span { font-size: 14px; font-weight: 700; }
+.toast-chapter-gain b { color: var(--accent); font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.toast-chapter-gain small { grid-column: 1 / -1; color: var(--text-dim); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* 「次の章へ進む」。押すまで通知を消さないので、押し間違えない大きさで置く。 */
-.toast-actions { margin-top: 10px; }
+.toast-actions { margin-top: 12px; }
 .toast-action {
   width: 100%;
+  min-height: 46px;
   padding: 8px 12px;
   border-radius: 9px;
-  font-size: 12.5px;
+  font-size: 16px;
 }
 .toast-message-body > span { padding: 2px 0; font-weight: 700; overflow-wrap: anywhere; }
 @media (max-width: 560px) {
@@ -4788,9 +4802,15 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
 .review-nav:empty { display: none; }
 .review-nav button { min-height: 40px; padding: 0 16px; font-size: 14px; white-space: nowrap; }
 
+.review-ease { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; min-width: 248px; min-height: 70px; }
 .review-ease:empty { display: none; }
+.review-ease small { color: var(--text-dim); font-size: 13px; }
+/* 押したあとの状態。ボタンと見間違えないよう、枠を付けない */
+.review-ease-done { display: inline-flex; align-items: center; gap: 7px; color: var(--ok); font-size: 15px; }
+/* 合格の紙は配色によらず明るいので、字も紙に合わせる */
+.pass-panel .review-ease small { color: var(--paper-dim); }
+.pass-panel .review-ease-done { color: var(--paper-text); }
 .quiz-item > .review-ease { margin-top: 14px; }
-#reviewEaseBtn.done { font-weight: 700; }
 
 .review-quiz-view > * { max-width: var(--read-w); margin-right: auto; margin-left: auto; }
 .review-quiz-view .quiz-note { flex: none; margin: 0; }
@@ -4802,9 +4822,22 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
 .review-explain-source > summary:hover { background: var(--bg-elev-2); }
 .review-explain-source-body { padding: 0 2px 12px; }
 
-/* 答えの解説が長くて送ったときも、「次へ」が見えているようにする */
+/* 答えの解説が長くて送ったときも、「次へ」が見えているようにする。
+   ヘッダの真下に、窓の幅いっぱいで付ける ―― 上の余白を .content に持たせたままだと、そのぶん
+   ヘッダから離れて止まり、カードの途中に帯が浮いて見える（2026-12・利用者の指摘）。
+   なので余白は見出し自身に持たせる。左右へは影で塗り広げる（幅を変えると中身の位置がずれる）。 */
 @media (min-width: 1001px) {
-  .review-quiz-view > .task-block-head { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+  body .content:has(> .review-quiz-view) { padding-top: 0; scroll-padding-top: 76px; }
+  .review-quiz-view > .task-block-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin-bottom: 0;
+    padding: 16px 4px 8px;
+    background: var(--bg);
+    box-shadow: 0 0 0 100vmax var(--bg);
+    clip-path: inset(0 -100vmax);
+  }
 }
 /* 1列の窓ではページごとスクロールするので、画面の下端に貼り付けて、いつでも押せるようにする */
 @media (max-width: 1000px) {
@@ -5179,7 +5212,7 @@ pre.code,
 /* :where で強さを足さない（答え合わせの選択肢は薄くしない → .quiz-choice:disabled） */
 :where([data-theme="contrast"]) button:disabled { opacity: 0.65; }
 [data-theme="contrast"] :is(.bar-icon, .bar-menu) { color: var(--bar-text); }
-[data-theme="contrast"] :is(.lesson-id, .stacked-cta small, .cafe-buy s, .toast-chapter em small) { opacity: 1; }
+[data-theme="contrast"] :is(.lesson-id, .stacked-cta small, .cafe-buy s) { opacity: 1; }
 [data-theme="contrast"] .upgrade-card.locked { opacity: 0.85; }
 [data-theme="contrast"] :is(button, a, summary, select, input, textarea, [tabindex]):focus-visible {
   outline: 3px solid var(--accent);

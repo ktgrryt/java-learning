@@ -626,15 +626,16 @@
    * ブランド倍率が伸びた幅を「これから何%多く受け取れるか」に直す。
    *
    * 倍率の差（例 ×1.34 → ×1.51）をそのまま出しても増減の実感に結びつかないので、
-   * 前の倍率を基準にした割合で見せる。基準が0や下がった場合は空文字を返し、
-   * 呼び出し側が行そのものを出さない。
+   * 前の倍率を基準にした割合で見せる。10%以上は整数にする（隣に出す倍率は小数2桁に丸めて
+   * あるので、細かく出しても見えている倍率からの計算とは合わない）。
+   * 基準が0や下がった場合は空文字を返し、呼び出し側が行そのものを出さない。
    */
   function brandGainPercentText(before, after) {
     if (!(before > 0) || !(after > before)) { return ''; }
     var gain = (after / before - 1) * 100;
     return gain.toLocaleString('ja-JP', {
       minimumFractionDigits: 0,
-      maximumFractionDigits: 1
+      maximumFractionDigits: gain < 10 ? 1 : 0
     });
   }
 
@@ -3300,7 +3301,8 @@
       '<article class="lesson-view review-view review-quiz-view">' +
       '  <div class="task-block-head">' +
       '    <h2 class="task-no">クイズ</h2>' +
-      '    <span class="task-lesson">' + esc(displayLessonId(lesson)) + ' ' + esc(lesson.title) + '</span>' +
+      '    <span class="task-lesson">' + lessonPlaceHtml(lesson,
+             lesson.quizzes.length > 1 ? 'Q' + (entry.index + 1) : '') + '</span>' +
       '    <span class="quiz-note">チップは出ません</span>' +
       '    <span class="task-head-status"></span>' +
       '    <nav class="review-nav" id="reviewNav" aria-label="復習の進み方"></nav>' +
@@ -3353,8 +3355,7 @@
     }).join('');
     return '<div class="quiz-item">' +
       '  <div class="quiz-item-head">' +
-      '    <div class="quiz-q"><span class="quiz-no">Q' + (index + 1) + '</span>' +
-           renderMarkdown(quiz.question) + '</div>' +
+      '    <div class="quiz-q">' + renderMarkdown(quiz.question) + '</div>' +
            quizBookmarkButtonHtml(lesson, index) +
       '  </div>' +
       '  <div class="quiz-choices">' + choices + '</div>' +
@@ -3422,6 +3423,17 @@
       if (candidate.id === task.id) { index = i; }
     });
     return index;
+  }
+
+  /**
+   * 見出しに添える、教材の中での場所（「1-1 Hello, Java! · 問題1」）。
+   *
+   * 復習では、教材での番号を見出しの「問題」「クイズ」に付けない。ヘッダに「3 / 7項目」と
+   * 出ている隣に「問題1」とあると、復習の1問目なのか教材の1問目なのかが読めない
+   * （2026-12・利用者の指摘）。番号はレッスン名に続けて、復習ホームの一覧と同じ書き方にする。
+   */
+  function lessonPlaceHtml(lesson, name) {
+    return esc(displayLessonId(lesson)) + ' ' + esc(lesson.title) + (name ? ' · ' + esc(name) : '');
   }
 
   /** 復習のヘッダに出す現在地。セットの何項目目か、1問だけ開いているのか。 */
@@ -3492,20 +3504,23 @@
   }
 
   /**
-   * 「もう理解した」のボタン1つ。押したあとは「戻す」に変わる。
+   * 「もう理解した」と、それを押したあとの表示。
    *
-   * 見た目を ghost にしてあるのは、復習の主動線があくまで「解いて次へ」で、こちらは
+   * <b>いまの状態は文字、これからする操作はボタン</b>、と形を分ける。以前はどちらの状態も
+   * 「120日後まで出しません」と書いたボタン1つで、押す前なのか押したあとなのかが読めなかった
+   * （2026-12・利用者の指摘）。押す前は「押すとどうなるか」をボタンの下に添え、押したあとは
+   * 状態を枠のない文字にして、ボタンは「元に戻す」だけにする。
+   *
+   * ボタンの見た目を ghost にしてあるのは、復習の主動線があくまで「解いて次へ」で、こちらは
    * 寄り道の操作だからである（主ボタンと同じ強さで並べると、飛ばすほうへ誘ってしまう）。
    */
   function reviewEaseButtonHtml(key) {
     var eased = reviewEased && reviewEased.key === key ? reviewEased : null;
+    var button = '<button class="ghost-btn' + (eased ? ' small' : '') + '" id="reviewEaseBtn" type="button"'
+      + ' aria-describedby="reviewEaseNote">' + (eased ? '元に戻す' : 'もう理解した') + '</button>';
     return eased
-      ? '<button class="ghost-btn done" id="reviewEaseBtn" type="button"'
-        + ' title="次に出るのは' + eased.days + '日後です。押すと元の期限へ戻します">'
-        + '' + eased.days + '日後まで出しません（戻す）</button>'
-      : '<button class="ghost-btn" id="reviewEaseBtn" type="button"'
-        + ' title="復習の間隔をいちばん先まで飛ばします（あとで一覧から選べば解き直せます）">'
-        + 'もう理解した（' + reviewEaseDays() + '日後まで出しません）</button>';
+      ? '<b class="review-ease-done" id="reviewEaseNote">' + CHECK_ICON + eased.days + '日後まで出しません</b>' + button
+      : button + '<small id="reviewEaseNote">押すと、次に出るのは' + reviewEaseDays() + '日後になります</small>';
   }
 
   /**
@@ -3517,7 +3532,7 @@
     var host = document.getElementById('reviewEase');
     if (!host) { return; }
     host.innerHTML = reviewEaseButtonHtml(target.key);
-    host.firstChild.addEventListener('click', function () { toggleReviewEase(target); });
+    document.getElementById('reviewEaseBtn').addEventListener('click', function () { toggleReviewEase(target); });
   }
 
   function renderTaskEase() {
@@ -3562,6 +3577,9 @@
             : 'この問題はまだ復習の対象ではありません');
         }
         renderReviewEase(target);
+        // 描き直すとボタンが入れ替わる。キーボードで押した人の居場所を失わせない
+        var next = document.getElementById('reviewEaseBtn');
+        if (next && document.activeElement === document.body) { next.focus({ preventScroll: true }); }
       })
       .catch(function (err) { reviewEased = null; renderReviewEase(target); toastError(err); });
   }
@@ -5390,7 +5408,7 @@
     if (currentView === 'reviewTask') {
       var task = findTask(lesson, reviewTaskId);
       return [{ key: 'read', label: '解説' }].concat(task
-        ? [{ key: 'task-' + task.id, label: taskName(task, taskIndexOf(lesson, task)) }] : []);
+        ? [{ key: 'task-' + task.id, label: '問題' }] : []);
     }
     var steps = [{ key: 'read', label: '解説', done: lessonStarted(lesson) }];
     lesson.tasks.forEach(function (task, index) {
@@ -5914,11 +5932,14 @@
     var tryable = !artifact && !multiFile;
     // SQLは入力を読まない。用意した表に対して流す
     var tryInput = tryable && !sql ? tryInputHtml(task) : '';
-    var shortcut = multiFile
-      ? '⌘/Ctrl + Enter で実行'
-      : artifact
-      ? '⌘/Ctrl + Enter で検証'
-      : (sql ? '' : 'Tab で補完　') + '⌘/Ctrl + Enter で提出　⇧ を足すと試しに実行';
+    // キーは省略せずに全部書く。「⇧ を足すと試しに実行」では、Shift だけ押せばよいように読める
+    // （2026-12・利用者の指摘）。長くなるぶん、⌘ と Ctrl は使っているパソコンのほうだけを出す。
+    // 1つずつ span で包むのは、幅が足りないときに組み合わせの途中で折り返させないため
+    var mod = isMacKeys() ? '⌘' : 'Ctrl';
+    var shortcut = (multiFile ? [mod + ' + Enter で実行']
+      : artifact ? [mod + ' + Enter で検証']
+      : (sql ? [] : ['Tab で補完']).concat(mod + ' + Enter で提出', mod + ' + Shift + Enter で試しに実行'))
+      .map(function (text) { return '<span>' + text + '</span>'; }).join('　');
 
     // 復習モードでは緑にしない（→ taskStatusHtml）
     var cleared = !review && !!task.cleared;
@@ -5929,9 +5950,10 @@
     block.id = 'task-' + n;
     block.innerHTML =
       '<div class="task-block-head">' +
-      '  <h2 class="task-no">' + taskName(task, index) + '</h2>' +
+      '  <h2 class="task-no">' + (review ? '問題' : taskName(task, index)) + '</h2>' +
       '  <span class="task-kind task-kind-' + esc(task.kind) + '">' + esc(task.label) + '</span>' +
-      '  <span class="task-lesson">' + esc(displayLessonId(lesson)) + ' ' + esc(lesson.title) + '</span>' +
+      '  <span class="task-lesson">' + lessonPlaceHtml(lesson,
+           review && lesson.tasks.length > 1 ? taskName(task, index) : '') + '</span>' +
       '  <span class="task-head-status" id="taskStatus-' + n + '">' +
            taskStatusHtml(task, cleared) +
       '  </span>' +
@@ -6738,9 +6760,13 @@
         + '件</b> の隠しテストがあります。</p>'
       : '';
 
-    // 問題文にもう同じ出力が書いてあるなら、表をくり返さない
-    if (!usesStdin && task.type !== 'sql' && task.visibleCases.length === 1
-        && trimLines(task.task).indexOf(trimLines(task.visibleCases[0].expected)) >= 0) {
+    // 問題文にもう同じ出力が書いてあるなら、表をくり返さない。ただしスペースを含む出力は、
+    // コードの枠（```）で書いてあるときだけ「書いてある」とみなす ―― 文の中の `Java 21.0 ready=true` は
+    // 行の折り返しがスペースに当たると、そこにスペースがあることが見えない（2026-12・利用者の指摘）
+    var same = !usesStdin && task.type !== 'sql' && task.visibleCases.length === 1
+      ? trimLines(task.visibleCases[0].expected) : '';
+    var written = /\s/.test(same) ? (task.task.match(/```[\s\S]*?```/g) || []).join('\n') : task.task;
+    if (same && trimLines(written).indexOf(same) >= 0) {
       return '<div class="cases cases-same"><p class="case-hidden-note">上の例と同じ出力になれば合格です。</p>' + hiddenNote + '</div>';
     }
 
@@ -7658,7 +7684,6 @@
         showChapterClearNotification({
           number: chapter.number,
           title: chapter.title,
-          heading: 'この章を終えました',
           brandBefore: chapter.brandBefore,
           brandAfter: chapter.brandAfter,
           next: chapter.next
@@ -7729,32 +7754,23 @@
    * 経路によって消えるのを避けるため（2026-08-27・利用者の指摘「クイズで全部終わったときは
    * 演出が出ない」）。以前は1行の短い通知だけで、5秒で消え、次への導線も無かった。</p>
    *
+   * <p>「終えた」と言うのは見出しの1回だけ（2026-12・利用者の指摘「情報が重複しているし
+   * 文字も小さい」）。以前は「章クリア」「この章を終えました」「第2章クリア！」
+   * 「…をすべて終えました」と4回言っていて、肝心の増えたものが小さい字で埋もれていた。</p>
+   *
    * <p>コインの獲得履歴（📒）へは、ここでは記録しない（問題で終わった回は、呼び出し側の
    * showCafeRewardNotification が記録し終えている）。</p>
    */
   function showChapterClearNotification(options) {
     enqueueNotification({
-      type: 'reward',
-      moneyless: true,
-      kicker: '章クリア',
-      title: options.heading || '確認クイズまで終えました',
-      label: '',
-      cash: 0,
-      baseCash: 0,
-      cups: 0,
-      balance: 0,
-      newStar: false,
+      type: 'clear',
       chapter: {
         number: options.number,
         title: options.title || '',
-        summary: '「' + (options.title || '') + '」の問題と確認クイズをすべて終えました。',
-        bonusCash: 0,
         brandBefore: Number(options.brandBefore || 0),
         brandAfter: Number(options.brandAfter || 0),
         next: options.next || null
       },
-      levelUp: null,
-      events: [],
       // 章クリアは節目なので時間では消さない（画面を移れば閉じる → render）
       duration: 0
     });
@@ -7837,6 +7853,24 @@
     startNotificationTimer();
   }
 
+  /** 章クリアで増えたもの。学習者に効く「これから何%増えるか」を主役にし、倍率は内訳として添える。 */
+  function chapterGainHtml(chapter) {
+    var gain = brandGainPercentText(chapter.brandBefore, chapter.brandAfter);
+    if (!gain) { return ''; }
+    return '<div class="toast-chapter-gain"><span>これからもらえるコイン</span>'
+      + '<b>+' + gain + '%</b>'
+      + '<small>ブランド倍率 ×' + multiplierText(chapter.brandBefore)
+      + ' → ×' + multiplierText(chapter.brandAfter) + '</small></div>';
+  }
+
+  /** 「次の章へ進む」。最後の章では行き先が無いので出さない。 */
+  function chapterNextHtml(chapter) {
+    return chapter && chapter.next
+      ? '<div class="toast-actions"><button class="primary-btn toast-action" type="button"'
+        + ' data-role="next">次の章へ進む</button></div>'
+      : '';
+  }
+
   function renderNotification(notification) {
     var el = document.getElementById('toast');
     var ratio = rewardRatio(notification);
@@ -7857,32 +7891,13 @@
         stats.push('<div class="toast-stat"><span aria-hidden="true">☕</span>'
           + '<small>提供したコーヒー</small><b>+' + cafeNumberText(notification.cups) + '杯</b></div>');
       }
-      var chapterDetails = [];
-      if (notification.chapter && notification.chapter.bonusCash > 0) {
-        chapterDetails.push('章制覇ボーナス +'
-          + cafeNumberText(notification.chapter.bonusCash) + 'コイン<small>（上の獲得コインに含む）</small>');
-      }
-      var brandGain = notification.chapter
-        ? brandGainPercentText(notification.chapter.brandBefore, notification.chapter.brandAfter)
-        : '';
-      if (brandGain) {
-        chapterDetails.push('ブランド倍率 ×'
-          + multiplierText(notification.chapter.brandBefore) + ' → ×'
-          + multiplierText(notification.chapter.brandAfter)
-          + '<small>（これからのコイン報酬が +' + brandGain + '%）</small>');
-      }
-      var chapterHtml = notification.chapter
-        ? '<div class="toast-chapter"><span>第'
-          + numberText(notification.chapter.number) + '章クリア！</span>'
-          + '<b>' + esc(notification.chapter.summary
-            || ('「' + notification.chapter.title + '」を全問クリアしました。')) + '</b>'
-          + chapterDetails.map(function (line) {
-            return '<em>' + line + '</em>';
-          }).join('') + '</div>'
-        : '';
-      var actionHtml = notification.chapter && notification.chapter.next
-        ? '<div class="toast-actions"><button class="primary-btn toast-action" type="button"'
-          + ' data-role="next">次の章へ進む</button></div>'
+      var chapter = notification.chapter;
+      var chapterHtml = chapter
+        ? '<div class="toast-chapter"><strong>第' + numberText(chapter.number) + '章クリア！</strong>'
+          + '<span>' + esc(chapter.title) + '</span>'
+          + (chapter.bonusCash > 0
+            ? '<span>うち章制覇ボーナス <b>+' + cafeNumberText(chapter.bonusCash) + 'コイン</b></span>' : '')
+          + chapterGainHtml(chapter) + '</div>'
         : '';
       var levelHtml = notification.levelUp
         ? '<div class="toast-level-up"><span>店構えが成長しました</span><b>'
@@ -7897,17 +7912,13 @@
         ? '<div class="toast-multiplier">基本 ' + cafeNumberText(notification.baseCash)
           + ' × <b>総合 ' + ratioText(ratio) + '</b></div>'
         : '';
-      var moneyHtml = notification.moneyless
-        ? ''
-        : '<div class="toast-earned" title="正確な獲得 ' + numberText(notification.cash) + 'コイン">'
-          + '<span class="toast-earned-icon" aria-hidden="true">' + (isJackpot ? '💥' : '🪙') + '</span>'
-          + '<div><small>獲得コイン</small><strong><b>+' + cafeNumberText(notification.cash)
-          + '</b><span>コイン</span></strong>' + multiplierHtml + '</div></div>'
-          + (stats.length ? '<div class="toast-stats">' + stats.join('') + '</div>' : '');
-      var balanceHtml = notification.moneyless
-        ? ''
-        : '<div class="toast-balance" title="正確な残高 ' + numberText(notification.balance) + 'コイン">'
-          + '<span>現在の残高</span><b>' + cafeNumberText(notification.balance) + 'コイン</b></div>';
+      var moneyHtml = '<div class="toast-earned" title="正確な獲得 ' + numberText(notification.cash) + 'コイン">'
+        + '<span class="toast-earned-icon" aria-hidden="true">' + (isJackpot ? '💥' : '🪙') + '</span>'
+        + '<div><small>獲得コイン</small><strong><b>+' + cafeNumberText(notification.cash)
+        + '</b><span>コイン</span></strong>' + multiplierHtml + '</div></div>'
+        + (stats.length ? '<div class="toast-stats">' + stats.join('') + '</div>' : '');
+      var balanceHtml = '<div class="toast-balance" title="正確な残高 ' + numberText(notification.balance) + 'コイン">'
+        + '<span>現在の残高</span><b>' + cafeNumberText(notification.balance) + 'コイン</b></div>';
       el.innerHTML = '<div class="toast-head">'
         + '<div class="toast-title"><small>' + esc(notification.kicker)
         + '</small><strong>' + esc(notification.title) + '</strong></div>'
@@ -7916,7 +7927,13 @@
         + moneyHtml
         + chapterHtml + levelHtml + eventsHtml
         + balanceHtml
-        + actionHtml;
+        + chapterNextHtml(chapter);
+    } else if (notification.type === 'clear') {
+      el.innerHTML = '<div class="toast-head"><div class="toast-title"><strong>第'
+        + numberText(notification.chapter.number) + '章クリア！</strong><span>'
+        + esc(notification.chapter.title) + '</span></div>' + toastCloseButtonHtml() + '</div>'
+        + chapterGainHtml(notification.chapter)
+        + chapterNextHtml(notification.chapter);
     } else if (notification.type === 'sales') {
       el.innerHTML = '<div class="toast-head"><div class="toast-title"><small>' + esc(notification.kicker)
         + '</small><strong>' + esc(notification.title) + '</strong></div>' + toastCloseButtonHtml() + '</div>'
