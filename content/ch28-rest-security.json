@@ -259,12 +259,11 @@
     },
     {
       "id": "28-3",
-      "title": "認証・認可とWeb攻撃への備え",
+      "title": "認証と認可",
       "objectiveIds": [
-        "ch28-o3",
-        "ch28-o4"
+        "ch28-o3"
       ],
-      "explanation": "## 「誰か」と「何をしてよいか」を別々に確認する\n\n**認証** は、トークンやCookieなどを使って「この要求を送ったのは誰か」を確認する処理です。**認可** は、その利用者が「このデータを読む・変更する権限を持つか」を確認する処理です。\n\nログイン済みでも、URLの `/orders/123` を `/orders/124` へ変えて他人の注文を読めるなら認可が不足しています。これはIDを直接変更して他人のオブジェクトへアクセスする **IDOR** と呼ばれる問題です。検索条件へ注文IDだけでなく所有者IDも含め、管理者など明示された権限以外では他人のデータを返しません。画面上でボタンを隠すだけでは、直接APIを呼べるため認可になりません。\n\nWeb APIでは、攻撃ごとに守る境界が違います。\n\n- **CSRF（クロスサイト・リクエスト・フォージェリ）**: ブラウザがCookieを自動送信する性質を悪用し、別サイトから変更要求を送らせる。CSRFトークンやSameSite Cookieを使う\n- **XSS（クロスサイト・スクリプティング）**: 入力をHTMLへそのまま表示し、スクリプトを実行させる。表示する文脈に合った出力エンコードを行う\n- **SQLインジェクション**: 入力をSQL文字列へ連結し、SQLの構造を変えさせる。`PreparedStatement` のパラメータを使う\n- **CORS**: どの別オリジンからブラウザが応答を読めるかを制御する仕組み。認証・認可やCSRF対策の代わりではない\n\nパスワードは復号する必要がないため、暗号化して戻すのではなく、Argon2id、bcrypt、PBKDF2などパスワード向けのハッシュ方式と利用者ごとのソルトで保存します。トークン、Cookie、秘密鍵、DBパスワードはログやGitへ置きません。\n\n認証失敗と認可失敗を記録するときも、トークンそのものは残さず、利用者識別子、対象操作、結果、traceIdなど必要な情報に限定します。失敗回数制限や監査ログも、攻撃の検知と調査に役立ちます。\n\nJakarta EEでは、役割による制限をリソースのメソッドへ `@RolesAllowed(\"staff\")` のように宣言します。誰がどの役割かはコンテナが認証（たとえばBasic認証）で決め、資格情報が無ければ401、役割が足りなければ403を返します。所有者かどうかのように、データを見ないと決まらない判定はアプリで書きます。\n\n今回の演習では、未認証を401、認証済みだが所有者でも管理者でもない場合を403、許可時を200として、認証と認可を順に判定します。",
+      "explanation": "この回でできるようになること … **「誰か（認証）」と「何をしてよいか（認可）」を分けて判定し、他人のデータへの不正アクセス（IDOR）を防ぐ**。\n\n## 「誰か」と「何をしてよいか」を分けて確認する\n\n空港にたとえると、パスポートで本人を確かめるのが **認証**（誰か）、搭乗券でラウンジに入ってよいか確かめるのが **認可**（何をしてよいか）です。\n\n- **認証が通らない**（ログインしていない・トークンが無い）→ **`401 Unauthorized`**\n- **認証は通ったが権限がない**（他人のデータ・役割不足）→ **`403 Forbidden`**\n\n## IDOR（他人のIDを直接指定される事故）を防ぐ\n\nログイン済みでも、URL の `/orders/123` を `/orders/124` に書き換えて他人の注文が見えてしまえば認可漏れです（**IDOR**）。画面のボタンを隠すだけでは直接 API を叩かれるため守りになりません。\n\n- 役割による制限は `@RolesAllowed(\"staff\")` のように宣言する\n- 「その注文の持ち主か」のようにデータを見ないと決まらない判定は、検索条件に所有者IDを含めるなど**アプリ側で毎回確認する**\n\n認証・認可の失敗を監査ログへ残すときも、トークンや秘密情報は書かず、利用者ID・操作・結果・`traceId` に絞ります。\n\n今回の演習では、未認証を `401`、認証済みだが所有者でも管理者でもない場合を `403`、許可時を `200` として順に判定します。",
       "samples": [
         {
           "caption": "所有者まで確認する",
@@ -308,43 +307,6 @@
         "`&&` は `||` より先に計算されます。かっこを付けると、読む人に伝わりやすくなります。"
       ],
       "solution": "import java.util.*;\n\npublic class RestAuth {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        String role = sc.next();\n        String owner = sc.next();\n        if (caller.equals(\"-\")) {\n            System.out.println(\"401 Unauthorized\");\n            return;\n        }\n        boolean allowed = role.equals(\"admin\") || (role.equals(\"user\") && caller.equals(owner));\n        System.out.println(allowed ? \"200 OK\" : \"403 Forbidden\");\n    }\n}\n",
-      "extraTasks": [
-        {
-          "kind": "applied",
-          "task": "CSRF（別のサイトから、勝手に操作を送らせる攻撃）を防ぎます。サーバーが画面に渡しておいた合言葉 `sessionToken` と、送られてきた合言葉 `submitted` を比べてください。\n\n- 同じなら `200 Updated`\n- 違うか、送られてこなかった（`null`）なら `403 CSRF`\n\n`submitted` は `null` のことがあります。`null` でも落ちない比べ方にしてください。\n\n入力は、サーバーの合言葉と、送られてきた合言葉の2語です。送られてこなかったときは、2語目が `-` です。`abc abc` なら `200 Updated` です。",
-          "starterCode": "import java.util.*;\n\npublic class RestCsrf {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String sessionToken = sc.next();\n        String submitted = sc.next();\n        if (submitted.equals(\"-\")) {\n            submitted = null;\n        }\n\n        // TODO 2つの合言葉を比べて出力する\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "一致",
-              "stdin": "abc abc",
-              "expected": "200 Updated"
-            },
-            {
-              "label": "不一致",
-              "stdin": "abc xyz",
-              "expected": "403 CSRF"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "欠落",
-              "stdin": "abc -",
-              "expected": "403 CSRF"
-            }
-          ],
-          "hints": [
-            "`null` かもしれないほうを、`equals` のかっこの中に入れます。`sessionToken.equals(submitted)` なら、`submitted` が `null` でも `false` になるだけです。"
-          ],
-          "solution": "import java.util.*;\n\npublic class RestCsrf {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String sessionToken = sc.next();\n        String submitted = sc.next();\n        if (submitted.equals(\"-\")) {\n            submitted = null;\n        }\n\n        System.out.println(sessionToken.equals(submitted) ? \"200 Updated\" : \"403 CSRF\");\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "sessionToken\\s*\\.\\s*equals\\s*\\(",
-              "minimum": 1,
-              "message": "必ず存在する側（セッションのtoken）から `equals` を呼んでください。送信された側から呼ぶと、欠落時に `NullPointerException` になります。"
-            }
-          ]
-        }
-      ],
       "quiz": [
         {
           "question": "RESTのURLとして、基本に沿っているのはどれでしょう。",
@@ -378,7 +340,50 @@
           ],
           "answer": 3,
           "explanation": "CORSはブラウザからの呼び出し元を制限するだけで、直接叩かれれば効きません。ボタンを隠すのは見た目の話で、URLを打てば通ります。IDを推測しにくくするのは当てにくくするだけで、1件漏れたらそれは守れません。要求ごとに、その対象データの所有者と権限をサーバ側で確かめます。"
+        }
+      ]
+    },
+    {
+      "id": "28-5",
+      "title": "Web攻撃への備えとパスワード保護",
+      "objectiveIds": [
+        "ch28-o4"
+      ],
+      "explanation": "この回でできるようになること … **CSRF・XSS・SQLインジェクション・CORSの違いを区別し、トークン検証と安全なパスワード保存の原則を説明する**。\n\n## 攻撃ごとに守る境界が違う\n\nWeb API では、攻撃の種類ごとに守る場所が異なります。\n\n| 攻撃 / 仕組み | 何が起きるか | 主な対策 |\n|---|---|---|\n| **CSRF** | ブラウザが Cookie を自動送信する性質を悪用し、別サイトから勝手に変更要求を送らせる | **CSRFトークン**の照合、`SameSite` Cookie |\n| **XSS** | 入力された文字を HTML へそのまま出し、悪意あるスクリプトを動かす | 文脈に合った出力エスケープ |\n| **SQLインジェクション** | 入力を SQL 文字列へ連結し、SQL の構造を書き換えさせる | `PreparedStatement` のパラメータ |\n| **CORS** | どの別オリジンからブラウザが応答を読めるか制御する仕組み | 認証・認可や CSRF 対策の代わりにはならない |\n\n## パスワードと秘密情報の守り方\n\n- **パスワードは復号する必要がない**ため、暗号化して戻せる形ではなく、**Argon2id / bcrypt / PBKDF2** のようなパスワード向けハッシュ方式＋利用者ごとの **ソルト** で保存する\n- トークン・Cookie・秘密鍵・DBパスワードはログや Git へ絶対に残さない\n\nこの演習では、サーバーが画面へ渡した合言葉（`sessionToken`）と要求に含まれる合言葉（`requestToken`）を照合して CSRF を防ぐ処理を書きます。",
+      "samples": [],
+      "task": "CSRF（別のサイトから、勝手に操作を送らせる攻撃）を防ぎます。サーバーが画面に渡しておいた合言葉 `sessionToken` と、送られてきた合言葉 `submitted` を比べてください。\n\n- 同じなら `200 Updated`\n- 違うか、送られてこなかった（`null`）なら `403 CSRF`\n\n`submitted` は `null` のことがあります。`null` でも落ちない比べ方にしてください。\n\n入力は、サーバーの合言葉と、送られてきた合言葉の2語です。送られてこなかったときは、2語目が `-` です。`abc abc` なら `200 Updated` です。",
+      "starterCode": "import java.util.*;\n\npublic class RestCsrf {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String sessionToken = sc.next();\n        String submitted = sc.next();\n        if (submitted.equals(\"-\")) {\n            submitted = null;\n        }\n\n        // TODO 2つの合言葉を比べて出力する\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "一致",
+          "stdin": "abc abc",
+          "expected": "200 Updated"
         },
+        {
+          "label": "不一致",
+          "stdin": "abc xyz",
+          "expected": "403 CSRF"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "欠落",
+          "stdin": "abc -",
+          "expected": "403 CSRF"
+        }
+      ],
+      "hints": [
+        "`null` かもしれないほうを、`equals` のかっこの中に入れます。`sessionToken.equals(submitted)` なら、`submitted` が `null` でも `false` になるだけです。"
+      ],
+      "solution": "import java.util.*;\n\npublic class RestCsrf {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String sessionToken = sc.next();\n        String submitted = sc.next();\n        if (submitted.equals(\"-\")) {\n            submitted = null;\n        }\n\n        System.out.println(sessionToken.equals(submitted) ? \"200 Updated\" : \"403 CSRF\");\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "sessionToken\\s*\\.\\s*equals\\s*\\(",
+          "minimum": 1,
+          "message": "必ず存在する側（セッションのtoken）から `equals` を呼んでください。送信された側から呼ぶと、欠落時に `NullPointerException` になります。"
+        }
+      ],
+      "quiz": [
         {
           "question": "パスワードは、どう保存するのがよいでしょう。",
           "choices": [

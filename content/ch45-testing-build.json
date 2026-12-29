@@ -600,12 +600,12 @@
     },
     {
       "id": "45-6",
-      "title": "実際のJUnitで保守しやすいテストを書く",
+      "title": "パラメータ化テストと準備・後片付け",
       "objectiveIds": [
         "ch45-o2",
         "ch45-o3"
       ],
-      "explanation": "## パラメータ化テストで同じ仕様を表にする\n\n値だけが違うテストを何個も書き写すと、直すときに漏れが出ます。`@ParameterizedTest` を使うと、**1つのテストを、値を変えて何度も実行** できます。値は `@CsvSource` に、1行が1回ぶんになるように並べます。\n\n```java\n@ParameterizedTest\n@CsvSource({\n    \"1000, 0, 1000\",\n    \"1000, 100, 0\",\n    \"999, 10, 900\"\n})\nvoid discounts(int price, int rate, int expected) {\n    assertEquals(expected, service.discounted(price, rate));\n}\n```\n\n:::more @MethodSource … オブジェクトも渡せる（確認クイズ・3問目で使います）\nレコードや業務オブジェクトを渡す、長いデータに意味のある名前を付ける、といった場合は `@MethodSource` を使います。通常、供給メソッドは `static` にし、`Stream<Arguments>` などを返します。\n\n```java\nstatic Stream<Arguments> invalidPrices() {\n    return Stream.of(\n        Arguments.of(-1, 10),\n        Arguments.of(1000, 101)\n    );\n}\n\n@ParameterizedTest\n@MethodSource(\"invalidPrices\")\nvoid rejectsInvalidInput(int price, int rate) {\n    assertThrows(IllegalArgumentException.class,\n            () -> service.discounted(price, rate));\n}\n```\n\n教材画面の `MiniJUnit` は `@CsvSource` までの小さな練習用実装です。`@MethodSource` を含む実際のJUnitは `labs/testing-maven` で動かします。\n:::\n\n## 準備と後片付けはテストごとに閉じる\n\n`@BeforeEach` は各テストの直前、`@AfterEach` は各テストの直後に動きます。前のテストが残したListやDB行を次のテストに使わせず、毎回既知の状態から始めます。\n\n```java\n@BeforeEach\nvoid setUp() {\n    repository = new FakeOrderRepository();\n    repository.save(new Order(1L, \"NEW\"));\n}\n```\n\n:::more 一時ファイルやDBの後片付け（確認クイズ・3問目で使います）\n一時ファイルを使うテストでは `@TempDir Path tempDir` が便利です。JUnitがテスト専用ディレクトリを用意し、既定ではテスト終了後に削除します。固定の `/tmp/test.txt` を全テストで共有すると、並列実行や前回の残骸で結果が変わります。\n\nDBや外部サーバーの後片付けは、作ったデータをそのテストが削除するか、トランザクション（複数のDB更新をまとめて確定・取り消しする単位。第46章で学びます）をロールバックして取り消します。後片付けが失敗した場合も見逃さず、次のテストを汚さない仕組みにします。\n:::\n\n## 不安定なテストを作らない\n\n同じコードなのに成功と失敗を繰り返すテストを**flaky test（不安定なテスト）**と呼びます。代表的な原因と対策は次のとおりです。\n\n| 原因 | 安定させる方法 |\n|---|---|\n| 現在時刻を直接読む | `Clock` を注入し、`Clock.fixed` で固定する |\n| 乱数が毎回変わる | `Random` を注入し、テストではseedを固定する |\n| テスト間でstatic状態・同じファイル・同じDB行を共有 | テストごとに新しく作り、固有IDを使って後片付けする |\n| 実行順を前提にする | どのテストも単独で通る状態にする |\n| 非同期処理を `Thread.sleep` で待つ | 条件が成立するまで期限付きで待ち、超過時に状態を表示する |\n| 実ネットワークや現在の外部データに依存 | 偽物（stub/fake）に替え、外部連携は別の統合テストで確かめる |\n\n:::more テストが実行される順番\nJUnitの既定順序は再現可能ですが、意図的に分かりにくいアルゴリズムです。順序を推測して依存するのではなく、各テストを独立させます。「落ちたら再実行して通るまで待つ」は原因を隠すだけで、安定化ではありません。\n:::\n\n## stub・fakeを理解してからMockitoを選ぶ\n\nテスト対象の外側を置き換えるものを**テストダブル**と呼びます。\n\n- **stub**: 決めた問い合わせに決めた値を返す。ラムダや小さな無名クラスでも作れる\n- **fake**: メモリ上のリポジトリなど、簡略化した実装として状態を持ち、ある程度本物らしく動く\n- **mock**: 「何回呼ばれたか」「どの引数で呼ばれたか」というやり取りも検証する\n\nまずは、手で書いたstubやfakeで十分です。\n\n**fake** は、たとえばDBの代わりに `Map` に保存するクラスです。\n\n```java\nclass FakeUserRepository implements UserRepository {\n    private final Map<Long, User> users = new HashMap<>();\n\n    public Optional<User> findById(long id) {\n        return Optional.ofNullable(users.get(id));   // 無ければ空の Optional\n    }\n}\n```\n\n`Optional.ofNullable(x)` は、`x` が `null` なら空の `Optional`、そうでなければ `x` を入れた `Optional` を作ります。\n\n:::more Mockitoを使うと、どう書くか（確認クイズに1問出ます）\nMockitoは、偽物を自動で作るライブラリです。\n\n```java\nRateSource source = mock(RateSource.class);\nwhen(source.rate()).thenReturn(10);       // stubbing\nPriceService service = new PriceService(source);\nassertEquals(1100, service.total(1000));  // 結果を検証\nverify(source).rate();                    // 呼び出し自体が契約のときだけ\n```\n\n内部メソッドの呼び順まで細かく `verify` すると、外から見える結果が同じリファクタリングでもテストが壊れます。まず戻り値や保存結果を検証し、相互作用が業務上の契約である箇所にだけmockを使います。\n:::\n\n公式資料: [JUnitのアノテーション](https://docs.junit.org/current/writing-tests/annotations.html) / [Parameterized Tests](https://docs.junit.org/6.0.3/writing-tests/parameterized-classes-and-tests.html) / [@TempDir](https://docs.junit.org/current/writing-tests/built-in-extensions.html) / [Mockito API](https://javadoc.io/doc/org.mockito/mockito-core/latest/index.html)",
+      "explanation": "この回でできるようになること … **入力違いのテストを `@ParameterizedTest` で1つにまとめ、`@BeforeEach` と `@TempDir` でテスト同士の汚れを防ぐ**。\n\n## パラメータ化テストで同じ仕様を表にする\n\n値だけが違うテストを何個も書き写すと、直すときに漏れが出ます。`@ParameterizedTest` を使うと、**1つのテストを、値を変えて何度も実行** できます。値は `@CsvSource` に、1行が1回ぶんになるように並べます。\n\n```java\n@ParameterizedTest\n@CsvSource({\n    \"1000, 0, 1000\",\n    \"1000, 100, 0\",\n    \"999, 10, 900\"\n})\nvoid discounts(int price, int rate, int expected) {\n    assertEquals(expected, service.discounted(price, rate));\n}\n```\n\n:::more @MethodSource … オブジェクトも渡せる（確認クイズに出ます）\nレコードや業務オブジェクトを渡す、長いデータに意味のある名前を付ける、といった場合は `@MethodSource` を使います。通常、供給メソッドは `static` にし、`Stream<Arguments>` などを返します。\n\n```java\nstatic Stream<Arguments> invalidPrices() {\n    return Stream.of(\n        Arguments.of(-1, 10),\n        Arguments.of(1000, 101)\n    );\n}\n\n@ParameterizedTest\n@MethodSource(\"invalidPrices\")\nvoid rejectsInvalidInput(int price, int rate) {\n    assertThrows(IllegalArgumentException.class,\n            () -> service.discounted(price, rate));\n}\n```\n\n教材画面の `MiniJUnit` は `@CsvSource` までの小さな練習用実装です。`@MethodSource` を含む実際のJUnitは `labs/testing-maven` で動かします。\n:::\n\n## 準備と後片付けはテストごとに閉じる\n\n`@BeforeEach` は各テストの直前、`@AfterEach` は各テストの直後に動きます。前のテストが残したListやDB行を次のテストに使わせず、毎回既知の状態から始めます。\n\n```java\n@BeforeEach\nvoid setUp() {\n    repository = new FakeOrderRepository();\n    repository.save(new Order(1L, \"NEW\"));\n}\n```\n\n:::more 一時ファイルやDBの後片付け（確認クイズに出ます）\n一時ファイルを使うテストでは `@TempDir Path tempDir` が便利です。JUnitがテスト専用ディレクトリを用意し、既定ではテスト終了後に削除します。固定の `/tmp/test.txt` を全テストで共有すると、並列実行や前回の残骸で結果が変わります。\n\nDBや外部サーバーの後片付けは、作ったデータをそのテストが削除するか、トランザクション（複数のDB更新をまとめて確定・取り消しする単位。第46章で学びます）をロールバックして取り消します。後片付けが失敗した場合も見逃さず、次のテストを汚さない仕組みにします。\n:::\n",
       "points": [
         "単純な表は@CsvSource、オブジェクトを組み立てるデータは@MethodSourceを使い分ける",
         "@BeforeEachや@TempDirで、テストごとに既知の状態を作る",
@@ -721,87 +721,60 @@
           ],
           "answer": 1,
           "explanation": "テスト間でファイルを受け渡すのは、実行順に依存させる形なので避けたい使い方です。文字コードをそろえてくれることも、ファイルI/Oがmockへ置き換わることもありません（実際に書き込まれます）。`@TempDir` はテストごとに専用のディレクトリを渡し、既定では終了後の削除まで任せられます。"
-        },
-        {
-          "question": "非同期処理のテストを安定させる考え方として適切なのはどれですか。",
-          "choices": [
-            "十分に長い `Thread.sleep` を置いてから、結果を確かめる",
-            "失敗したら、成功するまで同じテストを再実行する",
-            "期待条件を期限付きで待ち、超過時には観測した状態を報告する",
-            "テストの実行順をランダムにして、偏りを打ち消す"
-          ],
-          "answer": 2,
-          "explanation": "固定の `Thread.sleep` は、環境差で短すぎたり無駄に長くなったりします。成功するまで再実行するのは失敗を隠す行為で、実行順をランダムにしても待ち時間の問題は解決しません。期待する条件を**期限付きで待ち**、超えたら観測した状態を出して失敗させると、安定しつつ原因も分かります。"
-        },
-        {
-          "question": "Mockitoの位置づけとして、この教材が勧めるものはどれですか。",
-          "choices": [
-            "単体テストで使う依存は、原則としてMockitoへ置き換えることにする",
-            "相互作用の検証や記述量の削減が読みやすさにつながる場合に選ぶ",
-            "戻り値の検証をやめ、呼び出しの検証へ寄せる",
-            "実装内部のメソッドの呼び出し順を、検証で固定する"
-          ],
-          "answer": 1,
-          "explanation": "Mockitoは便利な選択肢ですが必須ではなく、すべての依存を原則Mockitoに置き換える必要はありません（手書きのstubやfakeで十分な場面も多いです）。戻り値の検証をやめたり内部の呼び出し順を固定したりするとリファクタリングで壊れやすいテストになるため、読みやすさや相互作用の契約検証に効く場合に選びます。"
         }
       ],
-      "extraTasks": [
+      "rubric": [
+        "implement",
+        "test"
+      ]
+    },
+    {
+      "id": "45-8",
+      "title": "不安定テスト対策とテストダブル・実JUnit演習",
+      "objectiveIds": [
+        "ch45-o2",
+        "ch45-o3"
+      ],
+      "explanation": "この回でできるようになること … **時刻・乱数・外部依存で揺れるテストを安定させ、stub / fake / Mockito を使い分ける**。\n\n## 不安定なテストを作らない\n\n同じコードなのに成功と失敗を繰り返すテストを**flaky test（不安定なテスト）**と呼びます。代表的な原因と対策は次のとおりです。\n\n| 原因 | 安定させる方法 |\n|---|---|\n| 現在時刻を直接読む | `Clock` を注入し、`Clock.fixed` で固定する |\n| 乱数が毎回変わる | `Random` を注入し、テストではseedを固定する |\n| テスト間でstatic状態・同じファイル・同じDB行を共有 | テストごとに新しく作り、固有IDを使って後片付けする |\n| 実行順を前提にする | どのテストも単独で通る状態にする |\n| 非同期処理を `Thread.sleep` で待つ | 条件が成立するまで期限付きで待ち、超過時に状態を表示する |\n| 実ネットワークや現在の外部データに依存 | 偽物（stub/fake）に替え、外部連携は別の統合テストで確かめる |\n\n:::more テストが実行される順番\nJUnitの既定順序は再現可能ですが、意図的に分かりにくいアルゴリズムです。順序を推測して依存するのではなく、各テストを独立させます。「落ちたら再実行して通るまで待つ」は原因を隠すだけで、安定化ではありません。\n:::\n\n## stub・fakeを理解してからMockitoを選ぶ\n\nテスト対象の外側を置き換えるものを**テストダブル**と呼びます。\n\n- **stub**: 決めた問い合わせに決めた値を返す。ラムダや小さな無名クラスでも作れる\n- **fake**: メモリ上のリポジトリなど、簡略化した実装として状態を持ち、ある程度本物らしく動く\n- **mock**: 「何回呼ばれたか」「どの引数で呼ばれたか」というやり取りも検証する\n\nまずは、手で書いたstubやfakeで十分です。\n\n**fake** は、たとえばDBの代わりに `Map` に保存するクラスです。\n\n```java\nclass FakeUserRepository implements UserRepository {\n    private final Map<Long, User> users = new HashMap<>();\n\n    public Optional<User> findById(long id) {\n        return Optional.ofNullable(users.get(id));   // 無ければ空の Optional\n    }\n}\n```\n\n`Optional.ofNullable(x)` は、`x` が `null` なら空の `Optional`、そうでなければ `x` を入れた `Optional` を作ります。\n\n:::more Mockitoを使うと、どう書くか（確認クイズに1問出ます）\nMockitoは、偽物を自動で作るライブラリです。\n\n```java\nRateSource source = mock(RateSource.class);\nwhen(source.rate()).thenReturn(10);       // stubbing\nPriceService service = new PriceService(source);\nassertEquals(1100, service.total(1000));  // 結果を検証\nverify(source).rate();                    // 呼び出し自体が契約のときだけ\n```\n\n内部メソッドの呼び順まで細かく `verify` すると、外から見える結果が同じリファクタリングでもテストが壊れます。まず戻り値や保存結果を検証し、相互作用が業務上の契約である箇所にだけmockを使います。\n:::\n\n公式資料: [JUnitのアノテーション](https://docs.junit.org/current/writing-tests/annotations.html) / [Parameterized Tests](https://docs.junit.org/6.0.3/writing-tests/parameterized-classes-and-tests.html) / [@TempDir](https://docs.junit.org/current/writing-tests/built-in-extensions.html) / [Mockito API](https://javadoc.io/doc/org.mockito/mockito-core/latest/index.html)",
+      "samples": [],
+      "task": "DBの代わりに `Map` に保存する偽物 `FakeOrderRepository` を作って、注文を取り消す処理を確かめます。本物と同じ `OrderRepository` を実装するので、`OrderService` は偽物だと知らずに使えます。\n\n1. `FakeOrderRepository` を作る。`OrderRepository` を実装し、注文を `Map<Long, Order>` に覚える\n   - `findById` … 探して、`Optional` に包んで返す（無ければ空の `Optional`）\n   - `save` … 注文を、そのIDで入れる（同じIDがあれば置き換える）\n2. `cancel` の最後 … 状態を `CANCELLED` にした新しい `Order` を保存し、`CANCELLED` を返す\n\n入力は、注文の件数 `n`、続けて `ID 状態` が `n` 組、最後に取り消す注文のIDです。`2 1 NEW 2 PAID 1` なら、出力はこうです。\n\n```\nCANCELLED\nFINAL CANCELLED\n```\n\n1行目は `cancel` の結果、2行目は最後の状態です（注文が無ければ `FINAL NONE`）。`PAID` の注文は取り消せず `CONFLICT`、取り消し済みなら `NO_CHANGE`、注文が無ければ `NOT_FOUND` になります。",
+      "starterCode": "import java.util.*;\n\nrecord Order(long id, String status) {}\n\ninterface OrderRepository {\n    Optional<Order> findById(long id);\n    void save(Order order);\n}\n\n// ① 偽物の FakeOrderRepository を作る\n\nclass OrderService {\n    private final OrderRepository repository;\n    OrderService(OrderRepository repository) { this.repository = repository; }\n\n    String cancel(long id) {\n        Optional<Order> found = repository.findById(id);\n        if (found.isEmpty()) {\n            return \"NOT_FOUND\";\n        }\n        String status = found.get().status();\n        if (status.equals(\"PAID\")) {\n            return \"CONFLICT\";\n        }\n        if (status.equals(\"CANCELLED\")) {\n            return \"NO_CHANGE\";\n        }\n\n        // TODO ② CANCELLED にした Order を保存して、CANCELLED を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        /* ①が書けたら、この行と、下の「ここまで」の行を消す\n        FakeOrderRepository repository = new FakeOrderRepository();\n        for (int i = 0; i < n; i++) repository.save(new Order(sc.nextLong(), sc.next()));\n        long targetId = sc.nextLong();\n        System.out.println(new OrderService(repository).cancel(targetId));\n        System.out.println(\"FINAL \" + repository.findById(targetId).map(Order::status).orElse(\"NONE\"));\n        ここまで */\n    }\n}\n",
+      "visibleCases": [
         {
-          "kind": "applied",
-          "task": "DBの代わりに `Map` に保存する偽物 `FakeOrderRepository` を作って、注文を取り消す処理を確かめます。本物と同じ `OrderRepository` を実装するので、`OrderService` は偽物だと知らずに使えます。\n\n1. `FakeOrderRepository` を作る。`OrderRepository` を実装し、注文を `Map<Long, Order>` に覚える\n   - `findById` … 探して、`Optional` に包んで返す（無ければ空の `Optional`）\n   - `save` … 注文を、そのIDで入れる（同じIDがあれば置き換える）\n2. `cancel` の最後 … 状態を `CANCELLED` にした新しい `Order` を保存し、`CANCELLED` を返す\n\n入力は、注文の件数 `n`、続けて `ID 状態` が `n` 組、最後に取り消す注文のIDです。`2 1 NEW 2 PAID 1` なら、出力はこうです。\n\n```\nCANCELLED\nFINAL CANCELLED\n```\n\n1行目は `cancel` の結果、2行目は最後の状態です（注文が無ければ `FINAL NONE`）。`PAID` の注文は取り消せず `CONFLICT`、取り消し済みなら `NO_CHANGE`、注文が無ければ `NOT_FOUND` になります。",
-          "starterCode": "import java.util.*;\n\nrecord Order(long id, String status) {}\n\ninterface OrderRepository {\n    Optional<Order> findById(long id);\n    void save(Order order);\n}\n\n// ① 偽物の FakeOrderRepository を作る\n\nclass OrderService {\n    private final OrderRepository repository;\n    OrderService(OrderRepository repository) { this.repository = repository; }\n\n    String cancel(long id) {\n        Optional<Order> found = repository.findById(id);\n        if (found.isEmpty()) {\n            return \"NOT_FOUND\";\n        }\n        String status = found.get().status();\n        if (status.equals(\"PAID\")) {\n            return \"CONFLICT\";\n        }\n        if (status.equals(\"CANCELLED\")) {\n            return \"NO_CHANGE\";\n        }\n\n        // TODO ② CANCELLED にした Order を保存して、CANCELLED を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        /* ①が書けたら、この行と、下の「ここまで」の行を消す\n        FakeOrderRepository repository = new FakeOrderRepository();\n        for (int i = 0; i < n; i++) repository.save(new Order(sc.nextLong(), sc.next()));\n        long targetId = sc.nextLong();\n        System.out.println(new OrderService(repository).cancel(targetId));\n        System.out.println(\"FINAL \" + repository.findById(targetId).map(Order::status).orElse(\"NONE\"));\n        ここまで */\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "NEWを取り消す",
-              "stdin": "2 1 NEW 2 PAID 1",
-              "expected": "CANCELLED\nFINAL CANCELLED"
-            },
-            {
-              "label": "存在しない",
-              "stdin": "1 1 NEW 9",
-              "expected": "NOT_FOUND\nFINAL NONE"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "支払い済み",
-              "stdin": "1 5 PAID 5",
-              "expected": "CONFLICT\nFINAL PAID"
-            },
-            {
-              "label": "すでに取り消し済み",
-              "stdin": "1 7 CANCELLED 7",
-              "expected": "NO_CHANGE\nFINAL CANCELLED"
-            },
-            {
-              "label": "保存はIDで上書き",
-              "stdin": "2 3 NEW 3 PAID 3",
-              "expected": "CONFLICT\nFINAL PAID"
-            }
-          ],
-          "hints": [
-            "①は `class FakeOrderRepository implements OrderRepository { … }` です。フィールドは `private final Map<Long, Order> orders = new HashMap<>();`、2つのメソッドには `public` を付けます。",
-            "`findById` は `return Optional.ofNullable(orders.get(id));`、`save` は `orders.put(order.id(), order);` です。",
-            "②は `repository.save(new Order(id, \"CANCELLED\"));` です。recordは書き換えられないので、新しく作って保存します。"
-          ],
-          "solution": "import java.util.*;\n\nrecord Order(long id, String status) {}\n\ninterface OrderRepository {\n    Optional<Order> findById(long id);\n    void save(Order order);\n}\n\nclass FakeOrderRepository implements OrderRepository {\n    private final Map<Long, Order> orders = new LinkedHashMap<>();\n\n    public Optional<Order> findById(long id) {\n        return Optional.ofNullable(orders.get(id));\n    }\n\n    public void save(Order order) {\n        orders.put(order.id(), order);\n    }\n}\n\nclass OrderService {\n    private final OrderRepository repository;\n    OrderService(OrderRepository repository) { this.repository = repository; }\n\n    String cancel(long id) {\n        Optional<Order> found = repository.findById(id);\n        if (found.isEmpty()) {\n            return \"NOT_FOUND\";\n        }\n        String status = found.get().status();\n        if (status.equals(\"PAID\")) {\n            return \"CONFLICT\";\n        }\n        if (status.equals(\"CANCELLED\")) {\n            return \"NO_CHANGE\";\n        }\n\n        repository.save(new Order(id, \"CANCELLED\"));\n        return \"CANCELLED\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        FakeOrderRepository repository = new FakeOrderRepository();\n        for (int i = 0; i < n; i++) repository.save(new Order(sc.nextLong(), sc.next()));\n        long targetId = sc.nextLong();\n        System.out.println(new OrderService(repository).cancel(targetId));\n        System.out.println(\"FINAL \" + repository.findById(targetId).map(Order::status).orElse(\"NONE\"));\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "Optional\\s*\\.\\s*ofNullable",
-              "minimum": 1,
-              "message": "存在しない注文も表せるよう、findByIdはOptionalを返してください。"
-            },
-            {
-              "pattern": "class\\s+FakeOrderRepository\\s+implements\\s+OrderRepository",
-              "minimum": 1,
-              "message": "fakeは本物と同じOrderRepositoryインターフェースを実装してください。"
-            }
-          ],
-          "rubric": [
-            "implement",
-            "test"
-          ]
+          "label": "NEWを取り消す",
+          "stdin": "2 1 NEW 2 PAID 1",
+          "expected": "CANCELLED\nFINAL CANCELLED"
         },
+        {
+          "label": "存在しない",
+          "stdin": "1 1 NEW 9",
+          "expected": "NOT_FOUND\nFINAL NONE"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "支払い済み",
+          "stdin": "1 5 PAID 5",
+          "expected": "CONFLICT\nFINAL PAID"
+        },
+        {
+          "label": "すでに取り消し済み",
+          "stdin": "1 7 CANCELLED 7",
+          "expected": "NO_CHANGE\nFINAL CANCELLED"
+        },
+        {
+          "label": "保存はIDで上書き",
+          "stdin": "2 3 NEW 3 PAID 3",
+          "expected": "CONFLICT\nFINAL PAID"
+        }
+      ],
+      "hints": [
+        "①は `class FakeOrderRepository implements OrderRepository { … }` です。フィールドは `private final Map<Long, Order> orders = new HashMap<>();`、2つのメソッドには `public` を付けます。",
+        "`findById` は `return Optional.ofNullable(orders.get(id));`、`save` は `orders.put(order.id(), order);` です。",
+        "②は `repository.save(new Order(id, \"CANCELLED\"));` です。recordは書き換えられないので、新しく作って保存します。"
+      ],
+      "solution": "import java.util.*;\n\nrecord Order(long id, String status) {}\n\ninterface OrderRepository {\n    Optional<Order> findById(long id);\n    void save(Order order);\n}\n\nclass FakeOrderRepository implements OrderRepository {\n    private final Map<Long, Order> orders = new LinkedHashMap<>();\n\n    public Optional<Order> findById(long id) {\n        return Optional.ofNullable(orders.get(id));\n    }\n\n    public void save(Order order) {\n        orders.put(order.id(), order);\n    }\n}\n\nclass OrderService {\n    private final OrderRepository repository;\n    OrderService(OrderRepository repository) { this.repository = repository; }\n\n    String cancel(long id) {\n        Optional<Order> found = repository.findById(id);\n        if (found.isEmpty()) {\n            return \"NOT_FOUND\";\n        }\n        String status = found.get().status();\n        if (status.equals(\"PAID\")) {\n            return \"CONFLICT\";\n        }\n        if (status.equals(\"CANCELLED\")) {\n            return \"NO_CHANGE\";\n        }\n\n        repository.save(new Order(id, \"CANCELLED\"));\n        return \"CANCELLED\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        FakeOrderRepository repository = new FakeOrderRepository();\n        for (int i = 0; i < n; i++) repository.save(new Order(sc.nextLong(), sc.next()));\n        long targetId = sc.nextLong();\n        System.out.println(new OrderService(repository).cancel(targetId));\n        System.out.println(\"FINAL \" + repository.findById(targetId).map(Order::status).orElse(\"NONE\"));\n    }\n}\n",
+      "extraTasks": [
         {
           "kind": "applied",
           "type": "project",
@@ -838,6 +811,42 @@
             "implement",
             "test"
           ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "非同期処理のテストを安定させる考え方として適切なのはどれですか。",
+          "choices": [
+            "十分に長い `Thread.sleep` を置いてから、結果を確かめる",
+            "失敗したら、成功するまで同じテストを再実行する",
+            "期待条件を期限付きで待ち、超過時には観測した状態を報告する",
+            "テストの実行順をランダムにして、偏りを打ち消す"
+          ],
+          "answer": 2,
+          "explanation": "固定の `Thread.sleep` は、環境差で短すぎたり無駄に長くなったりします。成功するまで再実行するのは失敗を隠す行為で、実行順をランダムにしても待ち時間の問題は解決しません。期待する条件を**期限付きで待ち**、超えたら観測した状態を出して失敗させると、安定しつつ原因も分かります。"
+        },
+        {
+          "question": "Mockitoの位置づけとして、この教材が勧めるものはどれですか。",
+          "choices": [
+            "単体テストで使う依存は、原則としてMockitoへ置き換えることにする",
+            "相互作用の検証や記述量の削減が読みやすさにつながる場合に選ぶ",
+            "戻り値の検証をやめ、呼び出しの検証へ寄せる",
+            "実装内部のメソッドの呼び出し順を、検証で固定する"
+          ],
+          "answer": 1,
+          "explanation": "Mockitoは便利な選択肢ですが必須ではなく、すべての依存を原則Mockitoに置き換える必要はありません（手書きのstubやfakeで十分な場面も多いです）。戻り値の検証をやめたり内部の呼び出し順を固定したりするとリファクタリングで壊れやすいテストになるため、読みやすさや相互作用の契約検証に効く場合に選びます。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "Optional\\s*\\.\\s*ofNullable",
+          "minimum": 1,
+          "message": "存在しない注文も表せるよう、findByIdはOptionalを返してください。"
+        },
+        {
+          "pattern": "class\\s+FakeOrderRepository\\s+implements\\s+OrderRepository",
+          "minimum": 1,
+          "message": "fakeは本物と同じOrderRepositoryインターフェースを実装してください。"
         }
       ],
       "rubric": [

@@ -194,7 +194,7 @@
       "objectiveIds": [
         "ch54-o2"
       ],
-      "explanation": "新しい版のアプリに入れ替えている間は、**古いアプリと新しいアプリが、同時に動きます**。だから、DBを変えるときは、どちらのアプリも動ける形を保ちながら、少しずつ進めます。\n\n## 3つの段階に分ける\n\n列の名前を変えるときの例です。\n\n| 段階 | DBですること | アプリ |\n|---|---|---|\n| expand（広げる） | 新しい列を足す | 古いアプリも動いている |\n| migrate（移す） | 今ある行に、新しい列の値を入れる | 新しい列を使う版に入れ替える |\n| contract（縮める） | 古い列を消す、制約を厳しくする | 古いアプリは、もう動いていない |\n\n## 列を足すときは、古いアプリのINSERTを考える\n\n```sql\nALTER TABLE customer ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE';\n```\n\n古いアプリは `status` を知らないので、`INSERT` に値を書きません。`DEFAULT 'ACTIVE'` があれば、DBが代わりに入れてくれます。\n\n> ⚠️ `NOT NULL` を、`DEFAULT` なしで足すと、古いアプリの `INSERT` が **その瞬間から失敗します**。\n\n## 変更は、番号の付いたファイルで進める\n\n`V1`、`V2`、`V3` のように番号を付けたSQLファイルを、順に適用します。**Flyway** や **Liquibase** は、どこまで適用したかを記録してくれる道具です。\n\n一度適用したファイルは、書き換えません。直したいときは、次の番号のファイルを足します。書き換えると、環境ごとにDBの形がずれてしまいます。\n\n:::more 本番に適用する前の準備\n大きな表の形を変えると、終わるまで表が使えなくなることがあります。かかる時間と、途中でやめる手順を、先に確かめておきます。\n\nバックアップがあることと、元に戻せることは別です。列を消すような変更の前には、バックアップから戻す練習もしておきます。\n\n`labs/integration-data` の `db/migration` には、`V1`〜`V3` のファイルがあります（`outbox`は`54-4`で扱います）。\n:::\n\n## 列の名前を変えるときの、SQLの順番\n\n`ALTER TABLE … RENAME COLUMN` で一気に変えると、古い名前を使っているアプリが、その瞬間に動かなくなります。代わりに、新しい列を足して、少しずつ移します。\n\n```sql\n-- expand：NULLを許す列を足す。古いアプリのINSERTは、そのまま通る\nALTER TABLE customer ADD COLUMN display_name VARCHAR(100);\n\n-- migrate：今ある行の値を、新しい列へ写す\nUPDATE customer SET display_name = fullname WHERE display_name IS NULL;\n\n-- contract：古いアプリが全部止まってから、制約を付けて古い列を消す\nALTER TABLE customer ALTER COLUMN display_name SET NOT NULL;\nALTER TABLE customer DROP COLUMN fullname;\n```\n\n入れ替えの途中では、古いアプリが `fullname` だけを入れた行も増えます。だから、contractの直前に **もう一度** 写してから、`NOT NULL` を付けます。\n\n最初の演習では、`V2` のファイルを直して、本物のPostgreSQLに適用します。続く2問は、この画面だけで動きます。",
+      "explanation": "新しい版のアプリに入れ替えている間は、**古いアプリと新しいアプリが、同時に動きます**。だから、DBを変えるときは、どちらのアプリも動ける形を保ちながら、少しずつ進めます。\n\n## 3つの段階に分ける\n\n列の名前を変えるときの例です。\n\n| 段階 | DBですること | アプリ |\n|---|---|---|\n| expand（広げる） | 新しい列を足す | 古いアプリも動いている |\n| migrate（移す） | 今ある行に、新しい列の値を入れる | 新しい列を使う版に入れ替える |\n| contract（縮める） | 古い列を消す、制約を厳しくする | 古いアプリは、もう動いていない |\n\n## 列を足すときは、古いアプリのINSERTを考える\n\n```sql\nALTER TABLE customer ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE';\n```\n\n古いアプリは `status` を知らないので、`INSERT` に値を書きません。`DEFAULT 'ACTIVE'` があれば、DBが代わりに入れてくれます。\n\n> ⚠️ `NOT NULL` を、`DEFAULT` なしで足すと、古いアプリの `INSERT` が **その瞬間から失敗します**。\n\n## 変更は、番号の付いたファイルで進める\n\n`V1`、`V2`、`V3` のように番号を付けたSQLファイルを、順に適用します。**Flyway** や **Liquibase** は、どこまで適用したかを記録してくれる道具です。\n\n一度適用したファイルは、書き換えません。直したいときは、次の番号のファイルを足します。書き換えると、環境ごとにDBの形がずれてしまいます。\n\n:::more 本番に適用する前の準備\n大きな表の形を変えると、終わるまで表が使えなくなることがあります。かかる時間と、途中でやめる手順を、先に確かめておきます。\n\nバックアップがあることと、元に戻せることは別です。列を消すような変更の前には、バックアップから戻す練習もしておきます。\n\n`labs/integration-data` の `db/migration` には、`V1`〜`V3` のファイルがあります（`outbox`は`54-8`で扱います）。\n:::\n\n## 列の名前を変えるときの、SQLの順番\n\n`ALTER TABLE … RENAME COLUMN` で一気に変えると、古い名前を使っているアプリが、その瞬間に動かなくなります。代わりに、新しい列を足して、少しずつ移します。\n\n```sql\n-- expand：NULLを許す列を足す。古いアプリのINSERTは、そのまま通る\nALTER TABLE customer ADD COLUMN display_name VARCHAR(100);\n\n-- migrate：今ある行の値を、新しい列へ写す\nUPDATE customer SET display_name = fullname WHERE display_name IS NULL;\n\n-- contract：古いアプリが全部止まってから、制約を付けて古い列を消す\nALTER TABLE customer ALTER COLUMN display_name SET NOT NULL;\nALTER TABLE customer DROP COLUMN fullname;\n```\n\n入れ替えの途中では、古いアプリが `fullname` だけを入れた行も増えます。だから、contractの直前に **もう一度** 写してから、`NOT NULL` を付けます。\n\n最初の演習では、`V2` のファイルを直して、本物のPostgreSQLに適用します。続く2問は、この画面だけで動きます。",
       "samples": [],
       "quiz": [
         {
@@ -434,11 +434,11 @@
     },
     {
       "id": "54-4",
-      "title": "メッセージングとoutbox",
+      "title": "メッセージングと冪等な受信",
       "objectiveIds": [
         "ch54-o4"
       ],
-      "explanation": "## 「少なくとも一回」を前提にする\n\nメッセージブローカーは送信側と受信側を時間的に切り離してくれますが、通信障害によって「処理は終えたのに、確認応答（ack）を返せなかった」状態が起きます。そのため at-least-once（少なくとも一回）配信では重複を前提にして、イベントIDの処理済み記録や業務上の一意制約によって、受信側を冪等にします。再試行には指数バックオフと上限を持たせ、回復しないエラーはdead-letter queueへ隔離して、再処理の手順を用意します。\n\nDBの更新とメッセージ送信を別々に行う「二重書き込み」は、片方だけ成功しえます。transactional outboxは、業務データとイベントを同じDBトランザクションで保存し、別のプロセスがoutboxを読んで送信する方式です。順序が必要な範囲は集約のキーなどに限定し、イベント形式の互換性と、個人情報をどこまで保持するかも合わせて管理します。\n\n```svg 別々に書くと片方だけ成功しうる。同じトランザクションで outbox に書き、後から publish する\n<svg viewBox=\"0 0 720 250\">\n  <text class=\"fig-t fig-title fig-t-ng\" x=\"172\" y=\"22\" text-anchor=\"middle\">dual write</text>\n  <text class=\"fig-t fig-title fig-t-ok\" x=\"543\" y=\"22\" text-anchor=\"middle\">transactional outbox</text>\n\n  <rect class=\"fig-box\" x=\"90\" y=\"40\" width=\"160\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"170\" y=\"58\" text-anchor=\"middle\">業務処理</text>\n  <line class=\"fig-line-ok\" x1=\"140\" y1=\"76\" x2=\"100\" y2=\"104\" marker-end=\"arrow-ok\"/>\n  <line class=\"fig-line-ng\" x1=\"200\" y1=\"76\" x2=\"250\" y2=\"104\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box-ok\" x=\"30\" y=\"108\" width=\"130\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-ok\" x=\"95\" y=\"126\" text-anchor=\"middle\">DB 更新 成功</text>\n  <rect class=\"fig-box-ng\" x=\"190\" y=\"108\" width=\"130\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-ng\" x=\"255\" y=\"126\" text-anchor=\"middle\">publish 失敗</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"172\">片方だけ成功して、データとイベントがずれる</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"194\">あとから整合させる手段が無い</text>\n\n  <rect class=\"fig-box\" x=\"460\" y=\"40\" width=\"160\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"540\" y=\"58\" text-anchor=\"middle\">業務処理</text>\n  <line class=\"fig-line-ok\" x1=\"540\" y1=\"76\" x2=\"540\" y2=\"88\" marker-end=\"arrow-ok\"/>\n  <rect class=\"fig-box-accent\" x=\"390\" y=\"92\" width=\"300\" height=\"62\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"540\" y=\"108\" text-anchor=\"middle\">同じトランザクション</text>\n  <rect class=\"fig-box\" x=\"404\" y=\"116\" width=\"130\" height=\"30\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"469\" y=\"131\" text-anchor=\"middle\">業務データ</text>\n  <rect class=\"fig-box\" x=\"546\" y=\"116\" width=\"130\" height=\"30\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"611\" y=\"131\" text-anchor=\"middle\">outbox</text>\n  <line class=\"fig-line\" x1=\"610\" y1=\"154\" x2=\"610\" y2=\"172\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"530\" y=\"176\" width=\"160\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"610\" y=\"192\" text-anchor=\"middle\">別プロセスが publish</text>\n  <line class=\"fig-line\" x1=\"526\" y1=\"192\" x2=\"506\" y2=\"192\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"390\" y=\"176\" width=\"112\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"446\" y=\"192\" text-anchor=\"middle\">broker</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"238\">受信側は at-least-once（重複あり）前提で冪等にする。イベント ID の処理済み記録や業務の一意制約で吸収する</text>\n</svg>\n```\n\n## 成功した直後に落ちると何が起きるか\n\n1. 注文とoutboxを同じDBトランザクションで保存する。ここが失敗したら両方を取り消す。\n2. 配信処理がoutboxを読み、メッセージを送る。\n3. 送信成功の直後、送信済みをDBに記録する前にプロセスが停止する。\n4. 再起動すると未送信扱いの行を再送する。受信側は同じeventIdを受け取る。\n\nつまりoutboxは送信回数を1回に保証しません。受信側も、処理済みIDの保存と業務更新を同じトランザクションで確定する必要があります。メモリのSetだけなら再起動で消え、先にSetへ追加して業務更新が失敗すると再試行を誤って捨てます。\n\n## SQLで書くと、こうなる\n\n送る側は、注文と `outbox_event` への記録を、1つのトランザクションにします。\n\n```sql\nBEGIN;\nINSERT INTO orders (id, item) VALUES (1, 'coffee');\nINSERT INTO outbox_event (event_id, event_type, payload)\nVALUES ('e1', 'OrderCreated', '{\"orderId\":1}');\nCOMMIT;\n```\n\n受け取る側は、処理した番号の表を持ちます。番号を **主キー** にしておき、業務の更新と同じトランザクションで入れます。\n\n```sql\nBEGIN;\nINSERT INTO processed_event (event_id) VALUES ('e1');\nUPDATE stock SET count = count - 1 WHERE item = 'coffee';\nCOMMIT;\n```\n\n同じ `e1` がもう一度届くと、最初の `INSERT` が主キーの制約で断られます。アプリはそこで `ROLLBACK` し、在庫は変わりません。2つの受信処理が同時に動いても、片方だけが通ります。\n\n> ⚠️ 間違えやすい点 … 先に `SELECT` で「まだ処理していない」と確かめてから更新するだけでは足りません。\n> 2つの処理が同時に確かめると、どちらも「まだ」と判断して、2回とも更新してしまいます。\n\n最初の問題は、重複を見分ける考え方だけをJavaで確かめます。続く2問で、DBに残す形をSQLで書きます。途中で失敗したときの動きは、58-4と58-6の注文処理の演習で確かめます。",
+      "explanation": "この回でできるようになること … **「同じメッセージが2回届く」前提（at-least-once）に備え、イベントIDと主キー制約で冪等な受信処理を書く**。\n\n## 「少なくとも一回（at-least-once）」を前提にする\n\nメッセージブローカーは送信側と受信側を時間的に切り離してくれますが、通信障害によって「処理は終えたのに、確認応答（ack）だけ返せなかった」状態が起きます。ブローカーは未達と判断して同じメッセージを再送します。\n\nそのため受信側は**同じイベントが2回届いても結果が1回分になる（冪等）**設計が必須です。再試行には指数バックオフと上限を持たせ、回復しないエラーは dead-letter queue へ隔離して再処理手順を用意します。\n\n## 受信側の冪等処理を SQL で書く\n\n処理したイベント番号の表（`processed_event`）を持ち、番号を **主キー** にして業務の更新と **同じトランザクション** で記録します。\n\n```sql\nBEGIN;\nINSERT INTO processed_event (event_id) VALUES ('e1');\nUPDATE stock SET count = count - 1 WHERE item = 'coffee';\nCOMMIT;\n```\n\n同じ `e1` がもう一度届くと、最初の `INSERT` が主キー制約で断られます。アプリはそこで `ROLLBACK` し、在庫は変わりません。2つの受信処理が同時に動いても、片方だけが通ります。\n\n> ⚠️ 間違えやすい点 … メモリの `Set` だけでは再起動で消えます。また、先に `SELECT` で未処理か確かめてから更新する方式は、2つが同時に確かめると両方通ってしまうため不十分です。\n\n1問目で重複判定の考え方を Java で確かめ、2問目で DB に残す形を SQL で書きます。",
       "samples": [
         {
           "caption": "イベントIDで重複を除く",
@@ -467,17 +467,6 @@
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<String> done = new HashSet<>();\n        for (int i = 0; i < n; i++) {\n            String id = sc.next();\n            if (done.add(id)) {\n                System.out.println(\"PROCESS \" + id);\n            } else {\n                System.out.println(\"SKIP \" + id);\n            }\n        }\n    }\n}\n",
       "quiz": [
         {
-          "question": "transactional outboxは、どんな問題を解決する仕組みでしょう。",
-          "choices": [
-            "メッセージが、送った順に届かないこと",
-            "受け取る側が、同じメッセージを2回処理すること",
-            "メッセージの形式が、受け取る側と合わないこと",
-            "DBの更新と送信の、片方だけが成功すること"
-          ],
-          "answer": 3,
-          "explanation": "DBの更新とメッセージの送信を別々に行うと、**片方だけ成功する**ことがあります。outboxは、業務データと「送る予定のメッセージ」を同じトランザクションで保存し、送信はあとから別の処理が行います。順番や形式の問題は、別に設計します。送信のやり直しで2回届くことはむしろあるので、受け取る側の備えが要ります。"
-        },
-        {
           "question": "受信側が処理を終えた直後に、確認応答（ack）の送信が失敗しました。at-least-onceを前提にすると、必要な備えはどれでしょう。",
           "choices": [
             "順序保証をシステム全体へ広げれば重複は起きなくなる",
@@ -487,62 +476,9 @@
           ],
           "answer": 3,
           "explanation": "順序を保証しても「処理したのにackできない」状態は起きるので、重複はなくなりません。ブローカーを作り直して消すのは、まだ処理していないメッセージまで失う操作です。再試行をやめれば取りこぼします。重複を前提に、イベントIDの処理済み記録や業務上の一意制約で、2回目を無害にします。"
-        },
-        {
-          "question": "送信成功後、outboxの送信済み記録前に停止しました。再起動後の設計として適切なのはどれでしょう。",
-          "choices": [
-            "再送前に処理済みと記録し、業務更新は後で行う",
-            "処理済み記録と業務更新を同時に確定する",
-            "送信前にoutboxを削除し、送信失敗時に復元する",
-            "処理済みIDをプロセス内のSetに保存して再送を防ぐ"
-          ],
-          "answer": 1,
-          "explanation": "送信成功後に送信済み記録が残らなければ再送が起きるため、受信側では処理済み記録と業務更新を同じトランザクションで確定します。処理済み記録だけ先に書くと業務更新が失敗した際に再送を誤って捨ててしまいます。送信前にoutboxを削除すると送信失敗時に未配信データを失い、プロセス内の `Set` は再起動で消えるため重複を防げません。"
         }
       ],
       "extraTasks": [
-        {
-          "kind": "drill",
-          "type": "sql",
-          "task": "注文を保存し、「注文ができた」というイベントを、あとで送れるように残します。`orders` と `outbox_event` の表は、もうあります。\n\n1. トランザクションを始める\n2. `orders` に、`id` が `7`、`item` が `tea` の行を入れる\n3. `outbox_event` に、次の行を入れる\n\n| 列 | 値 |\n|---|---|\n| `event_id` | `e7` |\n| `event_type` | `OrderCreated` |\n| `payload` | `{\"orderId\":7}` |\n\n4. 確定する\n\n`published_at`（送った時刻）は、まだ送っていないので書きません。",
-          "setup": "CREATE TABLE orders (\n  id   BIGINT PRIMARY KEY,\n  item VARCHAR(50) NOT NULL\n);\nCREATE TABLE outbox_event (\n  event_id     VARCHAR(36) PRIMARY KEY,\n  event_type   VARCHAR(100) NOT NULL,\n  payload      VARCHAR(500) NOT NULL,\n  published_at TIMESTAMP\n);",
-          "starterCode": "-- ここに、順に書く\n",
-          "solution": "BEGIN;\nINSERT INTO orders (id, item) VALUES (7, 'tea');\nINSERT INTO outbox_event (event_id, event_type, payload)\nVALUES ('e7', 'OrderCreated', '{\"orderId\":7}');\nCOMMIT;\n",
-          "visibleCases": [
-            {
-              "label": "保存した注文とイベント",
-              "after": "-- 注文\nSELECT id, item FROM orders ORDER BY id;\n-- まだ送っていないイベント\nSELECT event_id, event_type, payload FROM outbox_event WHERE published_at IS NULL ORDER BY event_id;",
-              "expected": "【注文】\nid | item\n7 | tea\n【まだ送っていないイベント】\nevent_id | event_type | payload\ne7 | OrderCreated | {\"orderId\":7}"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "前の注文が残っている",
-              "data": "INSERT INTO orders VALUES (6, 'coffee');\nINSERT INTO outbox_event VALUES ('e6', 'OrderCreated', '{\"orderId\":6}', '2026-04-01 10:00:00');",
-              "after": "-- 注文\nSELECT id, item FROM orders ORDER BY id;\n-- まだ送っていないイベント\nSELECT event_id, event_type, payload FROM outbox_event WHERE published_at IS NULL ORDER BY event_id;",
-              "expected": "【注文】\nid | item\n6 | coffee\n7 | tea\n【まだ送っていないイベント】\nevent_id | event_type | payload\ne7 | OrderCreated | {\"orderId\":7}"
-            }
-          ],
-          "hints": [
-            "`BEGIN;` と `COMMIT;` の間に、`INSERT` を2つ書きます。",
-            "JSONは、全体を一重引用符で囲んだ文字列です。`'{\"orderId\":7}'` と書きます。"
-          ],
-          "sourceChecks": [
-            {
-              "pattern": "(?i)\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
-              "minimum": 1,
-              "message": "注文だけ、またはイベントだけが残らないように、`BEGIN;` で始めてください。"
-            },
-            {
-              "pattern": "(?i)\\bCOMMIT\\b",
-              "minimum": 1,
-              "message": "最後に `COMMIT;` で確定してください。"
-            }
-          ],
-          "objectiveIds": [
-            "ch54-o4"
-          ]
-        },
         {
           "kind": "drill",
           "type": "sql",
@@ -584,6 +520,75 @@
           "objectiveIds": [
             "ch54-o4"
           ]
+        }
+      ]
+    },
+    {
+      "id": "54-8",
+      "title": "Transactional Outbox で取りこぼしを防ぐ",
+      "objectiveIds": [
+        "ch54-o4"
+      ],
+      "explanation": "この回でできるようになること … **DB更新とメッセージ送信のズレ（二重書き込み問題）を、transactional outbox パターンで防ぐ仕組みとSQLを書く**。\n\n## なぜ「DB更新のあとに送信」では壊れるのか\n\n注文を DB に保存してから別の処理でメッセージを送る「二重書き込み」では、**DB保存だけ成功して送信前に落ちる**（イベントが消える）、あるいは**送信だけ成功してDBがロールバックする**というズレが起きます。\n\nそこで業務データと送信予定のイベントを **同じ DB トランザクション** で `outbox_event` 表へ一緒に保存し、別プロセスが `outbox_event` を読んで配信するのが **transactional outbox** です。\n\n```svg 別々に書くと片方だけ成功しうる。同じトランザクションで outbox に書き、後から publish する\n<svg viewBox=\"0 0 720 250\">\n  <text class=\"fig-t fig-title fig-t-ng\" x=\"172\" y=\"22\" text-anchor=\"middle\">dual write</text>\n  <text class=\"fig-t fig-title fig-t-ok\" x=\"543\" y=\"22\" text-anchor=\"middle\">transactional outbox</text>\n\n  <rect class=\"fig-box\" x=\"90\" y=\"40\" width=\"160\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"170\" y=\"58\" text-anchor=\"middle\">業務処理</text>\n  <line class=\"fig-line-ok\" x1=\"140\" y1=\"76\" x2=\"100\" y2=\"104\" marker-end=\"arrow-ok\"/>\n  <line class=\"fig-line-ng\" x1=\"200\" y1=\"76\" x2=\"250\" y2=\"104\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box-ok\" x=\"30\" y=\"108\" width=\"130\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-ok\" x=\"95\" y=\"126\" text-anchor=\"middle\">DB 更新 成功</text>\n  <rect class=\"fig-box-ng\" x=\"190\" y=\"108\" width=\"130\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-ng\" x=\"255\" y=\"126\" text-anchor=\"middle\">publish 失敗</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"172\">片方だけ成功して、データとイベントがずれる</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"194\">あとから整合させる手段が無い</text>\n\n  <rect class=\"fig-box\" x=\"460\" y=\"40\" width=\"160\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"540\" y=\"58\" text-anchor=\"middle\">業務処理</text>\n  <line class=\"fig-line-ok\" x1=\"540\" y1=\"76\" x2=\"540\" y2=\"88\" marker-end=\"arrow-ok\"/>\n  <rect class=\"fig-box-accent\" x=\"390\" y=\"92\" width=\"300\" height=\"62\" rx=\"8\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"540\" y=\"108\" text-anchor=\"middle\">同じトランザクション</text>\n  <rect class=\"fig-box\" x=\"404\" y=\"116\" width=\"130\" height=\"30\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"469\" y=\"131\" text-anchor=\"middle\">業務データ</text>\n  <rect class=\"fig-box\" x=\"546\" y=\"116\" width=\"130\" height=\"30\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"611\" y=\"131\" text-anchor=\"middle\">outbox</text>\n  <line class=\"fig-line\" x1=\"610\" y1=\"154\" x2=\"610\" y2=\"172\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"530\" y=\"176\" width=\"160\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"610\" y=\"192\" text-anchor=\"middle\">別プロセスが publish</text>\n  <line class=\"fig-line\" x1=\"526\" y1=\"192\" x2=\"506\" y2=\"192\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"390\" y=\"176\" width=\"112\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"446\" y=\"192\" text-anchor=\"middle\">broker</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"238\">受信側は at-least-once（重複あり）前提で冪等にする。イベント ID の処理済み記録や業務の一意制約で吸収する</text>\n</svg>\n```\n\n## 送信成功の直後に落ちると何が起きるか\n\n1. 注文と `outbox_event` を同じ DB トランザクションで保存する（失敗したら両方取り消される）\n2. 配信処理が未送信の行を読んでメッセージを送る\n3. 送信成功の直後、**送信済みと記録する前にプロセスが停止**する\n4. 再起動すると未送信扱いの行を再送するため、受信側は同じ `eventId` をもう一度受け取る\n\nつまり outbox は「送信しない事故」は防ぎますが、**「ちょうど1回だけ届く」保証ではありません**。前のレッスン（`54-4`）の冪等な受信とセットで使います。\n\n## SQL で書くと、こうなる\n\n```sql\nBEGIN;\nINSERT INTO orders (id, item) VALUES (1, 'coffee');\nINSERT INTO outbox_event (event_id, event_type, payload)\nVALUES ('e1', 'OrderCreated', '{\"orderId\":1}');\nCOMMIT;\n```\n\n途中で失敗したときの動きは、`58-4` と `58-6` の注文処理の演習でさらに確かめます。",
+      "samples": [],
+      "type": "sql",
+      "task": "注文を保存し、「注文ができた」というイベントを、あとで送れるように残します。`orders` と `outbox_event` の表は、もうあります。\n\n1. トランザクションを始める\n2. `orders` に、`id` が `7`、`item` が `tea` の行を入れる\n3. `outbox_event` に、次の行を入れる\n\n| 列 | 値 |\n|---|---|\n| `event_id` | `e7` |\n| `event_type` | `OrderCreated` |\n| `payload` | `{\"orderId\":7}` |\n\n4. 確定する\n\n`published_at`（送った時刻）は、まだ送っていないので書きません。",
+      "setup": "CREATE TABLE orders (\n  id   BIGINT PRIMARY KEY,\n  item VARCHAR(50) NOT NULL\n);\nCREATE TABLE outbox_event (\n  event_id     VARCHAR(36) PRIMARY KEY,\n  event_type   VARCHAR(100) NOT NULL,\n  payload      VARCHAR(500) NOT NULL,\n  published_at TIMESTAMP\n);",
+      "starterCode": "-- ここに、順に書く\n",
+      "solution": "BEGIN;\nINSERT INTO orders (id, item) VALUES (7, 'tea');\nINSERT INTO outbox_event (event_id, event_type, payload)\nVALUES ('e7', 'OrderCreated', '{\"orderId\":7}');\nCOMMIT;\n",
+      "visibleCases": [
+        {
+          "label": "保存した注文とイベント",
+          "after": "-- 注文\nSELECT id, item FROM orders ORDER BY id;\n-- まだ送っていないイベント\nSELECT event_id, event_type, payload FROM outbox_event WHERE published_at IS NULL ORDER BY event_id;",
+          "expected": "【注文】\nid | item\n7 | tea\n【まだ送っていないイベント】\nevent_id | event_type | payload\ne7 | OrderCreated | {\"orderId\":7}"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "前の注文が残っている",
+          "data": "INSERT INTO orders VALUES (6, 'coffee');\nINSERT INTO outbox_event VALUES ('e6', 'OrderCreated', '{\"orderId\":6}', '2026-04-01 10:00:00');",
+          "after": "-- 注文\nSELECT id, item FROM orders ORDER BY id;\n-- まだ送っていないイベント\nSELECT event_id, event_type, payload FROM outbox_event WHERE published_at IS NULL ORDER BY event_id;",
+          "expected": "【注文】\nid | item\n6 | coffee\n7 | tea\n【まだ送っていないイベント】\nevent_id | event_type | payload\ne7 | OrderCreated | {\"orderId\":7}"
+        }
+      ],
+      "hints": [
+        "`BEGIN;` と `COMMIT;` の間に、`INSERT` を2つ書きます。",
+        "JSONは、全体を一重引用符で囲んだ文字列です。`'{\"orderId\":7}'` と書きます。"
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "(?i)\\bBEGIN\\b|\\bSTART\\s+TRANSACTION\\b",
+          "minimum": 1,
+          "message": "注文だけ、またはイベントだけが残らないように、`BEGIN;` で始めてください。"
+        },
+        {
+          "pattern": "(?i)\\bCOMMIT\\b",
+          "minimum": 1,
+          "message": "最後に `COMMIT;` で確定してください。"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "transactional outboxは、どんな問題を解決する仕組みでしょう。",
+          "choices": [
+            "メッセージが、送った順に届かないこと",
+            "受け取る側が、同じメッセージを2回処理すること",
+            "メッセージの形式が、受け取る側と合わないこと",
+            "DBの更新と送信の、片方だけが成功すること"
+          ],
+          "answer": 3,
+          "explanation": "DBの更新とメッセージの送信を別々に行うと、**片方だけ成功する**ことがあります。outboxは、業務データと「送る予定のメッセージ」を同じトランザクションで保存し、送信はあとから別の処理が行います。順番や形式の問題は、別に設計します。送信のやり直しで2回届くことはむしろあるので、受け取る側の備えが要ります。"
+        },
+        {
+          "question": "送信成功後、outboxの送信済み記録前に停止しました。再起動後の設計として適切なのはどれでしょう。",
+          "choices": [
+            "再送前に処理済みと記録し、業務更新は後で行う",
+            "処理済み記録と業務更新を同時に確定する",
+            "送信前にoutboxを削除し、送信失敗時に復元する",
+            "処理済みIDをプロセス内のSetに保存して再送を防ぐ"
+          ],
+          "answer": 1,
+          "explanation": "送信成功後に送信済み記録が残らなければ再送が起きるため、受信側では処理済み記録と業務更新を同じトランザクションで確定します。処理済み記録だけ先に書くと業務更新が失敗した際に再送を誤って捨ててしまいます。送信前にoutboxを削除すると送信失敗時に未配信データを失い、プロセス内の `Set` は再起動で消えるため重複を防げません。"
         }
       ]
     },

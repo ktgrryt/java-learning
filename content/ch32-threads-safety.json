@@ -24,21 +24,16 @@
   "lessons": [
     {
       "id": "32-1",
-      "title": "原子性・可視性・順序性",
+      "title": "スレッドの起動と競合・原子性",
       "objectiveIds": [
         "32-o1",
         "32-o4"
       ],
-      "explanation": "## 同時に進む処理を、自分で作る\n\nここまでのプログラムは、上から順に1つずつ進みました。**スレッド** を使うと、いくつもの処理を同時に進められます。\n\n```java\nThread t = new Thread(() -> {\n    System.out.println(\"別のスレッドで動く処理\");\n});\n\nt.start();    // 動かし始める（終わるのを待たずに次の行へ進む）\nt.join();     // t が終わるまで、ここで待つ\n```\n\n- `new Thread(…)` に、やらせたい処理をラムダで渡します\n- `start()` を呼んで、はじめて動き出します\n- `join()` で終わりを待ちます。待たずに結果を読むと、まだ計算の途中かもしれません\n- `join()` は、待っている途中に中断されると検査例外を投げます。そのため `main` に `throws Exception` を付けてあります\n\nいくつも動かすときは、**全部を `start` してから、全部を `join`** します。1つずつ `start` と `join` を続けて書くと、前のものが終わるまで次が始まらず、同時に進みません。\n\n```java\nList<Thread> threads = new ArrayList<>();\nfor (int i = 0; i < 3; i++) {\n    Thread t = new Thread(() -> System.out.println(\"こんにちは\"));\n    threads.add(t);\n    t.start();\n}\nfor (Thread t : threads) {\n    t.join();\n}\n```\n\n> 📌 ラムダの中で使えるのは、あとから変わらない変数だけです。ループの `i` は変わるので使えません。`int value = …;` と、ループの中で作った変数なら使えます。\n\n## 同じ変数を同時に変えると、数が合わなくなる\n\n`count++` は1つの動作に見えますが、実際は「読む → 1足す → 書く」の3段階です。2つのスレッドが同時に行うと、片方の結果が消えることがあります。\n\n```svg `count++` は「読む → 1足す → 書く」の3段階。割り込まれると1回ぶん消える\n<svg viewBox=\"0 0 720 292\">\n  <text class=\"fig-t fig-title\" x=\"150\" y=\"26\" text-anchor=\"middle\">スレッドA</text>\n  <text class=\"fig-t fig-title\" x=\"360\" y=\"26\" text-anchor=\"middle\">count（共有）</text>\n  <text class=\"fig-t fig-title\" x=\"570\" y=\"26\" text-anchor=\"middle\">スレッドB</text>\n\n  <rect class=\"fig-box\" x=\"30\" y=\"44\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"150\" y=\"62\" text-anchor=\"middle\">count を読む</text>\n  <rect class=\"fig-box\" x=\"300\" y=\"44\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"360\" y=\"62\" text-anchor=\"middle\">0</text>\n  <line class=\"fig-line\" x1=\"296\" y1=\"62\" x2=\"274\" y2=\"62\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box\" x=\"450\" y=\"88\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"570\" y=\"106\" text-anchor=\"middle\">count を読む</text>\n  <rect class=\"fig-box\" x=\"300\" y=\"88\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"360\" y=\"106\" text-anchor=\"middle\">0</text>\n  <line class=\"fig-line\" x1=\"424\" y1=\"106\" x2=\"446\" y2=\"106\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box\" x=\"30\" y=\"132\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"150\" y=\"150\" text-anchor=\"middle\">0 + 1 = 1 を書く</text>\n  <rect class=\"fig-box\" x=\"300\" y=\"132\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"360\" y=\"150\" text-anchor=\"middle\">1</text>\n  <line class=\"fig-line\" x1=\"274\" y1=\"150\" x2=\"296\" y2=\"150\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box\" x=\"450\" y=\"176\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"570\" y=\"194\" text-anchor=\"middle\">0 + 1 = 1 を書く</text>\n  <rect class=\"fig-box-ng\" x=\"300\" y=\"176\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-ng\" x=\"360\" y=\"194\" text-anchor=\"middle\">1</text>\n  <line class=\"fig-line-ng\" x1=\"446\" y1=\"194\" x2=\"424\" y2=\"194\" marker-end=\"arrow-ng\"/>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"62\">①</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"106\">②</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"150\">③</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"194\">④</text>\n\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"360\" y=\"242\" text-anchor=\"middle\">2回足したのに count は 1。Bは「足す前の 0」を持ったまま書いてしまった</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"360\" y=\"270\" text-anchor=\"middle\">AtomicInteger や synchronized なら、この3段階が途中で割り込まれない</text>\n</svg>\n```\n\nこれを防ぐ道具が **`AtomicInteger`** です。「読む・足す・書く」を、割り込まれない1つの動作で行います。\n\n```java\nAtomicInteger count = new AtomicInteger();   // 0から始まる\ncount.incrementAndGet();                     // 1増やす\ncount.addAndGet(5);                          // 5増やす\ncount.get();                                 // 値を読む → 6\n```\n\n`long` の範囲で数えるなら `AtomicLong` を使います。\n\n### `volatile` … 最新の値が見えるようにする\n\nあるスレッドが変数を書き換えても、別のスレッドからは古い値のまま見えることがあります。フィールドに `volatile` を付けると、書き込んだ最新の値がほかのスレッドから見えること（**可視性**）と一定の順序が保証されます。\n\nただし、`volatile` は「読む・足す・書く」をひとまとまり（**原子性**）にはしません。そのため、1回で書き換える停止フラグには使えても、`count++` の数え漏れは防げません。カウンタの加算には `AtomicInteger` を使います。\n\n:::more 原子性・可視性・順序性という3つの言葉（確認クイズに1問出ます）\n同時に動くプログラムで考えることは、3つあります。\n\n- **原子性** … 途中で割り込まれないこと\n- **可視性** … ほかのスレッドが書いた値が、ちゃんと見えること\n- **順序性** … 処理が、期待した順に行われたように見えること\n\n`start()` の前に書いた値は、始まったスレッドから見えます。スレッドの中で書いた値は、`join()` のあとなら見えます。この「先に起きたことが見える」という約束を **happens-before** と呼びます。`Thread.sleep` で待つだけでは、この約束はありません。\n\nなお、いくつかの処理が重なって進むことを **並行**、同じ瞬間に複数のCPUコアで動くことを **並列** と呼びます。\n:::\n\n## CountDownLatch … 「あと何件」で待つ\n\n`join` の代わりに、残りの件数で待つ方法もあります。\n\n```java\nCountDownLatch latch = new CountDownLatch(2);   // あと2件\n\nnew Thread(() -> {\n    try {\n        System.out.println(\"仕事をする\");\n    } finally {\n        latch.countDown();                      // 終わったら1減らす\n    }\n}).start();\n// もう1つのスレッドも同じように countDown する\n\nlatch.await();                                  // 0になるまで待つ\n```\n\n`countDown()` は **`finally`** に書きます。途中で例外が起きて減らし忘れると、`await()` がずっと待ち続けるからです。\n\n下の例は完了前後だけを表示するので、作業の実行順が変わっても出力は同じです。`await()` は完了待ちを担当し、共有カウンタの加算を原子的にする役目はありません。",
+      "explanation": "この回でできるようになること … **複数のスレッドを同時に動かし、共有変数の数え漏れ（競合）を `AtomicInteger` で防ぐ**。\n\n## 同時に進む処理を、自分で作る\n\nここまでのプログラムは、上から順に1つずつ進みました。**スレッド** を使うと、いくつもの処理を同時に進められます。\n\n```java\nThread t = new Thread(() -> {\n    System.out.println(\"別のスレッドで動く処理\");\n});\n\nt.start();    // 動かし始める（終わるのを待たずに次の行へ進む）\nt.join();     // t が終わるまで、ここで待つ\n```\n\n- `new Thread(…)` に、やらせたい処理をラムダで渡します\n- `start()` を呼んで、はじめて動き出します\n- `join()` で終わりを待ちます。待たずに結果を読むと、まだ計算の途中かもしれません\n- `join()` は、待っている途中に中断されると検査例外を投げます。そのため `main` に `throws Exception` を付けてあります\n\nいくつも動かすときは、**全部を `start` してから、全部を `join`** します。1つずつ `start` と `join` を続けて書くと、前のものが終わるまで次が始まらず、同時に進みません。\n\n```java\nList<Thread> threads = new ArrayList<>();\nfor (int i = 0; i < 3; i++) {\n    Thread t = new Thread(() -> System.out.println(\"こんにちは\"));\n    threads.add(t);\n    t.start();\n}\nfor (Thread t : threads) {\n    t.join();\n}\n```\n\n> 📌 ラムダの中で使えるのは、あとから変わらない変数だけです。ループの `i` は変わるので使えません。`int value = …;` と、ループの中で作った変数なら使えます。\n\n## 同じ変数を同時に変えると、数が合わなくなる\n\n`count++` は1つの動作に見えますが、実際は「読む → 1足す → 書く」の3段階です。2つのスレッドが同時に行うと、片方の結果が消えることがあります。\n\n```svg `count++` は「読む → 1足す → 書く」の3段階。割り込まれると1回ぶん消える\n<svg viewBox=\"0 0 720 292\">\n  <text class=\"fig-t fig-title\" x=\"150\" y=\"26\" text-anchor=\"middle\">スレッドA</text>\n  <text class=\"fig-t fig-title\" x=\"360\" y=\"26\" text-anchor=\"middle\">count（共有）</text>\n  <text class=\"fig-t fig-title\" x=\"570\" y=\"26\" text-anchor=\"middle\">スレッドB</text>\n\n  <rect class=\"fig-box\" x=\"30\" y=\"44\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"150\" y=\"62\" text-anchor=\"middle\">count を読む</text>\n  <rect class=\"fig-box\" x=\"300\" y=\"44\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"360\" y=\"62\" text-anchor=\"middle\">0</text>\n  <line class=\"fig-line\" x1=\"296\" y1=\"62\" x2=\"274\" y2=\"62\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box\" x=\"450\" y=\"88\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"570\" y=\"106\" text-anchor=\"middle\">count を読む</text>\n  <rect class=\"fig-box\" x=\"300\" y=\"88\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"360\" y=\"106\" text-anchor=\"middle\">0</text>\n  <line class=\"fig-line\" x1=\"424\" y1=\"106\" x2=\"446\" y2=\"106\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box\" x=\"30\" y=\"132\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"150\" y=\"150\" text-anchor=\"middle\">0 + 1 = 1 を書く</text>\n  <rect class=\"fig-box\" x=\"300\" y=\"132\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"360\" y=\"150\" text-anchor=\"middle\">1</text>\n  <line class=\"fig-line\" x1=\"274\" y1=\"150\" x2=\"296\" y2=\"150\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box\" x=\"450\" y=\"176\" width=\"240\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"570\" y=\"194\" text-anchor=\"middle\">0 + 1 = 1 を書く</text>\n  <rect class=\"fig-box-ng\" x=\"300\" y=\"176\" width=\"120\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-ng\" x=\"360\" y=\"194\" text-anchor=\"middle\">1</text>\n  <line class=\"fig-line-ng\" x1=\"446\" y1=\"194\" x2=\"424\" y2=\"194\" marker-end=\"arrow-ng\"/>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"62\">①</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"106\">②</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"150\">③</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"16\" y=\"194\">④</text>\n\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"360\" y=\"242\" text-anchor=\"middle\">2回足したのに count は 1。Bは「足す前の 0」を持ったまま書いてしまった</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"360\" y=\"270\" text-anchor=\"middle\">AtomicInteger や synchronized なら、この3段階が途中で割り込まれない</text>\n</svg>\n```\n\nこれを防ぐ道具が **`AtomicInteger`** です。「読む・足す・書く」を、割り込まれない1つの動作で行います。\n\n```java\nAtomicInteger count = new AtomicInteger();   // 0から始まる\ncount.incrementAndGet();                     // 1増やす\ncount.addAndGet(5);                          // 5増やす\ncount.get();                                 // 値を読む → 6\n```\n\n`long` の範囲で数えるなら `AtomicLong` を使います。\n",
       "samples": [
         {
           "caption": "AtomicIntegerで安全に数える",
           "code": "import java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        AtomicInteger n = new AtomicInteger();\n        Thread a = new Thread(() -> {\n            // 読む・足す・書くを、割り込まれずに行う\n            for (int i = 0; i < 1000; i++) n.incrementAndGet();\n        });\n        Thread b = new Thread(() -> {\n            for (int i = 0; i < 1000; i++) n.incrementAndGet();\n        });\n        a.start();\n        b.start();\n        a.join();   // 終わるまで待ってから、結果を読む\n        b.join();\n        System.out.println(n.get());\n    }\n}\n"
-        },
-        {
-          "caption": "2つの作業をLatchで待つ",
-          "code": "import java.util.concurrent.CountDownLatch;\npublic class Main {\n    public static void main(String[] args) throws InterruptedException {\n        CountDownLatch done = new CountDownLatch(2);\n        System.out.println(\"remaining=\" + done.getCount());\n        for (int i = 0; i < 2; i++) {\n            new Thread(() -> {\n                try { /* この位置で1件の作業を行う */ }\n                finally { done.countDown(); }\n            }).start();\n        }\n        done.await();\n        System.out.println(\"remaining=\" + done.getCount());\n    }\n}\n",
-          "expected": "remaining=2\nremaining=0"
         }
       ],
       "task": "`workers` 本のスレッドが、共有の `count` をそれぞれ `iterations` 回ずつ1増やします。\n\n1. スレッドを `workers` 本作り、全部を `start` する\n2. 全部を `join` してから、`count` の値を出力する（出力はひな形にあります）\n\n入力は、スレッドの数 `workers`（`1` 以上）、回数 `iterations`（`0` 以上）の順です。`4 1000` なら `4000` です。`count++` ではなく `incrementAndGet()` を使うので、何度動かしても同じ結果になります。",
@@ -84,74 +79,6 @@
           "message": "最終値を読む前に、全スレッドを `join()` で待ってください（`sleep` で待つのは不可です）。"
         }
       ],
-      "extraTasks": [
-        {
-          "kind": "applied",
-          "task": "`n` 個の整数の2乗を、1個につき1本のスレッドで計算し、合計を求めます。今度は `join` ではなく `CountDownLatch` で待ちます。\n\n1. 「あと `n` 件」から数える `CountDownLatch` の `latch` と、合計を入れる `AtomicLong` の `sum` を作る\n2. 値ごとにスレッドを作って `start` する。中では、`sum` に2乗を加え、`finally` で `latch` を1減らす\n3. `latch` が0になるまで待ってから、合計を出力する\n\n入力は、個数 `n`、続けて整数が `n` 個です（マイナスも来ます）。`3 1 2 3` なら `14` です。",
-          "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long[] values = new long[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextLong();\n        }\n\n        // ① 数え始めが n の CountDownLatch と、合計を入れる AtomicLong を作る\n\n        // ② 値ごとにスレッドを作って start する\n\n        // ③ latch が0になるまで待ってから、合計を出力する\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "1,2,3",
-              "stdin": "3 1 2 3",
-              "expected": "14"
-            },
-            {
-              "label": "負数",
-              "stdin": "2 -4 5",
-              "expected": "41"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "0件",
-              "stdin": "0",
-              "expected": "0"
-            },
-            {
-              "label": "ゼロを含む",
-              "stdin": "3 0 10 -10",
-              "expected": "200"
-            }
-          ],
-          "hints": [
-            "①は `CountDownLatch latch = new CountDownLatch(n);` と `AtomicLong sum = new AtomicLong();` です。②は `for (long v : values)` の中で `new Thread(() -> { … }).start();` と書きます。",
-            "ラムダの中は `try { sum.addAndGet(v * v); } finally { latch.countDown(); }`、待つのは `latch.await();`、合計は `sum.get()` です。"
-          ],
-          "solution": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long[] values = new long[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextLong();\n        }\n\n        CountDownLatch latch = new CountDownLatch(n);\n        AtomicLong sum = new AtomicLong();\n\n        for (long v : values) {\n            new Thread(() -> {\n                try {\n                    sum.addAndGet(v * v);\n                } finally {\n                    latch.countDown();\n                }\n            }).start();\n        }\n        latch.await();\n\n        System.out.println(sum.get());\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "\\bcountDown\\s*\\(",
-              "minimum": 1,
-              "message": "各スレッドは終わりに `countDown()` を呼んでください。"
-            },
-            {
-              "pattern": "\\.await\\s*\\(",
-              "minimum": 1,
-              "message": "合計を読む前に `await()` で全スレッドの完了を待ってください。待たずに読むと途中の値が出ます。"
-            },
-            {
-              "pattern": "\\bfinally\\b",
-              "minimum": 1,
-              "message": "`countDown()` は `finally` で呼んでください。例外で抜けたときに呼ばれないと、`await()` が永久に返りません。"
-            },
-            {
-              "pattern": "\\bnew\\s+AtomicLong\\b",
-              "minimum": 1,
-              "message": "複数スレッドから足すので `AtomicLong` を使ってください。`long` の `+=` は読み・足し・書きの3段階で、途中に割り込まれます。"
-            },
-            {
-              "pattern": "\\bnew\\s+CountDownLatch\\s*\\(",
-              "minimum": 1,
-              "message": "「n本すべて終わった」を待つので `CountDownLatch` を使ってください。"
-            },
-            {
-              "pattern": "\\bnew\\s+Thread\\s*\\(|Thread\\s*\\.\\s*of(Platform|Virtual)\\s*\\(",
-              "minimum": 1,
-              "message": "値ごとにスレッドを1本作って走らせてください。"
-            }
-          ]
-        }
-      ],
       "quiz": [
         {
           "question": "2つのスレッドが同時に `count++` をすると、数え漏れが起きます。なぜでしょう。",
@@ -174,7 +101,88 @@
           ],
           "answer": 1,
           "explanation": "`join` は優先度を変えず、相手のロックを破棄したり、スレッドを複製したりもしません。対象スレッドの**終了を待つ**操作です。さらに `join` が成功したあとは、そのスレッドが書いた結果が見えることも保証されます（happens-before）。そのため時間を決めて待つ `sleep` とは別物です。"
+        }
+      ]
+    },
+    {
+      "id": "32-4",
+      "title": "可視性（volatile）と待ち合わせ（CountDownLatch）",
+      "objectiveIds": [
+        "32-o1",
+        "32-o4"
+      ],
+      "explanation": "この回でできるようになること … **スレッド間で最新の値が見える仕組み（`volatile` / happens-before）を理解し、`CountDownLatch` で安全に完了を待つ**。\n\n## `volatile` … 最新の値が見えるようにする\n\nあるスレッドが変数を書き換えても、別のスレッドからは古い値のまま見えることがあります。フィールドに `volatile` を付けると、書き込んだ最新の値がほかのスレッドから見えること（**可視性**）と一定の順序が保証されます。\n\nただし、`volatile` は「読む・足す・書く」をひとまとまり（**原子性**）にはしません。そのため、1回で書き換える停止フラグには使えても、`count++` の数え漏れは防げません。カウンタの加算には `AtomicInteger` を使います。\n\n:::more 原子性・可視性・順序性という3つの言葉（確認クイズに1問出ます）\n同時に動くプログラムで考えることは、3つあります。\n\n- **原子性** … 途中で割り込まれないこと\n- **可視性** … ほかのスレッドが書いた値が、ちゃんと見えること\n- **順序性** … 処理が、期待した順に行われたように見えること\n\n`start()` の前に書いた値は、始まったスレッドから見えます。スレッドの中で書いた値は、`join()` のあとなら見えます。この「先に起きたことが見える」という約束を **happens-before** と呼びます。`Thread.sleep` で待つだけでは、この約束はありません。\n\nなお、いくつかの処理が重なって進むことを **並行**、同じ瞬間に複数のCPUコアで動くことを **並列** と呼びます。\n:::\n\n## CountDownLatch … 「あと何件」で待つ\n\n`join` の代わりに、残りの件数で待つ方法もあります。\n\n```java\nCountDownLatch latch = new CountDownLatch(2);   // あと2件\n\nnew Thread(() -> {\n    try {\n        System.out.println(\"仕事をする\");\n    } finally {\n        latch.countDown();                      // 終わったら1減らす\n    }\n}).start();\n// もう1つのスレッドも同じように countDown する\n\nlatch.await();                                  // 0になるまで待つ\n```\n\n`countDown()` は **`finally`** に書きます。途中で例外が起きて減らし忘れると、`await()` がずっと待ち続けるからです。\n\n下の例は完了前後だけを表示するので、作業の実行順が変わっても出力は同じです。`await()` は完了待ちを担当し、共有カウンタの加算を原子的にする役目はありません。",
+      "samples": [
+        {
+          "caption": "2つの作業をLatchで待つ",
+          "code": "import java.util.concurrent.CountDownLatch;\npublic class Main {\n    public static void main(String[] args) throws InterruptedException {\n        CountDownLatch done = new CountDownLatch(2);\n        System.out.println(\"remaining=\" + done.getCount());\n        for (int i = 0; i < 2; i++) {\n            new Thread(() -> {\n                try { /* この位置で1件の作業を行う */ }\n                finally { done.countDown(); }\n            }).start();\n        }\n        done.await();\n        System.out.println(\"remaining=\" + done.getCount());\n    }\n}\n",
+          "expected": "remaining=2\nremaining=0"
+        }
+      ],
+      "task": "`n` 個の整数の2乗を、1個につき1本のスレッドで計算し、合計を求めます。今度は `join` ではなく `CountDownLatch` で待ちます。\n\n1. 「あと `n` 件」から数える `CountDownLatch` の `latch` と、合計を入れる `AtomicLong` の `sum` を作る\n2. 値ごとにスレッドを作って `start` する。中では、`sum` に2乗を加え、`finally` で `latch` を1減らす\n3. `latch` が0になるまで待ってから、合計を出力する\n\n入力は、個数 `n`、続けて整数が `n` 個です（マイナスも来ます）。`3 1 2 3` なら `14` です。",
+      "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long[] values = new long[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextLong();\n        }\n\n        // ① 数え始めが n の CountDownLatch と、合計を入れる AtomicLong を作る\n\n        // ② 値ごとにスレッドを作って start する\n\n        // ③ latch が0になるまで待ってから、合計を出力する\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "1,2,3",
+          "stdin": "3 1 2 3",
+          "expected": "14"
         },
+        {
+          "label": "負数",
+          "stdin": "2 -4 5",
+          "expected": "41"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "0件",
+          "stdin": "0",
+          "expected": "0"
+        },
+        {
+          "label": "ゼロを含む",
+          "stdin": "3 0 10 -10",
+          "expected": "200"
+        }
+      ],
+      "hints": [
+        "①は `CountDownLatch latch = new CountDownLatch(n);` と `AtomicLong sum = new AtomicLong();` です。②は `for (long v : values)` の中で `new Thread(() -> { … }).start();` と書きます。",
+        "ラムダの中は `try { sum.addAndGet(v * v); } finally { latch.countDown(); }`、待つのは `latch.await();`、合計は `sum.get()` です。"
+      ],
+      "solution": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long[] values = new long[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextLong();\n        }\n\n        CountDownLatch latch = new CountDownLatch(n);\n        AtomicLong sum = new AtomicLong();\n\n        for (long v : values) {\n            new Thread(() -> {\n                try {\n                    sum.addAndGet(v * v);\n                } finally {\n                    latch.countDown();\n                }\n            }).start();\n        }\n        latch.await();\n\n        System.out.println(sum.get());\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "\\bcountDown\\s*\\(",
+          "minimum": 1,
+          "message": "各スレッドは終わりに `countDown()` を呼んでください。"
+        },
+        {
+          "pattern": "\\.await\\s*\\(",
+          "minimum": 1,
+          "message": "合計を読む前に `await()` で全スレッドの完了を待ってください。待たずに読むと途中の値が出ます。"
+        },
+        {
+          "pattern": "\\bfinally\\b",
+          "minimum": 1,
+          "message": "`countDown()` は `finally` で呼んでください。例外で抜けたときに呼ばれないと、`await()` が永久に返りません。"
+        },
+        {
+          "pattern": "\\bnew\\s+AtomicLong\\b",
+          "minimum": 1,
+          "message": "複数スレッドから足すので `AtomicLong` を使ってください。`long` の `+=` は読み・足し・書きの3段階で、途中に割り込まれます。"
+        },
+        {
+          "pattern": "\\bnew\\s+CountDownLatch\\s*\\(",
+          "minimum": 1,
+          "message": "「n本すべて終わった」を待つので `CountDownLatch` を使ってください。"
+        },
+        {
+          "pattern": "\\bnew\\s+Thread\\s*\\(|Thread\\s*\\.\\s*of(Platform|Virtual)\\s*\\(",
+          "minimum": 1,
+          "message": "値ごとにスレッドを1本作って走らせてください。"
+        }
+      ],
+      "quiz": [
         {
           "question": "別のスレッドが終わるのを、`Thread.sleep(1000)` で待っています。何が問題でしょう。",
           "choices": [

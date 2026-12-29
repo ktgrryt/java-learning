@@ -405,11 +405,11 @@
     },
     {
       "id": "63-4",
-      "title": "readinessと、壊さないAPI契約の更新",
+      "title": "liveness と readiness — 受け入れ準備を答える",
       "objectiveIds": [
         "ch63-o4"
       ],
-      "explanation": "## 「起きている」と「受け入れられる」は別\n\nプロセスが動いていることと、要求を処理できることは違います。DBへ繋がらなければ、\nプロセスが元気でも仕事はできません。そのため健全性の確認は2つに分かれます。\n\n| 名前 | 問い | falseのときにされること |\n|---|---|---|\n| liveness | プロセスは生きているか | 再起動される |\n| readiness | いま要求を受け入れられるか | 振り分けから外される |\n\nreadinessを「自分のプロセスが起きていれば`true`」と実装すると、配備の入れ替えが\n常に成功と判定されます。落ちた依存先へ要求を流し続けることになります。\nreadinessは**依存先を実際に確認して**答えます。\n\n確認するときの注意が2つあります。\n\n1. **落ちている依存先は、綺麗に`false`を返さない。** 接続例外を投げてきます。例外がそのまま外へ出ると、readinessの答え自体が返らなくなります。捕まえて「落ちている」と扱います。\n2. **どれが落ちたか分かるように返す。** `false`だけでは調査が始められません。依存先ごとの状態を添えます。\n\n## API契約は、足すことはできても、必須の項目は消せない\n\nAPIを使う側は、こちらが返す項目名や並び順を前提に作られています。これが **契約** です。\n契約を変えると、こちらのコードはコンパイルできても利用側が壊れます。\n\n壊す変更と壊さない変更の境目は決まっています。\n\n| 変更 | 壊れるか |\n|---|---|\n| 項目を追加する（必須にしない） | 壊れない（利用側が知らない項目を無視する前提） |\n| **必須**の項目を削除する | **壊れる**（あると決めて読んでいる） |\n| **任意**の項目を削除する | 壊れない（無い場合に備えてある） |\n| 応答の必須をやめて任意にする | **壊れる**（入っていない応答が来る） |\n| 受け取る項目を必須にする | **壊れる**（送っていなかった利用側が弾かれる） |\n| 項目の型を変える | **壊れる** |\n| 並び順を変える | **壊れる**（順序を約束している場合） |\n\n必須と任意で分かれるのは、**任意の項目は「無いこともある」と決めて渡してある**からです。同じ判定を新旧の契約へ機械で当てる練習は第73章の章末演習にあります。\n\n追加するだけなら安全なので、まず**足す**、利用側の移行が終わってから**消す**という順で進めます。\nDBの移行を expand と contract に分けるのと同じ考え方です。",
+      "explanation": "この回でできるようになること … **プロセス生存（liveness）と要求受け入れ可能（readiness）を分け、依存先の異常を安全に報告する**。\n\n## 「起きている」と「受け入れられる」は別\n\nプロセスが動いていることと、要求を処理できることは違います。DBへ繋がらなければ、\nプロセスが元気でも仕事はできません。そのため健全性の確認は2つに分かれます。\n\n| 名前 | 問い | falseのときにされること |\n|---|---|---|\n| liveness | プロセスは生きているか | 再起動される |\n| readiness | いま要求を受け入れられるか | 振り分けから外される |\n\nreadinessを「自分のプロセスが起きていれば`true`」と実装すると、配備の入れ替えが\n常に成功と判定されます。落ちた依存先へ要求を流し続けることになります。\nreadinessは**依存先を実際に確認して**答えます。\n\n確認するときの注意が2つあります。\n\n1. **落ちている依存先は、綺麗に`false`を返さない。** 接続例外を投げてきます。例外がそのまま外へ出ると、readinessの答え自体が返らなくなります。捕まえて「落ちている」と扱います。\n2. **どれが落ちたか分かるように返す。** `false`だけでは調査が始められません。依存先ごとの状態を添えます。\n",
       "samples": [
         {
           "caption": "例外を投げる確認も「落ちている」として扱う",
@@ -453,69 +453,6 @@
         "`ready` は `true` から始まっています。1つでも `down` があれば `false` にし、`true` には戻しません。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        boolean ready = true;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            String state = sc.next();\n\n            String result = state.equals(\"up\") ? \"up\" : \"down\";\n            if (result.equals(\"down\")) {\n                ready = false;\n            }\n            System.out.println(name + \"=\" + result);\n        }\n        System.out.println(\"ready=\" + ready);\n    }\n}\n",
-      "extraTasks": [
-        {
-          "kind": "applied",
-          "type": "artifact",
-          "task": "注文一覧のAPIに、取り消しの理由 `cancelReason` を足します。今使っている人のプログラムを壊さないように、`api/openapi-v2.json` を書きかえてください。\n\n1. `info` の `version` を `2.0.0` にする\n2. `OrderSummary` の `properties` に、`cancelReason` を足す。`type` は `string`\n3. `required` には、`cancelReason` を**入れない**。取り消していない注文には、理由が無いからです\n4. 今ある `orderId`・`storeName`・`amount` は、`properties` でも `required` でも、消したり変えたりしない\n\nJSONなので、`amount` の行の後ろに `,` を足すのを忘れないでください。",
-          "starterContent": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"Orders API\",\n    \"version\": \"1.0.0\"\n  },\n  \"paths\": {\n    \"/orders\": {\n      \"get\": {\n        \"summary\": \"顧客の注文一覧を新しい注文から順に返す\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"注文一覧\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"array\",\n                  \"items\": { \"$ref\": \"#/components/schemas/OrderSummary\" }\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"OrderSummary\": {\n        \"type\": \"object\",\n        \"required\": [\"orderId\", \"storeName\", \"amount\"],\n        \"properties\": {\n          \"orderId\": { \"type\": \"integer\", \"format\": \"int64\" },\n          \"storeName\": { \"type\": \"string\" },\n          \"amount\": { \"type\": \"integer\" }\n        }\n      }\n    }\n  }\n}\n",
-          "artifact": {
-            "path": "api/openapi-v2.json",
-            "format": "json",
-            "checks": [
-              {
-                "type": "jsonPointer",
-                "expression": "/info/version",
-                "expected": "2.0.0",
-                "message": "info.versionを2.0.0へ上げる"
-              },
-              {
-                "type": "jsonPointer",
-                "expression": "/components/schemas/OrderSummary/properties/cancelReason/type",
-                "expected": "string",
-                "message": "OrderSummaryへcancelReason（type:string）を足す"
-              },
-              {
-                "type": "jsonPointer",
-                "expression": "/components/schemas/OrderSummary/properties/storeName/type",
-                "expected": "string",
-                "message": "storeNameの型をstringのまま残す"
-              },
-              {
-                "type": "jsonPointer",
-                "expression": "/components/schemas/OrderSummary/properties/orderId/type",
-                "expected": "integer",
-                "message": "orderIdをpropertiesから消さない"
-              },
-              {
-                "type": "jsonPointer",
-                "expression": "/components/schemas/OrderSummary/properties/amount/type",
-                "expected": "integer",
-                "message": "amountをpropertiesから消さない"
-              },
-              {
-                "type": "regex",
-                "expression": "\\A(?![\\s\\S]*\"required\"\\s*:\\s*\\[[^\\]]*cancelReason)[\\s\\S]*\\z",
-                "message": "追加した項目をrequiredへ入れない（キャンセルされていない注文では値が無いので、必須にすると自分の契約を破る）"
-              },
-              {
-                "type": "regex",
-                "expression": "\\A(?=[\\s\\S]*\"required\"\\s*:\\s*\\[[^\\]]*\"orderId\")(?=[\\s\\S]*\"required\"\\s*:\\s*\\[[^\\]]*\"storeName\")(?=[\\s\\S]*\"required\"\\s*:\\s*\\[[^\\]]*\"amount\")[\\s\\S]*\\z",
-                "message": "既存のorderId・storeName・amountをrequiredから消さない"
-              }
-            ]
-          },
-          "hints": [
-            "`properties`へ`\"cancelReason\": { \"type\": \"string\" }`を足します。`required`には触りません。",
-            "項目を足すだけなら、知らない項目を無視する利用側は壊れません。応答では、必須の項目を消すこと・必須をやめること・型を変えることが壊す変更です。値が無いことのある項目を必須にすると、こちらが契約を守れなくなります。"
-          ],
-          "solution": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"Orders API\",\n    \"version\": \"2.0.0\"\n  },\n  \"paths\": {\n    \"/orders\": {\n      \"get\": {\n        \"summary\": \"顧客の注文一覧を新しい注文から順に返す\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"注文一覧\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"array\",\n                  \"items\": { \"$ref\": \"#/components/schemas/OrderSummary\" }\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"OrderSummary\": {\n        \"type\": \"object\",\n        \"required\": [\"orderId\", \"storeName\", \"amount\"],\n        \"properties\": {\n          \"orderId\": { \"type\": \"integer\", \"format\": \"int64\" },\n          \"storeName\": { \"type\": \"string\" },\n          \"amount\": { \"type\": \"integer\" },\n          \"cancelReason\": { \"type\": \"string\" }\n        }\n      }\n    }\n  }\n}\n",
-          "rubric": [
-            "implement",
-            "decide"
-          ]
-        }
-      ],
       "quiz": [
         {
           "question": "readinessがfalseを返したとき、運用の仕組みがすることはどれでしょう。",
@@ -527,7 +464,76 @@
           ],
           "answer": 3,
           "explanation": "readinessは「いま要求を受け入れられるか」の判定なので、falseの間は振り分けから外され、回復したら戻されます。プロセスが再起動されるのはlivenessがfalseのときであり、配備の自動切り戻しやログレベルのDEBUG変更が起きるわけではありません。"
-        },
+        }
+      ]
+    },
+    {
+      "id": "63-6",
+      "title": "壊さない API 契約の更新",
+      "objectiveIds": [
+        "ch63-o4"
+      ],
+      "explanation": "この回でできるようになること … **既存の利用側を壊す変更と壊さない変更を見分け、安全な順で API 契約を更新する**。\n\n## API契約は、足すことはできても、必須の項目は消せない\n\nAPIを使う側は、こちらが返す項目名や並び順を前提に作られています。これが **契約** です。\n契約を変えると、こちらのコードはコンパイルできても利用側が壊れます。\n\n壊す変更と壊さない変更の境目は決まっています。\n\n| 変更 | 壊れるか |\n|---|---|\n| 項目を追加する（必須にしない） | 壊れない（利用側が知らない項目を無視する前提） |\n| **必須**の項目を削除する | **壊れる**（あると決めて読んでいる） |\n| **任意**の項目を削除する | 壊れない（無い場合に備えてある） |\n| 応答の必須をやめて任意にする | **壊れる**（入っていない応答が来る） |\n| 受け取る項目を必須にする | **壊れる**（送っていなかった利用側が弾かれる） |\n| 項目の型を変える | **壊れる** |\n| 並び順を変える | **壊れる**（順序を約束している場合） |\n\n必須と任意で分かれるのは、**任意の項目は「無いこともある」と決めて渡してある**からです。同じ判定を新旧の契約へ機械で当てる練習は第73章の章末演習にあります。\n\n追加するだけなら安全なので、まず**足す**、利用側の移行が終わってから**消す**という順で進めます。\nDBの移行を expand と contract に分けるのと同じ考え方です。",
+      "samples": [],
+      "type": "artifact",
+      "task": "注文一覧のAPIに、取り消しの理由 `cancelReason` を足します。今使っている人のプログラムを壊さないように、`api/openapi-v2.json` を書きかえてください。\n\n1. `info` の `version` を `2.0.0` にする\n2. `OrderSummary` の `properties` に、`cancelReason` を足す。`type` は `string`\n3. `required` には、`cancelReason` を**入れない**。取り消していない注文には、理由が無いからです\n4. 今ある `orderId`・`storeName`・`amount` は、`properties` でも `required` でも、消したり変えたりしない\n\nJSONなので、`amount` の行の後ろに `,` を足すのを忘れないでください。",
+      "starterContent": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"Orders API\",\n    \"version\": \"1.0.0\"\n  },\n  \"paths\": {\n    \"/orders\": {\n      \"get\": {\n        \"summary\": \"顧客の注文一覧を新しい注文から順に返す\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"注文一覧\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"array\",\n                  \"items\": { \"$ref\": \"#/components/schemas/OrderSummary\" }\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"OrderSummary\": {\n        \"type\": \"object\",\n        \"required\": [\"orderId\", \"storeName\", \"amount\"],\n        \"properties\": {\n          \"orderId\": { \"type\": \"integer\", \"format\": \"int64\" },\n          \"storeName\": { \"type\": \"string\" },\n          \"amount\": { \"type\": \"integer\" }\n        }\n      }\n    }\n  }\n}\n",
+      "artifact": {
+        "path": "api/openapi-v2.json",
+        "format": "json",
+        "checks": [
+          {
+            "type": "jsonPointer",
+            "expression": "/info/version",
+            "expected": "2.0.0",
+            "message": "info.versionを2.0.0へ上げる"
+          },
+          {
+            "type": "jsonPointer",
+            "expression": "/components/schemas/OrderSummary/properties/cancelReason/type",
+            "expected": "string",
+            "message": "OrderSummaryへcancelReason（type:string）を足す"
+          },
+          {
+            "type": "jsonPointer",
+            "expression": "/components/schemas/OrderSummary/properties/storeName/type",
+            "expected": "string",
+            "message": "storeNameの型をstringのまま残す"
+          },
+          {
+            "type": "jsonPointer",
+            "expression": "/components/schemas/OrderSummary/properties/orderId/type",
+            "expected": "integer",
+            "message": "orderIdをpropertiesから消さない"
+          },
+          {
+            "type": "jsonPointer",
+            "expression": "/components/schemas/OrderSummary/properties/amount/type",
+            "expected": "integer",
+            "message": "amountをpropertiesから消さない"
+          },
+          {
+            "type": "regex",
+            "expression": "\\A(?![\\s\\S]*\"required\"\\s*:\\s*\\[[^\\]]*cancelReason)[\\s\\S]*\\z",
+            "message": "追加した項目をrequiredへ入れない（キャンセルされていない注文では値が無いので、必須にすると自分の契約を破る）"
+          },
+          {
+            "type": "regex",
+            "expression": "\\A(?=[\\s\\S]*\"required\"\\s*:\\s*\\[[^\\]]*\"orderId\")(?=[\\s\\S]*\"required\"\\s*:\\s*\\[[^\\]]*\"storeName\")(?=[\\s\\S]*\"required\"\\s*:\\s*\\[[^\\]]*\"amount\")[\\s\\S]*\\z",
+            "message": "既存のorderId・storeName・amountをrequiredから消さない"
+          }
+        ]
+      },
+      "hints": [
+        "`properties`へ`\"cancelReason\": { \"type\": \"string\" }`を足します。`required`には触りません。",
+        "項目を足すだけなら、知らない項目を無視する利用側は壊れません。応答では、必須の項目を消すこと・必須をやめること・型を変えることが壊す変更です。値が無いことのある項目を必須にすると、こちらが契約を守れなくなります。"
+      ],
+      "solution": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"Orders API\",\n    \"version\": \"2.0.0\"\n  },\n  \"paths\": {\n    \"/orders\": {\n      \"get\": {\n        \"summary\": \"顧客の注文一覧を新しい注文から順に返す\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"注文一覧\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"array\",\n                  \"items\": { \"$ref\": \"#/components/schemas/OrderSummary\" }\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"OrderSummary\": {\n        \"type\": \"object\",\n        \"required\": [\"orderId\", \"storeName\", \"amount\"],\n        \"properties\": {\n          \"orderId\": { \"type\": \"integer\", \"format\": \"int64\" },\n          \"storeName\": { \"type\": \"string\" },\n          \"amount\": { \"type\": \"integer\" },\n          \"cancelReason\": { \"type\": \"string\" }\n        }\n      }\n    }\n  }\n}\n",
+      "rubric": [
+        "implement",
+        "decide"
+      ],
+      "quiz": [
         {
           "question": "公開しているAPIへ、いまの利用側を壊さずに項目を足す方法はどれでしょう。",
           "choices": [

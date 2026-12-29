@@ -151,11 +151,11 @@
     },
     {
       "id": "60-2",
-      "title": "Controller・Service・入力検証を分ける",
+      "title": "ControllerとServiceの役割を分ける",
       "objectiveIds": [
         "ch60-o2"
       ],
-      "explanation": "## 役割を分ける\n\nSpring BootのREST APIは、役割ごとにクラスを分けて書きます。\n\n| クラス | 受け持つこと |\n|---|---|\n| Controller | URL、入力の受け取りと検査、HTTPのステータス |\n| Service | 「注文できるか」「合計はいくらか」といった業務のルール |\n| Repository | DBへの保存と検索 |\n\n分けておくと、ServiceはHTTPを使わずに試せます。\n\n## Controllerの書き方\n\n```java\n@RestController\n@RequestMapping(\"/api/greetings\")\nclass GreetingController {\n    private final GreetingService service;\n\n    GreetingController(GreetingService service) {\n        this.service = service;\n    }\n\n    @GetMapping\n    GreetingResponse greet(@RequestParam @NotBlank String name) {\n        return new GreetingResponse(service.message(name));\n    }\n}\n```\n\n| 注釈 | 意味 |\n|---|---|\n| `@RestController` | HTTPの要求を受け持つ。戻り値はJSONになる |\n| `@RequestMapping(\"/api/greetings\")` | 受け持つURLの始まり |\n| `@GetMapping` / `@PostMapping` | `GET` / `POST` を受け持つ。`@GetMapping(\"/{id}\")` のように、続きのURLも書ける |\n| `@RequestParam` | `?name=Java` の値を受け取る |\n| `@PathVariable` | URLの `{id}` の部分を受け取る |\n| `@RequestBody` | 本文のJSONを、recordで受け取る |\n\nServiceには `@Service` を付けます。Springが1つだけ作り、必要なクラスの **コンストラクタ** に渡します。Springが作って管理するものを **Bean** と呼びます。\n\n> ⚠️ 間違えやすい点 … ControllerもServiceも、1つを全員の要求で使い回します。\n> 要求ごとの値（名前や合計）を **フィールドに入れてはいけません**。ほかの人の値と混ざります。\n\n## 入力を検査する\n\n受け取るrecordに、決まりを注釈で書きます。\n\n```java\nrecord OrderRequest(@NotBlank String item, @Min(1) @Max(10) int quantity) { }\n```\n\n`@NotBlank` は空と空白だけを断り、`@Min` `@Max` は範囲の外を断ります。本文で受け取るときは、引数に **`@Valid` を付けたときだけ** 検査されます。合わなければ、メソッドは呼ばれずに `400` が返ります。\n\n## ステータスを決める\n\n何も書かなければ `200` です。作成に成功したときの `201` は、メソッドに `@ResponseStatus(HttpStatus.CREATED)` を付けます。結果によって変えるときは、`ResponseEntity.ok(本文)` や `ResponseEntity.notFound().build()` を返します。\n\n業務の例外は、1か所にまとめてHTTPの答えに直せます。\n\n```java\n@RestControllerAdvice\nclass ErrorAdvice {\n    @ExceptionHandler(SoldOutException.class)\n    @ResponseStatus(HttpStatus.CONFLICT)\n    ErrorBody soldOut(SoldOutException e) {\n        return new ErrorBody(e.getMessage());\n    }\n}\n```\n\nどのControllerで起きても、`409` と同じ形のJSONになります。\n\n:::more 受け取る形・返す形を、DBの形と分ける（DTO）\nHTTPで受け取る値や返す値を運ぶための専用の型を、DTO（Data Transfer Object）と呼びます。DBに保存する形をそのまま返すと、原価やパスワードのような **外に出してはいけない項目** まで出てしまいます。DBの表を変えただけで、APIの形が変わる原因にもなります。\n:::\n\n### ⚠️ ここが本物と違う\n\nこの章の「1ファイルで書く問題」は、Spring Bootの代わりに、アプリに入っている小さな実装で動かします。**注釈の名前と書き方は本物と同じ** なので、書いたコードはそのまま実務で通用します。違うのは次の点です。\n\n- ポートを開かず、入力の1行を1つの要求として扱う。設定ファイルの中身も、入力で渡す\n- `400` や `404` のときに、理由をかっこで添える。本物では、理由は主にログに出る\n- DB、認証、トランザクションは無い。受け取れるJSONは、入れ子の無い簡単なものだけ\n\n> 💡 本物でだけ確かめられること … Starterと自動構成の組み合わせ、`MockMvc` のテスト、実際のHTTP。これは60-5と60-6で、本物のSpring Bootを動かして確かめます。\n",
+      "explanation": "この回でできるようになること … **Spring Boot で `@RestController` と `@Service` に役割を分け、状態を持たない安全な API を書く**。\n\n## 役割を分ける\n\nSpring BootのREST APIは、役割ごとにクラスを分けて書きます。\n\n| クラス | 受け持つこと |\n|---|---|\n| Controller | URL、入力の受け取りと検査、HTTPのステータス |\n| Service | 「注文できるか」「合計はいくらか」といった業務のルール |\n| Repository | DBへの保存と検索 |\n\n分けておくと、ServiceはHTTPを使わずに試せます。\n\n## Controllerの書き方\n\n```java\n@RestController\n@RequestMapping(\"/api/greetings\")\nclass GreetingController {\n    private final GreetingService service;\n\n    GreetingController(GreetingService service) {\n        this.service = service;\n    }\n\n    @GetMapping\n    GreetingResponse greet(@RequestParam @NotBlank String name) {\n        return new GreetingResponse(service.message(name));\n    }\n}\n```\n\n| 注釈 | 意味 |\n|---|---|\n| `@RestController` | HTTPの要求を受け持つ。戻り値はJSONになる |\n| `@RequestMapping(\"/api/greetings\")` | 受け持つURLの始まり |\n| `@GetMapping` / `@PostMapping` | `GET` / `POST` を受け持つ。`@GetMapping(\"/{id}\")` のように、続きのURLも書ける |\n| `@RequestParam` | `?name=Java` の値を受け取る |\n| `@PathVariable` | URLの `{id}` の部分を受け取る |\n| `@RequestBody` | 本文のJSONを、recordで受け取る |\n\nServiceには `@Service` を付けます。Springが1つだけ作り、必要なクラスの **コンストラクタ** に渡します。Springが作って管理するものを **Bean** と呼びます。\n\n> ⚠️ 間違えやすい点 … ControllerもServiceも、1つを全員の要求で使い回します。\n> 要求ごとの値（名前や合計）を **フィールドに入れてはいけません**。ほかの人の値と混ざります。\n\n### ⚠️ ここが本物と違う\n\nこの章の「1ファイルで書く問題」は、Spring Bootの代わりに、アプリに入っている小さな実装で動かします。**注釈の名前と書き方は本物と同じ** なので、書いたコードはそのまま実務で通用します。違うのは次の点です。\n\n- ポートを開かず、入力の1行を1つの要求として扱う。設定ファイルの中身も、入力で渡す\n- `400` や `404` のときに、理由をかっこで添える。本物では、理由は主にログに出る\n- DB、認証、トランザクションは無い。受け取れるJSONは、入れ子の無い簡単なものだけ\n\n> 💡 本物でだけ確かめられること … Starterと自動構成の組み合わせ、`MockMvc` のテスト、実際のHTTP。これは60-5と60-6で、本物のSpring Bootを動かして確かめます。\n",
       "samples": [
         {
           "caption": "挨拶を返すAPI。2つ目は、名前が空なので400になる",
@@ -199,37 +199,67 @@
           "message": "`MenuService` は `new` せず、コンストラクタの引数で受け取ってください。"
         }
       ],
-      "extraTasks": [
+      "quiz": [
         {
-          "kind": "drill",
-          "task": "注文を受け付けるAPIを作ります。Serviceは書いてあります。\n\n1. `OrderRequest` に決まりを付ける … `item` は空にできない。`quantity` は1〜10\n2. `OrderController` に、`POST /api/orders` を受け持つメソッドを書く\n   - 本文を `OrderRequest` で受け取り、**決まりに合うか検査する**\n   - `service.accept(…)` の結果を返す\n   - 成功したときのステータスは `201`\n\n入力は、1行が1つの要求です。\n\n```\nPOST /api/orders {\"item\":\"coffee\",\"quantity\":2}\nPOST /api/orders {\"item\":\"coffee\",\"quantity\":0}\n```\n\n出力は、こうなります。かっこの中の理由は、自動で付きます。\n\n```\n201 Created {\"item\":\"coffee\",\"quantity\":2,\"total\":800}\n400 Bad Request（quantity: 小さすぎます）\n```",
-          "starterCode": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\n\n// ① 2つの項目に、決まりの注釈を付ける\nrecord OrderRequest(String item, int quantity) { }\n\nrecord OrderResponse(String item, int quantity, int total) { }\n\n@Service\nclass OrderService {\n    OrderResponse accept(OrderRequest request) {\n        return new OrderResponse(request.item(), request.quantity(), request.quantity() * 400);\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/orders\")\nclass OrderController {\n    private final OrderService service;\n\n    OrderController(OrderService service) {\n        this.service = service;\n    }\n\n    // ② POST を受け持つメソッドを書く\n\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "受け付ける注文と、0個の注文",
-              "stdin": "POST /api/orders {\"item\":\"coffee\",\"quantity\":2}\nPOST /api/orders {\"item\":\"coffee\",\"quantity\":0}\n",
-              "expected": "201 Created {\"item\":\"coffee\",\"quantity\":2,\"total\":800}\n400 Bad Request（quantity: 小さすぎます）"
-            }
+          "question": "ControllerとServiceを分ける理由として最も適切なものはどれですか？",
+          "choices": [
+            "クラスを増やすと、Springが自動で並列に処理してくれる",
+            "HTTP処理と業務ルールの責務を分け、別々にテストしやすくする",
+            "Controllerで入力検証すれば、Service側では不要になる",
+            "層を分けるとDIのコストが減り、DB接続が速くなる"
           ],
-          "hiddenCases": [
-            {
-              "label": "個数の境目",
-              "stdin": "POST /api/orders {\"item\":\"tea\",\"quantity\":1}\nPOST /api/orders {\"item\":\"tea\",\"quantity\":10}\nPOST /api/orders {\"item\":\"tea\",\"quantity\":11}\n",
-              "expected": "201 Created {\"item\":\"tea\",\"quantity\":1,\"total\":400}\n201 Created {\"item\":\"tea\",\"quantity\":10,\"total\":4000}\n400 Bad Request（quantity: 大きすぎます）"
-            },
-            {
-              "label": "商品名が空",
-              "stdin": "POST /api/orders {\"item\":\" \",\"quantity\":1}\n",
-              "expected": "400 Bad Request（item: 空にできません）"
-            }
-          ],
-          "hints": [
-            "①は `@NotBlank String item, @Min(1) @Max(10) int quantity` です。",
-            "②の引数は `@RequestBody @Valid OrderRequest request` です。`@Valid` を忘れると、①の決まりは調べられません。",
-            "ステータスは、メソッドに `@ResponseStatus(HttpStatus.CREATED)` を付けて決めます。"
-          ],
-          "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\n\nrecord OrderRequest(@NotBlank String item, @Min(1) @Max(10) int quantity) { }\n\nrecord OrderResponse(String item, int quantity, int total) { }\n\n@Service\nclass OrderService {\n    OrderResponse accept(OrderRequest request) {\n        return new OrderResponse(request.item(), request.quantity(), request.quantity() * 400);\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/orders\")\nclass OrderController {\n    private final OrderService service;\n\n    OrderController(OrderService service) {\n        this.service = service;\n    }\n\n    @PostMapping\n    @ResponseStatus(HttpStatus.CREATED)\n    OrderResponse create(@RequestBody @Valid OrderRequest request) {\n        return service.accept(request);\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n"
+          "answer": 1,
+          "explanation": "クラスを増やすとSpringが自動で並列に処理してくれる、という仕組みはありません。Controllerで検証したからService側が不要になるわけでもなく（Serviceは他の入口からも呼ばれます）、層を分けてDB接続が速くなることもありません。分ける理由は、HTTPの境界と業務ルールを別々にテストでき、変更の理由も分かれることです。"
         },
+        {
+          "question": "通常共有されるControllerのフィールドにリクエストごとの値を保存すると危険なのはなぜですか？",
+          "choices": [
+            "フィールドを持つとコンストラクタ注入が使えなくなる",
+            "フィールドの値がリクエストごとに初期化され、読めなくなる",
+            "Springがリクエストごとに作り直すので、代入が無駄になる",
+            "同時アクセスした利用者の値が混ざる可能性がある"
+          ],
+          "answer": 3,
+          "explanation": "Controllerは既定で共有される1つのインスタンスを使い回すため、リクエストごとの可変値をフィールドへ置くと同時アクセスした利用者の値が混ざります。フィールドがあってもコンストラクタ注入は使え、リクエストごとに初期化や再生成が起きないからこそ危険です。"
+        }
+      ]
+    },
+    {
+      "id": "60-8",
+      "title": "入力検証とエラー応答（@Valid / @RestControllerAdvice）",
+      "objectiveIds": [
+        "ch60-o2"
+      ],
+      "explanation": "この回でできるようになること … **`@Valid` で不正な入力を入口で `400` として弾き、`@RestControllerAdvice` で業務例外を統一されたエラー応答（`404` / `409` など）へ変換する**。\n\n## 入力を検査する\n\n受け取るrecordに、決まりを注釈で書きます。\n\n```java\nrecord OrderRequest(@NotBlank String item, @Min(1) @Max(10) int quantity) { }\n```\n\n`@NotBlank` は空と空白だけを断り、`@Min` `@Max` は範囲の外を断ります。本文で受け取るときは、引数に **`@Valid` を付けたときだけ** 検査されます。合わなければ、メソッドは呼ばれずに `400` が返ります。\n\n## ステータスを決める\n\n何も書かなければ `200` です。作成に成功したときの `201` は、メソッドに `@ResponseStatus(HttpStatus.CREATED)` を付けます。結果によって変えるときは、`ResponseEntity.ok(本文)` や `ResponseEntity.notFound().build()` を返します。\n\n業務の例外は、1か所にまとめてHTTPの答えに直せます。\n\n```java\n@RestControllerAdvice\nclass ErrorAdvice {\n    @ExceptionHandler(SoldOutException.class)\n    @ResponseStatus(HttpStatus.CONFLICT)\n    ErrorBody soldOut(SoldOutException e) {\n        return new ErrorBody(e.getMessage());\n    }\n}\n```\n\nどのControllerで起きても、`409` と同じ形のJSONになります。\n\n:::more 受け取る形・返す形を、DBの形と分ける（DTO）\nHTTPで受け取る値や返す値を運ぶための専用の型を、DTO（Data Transfer Object）と呼びます。DBに保存する形をそのまま返すと、原価やパスワードのような **外に出してはいけない項目** まで出てしまいます。DBの表を変えただけで、APIの形が変わる原因にもなります。\n:::\n",
+      "samples": [],
+      "task": "注文を受け付けるAPIを作ります。Serviceは書いてあります。\n\n1. `OrderRequest` に決まりを付ける … `item` は空にできない。`quantity` は1〜10\n2. `OrderController` に、`POST /api/orders` を受け持つメソッドを書く\n   - 本文を `OrderRequest` で受け取り、**決まりに合うか検査する**\n   - `service.accept(…)` の結果を返す\n   - 成功したときのステータスは `201`\n\n入力は、1行が1つの要求です。\n\n```\nPOST /api/orders {\"item\":\"coffee\",\"quantity\":2}\nPOST /api/orders {\"item\":\"coffee\",\"quantity\":0}\n```\n\n出力は、こうなります。かっこの中の理由は、自動で付きます。\n\n```\n201 Created {\"item\":\"coffee\",\"quantity\":2,\"total\":800}\n400 Bad Request（quantity: 小さすぎます）\n```",
+      "starterCode": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\n\n// ① 2つの項目に、決まりの注釈を付ける\nrecord OrderRequest(String item, int quantity) { }\n\nrecord OrderResponse(String item, int quantity, int total) { }\n\n@Service\nclass OrderService {\n    OrderResponse accept(OrderRequest request) {\n        return new OrderResponse(request.item(), request.quantity(), request.quantity() * 400);\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/orders\")\nclass OrderController {\n    private final OrderService service;\n\n    OrderController(OrderService service) {\n        this.service = service;\n    }\n\n    // ② POST を受け持つメソッドを書く\n\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "受け付ける注文と、0個の注文",
+          "stdin": "POST /api/orders {\"item\":\"coffee\",\"quantity\":2}\nPOST /api/orders {\"item\":\"coffee\",\"quantity\":0}\n",
+          "expected": "201 Created {\"item\":\"coffee\",\"quantity\":2,\"total\":800}\n400 Bad Request（quantity: 小さすぎます）"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "個数の境目",
+          "stdin": "POST /api/orders {\"item\":\"tea\",\"quantity\":1}\nPOST /api/orders {\"item\":\"tea\",\"quantity\":10}\nPOST /api/orders {\"item\":\"tea\",\"quantity\":11}\n",
+          "expected": "201 Created {\"item\":\"tea\",\"quantity\":1,\"total\":400}\n201 Created {\"item\":\"tea\",\"quantity\":10,\"total\":4000}\n400 Bad Request（quantity: 大きすぎます）"
+        },
+        {
+          "label": "商品名が空",
+          "stdin": "POST /api/orders {\"item\":\" \",\"quantity\":1}\n",
+          "expected": "400 Bad Request（item: 空にできません）"
+        }
+      ],
+      "hints": [
+        "①は `@NotBlank String item, @Min(1) @Max(10) int quantity` です。",
+        "②の引数は `@RequestBody @Valid OrderRequest request` です。`@Valid` を忘れると、①の決まりは調べられません。",
+        "ステータスは、メソッドに `@ResponseStatus(HttpStatus.CREATED)` を付けて決めます。"
+      ],
+      "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\n\nrecord OrderRequest(@NotBlank String item, @Min(1) @Max(10) int quantity) { }\n\nrecord OrderResponse(String item, int quantity, int total) { }\n\n@Service\nclass OrderService {\n    OrderResponse accept(OrderRequest request) {\n        return new OrderResponse(request.item(), request.quantity(), request.quantity() * 400);\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/orders\")\nclass OrderController {\n    private final OrderService service;\n\n    OrderController(OrderService service) {\n        this.service = service;\n    }\n\n    @PostMapping\n    @ResponseStatus(HttpStatus.CREATED)\n    OrderResponse create(@RequestBody @Valid OrderRequest request) {\n        return service.accept(request);\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+      "extraTasks": [
         {
           "kind": "drill",
           "task": "`MenuService.find` は、商品が無いと `MenuNotFoundException` を投げます。これを `404` とJSONに直します。\n\n1. `MenuController` に、`GET /api/menu/{name}` を受け持つメソッドを書く。`service.find(name)` の結果を返す（**例外はここで捕まえない**）\n2. 例外をまとめて受け持つクラス `ErrorAdvice` を書く\n   - `MenuNotFoundException` が起きたら、ステータスを `404` にする\n   - 本文は `ErrorBody`。文章は、例外の `getMessage()`\n\n入力は、1行が1つの要求です。\n\n```\nGET /api/menu/coffee\nGET /api/menu/cake\n```\n\n出力は、こうなります。\n\n```\n200 OK {\"name\":\"coffee\",\"price\":400}\n404 Not Found {\"message\":\"cake はありません\"}\n```",
@@ -257,28 +287,6 @@
         }
       ],
       "quiz": [
-        {
-          "question": "ControllerとServiceを分ける理由として最も適切なものはどれですか？",
-          "choices": [
-            "クラスを増やすと、Springが自動で並列に処理してくれる",
-            "HTTP処理と業務ルールの責務を分け、別々にテストしやすくする",
-            "Controllerで入力検証すれば、Service側では不要になる",
-            "層を分けるとDIのコストが減り、DB接続が速くなる"
-          ],
-          "answer": 1,
-          "explanation": "クラスを増やすとSpringが自動で並列に処理してくれる、という仕組みはありません。Controllerで検証したからService側が不要になるわけでもなく（Serviceは他の入口からも呼ばれます）、層を分けてDB接続が速くなることもありません。分ける理由は、HTTPの境界と業務ルールを別々にテストでき、変更の理由も分かれることです。"
-        },
-        {
-          "question": "通常共有されるControllerのフィールドにリクエストごとの値を保存すると危険なのはなぜですか？",
-          "choices": [
-            "フィールドを持つとコンストラクタ注入が使えなくなる",
-            "フィールドの値がリクエストごとに初期化され、読めなくなる",
-            "Springがリクエストごとに作り直すので、代入が無駄になる",
-            "同時アクセスした利用者の値が混ざる可能性がある"
-          ],
-          "answer": 3,
-          "explanation": "Controllerは既定で共有される1つのインスタンスを使い回すため、リクエストごとの可変値をフィールドへ置くと同時アクセスした利用者の値が混ざります。フィールドがあってもコンストラクタ注入は使え、リクエストごとに初期化や再生成が起きないからこそ危険です。"
-        },
         {
           "question": "Serviceの単体テストは通りました。それだけでは、Controllerの入力検証を確かめたことにならないのはなぜでしょう。",
           "choices": [

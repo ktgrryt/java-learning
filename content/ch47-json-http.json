@@ -292,7 +292,7 @@
       "objectiveIds": [
         "ch47-o4"
       ],
-      "explanation": "## 外部形式をドメインへ直接漏らさない\n\n**API** は、プログラムどうしがやり取りする窓口です。「この住所に、この形で送れば、この形で返す」という約束を **契約** と呼びます。\n\n外から来たデータは、契約どおりとは限りません。そこで、受け取るための入れ物と、アプリの中で使うものを分け、**入り口で確かめてから** 中へ渡します。受け渡し専用の入れ物を **DTO** と呼び、recordがよく使われます。\n\n### recordは「形」を保証するだけ\n\n```java\nrecord SignupRequest(String name, String email, int age) {}\n```\n\nこれで保証されるのは、3つの成分を持つ不変な入れ物であることだけです。\n`name` が空文字でも、`email` が `\"abc\"` でも、`age` が `-5` でも作れてしまいます。\n\n値が業務的に妥当かは、別に確かめます。\n\n```java\nrecord SignupRequest(String name, String email, int age) {\n    SignupRequest {                                   // コンパクトコンストラクタ\n        if (name == null || name.isBlank()) throw new IllegalArgumentException(\"name\");\n        if (age < 0 || age > 150) throw new IllegalArgumentException(\"age\");\n    }\n}\n```\n\n宣言的に書くなら Bean Validation（`@NotBlank` `@Email` `@Min`）を使います（第29章で扱います）。\n\n### 境界のテストで確かめること\n\n契約のテストは「通る形」より **「弾く形」** を先に書きます。\n\n| 入力 | 期待 |\n|---|---|\n| 必須項目が無い | 400。どの項目が悪いかが分かる |\n| 型が違う（`age` に文字列） | 400。500にしない |\n| 未知の項目が増えている | 決めた方針どおり（無視する / 400にする） |\n| 数値が範囲外・文字列が長すぎる | 400 |\n| 日時の形式が違う | 400 |\n\n「未知の項目が来たらどうするか」は**契約として決めておく**ことです。\n決めていないと、送る側が項目を増やしたときに落ちるか黙って無視するかが実装依存になります。\n\n> ⚠️ 間違えやすい点 … 検証の結果を返すときに、内部の情報を混ぜないこと。\n> スタックトレースやSQL、内部のフィールド名を返すと、攻撃の手がかりになります。\n> 詳細はログへ、利用者へは「どの項目がなぜ不正か」だけを返します。\n\n## JSONライブラリ Jackson（3問目で使います）\n\n**Jackson** は、JSONとJavaのオブジェクトを変換するライブラリです。変換するのは `ObjectMapper` で、書き出しは `writeValueAsString`、読み込みは `readValue` です。\n\n```java\nrecord Product(String label, Integer count) {}\nvar mapper = JsonMapper.builder().build();\nString json = mapper.writeValueAsString(new Product(\"緑茶\", 2));\nProduct product = mapper.readValue(json, Product.class);\n```\n\nただし、何も設定しないと、項目が足りなくても `null` を入れて読んでしまいます。間違ったJSONを拒否するには、次の設定を使います。\n\n| 入力 | 拒否する理由 | 使う仕組み |\n|---|---|---|\n| 必須項目が無い | 契約の情報不足 | FAIL_ON_MISSING_CREATOR_PROPERTIES |\n| 項目がnull | 値が必要 | FAIL_ON_NULL_CREATOR_PROPERTIES |\n| 数値が文字列 | 契約の型と違う | ALLOW_COERCION_OF_SCALARSを無効化 |\n| 小数の数量 | 整数という型と違う | ACCEPT_FLOAT_AS_INTを無効化 |\n| JSONの後ろに別の値 | 1要求1オブジェクトに反する | FAIL_ON_TRAILING_TOKENS |\n| 空白の名前、0の数量 | 型は合うが業務で使えない | DTOへ変換後に自分で検証 |\n\nJSONとして正しいことと、注文として受け付けてよいことは、別の検査です。最後の行だけは、読み込んだあとに自分で調べます。\n\n:::more ひな形にある withCoercionConfig は何か\n名前側の変換は別設定です。ひな形の `withCoercionConfig(LogicalType.Textual, ...)` は、真偽値や数値を文字列へ自動変換せず拒否する準備です。`ALLOW_COERCION_OF_SCALARS` を無効にするだけで、あらゆる型変換が禁止されるわけではありません。用意した設定を残し、数値側の契約と値の検証を実装してください。\n\n参考: [Jackson MapperBuilderの型変換設定](https://javadoc.io/static/com.fasterxml.jackson.core/jackson-databind/2.18.2/com/fasterxml/jackson/databind/cfg/MapperBuilder.html)\n:::",
+      "explanation": "この回でできるようになること … **外部から届くデータを入り口（DTO）で検査し、不正な入力を境界で弾く**。\n\n## 外部形式をドメインへ直接漏らさない\n\n**API** は、プログラムどうしがやり取りする窓口です。「この住所に、この形で送れば、この形で返す」という約束を **契約** と呼びます。\n\n外から来たデータは、契約どおりとは限りません。そこで、受け取るための入れ物と、アプリの中で使うものを分け、**入り口で確かめてから** 中へ渡します。受け渡し専用の入れ物を **DTO** と呼び、recordがよく使われます。\n\n### recordは「形」を保証するだけ\n\n```java\nrecord SignupRequest(String name, String email, int age) {}\n```\n\nこれで保証されるのは、3つの成分を持つ不変な入れ物であることだけです。\n`name` が空文字でも、`email` が `\"abc\"` でも、`age` が `-5` でも作れてしまいます。\n\n値が業務的に妥当かは、別に確かめます。\n\n```java\nrecord SignupRequest(String name, String email, int age) {\n    SignupRequest {                                   // コンパクトコンストラクタ\n        if (name == null || name.isBlank()) throw new IllegalArgumentException(\"name\");\n        if (age < 0 || age > 150) throw new IllegalArgumentException(\"age\");\n    }\n}\n```\n\n宣言的に書くなら Bean Validation（`@NotBlank` `@Email` `@Min`）を使います（第29章で扱います）。\n\n### 境界のテストで確かめること\n\n契約のテストは「通る形」より **「弾く形」** を先に書きます。\n\n| 入力 | 期待 |\n|---|---|\n| 必須項目が無い | 400。どの項目が悪いかが分かる |\n| 型が違う（`age` に文字列） | 400。500にしない |\n| 未知の項目が増えている | 決めた方針どおり（無視する / 400にする） |\n| 数値が範囲外・文字列が長すぎる | 400 |\n| 日時の形式が違う | 400 |\n\n「未知の項目が来たらどうするか」は**契約として決めておく**ことです。\n決めていないと、送る側が項目を増やしたときに落ちるか黙って無視するかが実装依存になります。\n\n> ⚠️ 間違えやすい点 … 検証の結果を返すときに、内部の情報を混ぜないこと。\n> スタックトレースやSQL、内部のフィールド名を返すと、攻撃の手がかりになります。\n> 詳細はログへ、利用者へは「どの項目がなぜ不正か」だけを返します。\n",
       "samples": [
         {
           "caption": "DTOから検証済みモデルへ",
@@ -394,39 +394,6 @@
             "ch47-o4",
             "ch47-o2"
           ]
-        },
-        {
-          "type": "project",
-          "kind": "applied",
-          "objectiveIds": [
-            "ch47-o4"
-          ],
-          "task": "JacksonでJSONとDTOの契約を実装する\n\n`OrderJson.java` を完成させて、注文のJSONを読み書きします。JDK 21以上とMavenが必要です。\n\n**読む（`read`）** … `readValue` で `OrderRequest` に変え、値を確かめます。次のものは例外にします（例外の種類は自由です）。\n\n- `name` か `quantity` が無い、または `null`\n- `name` が空白だけ、`quantity` が `0` 以下\n- `quantity` が文字列（`\"2\"`）や小数（`2.5`）\n- 知らない項目がある、JSONの後ろに別の値が続いている\n\nほとんどは、解説の表の設定を `mapper` に加えると拒否できます。\n\n**書く（`write`）** … `writeValueAsString` でJSONにします。文字列を手でつなげません。書いたJSONを読むと、引用符・改行・日本語も元に戻ることを確かめてください。\n\nひな形の `withCoercionConfig` の設定は、残してください。",
-          "project": {
-            "name": "jackson-contract-exercise",
-            "source": "labs/jackson-contract-exercise",
-            "exclude": [
-              "reference"
-            ],
-            "command": [
-              "mvn",
-              "-q",
-              "test"
-            ],
-            "timeoutSeconds": 60,
-            "verification": "固定のJUnitテストが実ライブラリの動作と異常系を検証する",
-            "editableFiles": [
-              {
-                "path": "src/main/java/example/OrderJson.java",
-                "solutionPath": "reference/src/main/java/example/OrderJson.java"
-              }
-            ]
-          },
-          "hints": [
-            "`JsonMapper.builder()` に、決まりを1つずつ足します。項目が無い・`null` を断るのは `FAIL_ON_MISSING_CREATOR_PROPERTIES` と `FAIL_ON_NULL_CREATOR_PROPERTIES`、うしろの余分な文字を断るのは `FAIL_ON_TRAILING_TOKENS` です（どれも `enable`）。",
-            "`\"3\"` や `3.5` を勝手に整数にさせないために、`ALLOW_COERCION_OF_SCALARS` と `ACCEPT_FLOAT_AS_INT` を `disable` します。未知の項目は、はじめから断られます。",
-            "`mapper.readValue(json, OrderRequest.class)` で形を確かめたあと、空白だけの文字列と、個数の正負を調べます。JSON全体が `null` だと、`readValue` は `null` を返します。"
-          ]
         }
       ],
       "quiz": [
@@ -452,6 +419,42 @@
           "answer": 0,
           "explanation": "recordはフィールドを持てますし、JSONへも変換できます。`null` を許さないわけでもありません（明示的に弾かなければ入ります）。recordが保証するのは「作ったあと変わらない」ことと「どの項目があるか」という構造だけで、必須かどうかや値の範囲が妥当かは別に検証します。"
         }
+      ]
+    },
+    {
+      "id": "47-6",
+      "title": "Jackson で JSON と DTO の契約を守る",
+      "objectiveIds": [
+        "ch47-o4"
+      ],
+      "explanation": "この回でできるようになること … **Jackson の設定で型違い・欠損・余分なデータを厳密に拒否し、契約通りの DTO だけを受け取る**。\n\n## JSONライブラリ Jackson で厳密に読み書きする\n\n**Jackson** は、JSONとJavaのオブジェクトを変換するライブラリです。変換するのは `ObjectMapper` で、書き出しは `writeValueAsString`、読み込みは `readValue` です。\n\n```java\nrecord Product(String label, Integer count) {}\nvar mapper = JsonMapper.builder().build();\nString json = mapper.writeValueAsString(new Product(\"緑茶\", 2));\nProduct product = mapper.readValue(json, Product.class);\n```\n\nただし、何も設定しないと、項目が足りなくても `null` を入れて読んでしまいます。間違ったJSONを拒否するには、次の設定を使います。\n\n| 入力 | 拒否する理由 | 使う仕組み |\n|---|---|---|\n| 必須項目が無い | 契約の情報不足 | FAIL_ON_MISSING_CREATOR_PROPERTIES |\n| 項目がnull | 値が必要 | FAIL_ON_NULL_CREATOR_PROPERTIES |\n| 数値が文字列 | 契約の型と違う | ALLOW_COERCION_OF_SCALARSを無効化 |\n| 小数の数量 | 整数という型と違う | ACCEPT_FLOAT_AS_INTを無効化 |\n| JSONの後ろに別の値 | 1要求1オブジェクトに反する | FAIL_ON_TRAILING_TOKENS |\n| 空白の名前、0の数量 | 型は合うが業務で使えない | DTOへ変換後に自分で検証 |\n\nJSONとして正しいことと、注文として受け付けてよいことは、別の検査です。最後の行だけは、読み込んだあとに自分で調べます。\n\n:::more ひな形にある withCoercionConfig は何か\n名前側の変換は別設定です。ひな形の `withCoercionConfig(LogicalType.Textual, ...)` は、真偽値や数値を文字列へ自動変換せず拒否する準備です。`ALLOW_COERCION_OF_SCALARS` を無効にするだけで、あらゆる型変換が禁止されるわけではありません。用意した設定を残し、数値側の契約と値の検証を実装してください。\n\n参考: [Jackson MapperBuilderの型変換設定](https://javadoc.io/static/com.fasterxml.jackson.core/jackson-databind/2.18.2/com/fasterxml/jackson/databind/cfg/MapperBuilder.html)\n:::",
+      "samples": [],
+      "type": "project",
+      "task": "JacksonでJSONとDTOの契約を実装する\n\n`OrderJson.java` を完成させて、注文のJSONを読み書きします。JDK 21以上とMavenが必要です。\n\n**読む（`read`）** … `readValue` で `OrderRequest` に変え、値を確かめます。次のものは例外にします（例外の種類は自由です）。\n\n- `name` か `quantity` が無い、または `null`\n- `name` が空白だけ、`quantity` が `0` 以下\n- `quantity` が文字列（`\"2\"`）や小数（`2.5`）\n- 知らない項目がある、JSONの後ろに別の値が続いている\n\nほとんどは、解説の表の設定を `mapper` に加えると拒否できます。\n\n**書く（`write`）** … `writeValueAsString` でJSONにします。文字列を手でつなげません。書いたJSONを読むと、引用符・改行・日本語も元に戻ることを確かめてください。\n\nひな形の `withCoercionConfig` の設定は、残してください。",
+      "project": {
+        "name": "jackson-contract-exercise",
+        "source": "labs/jackson-contract-exercise",
+        "exclude": [
+          "reference"
+        ],
+        "command": [
+          "mvn",
+          "-q",
+          "test"
+        ],
+        "timeoutSeconds": 60,
+        "verification": "固定のJUnitテストが実ライブラリの動作と異常系を検証する",
+        "editableFiles": [
+          {
+            "path": "src/main/java/example/OrderJson.java",
+            "solutionPath": "reference/src/main/java/example/OrderJson.java"
+          }
+        ]
+      },
+      "hints": [
+        "`JsonMapper.builder()` に、決まりを1つずつ足します。項目が無い・`null` を断るのは `FAIL_ON_MISSING_CREATOR_PROPERTIES` と `FAIL_ON_NULL_CREATOR_PROPERTIES`、うしろの余分な文字を断るのは `FAIL_ON_TRAILING_TOKENS` です（どれも `enable`）。",
+        "`\"3\"` や `3.5` を勝手に整数にさせないために、`ALLOW_COERCION_OF_SCALARS` と `ACCEPT_FLOAT_AS_INT` を `disable` します。未知の項目は、はじめから断られます。",
+        "`mapper.readValue(json, OrderRequest.class)` で形を確かめたあと、空白だけの文字列と、個数の正負を調べます。JSON全体が `null` だと、`readValue` は `null` を返します。"
       ]
     },
     {

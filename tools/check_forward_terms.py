@@ -120,7 +120,7 @@ TERMS = [
     ('分離レベル',     r'分離レベル|実行計画',                          '46-3'),
     ('冪等',          r'冪等',                                      'ch47'),
     ('synchronized', r'synchronized',                              '32'),
-    ('volatile',     r'\bvolatile\b',                              '32-1'),
+    ('volatile',     r'\bvolatile\b',                              '32-4'),
     ('Virtual Threads', r'ExecutorService|Virtual\s?Thread|CompletableFuture', '34-1'),
     ('文字ストリーム',  r'文字ストリーム|バイトストリーム',                '34-3'),
     ('JFR',          r'\bJFR\b|\bJMH\b|スレッドダンプ',              '37-0'),
@@ -131,7 +131,7 @@ TERMS = [
     ('Bean Validation', r'Bean Validation|@NotBlank|@Valid',        'ch29'),
     ('Jakarta Data', r'Jakarta Data',                               'ch48'),
     ('SLI/SLO',      r'\bSLO\b|\bSLI\b',                            '38'),
-    ('outbox',       r'outbox',                                     '54-4'),
+    ('outbox',       r'outbox',                                     '54-8'),
 ]
 
 # コードには最初から出ている語。**地の文だけ**を見る（サンプルとひな形は数えない）。

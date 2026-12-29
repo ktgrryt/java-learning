@@ -834,11 +834,11 @@
     },
     {
       "id": "46-4",
-      "title": "同時の更新と、表の変更",
+      "title": "同時更新とロック（悲観・楽観・デッドロック）",
       "objectiveIds": [
         "ch46-o4"
       ],
-      "explanation": "## 同時に使われても壊れないようにする\n\n2人が同時に同じ行を変えると、片方の変更が消えてしまうことがあります。防ぎ方は2つあります。\n\n### 先に鍵をかける … SELECT … FOR UPDATE\n\n`FOR UPDATE` を付けて読むと、その行に **ロック**（鍵）がかかります。ほかの人は、`COMMIT` か `ROLLBACK` するまで、その行を変えられずに待ちます。\n\n```sql\nBEGIN;\nSELECT id, balance FROM accounts WHERE id = 1 FOR UPDATE;\nUPDATE accounts SET balance = balance - 10000 WHERE id = 1;\nCOMMIT;\n```\n\n### 変える瞬間に確かめる … 楽観ロック\n\n行に `version`（版の番号）の列を持たせ、**読んだときと同じ版のときだけ** 変えます。変えるときに版を1つ進めます。\n\n```sql\nUPDATE products SET stock = 9, version = version + 1\nWHERE id = 1 AND version = 3;\n```\n\n先に誰かが変えていれば、版は `4` になっています。条件に合わないので **0行** の変更で終わり、アプリは「ほかの人が先に変えました」と気づけます。\n\n### デッドロック … お互いを待って止まる\n\nここで、片方が「1番 → 2番」、もう片方が「2番 → 1番」の順にロックすると、互いに相手を待って進めなくなります。これが **デッドロック** です。**いつも同じ順番（たとえばIDの小さい順）でロックする** と防げます。\n\n### 分離レベルで何が起きるか\n\n同時に走るトランザクションから、他人の途中の状態がどこまで見えるかの設定です。\n\n| 分離レベル | 起きうること |\n|---|---|\n| READ UNCOMMITTED | コミット前の値が見える（dirty read） |\n| READ COMMITTED | 同じ問い合わせを2回すると結果が変わる（non-repeatable read） |\n| REPEATABLE READ | 件数が増える（phantom read）。製品によっては防ぐ |\n| SERIALIZABLE | 順番に実行したのと同じ結果。競合すると失敗する |\n\n:::more 製品による違い（PostgreSQLの場合）\nこの表は、まず違いをつかむためのSQL標準に沿った概念図です。実際の挙動はDB製品によって異なります。たとえばPostgreSQLは `READ UNCOMMITTED` を指定しても `READ COMMITTED` と同じように扱い、`REPEATABLE READ` では件数が増える現象（ファントムリード）も防ぎます。\n\nPostgreSQLの既定は READ COMMITTED です。**名前だけで挙動を決めつけず、使う製品の文書を確認する**ことが必要です。\n:::\n\n### 強くすれば安全、ではない\n\n`SERIALIZABLE` にすると衝突が増え、トランザクションが失敗して**やり直しが必要**に\nなります。つまりアプリ側に再試行の実装が要ります。強い分離を選ぶのは\n「失敗したら再試行する」設計とセットです。\n\n多くの場合は、分離レベルを上げるより **必要な行だけロックする**\n（`FOR UPDATE`）か、楽観ロックのほうが扱いやすくなります。\n\n### マイグレーション … 表の変更にも番号を付ける\n\n動いているシステムの表を変えるときは、`ALTER TABLE` を使います。\n\n| 書き方 | すること |\n|---|---|\n| `ALTER TABLE 表 ADD COLUMN 列 型` | 列を足す。今ある行の値は `NULL` になる |\n| `ALTER TABLE 表 ALTER COLUMN 列 SET NOT NULL` | 「必ず入れる」を後から付ける。`NULL` の行が残っていると断られる |\n\n変更のSQLには番号を付けてファイルに残し、順に適用します。これを **マイグレーション** と呼びます。一度適用したファイルは書き換えず、次の番号で新しい変更を足します。\n\n> ⚠️ 間違えやすい点 … `ALTER TABLE` は、製品や変更の内容によって **テーブル全体をロック** します。\n> 件数の多いテーブルでは、その間ずっと書き込みが止まります。本番と同じくらいの件数で時間を測り、\n> 必要なら段階を分けます（列の追加 → データ埋め → 制約の追加）。\n\n実務ではFlywayやLiquibaseなどの検査をCIとデプロイ手順へ組み込みます。",
+      "explanation": "この回でできるようになること … **複数人が同時に同じ行を書き換える事故を、悲観ロック・楽観ロック・ロック順序で防ぐ**。\n\n## 同時に使われても壊れないようにする\n\n2人が同時に同じ行を変えると、片方の変更が消えてしまうことがあります。防ぎ方は2つあります。\n\n### 先に鍵をかける … SELECT … FOR UPDATE\n\n`FOR UPDATE` を付けて読むと、その行に **ロック**（鍵）がかかります。ほかの人は、`COMMIT` か `ROLLBACK` するまで、その行を変えられずに待ちます。\n\n```sql\nBEGIN;\nSELECT id, balance FROM accounts WHERE id = 1 FOR UPDATE;\nUPDATE accounts SET balance = balance - 10000 WHERE id = 1;\nCOMMIT;\n```\n\n### 変える瞬間に確かめる … 楽観ロック\n\n行に `version`（版の番号）の列を持たせ、**読んだときと同じ版のときだけ** 変えます。変えるときに版を1つ進めます。\n\n```sql\nUPDATE products SET stock = 9, version = version + 1\nWHERE id = 1 AND version = 3;\n```\n\n先に誰かが変えていれば、版は `4` になっています。条件に合わないので **0行** の変更で終わり、アプリは「ほかの人が先に変えました」と気づけます。\n\n### デッドロック … お互いを待って止まる\n\nここで、片方が「1番 → 2番」、もう片方が「2番 → 1番」の順にロックすると、互いに相手を待って進めなくなります。これが **デッドロック** です。**いつも同じ順番（たとえばIDの小さい順）でロックする** と防げます。\n\n### 分離レベルで何が起きるか\n\n同時に走るトランザクションから、他人の途中の状態がどこまで見えるかの設定です。\n\n| 分離レベル | 起きうること |\n|---|---|\n| READ UNCOMMITTED | コミット前の値が見える（dirty read） |\n| READ COMMITTED | 同じ問い合わせを2回すると結果が変わる（non-repeatable read） |\n| REPEATABLE READ | 件数が増える（phantom read）。製品によっては防ぐ |\n| SERIALIZABLE | 順番に実行したのと同じ結果。競合すると失敗する |\n\n:::more 製品による違い（PostgreSQLの場合）\nこの表は、まず違いをつかむためのSQL標準に沿った概念図です。実際の挙動はDB製品によって異なります。たとえばPostgreSQLは `READ UNCOMMITTED` を指定しても `READ COMMITTED` と同じように扱い、`REPEATABLE READ` では件数が増える現象（ファントムリード）も防ぎます。\n\nPostgreSQLの既定は READ COMMITTED です。**名前だけで挙動を決めつけず、使う製品の文書を確認する**ことが必要です。\n:::\n\n### 強くすれば安全、ではない\n\n`SERIALIZABLE` にすると衝突が増え、トランザクションが失敗して**やり直しが必要**に\nなります。つまりアプリ側に再試行の実装が要ります。強い分離を選ぶのは\n「失敗したら再試行する」設計とセットです。\n\n多くの場合は、分離レベルを上げるより **必要な行だけロックする**\n（`FOR UPDATE`）か、楽観ロックのほうが扱いやすくなります。\n",
       "samples": [
         {
           "caption": "古い版で変えようとすると、0行の変更になる",
@@ -912,34 +912,53 @@
               "message": "`ORDER BY id FOR UPDATE` で、番号の小さい順にロックしてください。逆の順だと、デッドロックの原因になります。"
             }
           ]
-        },
-        {
-          "kind": "drill",
-          "type": "sql",
-          "task": "`customers`（顧客）には、`id` と `name` の列があり、2人が入っています。ここへ、「必ず入れる」列 `rank` を後から足します。\n\nいきなり `NOT NULL` で足すと、今ある行の値が決まりません。次の3段階に分けてください。\n\n1. `rank` という名前の列を、`VARCHAR(20)` で足す（まだ `NOT NULL` は付けない）\n2. 値の入っていない行の `rank` を、`STANDARD` にする\n3. `rank` に `NOT NULL` を付ける",
-          "setup": "CREATE TABLE customers (id BIGINT PRIMARY KEY, name VARCHAR(100) NOT NULL);\nINSERT INTO customers (id, name) VALUES (1, '山田'), (2, '佐藤');",
-          "starterCode": "-- ① 列を足す\n\n-- ② 今ある行に値を入れる\n\n-- ③ 「必ず入れる」を付ける\n",
-          "solution": "ALTER TABLE customers ADD COLUMN rank VARCHAR(20);\nUPDATE customers SET rank = 'STANDARD' WHERE rank IS NULL;\nALTER TABLE customers ALTER COLUMN rank SET NOT NULL;\n",
-          "visibleCases": [
-            {
-              "label": "今ある行と、新しい行",
-              "after": "-- 今ある行\nSELECT id, name, rank FROM customers ORDER BY id;\n-- rank のある行\nINSERT INTO customers (id, name, rank) VALUES (10, '鈴木', 'GOLD');\n-- rank の無い行\nINSERT INTO customers (id, name) VALUES (11, '田中');",
-              "expected": "【今ある行】\nid | name | rank\n1 | 山田 | STANDARD\n2 | 佐藤 | STANDARD\nrank のある行 → 受け付けた\nrank の無い行 → 拒否（NOT NULL）"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "顧客が増えていても同じ",
-              "data": "INSERT INTO customers (id, name) VALUES (3, '高橋');",
-              "after": "-- 今ある行\nSELECT id, name, rank FROM customers ORDER BY id;\n-- rank の無い行\nINSERT INTO customers (id, name) VALUES (11, '田中');",
-              "expected": "【今ある行】\nid | name | rank\n1 | 山田 | STANDARD\n2 | 佐藤 | STANDARD\n3 | 高橋 | STANDARD\nrank の無い行 → 拒否（NOT NULL）"
-            }
-          ],
-          "hints": [
-            "①は `ALTER TABLE customers ADD COLUMN rank VARCHAR(20);`、③は `ALTER TABLE customers ALTER COLUMN rank SET NOT NULL;` です。",
-            "②は `UPDATE customers SET rank = 'STANDARD' WHERE rank IS NULL;` です。`= NULL` では1行も当てはまりません。"
-          ]
         }
+      ],
+      "quiz": [
+        {
+          "question": "2つの処理が行Aと行Bを逆の順序でロックしていてデッドロックが起きています。まず検討する対策はどれでしょう。",
+          "choices": [
+            "トランザクションを長くまとめる",
+            "ロックの取得順を全処理でそろえる",
+            "分離レベルを最も強くする",
+            "上限なしで再試行する"
+          ],
+          "answer": 1,
+          "explanation": "トランザクションを長くまとめると、ロックを持つ時間が伸びて衝突がむしろ増えます。分離レベルを強めても、逆順にロックを取る2つの処理は同じように待ち合います（競合が増えて失敗しやすくなるだけです）。上限なしの再試行は同じ衝突を繰り返します。まず全処理でロックの取得順をそろえ、あわせてトランザクションを短く保ちます。"
+        }
+      ]
+    },
+    {
+      "id": "46-9",
+      "title": "表の変更（ALTER TABLE）とマイグレーション",
+      "objectiveIds": [
+        "ch46-o4"
+      ],
+      "explanation": "この回でできるようになること … **運用中のテーブルへ安全に列や制約を足し、変更履歴をマイグレーションで管理する**。\n\n## 表の変更（ALTER TABLE）とマイグレーション\n\n動いているシステムの表を変えるときは、`ALTER TABLE` を使います。\n\n| 書き方 | すること |\n|---|---|\n| `ALTER TABLE 表 ADD COLUMN 列 型` | 列を足す。今ある行の値は `NULL` になる |\n| `ALTER TABLE 表 ALTER COLUMN 列 SET NOT NULL` | 「必ず入れる」を後から付ける。`NULL` の行が残っていると断られる |\n\n変更のSQLには番号を付けてファイルに残し、順に適用します。これを **マイグレーション** と呼びます。一度適用したファイルは書き換えず、次の番号で新しい変更を足します。\n\n> ⚠️ 間違えやすい点 … `ALTER TABLE` は、製品や変更の内容によって **テーブル全体をロック** します。\n> 件数の多いテーブルでは、その間ずっと書き込みが止まります。本番と同じくらいの件数で時間を測り、\n> 必要なら段階を分けます（列の追加 → データ埋め → 制約の追加）。\n\n実務ではFlywayやLiquibaseなどの検査をCIとデプロイ手順へ組み込みます。",
+      "samples": [],
+      "type": "sql",
+      "task": "`customers`（顧客）には、`id` と `name` の列があり、2人が入っています。ここへ、「必ず入れる」列 `rank` を後から足します。\n\nいきなり `NOT NULL` で足すと、今ある行の値が決まりません。次の3段階に分けてください。\n\n1. `rank` という名前の列を、`VARCHAR(20)` で足す（まだ `NOT NULL` は付けない）\n2. 値の入っていない行の `rank` を、`STANDARD` にする\n3. `rank` に `NOT NULL` を付ける",
+      "setup": "CREATE TABLE customers (id BIGINT PRIMARY KEY, name VARCHAR(100) NOT NULL);\nINSERT INTO customers (id, name) VALUES (1, '山田'), (2, '佐藤');",
+      "starterCode": "-- ① 列を足す\n\n-- ② 今ある行に値を入れる\n\n-- ③ 「必ず入れる」を付ける\n",
+      "solution": "ALTER TABLE customers ADD COLUMN rank VARCHAR(20);\nUPDATE customers SET rank = 'STANDARD' WHERE rank IS NULL;\nALTER TABLE customers ALTER COLUMN rank SET NOT NULL;\n",
+      "visibleCases": [
+        {
+          "label": "今ある行と、新しい行",
+          "after": "-- 今ある行\nSELECT id, name, rank FROM customers ORDER BY id;\n-- rank のある行\nINSERT INTO customers (id, name, rank) VALUES (10, '鈴木', 'GOLD');\n-- rank の無い行\nINSERT INTO customers (id, name) VALUES (11, '田中');",
+          "expected": "【今ある行】\nid | name | rank\n1 | 山田 | STANDARD\n2 | 佐藤 | STANDARD\nrank のある行 → 受け付けた\nrank の無い行 → 拒否（NOT NULL）"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "顧客が増えていても同じ",
+          "data": "INSERT INTO customers (id, name) VALUES (3, '高橋');",
+          "after": "-- 今ある行\nSELECT id, name, rank FROM customers ORDER BY id;\n-- rank の無い行\nINSERT INTO customers (id, name) VALUES (11, '田中');",
+          "expected": "【今ある行】\nid | name | rank\n1 | 山田 | STANDARD\n2 | 佐藤 | STANDARD\n3 | 高橋 | STANDARD\nrank の無い行 → 拒否（NOT NULL）"
+        }
+      ],
+      "hints": [
+        "①は `ALTER TABLE customers ADD COLUMN rank VARCHAR(20);`、③は `ALTER TABLE customers ALTER COLUMN rank SET NOT NULL;` です。",
+        "②は `UPDATE customers SET rank = 'STANDARD' WHERE rank IS NULL;` です。`= NULL` では1行も当てはまりません。"
       ],
       "quiz": [
         {
@@ -952,17 +971,6 @@
           ],
           "answer": 2,
           "explanation": "履歴を消すと、環境ごとに適用済みの内容が食い違います。DBを毎回削除できるのは開発中だけで、本番のデータは消せません。本番だけ手作業にすると、その差が記録に残りません。すでに適用した版は変えず、**次の版として変更を足す**ことで、どの環境でも同じ順序を再現できます。"
-        },
-        {
-          "question": "2つの処理が行Aと行Bを逆の順序でロックしていてデッドロックが起きています。まず検討する対策はどれでしょう。",
-          "choices": [
-            "トランザクションを長くまとめる",
-            "ロックの取得順を全処理でそろえる",
-            "分離レベルを最も強くする",
-            "上限なしで再試行する"
-          ],
-          "answer": 1,
-          "explanation": "トランザクションを長くまとめると、ロックを持つ時間が伸びて衝突がむしろ増えます。分離レベルを強めても、逆順にロックを取る2つの処理は同じように待ち合います（競合が増えて失敗しやすくなるだけです）。上限なしの再試行は同じ衝突を繰り返します。まず全処理でロックの取得順をそろえ、あわせてトランザクションを短く保ちます。"
         },
         {
           "question": "本番へ適用済みの`V2__add_status.sql`を修正したところ、履歴のチェックサムと一致しなくなりました。適切な対応はどれでしょう。",

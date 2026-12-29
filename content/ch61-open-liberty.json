@@ -235,11 +235,11 @@
     },
     {
       "id": "61-3",
-      "title": "Jakarta REST・CDI・ValidationでAPIを作る",
+      "title": "Jakarta RESTとCDIで役割を分ける",
       "objectiveIds": [
         "ch61-o3"
       ],
-      "explanation": "## 標準の注釈で、APIを書く\n\nOpen Libertyのアプリは、製品だけの書き方ではなく、**Jakarta EEの標準** で書きます。標準で書いておくと、別の製品へ移すときに直すところが少なくて済みます。\n\n| 標準 | 受け持つこと |\n|---|---|\n| Jakarta REST | URLとメソッドを結び付ける |\n| CDI | 部品を作って、必要なクラスに渡す |\n| Jakarta Validation | 入力を検査する |\n| JSON-B | JavaのオブジェクトとJSONを変換する |\n\n```java\n@Path(\"/greeting\")\n@Produces(MediaType.APPLICATION_JSON)\npublic class GreetingResource {\n    @Inject\n    GreetingService service;\n\n    @GET\n    public GreetingResponse greet(@QueryParam(\"name\") @NotBlank String name) {\n        return new GreetingResponse(service.message(name));\n    }\n}\n```\n\n| 注釈 | 意味 |\n|---|---|\n| `@Path(\"/greeting\")` | 受け持つURL。メソッドにも付けると、続きのURLになる |\n| `@GET` / `@POST` | HTTPメソッド |\n| `@Produces` / `@Consumes` | 返す形式 / 受け取る形式 |\n| `@QueryParam(\"name\")` | `?name=…` の値を受け取る |\n| `@PathParam(\"id\")` | URLの `{id}` の部分を受け取る |\n| `@Inject` | CDIに、部品を入れてもらう |\n\n本文のJSONは、**注釈の無い引数** で受け取ります。\n\nURLの始まりは、`@ApplicationPath(\"/api\")` を付けた `Application` の子クラスで決めます。この場合、上のクラスは `/api/greeting` になります。\n\n## 役割を分ける\n\nHTTPを受け持つクラスを **Resource**、業務のルールを受け持つクラスを **Service** と呼びます。Serviceには `@ApplicationScoped` を付けます。アプリで1つだけ作り、全員の要求で使い回す、という意味です。\n\n> ⚠️ 間違えやすい点 … 使い回されるので、要求ごとの値をフィールドに入れると、ほかの人の値と混ざります。\n\n## 入力を検査する\n\nrecordの項目に `@NotBlank` や `@Min(1)` を付け、受け取る引数に `@Valid` を付けます。合わなければ、メソッドは呼ばれずに `400` が返ります。「在庫が足りない」のような業務のルールは、ここではなくServiceで調べます。\n\n## ステータスを決める\n\n値をそのまま返すと `200` です。ほかのステータスにするときは、`Response` を返します。\n\n```java\nreturn Response.status(Response.Status.CREATED).entity(本文).build();\n```\n\n業務の例外は、`ExceptionMapper` で1か所にまとめて直せます。\n\n```java\n@Provider\npublic class SoldOutMapper implements ExceptionMapper<SoldOutException> {\n    @Override\n    public Response toResponse(SoldOutException e) {\n        return Response.status(Response.Status.CONFLICT)\n                .entity(new ErrorBody(e.getMessage()))\n                .build();\n    }\n}\n```\n\n`@Provider` は、「見つけて登録する」という印です。\n\n### ⚠️ ここが本物と違う\n\n「1ファイルで書く問題」は、Open Liberty の代わりに、アプリに入っている `MiniJakarta` で動かします。**注釈の名前と書き方は本物と同じ** です。違うのは次の点です。\n\n- `main` から起動し、入力の1行を1つの要求として扱う。設定ファイルの中身も、入力で渡す\n- `400` や `404` のときに、理由をかっこで添える\n- DB、認証、トランザクションは無い。受け取れるJSONは、入れ子の無い簡単なものだけ\n- 1つのファイルにまとめるため、クラスに `public` を付けない。本物では1クラス1ファイルにして、`public` を付ける\n\n> 💡 本物でだけ確かめられること … `server.xml` で機能を有効にし忘れると動かないこと、WARの配置、実際のHTTP。これは61-6で、本物のOpen Libertyを起動して確かめます。\n",
+      "explanation": "この回でできるようになること … **Jakarta EE 標準の `@Path` と `@Inject` で Resource と Service に役割を分け、状態を持たない API を書く**。\n\n## 標準の注釈で、APIを書く\n\nOpen Libertyのアプリは、製品だけの書き方ではなく、**Jakarta EEの標準** で書きます。標準で書いておくと、別の製品へ移すときに直すところが少なくて済みます。\n\n| 標準 | 受け持つこと |\n|---|---|\n| Jakarta REST | URLとメソッドを結び付ける |\n| CDI | 部品を作って、必要なクラスに渡す |\n| Jakarta Validation | 入力を検査する |\n| JSON-B | JavaのオブジェクトとJSONを変換する |\n\n```java\n@Path(\"/greeting\")\n@Produces(MediaType.APPLICATION_JSON)\npublic class GreetingResource {\n    @Inject\n    GreetingService service;\n\n    @GET\n    public GreetingResponse greet(@QueryParam(\"name\") @NotBlank String name) {\n        return new GreetingResponse(service.message(name));\n    }\n}\n```\n\n| 注釈 | 意味 |\n|---|---|\n| `@Path(\"/greeting\")` | 受け持つURL。メソッドにも付けると、続きのURLになる |\n| `@GET` / `@POST` | HTTPメソッド |\n| `@Produces` / `@Consumes` | 返す形式 / 受け取る形式 |\n| `@QueryParam(\"name\")` | `?name=…` の値を受け取る |\n| `@PathParam(\"id\")` | URLの `{id}` の部分を受け取る |\n| `@Inject` | CDIに、部品を入れてもらう |\n\n本文のJSONは、**注釈の無い引数** で受け取ります。\n\nURLの始まりは、`@ApplicationPath(\"/api\")` を付けた `Application` の子クラスで決めます。この場合、上のクラスは `/api/greeting` になります。\n\n## 役割を分ける\n\nHTTPを受け持つクラスを **Resource**、業務のルールを受け持つクラスを **Service** と呼びます。Serviceには `@ApplicationScoped` を付けます。アプリで1つだけ作り、全員の要求で使い回す、という意味です。\n\n> ⚠️ 間違えやすい点 … 使い回されるので、要求ごとの値をフィールドに入れると、ほかの人の値と混ざります。\n\n### ⚠️ ここが本物と違う\n\n「1ファイルで書く問題」は、Open Liberty の代わりに、アプリに入っている `MiniJakarta` で動かします。**注釈の名前と書き方は本物と同じ** です。違うのは次の点です。\n\n- `main` から起動し、入力の1行を1つの要求として扱う。設定ファイルの中身も、入力で渡す\n- `400` や `404` のときに、理由をかっこで添える\n- DB、認証、トランザクションは無い。受け取れるJSONは、入れ子の無い簡単なものだけ\n- 1つのファイルにまとめるため、クラスに `public` を付けない。本物では1クラス1ファイルにして、`public` を付ける\n\n> 💡 本物でだけ確かめられること … `server.xml` で機能を有効にし忘れると動かないこと、WARの配置、実際のHTTP。これは61-6で、本物のOpen Libertyを起動して確かめます。\n",
       "samples": [
         {
           "caption": "挨拶を返すAPI。2つ目は、名前が空なので400になる",
@@ -283,44 +283,74 @@
           "message": "返す形式を `@Produces(MediaType.APPLICATION_JSON)` で書いてください。"
         }
       ],
-      "extraTasks": [
+      "quiz": [
         {
-          "kind": "drill",
-          "task": "商品が届いたことを記録するAPIを作ります。Serviceは書いてあります。\n\n1. `ArrivalRequest` に決まりを付ける … `item` は空にできない。`count` は1〜100\n2. `ArrivalResource` に、`POST` を受け持つメソッドを書く\n   - JSONを受け取る、と書く\n   - 本文を `ArrivalRequest` で受け取り、**決まりに合うか検査する**\n   - `service.receive(…)` の結果を本文にして、`201` で返す\n\n入力は、1行が1つの要求です。\n\n```\nPOST /api/arrivals {\"item\":\"coffee\",\"count\":5}\nPOST /api/arrivals {\"item\":\"coffee\",\"count\":0}\n```\n\n出力は、こうなります。かっこの中の理由は、自動で付きます。\n\n```\n201 Created {\"item\":\"coffee\",\"count\":15}\n400 Bad Request（count: 小さすぎます）\n```",
-          "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\n// ① 2つの項目に、決まりの注釈を付ける\nrecord ArrivalRequest(String item, int count) { }\n\nrecord Stock(String item, int count) { }\n\n@ApplicationScoped\nclass StockService {\n    /** 届いた分を足した、新しい在庫を返す（もとの在庫は10個）。 */\n    Stock receive(ArrivalRequest request) {\n        return new Stock(request.item(), 10 + request.count());\n    }\n}\n\n@Path(\"/arrivals\")\n@Produces(MediaType.APPLICATION_JSON)\nclass ArrivalResource {\n    @Inject\n    StockService service;\n\n    // ② POST を受け持つメソッドを書く\n\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "受け付ける数と、0個",
-              "stdin": "POST /api/arrivals {\"item\":\"coffee\",\"count\":5}\nPOST /api/arrivals {\"item\":\"coffee\",\"count\":0}\n",
-              "expected": "201 Created {\"item\":\"coffee\",\"count\":15}\n400 Bad Request（count: 小さすぎます）"
-            }
+          "question": "Jakarta RESTの`@Path`が表すものはどれですか？",
+          "choices": [
+            "Resourceが作られる、スコープの長さ",
+            "受け取るJSONの、項目の名前",
+            "呼び出せる利用者の、役割の名前",
+            "メソッドが受け持つ、URLのパス"
           ],
-          "hiddenCases": [
-            {
-              "label": "数の境目",
-              "stdin": "POST /api/arrivals {\"item\":\"tea\",\"count\":1}\nPOST /api/arrivals {\"item\":\"tea\",\"count\":100}\nPOST /api/arrivals {\"item\":\"tea\",\"count\":101}\n",
-              "expected": "201 Created {\"item\":\"tea\",\"count\":11}\n201 Created {\"item\":\"tea\",\"count\":110}\n400 Bad Request（count: 大きすぎます）"
-            },
-            {
-              "label": "商品名が空",
-              "stdin": "POST /api/arrivals {\"item\":\" \",\"count\":1}\n",
-              "expected": "400 Bad Request（item: 空にできません）"
-            }
-          ],
-          "hints": [
-            "①は `@NotBlank String item, @Min(1) @Max(100) int count` です。",
-            "②の引数は `@Valid ArrivalRequest request` です。`@Valid` を忘れると、①の決まりは調べられません。",
-            "戻り値は `Response` にして、`Response.status(Response.Status.CREATED).entity(…).build()` を返します。"
-          ],
-          "solution": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord ArrivalRequest(@NotBlank String item, @Min(1) @Max(100) int count) { }\n\nrecord Stock(String item, int count) { }\n\n@ApplicationScoped\nclass StockService {\n    /** 届いた分を足した、新しい在庫を返す（もとの在庫は10個）。 */\n    Stock receive(ArrivalRequest request) {\n        return new Stock(request.item(), 10 + request.count());\n    }\n}\n\n@Path(\"/arrivals\")\n@Produces(MediaType.APPLICATION_JSON)\nclass ArrivalResource {\n    @Inject\n    StockService service;\n\n    @POST\n    @Consumes(MediaType.APPLICATION_JSON)\n    public Response receive(@Valid ArrivalRequest request) {\n        return Response.status(Response.Status.CREATED)\n                .entity(service.receive(request))\n                .build();\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "@Consumes\\s*\\(",
-              "minimum": 1,
-              "message": "JSONを受け取ることを、`@Consumes(MediaType.APPLICATION_JSON)` で書いてください。"
-            }
-          ]
+          "answer": 3,
+          "explanation": "`@Path` は、クラスやメソッドを**URLのパス**へ結び付けます。スコープの長さは `@RequestScoped` など、役割による制限は `@RolesAllowed` で書きます。JSONの項目の名前は、受け取るrecordやクラスの項目名で決まります。"
         },
+        {
+          "question": "CDIの`@ApplicationScoped`なServiceで避けるべきことはどれですか？",
+          "choices": [
+            "コンストラクタや注入で依存先を受け取り、フィールドへ持つ",
+            "リクエストごとの可変な入力をフィールドへ保存する",
+            "業務処理をメソッドへ分け、Resourceから呼び出す",
+            "単体テストを書き、リクエストなしで動きを確かめる"
+          ],
+          "answer": 1,
+          "explanation": "依存先を注入してフィールドへ持つのは普通の書き方で、初期化後に変わらないので共有できます。業務処理をメソッドへ分けることも、単体テストを書くことも問題ありません。避けるのは、リクエストごとに変わる入力をフィールドへ置くことです。`@ApplicationScoped` は共有されるインスタンスなので、同時アクセスで値が混ざります。"
+        }
+      ]
+    },
+    {
+      "id": "61-8",
+      "title": "Validationとエラー応答（@Valid / ExceptionMapper）",
+      "objectiveIds": [
+        "ch61-o3"
+      ],
+      "explanation": "この回でできるようになること … **`@Valid` で入力を検査し、`Response` と `ExceptionMapper` でステータスコードとエラー JSON を整える**。\n\n## 入力を検査する\n\nrecordの項目に `@NotBlank` や `@Min(1)` を付け、受け取る引数に `@Valid` を付けます。合わなければ、メソッドは呼ばれずに `400` が返ります。「在庫が足りない」のような業務のルールは、ここではなくServiceで調べます。\n\n## ステータスを決める\n\n値をそのまま返すと `200` です。ほかのステータスにするときは、`Response` を返します。\n\n```java\nreturn Response.status(Response.Status.CREATED).entity(本文).build();\n```\n\n業務の例外は、`ExceptionMapper` で1か所にまとめて直せます。\n\n```java\n@Provider\npublic class SoldOutMapper implements ExceptionMapper<SoldOutException> {\n    @Override\n    public Response toResponse(SoldOutException e) {\n        return Response.status(Response.Status.CONFLICT)\n                .entity(new ErrorBody(e.getMessage()))\n                .build();\n    }\n}\n```\n\n`@Provider` は、「見つけて登録する」という印です。\n",
+      "samples": [],
+      "task": "商品が届いたことを記録するAPIを作ります。Serviceは書いてあります。\n\n1. `ArrivalRequest` に決まりを付ける … `item` は空にできない。`count` は1〜100\n2. `ArrivalResource` に、`POST` を受け持つメソッドを書く\n   - JSONを受け取る、と書く\n   - 本文を `ArrivalRequest` で受け取り、**決まりに合うか検査する**\n   - `service.receive(…)` の結果を本文にして、`201` で返す\n\n入力は、1行が1つの要求です。\n\n```\nPOST /api/arrivals {\"item\":\"coffee\",\"count\":5}\nPOST /api/arrivals {\"item\":\"coffee\",\"count\":0}\n```\n\n出力は、こうなります。かっこの中の理由は、自動で付きます。\n\n```\n201 Created {\"item\":\"coffee\",\"count\":15}\n400 Bad Request（count: 小さすぎます）\n```",
+      "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\n// ① 2つの項目に、決まりの注釈を付ける\nrecord ArrivalRequest(String item, int count) { }\n\nrecord Stock(String item, int count) { }\n\n@ApplicationScoped\nclass StockService {\n    /** 届いた分を足した、新しい在庫を返す（もとの在庫は10個）。 */\n    Stock receive(ArrivalRequest request) {\n        return new Stock(request.item(), 10 + request.count());\n    }\n}\n\n@Path(\"/arrivals\")\n@Produces(MediaType.APPLICATION_JSON)\nclass ArrivalResource {\n    @Inject\n    StockService service;\n\n    // ② POST を受け持つメソッドを書く\n\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "受け付ける数と、0個",
+          "stdin": "POST /api/arrivals {\"item\":\"coffee\",\"count\":5}\nPOST /api/arrivals {\"item\":\"coffee\",\"count\":0}\n",
+          "expected": "201 Created {\"item\":\"coffee\",\"count\":15}\n400 Bad Request（count: 小さすぎます）"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "数の境目",
+          "stdin": "POST /api/arrivals {\"item\":\"tea\",\"count\":1}\nPOST /api/arrivals {\"item\":\"tea\",\"count\":100}\nPOST /api/arrivals {\"item\":\"tea\",\"count\":101}\n",
+          "expected": "201 Created {\"item\":\"tea\",\"count\":11}\n201 Created {\"item\":\"tea\",\"count\":110}\n400 Bad Request（count: 大きすぎます）"
+        },
+        {
+          "label": "商品名が空",
+          "stdin": "POST /api/arrivals {\"item\":\" \",\"count\":1}\n",
+          "expected": "400 Bad Request（item: 空にできません）"
+        }
+      ],
+      "hints": [
+        "①は `@NotBlank String item, @Min(1) @Max(100) int count` です。",
+        "②の引数は `@Valid ArrivalRequest request` です。`@Valid` を忘れると、①の決まりは調べられません。",
+        "戻り値は `Response` にして、`Response.status(Response.Status.CREATED).entity(…).build()` を返します。"
+      ],
+      "solution": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord ArrivalRequest(@NotBlank String item, @Min(1) @Max(100) int count) { }\n\nrecord Stock(String item, int count) { }\n\n@ApplicationScoped\nclass StockService {\n    /** 届いた分を足した、新しい在庫を返す（もとの在庫は10個）。 */\n    Stock receive(ArrivalRequest request) {\n        return new Stock(request.item(), 10 + request.count());\n    }\n}\n\n@Path(\"/arrivals\")\n@Produces(MediaType.APPLICATION_JSON)\nclass ArrivalResource {\n    @Inject\n    StockService service;\n\n    @POST\n    @Consumes(MediaType.APPLICATION_JSON)\n    public Response receive(@Valid ArrivalRequest request) {\n        return Response.status(Response.Status.CREATED)\n                .entity(service.receive(request))\n                .build();\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "@Consumes\\s*\\(",
+          "minimum": 1,
+          "message": "JSONを受け取ることを、`@Consumes(MediaType.APPLICATION_JSON)` で書いてください。"
+        }
+      ],
+      "extraTasks": [
         {
           "kind": "drill",
           "task": "`StockService.find` は、扱っていない商品だと `ItemNotFoundException` を投げます。これを `404` とJSONに直します。\n\n1. `StockResource` に、`GET /api/stock/{item}` を受け持つメソッドを書く。`service.find(item)` の結果を返す（**例外はここで捕まえない**）\n2. 例外を `Response` に直すクラス `ItemNotFoundMapper` を書く\n   - ステータスは `404`（`NOT_FOUND`）\n   - 本文は `ErrorBody`。文章は、例外の `getMessage()`\n\n入力は、1行が1つの要求です。\n\n```\nGET /api/stock/coffee\nGET /api/stock/cake\n```\n\n出力は、こうなります。\n\n```\n200 OK {\"item\":\"coffee\",\"count\":12}\n404 Not Found {\"message\":\"cake は扱っていません\"}\n```",
@@ -348,28 +378,6 @@
         }
       ],
       "quiz": [
-        {
-          "question": "Jakarta RESTの`@Path`が表すものはどれですか？",
-          "choices": [
-            "Resourceが作られる、スコープの長さ",
-            "受け取るJSONの、項目の名前",
-            "呼び出せる利用者の、役割の名前",
-            "メソッドが受け持つ、URLのパス"
-          ],
-          "answer": 3,
-          "explanation": "`@Path` は、クラスやメソッドを**URLのパス**へ結び付けます。スコープの長さは `@RequestScoped` など、役割による制限は `@RolesAllowed` で書きます。JSONの項目の名前は、受け取るrecordやクラスの項目名で決まります。"
-        },
-        {
-          "question": "CDIの`@ApplicationScoped`なServiceで避けるべきことはどれですか？",
-          "choices": [
-            "コンストラクタや注入で依存先を受け取り、フィールドへ持つ",
-            "リクエストごとの可変な入力をフィールドへ保存する",
-            "業務処理をメソッドへ分け、Resourceから呼び出す",
-            "単体テストを書き、リクエストなしで動きを確かめる"
-          ],
-          "answer": 1,
-          "explanation": "依存先を注入してフィールドへ持つのは普通の書き方で、初期化後に変わらないので共有できます。業務処理をメソッドへ分けることも、単体テストを書くことも問題ありません。避けるのは、リクエストごとに変わる入力をフィールドへ置くことです。`@ApplicationScoped` は共有されるインスタンスなので、同時アクセスで値が混ざります。"
-        },
         {
           "question": "Resourceクラスを普通に `new` して呼ぶテストが通りました。まだ確かめられていないのはどれでしょう。",
           "choices": [

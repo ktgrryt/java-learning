@@ -1764,7 +1764,25 @@ public final class ProgressStore {
                     Map.entry("13-3#2", "13-3#1"),
                     Map.entry("16-5#2", "16-7#1"),
                     Map.entry("16-5#3", "16-7#2"),
-                    Map.entry("17-3#2", "17-6#1"))));
+                    Map.entry("17-3#2", "17-6#1"))),
+            // 実践基盤〜総合演習編の重い11レッスンを1回1テーマへ分割
+            new TaskMove("lesson-split-later-2026-12-28", Map.ofEntries(
+                    Map.entry("45-6#2", "45-8#1"),
+                    Map.entry("45-6#3", "45-8#2"),
+                    Map.entry("46-4#3", "46-9#1"),
+                    Map.entry("47-4#3", "47-6#1"),
+                    Map.entry("32-1#2", "32-4#1"),
+                    Map.entry("26-3#2", "26-5#1"),
+                    Map.entry("26-3#3", "26-3#2"),
+                    Map.entry("28-3#2", "28-5#1"),
+                    Map.entry("60-2#2", "60-8#1"),
+                    Map.entry("60-2#3", "60-8#2"),
+                    Map.entry("61-3#2", "61-8#1"),
+                    Map.entry("61-3#3", "61-8#2"),
+                    Map.entry("54-4#2", "54-8#1"),
+                    Map.entry("54-4#3", "54-4#2"),
+                    Map.entry("71-5#2", "71-7#1"),
+                    Map.entry("63-4#2", "63-6#1"))));
 
     /**
      * 別のレッスンへ移した確認クイズの、旧キー（{@link #quizKey}）→ 新キー。
@@ -1909,7 +1927,26 @@ public final class ProgressStore {
                     Map.entry("10-4#0", "10-6#0"),
                     Map.entry("10-4#1", "10-4#0"),
                     Map.entry("16-5#0", "16-7#0"),
-                    Map.entry("16-5#1", "16-7#1"))));
+                    Map.entry("16-5#1", "16-7#1"))),
+            // 実践基盤〜総合演習編の重い11レッスンを1回1テーマへ分割したのに伴うクイズ移動
+            new QuizMove("lesson-split-later-2026-12-28", Map.ofEntries(
+                    Map.entry("45-6#4", "45-8#0"),
+                    Map.entry("45-6#5", "45-8#1"),
+                    Map.entry("46-4#0", "46-9#0"),
+                    Map.entry("46-4#1", "46-4#0"),
+                    Map.entry("46-4#2", "46-9#1"),
+                    Map.entry("32-1#2", "32-4#0"),
+                    Map.entry("32-1#3", "32-4#1"),
+                    Map.entry("26-3#3", "26-5#0"),
+                    Map.entry("28-3#3", "28-5#0"),
+                    Map.entry("60-2#2", "60-8#0"),
+                    Map.entry("61-3#2", "61-8#0"),
+                    Map.entry("54-4#0", "54-8#0"),
+                    Map.entry("54-4#1", "54-4#0"),
+                    Map.entry("54-4#2", "54-8#1"),
+                    Map.entry("71-5#0", "71-7#0"),
+                    Map.entry("71-5#1", "71-5#0"),
+                    Map.entry("63-4#1", "63-6#0"))));
 
     /**
      * 選択肢を並べ替えたクイズの、<b>入れ替えた相手の位置</b>（クイズキー → `t`）。
@@ -1978,7 +2015,7 @@ public final class ProgressStore {
                     Map.entry("63-3#1", List.of(1, 2)),
                     Map.entry("63-3#2", List.of(2, 1)),
                     Map.entry("63-4#0", List.of(1, 3)),
-                    Map.entry("63-4#1", List.of(1, 0)),
+                    Map.entry("63-6#0", List.of(1, 0)),
                     Map.entry("63-5#0", List.of(1, 2)))));
 
     /**
