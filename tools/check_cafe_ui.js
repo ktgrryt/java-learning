@@ -352,6 +352,41 @@ function connect(url) {
     return far;
   })()`);
   check(drive >= 12, '車が道の途中で消えずに走る', drive);
+  // 2人を少しずらして重ねて立たせ、手前の人の体を押したら手前の人が答えるか（中心の近さで選ぶと、奥の人が答える）
+  const overlap = await ev(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < 40 && CafeScene.depth() < 1; i++) { await wait(250); }
+    const hold = (m, x, y) => { Object.defineProperty(m, 'x', { get: () => x, set() {}, configurable: true }); Object.defineProperty(m, 'y', { get: () => y, set() {}, configurable: true }); };
+    const free = m => { const x = m.x, y = m.y; delete m.x; delete m.y; m.x = x; m.y = y; };
+    const spot = m => CafeScene.folk().find(p => p.key === 'm' + m.id);
+    const out = { tries: 0, wrong: [], back: 0 };
+    // 誰もいない所を順に探し、そこへ2人を立たせる（d は手前への近さ、t は左右）
+    const places = [];
+    for (const d of [4.6, 3.8, 5.4, 1.2, 0.2, -0.8]) { for (const t of [0, -1.2, 1.2, -2.4, 2.4]) { places.push([(t + d) / 2, (t - d) / 2]); } }
+    for (let i = 0; i < places.length * 2 && out.tries < 6; i++) {
+      const [x, y] = places[i % places.length];
+      const [a, b] = CafeScene.walkers().filter(m => !m.sit && spot(m));
+      if (!b) { await wait(200); continue; }
+      hold(a, x, y); await wait(60);
+      let p = spot(a);
+      if (p && p.x > 60 && p.x < innerWidth - 60 && p.y > 130 && p.y < innerHeight - 200 && CafeScene.at(p.x, p.y) === p.key
+          && CafeScene.folk().every(q => q.key === p.key || Math.abs(q.x - p.x) > 30 || Math.abs(q.y - p.y) > 60)) {
+        const side = out.tries % 2 ? 1 : -1;
+        hold(b, x + 0.13 * side - 0.05, y + 0.13 * side + 0.05);      // b は少し奥の、右か左
+        await wait(60);
+        p = spot(a); const q = spot(b);
+        if (p && q && q.y < p.y) {
+          out.tries++;
+          for (const dx of [0, 0.3, 0.6]) { const got = CafeScene.at(p.x + (q.x - p.x) * dx, p.y); if (got !== p.key) { out.wrong.push([p.key, q.key, dx, got]); } }
+          for (let dy = 5; dy < 60; dy += 2) { if (CafeScene.at(q.x + Math.sign(q.x - p.x) * 4, q.y - dy) === q.key) { out.back++; break; } }      // はみ出した所は奥の人
+        }
+        free(b);
+      }
+      free(a);
+    }
+    return out;
+  })()`);
+  check(overlap.tries >= 3 && !overlap.wrong.length && overlap.back > 0, '人が重なっていても、手前の人を押せば手前の人が答える', overlap);
   // 見えている全員を何度か押す
   const voices = await ev(`(async () => {
     for (let i = 0; i < 40 && CafeScene.depth() < 1; i++) { await new Promise(r => setTimeout(r, 250)); }      // 店内へ歩いて入る途中は押せない

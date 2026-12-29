@@ -1083,7 +1083,7 @@
   function statureAt(s) {
     return OUTSIDE * Math.pow(1 / (entry(s.view.level)[0] * OUTSIDE), clamp(s.cam.at / ROOF_OPENS, 0, 1));
   }
-  function drawPose(ctx, sheet, box, m, light) {
+  function drawPose(ctx, sheet, box, m, light, depth) {
     var cell = poseCell(m, box);
     var tall = box[1] * box[4];
     var cut = strip(sheet + light + '-' + m.kind, cell[1] / tall, tall);
@@ -1092,8 +1092,9 @@
     var alpha = clearView([at[0], at[1] - 45], 30) * presence * (m.fade === undefined ? 1 : m.fade);
     if (alpha <= 0) { return; }
     var k = m.small ? stature : 1;
-    seen[m.id] = { x: at[0], y: at[1], k: k, tall: 104 };
+    var mark = seen[m.id] = { x: at[0], y: at[1], k: k, tall: 104, depth: depth === undefined ? at[1] : depth };
     at[1] -= hop(m) * k;
+    mark.ink = { img: cut.img, sx: cell[0], sy: cut.y, w: box[0] * box[4], h: tall, x: at[0] - box[2] * k, y: at[1] - box[3] * k, k: box[4] / k };
     ctx.globalAlpha = alpha;
     ctx.drawImage(cut.img, cell[0], cut.y, box[0] * box[4], tall, at[0] - box[2] * k, at[1] - box[3] * k, box[0] * k, box[1] * k);
     ctx.globalAlpha = 1;
@@ -1545,10 +1546,12 @@
         drawShade(ctx, what, light, land);
       } });
     }
-    list.push({ y: on ? front[6] + 0.01 + (at[1] - front[6]) * 1e-4 : at[1], draw: function () {
+    var depth = on ? front[6] + 0.01 + (at[1] - front[6]) * 1e-4 : at[1];
+    list.push({ y: depth, draw: function () {
+      var ink = { img: cut.img, sx: (seat[9] % 4 * SIT_FRAMES + frame) * w, sy: cut.y, w: w, h: h, x: at[0] - BODY[2], y: at[1] - BODY[3] - hop(m) * (on ? 0.4 : 1), k: BODY[4] };
       ctx.globalAlpha = alpha;
-      seen[m.id] = { x: at[0], y: at[1], k: 1, tall: on ? 104 - 14 * q : 104 };
-      ctx.drawImage(cut.img, (seat[9] % 4 * SIT_FRAMES + frame) * w, cut.y, w, h, at[0] - BODY[2], at[1] - BODY[3] - hop(m) * (on ? 0.4 : 1), BODY[0], BODY[1]);
+      seen[m.id] = { x: at[0], y: at[1], k: 1, tall: on ? 104 - 14 * q : 104, depth: depth, ink: ink };
+      ctx.drawImage(ink.img, ink.sx, ink.sy, w, h, ink.x, ink.y, BODY[0], BODY[1]);
       if (on) { drawNearSide(ctx, crowd.level, seat); }
       ctx.globalAlpha = 1;
     } });
@@ -1576,7 +1579,7 @@
     if (between) { y = front[6] + 0.005; }
     list.push({ y: project(p.x, p.y)[1] - 30, draw: function () { drawShade(ctx, shadeOf(p, light, crowd.inside), light, land); } });
     list.push({ y: y, draw: function () {
-      drawPose(ctx, bodySheet(m, light), BODY, p, light);
+      drawPose(ctx, bodySheet(m, light), BODY, p, light, y);
       if (between) { drawNearSide(ctx, crowd.level, m.seat.art); }
     } });
   }
@@ -1603,6 +1606,7 @@
         ctx.clip();
         pose();
         ctx.restore();
+        if (box === BODY && seen[m.id]) { seen[m.id].edge = edge; }
       }
       list.push({ y: y - 30, draw: function () { paint('shades-', SHADE); } });
       list.push({ y: y, draw: function () { paint(bodySheet(m, light), BODY); } });
@@ -1638,7 +1642,11 @@
     g.addColorStop(1, '#c98a55');
     ctx.fillStyle = g;
     ctx.fillRect(d[0], d[3] - floor, w, floor);
-    crowd.people.forEach(function (m) { if (indoors(crowd, m)) { drawPose(ctx, bodySheet(m, light), BODY, m, light); } });
+    crowd.people.forEach(function (m) { 
+      if (!indoors(crowd, m)) { return; }
+      drawPose(ctx, bodySheet(m, light), BODY, m, light, 0);
+      if (seen[m.id]) { seen[m.id].edge = [d[0], w]; }      // 見えるのは扉の枠の中だけ
+    });
     var turn = ease(crowd.door) * 1.42;       // 開ききっても板の厚みが少し見える角度
     var leaf = w / d[4];
     for (var i = 0; i < d[4]; i++) {
@@ -1686,6 +1694,8 @@
     m.spot = at.slice();      // 押された所を見分けるため。m.at は道をどこまで進んだか（mover）なので、使わない
     at[1] -= hop(m) * 0.8;
     sprite(ctx, 'cars-' + light, m.dir, m.kind, 320, 250, 130, 165, at, a);
+    var img = pic('cars-' + light);
+    m.ink = img && { img: img, sx: m.dir * 320, sy: m.kind * 250, w: 320, h: 250, x: at[0] - 130, y: at[1] - 165, k: 1 };      // 押された所を見分けるため
   }
 
   /** 車の影。人や物の下に敷くので、車体より先に描く。near は、店内の絵で街を大きくする倍率とずれ（entry）。 */
@@ -2236,7 +2246,8 @@
 
   /* 絵の中の物と人は、押すと動く。設備と飾りはゴトゴト揺れ、人は小さく跳ねて喋り、車も小さく跳ねる。
      押さなくても、たまに誰かが喋る。何を喋るかはここでは決めず、カフェ画面が渡した talk に聞く（web/cafe-talk.js）。 */
-  var seen = {};                 // いま描いている側での、人の足元の位置と大きさ（人の番号 → { x, y, k, tall }）
+  var seen = {};                 // いま描いている側での、人の足元の位置と大きさ（人の番号 → { x, y, k, tall }）。押された人を選ぶため、
+                                 // 重ねた順（depth）・描いた絵（ink）・見えている横の範囲（edge = [左, 幅]。端まで見えるなら無し）も添える
   var sightings = [{}, {}];      // それを外（0）と店内（1）で分けて持つ。押された所に誰がいるかは、最後に描いた位置で決める
   var JOLT = 0.85;               // 揺れている秒数
   var HOP = 0.38;                // 跳ねている秒数
@@ -2316,7 +2327,8 @@
     });
     if (s.fade < 1) { return out; }
     painted(s, side).forEach(function (p, i) {
-      out.push({ key: 'f' + side + '-' + i, x: p[0], y: p[2], k: 1, tall: p[2] - p[1] + 12, look: p[3], still: true });
+      var piece = (side || openAir(s.view.level)) && pieceOf(s.view.level, p) || { depth: 0 };      // 外の絵に描き込まれた人は、動くものの後ろ
+      out.push({ key: 'f' + side + '-' + i, x: p[0], y: p[2], k: 1, tall: p[2] - p[1] + 12, look: p[3], still: true, depth: piece.depth, piece: piece.ink });
     });
     return out;
   }
@@ -2331,31 +2343,93 @@
     var a = approachOf(s, s.mix > 0.5);
     return { x: a.x + (at.x * s.lens.w + s.lens.x - a.x) / a.k, y: a.y + (at.y * s.lens.w + s.lens.y - a.y) / a.k, reach: s.lens.w / at.k / a.k };
   }
-  /** その点にある物か人。{ person } / { prop } / { car }。何も無ければ null。 */
+  var probe = null;
+  var GRACE = 2;       // 足の間や腕の脇のわずかなすき間も、その人のうちに数える幅
+  /** 絵の上の点が、描いた絵（ink）の色の付いた所に当たっているか。grace だけ外れていても当たりにする。 */
+  function inked(ink, x, y, grace) {
+    var u = (x - grace - ink.x) * ink.k;
+    var v = (y - grace - ink.y) * ink.k;
+    var span = (grace * 2 + 1) * ink.k;
+    if (u + span <= 0 || v + span <= 0 || u >= ink.w || v >= ink.h) { return false; }
+    // 隣のコマの人を拾わないよう、自分のコマの中だけを写す
+    var l = Math.max(0, Math.floor(u));
+    var t = Math.max(0, Math.floor(v));
+    var w = Math.min(ink.w, Math.ceil(u + span)) - l;
+    var h = Math.min(ink.h, Math.ceil(v + span)) - t;
+    probe = probe || sheetOf(24, 24);
+    probe.clearRect(0, 0, 24, 24);
+    probe.drawImage(ink.img, ink.sx + l, ink.sy + t, w, h, 0, 0, w, h);
+    var data = probe.getImageData(0, 0, w, h).data;
+    for (var i = 3; i < data.length; i += 4) { if (data[i] > 128) { return true; } }
+    return false;
+  }
+
+  /** 描き込まれた人の体が入っている家具（席や売り場）。人はその家具といっしょに重なる。{ depth, ink }。無ければ null。 */
+  var layers = {};
+  function pieceOf(level, p) {
+    var img = pic('front-' + two(level));
+    var key = level + ':' + p[0] + ',' + p[1];
+    if (!img || layers[key] !== undefined) { return layers[key] || null; }
+    var most = 0;
+    var found = null;
+    furniture(level).forEach(function (f) {
+      var ink = { img: img, sx: f[0], sy: f[1], w: f[4], h: f[5], x: f[2], y: f[3], k: 1 };
+      var n = [14, 26, 38].filter(function (down) { return inked(ink, p[0], p[1] + down, 0); }).length;      // 頭と胸
+      if (n && (n > most || (n === most && f[6] > found.depth))) { most = n; found = { depth: f[6], ink: ink }; }
+    });
+    layers[key] = found;
+    return found;
+  }
+
+  /** その点に、この人の体が描いてあるか。 */
+  function onBody(s, p, x, y) {
+    if (p.edge && (x < p.edge[0] || x > p.edge[0] + p.edge[1])) { return false; }
+    if (p.ink) { return inked(p.ink, x, y, GRACE); }
+    // 店の絵に描き込まれた人には1人ぶんの絵が無いので、頭と体のおおよその形で代える
+    var head = p.y - p.tall + 12;
+    var on = y < head + 12 ? Math.pow(x - p.x, 2) + Math.pow(y - head, 2) <= 256 : y <= p.y && Math.abs(x - p.x) <= 18;
+    return on && (!p.piece || inked(p.piece, x, y, GRACE));
+  }
+
+  /** その点にある物か人。{ person } / { prop } / { car }。何も無ければ null。重なっていれば、手前に描いてあるものを選ぶ。 */
   function under(s, clientX, clientY, slack) {
     var at = fromStage(s, clientX, clientY);
     var near = (slack || 4) * at.reach;
-    var person = null;
-    var best = 1;
-    folkIn(s).forEach(function (p) {
-      var dx = Math.abs(at.x - p.x) / Math.max(19 * p.k, 8 * at.reach + near);
-      var top = p.y - p.tall * p.k;
-      var dy = Math.max(0, top - at.y, at.y - p.y) / (near + 3);
-      var d = Math.max(dx, dy);
-      if (d < best) { best = d; person = p; }
-    });
     var side = sideOf(s);
+    var e = side ? entry(s.view.level) : [1, 0, 0];
+    // 車は、人や物より後に描いてある
+    var driven = s.cars.filter(function (m) { return m.ink && inked(m.ink, (at.x - e[1]) / e[0], (at.y - e[2]) / e[0], 0); }).pop();
+    if (driven) { return { car: driven }; }
+    var person = null;
+    var folk = folkIn(s);
+    folk.forEach(function (p) {
+      if ((!person || p.depth > person.depth || (p.depth === person.depth && p.y > person.y)) && onBody(s, p, at.x, at.y)) { person = p; }
+    });
+    var best = 1;
+    if (!person) {         // 体から少し外れていたら、いちばん近い人
+      folk.forEach(function (p) {
+        var dx = Math.abs(at.x - p.x) / Math.max(19 * p.k, 8 * at.reach + near);
+        var top = p.y - p.tall * p.k;
+        var dy = Math.max(0, top - at.y, at.y - p.y) / (near + 3);
+        var d = Math.max(dx, dy);
+        if (d < best) { best = d; person = p; }
+      });
+    }
     var names = side === (s.view.inside ? 1 : 0) || openAir(s.view.level) ? s.props : [];
     var light = lightOf(s.view.level);
-    var prop = null;
-    names.forEach(function (name) {
-      var depth = (placed(name, light, s.view.level) || {}).depth;
-      if ((!prop || depth > prop.depth) && onProp(s, name, [at.x, at.y], near)) { prop = { name: name, depth: depth }; }
-    });
-    // 品の陰にいる人より、手前の品が先
-    if (person && !(prop && prop.depth > person.y + 2 && onProp(s, prop.name, [at.x, at.y], 0))) { return { person: person }; }
+    /** いちばん手前の品。slack だけ外れた所まで見る。 */
+    function foremost(slack) {
+      var top = null;
+      names.forEach(function (name) {
+        var depth = (placed(name, light, s.view.level) || {}).depth;
+        if ((!top || depth > top.depth) && onProp(s, name, [at.x, at.y], slack)) { top = { name: name, depth: depth }; }
+      });
+      return top;
+    }
+    var prop = foremost(0);
+    if (person && !(prop && prop.depth > person.depth)) { return { person: person }; }      // 品の陰にいる人より、手前の品が先
+    prop = prop || foremost(near);
     if (prop) { return { prop: prop.name }; }
-    var e = side ? entry(s.view.level) : [1, 0, 0];
     var car = s.cars.filter(function (m) {
       if (!m.spot) { return false; }
       var dx = (at.x - m.spot[0] * e[0] - e[1]) / (105 * e[0]);
@@ -2728,6 +2802,11 @@
         return { key: p.key, look: p.look, doing: doingOf(s, p), x: box.left + (at[0] - from.x) * from.k, y: box.top + (at[1] - from.y) * from.k };
       });
     },
+    at: function (x, y) {      // その点を押すと誰（何）が答えるか
+      var hit = stage && stage.view ? under(stage, x, y) : null;
+      return !hit ? null : hit.person ? hit.person.key : hit.prop || 'car';
+    },
+    walkers: function () { return stage ? stage.crowd.people : []; },      // 動く人（folk の key は 'm' + id）
     cars: function () { return stage ? stage.cars.map(function (m) { return { way: m.dist, x: m.x, y: m.y }; }) : []; },       // 走っている車
     gear: function () {        // いま並んでいる品と、押す所（画面の座標）、揺れているか
       var s = stage;
