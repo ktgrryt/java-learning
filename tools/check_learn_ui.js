@@ -2622,6 +2622,29 @@ const HELPERS = `window.__t = {
   check(quizFurigana.before === 1 && quizFurigana.answered && quizFurigana.after === 1,
     'クイズに付いたふりがなは、答えたあとも1か所のまま残る', quizFurigana);
 
+  // 設定で切れること。描き直さずに隠すので、開いたままの画面にその場で効き、読み直しても残る
+  await open('#3-1');
+  const FURIGANA_LOOK = `(() => {
+    const ruby = document.querySelector('.card-explain .md-h2 ruby');
+    return { reading: ruby.querySelector('rt').getClientRects().length > 0, word: ruby.getClientRects().length > 0 };
+  })()`;
+  const pressFurigana = `(() => {
+    const pop = document.getElementById('settingsPop');
+    if (pop.hidden) { document.getElementById('settingsBtn').click(); }
+    pop.querySelector('[data-toggle="furigana"]').click();
+    return { checked: pop.querySelector('[data-toggle="furigana"]').getAttribute('aria-checked'), open: !pop.hidden };
+  })()`;
+  const furiganaBefore = await ev(FURIGANA_LOOK);
+  const furiganaOff = Object.assign(await ev(pressFurigana), await ev(FURIGANA_LOOK));
+  check(furiganaBefore.reading && furiganaOff.checked === 'false' && furiganaOff.open
+      && !furiganaOff.reading && furiganaOff.word,
+    '設定でふりがなを切ると、読みだけがその場で消える', { furiganaBefore, furiganaOff });
+  await open('#3-1');
+  const furiganaKept = await ev(FURIGANA_LOOK);
+  const furiganaOn = Object.assign(await ev(pressFurigana), await ev(FURIGANA_LOOK));
+  check(!furiganaKept.reading && furiganaOn.checked === 'true' && furiganaOn.reading,
+    '読み直しても切ったままで、入れ直すとまた出る', { furiganaKept, furiganaOn });
+
   // ── クイズで章が終わったときも、お祝いのカードと「次の章へ進む」が出る ────────
   //
   // 章クリアは**問題で終わる場合とクイズで終わる場合**があり、以前は後者だけ1行の短い通知で、

@@ -8890,7 +8890,7 @@
   }
 
   /**
-   * オン/オフの1行（報酬の通知・更新の確認）。切るか入れるかの2つだけなので、
+   * オン/オフの1行（ふりがな・報酬の通知・更新の確認）。切るか入れるかの2つだけなので、
    * テーマのように一覧を開かせず、行そのものをボタンにして右端にスイッチを置く。
    * いまどちらなのかがスイッチの形だけで分かり、区画の見出し（.settings-h）も要らなくなる。
    */
@@ -9042,6 +9042,10 @@
           + '  </section>'
         : '')
       + '  <section class="settings-group">'
+      + settingsSwitchHtml('furigana', 'ふりがな', furigana.isOn())
+      + '    <p class="settings-note">読み方の分かりにくい語が最初に出てくるところに、読みを付けます。</p>'
+      + '  </section>'
+      + '  <section class="settings-group">'
       + settingsSwitchHtml('toast', '報酬の通知', rewardToastOn)
       + '    <p class="settings-note">確認クイズに正解したときや、カフェに入ったときに出る「+○○コイン」です。切ってもコインは入ります。</p>'
       + '  </section>'
@@ -9142,6 +9146,9 @@
         if (sw.getAttribute('data-toggle') === 'toast') {
           setRewardToastOn(turnOn);
           repaintSettingsSwitch(pop, 'toast', rewardToastOn);
+        } else if (sw.getAttribute('data-toggle') === 'furigana') {
+          furigana.setOn(turnOn);
+          repaintSettingsSwitch(pop, 'furigana', furigana.isOn());
         } else {
           setUpdateCheckOn(turnOn);
           repaintSettingsSwitch(pop, 'update', updateCheckOn);

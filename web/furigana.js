@@ -218,5 +218,31 @@
     return copy.textContent;
   }
 
-  global.JQFurigana = { apply: apply, plainText: plainText };
+  // ── 出すかどうか（設定パネルの「ふりがな」）─────────────────────────────
+  // 既定は出す。切っても読みは付けたままにして、CSS で隠すだけにする。画面を描き直さずに
+  // 切り替わるので、読んでいた位置も書きかけのコードも動かない。
+  // 今の値を変数が持つのは theme.js と同じ理由（保存できない環境でも、その場では効かせる）。
+  var KEY = 'jq-furigana';
+  var on = true;
+  try { on = localStorage.getItem(KEY) !== '0'; } catch (e) { /* 使えなくても既定で動く */ }
+
+  function reflect() {
+    if (on) { document.documentElement.removeAttribute('data-furigana'); }
+    else { document.documentElement.setAttribute('data-furigana', 'off'); }
+  }
+
+  function setOn(next) {
+    on = !!next;
+    reflect();
+    try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* 次回に持ち越せないだけ */ }
+  }
+
+  reflect();   // app.js が本文を描く前に決めておく
+
+  global.JQFurigana = {
+    apply: apply,
+    plainText: plainText,
+    isOn: function () { return on; },
+    setOn: setOn
+  };
 })(window);
