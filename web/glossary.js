@@ -229,8 +229,7 @@
         + (t.example ? '  <code class="glossary-example">' + esc(t.example) + '</code>' : '')
         + '  <div class="glossary-foot">'
         + '    <button class="glossary-jump" type="button" data-glossary-lesson="' + esc(t.lesson) + '">'
-        + '      学ぶレッスンを開く（' + esc(lessonLabel) + '）→'
-        + '    </button>'
+        + '学ぶレッスンを開く（' + esc(lessonLabel) + '）→</button>'
         + '  </div>'
         + '</article>';
     }).join('');
@@ -239,20 +238,26 @@
   function panelHtml(query, cat, lessonTitleFn) {
     var tabs = CATEGORIES.map(function (c) {
       var active = c.id === cat;
-      return '<button class="glossary-tab' + (active ? ' is-active' : '') + '" type="button"'
-        + ' data-glossary-cat="' + c.id + '" aria-pressed="' + active + '">'
+      return '<button class="glossary-seg-btn" type="button" role="radio"'
+        + ' data-glossary-cat="' + c.id + '" aria-checked="' + active + '">'
         + esc(c.label) + '</button>';
     }).join('');
     return '<div class="settings-top">'
       + '  <div class="settings-title"><small>いつでも見返せる</small><strong>ミニ用語辞典</strong></div>'
-      + '  <button class="panel-close" type="button" data-role="close" aria-label="用語辞典を閉じる">×</button>'
+      + '  <button class="settings-close" type="button" data-role="close"'
+      + '          title="閉じる" aria-label="用語辞典を閉じる">×</button>'
       + '</div>'
       + '<div class="glossary-controls">'
-      + '  <input class="glossary-search" id="glossarySearch" type="search"'
-      + '         value="' + esc(query || '') + '"'
-      + '         placeholder="用語・読み・英単語で絞り込む（例: 参照, DI, final）"'
-      + '         aria-label="用語を絞り込む" autocomplete="off" spellcheck="false">'
-      + '  <div class="glossary-tabs" role="group" aria-label="分野で絞り込む">' + tabs + '</div>'
+      // 検索欄は一覧（サイドバー）と同じ部品を使う
+      + '  <div class="side-search-field">'
+      + '    <span class="side-search-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.8" cy="8.8" r="5.2"/><path d="m12.8 12.8 3.6 3.6"/></svg></span>'
+      + '    <input class="side-search-input" id="glossarySearch" type="search"'
+      + '           value="' + esc(query || '') + '"'
+      + '           placeholder="用語・読み・英単語で探す" aria-label="用語を絞り込む" autocomplete="off" spellcheck="false">'
+      + '    <button class="side-search-clear" id="glossaryClear" type="button"'
+      + '            title="絞り込みをやめる" aria-label="絞り込みをやめる"' + (query ? '' : ' hidden') + '>×</button>'
+      + '  </div>'
+      + '  <div class="glossary-seg" role="radiogroup" aria-label="分野で絞り込む">' + tabs + '</div>'
       + '</div>'
       + '<div class="glossary-list" id="glossaryList">' + renderList(query, cat, lessonTitleFn) + '</div>';
   }

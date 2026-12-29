@@ -304,6 +304,34 @@ const HELPERS = `window.__t = {
   check(tried.submits === 0 && tried.stars === '0' && tried.status === '',
     '/api/submit を呼ばず、★もクリア済みの印も動かない', tried);
 
+  // 結果を畳むと、縮めていたコード欄が元の高さへ戻る。もう一度走らせたら開いて出る
+  const fold = await ev(`(async () => {
+    const host = document.getElementById('result-${TASK}');
+    const work = host.closest('.task-work');
+    const ta = document.querySelector('#task-${TASK} .editor-input');
+    const card = () => host.querySelector('.card-try');
+    const open = ta.offsetHeight;
+    card().querySelector('summary').click();
+    await window.__t.sleep(200);
+    const head = card().querySelector('summary').getBoundingClientRect();
+    const got = { open: open, folded: ta.offsetHeight, shut: !card().open,
+      headInView: head.height > 0 && head.bottom <= work.getBoundingClientRect().bottom + 1,
+      overflow: work.scrollHeight - work.clientHeight };
+    card().querySelector('summary').click();
+    await window.__t.sleep(200);
+    got.reopened = ta.offsetHeight;
+    card().querySelector('summary').click();
+    const before = card();
+    document.getElementById('tryBtn-${TASK}').click();
+    await window.__t.until(() => card() && card() !== before);
+    got.again = card().open;
+    return got;
+  })()`);
+  check(fold.shut && fold.folded >= fold.open + 80 && fold.headInView && fold.overflow <= 1
+    && fold.reopened === fold.open,
+    '試しに実行した結果を畳むとコード欄が広がり、見出しは見えたまま残る', fold);
+  check(fold.again, 'もう一度試しに実行すると、結果は開いて出る', fold);
+
   // ── 誤答（採点結果の描画と、★が増えないこと）──────────────────
   const wrong = await ev(`(async () => {
     window.__t.type('public class Main {\\n  public static void main(String[] args) {\\n'
@@ -397,9 +425,10 @@ const HELPERS = `window.__t = {
       submitResponse: window.__jqSubmits[window.__jqSubmits.length - 1] || null
     });
   })()`);
-  check(pass.verdict === 'ok' && pass.passedCases >= 1, '模範解答が合格として描かれる', {
-    verdict: pass.verdict, passed: pass.passedCases, text: pass.text
+  check(pass.verdict === 'ok' && pass.stamp, '模範解答が合格として描かれる', {
+    verdict: pass.verdict, stamp: pass.stamp, text: pass.text
   });
+  check(pass.passedCases === 0, '全部通ったときは、ケースの一覧を出さない', { passed: pass.passedCases, text: pass.text });
   check(pass.stars === '1' && pass.status.indexOf('クリア済み') >= 0 && pass.stepDone,
     '★が増え、問題の見出しと「レッスンの流れ」に済みの印が付く',
     { stars: pass.stars, status: pass.status, stepDone: pass.stepDone });
@@ -1960,6 +1989,38 @@ const HELPERS = `window.__t = {
   check(Object.values(edges).every(([left, right]) => left === right && left <= 12),
     '設定のボタンは、左の三本線と同じだけ画面の右端に寄っている', edges);
 
+  // ── ヘッダから開く箱（コインの履歴・用語辞典・設定）は、同じ作りにそろえる ──────────
+  // ×は1つの部品なので、名前を付け違えるとブラウザ標準の灰色のボタンが出る。
+  const panels = await ev(`(() => {
+    const look = id => {
+      const pop = document.getElementById(id);
+      const box = pop.getBoundingClientRect();
+      const x = pop.querySelector('[data-role="close"]');
+      const css = getComputedStyle(x);
+      const at = x.getBoundingClientRect();
+      return { shown: !pop.hidden, inside: box.left >= 0 && box.right <= innerWidth,
+        close: [css.width, css.height, css.fontSize, css.color, css.borderTopWidth, css.borderRadius,
+          Math.round(box.right - at.right), Math.round(at.top - box.top)].join(' ') };
+    };
+    document.getElementById('glossaryBtn').click();
+    const glossary = look('glossaryPop');
+    const segs = [].map.call(document.querySelectorAll('.glossary-seg button'), b => Math.round(b.getBoundingClientRect().top));
+    document.getElementById('settingsBtn').click();
+    const settings = look('settingsPop');
+    const swap = document.getElementById('glossaryPop').hidden;
+    document.getElementById('glossaryBtn').click();
+    document.getElementById('statCafe').click();
+    const alone = document.getElementById('glossaryPop').hidden && !document.getElementById('coinLog').hidden;
+    const coins = look('coinLog');
+    document.getElementById('statCafe').click();
+    return { glossary, settings, coins: coins.shown, swap, alone, oneRow: segs.every(top => top === segs[0]) };
+  })()`);
+  check(panels.glossary.shown && panels.settings.shown && panels.glossary.close === panels.settings.close,
+    '用語辞典の×は、設定の×と同じ見た目で同じ位置にある', panels);
+  check(panels.glossary.inside && panels.settings.inside && panels.oneRow,
+    'スマートフォンの幅でも、用語辞典と設定は画面からはみ出さない（分野の帯も1段に収まる）', panels);
+  check(panels.swap && panels.alone && panels.coins, 'ヘッダから開く箱は、2枚同時に出ない', panels);
+
   // 狭い画面では一覧が本文の上に重なるので、レッスンを選んだら閉じる
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await open('#menu');
@@ -2216,20 +2277,41 @@ const HELPERS = `window.__t = {
   check(toastPref.before === 'true', '既定は表示する（スイッチが入っている）', toastPref.before);
   check(toastPref.after === 'false' && toastPref.saved === '0',
     '押すと切れて、保存される', toastPref);
-  check(toastPref.stillOpen, '押してもパネルは閉じない（明るさと同じ）', toastPref.stillOpen);
+  check(toastPref.stillOpen, '押してもパネルは閉じない（テーマと同じ）', toastPref.stillOpen);
 
-  // 矢印キーの行き来は区画の中だけ（明るさの最後から下の区画へ飛び移らない）
-  const arrows = await ev(`(() => {
-    const pop = document.getElementById('settingsPop');
-    const themeOpts = pop.querySelectorAll('[data-theme-choice]');
-    const last = themeOpts[themeOpts.length - 1];
-    last.focus();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    const at = document.activeElement;
-    return { movedTo: at ? (at.dataset.themeChoice || at.dataset.toggle || '') : '',
-             kind: at && at.dataset.themeChoice ? 'theme' : 'other' };
+  // テーマと文字サイズは、押すと開く一覧から選ぶ。選んだらその場で効き、保存され、閉じない
+  const picks = await ev(`(() => {
+    const root = document.documentElement;
+    const pick = (id, value) => {
+      const el = document.getElementById(id);
+      el.value = value;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const theme = document.getElementById('themeSelect');
+    const size = document.getElementById('codeSizeSelect');
+    if (!theme || !size) { return { found: false }; }
+    const before = { theme: theme.value, size: size.value };
+    const choices = Array.from(theme.options).map(o => o.value);
+    const shown = choices.map(value => { pick('themeSelect', value); return root.dataset.theme; });
+    pick('codeSizeSelect', 'large');
+    const result = {
+      found: true,
+      choices: choices,
+      shown: shown,
+      saved: localStorage.getItem('jq-theme'),
+      codeSize: root.dataset.codeSize,
+      stillOpen: !document.getElementById('settingsPop').hidden
+    };
+    pick('themeSelect', before.theme);         // 後の検査に持ち越さない
+    pick('codeSizeSelect', before.size);
+    return result;
   })()`);
-  check(arrows.kind === 'theme', '矢印キーは選んでいる区画の中だけを回る', arrows);
+  check(picks.found && picks.choices.join() === 'system,light,dark,contrast',
+    'テーマの一覧に4つの選択肢がある', picks);
+  check(picks.found && picks.shown.slice(1).join() === 'light,dark,contrast' && picks.saved === 'contrast',
+    'テーマは選ぶとその場で効いて、保存される', picks);
+  check(picks.codeSize === 'large', 'コードの文字サイズも一覧から選べる', picks);
+  check(picks.stillOpen, 'テーマを選んでもパネルは閉じない（見比べられる）', picks);
 
   const quiet = await ev(`(async () => {
     document.body.click();                     // 設定を閉じる
@@ -2395,6 +2477,17 @@ const HELPERS = `window.__t = {
     const before = { width: window.innerWidth, hidden: document.getElementById('toc').hidden };
     const host = document.getElementById('toc');
     if (host.hidden) { return { skipped: true, before: before }; }
+    // 読む列の左右の空き。サイドバーを閉じた広い窓では、目次があっても中央に来る
+    const sideWasHidden = document.body.classList.contains('sidebar-hidden');
+    document.body.classList.add('sidebar-hidden');
+    const area = document.getElementById('content');
+    const sheet = document.querySelector('.step-read').getBoundingClientRect();
+    const gaps = {
+      left: Math.round(sheet.left - area.getBoundingClientRect().left),
+      right: Math.round(area.getBoundingClientRect().left + area.clientWidth - sheet.right),
+      width: Math.round(sheet.width)
+    };
+    document.body.classList.toggle('sidebar-hidden', sideWasHidden);
     const links = [].slice.call(host.querySelectorAll('.toc-link'));
     const labels = links.map(b => b.textContent.trim().replace(/\s+/g, ' '));
     const main = document.getElementById('content');
@@ -2416,7 +2509,7 @@ const HELPERS = `window.__t = {
     window.__t.step('task-${TASK}');
     const inTask = !host.hidden;
     return {
-      inTask: inTask, wanted: taskLink.textContent.trim().replace(/\s+/g, ' '),
+      gaps: gaps, inTask: inTask, wanted: taskLink.textContent.trim().replace(/\s+/g, ' '),
       labels: labels,
       first: first.trim().replace(/\s+/g, ' '),
       jumped: jumped,
@@ -2430,6 +2523,8 @@ const HELPERS = `window.__t = {
     // 問題への移動はヘッダの「レッスンの流れ」が受け持つ。同じ行き先を2か所に置かない
     check(!toc.error && toc.labels.length >= 2 && !toc.labels.some(l => /問題\d/.test(l)),
       '目次に解説の見出しが並ぶ', toc.labels);
+    check(!!toc.gaps && Math.abs(toc.gaps.left - toc.gaps.right) <= 2 && toc.gaps.width === 860,
+      '目次が出ていても、解説は中央に置かれる', toc.gaps);
     check(toc.jumped && Math.abs(toc.offset) <= 24,
       '目次を押すとその段の先頭へスクロールする', { offset: toc.offset, jumped: toc.jumped });
     check(toc.current === toc.wanted && toc.current !== toc.first, '読んでいる段へ印が移る',
@@ -2654,8 +2749,18 @@ const HELPERS = `window.__t = {
     const ta = block.querySelector('.editor-input');
     ta.focus();
     document.execCommand('insertText', false, '/*書きかけ*/');
-    block.querySelector('.code-head .task-focus-btn').click();
+    const button = block.querySelector('.task-focus-btn');
+    button.click();
+    const restore = document.querySelector('.task-focus [data-role="restore"]').getBoundingClientRect();
+    const back = button.getBoundingClientRect();
+    window.__f.back = { label: button.textContent.trim(), count: block.querySelectorAll('.task-focus-btn').length,
+      gap: Math.round(back.left - restore.right), level: Math.round(back.top - restore.top),
+      seen: back.width > 0 && back.right <= innerWidth };
   })()`);
+  const backBtn = await ev(`window.__f.back`);
+  check(backBtn.label === '元の表示に戻す' && backBtn.count === 1 && backBtn.seen
+    && backBtn.gap >= 0 && backBtn.gap <= 12 && backBtn.level === 0,
+    '「元の表示に戻す」は「ひな形に戻す」の右に出る（押した所から動かない）', backBtn);
   // 結果が出る前（コード欄がいちばん高いとき）に見る。書く欄が枠より低いと、下に敷いた
   // 色付けと高さが食い違い、スクロールした位置で文字とカーソルがずれる
   const filled = await ev(`(() => {

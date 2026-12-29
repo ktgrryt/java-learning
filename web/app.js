@@ -5758,7 +5758,7 @@
    *
    * 見出しは**描いたDOMから拾う**（解説のMarkdownを2回解析しない）。`h2` `h3` に id を振る。
    */
-  var TOC_READING_WIDTH = 860;   // .step-read の max-width と合わせる
+  var TOC_READING_WIDTH = 860;   // style.css の --read-w と合わせる
   // #content の余白ぶん（左 32px ＋ 柱との隙間 12px）に、少しの余裕を足した値。
   // 大きすぎると広い窓でも目次が出ず、小さすぎると読む列が縮む。
   var TOC_SPARE = 64;
@@ -6030,7 +6030,6 @@
           + reviewWeightLevel(weight) + '">' + esc(reviewWeightText(weight)) + '</span>'
         : '') +
          bookmarkButtonHtml(lesson.id, task) +
-         taskFocusButtonHtml() +
       '</div>' +
 
       // 左＝読むもの（課題・ヒント・模範解答）、右＝書くもの（コード・結果）。
@@ -6112,10 +6111,8 @@
     var hintBtn = block.querySelector('.hint-btn');
     if (hintBtn) { hintBtn.addEventListener('click', function () { revealNextHint(n); }); }
     bindBookmarkButtons(block);
-    [].forEach.call(block.querySelectorAll('.task-focus-btn'), function (button) {
-      button.addEventListener('click', function () {
-        if (taskFocus) { leaveTaskFocus(true); } else { enterTaskFocus(n); }
-      });
+    block.querySelector('.task-focus-btn').addEventListener('click', function () {
+      if (taskFocus) { leaveTaskFocus(true); } else { enterTaskFocus(n); }
     });
 
     // 開示済みヒントの描画は、このかたまりを document に挿してから
@@ -6142,13 +6139,30 @@
     result: { key: 'jq-focus-result', css: '--focus-result', initial: 34, min: 8, max: 70 }
   };
 
+  /**
+   * 広げるボタンと戻すボタンは同じ1つで、コード欄の見出しの右端から動かない
+   * （押した所をもう一度押せば戻る）。文字と印だけを {@link setTaskFocusButton} が替える。
+   */
   function taskFocusButtonHtml() {
-    return '<button type="button" class="ghost-btn task-focus-btn"'
-      + ' title="この問題だけを画面いっぱいに広げます">'
+    return '<button type="button" class="ghost-btn task-focus-btn" title="' + FOCUS_BUTTON.off.title + '">'
       + '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">'
-      + '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor"'
+      + '<path d="' + FOCUS_BUTTON.off.icon + '" fill="none" stroke="currentColor"'
       + ' stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-      + '<span>全画面</span></button>';
+      + '<span>' + FOCUS_BUTTON.off.label + '</span></button>';
+  }
+
+  var FOCUS_BUTTON = {
+    off: { label: '全画面', title: 'この問題だけを画面いっぱいに広げます',
+      icon: 'M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4' },
+    on: { label: '元の表示に戻す', title: '元の表示に戻す（コードを書く欄の外なら Esc でも戻ります）',
+      icon: 'M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4' }
+  };
+
+  function setTaskFocusButton(button, on) {
+    var look = on ? FOCUS_BUTTON.on : FOCUS_BUTTON.off;
+    button.querySelector('span').textContent = look.label;
+    button.querySelector('path').setAttribute('d', look.icon);
+    button.title = look.title;
   }
 
   function focusSplitSize(split) {
@@ -6281,9 +6295,8 @@
     } else {
       head.insertBefore(buildFocusNav(lesson, taskId), head.querySelector('.bookmark-btn'));
     }
-    var toggle = head.querySelector('.task-focus-btn');
-    toggle.querySelector('span').textContent = '元の表示に戻す';
-    toggle.title = '元の表示に戻す（コードを書く欄の外なら Esc でも戻ります）';
+    var toggle = block.querySelector('.task-focus-btn');
+    setTaskFocusButton(toggle, true);
 
     // 後ろに隠れたものへ Tab で入れないようにする。パネルから #content まで遡り、
     // 途中の兄弟を止める（パネル自身の祖先を止めると、パネルごと動かなくなる）。
@@ -6313,7 +6326,6 @@
     if (!taskFocus) { return; }
     var was = taskFocus;
     var block = was.block;
-    var toggle = block.querySelector('.task-block-head .task-focus-btn');
     taskFocus = null;
     if (byUser) { reviewInFocus = false; }
 
@@ -6324,8 +6336,7 @@
       function (el) { el.remove(); });
     var footer = block.querySelector('#reviewFooter');
     if (footer) { block.closest('.lesson-view').appendChild(footer); }
-    toggle.querySelector('span').textContent = '全画面';
-    toggle.title = 'この問題だけを画面いっぱいに広げます';
+    setTaskFocusButton(block.querySelector('.task-focus-btn'), false);
 
     was.inert.forEach(function (el) { el.inert = false; });
     block.classList.remove('task-focus');
@@ -7068,6 +7079,9 @@
    * 結果は採点と同じ枠（#result-…）へ出す。1問1枚のパネルに箱を増やすと、どちらが
    * 最後の結果なのか読めなくなるため。入力は欄の中身をそのまま渡す（末尾の改行は
    * サーバ側の JavaRunner が足す）。
+   *
+   * 出力を見たあとコードへ戻れるように、結果は見出しで折りたためる（畳むと、縮めていた
+   * コード欄が元の高さへ戻る → style.css の .card-try）。走らせるたびに開いた形で出す。
    */
   function tryRun(taskId) {
     if (busyTask) { return; }
@@ -7087,11 +7101,11 @@
     })
       .then(function (res) {
         result.innerHTML =
-          '<div class="card card-result card-try">' +
-          '  <div class="try-result-head"><b>試しに実行した結果</b>' +
-          '  <small>採点はしていません</small></div>' +
+          '<details class="card card-result card-try" open>' +
+          '  <summary class="try-result-head"><b>試しに実行した結果</b>' +
+          '  <small>採点はしていません</small></summary>' +
           renderRunOutput(res) +
-          '</div>';
+          '</details>';
       })
       .catch(function (e) { showError(e, taskId); })
       .then(function () { setBusy(taskId, false, null, 'try'); revealResult(taskId); });
@@ -7369,9 +7383,9 @@
         + '<ul class="case-results">' + folded.map(function (c) { return caseResultHtml(c, sqlTask); }).join('')
         + '</ul></details>';
     }
-    if (passed.length) {
-      html += '<details class="case-passed"><summary>' + (res.allPass ? 'テストの内容' : '合っていたケース ' + passed.length + '件')
-        + '</summary><ul class="case-results">'
+    // 全部通ったときは出さない。中身はケースの名前だけで、開いても確かめられるものが無い
+    if (passed.length && !res.allPass) {
+      html += '<details class="case-passed"><summary>合っていたケース ' + passed.length + '件</summary><ul class="case-results">'
         + passed.map(function (c) { return caseResultHtml(c, sqlTask); }).join('') + '</ul></details>';
     }
 
@@ -8263,8 +8277,21 @@
   }
 
   /**
+   * ヘッダのボタンから開く箱（コインの履歴・用語辞典・設定）を、ボタンの真下へ寄せる。
+   * 右端をボタンの右端にそろえ、左右どちらも画面の端から最低8pxは空ける。
+   * 右端だけを見ていると、右から2つめのボタンの箱がスマートフォンで左へはみ出す。
+   */
+  function placeUnderButton(pop, btn) {
+    var r = btn.getBoundingClientRect();
+    var most = window.innerWidth - pop.offsetWidth - 8;
+    pop.style.top = Math.round(r.bottom + 8) + 'px';
+    pop.style.left = 'auto';
+    pop.style.right = Math.max(8, Math.min(most, Math.round(window.innerWidth - r.right))) + 'px';
+  }
+
+  /**
    * ヘッダのコインを押したときの開閉。箱は body 直下にあるので、位置は自分で測って
-   * ボタンの真下へ寄せる（設定パネル setupSettings と同じ作り）。
+   * ボタンの真下へ寄せる（{@link placeUnderButton}）。
    */
   function setupCoinLog() {
     var btn = document.getElementById('statCafe');
@@ -8273,15 +8300,11 @@
 
     function isOpen() { return !pop.hidden; }
 
-    function place() {
-      var r = btn.getBoundingClientRect();
-      pop.style.top = Math.round(r.bottom + 8) + 'px';
-      pop.style.left = 'auto';
-      // 右端をボタンの右端にそろえ、画面外に出ないよう最低8pxは残す
-      pop.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
-    }
+    function place() { placeUnderButton(pop, btn); }
 
     function open() {
+      closeSettings();         // 同じ列から2枚が重なって出ないように
+      closeGlossary();
       pop.innerHTML = coinLogHtml();
       pop.hidden = false;
       btn.setAttribute('aria-expanded', 'true');
@@ -8808,20 +8831,22 @@
   applySidebarVisibility();
   bindSidebarSearch();
 
-  // ── 設定（明るさ / 版 / 実行環境 / 進捗のリセット） ───────────────
+  // ── 設定（テーマ / 版 / 実行環境 / 進捗のリセット） ───────────────
   //
-  // ヘッダの右端に置く設定ボタンひとつにまとめてある。以前は明るさだけがヘッダのボタンで、
+  // ヘッダの右端に置く設定ボタンひとつにまとめてある。以前はテーマだけがヘッダのボタンで、
   // 進捗のリセットは学習ホームの最下部にあった。設定と呼べるものが2箇所に分かれていて、
   // しかもリセットは「章を選ぶ」の下まで下がらないと見つからなかった。
   //
-  // 明るさの読み書きと data-theme の管理は theme.js に置いてある。ここは見た目だけ。
-  // 押すたびに順番に回す形にはしていない。3択だと目的の設定まで最大2回押すことになり、
-  // 次に何が来るかも読めないので、3つ並べて選ばせる。
+  // テーマの読み書きと data-theme の管理は theme.js に置いてある。ここは見た目だけ。
+  // 選択肢はパネルに並べず、押すと開く一覧（select）から選ばせる。並べると選択肢が増える
+  // たびにパネルが縦に伸び、ふだん見たい「いまの値」が埋もれる。
   var THEME_LABELS = {
-    light:  { label: 'ライト' },
-    dark:   { label: 'ダーク' },
-    system: { label: 'システム' }
+    system:   'システムに合わせる',
+    light:    'ライト',
+    dark:     'ダーク',
+    contrast: 'ハイコントラスト'
   };
+  var CODE_SIZE_LABELS = { small: '小', normal: '標準', large: '大' };
 
   // 実行環境（/api/env）。動いているJVMとOSの話なので、開くたびに取り直す必要はない。
   // 起動時に1回だけ取っておき、設定を開いたときには既に手元にある状態にする
@@ -8913,24 +8938,21 @@
       found ? '設定を開く（新しい版が公開されています）' : '設定を開く');
   }
 
-  function themeChoicesHtml() {
-    var pref = window.JQTheme ? window.JQTheme.get() : 'system';
-    return (window.JQTheme ? window.JQTheme.CHOICES : ['system']).map(function (key) {
-      var meta = THEME_LABELS[key] || THEME_LABELS.system;
-      return '<button class="theme-opt" type="button" role="radio"'
-        + ' data-theme-choice="' + key + '"'
-        + ' aria-checked="' + (key === pref ? 'true' : 'false') + '">'
-        + '<span class="theme-opt-label">' + esc(meta.label) + '</span>'
-        + '<span class="theme-opt-check" aria-hidden="true">✓</span>'
-        + '</button>';
-    }).join('');
+  /** 選択肢から1つを選ぶ1行（テーマ・コードの文字サイズ）。labels は {値: 表示名}。 */
+  function settingsSelectHtml(id, label, choices, labels, current) {
+    return '<label class="settings-pick"><span>' + esc(label) + '</span>'
+      + '<select id="' + id + '">'
+      + choices.map(function (key) {
+        return '<option value="' + key + '"' + (key === current ? ' selected' : '') + '>'
+          + esc(labels[key]) + '</option>';
+      }).join('')
+      + '</select></label>';
   }
 
   /**
    * オン/オフの1行（報酬の通知・更新の確認）。切るか入れるかの2つだけなので、
-   * 明るさの3択（.theme-opt）のように選択肢を縦に並べず、行そのものをボタンにして
-   * 右端にスイッチを置く。いまどちらなのかがスイッチの形だけで分かり、
-   * 区画の見出し（.settings-h）も要らなくなる。
+   * テーマのように一覧を開かせず、行そのものをボタンにして右端にスイッチを置く。
+   * いまどちらなのかがスイッチの形だけで分かり、区画の見出し（.settings-h）も要らなくなる。
    */
   function settingsSwitchHtml(key, label, on) {
     return '<button class="settings-switch" type="button" role="switch"'
@@ -8944,7 +8966,7 @@
   }
 
   /**
-   * 切り替えたときの印。明るさと同じで、押してもパネルは閉じない。
+   * 切り替えたときの印。テーマと同じで、押してもパネルは閉じない。
    * ここで innerHTML を作り替えないこと（押したボタンがDOMから消え、続いて document へ
    * 上がるクリックが「外を押した」と判定されて閉じる）。
    */
@@ -9059,21 +9081,6 @@
     if (note) { note.innerHTML = updateNoteHtml(); }
   }
 
-  function codeSizeChoicesHtml() {
-    var current = window.JQTheme && window.JQTheme.getCodeSize ? window.JQTheme.getCodeSize() : 'normal';
-    var items = [
-      { id: 'small', label: '小' },
-      { id: 'normal', label: '標準' },
-      { id: 'large', label: '大' }
-    ];
-    return items.map(function (item) {
-      return '<button class="settings-seg-btn" type="button" role="radio"'
-        + ' data-code-size="' + item.id + '"'
-        + ' aria-checked="' + (item.id === current ? 'true' : 'false') + '">'
-        + item.label + '</button>';
-    }).join('');
-  }
-
   function settingsHtml() {
     return ''
       + '<div class="settings-top">'
@@ -9086,18 +9093,14 @@
       // 開いた人がまずその理由を読める場所に置く（下に置くと、背の低い画面では
       // スクロールするまで見えない）。印の付いていない普段は空のまま何も出ない。
       + '  <div id="settingsUpdateNote">' + updateNoteHtml() + '</div>'
-      + '  <section class="settings-group">'
-      + '    <h3 class="settings-h">画面の明るさ</h3>'
-      + '    <div class="settings-choices" role="radiogroup" aria-label="画面の明るさ">'
-      + themeChoicesHtml()
-      + '    </div>'
-      + '  </section>'
-      + '  <section class="settings-group">'
-      + '    <h3 class="settings-h">コードの文字サイズ</h3>'
-      + '    <div class="settings-seg" role="radiogroup" aria-label="コードの文字サイズ">'
-      + codeSizeChoicesHtml()
-      + '    </div>'
-      + '  </section>'
+      + (window.JQTheme
+        ? '  <section class="settings-group">'
+          + settingsSelectHtml('themeSelect', 'テーマ',
+            window.JQTheme.CHOICES, THEME_LABELS, window.JQTheme.get())
+          + settingsSelectHtml('codeSizeSelect', 'コードの文字サイズ',
+            window.JQTheme.CODE_SIZES, CODE_SIZE_LABELS, window.JQTheme.getCodeSize())
+          + '  </section>'
+        : '')
       + '  <section class="settings-group">'
       + settingsSwitchHtml('toast', '報酬の通知', rewardToastOn)
       + '    <p class="settings-note">確認クイズに正解したときや、カフェに入ったときに出る「+○○コイン」です。切ってもコインは入ります。</p>'
@@ -9163,13 +9166,7 @@
 
     function isOpen() { return !pop.hidden; }
 
-    function place() {
-      var r = btn.getBoundingClientRect();
-      pop.style.top = Math.round(r.bottom + 8) + 'px';
-      pop.style.left = 'auto';
-      // 右端をボタンの右端にそろえ、画面外に出ないよう最低8pxは残す
-      pop.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
-    }
+    function place() { placeUnderButton(pop, btn); }
 
     function open() {
       closeCoinLog();          // 同じ列から2枚が重なって出ないように
@@ -9198,8 +9195,7 @@
     pop.addEventListener('click', function (e) {
       var hit = e.target.closest ? e.target.closest('[data-role="close"]') : null;
       if (hit) { close(true); return; }
-      // オン/オフのスイッチ。押しても閉じない（明るさと同じ手触り）。
-      // 明るさ（.theme-opt）とは別のクラスなので取り違えは起きないが、受け口は1つにまとめる。
+      // オン/オフのスイッチ。押しても閉じない（テーマと同じ手触り）。
       var sw = e.target.closest ? e.target.closest('[data-toggle]') : null;
       if (sw) {
         var turnOn = sw.getAttribute('aria-checked') !== 'true';
@@ -9211,14 +9207,6 @@
           repaintSettingsSwitch(pop, 'update', updateCheckOn);
           repaintSettingsInfo();   // 「最新版」の行を出し入れする（スイッチは別の区画）
         }
-        return;
-      }
-      var opt = e.target.closest ? e.target.closest('[data-theme-choice]') : null;
-      // 明るさは選んでも閉じない。3つを見比べながら決められるようにする
-      if (opt && window.JQTheme) { window.JQTheme.set(opt.dataset.themeChoice); return; }
-      var sizeOpt = e.target.closest ? e.target.closest('[data-code-size]') : null;
-      if (sizeOpt && window.JQTheme && window.JQTheme.setCodeSize) {
-        window.JQTheme.setCodeSize(sizeOpt.dataset.codeSize);
         return;
       }
       var tour = e.target.closest ? e.target.closest('[data-tour]') : null;
@@ -9243,7 +9231,10 @@
     });
 
     pop.addEventListener('change', function (e) {
-      if (e.target && e.target.id === 'importProgressInput') {
+      // テーマと文字サイズは選んでも閉じない。画面に効いたのを見て選び直せるようにする
+      if (e.target.id === 'themeSelect') { window.JQTheme.set(e.target.value); return; }
+      if (e.target.id === 'codeSizeSelect') { window.JQTheme.setCodeSize(e.target.value); return; }
+      if (e.target.id === 'importProgressInput') {
         var file = e.target.files && e.target.files[0];
         e.target.value = '';
         if (file) { importProgressFile(file); }
@@ -9255,50 +9246,11 @@
       if (isOpen() && !pop.contains(e.target) && !btn.contains(e.target)) { close(false); }
     });
     document.addEventListener('keydown', function (e) {
-      if (!isOpen()) { return; }
-      if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
-      var isNext = e.key === 'ArrowDown' || e.key === 'ArrowRight';
-      var isPrev = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
-      if (!isNext && !isPrev) { return; }
-      // 選択肢の並び（明るさやコードサイズ）の中にいるときだけ、矢印キーで行き来する。
-      // 範囲はいま居る区画に限る（パネル全部から集めると、区画をまたいで飛び移る）。
-      var group = document.activeElement && document.activeElement.closest
-        ? document.activeElement.closest('[role="radiogroup"]') : null;
-      if (!group || !pop.contains(group)) { return; }
-      var opts = Array.prototype.slice.call(group.querySelectorAll('[role="radio"]'));
-      var at = opts.indexOf(document.activeElement);
-      if (at < 0) { return; }
-      e.preventDefault();
-      var to = opts[(at + (isNext ? 1 : -1) + opts.length) % opts.length];
-      if (to) { to.focus(); }
+      if (isOpen() && e.key === 'Escape') { e.preventDefault(); close(true); }
     });
 
     // 画面を動かすと測った位置がずれるので、開いたまま置いていかない
     window.addEventListener('resize', function () { if (isOpen()) { place(); } });
-
-    // 明るさやコード文字サイズが変わったときは印だけ書き換える（innerHTML は作り替えない）。
-    if (window.JQTheme) {
-      window.JQTheme.onChange(function () {
-        if (!isOpen()) { return; }
-        var pref = window.JQTheme.get();
-        var opts = pop.querySelectorAll('.theme-opt');
-        for (var i = 0; i < opts.length; i++) {
-          opts[i].setAttribute('aria-checked',
-            opts[i].dataset.themeChoice === pref ? 'true' : 'false');
-        }
-      });
-      if (window.JQTheme.onCodeSizeChange) {
-        window.JQTheme.onCodeSizeChange(function () {
-          if (!isOpen()) { return; }
-          var size = window.JQTheme.getCodeSize();
-          var opts = pop.querySelectorAll('.settings-seg-btn');
-          for (var i = 0; i < opts.length; i++) {
-            opts[i].setAttribute('aria-checked',
-              opts[i].dataset.codeSize === size ? 'true' : 'false');
-          }
-        });
-      }
-    }
   }
 
   function closeGlossary() {
@@ -9324,12 +9276,7 @@
       return l ? displayLessonId(l) + ' ' + l.title : lessonId;
     }
 
-    function place() {
-      var r = btn.getBoundingClientRect();
-      pop.style.top = Math.round(r.bottom + 8) + 'px';
-      pop.style.left = 'auto';
-      pop.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
-    }
+    function place() { placeUnderButton(pop, btn); }
 
     function refreshList() {
       var list = pop.querySelector('#glossaryList');
@@ -9337,10 +9284,9 @@
         list.innerHTML = window.JQGlossary.renderList(currentQuery, currentCat, lessonLabel);
       }
       [].forEach.call(pop.querySelectorAll('[data-glossary-cat]'), function (tab) {
-        var active = tab.getAttribute('data-glossary-cat') === currentCat;
-        tab.classList.toggle('is-active', active);
-        tab.setAttribute('aria-pressed', String(active));
+        tab.setAttribute('aria-checked', String(tab.getAttribute('data-glossary-cat') === currentCat));
       });
+      pop.querySelector('#glossaryClear').hidden = !currentQuery;
     }
 
     function open() {
@@ -9368,6 +9314,13 @@
     pop.addEventListener('click', function (e) {
       var hit = e.target.closest ? e.target.closest('[data-role="close"]') : null;
       if (hit) { close(true); return; }
+      if (e.target.closest && e.target.closest('#glossaryClear')) {
+        var input = pop.querySelector('#glossarySearch');
+        input.value = currentQuery = '';
+        refreshList();
+        input.focus();
+        return;
+      }
       var tab = e.target.closest ? e.target.closest('[data-glossary-cat]') : null;
       if (tab) {
         currentCat = tab.getAttribute('data-glossary-cat') || 'all';
