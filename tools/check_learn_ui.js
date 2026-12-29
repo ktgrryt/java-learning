@@ -420,6 +420,9 @@ const HELPERS = `window.__t = {
       reward: (reward ? reward.textContent : '').replace(/\\s+/g, ' ').trim(),
       nextButton: !!document.getElementById('lessonNextBtn'),
       stamp: !!document.querySelector('#result-${TASK} .pass-panel .stamp'),
+      title: (document.querySelector('#result-${TASK} .pass-panel h3') || {}).textContent || '',
+      gap: Math.round(document.querySelector('#task-${TASK} .task-work').getBoundingClientRect().bottom
+        - document.querySelector('#result-${TASK} > .card').getBoundingClientRect().bottom),
       goesTo: (document.querySelector('#result-${TASK} [data-role="pass-next"]') || { dataset: {} }).dataset.step || '',
       stepDone: !!document.querySelector('.lesson-step[data-step="task-${TASK}"] .check-icon'),
       submitResponse: window.__jqSubmits[window.__jqSubmits.length - 1] || null
@@ -428,6 +431,8 @@ const HELPERS = `window.__t = {
   check(pass.verdict === 'ok' && pass.stamp, '模範解答が合格として描かれる', {
     verdict: pass.verdict, stamp: pass.stamp, text: pass.text
   });
+  check(pass.title === '正解' && Math.abs(pass.gap) <= 1,
+    '合格の見出しは「正解」だけで、1枚の下に余白を残さない', { title: pass.title, gap: pass.gap });
   check(pass.passedCases === 0, '全部通ったときは、ケースの一覧を出さない', { passed: pass.passedCases, text: pass.text });
   check(pass.stars === '1' && pass.status.indexOf('クリア済み') >= 0 && pass.stepDone,
     '★が増え、問題の見出しと「レッスンの流れ」に済みの印が付く',
