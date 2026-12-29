@@ -705,6 +705,21 @@ const KEYS = {
   check(more.before.open === 0 && more.before.seen === 0 && more.after === more.inside,
     '折りたたみは閉じて始まり、押すと中身が全部見える', more);
 
+  // ── 冒頭コールアウト（「この回でできるようになること」）────────
+  const goal = await ev(`(() => {
+    const el = document.querySelector('.card-explain .md-goal');
+    const label = el && el.querySelector('.md-goal-label');
+    const body = el && el.querySelector('.md-goal-body');
+    return {
+      found: !!el,
+      label: label ? label.textContent.trim() : '',
+      bodyLen: body ? body.textContent.trim().length : 0,
+      leaked: document.querySelector('.card-explain').textContent.indexOf('この回でできるようになること …') >= 0
+    };
+  })()`);
+  check(goal.found && goal.label === 'この回でできるようになること' && goal.bodyLen > 0 && !goal.leaked,
+    `${MORE_LESSON} の冒頭に「この回でできるようになること」のコールアウトが描かれている`, goal);
+
   // ── 編集欄の高さ（書いたコードに合わせて伸びる）────────────────────
   // 固定11行だと**ひな形の81%が開いた時点から隠れる**（→ docs/guide.md
   // 「高さは書いたコードに合わせて伸びます」）。行数はここで作るので、教材の長さに依存しない。
