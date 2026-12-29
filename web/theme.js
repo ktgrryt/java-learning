@@ -1,20 +1,20 @@
 /*
- * 画面の明るさ（ライト / ダーク / システムに合わせる）。
+ * 画面のテーマ（システムに合わせる / ライト / ダーク / ハイコントラスト）。
  *
  * このファイルだけは <head> で、style.css の後・本文が描かれる前に読み込む。
  * <html data-theme> を先に決めておかないと、保存した設定が効くまでの一瞬だけ
  * 既定のダークが見えてしまう。ライトを選んでいる人には毎回チカッと光るので、
  * app.js（本文の末尾で読む）とは分けて先に走らせている。
  *
- * 覚える値は 'light' / 'dark' / 'system' の3つ。
- * CSSに渡すのは解決後の 'light' / 'dark' だけで、'system' は OS の設定に読み替える。
- * こうしておくと、CSS側はライトとダークの2枚を持つだけで済む。
+ * 覚える値は 'system' / 'light' / 'dark' / 'contrast' の4つ（並びは設定の一覧に出る順）。
+ * CSSに渡すのは解決後の値だけで、'system' は OS の設定から 'light' / 'dark' に読み替える。
+ * こうしておくと、CSS側は配色を持つだけで済む。
  */
 (function () {
   'use strict';
 
   var KEY = 'jq-theme';
-  var CHOICES = ['light', 'dark', 'system'];
+  var CHOICES = ['system', 'light', 'dark', 'contrast'];
   var FALLBACK = 'system';
 
   var CODE_SIZE_KEY = 'jq-code-size';
@@ -24,7 +24,6 @@
   // ライト側を見る。ダーク側を見ると、どちらでもない環境（判定できない古い
   // ブラウザ）で「ライト扱い」になってしまう。既定はダークに寄せたいので逆にする。
   var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
-  var listeners = [];
   var codeSizeListeners = [];
 
   /** 保存されている設定を読む。壊れた値や未設定なら 'system'。 */
@@ -50,9 +49,9 @@
   function read() { return current; }
   function readCodeSize() { return currentCodeSize; }
 
-  /** 設定を、CSSが解釈できる 'light' / 'dark' に解決する。 */
+  /** 設定を、CSSが解釈できる 'light' / 'dark' / 'contrast' に解決する。 */
   function resolve(pref) {
-    if (pref === 'light' || pref === 'dark') { return pref; }
+    if (pref !== 'system') { return pref; }
     return media && media.matches ? 'light' : 'dark';
   }
 
@@ -69,14 +68,6 @@
     }
   }
 
-  function notify() {
-    var pref = read();
-    var eff = resolve(pref);
-    for (var i = 0; i < listeners.length; i++) {
-      listeners[i](pref, eff);
-    }
-  }
-
   function notifyCodeSize() {
     var size = readCodeSize();
     for (var i = 0; i < codeSizeListeners.length; i++) {
@@ -88,7 +79,6 @@
     if (CHOICES.indexOf(pref) < 0) { return; }
     current = pref;
     apply();       // 保存できなくても、今開いている画面には必ず効かせる
-    notify();
     try { localStorage.setItem(KEY, pref); } catch (e) { /* 次回に持ち越せないだけ */ }
   }
 
@@ -101,12 +91,10 @@
   }
 
   // 「システムに合わせる」を選んでいる間は、OS側の切り替えにその場で追従する。
-  // 他の2つを選んでいるときは、OSが変わっても動かさない（明示的に選んだ方を尊重する）。
+  // ほかを選んでいるときは、OSが変わっても動かさない（明示的に選んだ方を尊重する）。
   if (media) {
     var onSystemChange = function () {
-      if (read() !== 'system') { return; }
-      apply();
-      notify();
+      if (read() === 'system') { apply(); }
     };
     if (media.addEventListener) { media.addEventListener('change', onSystemChange); }
     else if (media.addListener) { media.addListener(onSystemChange); }   // 古いSafari
@@ -118,13 +106,11 @@
   window.JQTheme = {
     CHOICES: CHOICES,
     CODE_SIZES: CODE_SIZES,
-    /** 保存されている設定（'light' / 'dark' / 'system'）。 */
+    /** 保存されている設定（'system' / 'light' / 'dark' / 'contrast'）。 */
     get: read,
-    /** いま実際に出ている配色（'light' / 'dark'）。 */
+    /** いま実際に出ている配色（'light' / 'dark' / 'contrast'）。 */
     effective: function () { return resolve(read()); },
     set: set,
-    /** 設定が変わったとき、または system 追従でOS側が変わったときに呼ばれる。 */
-    onChange: function (fn) { listeners.push(fn); },
     /** 保存されているコード文字サイズ（'small' / 'normal' / 'large'）。 */
     getCodeSize: readCodeSize,
     setCodeSize: setCodeSize,

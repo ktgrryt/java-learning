@@ -8808,20 +8808,22 @@
   applySidebarVisibility();
   bindSidebarSearch();
 
-  // ── 設定（明るさ / 版 / 実行環境 / 進捗のリセット） ───────────────
+  // ── 設定（テーマ / 版 / 実行環境 / 進捗のリセット） ───────────────
   //
-  // ヘッダの右端に置く設定ボタンひとつにまとめてある。以前は明るさだけがヘッダのボタンで、
+  // ヘッダの右端に置く設定ボタンひとつにまとめてある。以前はテーマだけがヘッダのボタンで、
   // 進捗のリセットは学習ホームの最下部にあった。設定と呼べるものが2箇所に分かれていて、
   // しかもリセットは「章を選ぶ」の下まで下がらないと見つからなかった。
   //
-  // 明るさの読み書きと data-theme の管理は theme.js に置いてある。ここは見た目だけ。
-  // 押すたびに順番に回す形にはしていない。3択だと目的の設定まで最大2回押すことになり、
-  // 次に何が来るかも読めないので、3つ並べて選ばせる。
+  // テーマの読み書きと data-theme の管理は theme.js に置いてある。ここは見た目だけ。
+  // 選択肢はパネルに並べず、押すと開く一覧（select）から選ばせる。並べると選択肢が増える
+  // たびにパネルが縦に伸び、ふだん見たい「いまの値」が埋もれる。
   var THEME_LABELS = {
-    light:  { label: 'ライト' },
-    dark:   { label: 'ダーク' },
-    system: { label: 'システム' }
+    system:   'システムに合わせる',
+    light:    'ライト',
+    dark:     'ダーク',
+    contrast: 'ハイコントラスト'
   };
+  var CODE_SIZE_LABELS = { small: '小', normal: '標準', large: '大' };
 
   // 実行環境（/api/env）。動いているJVMとOSの話なので、開くたびに取り直す必要はない。
   // 起動時に1回だけ取っておき、設定を開いたときには既に手元にある状態にする
@@ -8913,24 +8915,21 @@
       found ? '設定を開く（新しい版が公開されています）' : '設定を開く');
   }
 
-  function themeChoicesHtml() {
-    var pref = window.JQTheme ? window.JQTheme.get() : 'system';
-    return (window.JQTheme ? window.JQTheme.CHOICES : ['system']).map(function (key) {
-      var meta = THEME_LABELS[key] || THEME_LABELS.system;
-      return '<button class="theme-opt" type="button" role="radio"'
-        + ' data-theme-choice="' + key + '"'
-        + ' aria-checked="' + (key === pref ? 'true' : 'false') + '">'
-        + '<span class="theme-opt-label">' + esc(meta.label) + '</span>'
-        + '<span class="theme-opt-check" aria-hidden="true">✓</span>'
-        + '</button>';
-    }).join('');
+  /** 選択肢から1つを選ぶ1行（テーマ・コードの文字サイズ）。labels は {値: 表示名}。 */
+  function settingsSelectHtml(id, label, choices, labels, current) {
+    return '<label class="settings-pick"><span>' + esc(label) + '</span>'
+      + '<select id="' + id + '">'
+      + choices.map(function (key) {
+        return '<option value="' + key + '"' + (key === current ? ' selected' : '') + '>'
+          + esc(labels[key]) + '</option>';
+      }).join('')
+      + '</select></label>';
   }
 
   /**
    * オン/オフの1行（報酬の通知・更新の確認）。切るか入れるかの2つだけなので、
-   * 明るさの3択（.theme-opt）のように選択肢を縦に並べず、行そのものをボタンにして
-   * 右端にスイッチを置く。いまどちらなのかがスイッチの形だけで分かり、
-   * 区画の見出し（.settings-h）も要らなくなる。
+   * テーマのように一覧を開かせず、行そのものをボタンにして右端にスイッチを置く。
+   * いまどちらなのかがスイッチの形だけで分かり、区画の見出し（.settings-h）も要らなくなる。
    */
   function settingsSwitchHtml(key, label, on) {
     return '<button class="settings-switch" type="button" role="switch"'
@@ -8944,7 +8943,7 @@
   }
 
   /**
-   * 切り替えたときの印。明るさと同じで、押してもパネルは閉じない。
+   * 切り替えたときの印。テーマと同じで、押してもパネルは閉じない。
    * ここで innerHTML を作り替えないこと（押したボタンがDOMから消え、続いて document へ
    * 上がるクリックが「外を押した」と判定されて閉じる）。
    */
@@ -9059,21 +9058,6 @@
     if (note) { note.innerHTML = updateNoteHtml(); }
   }
 
-  function codeSizeChoicesHtml() {
-    var current = window.JQTheme && window.JQTheme.getCodeSize ? window.JQTheme.getCodeSize() : 'normal';
-    var items = [
-      { id: 'small', label: '小' },
-      { id: 'normal', label: '標準' },
-      { id: 'large', label: '大' }
-    ];
-    return items.map(function (item) {
-      return '<button class="settings-seg-btn" type="button" role="radio"'
-        + ' data-code-size="' + item.id + '"'
-        + ' aria-checked="' + (item.id === current ? 'true' : 'false') + '">'
-        + item.label + '</button>';
-    }).join('');
-  }
-
   function settingsHtml() {
     return ''
       + '<div class="settings-top">'
@@ -9086,18 +9070,14 @@
       // 開いた人がまずその理由を読める場所に置く（下に置くと、背の低い画面では
       // スクロールするまで見えない）。印の付いていない普段は空のまま何も出ない。
       + '  <div id="settingsUpdateNote">' + updateNoteHtml() + '</div>'
-      + '  <section class="settings-group">'
-      + '    <h3 class="settings-h">画面の明るさ</h3>'
-      + '    <div class="settings-choices" role="radiogroup" aria-label="画面の明るさ">'
-      + themeChoicesHtml()
-      + '    </div>'
-      + '  </section>'
-      + '  <section class="settings-group">'
-      + '    <h3 class="settings-h">コードの文字サイズ</h3>'
-      + '    <div class="settings-seg" role="radiogroup" aria-label="コードの文字サイズ">'
-      + codeSizeChoicesHtml()
-      + '    </div>'
-      + '  </section>'
+      + (window.JQTheme
+        ? '  <section class="settings-group">'
+          + settingsSelectHtml('themeSelect', 'テーマ',
+            window.JQTheme.CHOICES, THEME_LABELS, window.JQTheme.get())
+          + settingsSelectHtml('codeSizeSelect', 'コードの文字サイズ',
+            window.JQTheme.CODE_SIZES, CODE_SIZE_LABELS, window.JQTheme.getCodeSize())
+          + '  </section>'
+        : '')
       + '  <section class="settings-group">'
       + settingsSwitchHtml('toast', '報酬の通知', rewardToastOn)
       + '    <p class="settings-note">確認クイズに正解したときや、カフェに入ったときに出る「+○○コイン」です。切ってもコインは入ります。</p>'
@@ -9198,8 +9178,7 @@
     pop.addEventListener('click', function (e) {
       var hit = e.target.closest ? e.target.closest('[data-role="close"]') : null;
       if (hit) { close(true); return; }
-      // オン/オフのスイッチ。押しても閉じない（明るさと同じ手触り）。
-      // 明るさ（.theme-opt）とは別のクラスなので取り違えは起きないが、受け口は1つにまとめる。
+      // オン/オフのスイッチ。押しても閉じない（テーマと同じ手触り）。
       var sw = e.target.closest ? e.target.closest('[data-toggle]') : null;
       if (sw) {
         var turnOn = sw.getAttribute('aria-checked') !== 'true';
@@ -9211,14 +9190,6 @@
           repaintSettingsSwitch(pop, 'update', updateCheckOn);
           repaintSettingsInfo();   // 「最新版」の行を出し入れする（スイッチは別の区画）
         }
-        return;
-      }
-      var opt = e.target.closest ? e.target.closest('[data-theme-choice]') : null;
-      // 明るさは選んでも閉じない。3つを見比べながら決められるようにする
-      if (opt && window.JQTheme) { window.JQTheme.set(opt.dataset.themeChoice); return; }
-      var sizeOpt = e.target.closest ? e.target.closest('[data-code-size]') : null;
-      if (sizeOpt && window.JQTheme && window.JQTheme.setCodeSize) {
-        window.JQTheme.setCodeSize(sizeOpt.dataset.codeSize);
         return;
       }
       var tour = e.target.closest ? e.target.closest('[data-tour]') : null;
@@ -9243,7 +9214,10 @@
     });
 
     pop.addEventListener('change', function (e) {
-      if (e.target && e.target.id === 'importProgressInput') {
+      // テーマと文字サイズは選んでも閉じない。画面に効いたのを見て選び直せるようにする
+      if (e.target.id === 'themeSelect') { window.JQTheme.set(e.target.value); return; }
+      if (e.target.id === 'codeSizeSelect') { window.JQTheme.setCodeSize(e.target.value); return; }
+      if (e.target.id === 'importProgressInput') {
         var file = e.target.files && e.target.files[0];
         e.target.value = '';
         if (file) { importProgressFile(file); }
@@ -9255,50 +9229,11 @@
       if (isOpen() && !pop.contains(e.target) && !btn.contains(e.target)) { close(false); }
     });
     document.addEventListener('keydown', function (e) {
-      if (!isOpen()) { return; }
-      if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
-      var isNext = e.key === 'ArrowDown' || e.key === 'ArrowRight';
-      var isPrev = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
-      if (!isNext && !isPrev) { return; }
-      // 選択肢の並び（明るさやコードサイズ）の中にいるときだけ、矢印キーで行き来する。
-      // 範囲はいま居る区画に限る（パネル全部から集めると、区画をまたいで飛び移る）。
-      var group = document.activeElement && document.activeElement.closest
-        ? document.activeElement.closest('[role="radiogroup"]') : null;
-      if (!group || !pop.contains(group)) { return; }
-      var opts = Array.prototype.slice.call(group.querySelectorAll('[role="radio"]'));
-      var at = opts.indexOf(document.activeElement);
-      if (at < 0) { return; }
-      e.preventDefault();
-      var to = opts[(at + (isNext ? 1 : -1) + opts.length) % opts.length];
-      if (to) { to.focus(); }
+      if (isOpen() && e.key === 'Escape') { e.preventDefault(); close(true); }
     });
 
     // 画面を動かすと測った位置がずれるので、開いたまま置いていかない
     window.addEventListener('resize', function () { if (isOpen()) { place(); } });
-
-    // 明るさやコード文字サイズが変わったときは印だけ書き換える（innerHTML は作り替えない）。
-    if (window.JQTheme) {
-      window.JQTheme.onChange(function () {
-        if (!isOpen()) { return; }
-        var pref = window.JQTheme.get();
-        var opts = pop.querySelectorAll('.theme-opt');
-        for (var i = 0; i < opts.length; i++) {
-          opts[i].setAttribute('aria-checked',
-            opts[i].dataset.themeChoice === pref ? 'true' : 'false');
-        }
-      });
-      if (window.JQTheme.onCodeSizeChange) {
-        window.JQTheme.onCodeSizeChange(function () {
-          if (!isOpen()) { return; }
-          var size = window.JQTheme.getCodeSize();
-          var opts = pop.querySelectorAll('.settings-seg-btn');
-          for (var i = 0; i < opts.length; i++) {
-            opts[i].setAttribute('aria-checked',
-              opts[i].dataset.codeSize === size ? 'true' : 'false');
-          }
-        });
-      }
-    }
   }
 
   function closeGlossary() {

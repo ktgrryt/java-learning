@@ -2216,20 +2216,41 @@ const HELPERS = `window.__t = {
   check(toastPref.before === 'true', '既定は表示する（スイッチが入っている）', toastPref.before);
   check(toastPref.after === 'false' && toastPref.saved === '0',
     '押すと切れて、保存される', toastPref);
-  check(toastPref.stillOpen, '押してもパネルは閉じない（明るさと同じ）', toastPref.stillOpen);
+  check(toastPref.stillOpen, '押してもパネルは閉じない（テーマと同じ）', toastPref.stillOpen);
 
-  // 矢印キーの行き来は区画の中だけ（明るさの最後から下の区画へ飛び移らない）
-  const arrows = await ev(`(() => {
-    const pop = document.getElementById('settingsPop');
-    const themeOpts = pop.querySelectorAll('[data-theme-choice]');
-    const last = themeOpts[themeOpts.length - 1];
-    last.focus();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    const at = document.activeElement;
-    return { movedTo: at ? (at.dataset.themeChoice || at.dataset.toggle || '') : '',
-             kind: at && at.dataset.themeChoice ? 'theme' : 'other' };
+  // テーマと文字サイズは、押すと開く一覧から選ぶ。選んだらその場で効き、保存され、閉じない
+  const picks = await ev(`(() => {
+    const root = document.documentElement;
+    const pick = (id, value) => {
+      const el = document.getElementById(id);
+      el.value = value;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const theme = document.getElementById('themeSelect');
+    const size = document.getElementById('codeSizeSelect');
+    if (!theme || !size) { return { found: false }; }
+    const before = { theme: theme.value, size: size.value };
+    const choices = Array.from(theme.options).map(o => o.value);
+    const shown = choices.map(value => { pick('themeSelect', value); return root.dataset.theme; });
+    pick('codeSizeSelect', 'large');
+    const result = {
+      found: true,
+      choices: choices,
+      shown: shown,
+      saved: localStorage.getItem('jq-theme'),
+      codeSize: root.dataset.codeSize,
+      stillOpen: !document.getElementById('settingsPop').hidden
+    };
+    pick('themeSelect', before.theme);         // 後の検査に持ち越さない
+    pick('codeSizeSelect', before.size);
+    return result;
   })()`);
-  check(arrows.kind === 'theme', '矢印キーは選んでいる区画の中だけを回る', arrows);
+  check(picks.found && picks.choices.join() === 'system,light,dark,contrast',
+    'テーマの一覧に4つの選択肢がある', picks);
+  check(picks.found && picks.shown.slice(1).join() === 'light,dark,contrast' && picks.saved === 'contrast',
+    'テーマは選ぶとその場で効いて、保存される', picks);
+  check(picks.codeSize === 'large', 'コードの文字サイズも一覧から選べる', picks);
+  check(picks.stillOpen, 'テーマを選んでもパネルは閉じない（見比べられる）', picks);
 
   const quiet = await ev(`(async () => {
     document.body.click();                     // 設定を閉じる
