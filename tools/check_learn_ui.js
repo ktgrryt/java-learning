@@ -1106,12 +1106,15 @@ const HELPERS = `window.__t = {
         ? (l.tasks || []).forEach(x => { if (x.id === '${TASK}') { t = x; } }) : null));
       return { due: t.reviewDueDays, weight: t.reviewWeight, level: t.reviewLevel };
     };
-    const passed = { label: (btn() || {}).textContent || '', ...(await state()) };
+    const note = () => ((document.querySelector('.review-ease small') || {}).textContent || '').trim();
+    // 状態は文字、操作はボタン。押したあとの状態がボタンの中に書かれていたら読み分けられない
+    const status = () => { const n = document.querySelector('.review-ease-done');
+      return n && !n.closest('button') ? n.textContent.trim() : ''; };
+    const passed = { label: (btn() || {}).textContent || '', note: note(), status: status(), ...(await state()) };
     if (!btn()) { return { passed: passed }; }
     btn().click();
     await window.__t.until(() => btn() && btn().textContent.indexOf('戻す') >= 0, 40);
-    const eased = { label: btn().textContent.replace(/\s+/g, ' ').trim(),
-                    done: btn().className.indexOf('done') >= 0, ...(await state()) };
+    const eased = { label: btn().textContent.trim(), note: note(), status: status(), ...(await state()) };
     btn().click();
     await window.__t.until(() => btn() && btn().textContent.indexOf('もう理解した') >= 0, 40);
     const undone = await state();
@@ -1123,11 +1126,14 @@ const HELPERS = `window.__t = {
     await window.__t.sleep(300);
     return { passed: passed, eased: eased, undone: undone, beforeSubmit: !!btn() };
   })()`);
-  check(easeTask.passed.label.indexOf('もう理解した') >= 0
-      && easeTask.passed.label.indexOf('120日') >= 0,
-    '合格の1枚に「🎓 もう理解した（120日後まで出しません）」が出る', easeTask.passed);
-  check(!!easeTask.eased && easeTask.eased.due === 120 && easeTask.eased.done,
+  check(easeTask.passed.label === 'もう理解した' && easeTask.passed.note.indexOf('押すと') === 0
+      && easeTask.passed.note.indexOf('120日') >= 0 && !easeTask.passed.status,
+    '合格の1枚に「もう理解した」と、押すとどうなるかが出る', easeTask.passed);
+  check(!!easeTask.eased && easeTask.eased.due === 120,
     '押すと期限が120日後へ飛ぶ', easeTask.eased);
+  check(!!easeTask.eased && easeTask.eased.status === '120日後まで出しません'
+      && easeTask.eased.label === '元に戻す' && !easeTask.eased.note,
+    '押したあとは、状態を文字で・操作は「元に戻す」だけをボタンで出す', easeTask.eased);
   check(!!easeTask.eased && easeTask.eased.weight === easeTask.passed.weight,
     '飛ばしても苦手度は動かない（動くのは次に出す日だけ）', easeTask.eased);
   check(!!easeTask.undone && easeTask.undone.due === easeTask.passed.due
@@ -1732,7 +1738,7 @@ const HELPERS = `window.__t = {
     if (!btn()) { return { before: before }; }
     btn().click();
     await window.__t.until(() => btn() && btn().textContent.indexOf('戻す') >= 0, 40);
-    const eased = { label: btn().textContent, due: await due(), done: btn().className };
+    const eased = { label: btn().textContent, due: await due(), done: !!document.querySelector('.review-ease-done') };
     btn().click();
     await window.__t.until(() => btn() && btn().textContent.indexOf('もう理解した') >= 0, 40);
     const undone = { label: btn().textContent, due: await due() };
@@ -1741,7 +1747,7 @@ const HELPERS = `window.__t = {
   check(easeQuiz.before.label.indexOf('もう理解した') >= 0,
     'クイズに正解すると「🎓 もう理解した」が出る', easeQuiz.before);
   check(!!easeQuiz.eased && easeQuiz.eased.due > easeQuiz.before.due
-      && easeQuiz.eased.due >= 120 && easeQuiz.eased.done.indexOf('done') >= 0,
+      && easeQuiz.eased.due >= 120 && easeQuiz.eased.done,
     '押すと期限がいちばん先（120日後）へ飛ぶ', easeQuiz.eased);
   check(!!easeQuiz.undone && easeQuiz.undone.due === easeQuiz.before.due,
     '「戻す」で元の期限へ帰る', easeQuiz.undone);

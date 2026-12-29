@@ -3492,20 +3492,23 @@
   }
 
   /**
-   * 「もう理解した」のボタン1つ。押したあとは「戻す」に変わる。
+   * 「もう理解した」と、それを押したあとの表示。
    *
-   * 見た目を ghost にしてあるのは、復習の主動線があくまで「解いて次へ」で、こちらは
+   * <b>いまの状態は文字、これからする操作はボタン</b>、と形を分ける。以前はどちらの状態も
+   * 「120日後まで出しません」と書いたボタン1つで、押す前なのか押したあとなのかが読めなかった
+   * （2026-12・利用者の指摘）。押す前は「押すとどうなるか」をボタンの下に添え、押したあとは
+   * 状態を枠のない文字にして、ボタンは「元に戻す」だけにする。
+   *
+   * ボタンの見た目を ghost にしてあるのは、復習の主動線があくまで「解いて次へ」で、こちらは
    * 寄り道の操作だからである（主ボタンと同じ強さで並べると、飛ばすほうへ誘ってしまう）。
    */
   function reviewEaseButtonHtml(key) {
     var eased = reviewEased && reviewEased.key === key ? reviewEased : null;
+    var button = '<button class="ghost-btn' + (eased ? ' small' : '') + '" id="reviewEaseBtn" type="button"'
+      + ' aria-describedby="reviewEaseNote">' + (eased ? '元に戻す' : 'もう理解した') + '</button>';
     return eased
-      ? '<button class="ghost-btn done" id="reviewEaseBtn" type="button"'
-        + ' title="次に出るのは' + eased.days + '日後です。押すと元の期限へ戻します">'
-        + '' + eased.days + '日後まで出しません（戻す）</button>'
-      : '<button class="ghost-btn" id="reviewEaseBtn" type="button"'
-        + ' title="復習の間隔をいちばん先まで飛ばします（あとで一覧から選べば解き直せます）">'
-        + 'もう理解した（' + reviewEaseDays() + '日後まで出しません）</button>';
+      ? '<b class="review-ease-done" id="reviewEaseNote">' + CHECK_ICON + eased.days + '日後まで出しません</b>' + button
+      : button + '<small id="reviewEaseNote">押すと、次に出るのは' + reviewEaseDays() + '日後になります</small>';
   }
 
   /**
@@ -3517,7 +3520,7 @@
     var host = document.getElementById('reviewEase');
     if (!host) { return; }
     host.innerHTML = reviewEaseButtonHtml(target.key);
-    host.firstChild.addEventListener('click', function () { toggleReviewEase(target); });
+    document.getElementById('reviewEaseBtn').addEventListener('click', function () { toggleReviewEase(target); });
   }
 
   function renderTaskEase() {
@@ -3562,6 +3565,9 @@
             : 'この問題はまだ復習の対象ではありません');
         }
         renderReviewEase(target);
+        // 描き直すとボタンが入れ替わる。キーボードで押した人の居場所を失わせない
+        var next = document.getElementById('reviewEaseBtn');
+        if (next && document.activeElement === document.body) { next.focus({ preventScroll: true }); }
       })
       .catch(function (err) { reviewEased = null; renderReviewEase(target); toastError(err); });
   }
