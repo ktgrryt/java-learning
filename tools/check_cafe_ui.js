@@ -456,16 +456,22 @@ function connect(url) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     shelves[name] = await ev(`(async () => {
       if (!document.getElementById('cafePanelitems')) { document.getElementById('cafeTabitems').click(); }
-      await new Promise(r => setTimeout(r, 700));
+      for (let i = 0; i < 40 && CafeScene.shelfView().near < 1; i++) { await new Promise(r => setTimeout(r, 100)); }
+      await new Promise(r => setTimeout(r, 500));
       const body = document.getElementById('cafePanelBody').getBoundingClientRect();
       const buy = document.querySelector('#cafePanelitems .cafe-item-buy:not(:disabled)');
-      return { empty: document.querySelectorAll('.cafe-shelf .empty').length,
+      const shelf = CafeScene.shelfView();
+      const slot = document.getElementById('cafeSceneSlot').getBoundingClientRect();
+      return { near: shelf.near, inside: shelf.from[0] >= slot.left && shelf.to[0] <= slot.right && shelf.from[1] >= slot.top && shelf.to[1] <= slot.bottom,
+               share: Math.max((shelf.to[0] - shelf.from[0]) / slot.width, (shelf.to[1] - shelf.from[1]) / slot.height),
                buy: buy && Math.round(buy.getBoundingClientRect().bottom), body: Math.round(body.bottom) };
     })()`);
   }
   await send('Emulation.clearDeviceMetricsOverride');
-  check(Object.values(shelves).every(s => s.empty <= 6 && s.buy && s.buy <= s.body),
+  check(Object.values(shelves).every(s => s.buy && s.buy <= s.body),
     'アイテムの画面を開いてすぐ、買える品のボタンが見えている', shelves);
+  check(Object.values(shelves).every(s => s.near === 1 && s.inside && s.share > 0.55),
+    'アイテムの画面を開くと、店の中の棚へ寄り、棚の全体が大きく収まる', shelves);
   // ── アイテムの入手ヒントは少しだけ。残りの種類数も明かさない ────────────
   const hints = await ev(`(() => {
     const tab = document.getElementById('cafeTabitems');
@@ -968,9 +974,40 @@ function connect(url) {
     await open('decor');
     out.decor = await buy([...document.querySelectorAll('.cafe-decor-card')].find(b => !b.disabled && !b.classList.contains('owned') && !b.classList.contains('secret')));
     await open('items');
-    const itemButton = document.querySelector('#cafePanelitems .cafe-item-buy:not(:disabled)');
+    const goods = () => CafeScene.shelfView().goods.map(g => g.name);
+    for (let i = 0; i < 40 && CafeScene.shelfView().near < 1; i++) { await wait(100); }
+    const itemButton = document.querySelector('#cafePanelitems .cafe-item-buy:not(:disabled)');     // 待つ間に描き替わるので、ここで取る
     const item = c2.items.find(i => i.id === itemButton.dataset.id);
+    const before = goods();
     out.item = await buy(itemButton);
+    const prop = CafeScene.propOf('item', item);
+    for (let i = 0; i < 40 && goods().indexOf(prop) < 0; i++) { await wait(100); }
+    out.shelf = { prop, before, after: goods() };
+    // 棚の品を押すと揺れて、名前と効果を言う
+    const good = CafeScene.shelfView().goods.find(g => g.name === prop);
+    if (!good) { out.shelf.toast = document.getElementById('toast').textContent; out.shelf.said = ''; out.shelf.name = item.name; return out; }
+    const tap = (x, y) => {
+      const slot = document.getElementById('cafeSceneSlot');
+      ['pointerdown', 'pointerup'].forEach(type => slot.dispatchEvent(new PointerEvent(type,
+        { pointerId: 1, pointerType: 'touch', button: 0, clientX: x, clientY: y, bubbles: true })));
+    };
+    const capture = Element.prototype.setPointerCapture;
+    Element.prototype.setPointerCapture = () => {};      // 作り物のイベントには、つかむ指が無い
+    tap(good.x, good.y);
+    await wait(150);
+    out.shelf.said = [...document.querySelectorAll('.cafe-say')].map(n => n.textContent).join();
+    out.shelf.shook = CafeScene.shelfView().goods.find(g => g.name === prop).shaking;
+    // 閉じると店全体へ戻り、店の中の棚を押すと、また同じ画面が開く
+    document.querySelector('.cafe-panel-close').click();
+    for (let i = 0; i < 40 && CafeScene.shelfView().near > 0; i++) { await wait(100); }
+    await wait(500);
+    const view = CafeScene.shelfView();
+    out.shelf.wide = view.near === 0 && view.goods.length === out.shelf.after.length;
+    tap((view.from[0] + view.to[0]) / 2, (view.from[1] + view.to[1]) / 2);
+    await wait(300);
+    out.shelf.reopened = !!document.getElementById('cafePanelitems');
+    Element.prototype.setPointerCapture = capture;
+    out.shelf.name = item.name;
     out.itemRight = out.item.effect === item.description;
     return out;
   })()`);
@@ -979,6 +1016,11 @@ function connect(url) {
   check('自動売上 / 分' in gains.auto.rows && '居心地' in gains.decor.rows && '1問売上' in gains.decor.rows,
     '自動営業と飾りを買った通知にも、上がった効果が出る', gains);
   check(gains.itemRight, 'アイテムを買った通知に、その効果の説明が出る', gains.item);
+  check(gains.shelf.before.indexOf(gains.shelf.prop) < 0 && gains.shelf.after.length === gains.shelf.before.length + 1
+      && gains.shelf.after.indexOf(gains.shelf.prop) >= 0,
+    '買ったアイテムが、店の棚に1つ増える', gains.shelf);
+  check(gains.shelf.said.indexOf(gains.shelf.name) >= 0 && gains.shelf.shook, '棚の品を押すと揺れて、名前と効果を吹き出しで出す', gains.shelf);
+  check(gains.shelf.wide && gains.shelf.reopened, '閉じると店全体に戻って棚には品が残り、店の中の棚を押すとまた開く', gains.shelf);
 
   // ── 学習画面へ戻れるか（振り分けが壊れていないか）──────────
   await ev(`location.hash = '#1-1'`);

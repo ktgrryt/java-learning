@@ -11,7 +11,8 @@ import math
 import random
 
 import kit
-from furniture import chair_, glow, gold, marble, pendant_, plant_, rug_, table_
+import showcase
+from furniture import chair_, glow, gold, marble, pendant_, rug_, table_
 from kit import *  # noqa: F401,F403
 from people import person
 
@@ -311,21 +312,19 @@ def boards(C, fr, n, k=3):
 def shell(n, g, t, cut=None):
     """床・壁・窓・入口。戻り値は壁の座標系（右奥, 左奥）。cut は room() を参照。"""
     from interiors import LIT, SHELL
-    H, tex, kind, wins, bkind, _, _ = SHELL[n]
+    H, tex, kind, wins, _, _ = SHELL[n]
     floor(t, cut or CUT)
     tr, trz, lo, wl = wood(t['trim'], 'x'), wood(t['trim'], 'z'), mat(t['low'], .6, var=.05), marble(t['wall']) if tex == 'marble' else mat(t['wall'], .85, var=.05)
     gd = gold()
     base = T((0, 0, Z))
     BACK, SIDE = base @ T((0, A, 0)), base @ T((-A, 0, 0)) @ R(90)      # 右奥の壁（-y 向き）・左奥の壁（+x 向き）
-    small = {'arch': (.55, 1.2, 2.3), 'stained': (.5, 1.15, 3.1), 'port': (1.2, 1.3, 1.3), 'slit': (.5, .34, 2.8), 'glass': (.3, 1.4, 3.1),
-             'shoji': (.5, 1.3, 2.3), 'drape': (.6, 1.0, 2.4), 'grid': (.95, 1.4, 1.9)}.get(bkind, (1.1, 1.25, 1.65))
     for k, F in enumerate((BACK, SIDE)):
         ex = .2 if k == 0 else 0
-        ws = wins if k else [(-4.55, *small)] if n > 2 else [(-3.6, 1.05, 1.9, 1.45)]
+        ws = wins if k else [] if n > 2 else [(-1.6, 1.05, 1.9, 1.45)]      # 右奥の壁の左端にはコレクション棚が立つ
         skin = ('brick', '#a06a55', 0, H) if tex == 'brick' else ('board', t['wall'], 0, H) if tex == 'board' else None
         wall(F @ T((-A - ex, 0, 0)), 2 * A + ex, H, [(x + A + ex, z, w, h) for x, z, w, h in ws], wl, pattern=skin)
         for x, z, w, h in ws:
-            opening(F, x, z, w, h, n, t, kind if k else bkind, wl)
+            opening(F, x, z, w, h, n, t, kind, wl)
         # 腰壁。床まで届く窓の所は切る
         cuts = sorted((x - w / 2 - .1, x + w / 2 + .1) for x, z, w, h in ws if z < .95)
         a, runs = -A, []
@@ -393,7 +392,7 @@ def room(n, g, cut=None):
     t = THEMES[n]
     BACK, SIDE = shell(n, g, t, cut)
     H = SHELL[n][0]
-    x0, bar = SHELL[n][5:]
+    x0, bar = SHELL[n][4:]
     body, gd = mat(t['body'], .5, var=.06), gold()
     top = mat(t['top'], .25, coat=.4, var=.08) if n < 6 else marble(t['top'])
     base = T((0, 0, Z))
@@ -449,9 +448,9 @@ def room(n, g, cut=None):
     with group(2.05, 3.06):
         pendant_(2.05, 3.0, 2.75, H + .1, n, t, g)
 
-    # ---- 奥の角の鉢と、ランクごとの客席・見どころ
-    with group(-A + .5, A - .55) as P:
-        plant_(P, 1.25, n)
+    # ---- 奥の角のコレクション棚と、ランクごとの客席・見どころ
+    with group(*showcase.SPOT[n][:2]) as P:
+        showcase.build(P, n, t, g)
     interiors.ROOMS[n](n, t, g, BACK, SIDE)
 
 

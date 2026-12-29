@@ -13,6 +13,7 @@ import random
 import interiors
 import kit
 import rooms
+import showcase
 from building import sign
 from furniture import chair_, table_
 from interiors import free, group
@@ -116,3 +117,5 @@ def stall(g):
         parasol(M @ GROUND @ T((-.55, .6, 0)), '#d2583f', '#fdf1da', 1.25, 2.5)
     with group(-5.25, -3.4) as M:
         bicycle(M @ GROUND @ R(90), '#c9543c')
+    with group(*showcase.SPOT[1][:2]) as M:        # コレクション棚
+        showcase.build(M @ GROUND, 1, rooms.THEMES[1], g)

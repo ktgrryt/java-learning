@@ -212,7 +212,7 @@ ok('入口の敷物は、間取りが変わっても入口から動かない（�
 var full = shown({ sales: 16, cups: 16, chapter: 16, tips: 16, review: 16, auto: 16 }).split(',');
 ok('最後まで買っても、設備は1系統1点の計6点', full.length === 6 && tracks.length === 6);
 
-// ---- 買った設備そのものが店内に出ること。スペシャルアイテムは棚に並べる絵だけを持つ
+// ---- 買った設備そのものが店内に出ること。スペシャルアイテムは床に置かず、店の中の棚に並べる
 var catalog = fs.readFileSync(path.join(root, 'src/main/java/jq/progress/CafeCatalog.java'), 'utf8');
 function listed(pattern) {
   var found = [];
@@ -238,12 +238,41 @@ var itemIds = listed(/new CafeItem\("(\w+)", "([^"]+)"/g).map(function (m) { ret
 ok('スペシャルアイテムを25種とも読めた（この検査の前提）', itemIds.length === 25);
 itemIds.forEach(function (id) {
   var prop = scene.propOf('item', { id: id });
-  ok('アイテム ' + id + ' の絵があり、店の絵には出ない（' + prop + '）',
-    !!prop && !used[prop] && scene.icon(prop) !== '' && !names[prop]);
+  ok('アイテム ' + id + ' の絵があり、持っているときだけ棚に並ぶ（' + prop + '）',
+    !!prop && !used[prop] && scene.icon(prop) !== '' && !names[prop]
+    && scene.goodsFor({ items: [id] }).join() === prop && scene.goodsFor({ items: [] }).length === 0);
   used[prop] = true;
 });
 ok('アイテムの絵の対応表に、実在しないアイテムのidが無い',
   Object.keys(scene.itemProps).every(function (id) { return itemIds.indexOf(id) >= 0; }));
+// ---- コレクション棚。品の絵は棚の足元から測った所に重ねるので、棚や升とずれると宙に浮いて見える
+var goodNames = itemIds.map(function (id) { return scene.itemProps[id]; });
+LIGHTS.forEach(function (light) {
+  var sheet = size('goods-' + light);
+  ok(light + 'の棚の品が25種ともあり、シートに収まる', goodNames.every(function (name) {
+    var g = index.goods[light][name];
+    return g && g.length === 6 && g.every(isFinite) && g[0] >= 0 && g[1] >= 0 && g[0] + g[4] * 5 <= sheet[0] && g[1] + g[5] * 5 <= sheet[1];
+  }));
+});
+ok('棚の品は、左上から右へ・上の段から下の段へ、アイテムの一覧と同じ順に並ぶ', LIGHTS.every(function (light) {
+  return goodNames.every(function (name, i) {
+    var g = index.goods[light][name];
+    var left = i % 5 && index.goods[light][goodNames[i - 1]];
+    var above = i >= 5 && index.goods[light][goodNames[i - 5]];
+    return (!left || g[2] + g[4] / 2 > left[2] + left[4] / 2) && (!above || g[3] + g[5] / 2 > above[3] + above[5] / 2 + 15);
+  });
+}));
+for (var shop = 1; shop <= scene.maxLevel; shop++) {
+  var s = index.shelves[shop];
+  var piece = index.fronts[shop].filter(function (f) { return f[6] === s[2] && f[2] < s[0] && f[2] + f[4] > s[0]; });
+  ok('ランク' + shop + 'の店に棚が1つ立ち、寄ったときの絵があって、25種の品がすべて棚の中に収まる', piece.length === 1
+    && Math.abs(size('shelf-' + two(shop))[0] - s[5] * 5) <= 1 && Math.abs(size('shelf-' + two(shop))[1] - s[6] * 5) <= 1 && s[3] >= 0 && s[4] >= 0 && s[3] + s[5] <= 1920 && s[4] + s[6] <= 1080
+    && goodNames.every(function (name) {
+      var g = scene.shelved(name, scene.lightOf(shop), shop);
+      var p = piece[0];
+      return g.x >= p[2] - 8 && g.y >= p[3] && g.x + g.w <= p[2] + p[4] + 8 && g.y + g.h <= p[3] + p[5] + 2;
+    }));
+}
 ok('品物の絵のシートが、並びの数と合う', is('icons', 160 * 8, 160 * Math.ceil(index.icons.length / 8)));
 ok('品物の絵のシートに、使わない品が混ざっていない', index.icons.every(function (name) { return used[name]; }));
 ok('光ごとのシートに、使わない小物が混ざっていない', LIGHTS.every(function (light) {
