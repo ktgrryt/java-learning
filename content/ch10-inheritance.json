@@ -438,19 +438,15 @@
     },
     {
       "id": "10-4",
-      "title": "toString と equals を上書きする",
+      "title": "Object クラスと toString",
       "objectiveIds": [
         "ch10-o4"
       ],
-      "explanation": "この回でできるようになること … **自作クラスを `println` したときの表示と、「等しい」の意味を自分で決める**。\n\n## すべてのクラスは Object を継承している\n\n何も `extends` しないクラスも、実は `Object` クラスを継承しています。\nそのため自作クラスにも、最初から `toString()` や `equals()` があります。\n\n### toString — 文字列にしたときの姿\n\n`Object` の `toString()` は `クラス名@ハッシュ値`（オブジェクトごとに割り当てられる識別用の数値）を返します。人間には読めません。\n\n```java\nPoint p = new Point(1, 2);\nSystem.out.println(p);        // Point@1b6d3586\n```\n\n`println` にオブジェクトを渡すと、Javaは自動で `toString()` を呼びます。\n文字列と `+` でつないだときも同じです。そのため **`toString()` を上書きすると表示が変わります**。\n\n```java\nclass Point {\n    private int x;\n    private int y;\n\n    @Override\n    public String toString() {\n        return \"(\" + x + \", \" + y + \")\";\n    }\n}\n\nSystem.out.println(p);        // (1, 2)\n```\n\nデバッグのときに中身がそのまま見えるので、値を持つクラスには書いておくと便利です。\n\n> 💡 `toString()` は `public String toString()` という形が決まっています。第10章のオーバーライドの条件を思い出してください。アクセス修飾子を狭くするとエラーです。\n\n## equals — 「中身が同じ」を自分で決める\n\n`Object` の `equals()` は `==` と同じで、**同じ本体かどうか** しか見ません（第8章）。\n「座標が同じなら等しい」と言いたいなら、自分で上書きします。\n\n```java\n@Override\npublic boolean equals(Object o) {\n    if (!(o instanceof Point)) {\n        return false;               // Point でなければ等しくない\n    }\n    Point other = (Point) o;        // Point として見直す\n    return this.x == other.x && this.y == other.y;\n}\n```\n\nやっていることは3段階です。\n\n1. 相手が `Point` かどうか確かめる（`null` もここで弾かれます）\n2. `Point` 型に変換する（キャスト）\n3. フィールドを比べる\n\n> 💡 `instanceof` と、この「別の型として見直す」キャストは第11章で詳しく扱います。\n> ここでは `equals` の決まった形として、そのまま書ければ十分です。\n\n引数の型は `Point` ではなく、**必ず `Object`** と書きます。\n\n:::more 引数の型を `Point` にすると、なぜだめなのか（確認クイズに1問出ます）\n> ⚠️ 間違えやすい点 … 引数の型は **必ず `Object`** です。`equals(Point p)` と書くと、それは上書きではなく **オーバーロード**（別のメソッド）になります。\n\n```java\npublic boolean equals(Point p) { ... }     // ❌ 上書きになっていない\n```\n\nこの間違いが厄介なのは、`p1.equals(p2)` と直接書いたときは自分のメソッドが呼ばれて\n**うまく動いてしまう** ことです。ところが `Object` 型の変数を経由すると、\n親の `equals` が動いて `false` になります。\n\n```java\nObject o = p2;\nSystem.out.println(p1.equals(o));    // 上書きできていないと false\n```\n\n`@Override` を付けておけば、この間違いは最初からコンパイルエラーになります。\n:::\n\n### hashCode も一緒に\n\n`equals` を上書きしたら **`hashCode()` も上書きする** のが約束です。\n`HashMap` や `HashSet`（第16章）が正しく動かなくなるからです。\n\n```java\n@Override\npublic int hashCode() {\n    return x * 31 + y;\n}\n```\n\n> ⚠️ 間違えやすい点 … 「`equals` が `true` を返す2つのオブジェクトは、`hashCode` も同じでなければならない」が規約です。逆（`hashCode` が同じなら `equals` も `true`）は成り立ちません。",
+      "explanation": "この回でできるようになること … **自作クラスを `println` したときに、読める文字列で表示されるようにする**。\n\n## すべてのクラスは `Object` を継承している\n\nJava では、`extends` を何も書かないクラスも、裏では自動的に **`Object` クラス** を継承しています。すべてのクラスのいちばん上の「ご先祖さま」です。\n\nそのため自作クラスにも、最初から `toString()` や `equals()` といった基本メソッドが備わっています。\n\n## `toString()` — 文字列にしたときの「名札」を決める\n\n`Object` が最初から持っている `toString()` は、`Point@1b6d3586` のような「クラス名@管理番号」を返します。このままでは中身が分かりません。\n\n```java\nPoint p = new Point(1, 2);\nSystem.out.println(p);        // Point@1b6d3586\n```\n\n`println` にオブジェクトを渡したり、文字列と `+` でつないだりすると、Java は自動で `toString()` を呼びます。だから **`toString()` を上書きするだけで表示が読みやすく変わります**。\n\n```java\nclass Point {\n    private int x;\n    private int y;\n\n    @Override\n    public String toString() {\n        return \"(\" + x + \", \" + y + \")\";\n    }\n}\n\nSystem.out.println(p);        // (1, 2)\n```\n\n> 💡 `Object` の `toString()` は `public` なので、上書きするときも必ず **`public String toString()`** と書きます（修飾子を狭くするとコンパイルエラーになります）。",
       "samples": [
         {
           "caption": "上書きする前と、した後",
           "code": "class Plain {\n    int x = 1;\n}\n\nclass Nice {\n    int x = 1;\n\n    @Override\n    public String toString() {\n        return \"Nice(x=\" + x + \")\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(new Plain());     // クラス名@ハッシュ値\n        System.out.println(new Nice());      // 読める形\n\n        // 文字列と + でつないでも toString() が呼ばれる\n        System.out.println(\"中身は \" + new Nice());\n    }\n}\n"
-        },
-        {
-          "caption": "equals の引数の型を間違えると",
-          "code": "class Good {\n    int x;\n    Good(int x) { this.x = x; }\n\n    @Override\n    public boolean equals(Object o) {\n        if (!(o instanceof Good)) {\n            return false;\n        }\n        return this.x == ((Good) o).x;\n    }\n}\n\nclass Bad {\n    int x;\n    Bad(int x) { this.x = x; }\n\n    // 引数が Bad なので上書きになっていない（オーバーロード）\n    public boolean equals(Bad b) {\n        return this.x == b.x;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Good g1 = new Good(1), g2 = new Good(1);\n        Bad  b1 = new Bad(1),  b2 = new Bad(1);\n\n        System.out.println(\"Good 直接      : \" + g1.equals(g2));\n        System.out.println(\"Bad  直接      : \" + b1.equals(b2));\n\n        Object og = g2, ob = b2;\n        System.out.println(\"Good Object経由: \" + g1.equals(og));\n        System.out.println(\"Bad  Object経由: \" + b1.equals(ob));   // false になる\n    }\n}\n"
         }
       ],
       "task": "`Point` を `println` したときに、座標が読める形で出るようにします。\n\n1. `@Override` を付けて `public String toString()` を上書きする … `(1, 2)` の形の文字列を **返す**（カンマのあとに半角スペース1つ）\n2. `main` で、`p1` をそのまま出力する\n3. `main` で、`2つ目は ` に `p2` をつないで出力する\n\n②と③では `toString()` と書きません。`println` や `+` が自動で呼んでくれます。\n\n整数が4つ、`x1 y1 x2 y2` の順で入力されます（マイナスも来ます）。`1 2 1 2` なら、出力はこうです。\n\n```\n(1, 2)\n2つ目は (1, 2)\n等しいか false\n```\n\n3行目は、中身が同じなのに `false` です。`equals` をまだ書いていないからです。次の問題で直します。",
@@ -500,87 +496,7 @@
         "②は `System.out.println(p1);`、③は `System.out.println(\"2つ目は \" + p2);` です。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Point {\n    private int x;\n    private int y;\n\n    Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    @Override\n    public String toString() {\n        return \"(\" + x + \", \" + y + \")\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int x1 = sc.nextInt();\n        int y1 = sc.nextInt();\n        int x2 = sc.nextInt();\n        int y2 = sc.nextInt();\n\n        Point p1 = new Point(x1, y1);\n        Point p2 = new Point(x2, y2);\n\n        System.out.println(p1);\n        System.out.println(\"2つ目は \" + p2);\n        System.out.println(\"等しいか \" + p1.equals(p2));\n    }\n}\n",
-      "extraTasks": [
-        {
-          "kind": "applied",
-          "task": "こんどは **`equals`** と **`hashCode`** を上書きして、「題名と年が両方同じなら等しい」という `Book` にします。ほかの部分はひな形にあります。\n\n**① `public boolean equals(Object o)`** は、次の順に書きます。\n\n1. `o` が `Book` で **なければ** `false` を返す\n2. `o` を `Book` 型に変換して、変数 `other` に入れる\n3. `title` と `year` が両方同じかどうかを返す（`title` は文字列なので `equals` で比べる）\n\n**② `public int hashCode()`** は、`title.hashCode() * 31 + year` を返します。`equals` で等しいものどうしは同じ数になる、という決まりを守るためです。①②のどちらにも `@Override` を付けます。\n\n入力は `題名1 年1 題名2 年2` の4つです。`Java 2020 Java 2020` なら、出力はこうです。\n\n```\nJava(2020)\nequals true\nコピーと true\nhash一致 true\nnull false\n```",
-          "starterCode": "import java.util.Scanner;\n\nclass Book {\n    private String title;\n    private int year;\n\n    Book(String title, int year) {\n        this.title = title;\n        this.year = year;\n    }\n\n    @Override\n    public String toString() {\n        return title + \"(\" + year + \")\";\n    }\n\n    // ① equals(Object o) を上書きする\n\n    // ② hashCode() を上書きする\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String title1 = sc.next();\n        int year1 = sc.nextInt();\n        String title2 = sc.next();\n        int year2 = sc.nextInt();\n\n        Book b1 = new Book(title1, year1);\n        Book b2 = new Book(title2, year2);\n        Book b3 = new Book(title1, year1);\n\n        System.out.println(b1);\n        System.out.println(\"equals \" + b1.equals(b2));\n        System.out.println(\"コピーと \" + b1.equals(b3));\n        System.out.println(\"hash一致 \" + (b1.hashCode() == b3.hashCode()));\n        System.out.println(\"null \" + b1.equals(null));\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "同じ本",
-              "stdin": "Java 2020 Java 2020",
-              "expected": "Java(2020)\nequals true\nコピーと true\nhash一致 true\nnull false"
-            },
-            {
-              "label": "題名が違う",
-              "stdin": "Java 2020 Python 2020",
-              "expected": "Java(2020)\nequals false\nコピーと true\nhash一致 true\nnull false"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "題名が同じで年が違う",
-              "stdin": "A 0 A 1",
-              "expected": "A(0)\nequals false\nコピーと true\nhash一致 true\nnull false"
-            },
-            {
-              "label": "日本語で一致",
-              "stdin": "同 2024 同 2024",
-              "expected": "同(2024)\nequals true\nコピーと true\nhash一致 true\nnull false"
-            },
-            {
-              "label": "マイナスの年",
-              "stdin": "x -1 x -1",
-              "expected": "x(-1)\nequals true\nコピーと true\nhash一致 true\nnull false"
-            },
-            {
-              "label": "年が1違う",
-              "stdin": "hello 2020 hello 2021",
-              "expected": "hello(2020)\nequals false\nコピーと true\nhash一致 true\nnull false"
-            },
-            {
-              "label": "大文字小文字の違い",
-              "stdin": "Java 2020 java 2020",
-              "expected": "Java(2020)\nequals false\nコピーと true\nhash一致 true\nnull false"
-            }
-          ],
-          "hints": [
-            "`@Override` を付けて `public boolean equals(Object o) {` と書き始めます。1つ目は `if (!(o instanceof Book)) { return false; }` です。",
-            "次に `Book other = (Book) o;`、最後に `return this.title.equals(other.title) && this.year == other.year;` です。",
-            "②も `@Override` を付けて `public int hashCode() { return title.hashCode() * 31 + year; }` です。`equals` で使った2つのフィールドから作ります。"
-          ],
-          "solution": "import java.util.Scanner;\n\nclass Book {\n    private String title;\n    private int year;\n\n    Book(String title, int year) {\n        this.title = title;\n        this.year = year;\n    }\n\n    @Override\n    public String toString() {\n        return title + \"(\" + year + \")\";\n    }\n\n    @Override\n    public boolean equals(Object o) {\n        if (!(o instanceof Book)) {\n            return false;\n        }\n        Book other = (Book) o;\n        return this.title.equals(other.title) && this.year == other.year;\n    }\n\n    @Override\n    public int hashCode() {\n        return title.hashCode() * 31 + year;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String title1 = sc.next();\n        int year1 = sc.nextInt();\n        String title2 = sc.next();\n        int year2 = sc.nextInt();\n\n        Book b1 = new Book(title1, year1);\n        Book b2 = new Book(title2, year2);\n        Book b3 = new Book(title1, year1);\n\n        System.out.println(b1);\n        System.out.println(\"equals \" + b1.equals(b2));\n        System.out.println(\"コピーと \" + b1.equals(b3));\n        System.out.println(\"hash一致 \" + (b1.hashCode() == b3.hashCode()));\n        System.out.println(\"null \" + b1.equals(null));\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "@Override",
-              "minimum": 3,
-              "message": "`toString` `equals` `hashCode` の3つに `@Override` を付けてください。"
-            },
-            {
-              "pattern": "\\binstanceof\\b",
-              "minimum": 1,
-              "message": "`equals` の中では `instanceof` で型を確かめてからキャストしてください。"
-            },
-            {
-              "pattern": "hashCode\\s*\\(",
-              "minimum": 3,
-              "message": "`equals` を上書きしたら `hashCode()` も上書きします（同じと判定される2つは `hashCode` も同じでなければなりません）。"
-            }
-          ]
-        }
-      ],
       "quiz": [
-        {
-          "question": "`equals` を上書きするときの正しいシグネチャはどれでしょう。",
-          "choices": [
-            "`public boolean equals(Point p)`",
-            "`public boolean equals(Object o, Object p)`",
-            "`boolean equals(Object o)`",
-            "`public boolean equals(Object o)`"
-          ],
-          "answer": 3,
-          "explanation": "引数は `Object` 1つで、`public` が必要です。`public` を省いた `boolean equals(Object o)` はアクセス修飾子が狭くなるためコンパイルエラーになります。`equals(Point p)` や引数を2つにした `equals(Object o, Object p)` は引数の型や数が違うため **オーバーロード** になってしまい、`Object` 型の変数から呼ばれたときに親の実装（同じ本体かの判定）が動いてしまいます。`@Override` を付けておけば間違いに気づけます。"
-        },
         {
           "question": "`toString()` を上書きしていないクラスのインスタンスを `println` するとどうなるでしょう。",
           "choices": [
@@ -603,6 +519,97 @@
           "pattern": "@Override",
           "minimum": 1,
           "message": "上書きする `toString()` には `@Override` を付けてください。"
+        }
+      ]
+    },
+    {
+      "id": "10-6",
+      "title": "equals と hashCode — 「中身が同じ」を決める",
+      "objectiveIds": [
+        "ch10-o4"
+      ],
+      "explanation": "この回でできるようになること … **自作クラスどうしで「中身が同じか」を判定する `equals` と、対になる `hashCode` を約束どおりに書く**。\n\n## `equals` — 「中身が同じ」の基準を自分で書く\n\n`Object` が最初から持つ `equals()` は、`==` と同じく **「まったく同じ本体（住所）か」** しか見ません（第8章）。\n「座標が同じなら同じ点」「題名と年が同じなら同じ本」と判断したいときは、`equals` を上書きします。\n\n```java\n@Override\npublic boolean equals(Object o) {\n    if (!(o instanceof Point)) {\n        return false;               // Point でなければ等しくない（null もここで false）\n    }\n    Point other = (Point) o;        // Point として見直す\n    return this.x == other.x && this.y == other.y;\n}\n```\n\n流れはいつでも3ステップです。\n\n1. 相手が同じ型か確かめる（`null` もここで安全に `false` になります）\n2. 自分の型に見直す（キャスト）\n3. 比べたいフィールドが一致するか返す\n\n> 💡 `instanceof` と型を見直すキャストは第11章で詳しく学びます。ここでは `equals` の定番の形として書ければ大丈夫です。\n\n引数の型は `Point` ではなく、**必ず `Object`** にします。\n\n:::more 引数の型を `Point` にすると、なぜだめなのか（確認クイズに1問出ます）\n> ⚠️ 間違えやすい点 … 引数の型は **必ず `Object`** です。`equals(Point p)` と書くと、それは上書きではなく **オーバーロード**（別のメソッド）になります。\n\n```java\npublic boolean equals(Point p) { ... }     // ❌ 上書きになっていない\n```\n\nこの間違いが厄介なのは、`p1.equals(p2)` と直接書いたときは自分のメソッドが呼ばれて\n**うまく動いてしまう** ことです。ところが `Object` 型の変数を経由すると、\n親の `equals` が動いて `false` になります。\n\n```java\nObject o = p2;\nSystem.out.println(p1.equals(o));    // 上書きできていないと false\n```\n\n`@Override` を付けておけば、この間違いは最初からコンパイルエラーになります。\n:::\n\n## `hashCode()` も必ずセットで書く\n\n`equals` を上書きしたら、**`hashCode()` も一緒に上書きする**のが Java の約束です。ハッシュ値（検索用の背番号）を使って探す `HashMap` や `HashSet`（第16章）が正しく動かなくなるためです。\n\n```java\n@Override\npublic int hashCode() {\n    return x * 31 + y;\n}\n```\n\n> ⚠️ 間違えやすい点 … 「`equals` が `true` なら、`hashCode` も必ず同じ値を返す」のが規約です（逆は必須ではありません）。",
+      "samples": [
+        {
+          "caption": "equals の引数の型を間違えると",
+          "code": "class Good {\n    int x;\n    Good(int x) { this.x = x; }\n\n    @Override\n    public boolean equals(Object o) {\n        if (!(o instanceof Good)) {\n            return false;\n        }\n        return this.x == ((Good) o).x;\n    }\n}\n\nclass Bad {\n    int x;\n    Bad(int x) { this.x = x; }\n\n    // 引数が Bad なので上書きになっていない（オーバーロード）\n    public boolean equals(Bad b) {\n        return this.x == b.x;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Good g1 = new Good(1), g2 = new Good(1);\n        Bad  b1 = new Bad(1),  b2 = new Bad(1);\n\n        System.out.println(\"Good 直接      : \" + g1.equals(g2));\n        System.out.println(\"Bad  直接      : \" + b1.equals(b2));\n\n        Object og = g2, ob = b2;\n        System.out.println(\"Good Object経由: \" + g1.equals(og));\n        System.out.println(\"Bad  Object経由: \" + b1.equals(ob));   // false になる\n    }\n}\n"
+        }
+      ],
+      "task": "こんどは **`equals`** と **`hashCode`** を上書きして、「題名と年が両方同じなら等しい」という `Book` にします。ほかの部分はひな形にあります。\n\n**① `public boolean equals(Object o)`** は、次の順に書きます。\n\n1. `o` が `Book` で **なければ** `false` を返す\n2. `o` を `Book` 型に変換して、変数 `other` に入れる\n3. `title` と `year` が両方同じかどうかを返す（`title` は文字列なので `equals` で比べる）\n\n**② `public int hashCode()`** は、`title.hashCode() * 31 + year` を返します。`equals` で等しいものどうしは同じ数になる、という決まりを守るためです。①②のどちらにも `@Override` を付けます。\n\n入力は `題名1 年1 題名2 年2` の4つです。`Java 2020 Java 2020` なら、出力はこうです。\n\n```\nJava(2020)\nequals true\nコピーと true\nhash一致 true\nnull false\n```",
+      "starterCode": "import java.util.Scanner;\n\nclass Book {\n    private String title;\n    private int year;\n\n    Book(String title, int year) {\n        this.title = title;\n        this.year = year;\n    }\n\n    @Override\n    public String toString() {\n        return title + \"(\" + year + \")\";\n    }\n\n    // ① equals(Object o) を上書きする\n\n    // ② hashCode() を上書きする\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String title1 = sc.next();\n        int year1 = sc.nextInt();\n        String title2 = sc.next();\n        int year2 = sc.nextInt();\n\n        Book b1 = new Book(title1, year1);\n        Book b2 = new Book(title2, year2);\n        Book b3 = new Book(title1, year1);\n\n        System.out.println(b1);\n        System.out.println(\"equals \" + b1.equals(b2));\n        System.out.println(\"コピーと \" + b1.equals(b3));\n        System.out.println(\"hash一致 \" + (b1.hashCode() == b3.hashCode()));\n        System.out.println(\"null \" + b1.equals(null));\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "同じ本",
+          "stdin": "Java 2020 Java 2020",
+          "expected": "Java(2020)\nequals true\nコピーと true\nhash一致 true\nnull false"
+        },
+        {
+          "label": "題名が違う",
+          "stdin": "Java 2020 Python 2020",
+          "expected": "Java(2020)\nequals false\nコピーと true\nhash一致 true\nnull false"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "題名が同じで年が違う",
+          "stdin": "A 0 A 1",
+          "expected": "A(0)\nequals false\nコピーと true\nhash一致 true\nnull false"
+        },
+        {
+          "label": "日本語で一致",
+          "stdin": "同 2024 同 2024",
+          "expected": "同(2024)\nequals true\nコピーと true\nhash一致 true\nnull false"
+        },
+        {
+          "label": "マイナスの年",
+          "stdin": "x -1 x -1",
+          "expected": "x(-1)\nequals true\nコピーと true\nhash一致 true\nnull false"
+        },
+        {
+          "label": "年が1違う",
+          "stdin": "hello 2020 hello 2021",
+          "expected": "hello(2020)\nequals false\nコピーと true\nhash一致 true\nnull false"
+        },
+        {
+          "label": "大文字小文字の違い",
+          "stdin": "Java 2020 java 2020",
+          "expected": "Java(2020)\nequals false\nコピーと true\nhash一致 true\nnull false"
+        }
+      ],
+      "hints": [
+        "`@Override` を付けて `public boolean equals(Object o) {` と書き始めます。1つ目は `if (!(o instanceof Book)) { return false; }` です。",
+        "次に `Book other = (Book) o;`、最後に `return this.title.equals(other.title) && this.year == other.year;` です。",
+        "②も `@Override` を付けて `public int hashCode() { return title.hashCode() * 31 + year; }` です。`equals` で使った2つのフィールドから作ります。"
+      ],
+      "solution": "import java.util.Scanner;\n\nclass Book {\n    private String title;\n    private int year;\n\n    Book(String title, int year) {\n        this.title = title;\n        this.year = year;\n    }\n\n    @Override\n    public String toString() {\n        return title + \"(\" + year + \")\";\n    }\n\n    @Override\n    public boolean equals(Object o) {\n        if (!(o instanceof Book)) {\n            return false;\n        }\n        Book other = (Book) o;\n        return this.title.equals(other.title) && this.year == other.year;\n    }\n\n    @Override\n    public int hashCode() {\n        return title.hashCode() * 31 + year;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String title1 = sc.next();\n        int year1 = sc.nextInt();\n        String title2 = sc.next();\n        int year2 = sc.nextInt();\n\n        Book b1 = new Book(title1, year1);\n        Book b2 = new Book(title2, year2);\n        Book b3 = new Book(title1, year1);\n\n        System.out.println(b1);\n        System.out.println(\"equals \" + b1.equals(b2));\n        System.out.println(\"コピーと \" + b1.equals(b3));\n        System.out.println(\"hash一致 \" + (b1.hashCode() == b3.hashCode()));\n        System.out.println(\"null \" + b1.equals(null));\n    }\n}\n",
+      "quiz": [
+        {
+          "question": "`equals` を上書きするときの正しいシグネチャはどれでしょう。",
+          "choices": [
+            "`public boolean equals(Point p)`",
+            "`public boolean equals(Object o, Object p)`",
+            "`boolean equals(Object o)`",
+            "`public boolean equals(Object o)`"
+          ],
+          "answer": 3,
+          "explanation": "引数は `Object` 1つで、`public` が必要です。`public` を省いた `boolean equals(Object o)` はアクセス修飾子が狭くなるためコンパイルエラーになります。`equals(Point p)` や引数を2つにした `equals(Object o, Object p)` は引数の型や数が違うため **オーバーロード** になってしまい、`Object` 型の変数から呼ばれたときに親の実装（同じ本体かの判定）が動いてしまいます。`@Override` を付けておけば間違いに気づけます。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "@Override",
+          "minimum": 3,
+          "message": "`toString` `equals` `hashCode` の3つに `@Override` を付けてください。"
+        },
+        {
+          "pattern": "\\binstanceof\\b",
+          "minimum": 1,
+          "message": "`equals` の中では `instanceof` で型を確かめてからキャストしてください。"
+        },
+        {
+          "pattern": "hashCode\\s*\\(",
+          "minimum": 3,
+          "message": "`equals` を上書きしたら `hashCode()` も上書きします（同じと判定される2つは `hashCode` も同じでなければなりません）。"
         }
       ]
     },

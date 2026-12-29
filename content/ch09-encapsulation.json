@@ -312,19 +312,124 @@
     },
     {
       "id": "9-3",
-      "title": "アクセス修飾子とパッケージ",
+      "title": "アクセス修飾子 — 公開範囲の4段階",
       "objectiveIds": [
         "ch09-o3"
       ],
-      "explanation": "この回でできるようになること … **クラスの部品を「どこまで見せるか」を選ぶ**。まずは `private` と `public` の2つが分かれば十分です。\n\n## 公開範囲は4段階\n\n`private` と、何も付けない状態のほかにもう2つあります。全部で4段階です。\n\n| 修飾子 | 同じクラス | 同じパッケージ | サブクラス（別パッケージ） | どこからでも |\n|---|---|---|---|---|\n| `private` | ✅ | ❌ | ❌ | ❌ |\n| （何も書かない） | ✅ | ✅ | ❌ | ❌ |\n| `protected` | ✅ | ✅ | ✅ | ❌ |\n| `public` | ✅ | ✅ | ✅ | ✅ |\n\n```svg 内側ほど狭い。`private` →（修飾子なし）→ `protected` → `public` の順に届く範囲が広がる\n<svg viewBox=\"0 0 720 278\">\n  <rect class=\"fig-region\" x=\"14\" y=\"34\" width=\"692\" height=\"226\" rx=\"10\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"30\" y=\"52\">public</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"92\" y=\"52\">… どこからでも使える</text>\n\n  <rect class=\"fig-region\" x=\"44\" y=\"70\" width=\"632\" height=\"174\" rx=\"10\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"60\" y=\"88\">protected</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"146\" y=\"88\">… 別パッケージのサブクラスからも使える</text>\n\n  <rect class=\"fig-region\" x=\"74\" y=\"106\" width=\"572\" height=\"122\" rx=\"10\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"90\" y=\"124\">（修飾子なし）</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"190\" y=\"124\">… 同じパッケージの中だけ（パッケージプライベート）</text>\n\n  <rect class=\"fig-box\" x=\"104\" y=\"142\" width=\"512\" height=\"70\" rx=\"8\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"360\" y=\"166\" text-anchor=\"middle\">private</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"360\" y=\"190\" text-anchor=\"middle\">… 同じクラスの中だけ</text>\n</svg>\n```\n\n表の **サブクラス** は、第10章で学ぶ「別のクラスを受け継いだクラス」のことです。\nここでは `protected` だけが持つ性質として、名前だけ覚えておけば十分です。\n\n何も書かない状態には名前があり、**パッケージプライベート**（またはデフォルトアクセス）と呼びます。\n「同じパッケージの中でだけ使える」という意味です。第8章までフィールドに何も付けていなかったので、\nすべてこれでした。\n\n指針はかんたんです。**フィールドは `private`、外に見せたいメソッドは `public`。**\n迷ったらまず狭くしておいて、必要になったら広げます。\n\n> ⚠️ 間違えやすい点 … 4段階の順序を「`private` → 修飾子なし（パッケージプライベート） → `protected` → `public`」と覚えます。`protected` は修飾子なしより **広い**（別パッケージのサブクラスにも見える）ことに注意してください。\n\n## パッケージ — クラスの住所\n\nクラスが増えると名前がぶつかります。`Date` のようなありふれた名前は、\n自分のプロジェクトにもライブラリにもありえます。\nそこでクラスには **パッケージ** という住所を付けます。\n\n```java\npackage com.example.shop;    // ファイルの先頭に1つだけ書く\n\nclass Item { }\n```\n\nこのクラスの本当の名前は `com.example.shop.Item` です。\nこれを **完全修飾名（FQCN）** といいます。\n\n### import は「名前を省略する宣言」\n\n別のパッケージのクラスを短い名前で使うために `import` を書きます。\n\n```java\nimport java.util.Scanner;                      // 名前を短く使う宣言\n\nScanner sc = new Scanner(System.in);\n```\n\n`import` は必須ではありません。**完全修飾名で書けば `import` は不要** です。\n\n```java\njava.util.Scanner sc = new java.util.Scanner(System.in);   // import なしでOK\n```\n\nつまり `import` は「打つ手間を減らすため」だけの機能で、\n何かを読み込んでいるわけではありません。ここはよく誤解されます。\n\n:::more `String` や `Math` に `import` が要らない理由\n`String` `System` `Math` `Integer` などは `java.lang` パッケージにいます。\nこのパッケージだけは **書かなくても自動で import** されます。\nそのため `Math.abs(-5)` がいつでも使えるわけです。\n\n```java\nSystem.out.println(Math.abs(-5));                  // import 不要\nSystem.out.println(java.lang.Math.abs(-5));        // 同じ意味\n```\n\n`import java.util.*;` のように `*` を使うと、そのパッケージの\n**クラス全部** を短い名前で使えるようになります。ただし\n`java.util.*` はサブパッケージ（`java.util.function` など）を含みません。\n\n> 💡 ふだんの問題は1つのファイルにまとめて書くので、`package` 宣言はありません（すべてのクラスが同じ「名前なしのパッケージ」にいる扱いです）。このレッスンの最後の問題だけは**複数のファイル**を扱うので、`package` を書きます。\n:::\n\n## パッケージはフォルダと対応する\n\n`package` は名前を分けるだけの宣言ではありません。**そのファイルをどのフォルダへ置くか**まで決まります。\n\n```svg フォルダの並びが `package` の名前になる。`Main.java` だけ宣言が無い\n<svg viewBox=\"0 0 720 236\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"20\" y=\"26\">ソースを置く場所（フォルダ）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"420\" y=\"26\">ファイルの先頭に書く宣言</text>\n\n  <rect class=\"fig-box-plain\" x=\"20\" y=\"38\" width=\"90\" height=\"30\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"65\" y=\"58\" text-anchor=\"middle\">src/</text>\n\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"68\" x2=\"40\" y2=\"196\"/>\n\n  <rect class=\"fig-box\" x=\"64\" y=\"80\" width=\"250\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"76\" y=\"101\">Main.java</text>\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"96\" x2=\"60\" y2=\"96\"/>\n  <line class=\"fig-line\" x1=\"318\" y1=\"96\" x2=\"412\" y2=\"96\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-dim\" x=\"416\" y=\"80\" width=\"286\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"430\" y=\"101\">宣言なし（名前なしのパッケージ）</text>\n\n  <rect class=\"fig-box\" x=\"64\" y=\"126\" width=\"250\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"76\" y=\"147\">cafe/shop/Item.java</text>\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"142\" x2=\"60\" y2=\"142\"/>\n  <line class=\"fig-line\" x1=\"318\" y1=\"142\" x2=\"412\" y2=\"142\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-accent\" x=\"416\" y=\"126\" width=\"286\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"430\" y=\"147\">package cafe.shop;</text>\n\n  <rect class=\"fig-box\" x=\"64\" y=\"172\" width=\"250\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"76\" y=\"193\">cafe/menu/SeasonalItem.java</text>\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"188\" x2=\"60\" y2=\"188\"/>\n  <line class=\"fig-line\" x1=\"318\" y1=\"188\" x2=\"412\" y2=\"188\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-accent\" x=\"416\" y=\"172\" width=\"286\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"430\" y=\"193\">package cafe.menu;</text>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"20\" y=\"228\">名前のドット</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-dim\" x=\"95\" y=\"228\">.</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"107\" y=\"228\">がフォルダの区切りになる ―― 合っていないと javac はクラスを見つけられない</text>\n</svg>\n```\n\n決まりは3つです。\n\n- `package` の名前の `.` が、そのまま**フォルダの区切り**になります（`cafe.shop` なら `cafe/shop/` の下に置く）\n- `public` なクラスは**ファイル名と同じ名前のものだけ**です（`8-1` で出てきた決まりです）。そのため、`public` なクラスは1ファイルに1つずつ置くことになります\n- `package` 宣言を書かないファイルは「名前なしのパッケージ」に入ります。この教材のふだんの問題（`Main.java` だけ）がその状態です\n\n:::more 複数のファイルを、ターミナルでコンパイルするには\n複数のファイルでできたプログラムは、`.java` を**まとめて** `javac` へ渡します。`-d` を付けると `.class` の置き場所を分けられるので、ソースと成果物が混ざりません。\n\n```bash\njavac -d out src/Main.java src/cafe/shop/Item.java src/cafe/menu/SeasonalItem.java\njava -cp out Main\n```\n\n`java` に渡すのは**クラスの名前**で、ファイル名ではありません（`Main.java` ではなく `Main`）。パッケージに入っているクラスを直接動かすときは `cafe.shop.Item` のように完全修飾名で指定します。\n\n> 💡 本物のプロジェクトは `src/main/java/` から下にパッケージのフォルダが並ぶ形が多いです（ビルドの道具の習慣で、第45章で扱います）。次の問題の `src/` から下も同じ形です。\n:::\n\n## 最後の問題は、複数のファイルを扱います\n\n`package` はフォルダの位置と結びついているので、**1つのファイルの中では確かめられません**。\nそこでこのレッスンの最後の問題だけ、複数のファイルを扱う形にしてあります。\n進め方はふだんの問題と少し違うので、先に見ておきましょう。\n\n- 画面にコード欄の代わりに **ファイルの木** が出ます。`src/cafe/shop/Item.java` のように、フォルダをたどって並びます\n- 書き換えられるのは **「編集」と付いたファイルだけ** です（この問題では2つ）。ほかのファイルは参照専用で、**読むことはできます**\n- 提出すると、**全部のファイルをまとめて `javac` でコンパイル**して確かめます。ターミナルを開く必要はなく、特別なビルドツールも要りません\n- 採点結果には **6つの確認**が並びます。そのうち4つは「**コンパイルできないこと**」の確認です ―― 見える範囲は実行では確かめられないので（見えなければコンパイルが止まります）、通ってはいけないコードを用意して、それが通らないことを見ます\n\n1つのファイルへまとめて書いていたクラスを、**1ファイル1クラス**へ分けるとどうなるか——\nというのが見どころです。`public` なクラスは、**ファイル名と同じ名前のものだけ**書けます。",
+      "explanation": "この回でできるようになること … **クラスの部品を「どこまで見せるか」を4段階で選ぶ**。まずは `private` と `public` の2つが分かれば十分です。\n\n## 公開範囲は4段階\n\n家の鍵にたとえると、「自分の部屋だけ（`private`）」「同じ家族・部署の中だけ（修飾子なし）」「別部署の親戚にも見せる（`protected`）」「誰にでも公開（`public`）」の4段階です。\n\n| 修飾子 | 同じクラス | 同じパッケージ | サブクラス（別パッケージ） | どこからでも |\n|---|---|---|---|---|\n| `private` | ✅ | ❌ | ❌ | ❌ |\n| （何も書かない） | ✅ | ✅ | ❌ | ❌ |\n| `protected` | ✅ | ✅ | ✅ | ❌ |\n| `public` | ✅ | ✅ | ✅ | ✅ |\n\n```svg 内側ほど狭い。`private` →（修飾子なし）→ `protected` → `public` の順に届く範囲が広がる\n<svg viewBox=\"0 0 720 278\">\n  <rect class=\"fig-region\" x=\"14\" y=\"34\" width=\"692\" height=\"226\" rx=\"10\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"30\" y=\"52\">public</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"92\" y=\"52\">… どこからでも使える</text>\n\n  <rect class=\"fig-region\" x=\"44\" y=\"70\" width=\"632\" height=\"174\" rx=\"10\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"60\" y=\"88\">protected</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"146\" y=\"88\">… 別パッケージのサブクラスからも使える</text>\n\n  <rect class=\"fig-region\" x=\"74\" y=\"106\" width=\"572\" height=\"122\" rx=\"10\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"90\" y=\"124\">（修飾子なし）</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"190\" y=\"124\">… 同じパッケージの中だけ（パッケージプライベート）</text>\n\n  <rect class=\"fig-box\" x=\"104\" y=\"142\" width=\"512\" height=\"70\" rx=\"8\"/>\n  <text class=\"fig-t fig-code fig-t-accent\" x=\"360\" y=\"166\" text-anchor=\"middle\">private</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"360\" y=\"190\" text-anchor=\"middle\">… 同じクラスの中だけ</text>\n</svg>\n```\n\n表の **パッケージ**（クラスの住所・フォルダ）は次のレッスン（`9-6`）で、**サブクラス**（受け継いだクラス）は第10章で詳しく学びます。ここでは「外へ広がる順番」を押さえれば大丈夫です。\n\n何も書かない状態は **パッケージプライベート**（デフォルトアクセス）と呼び、「同じパッケージの中だけ見える」という意味です。第8章までフィールドに何も付けていなかったのは、すべてこれでした。\n\n## 迷ったときの決め方\n\n基本はとてもシンプルです。**フィールドは `private`、外から使ってほしいメソッドだけ `public`** にします。迷ったらまず狭くしておき、必要になったときだけ広げます。\n\n> ⚠️ 間違えやすい点 … 狭い順は **`private` → 修飾子なし → `protected` → `public`** です。`protected` は修飾子なしより **広い**（別パッケージのサブクラスにも見える）ことに注意してください。",
+      "samples": [
+        {
+          "caption": "public / private の見え方",
+          "code": "class Item {\n    private int price;          // このクラスの中だけ\n    String name;                // 同じパッケージなら見える\n    public int stock;           // どこからでも見える\n\n    Item(String name, int price, int stock) {\n        this.name = name;\n        this.price = price;\n        this.stock = stock;\n    }\n\n    public int total() {        // 外に見せるメソッド\n        return price * stock;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Item i = new Item(\"ペン\", 100, 3);\n\n        System.out.println(i.name);        // OK（同じパッケージ）\n        System.out.println(i.stock);       // OK（public）\n        System.out.println(i.total());     // OK（public）\n\n        // System.out.println(i.price);    // ← private なのでコンパイルエラー\n    }\n}\n"
+        }
+      ],
+      "task": "**アクセス修飾子** を付け分けて、外からの使い方がどう変わるかを確かめます。\n\n1. `price` に `private`、`stock` に `public` を付ける（`name` には **何も付けません**）\n2. `main` の4行を埋める\n\n| 行 | 書き方 |\n|---|---|\n| `名前 ペン` | `item.name` を直接（修飾子なしは、同じパッケージなら見える） |\n| `在庫 3` | `item.stock` を直接（`public`） |\n| `合計 300` | `item.total()` を呼ぶ |\n| `価格 100` | `item.getPrice()` を呼ぶ（`item.price` は **コンパイルエラー**） |\n\n入力は1行で「名前 価格 在庫」（価格と在庫は `0` 以上の整数）です。上の例は `ペン 100 3` のときの出力です。",
+      "starterCode": "import java.util.*;\n\nclass Item {\n    // ① price に private、stock に public を付ける\n    int price;\n    String name;\n    int stock;\n\n    public Item(String name, int price, int stock) {\n        this.name = name;\n        this.price = price;\n        this.stock = stock;\n    }\n\n    public int total() {\n        return price * stock;\n    }\n\n    public int getPrice() {\n        return price;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        int price = sc.nextInt();\n        int stock = sc.nextInt();\n\n        Item item = new Item(name, price, stock);\n        // ② 4行のかっこの中を埋める\n        System.out.println();   // 名前\n        System.out.println();   // 在庫\n        System.out.println();   // 合計\n        System.out.println();   // 価格\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "ペン",
+          "stdin": "ペン 100 3",
+          "expected": "名前 ペン\n在庫 3\n合計 300\n価格 100"
+        },
+        {
+          "label": "ノート",
+          "stdin": "ノート 200 5",
+          "expected": "名前 ノート\n在庫 5\n合計 1000\n価格 200"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "価格が0",
+          "stdin": "A 0 10",
+          "expected": "名前 A\n在庫 10\n合計 0\n価格 0"
+        },
+        {
+          "label": "在庫が0",
+          "stdin": "B 500 0",
+          "expected": "名前 B\n在庫 0\n合計 0\n価格 500"
+        },
+        {
+          "label": "1個1円",
+          "stdin": "C 1 1",
+          "expected": "名前 C\n在庫 1\n合計 1\n価格 1"
+        },
+        {
+          "label": "大きい数",
+          "stdin": "Long 9999 12",
+          "expected": "名前 Long\n在庫 12\n合計 119988\n価格 9999"
+        }
+      ],
+      "hints": [
+        "①は `private int price;` と `public int stock;` です。`name` の前には何も付けません ── これがパッケージプライベートです。",
+        "②の1行目は `System.out.println(\"名前 \" + item.name);` です。残りもラベルと値を `+` でつなぎます。",
+        "`price` は `private` なので、`main` から `item.price` とは書けません。`item.getPrice()` を使います。"
+      ],
+      "solution": "import java.util.*;\n\nclass Item {\n    private int price;\n    String name;\n    public int stock;\n\n    public Item(String name, int price, int stock) {\n        this.name = name;\n        this.price = price;\n        this.stock = stock;\n    }\n\n    public int total() {\n        return price * stock;\n    }\n\n    public int getPrice() {\n        return price;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        int price = sc.nextInt();\n        int stock = sc.nextInt();\n\n        Item item = new Item(name, price, stock);\n        System.out.println(\"名前 \" + item.name);\n        System.out.println(\"在庫 \" + item.stock);\n        System.out.println(\"合計 \" + item.total());\n        System.out.println(\"価格 \" + item.getPrice());\n    }\n}\n",
+      "quiz": [
+        {
+          "question": "アクセス修飾子を **狭い順** に並べたのはどれでしょう。",
+          "choices": [
+            "`private` → 修飾子なし → `protected` → `public`",
+            "修飾子なし → `private` → `protected` → `public`",
+            "`private` → `public` → `protected` → 修飾子なし",
+            "`private` → `protected` → 修飾子なし → `public`"
+          ],
+          "answer": 0,
+          "explanation": "最も狭いのは同じクラス限定の `private` なので、修飾子なしを先頭に置く並びは誤りです。また最も広いのはどこからでも見える `public` なので、途中で `public` が出る並びも誤りです。修飾子なし（パッケージプライベート）は「同じパッケージだけ」、`protected` はそれに加えて「別パッケージのサブクラス」からも見えるため、`protected` の方が **広い** です。したがって狭い順は `private` → 修飾子なし → `protected` → `public` になります。"
+        },
+        {
+          "question": "別のパッケージにある親クラスの `protected` なフィールドやメソッドについて、正しい説明はどれでしょう。",
+          "choices": [
+            "同じパッケージからしか使えず、別パッケージのサブクラスからは使えない",
+            "別パッケージでもサブクラスなら使えるが、無関係なクラスからは使えない",
+            "`public` と同じく、別パッケージのどのクラスからでも自由に使える",
+            "`private` と同じく、同じクラスの中でしか使えずサブクラスからも見えない"
+          ],
+          "answer": 1,
+          "explanation": "`protected` は「同じパッケージ」に加えて「パッケージが違ってもサブクラスなら」使えます。同じパッケージ限定の修飾子なしや、同じクラス限定の `private` とは異なり、別パッケージのサブクラスからも見えます。また `public` のように無関係な別パッケージのクラスからは使えません（別パッケージのサブクラスでの詳しい使い方は第10章で学びます）。"
+        },
+        {
+          "question": "`private` について正しいのはどれでしょう。",
+          "choices": [
+            "同じパッケージなら読める",
+            "サブクラスからは読める",
+            "同じクラスの別のインスタンスの `private` フィールドは読めない",
+            "同じクラスの中なら他のインスタンスの `private` フィールドも読める"
+          ],
+          "answer": 3,
+          "explanation": "`private` は同じパッケージの別クラスやサブクラスからは読めません。一方で「インスタンスごとの秘密」ではなく **「クラスの外に対する秘密」** なので、同じクラスの別のインスタンスの `private` フィールドは読めないという説明も誤りです。同じクラスの中なら `boolean older(Person other) { return this.age > other.age; }` のように他のインスタンスの `private` フィールドも読めます。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "private\\s+int\\s+price",
+          "minimum": 1,
+          "message": "`price` は `private` で宣言してください。"
+        },
+        {
+          "pattern": "public\\s+int\\s+stock",
+          "minimum": 1,
+          "message": "`stock` は `public` で宣言してください。"
+        },
+        {
+          "pattern": "\\b(?:public|private|protected)\\s+String\\s+name\\b",
+          "minimum": 0,
+          "maximum": 0,
+          "message": "`name` にはアクセス修飾子を付けないでください（修飾子なしのパッケージプライベートにします）。"
+        }
+      ]
+    },
+    {
+      "id": "9-6",
+      "title": "パッケージと import、複数ファイル",
+      "objectiveIds": [
+        "ch09-o3"
+      ],
+      "explanation": "この回でできるようになること … **クラスに住所（パッケージ）を付けて、`import` とフォルダ構造の仕組みを複数ファイルで確かめる**。\n\n## パッケージ — クラスの住所\n\nプログラムが大きくなると、`Date` や `Item` のような同じ名前のクラスがぶつかります。そこでクラスに **パッケージ** という住所を付けます。\n\n```java\npackage com.example.shop;    // ファイルの先頭に1つだけ書く\n\nclass Item { }\n```\n\nこのクラスの正式な名前は `com.example.shop.Item` で、これを **完全修飾名（FQCN）** と呼びます。\n\n### `import` は「長い名前を省略する宣言」\n\n別のパッケージのクラスを毎回フルネームで書くのは大変なので、先頭に `import` を書いて短く呼びます。\n\n```java\nimport java.util.Scanner;                      // 名前を省略する宣言\nScanner sc = new Scanner(System.in);\n\n// import がなくても、完全修飾名ならそのまま書ける\njava.util.Scanner sc2 = new java.util.Scanner(System.in);\n```\n\n`import` は何かを読み込む命令ではなく、**「打つ手間を減らすだけの宣言」** です。\n\n:::more `String` や `Math` に `import` が要らない理由\n`String` `System` `Math` `Integer` などは `java.lang` パッケージにいます。\nこのパッケージだけは **書かなくても自動で import** されます。\nそのため `Math.abs(-5)` がいつでも使えるわけです。\n\n```java\nSystem.out.println(Math.abs(-5));                  // import 不要\nSystem.out.println(java.lang.Math.abs(-5));        // 同じ意味\n```\n\n`import java.util.*;` のように `*` を使うと、そのパッケージの\n**クラス全部** を短い名前で使えるようになります。ただし\n`java.util.*` はサブパッケージ（`java.util.function` など）を含みません。\n\n> 💡 ふだんの問題は1つのファイルにまとめて書くので、`package` 宣言はありません（すべてのクラスが同じ「名前なしのパッケージ」にいる扱いです）。このレッスンの最後の問題だけは**複数のファイル**を扱うので、`package` を書きます。\n:::\n\n## パッケージはフォルダと対応する\n\n`package` の `.` は、そのまま**フォルダの区切り**になります（`cafe.shop` なら `cafe/shop/` の下に置きます）。また、`public` なクラスは **ファイル名と同じ1つだけ** なので、クラスごとにファイルを分けます（`8-1` の決まり）。\n\n```svg フォルダの並びが `package` の名前になる。`Main.java` だけ宣言が無い\n<svg viewBox=\"0 0 720 236\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"20\" y=\"26\">ソースを置く場所（フォルダ）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"420\" y=\"26\">ファイルの先頭に書く宣言</text>\n\n  <rect class=\"fig-box-plain\" x=\"20\" y=\"38\" width=\"90\" height=\"30\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"65\" y=\"58\" text-anchor=\"middle\">src/</text>\n\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"68\" x2=\"40\" y2=\"196\"/>\n\n  <rect class=\"fig-box\" x=\"64\" y=\"80\" width=\"250\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"76\" y=\"101\">Main.java</text>\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"96\" x2=\"60\" y2=\"96\"/>\n  <line class=\"fig-line\" x1=\"318\" y1=\"96\" x2=\"412\" y2=\"96\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-dim\" x=\"416\" y=\"80\" width=\"286\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"430\" y=\"101\">宣言なし（名前なしのパッケージ）</text>\n\n  <rect class=\"fig-box\" x=\"64\" y=\"126\" width=\"250\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"76\" y=\"147\">cafe/shop/Item.java</text>\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"142\" x2=\"60\" y2=\"142\"/>\n  <line class=\"fig-line\" x1=\"318\" y1=\"142\" x2=\"412\" y2=\"142\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-accent\" x=\"416\" y=\"126\" width=\"286\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"430\" y=\"147\">package cafe.shop;</text>\n\n  <rect class=\"fig-box\" x=\"64\" y=\"172\" width=\"250\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"76\" y=\"193\">cafe/menu/SeasonalItem.java</text>\n  <line class=\"fig-line-soft\" x1=\"40\" y1=\"188\" x2=\"60\" y2=\"188\"/>\n  <line class=\"fig-line\" x1=\"318\" y1=\"188\" x2=\"412\" y2=\"188\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-accent\" x=\"416\" y=\"172\" width=\"286\" height=\"32\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"430\" y=\"193\">package cafe.menu;</text>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"20\" y=\"228\">名前のドット</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-dim\" x=\"95\" y=\"228\">.</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"107\" y=\"228\">がフォルダの区切りになる ―― 合っていないと javac はクラスを見つけられない</text>\n</svg>\n```\n\n:::more 複数のファイルを、ターミナルでコンパイルするには\n複数のファイルでできたプログラムは、`.java` を**まとめて** `javac` へ渡します。`-d` を付けると `.class` の置き場所を分けられるので、ソースと成果物が混ざりません。\n\n```bash\njavac -d out src/Main.java src/cafe/shop/Item.java src/cafe/menu/SeasonalItem.java\njava -cp out Main\n```\n\n`java` に渡すのは**クラスの名前**で、ファイル名ではありません（`Main.java` ではなく `Main`）。パッケージに入っているクラスを直接動かすときは `cafe.shop.Item` のように完全修飾名で指定します。\n\n> 💡 本物のプロジェクトは `src/main/java/` から下にパッケージのフォルダが並ぶ形が多いです（ビルドの道具の習慣で、第45章で扱います）。次の問題の `src/` から下も同じ形です。\n:::\n\n## 2問目は「複数ファイル」で解きます\n\n`package` の境界は1ファイルでは試せないため、2問目だけ **ファイルの木** から編集対象（2ファイル）を直して提出する形式です。提出すると全ファイルをまとめて `javac` し、「見えてはいけないアクセスがちゃんとコンパイルエラーになるか」まで自動で確認します。",
       "samples": [
         {
           "caption": "import ありと、完全修飾名だけの書き方",
           "code": "import java.util.Arrays;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[] nums = {3, 1, 2};\n\n        // import したクラスは、短い名前で使える\n        System.out.println(Arrays.toString(nums));\n\n        // import しなくても、完全修飾名なら使える\n        System.out.println(java.util.Arrays.toString(nums));\n\n        // java.lang は自動で import されている（Math は java.lang.Math）\n        System.out.println(Math.max(3, 8));\n    }\n}"
-        },
-        {
-          "caption": "public / private の見え方",
-          "code": "class Item {\n    private int price;          // このクラスの中だけ\n    String name;                // 同じパッケージなら見える\n    public int stock;           // どこからでも見える\n\n    Item(String name, int price, int stock) {\n        this.name = name;\n        this.price = price;\n        this.stock = stock;\n    }\n\n    public int total() {        // 外に見せるメソッド\n        return price * stock;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Item i = new Item(\"ペン\", 100, 3);\n\n        System.out.println(i.name);        // OK（同じパッケージ）\n        System.out.println(i.stock);       // OK（public）\n        System.out.println(i.total());     // OK（public）\n\n        // System.out.println(i.price);    // ← private なのでコンパイルエラー\n    }\n}\n"
         }
       ],
       "task": "**`import` 文を1つも書かずに** 次の処理を書いてください。\n\n整数が2つ、`a` `b` の順で入力されます。次の2行を出力します。\n\n1. `a` の絶対値と `b` の絶対値の **合計**\n2. `a` と `b` の **大きい方**\n\n`3 -4` が入力されたときの出力はこうです。\n\n```\n7\n3\n```\n\n条件はこれだけです。\n\n- `Scanner` は **完全修飾名** `java.util.Scanner` で書く（`import` は書かない）\n- 絶対値と大きい方の判定は `Math.abs` と `Math.max` を使う（`java.lang` なので何も要りません）\n\n`import` なしでも動くことを自分の手で確かめるのが、このレッスンの目的です。",
@@ -369,70 +474,20 @@
         "`Scanner` を短い名前で書くと「シンボルが見つかりません」と言われます。`java.util.Scanner` と完全修飾名で書いてください。"
       ],
       "solution": "public class Main {\n    public static void main(String[] args) {\n        java.util.Scanner sc = new java.util.Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        System.out.println(Math.abs(a) + Math.abs(b));\n        System.out.println(Math.max(a, b));\n    }\n}\n",
-      "extraTasks": [
+      "sourceChecks": [
         {
-          "kind": "applied",
-          "task": "**アクセス修飾子** を付け分けて、外からの使い方がどう変わるかを確かめます。\n\n1. `price` に `private`、`stock` に `public` を付ける（`name` には **何も付けません**）\n2. `main` の4行を埋める\n\n| 行 | 書き方 |\n|---|---|\n| `名前 ペン` | `item.name` を直接（修飾子なしは、同じパッケージなら見える） |\n| `在庫 3` | `item.stock` を直接（`public`） |\n| `合計 300` | `item.total()` を呼ぶ |\n| `価格 100` | `item.getPrice()` を呼ぶ（`item.price` は **コンパイルエラー**） |\n\n入力は1行で「名前 価格 在庫」（価格と在庫は `0` 以上の整数）です。上の例は `ペン 100 3` のときの出力です。",
-          "starterCode": "import java.util.*;\n\nclass Item {\n    // ① price に private、stock に public を付ける\n    int price;\n    String name;\n    int stock;\n\n    public Item(String name, int price, int stock) {\n        this.name = name;\n        this.price = price;\n        this.stock = stock;\n    }\n\n    public int total() {\n        return price * stock;\n    }\n\n    public int getPrice() {\n        return price;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        int price = sc.nextInt();\n        int stock = sc.nextInt();\n\n        Item item = new Item(name, price, stock);\n        // ② 4行のかっこの中を埋める\n        System.out.println();   // 名前\n        System.out.println();   // 在庫\n        System.out.println();   // 合計\n        System.out.println();   // 価格\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "ペン",
-              "stdin": "ペン 100 3",
-              "expected": "名前 ペン\n在庫 3\n合計 300\n価格 100"
-            },
-            {
-              "label": "ノート",
-              "stdin": "ノート 200 5",
-              "expected": "名前 ノート\n在庫 5\n合計 1000\n価格 200"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "価格が0",
-              "stdin": "A 0 10",
-              "expected": "名前 A\n在庫 10\n合計 0\n価格 0"
-            },
-            {
-              "label": "在庫が0",
-              "stdin": "B 500 0",
-              "expected": "名前 B\n在庫 0\n合計 0\n価格 500"
-            },
-            {
-              "label": "1個1円",
-              "stdin": "C 1 1",
-              "expected": "名前 C\n在庫 1\n合計 1\n価格 1"
-            },
-            {
-              "label": "大きい数",
-              "stdin": "Long 9999 12",
-              "expected": "名前 Long\n在庫 12\n合計 119988\n価格 9999"
-            }
-          ],
-          "hints": [
-            "①は `private int price;` と `public int stock;` です。`name` の前には何も付けません ── これがパッケージプライベートです。",
-            "②の1行目は `System.out.println(\"名前 \" + item.name);` です。残りもラベルと値を `+` でつなぎます。",
-            "`price` は `private` なので、`main` から `item.price` とは書けません。`item.getPrice()` を使います。"
-          ],
-          "solution": "import java.util.*;\n\nclass Item {\n    private int price;\n    String name;\n    public int stock;\n\n    public Item(String name, int price, int stock) {\n        this.name = name;\n        this.price = price;\n        this.stock = stock;\n    }\n\n    public int total() {\n        return price * stock;\n    }\n\n    public int getPrice() {\n        return price;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        int price = sc.nextInt();\n        int stock = sc.nextInt();\n\n        Item item = new Item(name, price, stock);\n        System.out.println(\"名前 \" + item.name);\n        System.out.println(\"在庫 \" + item.stock);\n        System.out.println(\"合計 \" + item.total());\n        System.out.println(\"価格 \" + item.getPrice());\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "private\\s+int\\s+price",
-              "minimum": 1,
-              "message": "`price` は `private` で宣言してください。"
-            },
-            {
-              "pattern": "public\\s+int\\s+stock",
-              "minimum": 1,
-              "message": "`stock` は `public` で宣言してください。"
-            },
-            {
-              "pattern": "\\b(?:public|private|protected)\\s+String\\s+name\\b",
-              "minimum": 0,
-              "maximum": 0,
-              "message": "`name` にはアクセス修飾子を付けないでください（修飾子なしのパッケージプライベートにします）。"
-            }
-          ]
+          "pattern": "\\bimport\\b",
+          "minimum": 0,
+          "maximum": 0,
+          "message": "この問題では `import` 文を書かずに、完全修飾名 `java.util.Scanner` を使ってください。"
         },
+        {
+          "pattern": "java\\.util\\.Scanner",
+          "minimum": 2,
+          "message": "`java.util.Scanner sc = new java.util.Scanner(System.in);` のように、型名と `new` の両方で完全修飾名 `java.util.Scanner` を書いてください。"
+        }
+      ],
+      "extraTasks": [
         {
           "objectiveIds": [
             "ch09-o3"
@@ -467,54 +522,6 @@
             "「同じパッケージの中だけ」は**修飾子を書かない**状態です（パッケージプライベート）。4段階の表をもう一度見て、広い順に並べてみてください。",
             "`note()` は `season + \"の \" + label()` です。`label()` を `protected` にすれば、別パッケージのサブクラスから呼べます。"
           ]
-        }
-      ],
-      "quiz": [
-        {
-          "question": "アクセス修飾子を **狭い順** に並べたのはどれでしょう。",
-          "choices": [
-            "`private` → 修飾子なし → `protected` → `public`",
-            "修飾子なし → `private` → `protected` → `public`",
-            "`private` → `public` → `protected` → 修飾子なし",
-            "`private` → `protected` → 修飾子なし → `public`"
-          ],
-          "answer": 0,
-          "explanation": "最も狭いのは同じクラス限定の `private` なので、修飾子なしを先頭に置く並びは誤りです。また最も広いのはどこからでも見える `public` なので、途中で `public` が出る並びも誤りです。修飾子なし（パッケージプライベート）は「同じパッケージだけ」、`protected` はそれに加えて「別パッケージのサブクラス」からも見えるため、`protected` の方が **広い** です。したがって狭い順は `private` → 修飾子なし → `protected` → `public` になります。"
-        },
-        {
-          "question": "別のパッケージにある親クラスの `protected` なフィールドやメソッドについて、正しい説明はどれでしょう。",
-          "choices": [
-            "同じパッケージからしか使えず、別パッケージのサブクラスからは使えない",
-            "別パッケージでもサブクラスなら使えるが、無関係なクラスからは使えない",
-            "`public` と同じく、別パッケージのどのクラスからでも自由に使える",
-            "`private` と同じく、同じクラスの中でしか使えずサブクラスからも見えない"
-          ],
-          "answer": 1,
-          "explanation": "`protected` は「同じパッケージ」に加えて「パッケージが違ってもサブクラスなら」使えます。同じパッケージ限定の修飾子なしや、同じクラス限定の `private` とは異なり、別パッケージのサブクラスからも見えます。また `public` のように無関係な別パッケージのクラスからは使えません（別パッケージのサブクラスでの詳しい使い方は第10章で学びます）。"
-        },
-        {
-          "question": "`private` について正しいのはどれでしょう。",
-          "choices": [
-            "同じパッケージなら読める",
-            "サブクラスからは読める",
-            "同じクラスの別のインスタンスの `private` フィールドは読めない",
-            "同じクラスの中なら他のインスタンスの `private` フィールドも読める"
-          ],
-          "answer": 3,
-          "explanation": "`private` は同じパッケージの別クラスやサブクラスからは読めません。一方で「インスタンスごとの秘密」ではなく **「クラスの外に対する秘密」** なので、同じクラスの別のインスタンスの `private` フィールドは読めないという説明も誤りです。同じクラスの中なら `boolean older(Person other) { return this.age > other.age; }` のように他のインスタンスの `private` フィールドも読めます。"
-        }
-      ],
-      "sourceChecks": [
-        {
-          "pattern": "\\bimport\\b",
-          "minimum": 0,
-          "maximum": 0,
-          "message": "この問題では `import` 文を書かずに、完全修飾名 `java.util.Scanner` を使ってください。"
-        },
-        {
-          "pattern": "java\\.util\\.Scanner",
-          "minimum": 2,
-          "message": "`java.util.Scanner sc = new java.util.Scanner(System.in);` のように、型名と `new` の両方で完全修飾名 `java.util.Scanner` を書いてください。"
         }
       ]
     },

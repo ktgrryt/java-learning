@@ -388,15 +388,11 @@
       "objectiveIds": [
         "ch17-o3"
       ],
-      "explanation": "この回でできるようになること … **「変換する」「使って終わり」「作って返す」の3種類の処理を、部品として使い分ける**。\n\n## 4つの基本形\n\n`java.util.function` の中で、まず覚えるのは4つです。\n**「引数があるか」「戻り値があるか」** の組み合わせで整理できます。\n\n| インターフェース | メソッド | 引数 | 戻り値 | 用途 |\n|---|---|---|---|---|\n| `Predicate<T>` | `test(T)` | あり | `boolean` | 条件を判定する |\n| `Function<T, R>` | `apply(T)` | あり | あり | 変換する |\n| `Consumer<T>` | `accept(T)` | あり | **なし** | 受け取って何かする |\n| `Supplier<T>` | `get()` | **なし** | あり | 値を作って返す |\n\n名前が役割そのままなので、対応を覚えれば迷いません。\n\n```java\nimport java.util.function.Consumer;\nimport java.util.function.Function;\nimport java.util.function.Predicate;\nimport java.util.function.Supplier;\n\nFunction<String, Integer> length = s -> s.length();      // String → Integer\nConsumer<String> shout = s -> System.out.println(s + \"!\");\nSupplier<String> greeting = () -> \"こんにちは\";\nPredicate<String> isEmpty = s -> s.isEmpty();\n\nSystem.out.println(length.apply(\"Java\"));     // 4\nshout.accept(\"Hello\");                        // Hello!\nSystem.out.println(greeting.get());           // こんにちは\n```\n\n### Function は型を2つ書く\n\n`Function<T, R>` の `T` が引数の型、`R` が戻り値の型です。順番を間違えないように。\n\n```java\nFunction<String, Integer> length = s -> s.length();     // String を受けて Integer を返す\nFunction<Integer, String> label = n -> \"値は\" + n;      // Integer を受けて String を返す\n```\n\n`andThen` でつなげることもできます。\n\n```java\nFunction<String, Integer> len = s -> s.length();\nFunction<Integer, String> msg = n -> n + \"文字\";\nSystem.out.println(len.andThen(msg).apply(\"Java\"));      // 4文字\n```\n\n### Consumer は戻り値なし\n\n`Consumer` のラムダは値を返しません。そのため `{}` の中で `return 値;` は書けません。\n出力や登録のように「受け取って終わり」の処理に使います。\n\n`List` の `forEach` が `Consumer` を受け取ります。\n\n```java\nList<String> words = List.of(\"a\", \"b\");\nwords.forEach(s -> System.out.println(s));\n```\n\n### Supplier は引数なし\n\n`Supplier` は `() -> 値` の形です。「あとで必要になったら作る」ために使います。\n\n## メソッド参照\n\nラムダが「既にあるメソッドを呼ぶだけ」のときは、さらに短く書けます。\n\n```java\nFunction<String, Integer> f1 = s -> s.length();     // ラムダ\nFunction<String, Integer> f2 = String::length;      // メソッド参照\n\nConsumer<String> c1 = s -> System.out.println(s);\nConsumer<String> c2 = System.out::println;\n```\n\n`String::length` のような `クラス名::メソッド名` や、`System.out::println` のような `オブジェクト::メソッド名` の形です。**受け取った引数でメソッドを1つ呼ぶだけ** のときにしか使えませんが、\n`forEach(System.out::println)` のような定番の書き方でよく登場します。\n\n> ⚠️ 間違えやすい点 … `Consumer` のラムダで `{ return 値; }` と値を返したり、`s -> s + \"!\"` のように値だけの式を書いたりするとコンパイルエラーです（`s -> s.length()` のようなメソッドの呼び出しは、戻り値が捨てられて通ります）。逆に `Supplier` のラムダで値を返さないのもエラーです。「戻り値があるか」が合っていないと使えません。\n\n:::more 基本型専用のもの（`IntPredicate` など）\n> 💡 基本型を扱う `IntPredicate` や `IntFunction` などもありますが、まずは上の4つを押さえれば十分です。\n:::",
+      "explanation": "この回でできるようになること … **「変換する」「使って終わり」「作って返す」の3種類の処理を、標準の型で使い分ける**。\n\n## まずは4つの基本形だけ覚える\n\n`java.util.function` には標準の関数型インターフェースがそろっています。まず覚えるのは **「引数があるか」「戻り値があるか」** で分かれる次の4つだけです。\n\n| インターフェース | メソッド | 引数 | 戻り値 | イメージ |\n|---|---|---|---|---|\n| `Predicate<T>` | `test(T)` | あり | `boolean` | 判定する（`17-2`） |\n| `Function<T, R>` | `apply(T)` | あり | あり | 受け取って変換する |\n| `Consumer<T>` | `accept(T)` | あり | **なし** | 受け取って消費（出力など） |\n| `Supplier<T>` | `get()` | **なし** | あり | 値を作って渡す |\n\n```java\nFunction<String, Integer> length = s -> s.length();       // 文字列 → 長さ\nConsumer<String> shout = s -> System.out.println(s + \"!\"); // 受け取って出力\nSupplier<String> greeting = () -> \"こんにちは\";             // 値を作って返す\n\nSystem.out.println(length.apply(\"Java\"));     // 4\nshout.accept(\"Hello\");                        // Hello!\nSystem.out.println(greeting.get());           // こんにちは\n```\n\n## それぞれの注意点\n\n- **`Function<T, R>`** … 左の `T` が入力、右の `R` が出力の型です（順番に注意）\n- **`Consumer<T>`** … 戻り値がないため、`{ return 値; }` や `s -> s + \"!\"` のような値だけの式はコンパイルエラーになります（`List` の `forEach` に渡す型です）\n- **`Supplier<T>`** … 引数が空なので必ず `() -> 値` の形で値を返します\n\n:::more 基本型専用のもの（`IntPredicate` など）\n> 💡 基本型を扱う `IntPredicate` や `IntFunction` などもありますが、まずは上の4つを押さえれば十分です。\n:::",
       "samples": [
         {
           "caption": "4つを並べて使う",
           "code": "import java.util.function.Consumer;\nimport java.util.function.Function;\nimport java.util.function.Predicate;\nimport java.util.function.Supplier;\n\npublic class Main {\n    public static void main(String[] args) {\n        // 受け取って、変えて返す\n        Function<String, Integer> length = s -> s.length();\n        Consumer<String> shout = s -> System.out.println(s + \"!\");   // 受け取るだけ\n        Supplier<String> greeting = () -> \"こんにちは\";   // 返すだけ\n        Predicate<String> isLong = s -> s.length() > 3;   // true か false を返す\n\n        System.out.println(\"Function : \" + length.apply(\"Java\"));\n        System.out.print(\"Consumer : \");\n        shout.accept(\"Hello\");\n        System.out.println(\"Supplier : \" + greeting.get());\n        System.out.println(\"Predicate: \" + isLong.test(\"Java\"));\n\n        // つなげる\n        Function<Integer, String> label = n -> n + \"文字\";\n        System.out.println(\"andThen  : \" + length.andThen(label).apply(\"Stream\"));\n    }\n}\n"
-        },
-        {
-          "caption": "forEach とメソッド参照",
-          "code": "import java.util.List;\nimport java.util.function.Consumer;\nimport java.util.function.Function;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> words = List.of(\"apple\", \"fig\", \"banana\");\n\n        // ラムダで書く\n        words.forEach(s -> System.out.println(s));\n\n        System.out.println(\"--- メソッド参照 ---\");\n        words.forEach(System.out::println);\n\n        System.out.println(\"--- 長さに変換 ---\");\n        Function<String, Integer> len = String::length;   // s -> s.length() と同じ\n        for (String w : words) {\n            System.out.println(w + \" \" + len.apply(w));\n        }\n\n        Consumer<String> mark = s -> System.out.println(\"[\" + s + \"]\");\n        words.forEach(mark);\n    }\n}\n"
         }
       ],
       "task": "3種類の部品を1つずつ作ります。`import` も書いてください。\n\n| 変数 | 型 | すること |\n|---|---|---|\n| `length` | `Function<String, Integer>` | 単語の **長さ** を返す |\n| `shout` | `Consumer<String>` | `単語!` と **出力** する |\n| `end` | `Supplier<String>` | `おわり` を返す |\n\nこれらを使って出力する行は、ひな形にあります。\n\n入力は、1行目に個数 `k`（`0` もあります）、2行目に `k` 個の単語です（`0` のとき2行目はありません）。`2` / `a bb` なら、出力はこうです。\n\n```\na 1\nbb 2\na!\nbb!\nおわり\n```",
@@ -446,80 +442,6 @@
         "③は `Consumer<String> shout = s -> System.out.println(s + \"!\");` です。値を返さず、出力して終わりです。"
       ],
       "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.function.Consumer;\nimport java.util.function.Function;\nimport java.util.function.Supplier;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n\n        Function<String, Integer> length = s -> s.length();\n        Consumer<String> shout = s -> System.out.println(s + \"!\");\n        Supplier<String> end = () -> \"おわり\";\n\n        for (String w : words) {\n            System.out.println(w + \" \" + length.apply(w));\n        }\n\n        words.forEach(shout);\n\n        System.out.println(end.get());\n    }\n}\n",
-      "extraTasks": [
-        {
-          "kind": "applied",
-          "task": "**メソッド参照**（`クラス名::メソッド名`）と、処理をつなぐ **`andThen`** を使います。\n\n1. `len` を、ラムダではなく **メソッド参照** で作る（単語 → 長さ）\n2. `both` を、`len` と `label` を **`andThen`** でつないで作る（単語 → `2文字` の形）\n3. 各単語について、`both` の結果を出力する\n4. `----` のあとに、`words` の各単語を **`forEach` とメソッド参照** で出力する\n\n`label` と、最後の「合計」はひな形にあります。\n\n入力は、1行目に個数 `k`（`0` もあります）、2行目に `k` 個の単語です（`0` のとき2行目はありません）。`2` / `a bb` なら、出力はこうです。\n\n```\n1文字\n2文字\n----\na\nbb\n合計 3\n```",
-          "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.function.Function;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n\n        Function<Integer, String> label = n -> n + \"文字\";\n        // ① メソッド参照で len を作る\n        // ② len と label をつないで both を作る\n\n        // ③ 各単語の both の結果を出力する\n\n        System.out.println(\"----\");\n        // ④ forEach とメソッド参照で、各単語を出力する\n\n        /* ①が書けたら、この行と、下の「ここまで」の行を消す\n        int sum = 0;\n        for (String w : words) {\n            sum += len.apply(w);\n        }\n        System.out.println(\"合計 \" + sum);\n        ここまで */\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "2単語",
-              "stdin": "2\na bb",
-              "expected": "1文字\n2文字\n----\na\nbb\n合計 3"
-            },
-            {
-              "label": "1単語",
-              "stdin": "1\nJava",
-              "expected": "4文字\n----\nJava\n合計 4"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "0個",
-              "stdin": "0",
-              "expected": "----\n合計 0"
-            },
-            {
-              "label": "3単語",
-              "stdin": "3\nx yy zzz",
-              "expected": "1文字\n2文字\n3文字\n----\nx\nyy\nzzz\n合計 6"
-            },
-            {
-              "label": "同じ単語",
-              "stdin": "2\nab ab",
-              "expected": "2文字\n2文字\n----\nab\nab\n合計 4"
-            },
-            {
-              "label": "日本語",
-              "stdin": "2\nあい うえお",
-              "expected": "2文字\n3文字\n----\nあい\nうえお\n合計 5"
-            },
-            {
-              "label": "10文字",
-              "stdin": "1\nabcdefghij",
-              "expected": "10文字\n----\nabcdefghij\n合計 10"
-            },
-            {
-              "label": "4単語",
-              "stdin": "4\np qq rrr ssss",
-              "expected": "1文字\n2文字\n3文字\n4文字\n----\np\nqq\nrrr\nssss\n合計 10"
-            }
-          ],
-          "hints": [
-            "①は `Function<String, Integer> len = String::length;` です。`s -> s.length()` と同じ意味です。",
-            "②は `Function<String, String> both = len.andThen(label);` です。「まず `len`、その結果を `label` へ」の順です。",
-            "③は `for (String w : words) { System.out.println(both.apply(w)); }`、④は `words.forEach(System.out::println);` です。"
-          ],
-          "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.function.Function;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n\n        Function<Integer, String> label = n -> n + \"文字\";\n        Function<String, Integer> len = String::length;\n        Function<String, String> both = len.andThen(label);\n\n        for (String w : words) {\n            System.out.println(both.apply(w));\n        }\n\n        System.out.println(\"----\");\n        words.forEach(System.out::println);\n\n        int sum = 0;\n        for (String w : words) {\n            sum += len.apply(w);\n        }\n        System.out.println(\"合計 \" + sum);\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "::",
-              "minimum": 2,
-              "message": "ラムダを書かずに済む2箇所（`String::length` と `System.out::println`）はメソッド参照を使ってください。"
-            },
-            {
-              "pattern": "andThen\\s*\\(",
-              "minimum": 1,
-              "message": "2つの処理をつなぐところは `andThen` を使ってください。"
-            },
-            {
-              "pattern": "\\.forEach\\s*\\(",
-              "minimum": 1,
-              "message": "④の出力は `words.forEach(System.out::println);` を使ってください。"
-            }
-          ]
-        }
-      ],
       "quiz": [
         {
           "question": "`Consumer<String>` の説明として正しいのはどれでしょう。",
@@ -531,6 +453,89 @@
           ],
           "answer": 0,
           "explanation": "`Consumer` は「受け取って終わり」で戻り値がありません。値を返すのは `Function`（`apply`）、引数なしで返すのは `Supplier`（`get`）、`boolean` を返すのは `Predicate`（`test`）です。"
+        }
+      ]
+    },
+    {
+      "id": "17-6",
+      "title": "メソッド参照（::）と処理の合成",
+      "objectiveIds": [
+        "ch17-o3"
+      ],
+      "explanation": "この回でできるようになること … **「メソッドを1つ呼ぶだけのラムダ」をメソッド参照（`::`）で短く書き、`andThen` で2つの変換をつなぐ**。\n\n## メソッド参照（`::`）— 「呼ぶだけ」をもっと短く\n\nラムダ式の中身が「受け取った引数で、既にあるメソッドを1つ呼ぶだけ」のときは、**`::`**（メソッド参照）でさらに短く書けます。\n\n```java\nFunction<String, Integer> f1 = s -> s.length();      // ラムダ式\nFunction<String, Integer> f2 = String::length;       // メソッド参照\n\nConsumer<String> c1 = s -> System.out.println(s);    // ラムダ式\nConsumer<String> c2 = System.out::println;           // メソッド参照\n```\n\nよく使う形は次の2つです。\n\n- `クラス名::メソッド名` … `String::length` や `Integer::parseInt`\n- `オブジェクト::メソッド名` … `System.out::println`\n\n`words.forEach(System.out::println);` は Java で最もよく見かける定番表現です。なお、引数に何か足したり加工したりしたいときは通常のラムダ式を使います。\n\n## `andThen` — 2つの `Function` を1本につなぐ\n\n`Function` どうしは **`andThen`** でパイプのようにつなげられます。「1つ目の出力をそのまま2つ目の入力に渡す」新しい `Function` ができます。\n\n```java\nFunction<String, Integer> len = String::length;\nFunction<Integer, String> msg = n -> n + \"文字\";\n\nFunction<String, String> both = len.andThen(msg);\nSystem.out.println(both.apply(\"Java\"));    // 4文字\n```\n\n小さな部品を作ってつなぐと、1つ1つの処理が読みやすくなります。",
+      "samples": [
+        {
+          "caption": "forEach とメソッド参照",
+          "code": "import java.util.List;\nimport java.util.function.Consumer;\nimport java.util.function.Function;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> words = List.of(\"apple\", \"fig\", \"banana\");\n\n        // ラムダで書く\n        words.forEach(s -> System.out.println(s));\n\n        System.out.println(\"--- メソッド参照 ---\");\n        words.forEach(System.out::println);\n\n        System.out.println(\"--- 長さに変換 ---\");\n        Function<String, Integer> len = String::length;   // s -> s.length() と同じ\n        for (String w : words) {\n            System.out.println(w + \" \" + len.apply(w));\n        }\n\n        Consumer<String> mark = s -> System.out.println(\"[\" + s + \"]\");\n        words.forEach(mark);\n    }\n}\n"
+        }
+      ],
+      "task": "**メソッド参照**（`クラス名::メソッド名`）と、処理をつなぐ **`andThen`** を使います。\n\n1. `len` を、ラムダではなく **メソッド参照** で作る（単語 → 長さ）\n2. `both` を、`len` と `label` を **`andThen`** でつないで作る（単語 → `2文字` の形）\n3. 各単語について、`both` の結果を出力する\n4. `----` のあとに、`words` の各単語を **`forEach` とメソッド参照** で出力する\n\n`label` と、最後の「合計」はひな形にあります。\n\n入力は、1行目に個数 `k`（`0` もあります）、2行目に `k` 個の単語です（`0` のとき2行目はありません）。`2` / `a bb` なら、出力はこうです。\n\n```\n1文字\n2文字\n----\na\nbb\n合計 3\n```",
+      "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.function.Function;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n\n        Function<Integer, String> label = n -> n + \"文字\";\n        // ① メソッド参照で len を作る\n        // ② len と label をつないで both を作る\n\n        // ③ 各単語の both の結果を出力する\n\n        System.out.println(\"----\");\n        // ④ forEach とメソッド参照で、各単語を出力する\n\n        /* ①が書けたら、この行と、下の「ここまで」の行を消す\n        int sum = 0;\n        for (String w : words) {\n            sum += len.apply(w);\n        }\n        System.out.println(\"合計 \" + sum);\n        ここまで */\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "2単語",
+          "stdin": "2\na bb",
+          "expected": "1文字\n2文字\n----\na\nbb\n合計 3"
+        },
+        {
+          "label": "1単語",
+          "stdin": "1\nJava",
+          "expected": "4文字\n----\nJava\n合計 4"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "0個",
+          "stdin": "0",
+          "expected": "----\n合計 0"
+        },
+        {
+          "label": "3単語",
+          "stdin": "3\nx yy zzz",
+          "expected": "1文字\n2文字\n3文字\n----\nx\nyy\nzzz\n合計 6"
+        },
+        {
+          "label": "同じ単語",
+          "stdin": "2\nab ab",
+          "expected": "2文字\n2文字\n----\nab\nab\n合計 4"
+        },
+        {
+          "label": "日本語",
+          "stdin": "2\nあい うえお",
+          "expected": "2文字\n3文字\n----\nあい\nうえお\n合計 5"
+        },
+        {
+          "label": "10文字",
+          "stdin": "1\nabcdefghij",
+          "expected": "10文字\n----\nabcdefghij\n合計 10"
+        },
+        {
+          "label": "4単語",
+          "stdin": "4\np qq rrr ssss",
+          "expected": "1文字\n2文字\n3文字\n4文字\n----\np\nqq\nrrr\nssss\n合計 10"
+        }
+      ],
+      "hints": [
+        "①は `Function<String, Integer> len = String::length;` です。`s -> s.length()` と同じ意味です。",
+        "②は `Function<String, String> both = len.andThen(label);` です。「まず `len`、その結果を `label` へ」の順です。",
+        "③は `for (String w : words) { System.out.println(both.apply(w)); }`、④は `words.forEach(System.out::println);` です。"
+      ],
+      "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.function.Function;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n\n        Function<Integer, String> label = n -> n + \"文字\";\n        Function<String, Integer> len = String::length;\n        Function<String, String> both = len.andThen(label);\n\n        for (String w : words) {\n            System.out.println(both.apply(w));\n        }\n\n        System.out.println(\"----\");\n        words.forEach(System.out::println);\n\n        int sum = 0;\n        for (String w : words) {\n            sum += len.apply(w);\n        }\n        System.out.println(\"合計 \" + sum);\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "::",
+          "minimum": 2,
+          "message": "ラムダを書かずに済む2箇所（`String::length` と `System.out::println`）はメソッド参照を使ってください。"
+        },
+        {
+          "pattern": "andThen\\s*\\(",
+          "minimum": 1,
+          "message": "2つの処理をつなぐところは `andThen` を使ってください。"
+        },
+        {
+          "pattern": "\\.forEach\\s*\\(",
+          "minimum": 1,
+          "message": "④の出力は `words.forEach(System.out::println);` を使ってください。"
         }
       ]
     },

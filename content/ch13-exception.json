@@ -349,12 +349,100 @@
       "objectiveIds": [
         "ch13-o3"
       ],
-      "explanation": "この回でできるようになること … **途中で例外が起きても `return` しても、必ず通る「後片付け」を書く**。\n\n## 例外が起きても、起きなくても\n\n`try` には `finally` ブロックも付けられます。通常、ここに書いた処理は\n**例外の有無にかかわらず、`try` / `catch` から制御が移る前に実行されます**。\n\n```java\ntry {\n    System.out.println(\"try の中\");\n} catch (Exception e) {\n    System.out.println(\"catch の中\");\n} finally {\n    System.out.println(\"finally の中\");\n}\n```\n\n```svg 例外が起きても起きなくても、`finally` を通ってから次へ進む\n<svg viewBox=\"0 0 720 318\">\n  <text class=\"fig-t fig-title\" x=\"170\" y=\"22\" text-anchor=\"middle\">① 例外が起きなかったとき</text>\n  <text class=\"fig-t fig-title\" x=\"530\" y=\"22\" text-anchor=\"middle\">② try の途中で例外が起きたとき</text>\n\n  <rect class=\"fig-box\" x=\"70\" y=\"40\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"170\" y=\"60\" text-anchor=\"middle\">try { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"170\" y=\"80\" text-anchor=\"middle\">最後まで実行される</text>\n  <line class=\"fig-line\" x1=\"170\" y1=\"96\" x2=\"170\" y2=\"174\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"182\" y=\"134\">catch は飛ばす</text>\n\n  <rect class=\"fig-box\" x=\"430\" y=\"40\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"530\" y=\"60\" text-anchor=\"middle\">try { ... }</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"530\" y=\"80\" text-anchor=\"middle\">例外が発生 — 残りは実行されない</text>\n  <line class=\"fig-line-ng\" x1=\"530\" y1=\"96\" x2=\"530\" y2=\"110\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box\" x=\"430\" y=\"114\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"530\" y=\"131\" text-anchor=\"middle\">catch { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"530\" y=\"149\" text-anchor=\"middle\">最初に一致した1つだけ</text>\n  <line class=\"fig-line\" x1=\"530\" y1=\"160\" x2=\"530\" y2=\"174\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box-accent\" x=\"70\" y=\"178\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"170\" y=\"195\" text-anchor=\"middle\">finally { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"170\" y=\"213\" text-anchor=\"middle\">どちらの道でも通る</text>\n  <rect class=\"fig-box-accent\" x=\"430\" y=\"178\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"530\" y=\"195\" text-anchor=\"middle\">finally { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"530\" y=\"213\" text-anchor=\"middle\">どちらの道でも通る</text>\n\n  <line class=\"fig-line\" x1=\"170\" y1=\"224\" x2=\"170\" y2=\"240\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"530\" y1=\"224\" x2=\"530\" y2=\"240\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-dim\" x=\"70\" y=\"244\" width=\"200\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim\" x=\"170\" y=\"264\" text-anchor=\"middle\">次の処理へ</text>\n  <rect class=\"fig-box-dim\" x=\"430\" y=\"244\" width=\"200\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim\" x=\"530\" y=\"264\" text-anchor=\"middle\">次の処理へ</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"306\" text-anchor=\"middle\">一致する catch が無いときも、finally を実行してから呼び出し元へ例外が伝わる</text>\n</svg>\n```\n\nファイルを閉じる、接続を切る、といった「後片付け」を書く場所です。\n例外が起きたときだけ閉じ忘れる、という事故を防げます。ただし、現在のJavaでは\nファイルなどの `AutoCloseable` は、原則として `try-with-resources`（13-5）で閉じます。\n\n## return しても finally は走る\n\n`try` や `catch` の中で `return` しても、通常は\n**メソッドを抜ける直前に `finally` が実行されます**。\n\n```java\nstatic String check(int n) {\n    try {\n        if (n < 0) {\n            throw new IllegalArgumentException(\"マイナス\");\n        }\n        return \"正常\";\n    } catch (IllegalArgumentException e) {\n        return \"異常\";\n    } finally {\n        System.out.println(\"finally\");\n    }\n}\n```\n\n`check(5)` の結果を出力すると、`finally`、`正常` の順になります。戻り値は先に決まりますが、\n呼び出し元へ戻る前に `finally` の処理が入るためです（`IllegalArgumentException` は引数が不正なときに使う標準の非検査例外です）。\n\n## throw — 自分で例外を投げる\n\n```java\nthrow new IllegalArgumentException(\"マイナス\");\n```\n\n`new` で例外オブジェクトを作って `throw` します。「引数がおかしい」\n「状態がおかしい」を呼び出し元に伝えたいときに使います。投げた時点で後続の文は実行されず、対応する `catch` を探します。\n\n> 💡 `throw`（投げる）と `throws`（投げる可能性を宣言する）は別物です。次のレッスンで `throws` を扱います。\n\n## finally で return してはいけない\n\n`finally` の中に `return` を書くと、**`try` や `catch` の `return` を上書きします**。\n\n```java\nstatic int bad() {\n    try {\n        return 1;\n    } finally {\n        return 2;        // 1 は捨てられて 2 が返る\n    }\n}\n```\n\n例外まで隠す可能性があるため、`finally` には `return` を書かず、後片付けだけにします。\n\n:::more `finally` が動かない例外的な場面\n`System.exit(...)` や `Runtime.halt(...)` でJVMを終了した場合、プロセスが強制終了・クラッシュした場合、\nまたは処理が `try` から永久に抜けない場合など、`finally` が実行されない状況もあります。\nしたがって「どんな状況でも必ず」ではなく、**JVMが通常どおり制御を移す際に実行される**と理解してください。\n:::\n\n## 実行される順番\n\n例外が捕捉された場合は `try`（中断まで）→ `catch` → `finally`、\n例外が起きなければ `try` → `finally` です。捕捉されない例外でも、通常は呼び出し元へ伝わる前に `finally` が動きます。",
+      "explanation": "この回でできるようになること … **途中で例外が起きても `return` しても、必ず通る「後片付け」を書く**。\n\n## 例外が起きても、起きなくても必ず通る\n\n`try` には **`finally`** ブロックを付けられます。ここに書いた処理は、**例外が起きても起きなくても、`try` や `catch` を抜ける直前に必ず実行されます**。\n\n```java\ntry {\n    System.out.println(\"処理をする\");\n} catch (Exception e) {\n    System.out.println(\"例外を受け止めた\");\n} finally {\n    System.out.println(\"必ず後片付け\");\n}\n```\n\n```svg 例外が起きても起きなくても、`finally` を通ってから次へ進む\n<svg viewBox=\"0 0 720 318\">\n  <text class=\"fig-t fig-title\" x=\"170\" y=\"22\" text-anchor=\"middle\">① 例外が起きなかったとき</text>\n  <text class=\"fig-t fig-title\" x=\"530\" y=\"22\" text-anchor=\"middle\">② try の途中で例外が起きたとき</text>\n\n  <rect class=\"fig-box\" x=\"70\" y=\"40\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"170\" y=\"60\" text-anchor=\"middle\">try { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"170\" y=\"80\" text-anchor=\"middle\">最後まで実行される</text>\n  <line class=\"fig-line\" x1=\"170\" y1=\"96\" x2=\"170\" y2=\"174\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"182\" y=\"134\">catch は飛ばす</text>\n\n  <rect class=\"fig-box\" x=\"430\" y=\"40\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"530\" y=\"60\" text-anchor=\"middle\">try { ... }</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"530\" y=\"80\" text-anchor=\"middle\">例外が発生 — 残りは実行されない</text>\n  <line class=\"fig-line-ng\" x1=\"530\" y1=\"96\" x2=\"530\" y2=\"110\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box\" x=\"430\" y=\"114\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"530\" y=\"131\" text-anchor=\"middle\">catch { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"530\" y=\"149\" text-anchor=\"middle\">最初に一致した1つだけ</text>\n  <line class=\"fig-line\" x1=\"530\" y1=\"160\" x2=\"530\" y2=\"174\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box-accent\" x=\"70\" y=\"178\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"170\" y=\"195\" text-anchor=\"middle\">finally { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"170\" y=\"213\" text-anchor=\"middle\">どちらの道でも通る</text>\n  <rect class=\"fig-box-accent\" x=\"430\" y=\"178\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"530\" y=\"195\" text-anchor=\"middle\">finally { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"530\" y=\"213\" text-anchor=\"middle\">どちらの道でも通る</text>\n\n  <line class=\"fig-line\" x1=\"170\" y1=\"224\" x2=\"170\" y2=\"240\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"530\" y1=\"224\" x2=\"530\" y2=\"240\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-dim\" x=\"70\" y=\"244\" width=\"200\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim\" x=\"170\" y=\"264\" text-anchor=\"middle\">次の処理へ</text>\n  <rect class=\"fig-box-dim\" x=\"430\" y=\"244\" width=\"200\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim\" x=\"530\" y=\"264\" text-anchor=\"middle\">次の処理へ</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"306\" text-anchor=\"middle\">一致する catch が無いときも、finally を実行してから呼び出し元へ例外が伝わる</text>\n</svg>\n```\n\n部屋を使ったら「うまくいっても失敗しても電気を消して帰る」ような後片付けを書く場所です。`catch` を省いた `try Ellipsis finally Ellipsis` だけでも書けます（例外は呼び出し元へ飛びますが、飛ぶ直前に `finally` が走ります）。\n\n※ファイルなどの `AutoCloseable` は、現在は `try-with-resources`（`13-5`）で閉じるのが基本です。\n\n## `return` しても `finally` は先に走る\n\n`try` の中で `return` しても、呼び出し元へ戻る直前に `finally` が差し込まれます。\n\n```java\nstatic String f() {\n    try {\n        return \"A\";\n    } finally {\n        System.out.println(\"B\");   // \"A\" が返る前に必ず出力される\n    }\n}\n```\n\n`System.out.println(f());` と呼ぶと、先に `B`、あとから戻り値の `A` が出力されます。\n\n> ⚠️ 間違えやすい点 … `finally` の中に `return` を書くと、`try` や `catch` の戻り値や例外を上書きして消してしまいます。`finally` には `return` を書かず、後片付けだけにとどめます。\n\n:::more `finally` が動かない例外的な場面\n`System.exit(...)` や `Runtime.halt(...)` でJVMを終了した場合、プロセスが強制終了・クラッシュした場合、\nまたは処理が `try` から永久に抜けない場合など、`finally` が実行されない状況もあります。\nしたがって「どんな状況でも必ず」ではなく、**JVMが通常どおり制御を移す際に実行される**と理解してください。\n:::",
       "samples": [
         {
           "caption": "return しても finally が先に走る",
           "code": "public class Main {\n    static String check(int n) {\n        try {\n            if (n < 0) {\n                throw new IllegalArgumentException(\"マイナス\");\n            }\n            return \"正常\";   // 戻る前に finally が動く\n        } catch (IllegalArgumentException e) {\n            return \"異常\";\n        } finally {   // 正常でも異常でも、必ずここを通る\n            System.out.println(\"finally\");\n        }\n    }\n\n    public static void main(String[] args) {\n        System.out.println(check(5));\n        System.out.println(\"---\");\n        System.out.println(check(-1));\n    }\n}\n"
+        }
+      ],
+      "task": "`finally` は **`catch` が無くても** 実行されます。例外が呼び出し元へ飛んでいく直前に、後片付けが入ることを確かめましょう。\n\n`static int half(int n)` を、`try` と `finally` だけで作ってください（`catch` は書かない）。\n\n1. `try` … `100 / n` を返す（`n` が `0` なら例外が飛ぶ）\n2. `finally` … `finally ` + `n` を出力する\n\n`main` の受け止める側はひな形にあります。入力は、1行目に個数 `k`（1以上）、2行目に `k` 個の整数です。`2` / `4 0` なら、出力はこうです。\n\n```\nfinally 4\n結果 25\nfinally 0\n受け止めた ArithmeticException\n```",
+      "starterCode": "import java.util.Scanner;\n\npublic class Main {\n\n    // static int half(int n) を書く（try と finally だけ）\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        /* half が書けたら、この行と、下の「ここまで」の行を消す\n        for (int i = 0; i < k; i++) {\n            int n = sc.nextInt();\n            try {\n                System.out.println(\"結果 \" + half(n));\n            } catch (ArithmeticException e) {\n                System.out.println(\"受け止めた \" + e.getClass().getSimpleName());\n            }\n        }\n        ここまで */\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "成功と失敗",
+          "stdin": "2\n4 0",
+          "expected": "finally 4\n結果 25\nfinally 0\n受け止めた ArithmeticException"
         },
+        {
+          "label": "100 ÷ 100",
+          "stdin": "1\n100",
+          "expected": "finally 100\n結果 1"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "0 だけ",
+          "stdin": "1\n0",
+          "expected": "finally 0\n受け止めた ArithmeticException"
+        },
+        {
+          "label": "切り捨て",
+          "stdin": "1\n3",
+          "expected": "finally 3\n結果 33"
+        },
+        {
+          "label": "マイナス",
+          "stdin": "1\n-4",
+          "expected": "finally -4\n結果 -25"
+        },
+        {
+          "label": "0 が続く",
+          "stdin": "3\n0 0 1",
+          "expected": "finally 0\n受け止めた ArithmeticException\nfinally 0\n受け止めた ArithmeticException\nfinally 1\n結果 100"
+        },
+        {
+          "label": "マイナスの切り捨て",
+          "stdin": "2\n7 -3",
+          "expected": "finally 7\n結果 14\nfinally -3\n結果 -33"
+        }
+      ],
+      "hints": [
+        "形は `static int half(int n) { try { ... } finally { ... } }` です。",
+        "`try` の中は `return 100 / n;` です。`return` しても、そのあとで `finally` が実行されます。",
+        "`half` で受け止めなかった例外は、呼び出した `main` の `catch` に届きます。"
+      ],
+      "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static int half(int n) {\n        try {\n            return 100 / n;\n        } finally {\n            System.out.println(\"finally \" + n);\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            int n = sc.nextInt();\n            try {\n                System.out.println(\"結果 \" + half(n));\n            } catch (ArithmeticException e) {\n                System.out.println(\"受け止めた \" + e.getClass().getSimpleName());\n            }\n        }\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "static\\s+int\\s+half\\s*\\(",
+          "minimum": 1,
+          "message": "`static int half(int n)` を作ってください。"
+        },
+        {
+          "pattern": "\\bfinally\\b",
+          "minimum": 1,
+          "message": "`half` は `catch` を書かず、`try` と `finally` だけで書いてください。"
+        },
+        {
+          "pattern": "\\bcatch\\s*\\(",
+          "minimum": 1,
+          "maximum": 1,
+          "message": "`half` の中には `catch` を書かず、`main` の1か所だけで受け止めてください。"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "次のメソッドを呼んで出力される順番はどれでしょう。\n\n```java\nstatic String f() {\n    try {\n        return \"A\";\n    } finally {\n        System.out.println(\"B\");\n    }\n}\n// 呼び出し側\nSystem.out.println(f());\n```",
+          "choices": [
+            "`A` だけ",
+            "`B` だけ",
+            "`A` → `B`",
+            "`B` → `A`"
+          ],
+          "answer": 3,
+          "explanation": "`return` で戻り値は決まりますが、呼び出し元へ戻る **直前に `finally` が実行されます**。そのため `B` が先に出力され、そのあと `A` が出力されます。"
+        }
+      ]
+    },
+    {
+      "id": "13-7",
+      "title": "throw で自分で例外を投げる",
+      "objectiveIds": [
+        "ch13-o3"
+      ],
+      "explanation": "この回でできるようになること … **おかしな値や状態を見つけたときに、自分で例外を投げて処理を止める**。\n\n## `throw` — 「ここはおかしい」を自分で知らせる\n\nこれまでは `0` で割る・`null` に触るなど、Java 側が自動で例外を投げる場面を見てきました。\n実は **`throw`** を使うと、自分のコードからも例外を投げられます。\n\n```java\nif (n < 0) {\n    throw new IllegalArgumentException(\"マイナスは受け付けません\");\n}\n```\n\n- `new 例外クラス名(\"理由\")` で例外オブジェクトを作り、前に `throw` を付けます\n- `IllegalArgumentException` は「渡された引数がおかしい」ときに使う標準の例外です\n- `throw` が実行された瞬間、その下の行は飛ばされ、対応する `catch` へ処理が移ります\n\n## `try`・`catch`・`finally` が全部そろうとどう動くか\n\n自分で投げた例外も、通常の例外と同じように `catch` と `finally` を通ります。\n\n```java\nstatic String check(int n) {\n    try {\n        if (n < 0) {\n            throw new IllegalArgumentException(\"マイナス\");\n        }\n        return \"正常\";\n    } catch (IllegalArgumentException e) {\n        return \"異常\";\n    } finally {\n        System.out.println(\"finally\");\n    }\n}\n```\n\n- `n` が `0` 以上 … `try` → `finally` → `\"正常\"` を返す\n- `n` が `0` 未満 … `try`（`throw`） → `catch` → `finally` → `\"異常\"` を返す\n\nどちらの道を通っても、戻り値が返る直前に `finally` が1回だけ走ります。\n\n> 💡 **`throw`**（いま例外を投げる命令）と、次のレッスン `13-4` で学ぶ **`throws`**（このメソッドは例外を投げるかもしれないという宣言）は1文字違いですが別物です。",
+      "samples": [
         {
           "caption": "3つのブロックの通り方を見る",
           "code": "public class Main {\n    static void run(int n) {\n        System.out.println(\"[n=\" + n + \"]\");\n        try {\n            System.out.println(\"  try 開始\");\n            System.out.println(\"  \" + 10 / n);\n            System.out.println(\"  try 終了\");\n        } catch (ArithmeticException e) {\n            System.out.println(\"  catch\");\n        } finally {\n            System.out.println(\"  finally\");\n        }\n    }\n\n    public static void main(String[] args) {\n        run(2);     // 例外なし\n        run(0);     // 例外あり\n    }\n}\n"
@@ -417,89 +505,6 @@
           "pattern": "\\bcatch\\s*\\(",
           "minimum": 1,
           "message": "投げた例外を `catch (IllegalArgumentException e)` で受け止めてください。"
-        }
-      ],
-      "extraTasks": [
-        {
-          "kind": "applied",
-          "task": "`finally` は **`catch` が無くても** 実行されます。例外が呼び出し元へ飛んでいく直前に、後片付けが入ることを確かめましょう。\n\n`static int half(int n)` を、`try` と `finally` だけで作ってください（`catch` は書かない）。\n\n1. `try` … `100 / n` を返す（`n` が `0` なら例外が飛ぶ）\n2. `finally` … `finally ` + `n` を出力する\n\n`main` の受け止める側はひな形にあります。入力は、1行目に個数 `k`（1以上）、2行目に `k` 個の整数です。`2` / `4 0` なら、出力はこうです。\n\n```\nfinally 4\n結果 25\nfinally 0\n受け止めた ArithmeticException\n```",
-          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n\n    // static int half(int n) を書く（try と finally だけ）\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        /* half が書けたら、この行と、下の「ここまで」の行を消す\n        for (int i = 0; i < k; i++) {\n            int n = sc.nextInt();\n            try {\n                System.out.println(\"結果 \" + half(n));\n            } catch (ArithmeticException e) {\n                System.out.println(\"受け止めた \" + e.getClass().getSimpleName());\n            }\n        }\n        ここまで */\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "成功と失敗",
-              "stdin": "2\n4 0",
-              "expected": "finally 4\n結果 25\nfinally 0\n受け止めた ArithmeticException"
-            },
-            {
-              "label": "100 ÷ 100",
-              "stdin": "1\n100",
-              "expected": "finally 100\n結果 1"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "0 だけ",
-              "stdin": "1\n0",
-              "expected": "finally 0\n受け止めた ArithmeticException"
-            },
-            {
-              "label": "切り捨て",
-              "stdin": "1\n3",
-              "expected": "finally 3\n結果 33"
-            },
-            {
-              "label": "マイナス",
-              "stdin": "1\n-4",
-              "expected": "finally -4\n結果 -25"
-            },
-            {
-              "label": "0 が続く",
-              "stdin": "3\n0 0 1",
-              "expected": "finally 0\n受け止めた ArithmeticException\nfinally 0\n受け止めた ArithmeticException\nfinally 1\n結果 100"
-            },
-            {
-              "label": "マイナスの切り捨て",
-              "stdin": "2\n7 -3",
-              "expected": "finally 7\n結果 14\nfinally -3\n結果 -33"
-            }
-          ],
-          "hints": [
-            "形は `static int half(int n) { try { ... } finally { ... } }` です。",
-            "`try` の中は `return 100 / n;` です。`return` しても、そのあとで `finally` が実行されます。",
-            "`half` で受け止めなかった例外は、呼び出した `main` の `catch` に届きます。"
-          ],
-          "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static int half(int n) {\n        try {\n            return 100 / n;\n        } finally {\n            System.out.println(\"finally \" + n);\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            int n = sc.nextInt();\n            try {\n                System.out.println(\"結果 \" + half(n));\n            } catch (ArithmeticException e) {\n                System.out.println(\"受け止めた \" + e.getClass().getSimpleName());\n            }\n        }\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "static\\s+int\\s+half\\s*\\(",
-              "minimum": 1,
-              "message": "`static int half(int n)` を作ってください。"
-            },
-            {
-              "pattern": "\\bfinally\\b",
-              "minimum": 1,
-              "message": "`half` は `catch` を書かず、`try` と `finally` だけで書いてください。"
-            },
-            {
-              "pattern": "\\bcatch\\s*\\(",
-              "minimum": 1,
-              "maximum": 1,
-              "message": "`half` の中には `catch` を書かず、`main` の1か所だけで受け止めてください。"
-            }
-          ]
-        }
-      ],
-      "quiz": [
-        {
-          "question": "次のメソッドを呼んで出力される順番はどれでしょう。\n\n```java\nstatic String f() {\n    try {\n        return \"A\";\n    } finally {\n        System.out.println(\"B\");\n    }\n}\n// 呼び出し側\nSystem.out.println(f());\n```",
-          "choices": [
-            "`A` だけ",
-            "`B` だけ",
-            "`A` → `B`",
-            "`B` → `A`"
-          ],
-          "answer": 3,
-          "explanation": "`return` で戻り値は決まりますが、呼び出し元へ戻る **直前に `finally` が実行されます**。そのため `B` が先に出力され、そのあと `A` が出力されます。"
         }
       ]
     },

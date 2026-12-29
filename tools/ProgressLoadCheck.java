@@ -299,22 +299,22 @@ public final class ProgressLoadCheck {
         ProgressStore again = new ProgressStore(file);
         ok("2度目は読み替えない（元へ戻らない）", again.quizChoice("60-2", 0) == 1);
 
-        // 先頭以外の入れ替えも同じように動く（`8-5#0` は4番目と3番目の入れ替え）。
+        // 先頭以外の入れ替えも同じように動く（`8-9#0` は4番目と3番目の入れ替え）。
         // キーの読み替え（QUIZ_MOVES）は済んだ印を入れて、番号の読み替えだけを見る
         Path other = dir.resolve("quiz-swap-mid.json");
         write(other, "{\"onboardingCompleted\":true,"
-                + "\"appliedQuizMoves\":[\"ch07-varargs-2026-08-26\",\"quiz-placement-2026-08-26\"],"
-                + "\"quizChoices\":{\"8-5#0\":3,\"8-5#1\":1}}");
+                + "\"appliedQuizMoves\":[\"ch07-varargs-2026-08-26\",\"quiz-placement-2026-08-26\",\"lesson-split-2026-12-28\"],"
+                + "\"quizChoices\":{\"8-9#0\":3,\"8-5#0\":1}}");
         ProgressStore mid = new ProgressStore(other);
-        ok("入れ替えた側は相手の位置へ", mid.quizChoice("8-5", 0) == 2);
-        ok("入れ替えに関わらない番号はそのまま", mid.quizChoice("8-5", 1) == 1);
+        ok("入れ替えた側は相手の位置へ", mid.quizChoice("8-9", 0) == 2);
+        ok("入れ替えに関わらない番号はそのまま", mid.quizChoice("8-5", 0) == 1);
 
         // 印が1つも無い古いファイルでは、キーの読み替え → 番号の読み替えの順で通る
-        // （旧 `8-5#3` はいまの `8-5#0` で、そこは4番目と3番目を入れ替えた）
+        // （旧 `8-5#3` → `8-5#0` → いまの `8-9#0` で、そこは4番目と3番目の入れ替え）
         Path both = dir.resolve("quiz-swap-legacy.json");
         write(both, "{\"onboardingCompleted\":true,\"quizChoices\":{\"8-5#3\":3}}");
         ProgressStore legacy = new ProgressStore(both);
-        ok("キーと番号の両方が読み替わる", legacy.quizChoice("8-5", 0) == 2);
+        ok("キーと番号の両方が読み替わる", legacy.quizChoice("8-9", 0) == 2);
 
         // 記録が無いファイルにも印だけ立てる（この実行で書いた番号を次に読み替えないため）
         Path fresh = dir.resolve("quiz-swap-fresh.json");

@@ -32,20 +32,11 @@
       "objectiveIds": [
         "ch08-o1"
       ],
-      "explanation": "この回でできるようになること … **「タイトルと価格」のような関係のあるデータを1つにまとめた、自分だけの型を作る**。\n\n## 関係のあるデータをひとまとめにする\n\n本の情報を扱うとして、これまでの道具ではこう書くしかありませんでした。\n\n```java\nString title1 = \"Java入門\";\nint price1 = 2500;\nString title2 = \"Python入門\";\nint price2 = 3000;\n```\n\n冊数が増えるたびに変数も増え、「どのタイトルとどの価格が組なのか」は\n変数名を見て判断するしかありません。ほとんど命名頼みです。\n\nそこで **自分で新しい型を作ります**。それが **クラス** です。\n\n```java\nclass Book {\n    String title;   // フィールド（このクラスが持つデータ）\n    int price;\n}\n```\n\nこれで `Book` という型ができました。`int` や `String` と同じように使える、自作の型です。\n\n## クラスは設計図、インスタンスは実体\n\nクラスは「どんなデータを持つか」を書いた **設計図** にすぎません。\n実際のデータを入れる箱は `new` で作ります。作られた箱を **インスタンス**（またはオブジェクト）と呼びます。\n\n```java\nBook b = new Book();      // 設計図から実体を1つ作る\nb.title = \"Java入門\";     // ドットでフィールドにアクセスする\nb.price = 2500;\nSystem.out.println(b.title + \" \" + b.price);\n```\n\n`new Book()` を2回書けば、独立した箱が2つできます。\n\n```java\nBook b1 = new Book();\nBook b2 = new Book();\nb1.price = 2500;\nb2.price = 3000;      // b1 には影響しない\n```\n\n```svg クラスは設計図。データが入る箱は `new` のたびに新しくできる\n<svg viewBox=\"0 0 720 240\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"145\" y=\"26\" text-anchor=\"middle\">クラス＝設計図</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"530\" y=\"26\" text-anchor=\"middle\">インスタンス＝データが入る箱</text>\n\n  <rect class=\"fig-box-accent\" x=\"20\" y=\"44\" width=\"250\" height=\"110\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"145\" y=\"66\" text-anchor=\"middle\">class Book</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"40\" y=\"96\">String title;</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"40\" y=\"120\">int price;</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"40\" y=\"142\">値は入っていない</text>\n\n  <line class=\"fig-line-accent\" x1=\"274\" y1=\"90\" x2=\"352\" y2=\"80\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"313\" y=\"66\" text-anchor=\"middle\">new Book()</text>\n  <path class=\"fig-line-accent\" d=\"M 274 116 L 420 152 L 534 142\" marker-end=\"arrow-accent\"/>\n\n  <rect class=\"fig-box\" x=\"356\" y=\"50\" width=\"160\" height=\"88\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"436\" y=\"72\" text-anchor=\"middle\">b1</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"372\" y=\"98\">title = \"Java入門\"</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"372\" y=\"120\">price = 2500</text>\n\n  <rect class=\"fig-box\" x=\"536\" y=\"50\" width=\"160\" height=\"88\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"616\" y=\"72\" text-anchor=\"middle\">b2</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"552\" y=\"98\">title = \"Python入門\"</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"552\" y=\"120\">price = 3000</text>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"356\" y=\"176\">b2.price を変えても b1 は変わらない（別の箱だから）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"20\" y=\"212\">メソッドは設計図の側に1つ書いておき、呼ぶときに「どの箱に対してか」を指定する（<tspan class=\"fig-mono\">b1.show()</tspan>）</text>\n</svg>\n```\n\n## クラスの中にメソッドも書ける\n\nクラスには、データだけでなく **そのデータを使う処理** も一緒に書けます。\n\n```java\nclass Book {\n    String title;\n    int price;\n\n    void show() {                                   // static は付けない\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n```\n\n呼ぶときは、**どの本について呼ぶのかを前に置きます**。\n\n```java\nb1.show();      // Java入門 2500円     ← b1 の title と price が使われる\nb2.show();      // Python入門 3000円   ← b2 の title と price が使われる\n```\n\n`show()` は1つしか書いていないのに、表示が変わりました。\n`b1.show()` と呼ぶと、`show` の中の `title` は `b1.title` のことになります。\n`b2.show()` と呼べば `b2.title` です。だから引数で渡さなくても、中でそのまま使えます。\n\nこのように、インスタンスに対して呼ぶメソッドを **インスタンスメソッド** といいます。\nまた、クラスの中に書くフィールドとメソッドをまとめて **メンバー** と呼びます。\n\n覚えることは2つだけです。\n\n- インスタンスのデータを使うメソッドには、`static` を **付けない**\n- 呼ぶときは `b1.show()` のように、**前にインスタンスを置く**\n\n:::more 第7章の `static` 付きのメソッドと、何が違うのか\n第7章のやり方で同じ表示を書くと、使うデータを **呼ぶ側が全部渡す** ことになります。\n\n```java\nstatic void show(String title, int price) {\n    System.out.println(title + \" \" + price + \"円\");\n}\n\nshow(b1.title, b1.price);\n```\n\n| | `static` を付ける | `static` を付けない |\n|---|---|---|\n| 呼び方 | `show(...)` | `b1.show()` |\n| 使えるデータ | 引数で受け取ったものだけ | 前に置いたインスタンスのフィールド |\n| 向いている処理 | 引数だけで答えが決まる計算 | そのインスタンスのデータを使う処理 |\n\n`static` の付いた **フィールド** と、どちらを選ぶかの使い分けは `8-5` で扱います。\n:::\n\n### ファイルの書き方\n\nこのアプリでは1つのファイルにまとめて書きます。`public` を付けるのは `Main` だけです。\n\n```java\nclass Book {          // public は付けない\n    String title;\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Book b = new Book();\n    }\n}\n```\n\n> ⚠️ 間違えやすい点 … 1つのファイルに `public` なクラスを2つ書くとコンパイルエラーです。`public` はファイル名と同じ名前のクラスだけに付けられます。",
+      "explanation": "この回でできるようになること … **「タイトルと価格」のような関係のあるデータを1つにまとめた、自分だけの型を作る**。\n\n## 関係のあるデータをひとまとめにする\n\n本の情報を扱うとき、これまでのやり方だと変数がバラバラに増えます。\n\n```java\nString title1 = \"Java入門\";\nint price1 = 2500;\nString title2 = \"Python入門\";\nint price2 = 3000;\n```\n\nこれでは「どのタイトルとどの価格がセットか」を人間が名前で覚えるしかありません。そこで **関係のあるデータをまとめた自分だけの型** を作ります。これが **クラス** です。\n\n```java\nclass Book {\n    String title;   // フィールド（このクラスが持つデータ）\n    int price;\n}\n```\n\n## クラスは「型（設計図）」、インスタンスは「実物」\n\n**たい焼きの焼き型**がクラス、型から焼き上げた**1個1個のたい焼き**が **インスタンス**（オブジェクト）です。実物は `new` で作ります。\n\n```java\nBook b1 = new Book();      // 1冊目の実物を作る\nb1.title = \"Java入門\";     // ドットでデータを入れる\nb1.price = 2500;\n\nBook b2 = new Book();      // 2冊目（b1 とは別の箱）\nb2.title = \"Python入門\";\nb2.price = 3000;           // b1.price には影響しない\n```\n\n```svg クラスは設計図。データが入る箱は `new` のたびに新しくできる\n<svg viewBox=\"0 0 720 240\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"145\" y=\"26\" text-anchor=\"middle\">クラス＝設計図</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"530\" y=\"26\" text-anchor=\"middle\">インスタンス＝データが入る箱</text>\n\n  <rect class=\"fig-box-accent\" x=\"20\" y=\"44\" width=\"250\" height=\"110\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"145\" y=\"66\" text-anchor=\"middle\">class Book</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"40\" y=\"96\">String title;</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"40\" y=\"120\">int price;</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"40\" y=\"142\">値は入っていない</text>\n\n  <line class=\"fig-line-accent\" x1=\"274\" y1=\"90\" x2=\"352\" y2=\"80\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"313\" y=\"66\" text-anchor=\"middle\">new Book()</text>\n  <path class=\"fig-line-accent\" d=\"M 274 116 L 420 152 L 534 142\" marker-end=\"arrow-accent\"/>\n\n  <rect class=\"fig-box\" x=\"356\" y=\"50\" width=\"160\" height=\"88\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"436\" y=\"72\" text-anchor=\"middle\">b1</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"372\" y=\"98\">title = \"Java入門\"</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"372\" y=\"120\">price = 2500</text>\n\n  <rect class=\"fig-box\" x=\"536\" y=\"50\" width=\"160\" height=\"88\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"616\" y=\"72\" text-anchor=\"middle\">b2</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"552\" y=\"98\">title = \"Python入門\"</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"552\" y=\"120\">price = 3000</text>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"356\" y=\"176\">b2.price を変えても b1 は変わらない（別の箱だから）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"20\" y=\"212\">メソッドは設計図の側に1つ書いておき、呼ぶときに「どの箱に対してか」を指定する（<tspan class=\"fig-mono\">b1.show()</tspan>）</text>\n</svg>\n```\n\n## 自分のデータを使う処理も書ける\n\nクラスの中には、自分のフィールドを使って表示するような処理も書けます。`static` は付けず、呼ぶときは `b1.show()` のように**どの実物に対する処理か**を前に置きます（仕組みは `8-7` で詳しく学びます）。\n\n```java\nclass Book {\n    String title;\n    int price;\n\n    void show() {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n```\n\n:::more 1つのファイルにクラスを2つ書くときの決まり（確認クイズに1問出ます）\nこの教材では1つのファイルに複数のクラスを並べて書きますが、`public` を付けられるのは**ファイル名と同じ名前のクラス（`Main`）だけ**です。\n\n```java\nclass Book {          // public は付けない\n    String title;\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Book b = new Book();\n    }\n}\n```\n\n> ⚠️ 間違えやすい点 … 1つのファイルに `public class` を2つ書くとコンパイルエラーになります。\n:::",
       "samples": [
         {
           "caption": "Book クラスを作って2冊分の実体を作る",
           "code": "class Book {   // 本の設計図\n    String title;   // 1冊ごとに持つ値（フィールド）\n    int price;\n\n    void show() {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Book b1 = new Book();   // 設計図から、1冊目の実体を作る\n        b1.title = \"Java入門\";\n        b1.price = 2500;\n\n        Book b2 = new Book();   // 2冊目。b1 とは別のもの\n        b2.title = \"Python入門\";\n        b2.price = 3000;\n\n        b1.show();\n        b2.show();\n\n        // それぞれ独立している\n        b1.price = 1980;\n        b1.show();\n        b2.show();\n    }\n}\n"
-        },
-        {
-          "caption": "同じ表示を static あり／なしの両方で書いて比べる",
-          "code": "class Book {\n    String title;\n    int price;\n\n    // static なし … 自分のフィールドをそのまま使える\n    void show() {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    // static あり … 使う値は全部引数で受け取る\n    static void showStatic(String title, int price) {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n\n    public static void main(String[] args) {\n        Book b = new Book();\n        b.title = \"Java入門\";\n        b.price = 2500;\n\n        b.show();                       // 「b について show せよ」\n        showStatic(b.title, b.price);   // 値を渡して呼ぶ\n\n        // static な main の中では、フィールドを名前だけで書けない\n        // System.out.println(title);   // ← 外すとコンパイルエラー\n    }\n}\n",
-          "expected": "Java入門 2500円\nJava入門 2500円"
-        },
-        {
-          "caption": "インスタンスメソッドは自分のフィールドを使える",
-          "code": "class Rectangle {\n    int width;\n    int height;\n\n    int area() {\n        return width * height;        // 自分のフィールドを名前だけで使える\n    }\n\n    boolean isSquare() {\n        return width == height;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Rectangle r = new Rectangle();\n        r.width = 3;\n        r.height = 4;\n\n        System.out.println(\"面積 \" + r.area());\n        System.out.println(\"正方形か \" + r.isSquare());\n    }\n}\n"
         }
       ],
       "task": "`Book` クラスを作り、本を2冊表示します。1冊目を使う部分はひな形にあります。\n\n1. `Book` クラスを書く。フィールドは `String title` と `int price`、メソッドは `void show()`（`Java入門 2500円` の形で1行出力）\n2. `main` で、1冊目をまねて **2冊目の `b2`** を作り、値を入れる\n\n入力は2行で、それぞれ「タイトル（空白を含まない1語）と価格（`0` 以上の整数）」です。\n\n```\nJava入門 2500\nPython入門 3000\n```\n\nこの入力に対する出力はこうです。数字と `円` の間に空白は入れません。\n\n```\nJava入門 2500円\nPython入門 3000円\n合計 5500円\n```",
@@ -90,70 +81,6 @@
         "2冊目は `Book b2 = new Book();` `b2.title = sc.next();` `b2.price = sc.nextInt();` の3行です。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Book {\n    String title;\n    int price;\n\n    void show() {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        Book b1 = new Book();\n        b1.title = sc.next();\n        b1.price = sc.nextInt();\n\n        Book b2 = new Book();\n        b2.title = sc.next();\n        b2.price = sc.nextInt();\n\n        b1.show();\n        b2.show();\n        System.out.println(\"合計 \" + (b1.price + b2.price) + \"円\");\n    }\n}\n",
-      "extraTasks": [
-        {
-          "kind": "applied",
-          "task": "インスタンスメソッドは **値を返す** こともできます。幅と高さを持つ `Rectangle` の中身を書いてください。\n\n| メンバー | 内容 |\n|---|---|\n| `int width` / `int height` | フィールド |\n| `int area()` | 面積を **返す** |\n| `boolean isSquare()` | 正方形なら `true` を **返す** |\n\n入力は2行で、それぞれ「幅と高さ」（`0` 以上の整数）です。読み込みと出力はひな形にあります。\n\n`3 4` と `5 5` なら、出力はこうです。\n\n```\n1つ目 面積12 正方形false\n2つ目 面積25 正方形true\n合計 37\n```",
-          "starterCode": "import java.util.Scanner;\n\nclass Rectangle {\n    // ① フィールド width と height\n\n    // ② 面積を返す area()\n\n    // ③ 正方形かどうかを返す isSquare()\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        /* ①〜③が書けたら、この行と、下の「ここまで」の行を消す\n        Rectangle r1 = new Rectangle();\n        r1.width = sc.nextInt();\n        r1.height = sc.nextInt();\n\n        Rectangle r2 = new Rectangle();\n        r2.width = sc.nextInt();\n        r2.height = sc.nextInt();\n\n        System.out.println(\"1つ目 面積\" + r1.area() + \" 正方形\" + r1.isSquare());\n        System.out.println(\"2つ目 面積\" + r2.area() + \" 正方形\" + r2.isSquare());\n        System.out.println(\"合計 \" + (r1.area() + r2.area()));\n        ここまで */\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "3x4 と 5x5",
-              "stdin": "3 4\n5 5",
-              "expected": "1つ目 面積12 正方形false\n2つ目 面積25 正方形true\n合計 37"
-            },
-            {
-              "label": "2x2 と 1x3",
-              "stdin": "2 2\n1 3",
-              "expected": "1つ目 面積4 正方形true\n2つ目 面積3 正方形false\n合計 7"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "片方が 0（正方形ではない）",
-              "stdin": "0 5\n5 0",
-              "expected": "1つ目 面積0 正方形false\n2つ目 面積0 正方形false\n合計 0"
-            },
-            {
-              "label": "1x1 が2つ",
-              "stdin": "1 1\n1 1",
-              "expected": "1つ目 面積1 正方形true\n2つ目 面積1 正方形true\n合計 2"
-            },
-            {
-              "label": "大きい長方形",
-              "stdin": "10 20\n7 7",
-              "expected": "1つ目 面積200 正方形false\n2つ目 面積49 正方形true\n合計 249"
-            },
-            {
-              "label": "0x0 は正方形",
-              "stdin": "0 0\n3 3",
-              "expected": "1つ目 面積0 正方形true\n2つ目 面積9 正方形true\n合計 9"
-            }
-          ],
-          "hints": [
-            "`int area() { return width * height; }` のように、`static` を付けずに書きます。中では自分のフィールドを名前だけで使えます。",
-            "`boolean isSquare() { return width == height; }` です。比較の結果がそのまま `boolean` なので、`if` は要りません。",
-            "`area()` の中で `System.out.println` は使いません。出力は `main` がしてくれるので、`return` で値を返すだけです。"
-          ],
-          "solution": "import java.util.Scanner;\n\nclass Rectangle {\n    int width;\n    int height;\n\n    int area() {\n        return width * height;\n    }\n\n    boolean isSquare() {\n        return width == height;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        Rectangle r1 = new Rectangle();\n        r1.width = sc.nextInt();\n        r1.height = sc.nextInt();\n\n        Rectangle r2 = new Rectangle();\n        r2.width = sc.nextInt();\n        r2.height = sc.nextInt();\n\n        System.out.println(\"1つ目 面積\" + r1.area() + \" 正方形\" + r1.isSquare());\n        System.out.println(\"2つ目 面積\" + r2.area() + \" 正方形\" + r2.isSquare());\n        System.out.println(\"合計 \" + (r1.area() + r2.area()));\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "int\\s+area\\s*\\(\\s*\\)",
-              "minimum": 1,
-              "message": "面積は出力せず、`int area()` として **値を返す** メソッドにしてください。"
-            },
-            {
-              "pattern": "boolean\\s+isSquare\\s*\\(\\s*\\)",
-              "minimum": 1,
-              "message": "正方形かどうかは `boolean isSquare()` として値を返してください。"
-            },
-            {
-              "pattern": "width\\s*\\*\\s*(?:this\\s*\\.\\s*)?height|height\\s*\\*\\s*(?:this\\s*\\.\\s*)?width",
-              "minimum": 1,
-              "message": "面積は `width * height` で求めてください。"
-            }
-          ]
-        }
-      ],
       "quiz": [
         {
           "question": "1つの `.java` ファイルに次のように書くとどうなるでしょう。\n\n```java\npublic class Main { }\npublic class Book { }\n```",
@@ -197,17 +124,91 @@
       ]
     },
     {
+      "id": "8-7",
+      "title": "インスタンスメソッド — クラスに動きを足す",
+      "objectiveIds": [
+        "ch08-o1"
+      ],
+      "explanation": "この回でできるようになること … **インスタンスが持つデータを使って、計算や判定をして値を返すメソッドを書く**。\n\n## 同じメソッドなのに、実物ごとに結果が変わる\n\n前のレッスンで `Book` の中に `void show()` を書きました。クラスの中に書くメソッドは、表示だけでなく **計算して値を返す** こともできます。\n\n```java\nclass Rectangle {\n    int width;\n    int height;\n\n    int area() {                  // static は付けない\n        return width * height;    // 自分のフィールドをそのまま使える\n    }\n}\n```\n\n長方形を2つ作って、それぞれに `area()` を呼んでみます。\n\n```java\nRectangle r1 = new Rectangle();\nr1.width = 3;\nr1.height = 4;\n\nRectangle r2 = new Rectangle();\nr2.width = 5;\nr2.height = 5;\n\nSystem.out.println(r1.area());   // 12 ← r1 の width と height が使われる\nSystem.out.println(r2.area());   // 25 ← r2 の width と height が使われる\n```\n\n`area()` は1つしか書いていないのに、`r1.area()` と呼べば `r1` の幅と高さ、`r2.area()` と呼べば `r2` の幅と高さが使われます。**「どの箱に向かって呼んだか」が自動で伝わる**ので、引数に `width` や `height` を渡す必要がありません。\n\n## 覚えることは2つだけ\n\nこのように、インスタンスに対して呼ぶメソッドを **インスタンスメソッド** と呼びます。また、クラスの中に書くフィールドとメソッドをまとめて **メンバー** といいます。\n\n- インスタンスのデータを使うメソッドには、`static` を **付けない**\n- 呼ぶときは `r1.area()` のように、**前にインスタンスを置く**\n\n:::more 第7章の `static` 付きのメソッドと、何が違うのか\n第7章のやり方で同じ計算を書くと、使うデータを **呼ぶ側が毎回ぜんぶ渡す** ことになります。\n\n```java\nstatic int area(int width, int height) {\n    return width * height;\n}\n\nint a = area(r1.width, r1.height);   // 毎回フィールドを並べて渡す\n```\n\n| | `static` を付ける | `static` を付けない（インスタンスメソッド） |\n|---|---|---|\n| 呼び方 | `area(3, 4)` | `r1.area()` |\n| 使えるデータ | 引数で受け取ったものだけ | 前に置いたインスタンスのフィールド |\n| 向いている処理 | 引数だけで答えが決まる計算 | そのインスタンスのデータを使う処理 |\n\n`static` の詳しい仕組みと使い分けは `8-5` と `8-9` で学びます。\n:::",
+      "samples": [
+        {
+          "caption": "インスタンスメソッドは自分のフィールドを使える",
+          "code": "class Rectangle {\n    int width;\n    int height;\n\n    int area() {\n        return width * height;        // 自分のフィールドを名前だけで使える\n    }\n\n    boolean isSquare() {\n        return width == height;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Rectangle r = new Rectangle();\n        r.width = 3;\n        r.height = 4;\n\n        System.out.println(\"面積 \" + r.area());\n        System.out.println(\"正方形か \" + r.isSquare());\n    }\n}\n"
+        },
+        {
+          "caption": "同じ表示を static あり／なしの両方で書いて比べる",
+          "code": "class Book {\n    String title;\n    int price;\n\n    // static なし … 自分のフィールドをそのまま使える\n    void show() {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    // static あり … 使う値は全部引数で受け取る\n    static void showStatic(String title, int price) {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n\n    public static void main(String[] args) {\n        Book b = new Book();\n        b.title = \"Java入門\";\n        b.price = 2500;\n\n        b.show();                       // 「b について show せよ」\n        showStatic(b.title, b.price);   // 値を渡して呼ぶ\n\n        // static な main の中では、フィールドを名前だけで書けない\n        // System.out.println(title);   // ← 外すとコンパイルエラー\n    }\n}\n",
+          "expected": "Java入門 2500円\nJava入門 2500円"
+        }
+      ],
+      "task": "インスタンスメソッドは **値を返す** こともできます。幅と高さを持つ `Rectangle` の中身を書いてください。\n\n| メンバー | 内容 |\n|---|---|\n| `int width` / `int height` | フィールド |\n| `int area()` | 面積を **返す** |\n| `boolean isSquare()` | 正方形なら `true` を **返す** |\n\n入力は2行で、それぞれ「幅と高さ」（`0` 以上の整数）です。読み込みと出力はひな形にあります。\n\n`3 4` と `5 5` なら、出力はこうです。\n\n```\n1つ目 面積12 正方形false\n2つ目 面積25 正方形true\n合計 37\n```",
+      "starterCode": "import java.util.Scanner;\n\nclass Rectangle {\n    // ① フィールド width と height\n\n    // ② 面積を返す area()\n\n    // ③ 正方形かどうかを返す isSquare()\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        /* ①〜③が書けたら、この行と、下の「ここまで」の行を消す\n        Rectangle r1 = new Rectangle();\n        r1.width = sc.nextInt();\n        r1.height = sc.nextInt();\n\n        Rectangle r2 = new Rectangle();\n        r2.width = sc.nextInt();\n        r2.height = sc.nextInt();\n\n        System.out.println(\"1つ目 面積\" + r1.area() + \" 正方形\" + r1.isSquare());\n        System.out.println(\"2つ目 面積\" + r2.area() + \" 正方形\" + r2.isSquare());\n        System.out.println(\"合計 \" + (r1.area() + r2.area()));\n        ここまで */\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "3x4 と 5x5",
+          "stdin": "3 4\n5 5",
+          "expected": "1つ目 面積12 正方形false\n2つ目 面積25 正方形true\n合計 37"
+        },
+        {
+          "label": "2x2 と 1x3",
+          "stdin": "2 2\n1 3",
+          "expected": "1つ目 面積4 正方形true\n2つ目 面積3 正方形false\n合計 7"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "片方が 0（正方形ではない）",
+          "stdin": "0 5\n5 0",
+          "expected": "1つ目 面積0 正方形false\n2つ目 面積0 正方形false\n合計 0"
+        },
+        {
+          "label": "1x1 が2つ",
+          "stdin": "1 1\n1 1",
+          "expected": "1つ目 面積1 正方形true\n2つ目 面積1 正方形true\n合計 2"
+        },
+        {
+          "label": "大きい長方形",
+          "stdin": "10 20\n7 7",
+          "expected": "1つ目 面積200 正方形false\n2つ目 面積49 正方形true\n合計 249"
+        },
+        {
+          "label": "0x0 は正方形",
+          "stdin": "0 0\n3 3",
+          "expected": "1つ目 面積0 正方形true\n2つ目 面積9 正方形true\n合計 9"
+        }
+      ],
+      "hints": [
+        "`int area() { return width * height; }` のように、`static` を付けずに書きます。中では自分のフィールドを名前だけで使えます。",
+        "`boolean isSquare() { return width == height; }` です。比較の結果がそのまま `boolean` なので、`if` は要りません。",
+        "`area()` の中で `System.out.println` は使いません。出力は `main` がしてくれるので、`return` で値を返すだけです。"
+      ],
+      "solution": "import java.util.Scanner;\n\nclass Rectangle {\n    int width;\n    int height;\n\n    int area() {\n        return width * height;\n    }\n\n    boolean isSquare() {\n        return width == height;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        Rectangle r1 = new Rectangle();\n        r1.width = sc.nextInt();\n        r1.height = sc.nextInt();\n\n        Rectangle r2 = new Rectangle();\n        r2.width = sc.nextInt();\n        r2.height = sc.nextInt();\n\n        System.out.println(\"1つ目 面積\" + r1.area() + \" 正方形\" + r1.isSquare());\n        System.out.println(\"2つ目 面積\" + r2.area() + \" 正方形\" + r2.isSquare());\n        System.out.println(\"合計 \" + (r1.area() + r2.area()));\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "int\\s+area\\s*\\(\\s*\\)",
+          "minimum": 1,
+          "message": "面積は出力せず、`int area()` として **値を返す** メソッドにしてください。"
+        },
+        {
+          "pattern": "boolean\\s+isSquare\\s*\\(\\s*\\)",
+          "minimum": 1,
+          "message": "正方形かどうかは `boolean isSquare()` として値を返してください。"
+        },
+        {
+          "pattern": "width\\s*\\*\\s*(?:this\\s*\\.\\s*)?height|height\\s*\\*\\s*(?:this\\s*\\.\\s*)?width",
+          "minimum": 1,
+          "message": "面積は `width * height` で求めてください。"
+        }
+      ]
+    },
+    {
       "id": "8-2",
       "title": "コンストラクタと this",
       "objectiveIds": [
         "ch08-o2"
       ],
-      "explanation": "この回でできるようになること … **`new` と同時に値を渡して、入れ忘れのないインスタンスを作る**。\n\n## new のときに走る初期化 — コンストラクタ\n\n前のレッスンでは、`new` したあとにフィールドを1つずつ埋めました。\n\n```java\nBook b = new Book();\nb.title = \"Java入門\";\nb.price = 2500;\n```\n\n埋め忘れると中身が空のままです。そこで **作るときに必ず値を渡させる** ようにします。\nそのための特別なメソッドが **コンストラクタ** です。\n\n```java\nclass Book {\n    String title;\n    int price;\n\n    Book(String title, int price) {      // ← コンストラクタ\n        this.title = title;\n        this.price = price;\n    }\n}\n```\n\nこれで `new` のときに値を渡せます。というより、**渡さないと作れなくなります**。\n\n```java\nBook b = new Book(\"Java入門\", 2500);     // 1行で完成\n```\n\n### コンストラクタの決まり\n\n- 名前は **クラス名とまったく同じ**\n- **戻り値の型を書かない**（`void` すら書かない）\n\n> ⚠️ 間違えやすい点 … 戻り値の型を書くと、それはコンストラクタではなく **ただのメソッド** になります。\n\n```java\nclass Book {\n    void Book(String t) { }    // ❌ これはメソッド。new Book(\"x\") では呼ばれない\n}\n```\n\n見た目がそっくりで間違えやすいので、`void` があるかどうかを必ず確認してください。\n\n## this — 自分自身を指す\n\n`this.title = title;` の `this` は「**いま処理しているこのインスタンス**」を指します。\n\n引数の名前とフィールドの名前が同じとき、`title` だけ書くと **引数** の方が優先されます。\nそのため `this.` を付けてフィールドだと示す必要があります。\n\n```java\nBook(String title, int price) {\n    title = title;          // ❌ 引数を引数に代入している。フィールドは空のまま\n    this.title = title;     // ✅ フィールド ← 引数\n}\n```\n\n値を入れなかったフィールドは、`String` なら `null`、`int` なら `0` のままになります（詳しくは `8-3` で学びます）。\n\n名前が違えば `this` は省略できますが、同じ名前にして `this` を付けるのが定番です。\n\n## デフォルトコンストラクタ\n\n`8-1` では `new Book()` と引数なしで書けました。コンストラクタを1つも書かなかったので、\nJavaが **引数なしのコンストラクタを自動で用意していた** からです。これを\n**デフォルトコンストラクタ** といいます。\n\n> ⚠️ 間違えやすい点 … 自分でコンストラクタを1つでも書くと、デフォルトコンストラクタは **作られなくなります**。\n\n```java\nclass Book {\n    Book(String title) { }\n}\n\nBook b = new Book();          // ❌ コンパイルエラー：引数なしの版はもう存在しない\n```\n\n引数なしでも作りたいなら、自分で両方書きます。コンストラクタもオーバーロードできます。\n\n## this(...) で別のコンストラクタを呼ぶ\n\nコンストラクタを2つ書くと、**同じ代入が2か所に並びます**。\n\n```java\nBook(String title, int price) {\n    this.title = title;\n    this.price = price;         // ここと\n}\n\nBook(String title) {\n    this.title = title;\n    this.price = 0;             // ここに、同じ「入れる仕事」が散っている\n}\n```\n\nこれは動きますが、あとで「価格は税込みにする」と決めたときに **片方だけ直して食い違う** 元になります。\nそこで **値を入れる本体を1つに決めて、もう一方はそこへ渡します**。渡すための書き方が `this(...)` です。\n\n```java\nclass Book {\n    String title;\n    int price;\n\n    Book(String title, int price) {     // ← 本体。入れる仕事はここだけ\n        this.title = title;\n        this.price = price;\n    }\n\n    Book(String title) {                // ← 足りない分を補って本体へ渡す\n        this(title, 0);\n    }\n}\n```\n\n`new Book(\"Java入門\", 2500)` は本体がそのまま走ります。\n`new Book(\"Java入門\")` は下のコンストラクタに入り、`this(title, 0)` で本体へ渡されます。\n\n:::more 2つのコンストラクタは、どの順番で走るのか\n`this(...)` は「**呼んで、終わったら戻ってくる**」動きです。メソッドの呼び出しと同じです。\n\n```svg `this(...)` で本体が先に終わり、そのあと呼んだ側の残りが走る\n<svg viewBox=\"0 0 720 244\">\n  <text class=\"fig-t fig-title\" x=\"180\" y=\"20\" text-anchor=\"middle\">Book(String) — 呼ぶ側</text>\n  <text class=\"fig-t fig-title\" x=\"530\" y=\"20\" text-anchor=\"middle\">Book(String, int) — 本体</text>\n  <rect class=\"fig-region\" x=\"50\" y=\"34\" width=\"270\" height=\"172\" rx=\"8\"/>\n  <rect class=\"fig-region\" x=\"400\" y=\"66\" width=\"270\" height=\"108\" rx=\"8\"/>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"66\" y=\"58\">① new Book(\"Java入門\")</text>\n  <text class=\"fig-t fig-code\" x=\"66\" y=\"100\">this(title, 0);</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"66\" y=\"120\">② 先頭で本体へ渡す</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"66\" y=\"176\">⑤ 残りがあればここで走る</text>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"416\" y=\"94\">③ 本体が走る</text>\n  <text class=\"fig-t fig-code\" x=\"416\" y=\"122\">this.title = title;</text>\n  <text class=\"fig-t fig-code\" x=\"416\" y=\"146\">this.price = price;</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"416\" y=\"166\">④ ここまで終わる</text>\n\n  <line class=\"fig-line-accent\" x1=\"324\" y1=\"104\" x2=\"396\" y2=\"104\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"360\" y=\"88\" text-anchor=\"middle\">渡す</text>\n  <line class=\"fig-line fig-dashed\" x1=\"396\" y1=\"140\" x2=\"324\" y2=\"140\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"156\" text-anchor=\"middle\">戻る</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"230\" text-anchor=\"middle\">作られるインスタンスは1つ。2つのコンストラクタが順に走るだけ</text>\n</svg>\n```\n\n出力で順番を確かめます。\n\n```java\nclass Book {\n    String title;\n    int price;\n\n    Book(String title, int price) {\n        System.out.println(\"本体に入った\");\n        this.title = title;\n        this.price = price;\n    }\n\n    Book(String title) {\n        this(title, 0);\n        System.out.println(\"本体から戻ってきた\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Book b = new Book(\"Java入門\");\n        System.out.println(b.title + \" \" + b.price + \"円\");\n    }\n}\n```\n\n```\n本体に入った\n本体から戻ってきた\nJava入門 0円\n```\n\n**本体が先に終わり、そのあと呼んだ側の残りが走ります。** インスタンスは1つだけで、\n2つのコンストラクタがその1つを順番に組み立てています。\n:::\n\n:::more `this(...)` のくわしい決まりと、`new` と書いてしまう間違い\n- `this(...)` は **コンストラクタの先頭** で呼びます。まだ初期化が終わっていないので、それより前で自分のフィールドを読んだり、自分のメソッドを呼んだりはできません\n- 呼べるのは **1回だけ** です。`this(...)` を2つ並べることはできません\n- `this(...)`（かっこ付き）は **別のコンストラクタ**、`this.title`（ドット付き）は **フィールド** です。別物です\n- 互いに呼び合うと **コンパイルエラー** です（`コンストラクタの呼出しが再帰的です`）。行き先は必ず本体で止まる形にします\n\n> ⚠️ 間違えやすい点 … `this(...)` のつもりで `new クラス名(...)` と書いてしまう間違いです。\n> **エラーにならないので気づきにくい** のが厄介です。`new` は**もう1つ別のインスタンス**を\n> 作って捨てるだけなので、いま作っている自分のフィールドは空のままになります。\n\n```java\nclass Ticket {\n    String name;\n    int price;\n\n    Ticket(String name, int price) {\n        this.name = name;\n        this.price = price;\n    }\n\n    Ticket(String name) {\n        new Ticket(name, 0);      // ❌ 別のインスタンスを作って捨てている\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Ticket t = new Ticket(\"前売り\");\n        System.out.println(t.name + \" \" + t.price + \"円\");\n    }\n}\n```\n\n```\nnull 0円\n```\n\n`name` が `null` のままです。**渡したいのは「仕事」であって、新しいインスタンスではありません。**\n\n> 💡 コンストラクタが3つ以上でも同じで、**本体は1つ**にして残りは `this(...)` でつなぎます。\n> 引数の少ないものから多いものへ渡していくと、順番が読みやすくなります。\n:::",
+      "explanation": "この回でできるようになること … **`new` と同時に値を渡して、入れ忘れのないインスタンスを作る**。\n\n## new と同時に値をセットする — コンストラクタ\n\n`8-1` では、`new` したあとにフィールドを1行ずつ埋めました。\n\n```java\nBook b = new Book();\nb.title = \"Java入門\";\nb.price = 2500;\n```\n\nこれだと入れ忘れても気づけません。そこで **「作るときに必ず値を渡させる」ための初期化専用メソッド** を用意します。それが **コンストラクタ**（いわば開店準備の係）です。\n\n```java\nclass Book {\n    String title;\n    int price;\n\n    Book(String title, int price) {      // ← コンストラクタ\n        this.title = title;\n        this.price = price;\n    }\n}\n```\n\nこれで `new` の瞬間に1行で中身までそろいます。値を渡し忘れるとコンパイルエラーで止めてくれます。\n\n```java\nBook b = new Book(\"Java入門\", 2500);     // 1行で完成\n```\n\n### コンストラクタの決まりは2つだけ\n\n- 名前は **クラス名とまったく同じ**\n- **戻り値の型を書かない**（`void` すら書かない）\n\n> ⚠️ 間違えやすい点 … `void Book(String t) { }` のように `void` を書くと、コンストラクタではなく **ただのメソッド** になり、`new` では呼ばれません。\n\n## `this` — 「いま作っている自分自身」を指す\n\nコンストラクタの中で `this.title = title;` と書いた **`this`** は、**いま処理している自分自身のインスタンス** を指します。\n\n引数の名前とフィールドの名前が同じとき、`title` だけ書くと近いほうの **引数** が優先されます。そこで左辺に `this.` を付けて「自分のフィールドのほうだよ」と区別します。\n\n```java\nBook(String title, int price) {\n    title = title;          // ❌ 引数を引数へ入れ直しているだけ（フィールドは空のまま）\n    this.title = title;     // ✅ 自分のフィールド ← 引数\n}\n```\n\n> 💡 引数とフィールドを別名にすれば `this.` は省略できますが、同じ名前にして `this.` を付けるのが Java の定番です。`this.` を忘れて値を入れなかったフィールドは、`String` なら `null`（空の状態。詳しくは `8-3`・`8-4` で学びます）、`int` なら `0` のままになります。",
       "samples": [
-        {
-          "caption": "コンストラクタ2つと this(...)",
-          "code": "class Book {\n    String title;\n    int price;\n\n    Book(String title, int price) {\n        System.out.println(\"  [2引数のコンストラクタ]\");\n        this.title = title;\n        this.price = price;\n    }\n\n    Book(String title) {\n        this(title, 0);        // 先頭で別のコンストラクタに任せる\n        System.out.println(\"  [1引数のコンストラクタ]\");\n    }\n\n    void show() {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Book a = new Book(\"Java入門\", 2500);\n        a.show();\n\n        Book b = new Book(\"メモ帳\");   // 値段を渡さないと、1引数のほうが呼ばれる\n        b.show();\n    }\n}\n"
-        },
         {
           "caption": "this を忘れるとどうなるか",
           "code": "class Wrong {\n    String name;\n\n    Wrong(String name) {\n        name = name;          // this を忘れた。フィールドには入らない\n    }\n}\n\nclass Right {\n    String name;\n\n    Right(String name) {\n        this.name = name;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"this なし: \" + new Wrong(\"田中\").name);\n        System.out.println(\"this あり: \" + new Right(\"田中\").name);\n    }\n}\n"
@@ -255,72 +256,7 @@
         "`main` では `Book b = new Book(title, price);` で作り、`b.show();` で表示します。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Book {\n    String title;\n    int price;\n\n    Book(String title, int price) {\n        this.title = title;\n        this.price = price;\n    }\n\n    void show() {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String title = sc.next();\n        int price = sc.nextInt();\n\n        Book b = new Book(title, price);\n        b.show();\n    }\n}\n",
-      "extraTasks": [
-        {
-          "kind": "applied",
-          "task": "コンストラクタを増やし、足りない値を **`this(...)`** で補って渡します。値を入れる本体（引数3つ）はひな形にあるので、残りの2つを書いてください。中身はどちらも1行です。\n\n| コンストラクタ | 中身 |\n|---|---|\n| `Item(String name, int price)` | 個数を `1` として、引数3つの方に任せる |\n| `Item()` | 名前 `なし`・価格 `0` として、**引数2つの方** に任せる |\n\n入力は、1行目が「名前 価格 個数」、2行目が「名前 価格」です。`ペン 100 3` と `ノート 200` なら、出力はこうです。\n\n```\nペン 100円 x3\nノート 200円 x1\nなし 0円 x1\n```",
-          "starterCode": "import java.util.Scanner;\n\nclass Item {\n    String name;\n    int price;\n    int count;\n\n    Item(String name, int price, int count) {\n        this.name = name;\n        this.price = price;\n        this.count = count;\n    }\n\n    // ① 引数2つのコンストラクタ（個数は 1）\n\n    // ② 引数なしのコンストラクタ（名前は なし、価格は 0）\n\n    void show() {\n        System.out.println(name + \" \" + price + \"円 x\" + count);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String n1 = sc.next();\n        int p1 = sc.nextInt();\n        int c1 = sc.nextInt();\n        String n2 = sc.next();\n        int p2 = sc.nextInt();\n\n        /* 2つ書けたら、この行と、下の「ここまで」の行を消す\n        Item i1 = new Item(n1, p1, c1);\n        Item i2 = new Item(n2, p2);\n        Item i3 = new Item();\n\n        i1.show();\n        i2.show();\n        i3.show();\n        ここまで */\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "ペンとノート",
-              "stdin": "ペン 100 3\nノート 200",
-              "expected": "ペン 100円 x3\nノート 200円 x1\nなし 0円 x1"
-            },
-            {
-              "label": "本と栞",
-              "stdin": "本 1500 2\n栞 50",
-              "expected": "本 1500円 x2\n栞 50円 x1\nなし 0円 x1"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "個数 0・価格 0",
-              "stdin": "A 0 0\nB 0",
-              "expected": "A 0円 x0\nB 0円 x1\nなし 0円 x1"
-            },
-            {
-              "label": "個数が多い",
-              "stdin": "X 999 10\nY 1",
-              "expected": "X 999円 x10\nY 1円 x1\nなし 0円 x1"
-            },
-            {
-              "label": "同じ名前",
-              "stdin": "同名 100 1\n同名 100",
-              "expected": "同名 100円 x1\n同名 100円 x1\nなし 0円 x1"
-            },
-            {
-              "label": "英字の名前",
-              "stdin": "Java 2500 5\nMemo 0",
-              "expected": "Java 2500円 x5\nMemo 0円 x1\nなし 0円 x1"
-            }
-          ],
-          "hints": [
-            "1つ目の中身は `this(name, price, 1);` です。これで引数3つの方が呼ばれます。",
-            "2つ目の中身は `this(\"なし\", 0);` です。「引数なし → 2つ → 3つ」とつながります。",
-            "`this(...)` は **コンストラクタの先頭** に書きます。`new Item(...)` と書くと別のインスタンスを作って捨てるだけになるので注意してください。"
-          ],
-          "solution": "import java.util.Scanner;\n\nclass Item {\n    String name;\n    int price;\n    int count;\n\n    Item(String name, int price, int count) {\n        this.name = name;\n        this.price = price;\n        this.count = count;\n    }\n\n    Item(String name, int price) {\n        this(name, price, 1);\n    }\n\n    Item() {\n        this(\"なし\", 0);\n    }\n\n    void show() {\n        System.out.println(name + \" \" + price + \"円 x\" + count);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String n1 = sc.next();\n        int p1 = sc.nextInt();\n        int c1 = sc.nextInt();\n        String n2 = sc.next();\n        int p2 = sc.nextInt();\n\n        Item i1 = new Item(n1, p1, c1);\n        Item i2 = new Item(n2, p2);\n        Item i3 = new Item();\n\n        i1.show();\n        i2.show();\n        i3.show();\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "this\\s*\\(",
-              "minimum": 2,
-              "message": "初期化の本体は1つだけにして、他の2つは `this(...)` で別のコンストラクタへ渡してください。"
-            }
-          ]
-        }
-      ],
       "quiz": [
-        {
-          "question": "次のコードはどうなるでしょう。\n\n```java\nclass Book {\n    Book(String title) { }\n}\n\n// 呼び出し側\nBook b = new Book();\n```",
-          "choices": [
-            "問題なく動く（引数なしのコンストラクタが自動で作られる）",
-            "`title` が `null` の `Book` ができる",
-            "コンパイルエラーになる",
-            "実行時に例外になる"
-          ],
-          "answer": 2,
-          "explanation": "コンストラクタを **1つでも自分で書くと**、引数なしのデフォルトコンストラクタは自動で作られなくなります。そのため `title` が `null` の `Book` が作られることも、実行時に例外になることもなく、`new Book()` はコンパイルエラーになります。両方使いたいなら自分で2つ書きます。（選択肢にある `null` は「まだ何も指していない」という状態です。フィールドの既定値は `8-3`、`null` そのものは `8-4` で扱います。）"
-        },
         {
           "question": "次のうち **コンストラクタではない** のはどれでしょう（クラス名は `Book`）。",
           "choices": [
@@ -348,6 +284,82 @@
           "pattern": "new\\s+Book\\s*\\([^)]+,",
           "minimum": 1,
           "message": "`main` で `new Book(title, price)` のように引数を2つ渡して作ってください。"
+        }
+      ]
+    },
+    {
+      "id": "8-8",
+      "title": "コンストラクタの使い分けと this(...)",
+      "objectiveIds": [
+        "ch08-o2"
+      ],
+      "explanation": "この回でできるようになること … **コンストラクタを複数用意したときのルールと、`this(...)` で処理を1か所にまとめる書き方を使う**。\n\n## 1つでも書くと、引数なしは自動で作られなくなる\n\n`8-1` ではコンストラクタを1つも書かなかったのに `new Book()` と書けました。これは Java が **引数なしのコンストラクタを自動で用意していた** からです。これを **デフォルトコンストラクタ** と呼びます。\n\nただし、**自分でコンストラクタを1つでも書いた瞬間、デフォルトコンストラクタは消えます**。\n\n```java\nclass Book {\n    Book(String title) { }\n}\n\nBook b = new Book();          // ❌ コンパイルエラー：引数なしの版はもう存在しない\n```\n\n引数なしでも作りたいときは、メソッドと同じようにオーバーロードして自分で両方書きます。\n\n## `this(...)` で別のコンストラクタに仕事を任せる\n\nコンストラクタを2つ書くと、同じ代入を2か所に書きがちです。\n\n```java\nBook(String title, int price) {\n    this.title = title;\n    this.price = price;\n}\n\nBook(String title) {\n    this.title = title;\n    this.price = 0;           // 同じ代入が散っている\n}\n```\n\nあとで初期化のルールを増やしたとき、片方だけ直し忘れる元になります。そこで **値を入れる本体を1つに決め、もう一方は足りない値だけ補って `this(...)` で本体へ渡します**。\n\n```java\nclass Book {\n    String title;\n    int price;\n\n    Book(String title, int price) {     // ← 本体。入れる仕事はここだけ\n        this.title = title;\n        this.price = price;\n    }\n\n    Book(String title) {                // ← 足りない分を補って本体へ渡す\n        this(title, 0);\n    }\n}\n```\n\n- `this(...)`（かっこ付き）は **同じクラスの別のコンストラクタを呼ぶ** 書き方です（`this.title` とは別物）\n- `this(...)` は **コンストラクタの先頭行に1回だけ** 書けます\n\n:::more 2つのコンストラクタは、どの順番で走るのか\n`this(...)` は「**呼んで、終わったら戻ってくる**」動きです。メソッドの呼び出しと同じです。\n\n```svg `this(...)` で本体が先に終わり、そのあと呼んだ側の残りが走る\n<svg viewBox=\"0 0 720 244\">\n  <text class=\"fig-t fig-title\" x=\"180\" y=\"20\" text-anchor=\"middle\">Book(String) — 呼ぶ側</text>\n  <text class=\"fig-t fig-title\" x=\"530\" y=\"20\" text-anchor=\"middle\">Book(String, int) — 本体</text>\n  <rect class=\"fig-region\" x=\"50\" y=\"34\" width=\"270\" height=\"172\" rx=\"8\"/>\n  <rect class=\"fig-region\" x=\"400\" y=\"66\" width=\"270\" height=\"108\" rx=\"8\"/>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"66\" y=\"58\">① new Book(\"Java入門\")</text>\n  <text class=\"fig-t fig-code\" x=\"66\" y=\"100\">this(title, 0);</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"66\" y=\"120\">② 先頭で本体へ渡す</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"66\" y=\"176\">⑤ 残りがあればここで走る</text>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"416\" y=\"94\">③ 本体が走る</text>\n  <text class=\"fig-t fig-code\" x=\"416\" y=\"122\">this.title = title;</text>\n  <text class=\"fig-t fig-code\" x=\"416\" y=\"146\">this.price = price;</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"416\" y=\"166\">④ ここまで終わる</text>\n\n  <line class=\"fig-line-accent\" x1=\"324\" y1=\"104\" x2=\"396\" y2=\"104\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t fig-t-accent fig-small\" x=\"360\" y=\"88\" text-anchor=\"middle\">渡す</text>\n  <line class=\"fig-line fig-dashed\" x1=\"396\" y1=\"140\" x2=\"324\" y2=\"140\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"156\" text-anchor=\"middle\">戻る</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"230\" text-anchor=\"middle\">作られるインスタンスは1つ。2つのコンストラクタが順に走るだけ</text>\n</svg>\n```\n\n出力で順番を確かめます。\n\n```java\nclass Book {\n    String title;\n    int price;\n\n    Book(String title, int price) {\n        System.out.println(\"本体に入った\");\n        this.title = title;\n        this.price = price;\n    }\n\n    Book(String title) {\n        this(title, 0);\n        System.out.println(\"本体から戻ってきた\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Book b = new Book(\"Java入門\");\n        System.out.println(b.title + \" \" + b.price + \"円\");\n    }\n}\n```\n\n```\n本体に入った\n本体から戻ってきた\nJava入門 0円\n```\n\n**本体が先に終わり、そのあと呼んだ側の残りが走ります。** インスタンスは1つだけで、\n2つのコンストラクタがその1つを順番に組み立てています。\n:::\n\n:::more `this(...)` のくわしい決まりと、`new` と書いてしまう間違い\n- `this(...)` は **コンストラクタの先頭** で呼びます。まだ初期化が終わっていないので、それより前で自分のフィールドを読んだり、自分のメソッドを呼んだりはできません\n- 呼べるのは **1回だけ** です。`this(...)` を2つ並べることはできません\n- `this(...)`（かっこ付き）は **別のコンストラクタ**、`this.title`（ドット付き）は **フィールド** です。別物です\n- 互いに呼び合うと **コンパイルエラー** です（`コンストラクタの呼出しが再帰的です`）。行き先は必ず本体で止まる形にします\n\n> ⚠️ 間違えやすい点 … `this(...)` のつもりで `new クラス名(...)` と書いてしまう間違いです。\n> **エラーにならないので気づきにくい** のが厄介です。`new` は**もう1つ別のインスタンス**を\n> 作って捨てるだけなので、いま作っている自分のフィールドは空のままになります。\n\n```java\nclass Ticket {\n    String name;\n    int price;\n\n    Ticket(String name, int price) {\n        this.name = name;\n        this.price = price;\n    }\n\n    Ticket(String name) {\n        new Ticket(name, 0);      // ❌ 別のインスタンスを作って捨てている\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Ticket t = new Ticket(\"前売り\");\n        System.out.println(t.name + \" \" + t.price + \"円\");\n    }\n}\n```\n\n```\nnull 0円\n```\n\n`name` が `null` のままです。**渡したいのは「仕事」であって、新しいインスタンスではありません。**\n\n> 💡 コンストラクタが3つ以上でも同じで、**本体は1つ**にして残りは `this(...)` でつなぎます。\n> 引数の少ないものから多いものへ渡していくと、順番が読みやすくなります。\n:::",
+      "samples": [
+        {
+          "caption": "コンストラクタ2つと this(...)",
+          "code": "class Book {\n    String title;\n    int price;\n\n    Book(String title, int price) {\n        System.out.println(\"  [2引数のコンストラクタ]\");\n        this.title = title;\n        this.price = price;\n    }\n\n    Book(String title) {\n        this(title, 0);        // 先頭で別のコンストラクタに任せる\n        System.out.println(\"  [1引数のコンストラクタ]\");\n    }\n\n    void show() {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Book a = new Book(\"Java入門\", 2500);\n        a.show();\n\n        Book b = new Book(\"メモ帳\");   // 値段を渡さないと、1引数のほうが呼ばれる\n        b.show();\n    }\n}\n"
+        }
+      ],
+      "task": "コンストラクタを増やし、足りない値を **`this(...)`** で補って渡します。値を入れる本体（引数3つ）はひな形にあるので、残りの2つを書いてください。中身はどちらも1行です。\n\n| コンストラクタ | 中身 |\n|---|---|\n| `Item(String name, int price)` | 個数を `1` として、引数3つの方に任せる |\n| `Item()` | 名前 `なし`・価格 `0` として、**引数2つの方** に任せる |\n\n入力は、1行目が「名前 価格 個数」、2行目が「名前 価格」です。`ペン 100 3` と `ノート 200` なら、出力はこうです。\n\n```\nペン 100円 x3\nノート 200円 x1\nなし 0円 x1\n```",
+      "starterCode": "import java.util.Scanner;\n\nclass Item {\n    String name;\n    int price;\n    int count;\n\n    Item(String name, int price, int count) {\n        this.name = name;\n        this.price = price;\n        this.count = count;\n    }\n\n    // ① 引数2つのコンストラクタ（個数は 1）\n\n    // ② 引数なしのコンストラクタ（名前は なし、価格は 0）\n\n    void show() {\n        System.out.println(name + \" \" + price + \"円 x\" + count);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String n1 = sc.next();\n        int p1 = sc.nextInt();\n        int c1 = sc.nextInt();\n        String n2 = sc.next();\n        int p2 = sc.nextInt();\n\n        /* 2つ書けたら、この行と、下の「ここまで」の行を消す\n        Item i1 = new Item(n1, p1, c1);\n        Item i2 = new Item(n2, p2);\n        Item i3 = new Item();\n\n        i1.show();\n        i2.show();\n        i3.show();\n        ここまで */\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "ペンとノート",
+          "stdin": "ペン 100 3\nノート 200",
+          "expected": "ペン 100円 x3\nノート 200円 x1\nなし 0円 x1"
+        },
+        {
+          "label": "本と栞",
+          "stdin": "本 1500 2\n栞 50",
+          "expected": "本 1500円 x2\n栞 50円 x1\nなし 0円 x1"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "個数 0・価格 0",
+          "stdin": "A 0 0\nB 0",
+          "expected": "A 0円 x0\nB 0円 x1\nなし 0円 x1"
+        },
+        {
+          "label": "個数が多い",
+          "stdin": "X 999 10\nY 1",
+          "expected": "X 999円 x10\nY 1円 x1\nなし 0円 x1"
+        },
+        {
+          "label": "同じ名前",
+          "stdin": "同名 100 1\n同名 100",
+          "expected": "同名 100円 x1\n同名 100円 x1\nなし 0円 x1"
+        },
+        {
+          "label": "英字の名前",
+          "stdin": "Java 2500 5\nMemo 0",
+          "expected": "Java 2500円 x5\nMemo 0円 x1\nなし 0円 x1"
+        }
+      ],
+      "hints": [
+        "1つ目の中身は `this(name, price, 1);` です。これで引数3つの方が呼ばれます。",
+        "2つ目の中身は `this(\"なし\", 0);` です。「引数なし → 2つ → 3つ」とつながります。",
+        "`this(...)` は **コンストラクタの先頭** に書きます。`new Item(...)` と書くと別のインスタンスを作って捨てるだけになるので注意してください。"
+      ],
+      "solution": "import java.util.Scanner;\n\nclass Item {\n    String name;\n    int price;\n    int count;\n\n    Item(String name, int price, int count) {\n        this.name = name;\n        this.price = price;\n        this.count = count;\n    }\n\n    Item(String name, int price) {\n        this(name, price, 1);\n    }\n\n    Item() {\n        this(\"なし\", 0);\n    }\n\n    void show() {\n        System.out.println(name + \" \" + price + \"円 x\" + count);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String n1 = sc.next();\n        int p1 = sc.nextInt();\n        int c1 = sc.nextInt();\n        String n2 = sc.next();\n        int p2 = sc.nextInt();\n\n        Item i1 = new Item(n1, p1, c1);\n        Item i2 = new Item(n2, p2);\n        Item i3 = new Item();\n\n        i1.show();\n        i2.show();\n        i3.show();\n    }\n}\n",
+      "quiz": [
+        {
+          "question": "次のコードはどうなるでしょう。\n\n```java\nclass Book {\n    Book(String title) { }\n}\n\n// 呼び出し側\nBook b = new Book();\n```",
+          "choices": [
+            "問題なく動く（引数なしのコンストラクタが自動で作られる）",
+            "`title` が `null` の `Book` ができる",
+            "コンパイルエラーになる",
+            "実行時に例外になる"
+          ],
+          "answer": 2,
+          "explanation": "コンストラクタを **1つでも自分で書くと**、引数なしのデフォルトコンストラクタは自動で作られなくなります。そのため `title` が `null` の `Book` が作られることも、実行時に例外になることもなく、`new Book()` はコンパイルエラーになります。両方使いたいなら自分で2つ書きます。（選択肢にある `null` は「まだ何も指していない」という状態です。フィールドの既定値は `8-3`、`null` そのものは `8-4` で扱います。）"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "this\\s*\\(",
+          "minimum": 2,
+          "message": "初期化の本体は1つだけにして、他の2つは `this(...)` で別のコンストラクタへ渡してください。"
         }
       ]
     },
@@ -516,7 +528,7 @@
       "objectiveIds": [
         "ch08-o4"
       ],
-      "explanation": "この回でできるようになること … **2つの変数が「同じもの」を指しているのか、「中身が同じ別のもの」なのかを区別する**。\n\n## 変数が持っているのは「場所」\n\n`int` の変数は値そのものを持っています。けれどクラス型の変数が持っているのは\n**本体がどこにあるかを指す矢印** です。これを **参照** と呼びます。\n\n```java\nPoint p1 = new Point(1, 2);\nPoint p2 = p1;          // 矢印のコピー。本体は増えない\n```\n\nこの状態では `p1` と `p2` は **同じ本体** を指しています。\nそのため `p2` 経由で書き換えると `p1` からも見えます。\n\n```java\np2.x = 99;\nSystem.out.println(p1.x);    // 99\n```\n\n`new` を2回書けば、中身が同じでも **別の本体** になります。\n\n```java\nPoint a = new Point(1, 2);\nPoint b = new Point(1, 2);   // 中身は同じだが別の本体\n```\n\n## == は「同じ本体か」を調べる\n\n`==` は矢印の指し先を比べます。**中身が同じかどうかは見ません**。\n\n```java\nPoint a = new Point(1, 2);\nPoint b = new Point(1, 2);\nPoint c = a;\n\nSystem.out.println(a == b);   // false ← 中身は同じでも別の本体\nSystem.out.println(a == c);   // true  ← 同じ本体\n```\n\n```svg 変数が持っているのは「本体がどこにあるか」だけ。`c` は `a` と同じ本体を、`b` は別の本体を指している\n<svg viewBox=\"0 0 720 322\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"103\" y=\"26\" text-anchor=\"middle\">変数</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"553\" y=\"26\" text-anchor=\"middle\">本体（new が作った実体）</text>\n  <rect class=\"fig-region\" x=\"14\" y=\"40\" width=\"178\" height=\"204\" rx=\"8\"/>\n  <rect class=\"fig-region\" x=\"400\" y=\"40\" width=\"306\" height=\"204\" rx=\"8\"/>\n\n  <rect class=\"fig-box\" x=\"30\" y=\"54\" width=\"146\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"44\" y=\"71\">Point a</text>\n  <rect class=\"fig-box\" x=\"30\" y=\"98\" width=\"146\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"44\" y=\"115\">Point b</text>\n  <rect class=\"fig-box\" x=\"30\" y=\"142\" width=\"146\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"44\" y=\"159\">Point c</text>\n  <rect class=\"fig-box\" x=\"30\" y=\"196\" width=\"146\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"44\" y=\"213\">Point p</text>\n\n  <rect class=\"fig-box\" x=\"418\" y=\"52\" width=\"270\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-title\" x=\"436\" y=\"72\">Point</text>\n  <text class=\"fig-t fig-mono\" x=\"436\" y=\"93\">x = 1, y = 2</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"672\" y=\"72\" text-anchor=\"end\">本体①</text>\n\n  <rect class=\"fig-box\" x=\"418\" y=\"166\" width=\"270\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-title\" x=\"436\" y=\"186\">Point</text>\n  <text class=\"fig-t fig-mono\" x=\"436\" y=\"207\">x = 1, y = 2</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"672\" y=\"186\" text-anchor=\"end\">本体②</text>\n\n  <line class=\"fig-line\" x1=\"196\" y1=\"71\" x2=\"410\" y2=\"74\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"196\" y1=\"115\" x2=\"410\" y2=\"180\" marker-end=\"arrow\"/>\n  <path class=\"fig-line-accent\" d=\"M 196 159 C 300 159 300 92 410 92\" marker-end=\"arrow-accent\"/>\n\n  <line class=\"fig-line-ng fig-dashed\" x1=\"196\" y1=\"213\" x2=\"240\" y2=\"213\"/>\n  <line class=\"fig-line-ng\" x1=\"248\" y1=\"207\" x2=\"260\" y2=\"219\"/>\n  <line class=\"fig-line-ng\" x1=\"260\" y1=\"207\" x2=\"248\" y2=\"219\"/>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"270\" y=\"206\">null</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"270\" y=\"224\">指し先がない</text>\n\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"20\" y=\"280\"><tspan class=\"fig-mono\">a == c</tspan> は true … 同じ本体を指している</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"20\" y=\"304\"><tspan class=\"fig-mono\">a == b</tspan> は false … 中身は同じでも本体が別</text>\n</svg>\n```\n\n「中身が同じか」を判定したいときは `equals` メソッドを使います。\nただし **自分で作ったクラスでは、`equals` を書かないかぎり `==` と同じ動作** です（Javaのすべてのクラスが最初から持つ既定の `equals` が「同じ本体か」を返すため。仕組みと書き方は第10章で学びます）。\n\n> ⚠️ 間違えやすい点 … `String` の比較で `==` を使うと、同じ文字列でも `false` になることがあります。第4章でやったように、文字列は `equals` で比べます。\n\n## null — どこも指していない状態\n\n参照型の変数には **`null`** を入れられます。「矢印がどこも指していない」という意味です。\n\n```java\nPoint p = null;\nSystem.out.println(p == null);    // true\n```\n\n`null` の変数に対してフィールドやメソッドを使おうとすると、実行時に\n**NullPointerException** で落ちます。コンパイルは通ってしまうので、\nJavaで最もよく出会うエラーです。\n\n```java\nPoint p = null;\nSystem.out.println(p.x);          // 実行時に NullPointerException\n```\n\nそのため「使う前に `null` かどうか確かめる」書き方が基本になります。\n\n```java\nif (p != null) {\n    System.out.println(p.x);      // ここは安全\n}\n```\n\n> 💡 `p == null` の比較は安全です。落ちるのは `p.` と **ドットを付けた** ときだけ、と覚えると分かりやすいです。",
+      "explanation": "この回でできるようになること … **2つの変数が「同じもの」を指しているのか、「中身が同じ別のもの」なのかを区別する**。\n\n## 変数が持っているのは「本体」ではなく「住所メモ」\n\n`int` の変数は、数字そのものを箱の中に入れています。一方、クラス型の変数が持っているのは本体そのものではなく、**「本体がメモリのどこにあるか」を書いた住所メモ（矢印）** です。これを **参照** と呼びます。\n\n```java\nPoint p1 = new Point(1, 2);\nPoint p2 = p1;          // 住所メモをコピーしただけ。家は増えない\n```\n\n`p1` と `p2` は **同じ1軒の家** を指しています。そのため `p2` から中身を書き換えると、`p1` から見ても変わっています。\n\n```java\np2.x = 99;\nSystem.out.println(p1.x);    // 99\n```\n\n`new` を2回書けば、間取り（中身）が同じでも **別の家** が建ちます。\n\n```java\nPoint a = new Point(1, 2);\nPoint b = new Point(1, 2);   // 中身は同じだが別の本体\n```\n\n## `==` は「同じ家か」を比べる\n\n`==` は **住所メモが同じか（同じ本体を指しているか）** を調べます。中身が同じかどうかは見ません。\n\n```java\nPoint a = new Point(1, 2);\nPoint b = new Point(1, 2);\nPoint c = a;\n\nSystem.out.println(a == b);   // false ← 中身は同じでも別の本体\nSystem.out.println(a == c);   // true  ← 同じ本体\n```\n\n```svg 変数が持っているのは「本体がどこにあるか」だけ。`c` は `a` と同じ本体を、`b` は別の本体を指している\n<svg viewBox=\"0 0 720 322\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"103\" y=\"26\" text-anchor=\"middle\">変数</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"553\" y=\"26\" text-anchor=\"middle\">本体（new が作った実体）</text>\n  <rect class=\"fig-region\" x=\"14\" y=\"40\" width=\"178\" height=\"204\" rx=\"8\"/>\n  <rect class=\"fig-region\" x=\"400\" y=\"40\" width=\"306\" height=\"204\" rx=\"8\"/>\n\n  <rect class=\"fig-box\" x=\"30\" y=\"54\" width=\"146\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"44\" y=\"71\">Point a</text>\n  <rect class=\"fig-box\" x=\"30\" y=\"98\" width=\"146\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"44\" y=\"115\">Point b</text>\n  <rect class=\"fig-box\" x=\"30\" y=\"142\" width=\"146\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"44\" y=\"159\">Point c</text>\n  <rect class=\"fig-box\" x=\"30\" y=\"196\" width=\"146\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-code\" x=\"44\" y=\"213\">Point p</text>\n\n  <rect class=\"fig-box\" x=\"418\" y=\"52\" width=\"270\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-title\" x=\"436\" y=\"72\">Point</text>\n  <text class=\"fig-t fig-mono\" x=\"436\" y=\"93\">x = 1, y = 2</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"672\" y=\"72\" text-anchor=\"end\">本体①</text>\n\n  <rect class=\"fig-box\" x=\"418\" y=\"166\" width=\"270\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-title\" x=\"436\" y=\"186\">Point</text>\n  <text class=\"fig-t fig-mono\" x=\"436\" y=\"207\">x = 1, y = 2</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"672\" y=\"186\" text-anchor=\"end\">本体②</text>\n\n  <line class=\"fig-line\" x1=\"196\" y1=\"71\" x2=\"410\" y2=\"74\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"196\" y1=\"115\" x2=\"410\" y2=\"180\" marker-end=\"arrow\"/>\n  <path class=\"fig-line-accent\" d=\"M 196 159 C 300 159 300 92 410 92\" marker-end=\"arrow-accent\"/>\n\n  <line class=\"fig-line-ng fig-dashed\" x1=\"196\" y1=\"213\" x2=\"240\" y2=\"213\"/>\n  <line class=\"fig-line-ng\" x1=\"248\" y1=\"207\" x2=\"260\" y2=\"219\"/>\n  <line class=\"fig-line-ng\" x1=\"260\" y1=\"207\" x2=\"248\" y2=\"219\"/>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"270\" y=\"206\">null</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"270\" y=\"224\">指し先がない</text>\n\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"20\" y=\"280\"><tspan class=\"fig-mono\">a == c</tspan> は true … 同じ本体を指している</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"20\" y=\"304\"><tspan class=\"fig-mono\">a == b</tspan> は false … 中身は同じでも本体が別</text>\n</svg>\n```\n\n「中身が同じか」を比べたいときは `equals` メソッドを使います（自作クラスでの作り方は第10章で学びます）。\n\n> ⚠️ 間違えやすい点 … `String` もクラス型なので、`==` だと同じ文字でも `false` になることがあります。第4章のとおり文字列は `equals` で比べます。\n\n## `null` — 住所が白紙の状態\n\n参照型の変数には **`null`** を入れられます。「矢印がどこも指していない（住所メモが白紙）」という意味です。\n\n```java\nPoint p = null;\nSystem.out.println(p == null);    // true（比べるだけなら安全）\nSystem.out.println(p.x);          // ❌ 実行時に NullPointerException\n```\n\n行き先が無いのに `p.` とドットで中を覗こうとすると、実行時に **`NullPointerException`** で落ちます（コンパイルは通るため最もよく出会うエラーです）。使う前に `if (p != null)` で確かめるのが基本です。\n\n> 💡 落ちるのは `p.` と **ドットを付けた瞬間** だけ。`p == null` や `p != null` の確認は安全です。",
       "samples": [
         {
           "caption": "同じ本体か、別の本体か",
@@ -665,19 +677,15 @@
     },
     {
       "id": "8-5",
-      "title": "static — クラスに1つだけの持ち物",
+      "title": "static フィールド — 全員で1つを共有する",
       "objectiveIds": [
         "ch08-o5"
       ],
-      "explanation": "この回でできるようになること … **「1つずつ別々に持つ値」と「みんなで1つを共有する値」を使い分ける**。\n\n## まず、`static` なしのフィールドを思い出す\n\nクラスのフィールドは、`new` で作った**インスタンスが持つデータ**でした。\n\n```java\nclass Counter {\n    int count;\n}\n\nCounter c1 = new Counter();\nCounter c2 = new Counter();\n```\n\n`new Counter()` を2回実行すると `count` の場所も2つでき、片方を変えてももう片方は変わりません。\n\n```java\nc1.count = 2;\nc2.count = 1;\n\nSystem.out.println(c1.count);   // 2\nSystem.out.println(c2.count);   // 1\n```\n\nこのような普通のフィールドを**インスタンスフィールド**と呼びます。\n\n## `static` を付けると、みんなで使う1つになる\n\nフィールドに `static` を付けると、**クラス全体で使う置き場所が1つだけ**作られ、全インスタンスが同じ値を読み書きします。\n\n```java\nclass Counter {\n    static int total;    // Counter クラス全体で1つ\n    int count;           // new したインスタンスごとに1つ\n\n    void add() {\n        total++;         // 全体の回数を増やす\n        count++;         // 今 add() を呼んだインスタンスの回数を増やす\n    }\n}\n```\n\n`count` は個別記録、`total` は全員共通の合計です。コピーを配るのではなく、全員がまったく同じ1つの `total` を使います。\n\n### 1回ずつ値の変化を追う\n\n`int` フィールドは、値を入れずに作ると最初は `0` です。2つのインスタンスを作り、\n`add()` を3回呼ぶと、値は次の順に変わります。\n\n```java\nCounter c1 = new Counter();\nCounter c2 = new Counter();\n\nc1.add();\nc1.add();\nc2.add();\n```\n\n| 実行した直後 | `c1.count` | `c2.count` | `Counter.total` |\n|---|---:|---:|---:|\n| 2つを `new` | 0 | 0 | 0 |\n| 1回目の `c1.add()` | 1 | 0 | 1 |\n| 2回目の `c1.add()` | 2 | 0 | 2 |\n| `c2.add()` | 2 | 1 | 3 |\n\nどちらから `add()` を呼んでも共通の `total` が増えるため、最後は個別の回数が `2` と `1`、全体が `3` になります。\n\n```java\nSystem.out.println(c1.count);        // 2 ← c1 の分だけ\nSystem.out.println(c2.count);        // 1 ← c2 の分だけ\nSystem.out.println(Counter.total);   // 3 ← c1 と c2 の合計\n```\n\n`static` フィールドは**クラス名から** `Counter.total` と書きます（`c1.total` は紛らわしいため避けます）。\n\n```svg `static` を付けたフィールドはクラスに1つだけ。全部のインスタンスが同じものを触る\n<svg viewBox=\"0 0 720 272\">\n  <rect class=\"fig-region\" x=\"14\" y=\"34\" width=\"692\" height=\"186\" rx=\"8\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"30\" y=\"52\">class Counter</text>\n\n  <rect class=\"fig-box\" x=\"180\" y=\"68\" width=\"150\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"255\" y=\"88\" text-anchor=\"middle\">c1</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"255\" y=\"110\" text-anchor=\"middle\">count = 2</text>\n  <rect class=\"fig-box\" x=\"390\" y=\"68\" width=\"150\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"465\" y=\"88\" text-anchor=\"middle\">c2</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"465\" y=\"110\" text-anchor=\"middle\">count = 1</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"560\" y=\"88\">count は</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"560\" y=\"108\">インスタンスごとに別</text>\n\n  <line class=\"fig-line-accent\" x1=\"255\" y1=\"126\" x2=\"300\" y2=\"152\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line-accent\" x1=\"465\" y1=\"126\" x2=\"420\" y2=\"152\" marker-end=\"arrow-accent\"/>\n\n  <rect class=\"fig-box-accent\" x=\"240\" y=\"156\" width=\"240\" height=\"52\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"360\" y=\"174\" text-anchor=\"middle\">static int total</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"360\" y=\"194\" text-anchor=\"middle\">= 3（全員の合計）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"500\" y=\"182\">クラスに1つだけ</text>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"14\" y=\"240\">add() の中の <tspan class=\"fig-mono\">total++</tspan> は、どちらのインスタンスから呼んでも同じ1つを増やす</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"262\">static メソッドからインスタンスフィールドは触れない（誰のものか決まらないため）</text>\n</svg>\n```\n\n## static メソッド\n\nここまでは、フィールドに付ける `static` を見ました。メソッドに `static` を付けると、**インスタンスを作らずに呼べる** メソッドになります。\n第7章で書いていたのはこれです。\n\n```java\nclass MathUtil {\n    static int twice(int n) {\n        return n * 2;\n    }\n}\n\nSystem.out.println(MathUtil.twice(5));    // インスタンス不要\n```\n\n`Math.max(...)` や `Integer.parseInt(...)` も static メソッドです。\n「特定のインスタンスの状態と関係のない処理」に向いています。\n\n### static メソッドの中で使えないもの\n\n`static` メソッドはインスタンスなしでも呼べるため、中から **インスタンスフィールドを直接使えません**（誰のものか決まらないため）。同じ理由で **`this` も使えません**。\n\n```java\nclass Sample {\n    int value;                    // インスタンスフィールド\n    static int shared;\n\n    static void bad() {\n        System.out.println(value);     // ❌ コンパイルエラー\n        System.out.println(shared);    // ✅ OK\n    }\n}\n```\n\n逆向き（インスタンスメソッドから `static` を使う）は自由です。\n\n> ⚠️ 間違えやすい点 … `main` も `static` なので、中からインスタンスフィールドやメソッドを直接呼ぶとコンパイルエラーになります（`new` してインスタンス経由で使います）。第7章でメソッドに `static` を付けていたのもこのためです。\n\n> 💡 迷ったときの目安。「インスタンスごとの値を使う」ならインスタンス側、「引数だけで完結する」なら `static`。",
+      "explanation": "この回でできるようになること … **「1つずつ別々に持つ値」と「クラス全体で1つだけ共有する値」を使い分ける**。\n\n## 普通のフィールドは「各自のメモ帳」、`static` は「共有の黒板」\n\nこれまでのフィールドは、`new` するたびに1つずつ増える**各自のメモ帳**でした（**インスタンスフィールド**）。\n\n一方、フィールドに **`static`** を付けると、**クラス全体で1枚だけの共有の黒板**になります。いくつ `new` しても置き場所は1つだけで、全員が同じ値を読み書きします。\n\n```java\nclass Counter {\n    static int total;    // Counter クラス全体で1つ（共有の黒板）\n    int count;           // インスタンスごとに1つ（各自のメモ帳）\n\n    void add() {\n        total++;         // 全体の回数を増やす\n        count++;         // 自分だけの回数を増やす\n    }\n}\n```\n\n## 1回ずつ値の変化を追う\n\n`int` フィールドの初期値は `0` です。2つのインスタンスを作って `add()` を3回呼ぶと、値は次のように動きます。\n\n```java\nCounter c1 = new Counter();\nCounter c2 = new Counter();\nc1.add();\nc1.add();\nc2.add();\n```\n\n| 実行した直後 | `c1.count` | `c2.count` | `Counter.total` |\n|---|---:|---:|---:|\n| 2つを `new` | 0 | 0 | 0 |\n| 1回目の `c1.add()` | 1 | 0 | 1 |\n| 2回目の `c1.add()` | 2 | 0 | 2 |\n| `c2.add()` | 2 | 1 | 3 |\n\n`static` フィールドを外から読むときは、共有だと分かるように **クラス名から** `Counter.total` と書きます（`c1.total` でも動きますが紛らわしいため避けます）。\n\n```svg `static` を付けたフィールドはクラスに1つだけ。全部のインスタンスが同じものを触る\n<svg viewBox=\"0 0 720 272\">\n  <rect class=\"fig-region\" x=\"14\" y=\"34\" width=\"692\" height=\"186\" rx=\"8\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"30\" y=\"52\">class Counter</text>\n\n  <rect class=\"fig-box\" x=\"180\" y=\"68\" width=\"150\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"255\" y=\"88\" text-anchor=\"middle\">c1</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"255\" y=\"110\" text-anchor=\"middle\">count = 2</text>\n  <rect class=\"fig-box\" x=\"390\" y=\"68\" width=\"150\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"465\" y=\"88\" text-anchor=\"middle\">c2</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"465\" y=\"110\" text-anchor=\"middle\">count = 1</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"560\" y=\"88\">count は</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"560\" y=\"108\">インスタンスごとに別</text>\n\n  <line class=\"fig-line-accent\" x1=\"255\" y1=\"126\" x2=\"300\" y2=\"152\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line-accent\" x1=\"465\" y1=\"126\" x2=\"420\" y2=\"152\" marker-end=\"arrow-accent\"/>\n\n  <rect class=\"fig-box-accent\" x=\"240\" y=\"156\" width=\"240\" height=\"52\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"360\" y=\"174\" text-anchor=\"middle\">static int total</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"360\" y=\"194\" text-anchor=\"middle\">= 3（全員の合計）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"500\" y=\"182\">クラスに1つだけ</text>\n\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"14\" y=\"240\">add() の中の <tspan class=\"fig-mono\">total++</tspan> は、どちらのインスタンスから呼んでも同じ1つを増やす</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"262\">static メソッドからインスタンスフィールドは触れない（誰のものか決まらないため）</text>\n</svg>\n```",
       "samples": [
         {
           "caption": "共有される total と、別々の count",
           "code": "class Counter {\n    static int total;   // クラスに1つだけ。全員で共有する\n    int count;   // 実体ごとに1つずつ\n\n    void add() {\n        total++;\n        count++;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Counter c1 = new Counter();\n        Counter c2 = new Counter();\n\n        c1.add();\n        c1.add();\n        c2.add();\n\n        System.out.println(\"c1.count = \" + c1.count);\n        System.out.println(\"c2.count = \" + c2.count);\n        System.out.println(\"Counter.total = \" + Counter.total);\n    }\n}\n"
-        },
-        {
-          "caption": "static メソッドはインスタンスなしで呼べる",
-          "code": "class MathUtil {\n    static int twice(int n) {\n        return n * 2;\n    }\n}\n\nclass Greeter {\n    String name;\n\n    Greeter(String name) {\n        this.name = name;\n    }\n\n    void greet() {                    // static なし\n        System.out.println(\"こんにちは、\" + name + \"さん\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(MathUtil.twice(21));      // インスタンス不要\n\n        // greet() はインスタンスがないと呼べない\n        Greeter g = new Greeter(\"田中\");\n        g.greet();\n    }\n}\n"
         }
       ],
       "task": "`Counter` クラスを作ります。インスタンスごとの回数と、全体の回数の両方を数えます。\n\n- `static int total` … 全体の回数（クラスに1つだけ）\n- `int count` … そのインスタンスの回数\n- `void add()` … `total` と `count` を **どちらも** 1増やす\n\n`0` 以上の整数が2つ、`a` `b` の順で入力されます。`main` は、1つ目の `add()` を `a` 回、2つ目の `add()` を `b` 回呼びます。`2 3` なら、出力はこうです。\n\n```\nc1 2\nc2 3\n合計 5\n```\n\n`合計` は `c1.total` ではなく、クラス名から `Counter.total` と取り出しています。",
@@ -722,72 +730,7 @@
         "`total` に `static` を付け忘れると、`Counter.total` のところでコンパイルエラーになります。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Counter {\n    static int total;\n    int count;\n\n    void add() {\n        total++;\n        count++;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        Counter c1 = new Counter();\n        Counter c2 = new Counter();\n\n        for (int i = 0; i < a; i++) {\n            c1.add();\n        }\n        for (int i = 0; i < b; i++) {\n            c2.add();\n        }\n\n        System.out.println(\"c1 \" + c1.count);\n        System.out.println(\"c2 \" + c2.count);\n        System.out.println(\"合計 \" + Counter.total);\n    }\n}\n",
-      "extraTasks": [
-        {
-          "kind": "applied",
-          "task": "「いくつ作られたか」を数えるのは、`static` の定番の使いどころです。`Item` のフィールドはひな形にあるので、残りを書いてください。\n\n1. コンストラクタに2行足す … `created` を1増やす、`totalPrice` に価格を足す\n2. `static double average()` を作る … 平均価格を小数で返す。`created` が `0` なら `0.0` を返す\n\n入力は、1行目に個数 `n`（`0` もあります）、2行目に `n` 個の価格（`0` 以上の整数）です。`3` と `100 200 300` なら、出力はこうです。\n\n```\n作った数 3\n合計 600\n平均 200.0\n```\n\n`main` は `Item.average()` のように、インスタンスを使わず **クラス名から** 呼びます。",
-          "starterCode": "import java.util.Scanner;\n\nclass Item {\n    static int created;\n    static int totalPrice;\n    int price;\n\n    Item(int price) {\n        this.price = price;\n        // ① created と totalPrice を更新する\n    }\n\n    // ② 平均を返す static double average()\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        for (int i = 0; i < n; i++) {\n            new Item(sc.nextInt());   // 変数に入れなくてもコンストラクタは動き、static フィールドに集計される\n        }\n\n        /* ②が書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(\"作った数 \" + Item.created);\n        System.out.println(\"合計 \" + Item.totalPrice);\n        System.out.println(\"平均 \" + Item.average());\n        ここまで */\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "3個（100 200 300）",
-              "stdin": "3\n100 200 300",
-              "expected": "作った数 3\n合計 600\n平均 200.0"
-            },
-            {
-              "label": "1個（50）",
-              "stdin": "1\n50",
-              "expected": "作った数 1\n合計 50\n平均 50.0"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "0個（1つも作らない）",
-              "stdin": "0",
-              "expected": "作った数 0\n合計 0\n平均 0.0"
-            },
-            {
-              "label": "割り切れない平均",
-              "stdin": "2\n1 2",
-              "expected": "作った数 2\n合計 3\n平均 1.5"
-            },
-            {
-              "label": "全部 0 円",
-              "stdin": "4\n0 0 0 0",
-              "expected": "作った数 4\n合計 0\n平均 0.0"
-            },
-            {
-              "label": "5個",
-              "stdin": "5\n10 20 30 40 50",
-              "expected": "作った数 5\n合計 150\n平均 30.0"
-            }
-          ],
-          "hints": [
-            "①は `created++;` と `totalPrice += price;` の2行です。`new` するたびに、共有の値が増えていきます。",
-            "`average()` では、先に `if (created == 0) { return 0.0; }` と書いて、0で割るのを避けます。",
-            "続けて `return (double) totalPrice / created;` です。`(double)` を忘れると整数の割り算になります。"
-          ],
-          "solution": "import java.util.Scanner;\n\nclass Item {\n    static int created;\n    static int totalPrice;\n    int price;\n\n    Item(int price) {\n        this.price = price;\n        created++;\n        totalPrice += price;\n    }\n\n    static double average() {\n        if (created == 0) {\n            return 0.0;\n        }\n        return (double) totalPrice / created;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        for (int i = 0; i < n; i++) {\n            new Item(sc.nextInt());\n        }\n\n        System.out.println(\"作った数 \" + Item.created);\n        System.out.println(\"合計 \" + Item.totalPrice);\n        System.out.println(\"平均 \" + Item.average());\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "created\\s*(\\+\\+|\\+=)|\\+\\+\\s*created|created\\s*=\\s*created\\s*\\+",
-              "minimum": 1,
-              "message": "作られた数はコンストラクタの中で1つ増やしてください（`created++` など）。"
-            }
-          ]
-        }
-      ],
       "quiz": [
-        {
-          "question": "`static` について **誤っている** のはどれでしょう。",
-          "choices": [
-            "`static` メソッドはインスタンスを作らずに呼べる",
-            "`static` メソッドから `static` フィールドは使える",
-            "`static` メソッドの中で `this` が使える",
-            "`static` フィールドは全インスタンスで共有される"
-          ],
-          "answer": 2,
-          "explanation": "`static` メソッドは「どのインスタンスに対してでもない」処理なので `this` がありません。同じ理由でインスタンスフィールドも直接使えません。`main` が `static` なのもこのためです。"
-        },
         {
           "question": "`static int count;` を持つクラスを3つ `new` して、どのコンストラクタでも `count++` すると、`count` はいくつになるでしょう。",
           "choices": [
@@ -805,6 +748,82 @@
           "pattern": "\\bstatic\\s+int\\s+total\\b",
           "minimum": 1,
           "message": "全体の回数は `static int total` にしてください（インスタンスごとではなく、クラスに1つだけ持たせる練習です）。"
+        }
+      ]
+    },
+    {
+      "id": "8-9",
+      "title": "static メソッドと this が使えない理由",
+      "objectiveIds": [
+        "ch08-o5"
+      ],
+      "explanation": "この回でできるようになること … **インスタンスを作らずに呼べる `static` メソッドを書き、中で `this` やインスタンスフィールドが使えない理由を説明する**。\n\n## インスタンスなしで呼べるメソッド\n\nメソッドに `static` を付けると、**`new` せずにクラス名からそのまま呼べる**ようになります。第7章で書いていたメソッドや、`Math.max(...)`・`Integer.parseInt(...)` がこれです。\n\n```java\nclass MathUtil {\n    static int twice(int n) {\n        return n * 2;\n    }\n}\n\nSystem.out.println(MathUtil.twice(5));    // new 不要\n```\n\nまた、前のレッスンで学んだ `static` フィールド（全員の合計など）を集計するメソッドにも `static` を付けます。\n\n## `static` メソッドの中で使えないもの\n\n`static` メソッドは「どのインスタンスからも呼ばれていない」状態で動きます。そのため、中から **インスタンスフィールドを直接読めません**（「誰の `value` なのか」が決まらないからです）。同じ理由で **`this` も使えません**。\n\n```java\nclass Sample {\n    int value;                    // インスタンスごとの値\n    static int shared;            // クラスに1つだけの値\n\n    static void check() {\n        System.out.println(value);     // ❌ コンパイルエラー（誰の value？）\n        System.out.println(shared);    // ✅ OK（共有の1つだから決まる）\n    }\n}\n```\n\n逆向き（インスタンスメソッドから `static` なフィールドやメソッドを使う）は自由です。\n\n> ⚠️ 間違えやすい点 … `main` も `static` です。だから `main` からインスタンスメソッドを直接呼ぶことはできず、必ず `new` してから `b.show()` のように呼びます。第7章で `main` から呼ぶ自作メソッドに `static` を付けていたのも、これが理由でした。\n\n> 💡 迷ったときの目安。「そのインスタンスごとの値を使う」なら `static` なし、「引数や `static` フィールドだけで完結する」なら `static` あり。",
+      "samples": [
+        {
+          "caption": "static メソッドはインスタンスなしで呼べる",
+          "code": "class MathUtil {\n    static int twice(int n) {\n        return n * 2;\n    }\n}\n\nclass Greeter {\n    String name;\n\n    Greeter(String name) {\n        this.name = name;\n    }\n\n    void greet() {                    // static なし\n        System.out.println(\"こんにちは、\" + name + \"さん\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(MathUtil.twice(21));      // インスタンス不要\n\n        // greet() はインスタンスがないと呼べない\n        Greeter g = new Greeter(\"田中\");\n        g.greet();\n    }\n}\n"
+        }
+      ],
+      "task": "「いくつ作られたか」を数えるのは、`static` の定番の使いどころです。`Item` のフィールドはひな形にあるので、残りを書いてください。\n\n1. コンストラクタに2行足す … `created` を1増やす、`totalPrice` に価格を足す\n2. `static double average()` を作る … 平均価格を小数で返す。`created` が `0` なら `0.0` を返す\n\n入力は、1行目に個数 `n`（`0` もあります）、2行目に `n` 個の価格（`0` 以上の整数）です。`3` と `100 200 300` なら、出力はこうです。\n\n```\n作った数 3\n合計 600\n平均 200.0\n```\n\n`main` は `Item.average()` のように、インスタンスを使わず **クラス名から** 呼びます。",
+      "starterCode": "import java.util.Scanner;\n\nclass Item {\n    static int created;\n    static int totalPrice;\n    int price;\n\n    Item(int price) {\n        this.price = price;\n        // ① created と totalPrice を更新する\n    }\n\n    // ② 平均を返す static double average()\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        for (int i = 0; i < n; i++) {\n            new Item(sc.nextInt());   // 変数に入れなくてもコンストラクタは動き、static フィールドに集計される\n        }\n\n        /* ②が書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(\"作った数 \" + Item.created);\n        System.out.println(\"合計 \" + Item.totalPrice);\n        System.out.println(\"平均 \" + Item.average());\n        ここまで */\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "3個（100 200 300）",
+          "stdin": "3\n100 200 300",
+          "expected": "作った数 3\n合計 600\n平均 200.0"
+        },
+        {
+          "label": "1個（50）",
+          "stdin": "1\n50",
+          "expected": "作った数 1\n合計 50\n平均 50.0"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "0個（1つも作らない）",
+          "stdin": "0",
+          "expected": "作った数 0\n合計 0\n平均 0.0"
+        },
+        {
+          "label": "割り切れない平均",
+          "stdin": "2\n1 2",
+          "expected": "作った数 2\n合計 3\n平均 1.5"
+        },
+        {
+          "label": "全部 0 円",
+          "stdin": "4\n0 0 0 0",
+          "expected": "作った数 4\n合計 0\n平均 0.0"
+        },
+        {
+          "label": "5個",
+          "stdin": "5\n10 20 30 40 50",
+          "expected": "作った数 5\n合計 150\n平均 30.0"
+        }
+      ],
+      "hints": [
+        "①は `created++;` と `totalPrice += price;` の2行です。`new` するたびに、共有の値が増えていきます。",
+        "`average()` では、先に `if (created == 0) { return 0.0; }` と書いて、0で割るのを避けます。",
+        "続けて `return (double) totalPrice / created;` です。`(double)` を忘れると整数の割り算になります。"
+      ],
+      "solution": "import java.util.Scanner;\n\nclass Item {\n    static int created;\n    static int totalPrice;\n    int price;\n\n    Item(int price) {\n        this.price = price;\n        created++;\n        totalPrice += price;\n    }\n\n    static double average() {\n        if (created == 0) {\n            return 0.0;\n        }\n        return (double) totalPrice / created;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        for (int i = 0; i < n; i++) {\n            new Item(sc.nextInt());\n        }\n\n        System.out.println(\"作った数 \" + Item.created);\n        System.out.println(\"合計 \" + Item.totalPrice);\n        System.out.println(\"平均 \" + Item.average());\n    }\n}\n",
+      "quiz": [
+        {
+          "question": "`static` について **誤っている** のはどれでしょう。",
+          "choices": [
+            "`static` メソッドはインスタンスを作らずに呼べる",
+            "`static` メソッドから `static` フィールドは使える",
+            "`static` メソッドの中で `this` が使える",
+            "`static` フィールドは全インスタンスで共有される"
+          ],
+          "answer": 2,
+          "explanation": "`static` メソッドはインスタンスを作らずにクラス名から呼べ、`static` フィールドも使えます。また `static` フィールドは全インスタンスで1つを共有します。一方、`static` メソッドは「どのインスタンスに対してでもない」処理なので `this` がなく、使うとコンパイルエラーになります（誤りは3番目です）。同じ理由でインスタンスフィールドも直接使えません。"
+        }
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "created\\s*(\\+\\+|\\+=)|\\+\\+\\s*created|created\\s*=\\s*created\\s*\\+",
+          "minimum": 1,
+          "message": "作られた数はコンストラクタの中で1つ増やしてください（`created++` など）。"
         }
       ]
     },
