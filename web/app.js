@@ -2000,11 +2000,14 @@
   }
 
   /**
-   * 一覧の右に出す「いまどの扱いか」。苦手度と、間隔を飛ばしている印を同じ枠で出す。
+   * 一覧の期限の左に出す「いまどの扱いか」。苦手度と、間隔を飛ばしている印を同じ枠で出す。
    *
    * 枠を増やさないのは、行に並ぶ情報を増やすと期限が読み取りにくくなるため。
    * 苦手度が付いている問題では苦手度を優先する ―― 飛び級は苦手度0の問題しか到達しないが、
    * 「安定」と「⚡」が同じ意味の枠に交互に出るより、危ない側を必ず見せるほうがよい。
+   *
+   * <b>「安定」は一覧では書かない</b>（2026-12）。ほとんどの行に同じ言葉が並び、気を付けたい行が
+   * 埋もれていた。枠だけは残す（列がそろったまま、苦手な行の札だけが目に入る）。
    */
   function reviewStandingHtml(entry) {
     if (entry.fastTrack && !entry.weight) {
@@ -2013,7 +2016,7 @@
         + '一発' + entry.cleanRun + '連続</span>';
     }
     return '<span class="review-weight" data-level="' + reviewWeightLevel(entry.weight) + '">' +
-      esc(reviewWeightText(entry.weight)) + '</span>';
+      (reviewWeightLevel(entry.weight) ? esc(reviewWeightText(entry.weight)) : '') + '</span>';
   }
 
   /** 期限の見せ方。「いつ確認したいのか」が一目で分かる短い言葉にする。 */
@@ -2312,7 +2315,7 @@
    * ―― 3問目まで解いた人が戻ってくると、また別の4問が並ぶ。
    *
    * <b>どの抜け方でも戻れる。</b>移動（ヘッダ・サイドバー・ブラウザの戻る）でも、
-   * 帯の「復習を終える」でも、再読み込みでも、タブを閉じても同じように残す。抜け方で
+   * ヘッダの「復習を終える」でも、再読み込みでも、タブを閉じても同じように残す。抜け方で
    * 結果が変わると、押したボタンを後悔する場面ができてしまう（→ 取り返しのつかない
    * 要素を作らない方針）。だから {@link endReviewSession} はここを消さない。
    *
@@ -2586,7 +2589,7 @@
   }
 
   /**
-   * 途中で切り上げる（帯の「復習を終える」・パンくずの「🔁 復習」）。
+   * 途中で切り上げる（ヘッダの「‹ 復習を終える」）。
    *
    * 画面の中のセッションと出題済み項目は畳むが、<b>控えは消さない</b>。抜け方によって
    * 続きが残る／残らないが変わると、押したボタンを後悔する場面ができてしまう。
@@ -2670,8 +2673,7 @@
     var main = document.getElementById('content');
     var head =
       '  <header class="screen-heading">' +
-      '    <div><h1>復習する</h1></div>' +
-      '    <button class="ghost-btn screen-back" id="backToLearningBtn">章を選ぶ</button>' +
+      '    <h1>復習する</h1>' +
       '  </header>';
 
     if (!counts.all) {
@@ -2684,7 +2686,6 @@
         '    <button class="primary-btn" id="reviewEmptyBtn">章を選ぶ</button>' +
         '  </section>' +
         '</div>';
-      document.getElementById('backToLearningBtn').addEventListener('click', goHome);
       document.getElementById('reviewEmptyBtn').addEventListener('click', goHome);
       bindReviewResume();
       bindReviewRows(main);
@@ -2739,7 +2740,6 @@
       '  </section>' +
       '</div>';
 
-    document.getElementById('backToLearningBtn').addEventListener('click', goHome);
     var startBtn = document.getElementById('reviewStartBtn');
     // セットの終了直後なら出題済み項目を引き継ぐ。引き継がないと
     // ここを押しただけで、たったいま解いた問題がもう一度出てくる。
@@ -3007,7 +3007,7 @@
    * 「クイズだけ拾う」ことができなかった（2026-09-02・利用者の指摘）。
    * 種類の絞り込みと同じ言葉・同じ絵にしてあるので、札と札が対応して読める。
    *
-   * 期限と、その右の札（苦手度 / 前回の正誤）は {@link reviewRowTailHtml} が
+   * 期限と、その左の札（苦手度 / 前回の正誤）は {@link reviewRowTailHtml} が
    * 1つの枠にまとめる ―― 行の種類で位置が変わらないようにするため。
    */
   function reviewRowHtml(entry) {
@@ -3063,11 +3063,13 @@
    * 期限の札が行の真ん中あたりへ浮いていた（2026-09-02・利用者の指摘）。問題の行では
    * 苦手度の札に `auto` が無いぶん右へ寄っていたので、<b>行の種類で期限の位置が
    * 変わって</b>いた。枠を1つにすれば、寄せ方を決める場所も1つになる。
+   *
+   * 期限は右端に置く。左の札は苦手度0だと空なので、逆に並べると間に穴が空いて見える。
    */
   function reviewRowTailHtml(entry, standingHtml) {
-    return '<span class="review-row-tail">' +
+    return '<span class="review-row-tail">' + standingHtml +
       '<span class="review-due' + (entry.overdue ? ' overdue' : '') + '">' +
-      esc(reviewDueText(entry)) + '</span>' + standingHtml + '</span>';
+      esc(reviewDueText(entry)) + '</span></span>';
   }
 
   /** 答え合わせの状態。色だけに頼らないよう、言葉も一緒に返す。 */
@@ -3161,44 +3163,49 @@
   }
 
   /**
-   * 復習の「解説をもう一度読む」。章末演習では、元の単元の解説を畳んで並べる。
+   * 復習の「解説」の段。学習と同じ1枚の紙で、章末演習では元の単元の解説を畳んで後ろに並べる。
+   *
+   * 以前は問題の上に折りたたみで置いていた。畳んでいても1行ぶん問題を押し下げ、開けば問題が
+   * 画面の外へ出ていたので、学習と同じく別の段にした（2026-12・利用者の指摘）。
    */
   function reviewExplainHtml(lesson) {
     var sources = isCombinationLesson(lesson) ? sourceLessonsFor(lesson) : [];
-    if (!sources.length) {
-      return '  <details class="card review-explain">' +
-        '    <summary>このレッスンの解説をもう一度読む</summary>' +
-        '    <div class="review-explain-body">' + renderMarkdown(lesson.explanation) + '</div>' +
-        '  </details>';
-    }
-    // 章末演習の解説（早見表など）を先頭に、元の単元の解説をその後ろに並べる
-    var shown = [lesson].concat(sources);
-    return '  <details class="card review-explain">' +
-      '    <summary>この問題で使う単元の解説をもう一度読む</summary>' +
-      '    <div class="review-explain-body">' +
-             shown.map(function (source) {
-               return '<details class="review-explain-source">' +
-                 '<summary><span class="lesson-h1-id">' + esc(displayLessonId(source))
-                 + '</span>' + esc(source.title) + '</summary>' +
-                 '<div class="review-explain-source-body">'
-                 + renderMarkdown(source.explanation) + '</div></details>';
-             }).join('') +
-      '    </div>' +
-      '  </details>';
+    return '  <div class="step-read" id="stepRead" hidden>' +
+      '    <header class="lesson-head"><h1 class="lesson-h1">' +
+      '      <span class="lesson-h1-id">' + esc(displayLessonId(lesson)) + '</span>' + esc(lesson.title) +
+      '    </h1></header>' +
+      '    <section class="card card-explain">' + renderMarkdown(lesson.explanation) + '</section>' +
+      (sources.length
+        ? '    <section class="review-sources"><h2 class="card-h">この問題で使う単元の解説</h2>' +
+          sources.map(function (source) {
+            return '<details class="review-explain-source">' +
+              '<summary><span class="lesson-h1-id">' + esc(displayLessonId(source))
+              + '</span>' + esc(source.title) + '</summary>' +
+              '<div class="review-explain-source-body">'
+              + renderMarkdown(source.explanation) + '</div></details>';
+          }).join('') + '</section>'
+        : '') +
+      '    <div class="step-next">' +
+      '<button class="primary-btn" id="reviewToTaskBtn" type="button">問題へ戻る</button></div>' +
+      '  </div>';
   }
 
   /**
    * 復習で開く1問。
    *
-   * 通常のレッスン画面と違い、その問題だけを出す（解説は畳んでおく）。
+   * 通常のレッスン画面と違い、その問題だけを出し、いつも問題の段から始める（解説は隣の段）。
    * 復習で見たいのは「いま解けるか」なので、解説とサンプルを毎回抜けてくるより
    * 1問に絞ったほうが短く回せる。問題のかたまり自体は
    * {@link buildTaskBlock} をそのまま使う（エディタ・ヒント・採点の作りを分けないため）。
+   *
+   * <b>問題の上下には何も足さない。</b>かたまりの高さは窓いっぱいに決めてあるので、1行でも足すと
+   * ページがスクロールする。以前は帯・パンくず・題名・解説・フッタを積んでいて、窓の高さに
+   * よらず286pxはみ出していた（2026-12・利用者の指摘）。いまは居場所と段をヘッダ
+   * （{@link renderLessonBar}）、前後の移動を問題の見出し（{@link renderReviewNav}）が持つ。
    */
   function renderReviewTask() {
     var lesson = findLesson(currentId);
     var task = lesson && findTask(lesson, reviewTaskId);
-    var chapter = chapterOf(currentId);
     var main = document.getElementById('content');
     if (!task) {
       main.innerHTML = '<div class="loading">問題が見つかりません</div>';
@@ -3208,26 +3215,12 @@
     editors = {};
     main.innerHTML =
       '<article class="lesson-view review-view">' +
-      reviewBarHtml() +
-      '  <div class="lesson-head">' +
-      '    <div class="crumb">' +
-      '      <button class="crumb-home" id="crumbHome">メニュー</button>' +
-      '      <span class="crumb-sep">›</span>' +
-      '      <button class="crumb-home" id="crumbReview">復習</button>' +
-      '      <span class="crumb-sep">›</span>' +
-             '第' + displayChapterNumber(chapter) + '章 ' + esc(chapter.title) +
-      '    </div>' +
-      '    <h1 class="lesson-h1">' +
-      '      <span class="lesson-h1-id">' + esc(displayLessonId(lesson)) + '</span>' + esc(lesson.title) +
-      '    </h1>' +
-      '  </div>' +
          reviewExplainHtml(lesson) +
       '  <section class="tasks" id="tasks"></section>' +
-      '  <nav class="lesson-next" id="reviewFooter" aria-label="復習の進み方"></nav>' +
       '</article>';
 
-    var tasksHost = document.getElementById('tasks');
-    tasksHost.appendChild(buildTaskBlock(lesson, task, taskIndexOf(lesson, task), { review: true }));
+    document.getElementById('tasks')
+      .appendChild(buildTaskBlock(lesson, task, taskIndexOf(lesson, task), { review: true }));
     // 挿してから呼ぶ（開示済みヒントと模範解答ボタンは id で要素を引く）
     renderRevealedHints(lesson, task);
     var answer = reviewAnswer(lesson, task);
@@ -3243,10 +3236,14 @@
     // カフェへ寄り道しても「📚 学習」でここへ帰れるようにする（→ rememberLessonScroll）
     paintedReview = { lessonId: lesson.id, taskId: task.id, quiz: false };
 
-    document.getElementById('crumbHome').addEventListener('click', goHome);
-    document.getElementById('crumbReview').addEventListener('click', endReviewSession);
-    bindReviewBar();
-    renderReviewFooter(!!answer);
+    document.getElementById('reviewToTaskBtn').addEventListener('click', function () {
+      showLessonStep('task-' + task.id);
+    });
+    renderReviewNav(!!answer);
+    if (answer) { renderTaskEase(); }
+    stepScroll = {};
+    history.replaceState({ jqLesson: stepRoute(), jqStep: 'task-' + task.id }, '');
+    paintLessonStep(lesson, 'task-' + task.id);
     main.scrollTop = 0;
     if (reviewInFocus) { enterTaskFocus(task.id); }
   }
@@ -3297,36 +3294,18 @@
       finishReviewSession();
       return;
     }
-    var chapter = chapterOf(entry.lessonId);
     var main = document.getElementById('content');
 
     main.innerHTML =
       '<article class="lesson-view review-view review-quiz-view">' +
-      reviewBarHtml() +
-      '  <div class="lesson-head">' +
-      '    <div class="crumb">' +
-      '      <button class="crumb-home" id="crumbHome">メニュー</button>' +
-      '      <span class="crumb-sep">›</span>' +
-      '      <button class="crumb-home" id="crumbReview">復習</button>' +
-      '      <span class="crumb-sep">›</span>' +
-             (chapter ? '第' + displayChapterNumber(chapter) + '章 '
-               + esc(chapter.title) : '') +
-      '    </div>' +
-      '    <h1 class="lesson-h1">' +
-      '      <span class="lesson-h1-id">' + esc(displayLessonId(lesson)) + '</span>' +
-             esc(lesson.title) +
-      '    </h1>' +
+      '  <div class="task-block-head">' +
+      '    <h2 class="task-no">クイズ</h2>' +
+      '    <span class="task-lesson">' + esc(displayLessonId(lesson)) + ' ' + esc(lesson.title) + '</span>' +
+      '    <span class="quiz-note">チップは出ません</span>' +
+      '    <span class="task-head-status"></span>' +
+      '    <nav class="review-nav" id="reviewNav" aria-label="復習の進み方"></nav>' +
       '  </div>' +
-      '  <section class="tasks">' +
-      '    <div class="card card-quiz">' +
-      '      <div class="quiz-head">' +
-      '        <h2 class="card-h">確認クイズの復習</h2>' +
-      '      </div>' +
-      '      <p class="quiz-note">チップは出ません。</p>' +
-             reviewQuizItemHtml(lesson, quiz, entry.index, answered) +
-      '    </div>' +
-      '  </section>' +
-      '  <nav class="lesson-next" id="reviewFooter" aria-label="復習の進み方"></nav>' +
+      '  <section class="card card-quiz">' + reviewQuizItemHtml(lesson, quiz, entry.index, answered) + '</section>' +
       '</article>';
 
     // カフェへ寄り道しても「📚 学習」でここへ帰れるようにする（→ rememberLessonScroll）。
@@ -3336,9 +3315,6 @@
       lessonId: entry.lessonId, taskId: null, quiz: true, index: entry.index,
       answered: answered || null
     };
-    document.getElementById('crumbHome').addEventListener('click', goHome);
-    document.getElementById('crumbReview').addEventListener('click', endReviewSession);
-    bindReviewBar();
     // しおりは答える前もあとも押せる（間違えた回こそ付けたい）。選択肢と違って
     // 答えたあとも紐づけを外さない
     bindBookmarkButtons(main);
@@ -3349,7 +3325,15 @@
         });
       });
     }
-    renderReviewQuizFooter(answered);
+    lessonStep = 'quiz';
+    renderLessonBar();
+    renderReviewNav(!!answered);
+    // 間違えた回には出さない（理解したと言える回ではない）
+    if (answered && answered.correct) {
+      renderReviewEase({
+        key: 'quiz:' + entry.lessonId + '#' + entry.index, lessonId: entry.lessonId, quizIndex: entry.index
+      });
+    }
     main.scrollTop = 0;
   }
 
@@ -3375,6 +3359,7 @@
       '  </div>' +
       '  <div class="quiz-choices">' + choices + '</div>' +
          quizFeedbackHtml(answered) +
+      '  <div class="review-ease" id="reviewEase"></div>' +
       '</div>';
   }
 
@@ -3431,51 +3416,6 @@
     return answers && entry ? answers[entry.lessonId + '#' + entry.index] || null : null;
   }
 
-  /** クイズ項目の「次へ」。問題と同じく、答える前でも画面下から次へ進める。 */
-  function renderReviewQuizFooter(answered) {
-    var host = document.getElementById('reviewFooter');
-    if (!host) { return; }
-    var remaining = reviewSession.items.length - reviewSession.position - 1;
-    if (!answered) {
-      var standalone = !!reviewSession.standalone;
-      host.innerHTML =
-        '<div class="lesson-next-copy"><small>クイズの復習</small>' +
-        '<b>' + (remaining > 0 ? 'あと' + remaining + '項目' : 'これが最後の項目') + '</b></div>' +
-        lessonNextActionsHtml('',
-          '<button class="primary-btn lesson-next-btn" id="reviewFooterBtn">' +
-          (standalone ? '復習メニューへ →' : reviewNextButtonLabel()) + '</button>',
-          reviewBackButtonHtml());
-      document.getElementById('reviewFooterBtn').addEventListener('click',
-        standalone ? endReviewSession : advanceReviewItem);
-      bindReviewBackButton();
-      return;
-    }
-    var entry = currentReviewItem();
-    var easeKey = entry ? 'quiz:' + entry.lessonId + '#' + entry.index : '';
-    // 間違えた回には出さない（理解したと言える回ではない）
-    var ease = answered.correct && entry ? reviewEaseButtonHtml(easeKey) : '';
-    var standalone = !!reviewSession.standalone;
-    host.innerHTML =
-      '<div class="lesson-next-copy"><small>' + (answered.correct ? '正解' : '不正解') + '</small>' +
-      '<b>' + (remaining > 0 ? 'あと' + remaining + '項目' : 'これが最後の項目') + '</b></div>' +
-      lessonNextActionsHtml(ease,
-        '<button class="primary-btn lesson-next-btn" id="reviewFooterBtn">' +
-        (standalone ? '復習メニューへ →' : reviewNextButtonLabel()) + '</button>',
-        reviewBackButtonHtml());
-    document.getElementById('reviewFooterBtn').addEventListener('click',
-      standalone ? endReviewSession : advanceReviewItem);
-    bindReviewBackButton();
-    var easeBtn = document.getElementById('reviewEaseBtn');
-    if (easeBtn) {
-      easeBtn.addEventListener('click', function () {
-        toggleReviewEase({
-          key: easeKey, lessonId: entry.lessonId, quizIndex: entry.index,
-          render: function () { renderReviewQuizFooter(answered); }
-        });
-      });
-    }
-  }
-
   function taskIndexOf(lesson, task) {
     var index = 0;
     lesson.tasks.forEach(function (candidate, i) {
@@ -3484,67 +3424,30 @@
     return index;
   }
 
-  /** 復習中だと分かる帯。何項目目か・どこで抜けられるかを常に見せる。 */
-  function reviewBarHtml() {
-    var quizPhase = inReviewQuizPhase();
-    var progress = '1問だけ復習中';
-    var taskNote = 'ひな形から解き直します（前の解答は残ります）';
-    if (reviewSession && reviewSession.standalone) {
-      progress = '1問だけ復習中';
-    } else if (quizPhase) {
-      progress = (reviewSession.position + 1) + ' / ' + reviewSession.items.length + '項目';
-    } else if (reviewSession) {
-      progress = (reviewSession.position + 1) + ' / ' + reviewSession.items.length + '項目';
-      var lesson = findLesson(currentId);
-      var task = lesson && findTask(lesson, reviewTaskId);
-      if (task && reviewAnswer(lesson, task)) {
-        taskNote = 'このセットで正解したコードと結果を表示しています';
-      }
-    }
-    return '<div class="review-bar">' +
-      '<span class="review-bar-title">復習モード</span>' +
-      '<span class="review-bar-progress">' + progress + '</span>' +
-      // 問題の段の一言は短く保つ。この帯の幅は本文と同じ830pxしかない
-      // （「← 前の項目へ」と「飛ばす」をフッタ側へ寄せたのはこれも理由）
-      (quizPhase ? '' : '<span class="review-bar-note">' + taskNote + '</span>') +
-      '<span class="spacer"></span>' +
-      // ボタンはひとまとめにする。狭い画面では折り返しても1つにまとまる。
-      //
-      // <b>「この問題を飛ばす」は置かない（外した）。</b>フッタの「次の問題へ →」と
-      // 同じ `advanceReviewItem` を呼ぶだけで、押した結果も同じだった
-      // （2026-09-02・利用者の指摘）。同じことをする操作が上下に2つあると、
-      // どちらかに別の意味があるように見える。
-      '<span class="review-bar-actions">' +
-      // 「終える」と言うのはセットを解いている途中だけ。1項目だけ開いているときは
-      // 終えるものが無いので「復習メニューへ」。**セッションの有無では見分けない** ――
-      // クイズは1項目でもセッションの形が要る（出題の位置をそこから引く）ので、
-      // 有無で見分けると問題は「復習メニューへ」・クイズは「復習を終える」と食い違う
-      '<button class="ghost-btn small" id="reviewExitBtn">' +
-      (reviewSession && !reviewSession.standalone ? '復習を終える' : '復習メニューへ')
-      + '</button>' +
-      '</span>' +
-      '</div>';
+  /** 復習のヘッダに出す現在地。セットの何項目目か、1問だけ開いているのか。 */
+  function reviewProgressText() {
+    return reviewSession && !reviewSession.standalone
+      ? (reviewSession.position + 1) + ' / ' + reviewSession.items.length + '項目'
+      : '1問だけ復習中';
   }
 
-  /** いま表示している共通キューの項目がクイズか。 */
-  function inReviewQuizPhase() {
-    var item = currentReviewItem();
-    return !!(item && item.kind === 'quiz');
-  }
-
-  function bindReviewBar() {
-    // 「← 前の項目へ」と「次の項目へ」はどちらもフッタ側にある
-    // （→ renderReviewFooter）。この帯は renderReviewFooter より先に紐づけるので、
-    // ここで引くと必ず null になる
-    document.getElementById('reviewExitBtn').addEventListener('click', endReviewSession);
+  /**
+   * ヘッダの「‹」に出す行き先。
+   *
+   * 「終える」と言うのはセットを解いている途中だけ。1項目だけ開いているときは終えるものが無い。
+   * <b>セッションの有無では見分けない</b> ―― クイズは1項目でもセッションの形が要る
+   * （出題の位置をそこから引く）ので、有無で見分けると問題とクイズで言葉が食い違う。
+   */
+  function reviewBackLabel() {
+    return reviewSession && !reviewSession.standalone ? '復習を終える' : '復習メニューへ';
   }
 
   /**
    * 通ったときのひとこと。<b>苦手度が付いていた問題にだけ「下がった」と言う。</b>
    *
    * 苦手度0の問題は通しても0のまま（{@code addReviewWeight} が0で頭打ち）なので、
-   * 「下がりました」は起きていないことになる。ここは1問だけ復習したときの
-   * 唯一の知らせなので、無条件に言うと嘘になる（2026-08-21）。
+   * 「下がりました」は起きていないことになる。無条件に言うと嘘になる（2026-08-21）。
+   * 合格の1枚に出す（→ passPanelHtml）。
    *
    * 0の側で「安定しています」と言わないのは、主語が問題になって「問題そのものが
    * 落ち着いている」と読めるため（一覧のバッジ `安定` は短いラベルなので成り立つ）。
@@ -3597,20 +3500,30 @@
   function reviewEaseButtonHtml(key) {
     var eased = reviewEased && reviewEased.key === key ? reviewEased : null;
     return eased
-      ? '<button class="ghost-btn lesson-next-ease done" id="reviewEaseBtn"'
+      ? '<button class="ghost-btn done" id="reviewEaseBtn" type="button"'
         + ' title="次に出るのは' + eased.days + '日後です。押すと元の期限へ戻します">'
         + '' + eased.days + '日後まで出しません（戻す）</button>'
-      : '<button class="ghost-btn lesson-next-ease" id="reviewEaseBtn"'
+      : '<button class="ghost-btn" id="reviewEaseBtn" type="button"'
         + ' title="復習の間隔をいちばん先まで飛ばします（あとで一覧から選べば解き直せます）">'
         + 'もう理解した（' + reviewEaseDays() + '日後まで出しません）</button>';
   }
 
   /**
-   * ボタンの並び。次へ進む主ボタン・寄り道の「もう理解した」・1つ前へ戻る導線を
-   * ひとまとめにする。左から「戻る → 寄り道 → 進む」で、進む先がいつも右端にある。
+   * 「もう理解した」を置く。<b>通ったときだけ</b>呼ぶ（解く前から出すと、解かずに先送りできる）。
+   *
+   * 置き場所は、通ったことを知らせている所のすぐそば ―― 問題なら合格の1枚の中、クイズなら解説の下。
    */
-  function lessonNextActionsHtml(easeHtml, nextHtml, backHtml) {
-    return '<span class="lesson-next-actions">' + (backHtml || '') + easeHtml + nextHtml + '</span>';
+  function renderReviewEase(target) {
+    var host = document.getElementById('reviewEase');
+    if (!host) { return; }
+    host.innerHTML = reviewEaseButtonHtml(target.key);
+    host.firstChild.addEventListener('click', function () { toggleReviewEase(target); });
+  }
+
+  function renderTaskEase() {
+    renderReviewEase({
+      key: 'task:' + currentId + '#' + reviewTaskId, lessonId: currentId, taskId: reviewTaskId, quizIndex: -1
+    });
   }
 
   /** 現在位置から進むボタンの文言。次の種類だけを短く知らせる。 */
@@ -3621,26 +3534,6 @@
     return reviewSession.items[reviewSession.position + 1].kind === 'quiz'
       ? '次のクイズへ →'
       : '次の問題へ →';
-  }
-
-  /**
-   * 復習のフッタに置く「← 前の項目へ」（→ {@link backReviewSession}）。
-   *
-   * <b>帯ではなくフッタに置く</b>（2026-08-24・利用者の要望）。進む導線と行き来する
-   * ボタンなので、次へ進むボタンと同じ場所にあるほうが押しやすい。帯の830pxの持ち分も
-   * 空いた（→ {@link reviewBarHtml}）。押せないボタンは置かないので、
-   * 1項目目では出さない。
-   */
-  function reviewBackButtonHtml() {
-    return reviewSession && reviewSession.position > 0
-      ? '<button class="ghost-btn lesson-next-back" id="reviewBackBtn">← 前の項目へ</button>'
-      : '';
-  }
-
-  /** フッタを描き直すたびに紐づける（描き直しで前の要素は捨てられている）。 */
-  function bindReviewBackButton() {
-    var back = document.getElementById('reviewBackBtn');
-    if (back) { back.addEventListener('click', backReviewSession); }
   }
 
   /**
@@ -3668,68 +3561,47 @@
             ? '元の期限へ戻せませんでした（次の問題へ進んだあとは戻せません）'
             : 'この問題はまだ復習の対象ではありません');
         }
-        target.render();
+        renderReviewEase(target);
       })
-      .catch(function (err) { reviewEased = null; target.render(); toastError(err); });
+      .catch(function (err) { reviewEased = null; renderReviewEase(target); toastError(err); });
   }
 
   /**
-   * 問題の下に置く、次へ進む導線。
+   * 前後の項目へ移るボタン。問題もクイズも、見出しの行の右端という同じ場所に出す
+   * （狭い窓では画面の下端に貼り付ける → style.css の .review-nav）。
    *
-   * @param justCleared いま提出が通ったところなら true（言葉を変えるだけ）
+   * 学習の全画面と同じく、「次へ」は通るまで寄り道の強さで置き、通ったら主ボタンの色にする
+   * ―― 解いているあいだの主役は「提出する」なので、塗ったボタンを2つ並べない。
+   * 押せないボタンは置かないので、1項目目に「前へ」は出さない。1項目だけ開いているときは
+   * 進む先がヘッダの「‹ 復習メニューへ」と同じなので、通ってから初めて出す。
+   *
+   * @param done 通した（クイズなら答えた）なら true
    */
-  function renderReviewFooter(justCleared) {
-    var host = document.getElementById('reviewFooter');
+  function renderReviewNav(done) {
+    var host = document.getElementById('reviewNav');
     if (!host) { return; }
-
-    // 「もう理解した」は<b>通ったときだけ</b>出す。解く前から出すと、解かずに埋められる
-    var easeKey = 'task:' + currentId + '#' + reviewTaskId;
-    var ease = justCleared ? reviewEaseButtonHtml(easeKey) : '';
-    var bindEase = function () {
-      var btn = document.getElementById('reviewEaseBtn');
-      if (!btn) { return; }
-      btn.addEventListener('click', function () {
-        toggleReviewEase({
-          key: easeKey, lessonId: currentId, taskId: reviewTaskId, quizIndex: -1,
-          render: function () { renderReviewFooter(justCleared); }
-        });
-      });
-    };
-
-    if (!reviewSession) {
-      host.innerHTML =
-        '<div class="lesson-next-copy"><small>' + (justCleared ? '復習クリア' : '復習中') + '</small>' +
-        '<b>' + (justCleared ? reviewClearedLead() : '解き直せたら提出しましょう') + '</b></div>' +
-        lessonNextActionsHtml(ease,
-          '<button class="primary-btn lesson-next-btn" id="reviewFooterBtn">復習メニューへ →</button>');
-      document.getElementById('reviewFooterBtn').addEventListener('click', endReviewSession);
-      bindEase();
-      return;
-    }
-
-    var remaining = reviewSession.items.length - reviewSession.position - 1;
-    // 最後の項目でも「復習を終える」とは言わない（このあと結果から続けられる）
-    var label = reviewNextButtonLabel();
-    var lead = remaining > 0 ? 'あと' + remaining + '項目' : 'これが最後の項目';
+    var inSet = !!reviewSession && !reviewSession.standalone;
+    var strength = done ? 'primary-btn' : 'ghost-btn';
     host.innerHTML =
-      '<div class="lesson-next-copy"><small>' + (justCleared ? '復習クリア' : '復習中') + '</small>' +
-      '<b>' + lead + '</b></div>' +
-      lessonNextActionsHtml(ease,
-        '<button class="primary-btn lesson-next-btn" id="reviewFooterBtn">' + label + '</button>',
-        reviewBackButtonHtml());
-    document.getElementById('reviewFooterBtn').addEventListener('click', advanceReviewItem);
-    bindEase();
-    bindReviewBackButton();
+      (inSet && reviewSession.position > 0
+        ? '<button class="ghost-btn" id="reviewBackBtn" type="button">← 前の項目へ</button>' : '') +
+      (inSet || done
+        ? '<button class="' + strength + '" id="reviewNextBtn" type="button">'
+          + (inSet ? reviewNextButtonLabel() : '復習メニューへ →') + '</button>' : '');
+    var back = document.getElementById('reviewBackBtn');
+    if (back) { back.addEventListener('click', backReviewSession); }
+    var next = document.getElementById('reviewNextBtn');
+    if (next) { next.addEventListener('click', inSet ? advanceReviewItem : endReviewSession); }
   }
 
   /**
    * 復習で通ったとき。
    *
    * <b>右上の通知は出さない</b>（2026-08-21・利用者の判断）。同じ瞬間に採点結果・問題ヘッダの
-   * 苦手度バッジ・フッタの3つが「通った」を示すので、4つ目は言い直しになる。とくに苦手度0の
+   * 苦手度バッジ・「次へ」の色の3つが「通った」を示すので、4つ目は言い直しになる。とくに苦手度0の
    * 問題では通しても0のままで、通知に書くべき変化が無い。★はもう付いているため報酬の通知も無い。
    *
-   * 状態の変化はその場の画面で見せる ―― バッジ（🔥苦手 → もう一度 → 安定）とフッタが担う。
+   * 状態の変化はその場の画面で見せる ―― バッジ（🔥苦手 → もう一度 → 安定）と合格の1枚が担う。
    */
   function onReviewCleared(taskId) {
     if (reviewSession) {
@@ -3742,7 +3614,8 @@
       saveReviewRun();
     }
     refreshReviewWeightBadge(taskId);
-    renderReviewFooter(true);
+    renderReviewNav(true);
+    renderTaskEase();
   }
 
   /**
@@ -5499,6 +5372,13 @@
    * 書きかけのコードも採点結果も、段を行き来して失われない。
    */
   function lessonSteps(lesson) {
+    // 復習は1項目ずつ。問題なら「解説・問題」の2段、クイズは答えが読めてしまうので解説を置かない
+    if (currentView === 'reviewQuiz') { return [{ key: 'quiz', label: 'クイズ' }]; }
+    if (currentView === 'reviewTask') {
+      var task = findTask(lesson, reviewTaskId);
+      return [{ key: 'read', label: '解説' }].concat(task
+        ? [{ key: 'task-' + task.id, label: taskName(task, taskIndexOf(lesson, task)) }] : []);
+    }
     var steps = [{ key: 'read', label: '解説', done: lessonStarted(lesson) }];
     lesson.tasks.forEach(function (task, index) {
       steps.push({ key: 'task-' + task.id, label: taskName(task, index), done: !!task.cleared });
@@ -5546,9 +5426,9 @@
    */
   function showLessonStep(key) {
     var lesson = findLesson(currentId);
-    if (!lesson || currentView !== 'lesson') { return; }
+    if (!lesson || (currentView !== 'lesson' && !isReviewing())) { return; }
     if (key !== lessonStep) {
-      history.pushState({ jqLesson: lesson.id, jqStep: key }, '');
+      history.pushState({ jqLesson: stepRoute(), jqStep: key }, '');
       moveLessonStep(lesson, key);
       return;
     }
@@ -5583,11 +5463,18 @@
     stepScrollers(key).forEach(function (el, i) { el.scrollTop = tops[i] || 0; });
   }
 
+  /** 段を持つ画面のURL（# を除いたもの）。履歴の控えが、いま開いている画面のものかを見分ける。 */
+  function stepRoute() {
+    return currentView === 'reviewTask' ? 'review/' + currentId + '/' + reviewTaskId
+      : currentView === 'lesson' ? currentId : null;
+  }
+
   window.addEventListener('popstate', function (e) {
     var to = e.state;
-    var lesson = currentView === 'lesson' && findLesson(currentId);
+    var route = stepRoute();
+    var lesson = route && findLesson(currentId);
     // 別の画面へ戻るときは、続けて起きる hashchange の側が描く
-    if (!lesson || !to || to.jqLesson !== currentId || location.hash.replace(/^#/, '') !== currentId) { return; }
+    if (!lesson || !to || to.jqLesson !== route || location.hash.replace(/^#/, '') !== route) { return; }
     leaveTaskFocus();
     moveLessonStep(lesson, to.jqStep);
   });
@@ -5595,15 +5482,17 @@
   function paintLessonStep(lesson, key) {
     lessonStep = key;
     document.getElementById('stepRead').hidden = key !== 'read';
-    lesson.tasks.forEach(function (task) {
-      document.getElementById('task-' + task.id).hidden = key !== 'task-' + task.id;
+    [].forEach.call(document.getElementById('tasks').children, function (block) {
+      block.hidden = block.id !== key;
     });
+    document.body.classList.toggle('view-task', key.indexOf('task-') === 0);
+    // 復習は1問だけなので、クイズ・次のレッスン・目次を持たない
+    if (currentView !== 'lesson') { renderLessonBar(); return; }
     document.getElementById('quiz').hidden = key !== 'quiz';
     var next = nextLessonStep(lesson, key);
     // 問題の段には出さない。1画面に収まる段なのに、最後の問題だけ下へスクロールできてしまい、
     // 合格の1枚が持つ「次のレッスンへ」とも重なる（2026-12・利用者の指摘）
     document.getElementById('lessonNext').hidden = !!next || key.indexOf('task-') === 0;
-    document.body.classList.toggle('view-task', key.indexOf('task-') === 0);
 
     var host = document.getElementById('readNext');
     host.innerHTML = key === 'read' && next
@@ -5615,24 +5504,33 @@
     renderToc(lesson);
   }
 
-  /** レッスン中のヘッダ。章へ戻る道とレッスンの流れ。残りの問題数は、遠さばかりが見えるので出さない。 */
+  /**
+   * レッスン中のヘッダ。章へ戻る道とレッスンの流れ。残りの問題数は、遠さばかりが見えるので出さない。
+   *
+   * 復習で解いているあいだも同じ形にする（2026-12）。戻る先が復習ホームになり、
+   * 段の前にセットの何項目目かが付く。
+   */
   function renderLessonBar() {
-    var inLesson = currentView === 'lesson';
+    var review = isReviewing();
+    var inLesson = currentView === 'lesson' || review;
     document.body.classList.toggle('view-lesson', inLesson);
     var lesson = inLesson && findLesson(currentId);
     if (!lesson) { return; }
     var chapter = chapterOf(currentId);
-    document.getElementById('lessonBackLabel').textContent =
-      '第' + displayChapterNumber(chapter) + '章 ' + chapter.title;
+    document.getElementById('lessonBackLabel').textContent = review ? reviewBackLabel()
+      : '第' + displayChapterNumber(chapter) + '章 ' + chapter.title;
+    document.getElementById('lessonBack').title = review ? '復習メニューに戻る' : '章の一覧に戻る';
 
     var host = document.getElementById('lessonSteps');
     var focused = host.contains(document.activeElement);
-    host.innerHTML = lessonSteps(lesson).map(function (step) {
+    host.setAttribute('aria-label', review ? '復習の進み具合' : 'レッスンの流れ');
+    host.innerHTML = (review ? '<span class="review-progress">' + reviewProgressText() + '</span>' : '')
+      + lessonSteps(lesson).map(function (step) {
       var on = step.key === lessonStep;
       return '<button type="button" class="lesson-step' + (on ? ' active' : '') + '" data-step="' + esc(step.key) + '"'
         + (on ? ' aria-current="step"' : '') + '>' + esc(step.label) + (step.done ? CHECK_ICON : '') + '</button>';
     }).join('');
-    [].forEach.call(host.children, function (button) {
+    [].forEach.call(host.querySelectorAll('.lesson-step'), function (button) {
       button.addEventListener('click', function () { showLessonStep(button.dataset.step); });
     });
     var active = host.querySelector('.active');
@@ -5642,8 +5540,9 @@
     }
   }
 
-  /** ヘッダの「‹ 第6章」。学習ホームへ戻り、いまいた章を選んだ状態で見せる。 */
+  /** ヘッダの「‹ 第6章」。学習ホームへ戻り、いまいた章を選んだ状態で見せる。復習中なら復習ホームへ。 */
   function leaveLesson() {
+    if (isReviewing()) { endReviewSession(); return; }
     var chapter = currentId && chapterOf(currentId);
     var part = chapter && partOfChapter(chapter);
     if (part) {
@@ -6028,6 +5927,7 @@
           + reviewWeightLevel(weight) + '">' + esc(reviewWeightText(weight)) + '</span>'
         : '') +
          bookmarkButtonHtml(lesson.id, task) +
+      (review ? '  <nav class="review-nav" id="reviewNav" aria-label="復習の進み方"></nav>' : '') +
       '</div>' +
 
       // 左＝読むもの（課題・ヒント・模範解答）、右＝書くもの（コード・結果）。
@@ -6228,7 +6128,7 @@
    *
    * 最後の問題では、全画面を畳んで続き（確認クイズか次のレッスン）へ移る ――
    * ここに何も無いと、解き終えたあとの行き先が画面から消える。
-   * 復習には出さない。あちらはセットの進み方を持つフッタを、そのまま下に敷く。
+   * 復習には出さない。あちらは同じ行に、セットの前後へ移るボタンを初めから持っている。
    */
   function buildFocusNav(lesson, taskId) {
     var nav = document.createElement('span');
@@ -6288,9 +6188,7 @@
         return (box.bottom - e.clientY) / box.height * 100;
       }));
 
-    if (review) {
-      block.appendChild(document.getElementById('reviewFooter'));
-    } else {
+    if (!review) {
       head.insertBefore(buildFocusNav(lesson, taskId), head.querySelector('.bookmark-btn'));
     }
     var toggle = block.querySelector('.task-focus-btn');
@@ -6332,8 +6230,6 @@
     ['tabindex', 'role', 'aria-label'].forEach(function (name) { read.removeAttribute(name); });
     [].forEach.call(block.querySelectorAll('.task-focus-split, .task-focus-nav'),
       function (el) { el.remove(); });
-    var footer = block.querySelector('#reviewFooter');
-    if (footer) { block.closest('.lesson-view').appendChild(footer); }
     setTaskFocusButton(block.querySelector('.task-focus-btn'), false);
 
     was.inert.forEach(function (el) { el.inert = false; });
@@ -7173,7 +7069,8 @@
     // 2枚並びの窓では右の枠の中だけが、1列の窓ではページごとスクロールする
     var work = result.closest('.task-work');
     var panel = getComputedStyle(work).overflowY === 'auto' ? work.getBoundingClientRect() : null;
-    var floor = panel ? panel.bottom : window.innerHeight - 24;
+    var nav = document.getElementById('reviewNav');   // 1列の窓では、復習の「次へ」が下端に貼り付いている
+    var floor = panel ? panel.bottom : window.innerHeight - 24 - (nav ? nav.offsetHeight : 0);
     var room = panel ? panel.height : window.innerHeight;
     var hidden = Math.min(box.bottom, box.top + room * 0.5) - floor;
     if (hidden <= 0) { return; }
@@ -7189,7 +7086,7 @@
    * バッジだけを差し込む。
    */
   function refreshClearedBadge(lessonId) {
-    if (lessonId !== currentId) { return; }
+    if (lessonId !== currentId || currentView !== 'lesson') { return; }   // 復習ではどれもクリア済み
     var lesson = findLesson(lessonId);
     var head = document.querySelector('.lesson-h1');
     if (!lesson || !head) { return; }
@@ -7227,7 +7124,8 @@
   /**
    * 合格したときの1枚。判を押した紙と、次へ進むボタンを1つ。
    *
-   * 復習では次へ進む道をフッタ（#reviewFooter）が持つので、ここには出さない。
+   * 復習では次へ進む道を見出しの行（#reviewNav）が持つので、ここには出さない。代わりに
+   * 苦手度がどうなったかのひとことと、「もう理解した」の置き場（→ renderReviewEase）を持つ。
    * 受け取った報酬は showRewardInPanel があとから書き足す。
    *
    * @param fresh いま提出して通ったなら true（判を押す動きを付ける。控えから戻したときは付けない）
@@ -7236,7 +7134,7 @@
     var lesson = findLesson(currentId);
     var task = lesson && findTask(lesson, taskId);
     var review = isReviewing();
-    var notes = [];
+    var notes = review ? [reviewClearedLead()] : [];
     if (lesson && lesson.cleared && !review) { notes.push(displayLessonId(lesson) + ' クリア'); }
     if (res.optionalComplete) { notes.push('任意の発展課題です。章クリアの条件には入りません'); }
     else if (res.allPass && !res.next && !review) { notes.push('これで全問完了です。おつかれさまでした'); }
@@ -7248,6 +7146,7 @@
       (notes.length ? '<p>' + esc(notes.join('　')) + '</p>' : '') + '</div>' +
       (label ? '<button class="primary-btn pass-next" type="button" data-role="pass-next"'
         + (next ? ' data-step="' + esc(next.key) + '"' : '') + '>' + esc(label) + '</button>' : '') +
+      (review ? '<div class="review-ease" id="reviewEase"></div>' : '') +
       '</div>';
   }
 
@@ -8518,7 +8417,7 @@
     document.body.classList.toggle('view-menu', isHub);
     document.body.classList.toggle('view-cafe', currentView === 'cafe');
     document.body.classList.toggle('view-onboarding', onboarding);
-    document.body.classList.toggle('view-task', currentView === 'reviewTask');
+    document.body.classList.toggle('view-task', isReviewing());   // 問題の段かどうかは paintLessonStep が合わせる
     // 学習ホームではヘッダのコインを隠すので、開いたままだと押した相手が消えた箱が残る
     closeCoinLog();
     renderHeader();
@@ -8556,7 +8455,7 @@
   /** レッスンを開く。step を渡すとその段から（省けば解説から → renderLesson）。 */
   function selectLesson(id, step) {
     if (!findLesson(id)) { return; }
-    wantedStep = step || (id === currentId ? lessonStep : null);
+    wantedStep = step || (id === currentId && currentView === 'lesson' ? lessonStep : null);
     currentId = id;
     reviewTaskId = null;
     reviewQuizIndex = null;
@@ -8634,7 +8533,7 @@
    * カフェから復習へ帰る。
    *
    * 控えの「いま何項目目か」がカフェへ寄る前と同じ問題を指しているなら、
-   * {@link resumeReviewRun} でセットごと戻す（帯の「3 / 7項目」が生きる）。
+   * {@link resumeReviewRun} でセットごと戻す（ヘッダの「3 / 7項目」が生きる）。
    * 指していなければ復習ホームの一覧から1問だけ開いていたほうなので、その1問を開く
    * ―― 別のセットの続きを勝手に始めない。
    */
