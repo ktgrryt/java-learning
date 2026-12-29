@@ -705,6 +705,39 @@ const KEYS = {
   check(more.before.open === 0 && more.before.seen === 0 && more.after === more.inside,
     '折りたたみは閉じて始まり、押すと中身が全部見える', more);
 
+  // ── 冒頭コールアウト（「この回でできるようになること」）────────
+  const goal = await ev(`(() => {
+    const el = document.querySelector('.card-explain .md-goal');
+    const label = el && el.querySelector('.md-goal-label');
+    const body = el && el.querySelector('.md-goal-body');
+    return {
+      found: !!el,
+      label: label ? label.textContent.trim() : '',
+      bodyLen: body ? body.textContent.trim().length : 0,
+      leaked: document.querySelector('.card-explain').textContent.indexOf('この回でできるようになること …') >= 0
+    };
+  })()`);
+  check(goal.found && goal.label === 'この回でできるようになること' && goal.bodyLen > 0 && !goal.leaked,
+    `${MORE_LESSON} の冒頭に「この回でできるようになること」のコールアウトが描かれている`, goal);
+
+  // ── ミニ用語辞典（開閉・絞り込み・Escで閉じる）────────────────
+  const gloss = await ev(`(() => {
+    const btn = document.getElementById('glossaryBtn');
+    const pop = document.getElementById('glossaryPop');
+    if (!btn || !pop) return { ok: false };
+    btn.click();
+    const opened = !pop.hidden;
+    const allCount = pop.querySelectorAll('.glossary-item').length;
+    const input = pop.querySelector('#glossarySearch');
+    input.value = 'final';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const filteredCount = pop.querySelectorAll('.glossary-item').length;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    return { ok: true, opened, allCount, filteredCount, closed: pop.hidden };
+  })()`);
+  check(gloss.ok && gloss.opened && gloss.allCount >= 40 && gloss.filteredCount >= 1 && gloss.filteredCount < gloss.allCount && gloss.closed,
+    'ミニ用語辞典が開いて用語を絞り込め、Esc で閉じられる', gloss);
+
   // ── 編集欄の高さ（書いたコードに合わせて伸びる）────────────────────
   // 固定11行だと**ひな形の81%が開いた時点から隠れる**（→ docs/guide.md
   // 「高さは書いたコードに合わせて伸びます」）。行数はここで作るので、教材の長さに依存しない。
