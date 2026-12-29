@@ -249,6 +249,9 @@
    * 横スクロールバー（wrap="off"）が最後の行に重ならないようにするため。
    */
   Editor.prototype._fitHeight = function (lineCount) {
+    var need = ((lineCount + 1) * this._lineHeightPx + this._padYPx) + 'px';
+    // 結果と並べるときの高さは CSS が決める（style.css の --ed-need）。その材料として渡す
+    this.host.style.setProperty('--ed-need', need);
     if (this._noAutoHeight) { return; }
     // つまみ（resize: vertical）で高さを変えた跡があれば、そのあとは自分から動かさない。
     // 見分けは「自分が最後に入れた値と違うか」だけでよい（つまみは inline の height を書く）。
@@ -256,7 +259,7 @@
       this._noAutoHeight = true;
       return;
     }
-    this._autoHeightCss = ((lineCount + 1) * this._lineHeightPx + this._padYPx) + 'px';
+    this._autoHeightCss = need;
     this.input.style.height = this._autoHeightCss;
   };
 

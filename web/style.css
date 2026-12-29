@@ -3026,11 +3026,20 @@ kbd {
     min-height: max(275px, var(--ed-room));
     resize: none;
   }
-  /* 結果が出たら、コードの空いた所を詰めて、書いたコードと結果を1画面に並べる */
-  .task-block:not(.task-focus) .task-work:has(> .result > .card:not(.card-try:not([open]))) > .card-code { flex: none; }
+  /* 結果が出たら、コードの空いた所を詰めて、書いたコードと結果を1画面に並べる。
+     コード欄は行数ぶん（--ed-need → editor.js）を半分の高さまでで取り、結果が短くて
+     余った高さは、下に空けずにコード欄へ戻す */
+  .task-block:not(.task-focus) .task-work:has(> .result > .card:not(.card-try:not([open]))) > .card-code > .editor {
+    display: flex;
+    flex: 1 0 clamp(200px, var(--ed-need, 200px), max(200px, calc(var(--task-h) * 0.5)));
+  }
+  .task-block:not(.task-focus) .task-work:has(> .result > .card:not(.card-try:not([open]))) > .card-code > .editor .editor-scroll { flex: 1 1 auto; min-width: 0; }
   .task-block:not(.task-focus) .task-work:has(> .result > .card:not(.card-try:not([open]))) > .card-code > .editor .editor-input {
-    min-height: 200px;
-    max-height: max(200px, calc(var(--task-h) * 0.5));
+    position: absolute;
+    inset: 0;
+    height: 100% !important;
+    min-height: 0;
+    max-height: none;
   }
   /* 試しに実行した結果を畳んだら、残る見出し（52px）の分だけを空けて、コードへ高さを返す */
   .task-block:not(.task-focus) .task-work:has(> .result > .card-try:not([open])) > .card-code { --ed-room: calc(var(--task-h) - 173px); }
@@ -3977,8 +3986,8 @@ pre.code-plain { color: var(--text); }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px 28px;
-  padding: 20px 24px;
+  gap: 10px 20px;
+  padding: 12px 24px;
   background: var(--paper) url("stamp/paper.webp?v=1") 0 0 / 200px 200px;
   color: var(--paper-text);
 }
@@ -3990,12 +3999,12 @@ pre.code-plain { color: var(--text); }
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 104px;
-  height: 104px;
+  width: 72px;
+  height: 72px;
   border: 1.5px solid var(--paper-line);
   border-radius: 50%;
 }
-.pass-ring .stamp { flex: none; width: 112px; height: 112px; transform: rotate(-9deg); }
+.pass-ring .stamp { flex: none; width: 78px; height: 78px; transform: rotate(-9deg); }
 .pass-panel.is-fresh .stamp { animation: press 0.34s cubic-bezier(0.3, 0, 0.2, 1); }
 @keyframes press {
   0%   { opacity: 0; transform: scale(1.55) rotate(4deg); }
@@ -4009,7 +4018,7 @@ pre.code-plain { color: var(--text); }
 .pass-reward { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin-top: 4px; font-size: 15px; font-weight: 700; }
 .pass-coins b { margin-right: 2px; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .pass-reward-notes { margin: 4px 0 0; padding: 0; list-style: none; color: var(--paper-dim); font-size: 13px; line-height: 1.6; }
-.pass-next { min-height: 52px; padding: 0 32px; font-size: 17px; background: #5a3a29; color: #ffffff; }
+.pass-next { min-height: 48px; padding: 0 32px; font-size: 17px; background: #5a3a29; color: #ffffff; }
 
 .spinner { padding: 6px 0; color: var(--text-dim); font-size: 15px; }
 .spinner::after {
