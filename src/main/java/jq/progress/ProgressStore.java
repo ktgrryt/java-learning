@@ -1782,7 +1782,13 @@ public final class ProgressStore {
                     Map.entry("54-4#2", "54-8#1"),
                     Map.entry("54-4#3", "54-4#2"),
                     Map.entry("71-5#2", "71-7#1"),
-                    Map.entry("63-4#2", "63-6#1"))));
+                    Map.entry("63-4#2", "63-6#1"))),
+            // 基礎編の残る複数テーマレッスン（5-5/6-5/57-5/20-1）を1回1テーマへ分割
+            new TaskMove("lesson-split-basics-2026-12-29", Map.ofEntries(
+                    Map.entry("5-5#3", "5-8#1"),
+                    Map.entry("6-5#2", "6-7#1"),
+                    Map.entry("57-5#2", "57-7#1"),
+                    Map.entry("20-1#3", "20-6#1"))));
 
     /**
      * 別のレッスンへ移した確認クイズの、旧キー（{@link #quizKey}）→ 新キー。
@@ -1946,7 +1952,14 @@ public final class ProgressStore {
                     Map.entry("54-4#2", "54-8#1"),
                     Map.entry("71-5#0", "71-7#0"),
                     Map.entry("71-5#1", "71-5#0"),
-                    Map.entry("63-4#1", "63-6#0"))));
+                    Map.entry("63-4#1", "63-6#0"))),
+            // 基礎編の残る複数テーマレッスン（6-5/57-5/20-1）を1回1テーマへ分割したのに伴うクイズ移動
+            new QuizMove("lesson-split-basics-2026-12-29", Map.ofEntries(
+                    Map.entry("6-5#1", "6-7#0"),
+                    Map.entry("57-5#2", "57-7#0"),
+                    Map.entry("57-5#3", "57-7#1"),
+                    Map.entry("20-1#2", "20-6#0"),
+                    Map.entry("20-1#3", "20-6#1"))));
 
     /**
      * 選択肢を並べ替えたクイズの、<b>入れ替えた相手の位置</b>（クイズキー → `t`）。
