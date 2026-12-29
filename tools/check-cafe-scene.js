@@ -469,6 +469,17 @@ ok('店舗数 1・2・4・…・2048 が12枚の絵に1対1で対応する', [1,
 ok('店舗網の絵を1枚の画像で返す', /^<img class="csn-img[^>]+network-05\.webp\?v=/.test(scene.networkMap({ storeCount: 40 })));
 
 // ---- 押すと喋る・揺れる
+/* 人は押しても動かさない。店の人が描かれた設備を揺らすと、その人まで揺れる。 */
+ok('店の人が描かれた設備は、どれも揺らさない物に入っている', (function () {
+  var drawn = [];
+  ['props', 'indoor', 'grand'].forEach(function (file) {
+    fs.readFileSync(path.join(__dirname, 'cafe-art', file + '.py'), 'utf8').split(/^def /m).slice(1).forEach(function (body) {
+      var name = /^\w+/.exec(body)[0];
+      if (name !== 'staff' && /\b(staff|person|astronaut)\(/.test(body)) { drawn.push(name); }
+    });
+  });
+  return drawn.sort().join() === scene.staffed.slice().sort().join();
+})());
 /* 絵に描き込まれた店の人や常連の位置は、画面では絵を見ても分からない。店内の絵がある店には、必ず注文台の店員がいる。 */
 ok('絵に描き込まれた人の位置が、店の人も含めて全部の店内にあり、絵の中に収まる', (function () {
   for (var n = 1; n <= scene.maxLevel; n++) {

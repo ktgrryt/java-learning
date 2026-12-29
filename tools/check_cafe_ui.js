@@ -321,7 +321,7 @@ function connect(url) {
     };
     const inView = p => document.elementFromPoint(p.x, p.y) && slot.contains(document.elementFromPoint(p.x, p.y));
     const out = { gear: 0, shook: 0, people: 0, spoke: 0 };
-    for (const name of CafeScene.gear().map(g => g.name)) {
+    for (const name of CafeScene.gear().map(g => g.name).filter(n => !CafeScene.staffed.includes(n))) {
       const g = CafeScene.gear().find(x => x.name === name);
       if (!inView(g)) { continue; }
       out.gear++; press(g); await wait(60);

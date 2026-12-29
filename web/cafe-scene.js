@@ -66,6 +66,8 @@
     review: 'refill memoboard shelfcase herbs siphon journal bell archive clock library bookcase memroaster neural corridor memory immortal'.split(' '),
     auto: 'warmpot selfbar kiosk brewline checkout server forecast control vending autocafe grid aicore cloudcore dronedock quantum eternalai'.split(' ')
   };
+  /* 店の人が一緒に描かれている設備（tools/cafe-art で staff() を呼ぶもの）。人は押しても動かさないので、これも揺らさない。 */
+  var STAFFED = ['festbar', 'summit', 'concierge', 'galaxybar'];
   /* 店の外の飾り。設備が増えるごとに花や街灯が加わり、外の絵（トップページ）に出る。 */
   var INTERIOR = ['pots', 'planters', 'hedge', 'lights', 'lamps', 'topiary', 'arch', 'cats'];
   /* スペシャルアイテムのid → 品の絵。床には置かず、店に1つあるコレクション棚に並べる
@@ -1113,7 +1115,6 @@
     if (alpha <= 0) { return; }
     var k = m.small ? stature : 1;
     var mark = seen[m.id] = { x: at[0], y: at[1], k: k, tall: 104, depth: depth === undefined ? at[1] : depth };
-    at[1] -= hop(m) * k;
     mark.ink = { img: cut.img, sx: cell[0], sy: cut.y, w: box[0] * box[4], h: tall, x: at[0] - box[2] * k, y: at[1] - box[3] * k, k: box[4] / k };
     ctx.globalAlpha = alpha;
     ctx.drawImage(cut.img, cell[0], cut.y, box[0] * box[4], tall, at[0] - box[2] * k, at[1] - box[3] * k, box[0] * k, box[1] * k);
@@ -1641,7 +1642,7 @@
     }
     var depth = on ? front[6] + 0.01 + (at[1] - front[6]) * 1e-4 : at[1];
     list.push({ y: depth, draw: function () {
-      var ink = { img: cut.img, sx: (seat[9] % 4 * SIT_FRAMES + frame) * w, sy: cut.y, w: w, h: h, x: at[0] - BODY[2], y: at[1] - BODY[3] - hop(m) * (on ? 0.4 : 1), k: BODY[4] };
+      var ink = { img: cut.img, sx: (seat[9] % 4 * SIT_FRAMES + frame) * w, sy: cut.y, w: w, h: h, x: at[0] - BODY[2], y: at[1] - BODY[3], k: BODY[4] };
       ctx.globalAlpha = alpha;
       seen[m.id] = { x: at[0], y: at[1], k: 1, tall: on ? 104 - 14 * q : 104, depth: depth, ink: ink };
       ctx.drawImage(ink.img, ink.sx, ink.sy, w, h, ink.x, ink.y, BODY[0], BODY[1]);
@@ -2501,13 +2502,14 @@
 
   // ------------------------------------------------------- 押すと揺れる・喋る
 
-  /* 絵の中の物と人は、押すと動く。設備と飾りはゴトゴト揺れ、人は小さく跳ねて喋り、車も小さく跳ねる。
+  /* 絵の中の物は押すと動き、人は喋る。設備と飾りはゴトゴト揺れ、車は小さく跳ねる。
+     人は動かさない。絵に描き込まれた人は動かせず、歩いている人だけが動くと不揃いになるため（店の人が描かれた設備 STAFFED も同じ）。
      押さなくても、たまに誰かが喋る。何を喋るかはここでは決めず、カフェ画面が渡した talk に聞く（web/cafe-talk.js）。 */
   var seen = {};                 // いま描いている側での、人の足元の位置と大きさ（人の番号 → { x, y, k, tall }）。押された人を選ぶため、
                                  // 重ねた順（depth）・描いた絵（ink）・見えている横の範囲（edge = [左, 幅]。端まで見えるなら無し）も添える
   var sightings = [{}, {}];      // それを外（0）と店内（1）で分けて持つ。押された所に誰がいるかは、最後に描いた位置で決める
   var JOLT = 0.85;               // 揺れている秒数
-  var HOP = 0.38;                // 跳ねている秒数
+  var HOP = 0.38;                // 車が跳ねている秒数
 
   function hop(m) {
     var t = m.hop == null || !stage ? 1 : (stage.clock - m.hop) / HOP;
@@ -2706,12 +2708,14 @@
     return car ? { car: car } : null;
   }
 
-  /** 押された所の物を動かす。人なら必ず喋る。何かあれば true。 */
+  /** 押しても何も起きない所（何も無いか、店の人が描かれた設備）。 */
+  function silent(hit) { return !hit || STAFFED.indexOf(hit.prop) >= 0; }
+  /** 押された所の物を動かす。人なら、動かさずに必ず喋らせる。何かあれば true。 */
   function poke(clientX, clientY, slack) {
     var s = stage;
     if (!s || !s.view || s.zoom || s.walk) { return false; }
     var hit = under(s, clientX, clientY, slack);
-    if (!hit) { return false; }
+    if (silent(hit)) { return false; }
     if (hit.shelf) {
       s.onShelf();
       return true;
@@ -2728,7 +2732,6 @@
     } else if (hit.car) {
       hit.car.hop = s.clock;
     } else {
-      if (hit.person.m) { hit.person.m.hop = s.clock; }
       speak(s, hit.person);
     }
     wake();
@@ -2737,7 +2740,7 @@
   /** その点に、押すと動く物があるか（マウスの形を変えるため）。 */
   function touchable(clientX, clientY) {
     var s = stage;
-    var yes = !!s && !!s.view && !s.zoom && !s.walk && !!under(s, clientX, clientY);
+    var yes = !!s && !!s.view && !s.zoom && !s.walk && !silent(under(s, clientX, clientY));
     if (s) { s.node.classList.toggle('on-thing', yes); }
     return yes;
   }
@@ -3157,6 +3160,6 @@
     castNames: castNames,
     gapOf: gapOf,
     tracks: TRACKS,
-    itemProps: ITEM_PROPS, interior: INTERIOR
+    itemProps: ITEM_PROPS, interior: INTERIOR, staffed: STAFFED
   };
 })();
