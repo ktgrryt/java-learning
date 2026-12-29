@@ -69,10 +69,7 @@ def shop2(g):
     boxes([((x, -.07, H / 2 - .07), (.17, .14, H - .15)) for x in (.05, L - .05)], wood('#f3e6cd', 'x', .6), M, .015)
     door(M @ T((0, 0, -.05)), L / 2, 1.15, 2.15, '#c9643c', frame='#f3e6cd')
     steps(P.faces()[1])
-    interior(P, .15, H - .3, g, .95, people=False)
-    espresso(A[0] @ T((3.5, .0, 1.03 - .15)), .62, '#e0a03e')
-    person(A[0] @ T((2.0, .5, .1)), '#fbf4e6', s=.9, apron='#8a4b32', hair='#2f2320')
-    person(C[0] @ T((2.9, .5, .1)), '#fbf4e6', s=.9, apron='#8a4b32', hair='#a5672f', style='pony')
+    inside(2, P, H - .15, g, 2.6)
     N = T((-.9, .9, .1))
     gable(N, 6.4, 6.4, H, 1.95, '#a8553d', .36, mat('#5b9790', .8), '#f3e6cd')
     sign(C[0] @ T((0, -.02, 0)), 3.0, H + .42, .72, plate='#5b3823', w=2.9)      # 棟の真下
@@ -90,7 +87,7 @@ def shop3(g):
     base = mat('#9a8f80', .9, var=.12, scale=5, bump=.3)
     wm = mat('#f2e2c2', .9, var=.06, kind='plaster')
     ho = even(LA, 2, 1.55, .85, 1.55, .35)
-    A, B, C = storey(P, .0, H, ho, ho, wm, g, '#6b4329', 2, hb=[(CC * .707, .1, 1.15, 2.15)], fl=['#e9796a', '#ffe08a', '#fff'])
+    A, B, C = storey(P, .0, H, ho, ho, wm, g, '#6b4329', 2, hb=[(CC * .707, .1, 1.15, 2.15)], fl=['#e9796a', '#ffe08a', '#fff'], inn=3)
     prism(P.poly(.08), 0, .16, base)
     for M, L in (A, C):
         wall(M @ T((0, -.001, 0)), L, .62, [], base, pattern=('stone', '#ad9f8b', .16, .62))
@@ -131,7 +128,7 @@ def shop4(g):
     prism(P.poly(.1), 0, .2, base)
     bm = mat('#efe0c4', .85, var=.05, kind='plaster')
     hs = [(1.5, .72, 2.2, 2.0), (4.0, .72, 2.2, 2.0)]
-    A, B, C = storey(P, 0, H, hs, hs, bm, g, panes=3, hb=[(CC * .707, .1, 1.2, 2.2)])
+    A, B, C = storey(P, 0, H, hs, hs, bm, g, panes=3, hb=[(CC * .707, .1, 1.2, 2.2)], inn=4)
     for M, L in (A, C):
         wall(M @ T((0, -.001, 0)), L, .68, [], bm, pattern=('brick', '#a9593f', .2, .68))
         box(M, (L / 2, -.05, .7), (L + .06, .14, .07), mat('#e9dcc2', .7))
@@ -179,7 +176,7 @@ def shop5(g):
     bm = mat('#a4543c', .85)
     pat = ('brick', '#ad5b41')
     h1 = even(LA, 3, 1.5, .55, 2.3, .3)
-    A, B, C = storey(P, 0, 3.5, h1, h1, bm, g, '#2f2c2b', 3, pattern=(*pat, .2), hb=[(CC * .707, .1, 1.35, 2.3)], bar=True)
+    A, B, C = storey(P, 0, 3.5, h1, h1, bm, g, '#2f2c2b', 3, pattern=(*pat, .2), hb=[(CC * .707, .1, 1.35, 2.3)], bar=True, inn=5)
     prism(P.poly(.1), 0, .22, base)
     prism(P.poly(.12), 3.42, 3.6, mat('#e4d3b4', .75))
     h2 = even(LA, 3, 1.3, .55, 1.5, .3)
@@ -231,7 +228,7 @@ def shop6(g):
     st = mat('#ead9b9', .8, var=.05, kind='plaster')
     tr = mat('#f8ecd6', .65)
     h1 = even(LA, 3, 1.55, .5, 2.35, .3)
-    A, B, C = storey(P, 0, 3.5, h1, h1, st, g, '#2f4f46', 2, pattern=('stone', '#dcc8a4', .2, 3.4), hb=[(CC * .707, .1, 1.35, 2.35)])
+    A, B, C = storey(P, 0, 3.5, h1, h1, st, g, '#2f4f46', 2, pattern=('stone', '#dcc8a4', .2, 3.4), hb=[(CC * .707, .1, 1.35, 2.35)], inn=6)
     prism(P.poly(.12), 0, .24, mat('#8b8377', .85, var=.1, scale=6, bump=.25))
     prism(P.poly(.18), 3.4, 3.62, tr)
     h2 = even(LA, 3, 1.1, .6, 1.75, .3)
@@ -327,7 +324,7 @@ def shop7(g):
     st = mat('#e9dcc6', .75, var=.05, kind='plaster')
     tr = mat('#f7eedd', .6)
     h1 = even(LA, 3, 1.55, .5, 2.25, .3)
-    A, B, C = storey(P, 0, 3.3, h1, h1, st, g, '#7a2f34', 2, pattern=('stone', '#dfd0b4', .2, 3.2), hb=[(CC * .707, .1, 1.35, 2.3)])
+    A, B, C = storey(P, 0, 3.3, h1, h1, st, g, '#7a2f34', 2, pattern=('stone', '#dfd0b4', .2, 3.2), hb=[(CC * .707, .1, 1.35, 2.3)], inn=7)
     prism(P.poly(.12), 0, .24, mat('#8b8377', .85, var=.1, scale=6, bump=.25))
     prism(P.poly(.2), 3.2, 3.42, tr)
     h2 = even(LA, 4, .85, .3, 1.7, .25)
@@ -384,7 +381,7 @@ def shop8(g):
     dk, fr = mat('#2c3238', .4, .4), '#20262b'
     LA = 5.0 + X1 - CC
     h1 = even(LA, 2, 3.0, .25, 2.9, .12)
-    A, B, C = storey(P, 0, 3.5, h1, h1, dk, g, fr, 4, hb=[(CC * .707, .1, 1.6, 2.7)], bar=False, sill=False)
+    A, B, C = storey(P, 0, 3.5, h1, h1, dk, g, fr, 4, hb=[(CC * .707, .1, 1.6, 2.7)], bar=False, sill=False, inn=8)
     door(B[0] @ T((0, 0, .06)), B[1] / 2, 1.6, 2.6, '#20262b', double=True, frame='#20262b')
     steps(B, '#5a6168')
     ln = lambda p, z, c=N1, t=.045: tube([(x, y, z) for x, y in p], t, mat(c, .4, emit=5), I, True)
@@ -437,7 +434,7 @@ def shop9(g):
     tr = mat('#f3f3f2', .5)
     bl = '#2f55a4'
     h1 = even(LA, 3, 1.35, .6, 2.6, .35)
-    A, B, C = storey(P, 0, 4.0, h1, h1, st, g, bl, 2, hb=[(CC * .707, .1, 1.45, 2.6)], pattern=('stone', '#d3d6de', .25, 3.9))
+    A, B, C = storey(P, 0, 4.0, h1, h1, st, g, bl, 2, hb=[(CC * .707, .1, 1.45, 2.6)], pattern=('stone', '#d3d6de', .25, 3.9), inn=9)
     prism(P.poly(.4), 0, .2, tr)
     prism(P.poly(.25), .2, .32, tr)
     for M, L in (A, C):
@@ -536,7 +533,7 @@ def shop10(g):
     rd = mat('#b5392c', .5, var=.06, coat=.2)
     wl = mat('#f3e3c8', .8, var=.05)
     h1 = even(LA, 3, 1.4, .5, 2.2, .3)
-    A, B, C = storey(P, 0, 3.4, h1, h1, wl, g, '#8f2a20', 3, hb=[(CC * .707, .1, 1.45, 2.4)], sill=False)
+    A, B, C = storey(P, 0, 3.4, h1, h1, wl, g, '#8f2a20', 3, hb=[(CC * .707, .1, 1.45, 2.4)], sill=False, inn=10)
     prism(P.poly(.35), 0, .2, mat('#8a8580', .85, var=.1, bump=.3))
     for M, L in (A, C):
         for i in range(4):
@@ -575,7 +572,7 @@ def shop11(g):
     dk = mat('#2a2438', .35, .4)
     LA = 5.0 + X1 - CC
     h1 = even(LA, 2, 3.0, .25, 2.6, .12)
-    A, B, C = storey(P, 0, 3.2, h1, h1, dk, g, '#1d1828', 4, hb=[(CC * .707, .1, 1.6, 2.5)], bar=False, sill=False)
+    A, B, C = storey(P, 0, 3.2, h1, h1, dk, g, '#1d1828', 4, hb=[(CC * .707, .1, 1.6, 2.5)], bar=False, sill=False, inn=11)
     door(B[0] @ T((0, 0, .06)), B[1] / 2, 1.6, 2.45, '#1d1828', double=True, frame='#1d1828')
     steps(B, '#5b5470')
     prism(P.poly(.3), 3.15, 3.45, dk, I, .05)
@@ -647,7 +644,7 @@ def shop12(g):
     w = mat('#eceff2', .4, .1, var=.03, coat=.2)
     LA = 4.4 + X1 - CC
     h1 = even(LA, 2, 2.3, .6, 1.9, .2)
-    A, B, C = storey(P, 0, 3.0, h1, h1, w, g, '#9aa3ad', 3, hb=[(CC * .707, .1, 1.4, 2.4)], bar=False, sill=False)
+    A, B, C = storey(P, 0, 3.0, h1, h1, w, g, '#9aa3ad', 3, hb=[(CC * .707, .1, 1.4, 2.4)], bar=False, sill=False, inn=12)
     door(B[0] @ T((0, 0, .06)), B[1] / 2, 1.4, 2.35, '#e8743b', double=True, frame='#9aa3ad')
     steps(B, '#aab2bb')
     prism(P.poly(.2), 0, .22, mat('#8b939d', .5, .5))
@@ -705,23 +702,39 @@ def shop13(g):
     ac_ = '#ff9a4a'
     P = Plan(-1.9, X1, Y0, 1.9, CC)
     N = T((-1.3, 1.3, 0))
-    cyl(N, 3.75, 0, .35, mat('#a9785e', .7, var=.08), 72)
+    disc = lambda r: [(-1.3 + r * math.cos(i * math.pi / 36), 1.3 + r * math.sin(i * math.pi / 36)) for i in range(72)]
+    base = prism(disc(3.75), 0, .35, mat('#a9785e', .7, var=.08))
+    # 1階は、玄関棟から大ドームの下までひと続きの店内。区切りになる所（土台・ドームの壁と床）はくり抜く
+    in_hall = lambda x, y: -1.74 < x < X1 - .16 and Y0 + .16 < y < 1.74 and x - y < X1 - Y0 - CC - .2
+    in_shop = lambda x, y: in_hall(x, y) or math.hypot(x + 1.3, y - 1.3) < 3.12
+    rim = []
+    for i in range(180):
+        c, k = math.cos(i * math.pi / 90), math.sin(i * math.pi / 90)
+        r = max(j / 50 for j in range(1, 300) if in_shop(-.3 + j / 50 * c, .3 + j / 50 * k))
+        rim.append((-.3 + r * c, .3 + r * k))
+    under, hall = prism(rim, .05, 1.84, w, I, 0), prism(P.poly(-.16), .05, 2.72, w, I, 0)
     # 正面の玄関棟
     LA = 1.9 + X1 - CC
     h1 = even(LA, 1, 1.7, .6, 1.7, .2)
-    A, B, C = storey(P, 0, 2.8, h1, h1, w, g, '#8b6a58', 2, hb=[(CC * .707, .1, 1.4, 2.35)], bar=False, sill=False)
+    A, B, C = storey(P, 0, 2.8, h1, h1, w, g, '#8b6a58', 2, hb=[(CC * .707, .1, 1.4, 2.35)], bar=False, sill=False, inn=None)
+    inside(13, Plan(-4.4, X1, Y0, 4.4, CC), 2.8, g, 2.42, (under, in_shop))
+    carve([base], under)
     door(B[0] @ T((0, 0, .06)), B[1] / 2, 1.4, 2.3, '#c9543c', double=True, frame='#8b6a58')
     steps(B, '#b9907a')
     prism(P.poly(.22), 2.75, 3.0, w, I, .06)
     tube([(x, y, 2.8) for x, y in P.poly(.24)], .04, mat(ac_, .4, emit=6), I, True)
     sign(B[0] @ T((0, -.22, 0)), B[1], 3.3, .62, '#fff0dc', 3)
     # 大ドーム
-    cyl(N, 3.3, .3, 1.9, w, 72)
+    drum = prism(disc(3.3), .3, 1.9, w)
+    carve([drum], under)
+    carve([drum], hall)
     for i in range(18):
         a = i * 20 + 4
         W = N @ R(a)
+        if in_hall(*(W @ Vector((0, -3.28, 0))).xy):
+            continue
         box(W, (0, -3.28, 1.1), (.62, .1, .85), mat('#ffcf8c', .3, emit=1.1 * g), .04)
-    ring(N @ T((0, 0, 1.92)), 3.32, .09, mat('#c9543c', .4), 72)
+    carve([ring(N @ T((0, 0, 1.92)), 3.32, .09, mat('#c9543c', .4), 72)], hall)
     M = N @ T((0, 0, 1.95))
     for i in range(10):
         W = M @ R(i * 36) @ T((2.2, 0, 0))
@@ -777,7 +790,7 @@ def shop14(g):
     st = mat('#4a4478', .5, var=.06, coat=.2)
     LA = 4.6 + X1 - CC
     h1 = even(LA, 3, 1.4, .55, 1.9, .3)
-    A, B, C = storey(P, 0, 3.0, h1, h1, st, g, '#e2b04a', 2, hb=[(CC * .707, .1, 1.4, 2.35)], sill=False)
+    A, B, C = storey(P, 0, 3.0, h1, h1, st, g, '#e2b04a', 2, hb=[(CC * .707, .1, 1.4, 2.35)], sill=False, inn=14)
     gd = mat(GOLD_, .22, 1)
     door(B[0] @ T((0, 0, .06)), B[1] / 2, 1.4, 2.3, '#6a4ab0', double=True, frame='#c99a3c')
     steps(B, '#8d86b8')
@@ -848,7 +861,7 @@ def shop15(g):
     LA = 4.8 + X1 - CC
     br, gd, cy = mat('#b5793c', .3, .95, var=.08), mat(GOLD_, .22, 1), '#5af0e0'
     h1 = even(LA, 3, 1.35, .5, 2.15, .3)
-    A, B, C = storey(P, 0, 3.3, h1, h1, st, g, '#8a5a2c', 2, pattern=('stone', '#46587a', .2, 3.2), hb=[(CC * .707, .1, 1.4, 2.35)])
+    A, B, C = storey(P, 0, 3.3, h1, h1, st, g, '#8a5a2c', 2, pattern=('stone', '#46587a', .2, 3.2), hb=[(CC * .707, .1, 1.4, 2.35)], inn=15)
     prism(P.poly(.15), 0, .24, mat('#5d6a80', .8, var=.1, bump=.3))
     door(B[0] @ T((0, 0, .06)), B[1] / 2, 1.4, 2.3, '#1f7f7a', double=True, frame='#8a5a2c')
     steps(B, '#7d889c')
@@ -923,7 +936,7 @@ def shop16(g):
     for i, d in enumerate((.75, .5, .25)):
         prism(P.poly(d), i * .1, (i + 1) * .1, ma, I, .02)
     h1 = even(LA, 4, 1.0, .5, 2.1, .35)
-    A, B, C = storey(P, .15, 3.05, h1, h1, ma, g, GOLD_, 2, hb=[(CC * .707, .1, 1.5, 2.45)], sill=False)
+    A, B, C = storey(P, .15, 3.05, h1, h1, ma, g, GOLD_, 2, hb=[(CC * .707, .1, 1.5, 2.45)], sill=False, inn=16)
     door(B[0] @ T((0, 0, .02)), B[1] / 2, 1.5, 2.4, '#e6c67a', double=True, frame='#c99a3c')
     steps(B, '#f0e6d2', 2.0)
     for F, L in (A, C):

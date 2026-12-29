@@ -13,10 +13,12 @@ import random
 import kit
 from furniture import bench_, blend_, chair_, cloth, glow, gold, marble, pendant_, plant_, rug_, table_
 from kit import *  # noqa: F401,F403
+import people
 from people import person
 
 A, Z = 5.65, .16
 GROUPS = []             # (手前の基準点 x, y, 物の一覧)。render.fronts() が切り出す
+CAST = []               # GROUPS と同じ並びで、その中にいる人が people.DRAWN の何番目から何番目か
 LIT = (8, 11, 12, 13)   # 光る縁取りの店
 
 # 客が入れ替わる席。間取りを組むと free() がここへ足す: (家具の基準点, 向き（度）, 基準点から座る所まで, 高さの差, 立ち席か)。
@@ -32,9 +34,10 @@ def free(x, y, turn, far, up=0, stand=False):
 @contextlib.contextmanager
 def group(x, y):
     """床に立つ家具のひとまとまり。(x, y) は奥行きの基準点。"""
-    old = set(kit.bpy.context.scene.objects)
+    old, k = set(kit.bpy.context.scene.objects), len(people.DRAWN)
     yield T((x, y, Z))
     GROUPS.append((x, y, [o for o in kit.bpy.context.scene.objects if o not in old]))
+    CAST.append((k, len(people.DRAWN)))
 
 
 # 壁の高さ, 壁の種類, 左奥の窓 (形, [(y, 下端, 幅, 高さ)…]), 右奥の窓の形, カウンターの左端, 壁側の仕立て

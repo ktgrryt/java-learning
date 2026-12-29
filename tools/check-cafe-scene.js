@@ -448,7 +448,7 @@ ok('絵に描き込まれた人の位置が、店の人も含めて全部の店�
   }
   return Object.keys(index.folk).every(function (name) {
     return fs.existsSync(path.join(art, name + '.webp')) && index.folk[name].every(function (p) {
-      return p[0] > 0 && p[0] < 1920 && p[1] > 0 && p[2] < 1080 && p[2] - p[1] > 60 && p[2] - p[1] < 110;
+      return p[0] > 0 && p[0] < 1920 && p[1] > 0 && p[2] < 1080 && p[2] - p[1] > (/^shop-(?!01)/.test(name) ? 35 : 60) && p[2] - p[1] < 110;      // 外観の窓の奥の人は小さい
     });
   });
 })());

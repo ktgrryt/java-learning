@@ -300,11 +300,11 @@ def folk(name):
     toward = sc.camera.matrix_world.to_3x3() @ kit.Vector((0, 0, 1))       # カメラのある向き（正投影なので、どこでも同じ）
     rows = []
     for M, s, sit, staff, shirt, style in people.DRAWN:
-        head = M @ kit.Vector((0, 0, 1.5 * s))
+        head, big = M @ kit.Vector((0, 0, 1.5 * s)), s * M.to_scale()[0]        # 外観の窓の奥の人は、M ごと縮めてある
         see = 0
         for dx, dz in ((0, 0), (0, .12), (-.08, .05), (.08, .05), (0, -.1), (-.08, -.35), (0, -.35), (.08, -.35)):
-            side = sc.camera.matrix_world.to_3x3() @ kit.Vector((dx * s, dz * s, 0))
-            at = head + side + toward * .32 * s
+            side = sc.camera.matrix_world.to_3x3() @ kit.Vector((dx * big, dz * big, 0))
+            at = head + side + toward * .32 * big
             for _ in range(8):          # ガラスは透けて見える
                 hit, where, _n, _i, o, _m = sc.ray_cast(deps, at, toward)
                 if not hit or not clear(o):
