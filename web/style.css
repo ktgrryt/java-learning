@@ -120,7 +120,8 @@
   --topbar-h: 64px;
   --page-w: 1040px;      /* ホームと復習の幅 */
   --sidebar-w: 288px;
-  /* 目次の柱の幅。読む列（860px）とサイドバーの合計より窓が広いときだけ出す（app.js） */
+  --read-w: 860px;       /* 解説とクイズの読む列。app.js の TOC_READING_WIDTH と合わせる */
+  /* 目次の柱の幅。読む列（--read-w）とサイドバーの合計より窓が広いときだけ出す（app.js） */
   --toc-w: 210px;
 
   /* エディタの文字寸法。
@@ -600,7 +601,16 @@ body.view-cafe .stats { display: flex; align-items: center; margin-right: 8px; }
 .toc-link[aria-current="true"] { border-left-color: var(--accent); color: var(--text); font-weight: 700; }
 .toc-link-sub { padding-left: 26px; }
 
-body.toc-open .content { padding-right: calc(var(--toc-w) + 12px); }
+/* 目次の分を右だけ空けると、読む列がその半分だけ左へ寄って見える。左にも同じだけ空けて
+   中央に置く。窓が足りないときは、読む列を狭めずに済む分だけ左を空ける
+   （16px はスクロールバーの分）。 */
+body.toc-open .content {
+  --toc-room: calc(var(--toc-w) + 12px);
+  --side-room: var(--sidebar-w);
+  padding-right: var(--toc-room);
+  padding-left: clamp(24px, 100% - var(--side-room) - var(--read-w) - var(--toc-room) - 16px, var(--toc-room));
+}
+body.toc-open.sidebar-hidden .content { --side-room: 0px; }
 .loading { padding: 60px; text-align: center; color: var(--text-dim); }
 
 /* ── 設定（明るさ / コードの文字サイズ / 通知 / 実行環境 / 進捗のリセット） ──
@@ -2760,7 +2770,7 @@ kbd {
 .step-read,
 .lesson-view > .quiz:not(:empty),
 .lesson-view > .lesson-next {
-  max-width: 860px;
+  max-width: var(--read-w);
   margin-right: auto;
   margin-left: auto;
 }

@@ -2395,6 +2395,17 @@ const HELPERS = `window.__t = {
     const before = { width: window.innerWidth, hidden: document.getElementById('toc').hidden };
     const host = document.getElementById('toc');
     if (host.hidden) { return { skipped: true, before: before }; }
+    // 読む列の左右の空き。サイドバーを閉じた広い窓では、目次があっても中央に来る
+    const sideWasHidden = document.body.classList.contains('sidebar-hidden');
+    document.body.classList.add('sidebar-hidden');
+    const area = document.getElementById('content');
+    const sheet = document.querySelector('.step-read').getBoundingClientRect();
+    const gaps = {
+      left: Math.round(sheet.left - area.getBoundingClientRect().left),
+      right: Math.round(area.getBoundingClientRect().left + area.clientWidth - sheet.right),
+      width: Math.round(sheet.width)
+    };
+    document.body.classList.toggle('sidebar-hidden', sideWasHidden);
     const links = [].slice.call(host.querySelectorAll('.toc-link'));
     const labels = links.map(b => b.textContent.trim().replace(/\s+/g, ' '));
     const main = document.getElementById('content');
@@ -2416,7 +2427,7 @@ const HELPERS = `window.__t = {
     window.__t.step('task-${TASK}');
     const inTask = !host.hidden;
     return {
-      inTask: inTask, wanted: taskLink.textContent.trim().replace(/\s+/g, ' '),
+      gaps: gaps, inTask: inTask, wanted: taskLink.textContent.trim().replace(/\s+/g, ' '),
       labels: labels,
       first: first.trim().replace(/\s+/g, ' '),
       jumped: jumped,
@@ -2430,6 +2441,8 @@ const HELPERS = `window.__t = {
     // 問題への移動はヘッダの「レッスンの流れ」が受け持つ。同じ行き先を2か所に置かない
     check(!toc.error && toc.labels.length >= 2 && !toc.labels.some(l => /問題\d/.test(l)),
       '目次に解説の見出しが並ぶ', toc.labels);
+    check(!!toc.gaps && Math.abs(toc.gaps.left - toc.gaps.right) <= 2 && toc.gaps.width === 860,
+      '目次が出ていても、解説は中央に置かれる', toc.gaps);
     check(toc.jumped && Math.abs(toc.offset) <= 24,
       '目次を押すとその段の先頭へスクロールする', { offset: toc.offset, jumped: toc.jumped });
     check(toc.current === toc.wanted && toc.current !== toc.first, '読んでいる段へ印が移る',

@@ -5758,7 +5758,7 @@
    *
    * 見出しは**描いたDOMから拾う**（解説のMarkdownを2回解析しない）。`h2` `h3` に id を振る。
    */
-  var TOC_READING_WIDTH = 860;   // .step-read の max-width と合わせる
+  var TOC_READING_WIDTH = 860;   // style.css の --read-w と合わせる
   // #content の余白ぶん（左 32px ＋ 柱との隙間 12px）に、少しの余裕を足した値。
   // 大きすぎると広い窓でも目次が出ず、小さすぎると読む列が縮む。
   var TOC_SPARE = 64;
