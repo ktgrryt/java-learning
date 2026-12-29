@@ -701,6 +701,25 @@ function connect(url) {
   })()`);
   check(passive.perMinute > 0 && passive.gained > 0, '画面表示中の自動売上が加算される', passive);
 
+  // 入るたびに見せるとうるさいので、獲得の表示は45秒ぶんをまとめて1回だけ。時計を進めて確かめる
+  const shownGain = await ev(`(async () => {
+    const gains = [];
+    const watch = new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(n => {
+      if (n.classList && n.classList.contains('cafe-passive-gain')) { gains.push(n.textContent); }
+    })));
+    watch.observe(document.body, { childList: true, subtree: true });
+    const now = Date.now;
+    Date.now = () => now() + 46000;
+    await new Promise(r => setTimeout(r, 3500));
+    const first = gains.length;
+    await new Promise(r => setTimeout(r, 8000));
+    Date.now = now;
+    watch.disconnect();
+    return { first, gains };
+  })()`);
+  check(shownGain.first === 1 && shownGain.gains.length === 1,
+    '自動売上の獲得は、45秒に1回だけまとめて表示する', shownGain);
+
   // ── 応答の形（画面が頼っている delta.progress が入っているか）──────
   //
   // ここは自動売上の加算を見たあとに置く。`cafe/passive/start` はセッションを張り替えるので、

@@ -166,6 +166,10 @@
   var cafePassiveBusy = false;
   var cafeItemsSeenBusy = false;
   var CAFE_PASSIVE_INTERVAL_MS = 2500;
+  // コインは上の間隔で入るが、入るたびに見せると出っぱなしでうるさい。ためておいて、この間隔でまとめて見せる
+  var CAFE_GAIN_SHOW_MS = 45000;
+  var cafeGainPending = 0;     // カフェを見ている間に入った自動売上のうち、まだ見せていないぶん
+  var cafeGainShownAt = 0;
   var cafeLastGuestAt = 0;
   var CAFE_STILL_GUEST_MS = 45000;   // 絵が動かない設定のとき、お客さんが1人来たことにする間隔
 
@@ -5042,6 +5046,7 @@
 
     var sessionId = newCafePassiveSessionId();
     cafePassiveSessionId = sessionId;
+    resetCafeGain();
     api('cafe/passive/start', { sessionId: sessionId })
       .then(function (res) {
         if (cafePassiveSessionId !== sessionId) { return; }
@@ -5073,23 +5078,36 @@
         renderHeader();
         // 収入が出たときだけ描き直せば足りる。枠を使い切るのは必ず「最後の1コインを
         // 受け取った回」なので、その回の描き直しで「上限に達しました」に変わる。
-        if (res.passive.cash > 0 && currentView === 'cafe') {
-          renderCafe();
-          CafeScene.earn('+' + cafeNumberText(res.passive.cash));
-          var live = document.getElementById('cafePassiveLive');
-          if (live) {
-            var gain = document.createElement('i');
-            gain.className = 'cafe-passive-gain';
-            gain.textContent = '+' + numberText(res.passive.cash);
-            live.appendChild(gain);
-            setTimeout(function () { if (gain.parentNode) { gain.parentNode.removeChild(gain); } }, 1300);
-          }
-        }
+        if (res.passive.cash > 0 && currentView === 'cafe') { renderCafe(); }
+        showCafeGain(res.passive.cash);
       })
       .catch(function () { /* 次の定期連絡で再試行する */ })
       .finally(function () {
         if (cafePassiveSessionId === sessionId) { cafePassiveBusy = false; }
       });
+  }
+
+  function resetCafeGain() {
+    cafeGainPending = 0;
+    cafeGainShownAt = Date.now();
+  }
+
+  /** 自動売上が入ったことを、CAFE_GAIN_SHOW_MS ごとに合計額で1回だけ見せる。残高にはもう入っている。 */
+  function showCafeGain(cash) {
+    // ほかの画面にいた間のぶんは、カフェへ入ったときの知らせ（reportAwaySales）が受け持つ
+    if (currentView !== 'cafe') { resetCafeGain(); return; }
+    cafeGainPending += cash;
+    if (!(cafeGainPending > 0) || Date.now() - cafeGainShownAt < CAFE_GAIN_SHOW_MS) { return; }
+    var total = cafeGainPending;
+    resetCafeGain();
+    CafeScene.earn('+' + cafeNumberText(total));
+    var live = document.getElementById('cafePassiveLive');
+    if (!live) { return; }
+    var gain = document.createElement('i');
+    gain.className = 'cafe-passive-gain';
+    gain.textContent = '+' + numberText(total);
+    live.appendChild(gain);
+    setTimeout(function () { if (gain.parentNode) { gain.parentNode.removeChild(gain); } }, 1300);
   }
 
   /** away: カフェ以外の画面にいる。その間の売上はサーバが数えておき、カフェへ入ったときに知らせる。 */
