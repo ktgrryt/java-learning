@@ -4669,8 +4669,6 @@
       '<span class="equipment-help-tip" id="' + tipId + '" role="tooltip">' +
       '<span class="equipment-help-title">' + esc(help.name) + '</span>' +
       '<span class="equipment-help-body">' + esc(help.body) + '</span>' +
-      '<span class="equipment-help-foot">新しい設備に買い替えると、' +
-      '効果も新しいほうに置き換わります（前の設備の分とは足しません）。</span>' +
       '</span></span></span></div>' +
       '<strong>' + (tier ? 'Lv.' + tier : 'まだ無い') + '</strong></header>';
   }
@@ -8176,8 +8174,21 @@
   }
 
   /**
+   * ヘッダのボタンから開く箱（コインの履歴・用語辞典・設定）を、ボタンの真下へ寄せる。
+   * 右端をボタンの右端にそろえ、左右どちらも画面の端から最低8pxは空ける。
+   * 右端だけを見ていると、右から2つめのボタンの箱がスマートフォンで左へはみ出す。
+   */
+  function placeUnderButton(pop, btn) {
+    var r = btn.getBoundingClientRect();
+    var most = window.innerWidth - pop.offsetWidth - 8;
+    pop.style.top = Math.round(r.bottom + 8) + 'px';
+    pop.style.left = 'auto';
+    pop.style.right = Math.max(8, Math.min(most, Math.round(window.innerWidth - r.right))) + 'px';
+  }
+
+  /**
    * ヘッダのコインを押したときの開閉。箱は body 直下にあるので、位置は自分で測って
-   * ボタンの真下へ寄せる（設定パネル setupSettings と同じ作り）。
+   * ボタンの真下へ寄せる（{@link placeUnderButton}）。
    */
   function setupCoinLog() {
     var btn = document.getElementById('statCafe');
@@ -8186,15 +8197,11 @@
 
     function isOpen() { return !pop.hidden; }
 
-    function place() {
-      var r = btn.getBoundingClientRect();
-      pop.style.top = Math.round(r.bottom + 8) + 'px';
-      pop.style.left = 'auto';
-      // 右端をボタンの右端にそろえ、画面外に出ないよう最低8pxは残す
-      pop.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
-    }
+    function place() { placeUnderButton(pop, btn); }
 
     function open() {
+      closeSettings();         // 同じ列から2枚が重なって出ないように
+      closeGlossary();
       pop.innerHTML = coinLogHtml();
       pop.hidden = false;
       btn.setAttribute('aria-expanded', 'true');
@@ -9056,13 +9063,7 @@
 
     function isOpen() { return !pop.hidden; }
 
-    function place() {
-      var r = btn.getBoundingClientRect();
-      pop.style.top = Math.round(r.bottom + 8) + 'px';
-      pop.style.left = 'auto';
-      // 右端をボタンの右端にそろえ、画面外に出ないよう最低8pxは残す
-      pop.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
-    }
+    function place() { placeUnderButton(pop, btn); }
 
     function open() {
       closeCoinLog();          // 同じ列から2枚が重なって出ないように
@@ -9172,12 +9173,7 @@
       return l ? displayLessonId(l) + ' ' + l.title : lessonId;
     }
 
-    function place() {
-      var r = btn.getBoundingClientRect();
-      pop.style.top = Math.round(r.bottom + 8) + 'px';
-      pop.style.left = 'auto';
-      pop.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
-    }
+    function place() { placeUnderButton(pop, btn); }
 
     function refreshList() {
       var list = pop.querySelector('#glossaryList');
@@ -9185,10 +9181,9 @@
         list.innerHTML = window.JQGlossary.renderList(currentQuery, currentCat, lessonLabel);
       }
       [].forEach.call(pop.querySelectorAll('[data-glossary-cat]'), function (tab) {
-        var active = tab.getAttribute('data-glossary-cat') === currentCat;
-        tab.classList.toggle('is-active', active);
-        tab.setAttribute('aria-pressed', String(active));
+        tab.setAttribute('aria-checked', String(tab.getAttribute('data-glossary-cat') === currentCat));
       });
+      pop.querySelector('#glossaryClear').hidden = !currentQuery;
     }
 
     function open() {
@@ -9216,6 +9211,13 @@
     pop.addEventListener('click', function (e) {
       var hit = e.target.closest ? e.target.closest('[data-role="close"]') : null;
       if (hit) { close(true); return; }
+      if (e.target.closest && e.target.closest('#glossaryClear')) {
+        var input = pop.querySelector('#glossarySearch');
+        input.value = currentQuery = '';
+        refreshList();
+        input.focus();
+        return;
+      }
       var tab = e.target.closest ? e.target.closest('[data-glossary-cat]') : null;
       if (tab) {
         currentCat = tab.getAttribute('data-glossary-cat') || 'all';

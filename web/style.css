@@ -734,120 +734,63 @@ body.toc-open.sidebar-hidden .content { --side-room: 0px; }
 }
 .settings-pop[hidden] { display: none; }   /* display:flex に勝たせるため後ろに置く */
 
-/* ミニ用語辞典。設定やコイン履歴と同じく body 直下の固定パネルとして開く */
-.glossary-pop {
-  position: fixed;
-  display: flex;
-  flex-direction: column;
-  width: min(440px, calc(100vw - 20px));
-  max-height: calc(100vh - var(--topbar-h) - 28px);
-  padding: 18px 20px 14px;
-  border-radius: 12px;
-  background: var(--bg-elev);
-  color: var(--text);
-  font-size: 13.5px;
-  line-height: 1.5;
-  box-shadow: 0 0 0 1px var(--edge), 0 14px 36px rgba(30, 16, 8, 0.28);
-  z-index: 130;
-}
-.glossary-pop[hidden] { display: none; }
-.glossary-controls {
-  flex: none;
-  margin-top: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.glossary-search {
-  width: 100%;
-  padding: 8px 11px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-code);
-  color: var(--text);
-  font: inherit;
-  font-size: 13.5px;
-}
-.glossary-search:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.glossary-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.glossary-tab {
-  padding: 4px 10px;
+/* ミニ用語辞典。箱（.settings-pop）・見出し・×・検索欄は、設定とサイドバーの
+   部品をそのまま使う。ここに書くのは、辞典にしか無い分野の帯と一覧、箱の幅だけ */
+.glossary-pop { width: min(440px, calc(100vw - 20px)); }
+.glossary-controls { display: flex; flex: none; flex-direction: column; gap: 8px; margin: 10px 0 4px; }
+/* 分野の帯。選んでいるものは、編のタブ（.part-tab.active）と同じ塗りで示す */
+.glossary-seg {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: 2px;
+  padding: 3px;
   border: 1px solid var(--border-soft);
-  border-radius: 999px;
-  background: var(--bg-elev-2);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.glossary-seg-btn {
+  padding: 5px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   color: var(--text-dim);
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
 }
-.glossary-tab:hover { color: var(--text); border-color: var(--outline); }
-.glossary-tab.is-active {
-  background: var(--pick);
-  border-color: var(--pick);
-  color: var(--on-pick);
-}
-.glossary-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  margin-top: 10px;
-  padding-right: 2px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.glossary-item {
-  padding: 10px 12px;
-  border: 1px solid var(--border-soft);
-  border-radius: 8px;
-  background: var(--bg-elev-2);
-}
-.glossary-item-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-.glossary-term { font-size: 14px; font-weight: 700; color: var(--text); }
-.glossary-cat {
-  flex: none;
-  font-size: 11px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--now);
-  color: var(--accent);
-  font-weight: 600;
-}
-.glossary-desc { margin: 0 0 6px; color: var(--text-dim); font-size: 13px; line-height: 1.55; }
+.glossary-seg-btn:hover { color: var(--text); }
+.glossary-seg-btn[aria-checked="true"] { background: var(--pick); color: var(--on-pick); }
+/* 左右の2pxは、例の縁（→「面の縁」）がスクロールの枠で切れないようにするため */
+.glossary-list { flex: 1; min-height: 0; margin: 0 -2px; padding: 0 2px; overflow-y: auto; }
+/* 区切りはコインの履歴と同じ細い線。分野は種類の表示なので、注意を引く色の札にしない */
+.glossary-item { padding: 12px 0; border-top: 1px solid var(--border-soft); }
+.glossary-item:first-child { border-top: 0; }
+.glossary-item-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.glossary-term { font-size: 14px; font-weight: 700; }
+.glossary-cat { flex: none; color: var(--text-dim); font-size: 12px; }
+.glossary-desc { margin: 3px 0 0; color: var(--text-dim); line-height: 1.6; }
 .glossary-example {
   display: block;
-  padding: 5px 8px;
-  margin-bottom: 6px;
+  margin-top: 6px;
+  padding: 6px 9px;
   border-radius: 6px;
-  background: var(--bg-code);
-  color: var(--text);
+  background: var(--bg-elev-2);
   font-family: var(--mono);
   font-size: 12px;
   overflow-x: auto;
 }
-.glossary-foot { display: flex; justify-content: flex-end; }
 .glossary-jump {
-  border: none;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
   background: none;
-  padding: 2px 4px;
   color: var(--accent);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
+  text-align: left;
 }
-.glossary-jump:hover { text-decoration: underline; }
-.glossary-empty { margin: 20px 0; text-align: center; color: var(--text-dim); font-size: 13px; }
+.glossary-jump:hover { text-decoration: underline; text-underline-offset: 3px; }
+.glossary-empty { margin: 8px 0 2px; color: var(--text-dim); font-size: 12px; }
 
 .settings-top {
   display: flex;
@@ -869,7 +812,10 @@ body.toc-open.sidebar-hidden .content { --side-room: 0px; }
   flex: 1;
   min-height: 0;         /* これが無いと中身の高さで伸びてスクロールしなくなる */
   overflow-y: auto;
-  margin-top: 10px;
+  /* スイッチの行（.settings-switch）を左右へ5pxずつ広げ、文字の左端を見出しとそろえる。
+     その分の余白をここに持たせておかないと、はみ出した幅で横スクロールバーが出る */
+  margin: 10px -6px 0;
+  padding: 0 6px;
 }
 .settings-group { padding-top: 11px; border-top: 1px solid var(--border-soft); }
 .settings-group:first-child { padding-top: 0; border-top: 0; }
@@ -970,13 +916,12 @@ body.toc-open.sidebar-hidden .content { --side-room: 0px; }
 
 /* 選択肢から1つを選ぶ行（テーマ・コードの文字サイズ → web/app.js の settingsSelectHtml）。
    左に名前、右にいまの値。押すと一覧が開く。一覧はブラウザのものを使う（→ .review-select）。
-   名前の左端は、下のスイッチの行と同じ 5px にそろえる。 */
+   名前の左端は、下のスイッチの行とそろえる。 */
 .settings-pick {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 5px;
   color: var(--text);
   font-size: 13px;
   font-weight: 700;
@@ -999,14 +944,13 @@ body.toc-open.sidebar-hidden .content { --side-room: 0px; }
 .settings-pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* オン/オフの1行（報酬の通知・更新の確認 → web/app.js の settingsSwitchHtml）。
-   入切の2つしかないものは、一覧を開かせるより行1本のほうが早い。
-   左右の padding は 5px（.settings-pick と同じ）。見出しの左端（0）へそろえようと
-   親へ負のmarginを掛けると、.settings-body に横スクロールバーが出る。 */
+   入切の2つしかないものは、一覧を開かせるより行1本のほうが早い。 */
 .settings-switch {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
+  width: calc(100% + 10px);
+  margin: 0 -5px;
   padding: 5px;
   border: 0;
   border-radius: 7px;
@@ -1063,9 +1007,9 @@ body.toc-open.sidebar-hidden .content { --side-room: 0px; }
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 2px;
+  padding: 4px 0;
   color: var(--text-dim);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   list-style: none;
@@ -2724,18 +2668,9 @@ body.view-onboarding .content { margin-right: 0; }
   bottom: calc(100% + 7px);
 }
 .equipment-help-title,
-.equipment-help-body,
-.equipment-help-foot { display: block; }
+.equipment-help-body { display: block; }
 .equipment-help-title { margin-bottom: 3px; color: var(--info); font-size: 13px; font-weight: 700; }
 .equipment-help-body { color: var(--text-dim); font-size: 13px; line-height: 1.6; }
-.equipment-help-foot {
-  margin-top: 7px;
-  padding-top: 7px;
-  border-top: 1px solid var(--border-soft);
-  color: var(--text-dim);
-  font-size: 12px;
-  line-height: 1.5;
-}
 .per-minute-unit { white-space: nowrap; }
 .equipment-rank-track {
   display: grid;
@@ -4232,7 +4167,7 @@ pre.code-plain { color: var(--text); }
   line-height: 1.4;
   overflow-wrap: break-word;
 }
-/* 閉じる×。通知と獲得の履歴で同じものを使う（同じ場所・同じ大きさで出るため） */
+/* 閉じる×。通知・獲得の履歴・設定・用語辞典で同じものを使う（同じ場所・同じ大きさで出るため） */
 .toast-close,
 .coin-log-close,
 .settings-close {
@@ -4927,8 +4862,7 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
 .equipment-next em,
 .equipment-shortage,
 .upgrade-tier-head small,
-.upgrade-body small,
-.equipment-help-foot { font-size: 12px; }
+.upgrade-body small { font-size: 12px; }
 .cafe-item-body p,
 .cafe-section-heading p,
 .equipment-help-body { font-size: 13px; }
@@ -5138,6 +5072,8 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
   .topbar { gap: 6px; }
   .top-nav { gap: 8px; }
   .brand-logo { height: 17px; }
+  .glossary-seg { gap: 0; }
+  .glossary-seg-btn { font-size: 11px; }
 }
 
 @media (max-width: 760px) and (orientation: portrait) {
@@ -5241,6 +5177,9 @@ pre.code,
   outline-offset: 2px;
 }
 [data-theme="contrast"] .topbar button:focus-visible { outline-offset: -4px; }
+/* 検索欄は、中の入力欄ではなく枠ごと囲む（入力欄だけだと虫めがねに重なる） */
+[data-theme="contrast"] .side-search-input:focus-visible { outline: 0; }
+[data-theme="contrast"] .side-search-field:has(.side-search-input:focus-visible) { outline: 3px solid var(--accent); }
 /* 文中のコード片は、字の色だけでなく枠でも見分けられるようにする */
 [data-theme="contrast"] .inline-code { box-shadow: inset 0 0 0 1px var(--edge-soft); }
 [data-theme="contrast"] .soft-btn { border-color: var(--outline); }

@@ -2017,6 +2017,38 @@ const HELPERS = `window.__t = {
   check(Object.values(edges).every(([left, right]) => left === right && left <= 12),
     '設定のボタンは、左の三本線と同じだけ画面の右端に寄っている', edges);
 
+  // ── ヘッダから開く箱（コインの履歴・用語辞典・設定）は、同じ作りにそろえる ──────────
+  // ×は1つの部品なので、名前を付け違えるとブラウザ標準の灰色のボタンが出る。
+  const panels = await ev(`(() => {
+    const look = id => {
+      const pop = document.getElementById(id);
+      const box = pop.getBoundingClientRect();
+      const x = pop.querySelector('[data-role="close"]');
+      const css = getComputedStyle(x);
+      const at = x.getBoundingClientRect();
+      return { shown: !pop.hidden, inside: box.left >= 0 && box.right <= innerWidth,
+        close: [css.width, css.height, css.fontSize, css.color, css.borderTopWidth, css.borderRadius,
+          Math.round(box.right - at.right), Math.round(at.top - box.top)].join(' ') };
+    };
+    document.getElementById('glossaryBtn').click();
+    const glossary = look('glossaryPop');
+    const segs = [].map.call(document.querySelectorAll('.glossary-seg button'), b => Math.round(b.getBoundingClientRect().top));
+    document.getElementById('settingsBtn').click();
+    const settings = look('settingsPop');
+    const swap = document.getElementById('glossaryPop').hidden;
+    document.getElementById('glossaryBtn').click();
+    document.getElementById('statCafe').click();
+    const alone = document.getElementById('glossaryPop').hidden && !document.getElementById('coinLog').hidden;
+    const coins = look('coinLog');
+    document.getElementById('statCafe').click();
+    return { glossary, settings, coins: coins.shown, swap, alone, oneRow: segs.every(top => top === segs[0]) };
+  })()`);
+  check(panels.glossary.shown && panels.settings.shown && panels.glossary.close === panels.settings.close,
+    '用語辞典の×は、設定の×と同じ見た目で同じ位置にある', panels);
+  check(panels.glossary.inside && panels.settings.inside && panels.oneRow,
+    'スマートフォンの幅でも、用語辞典と設定は画面からはみ出さない（分野の帯も1段に収まる）', panels);
+  check(panels.swap && panels.alone && panels.coins, 'ヘッダから開く箱は、2枚同時に出ない', panels);
+
   // 狭い画面では一覧が本文の上に重なるので、レッスンを選んだら閉じる
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await open('#menu');
