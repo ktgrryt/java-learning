@@ -631,17 +631,14 @@
     },
     {
       "id": "57-5",
-      "title": "実務で安全にファイルを扱う",
+      "title": "文字コードと、大きなファイルの読み方",
       "objectiveIds": [
-        "ch57-o4",
-        "ch57-o5"
+        "ch57-o4"
       ],
-      "explanation": "この回でできるようになること … **文字コード（UTF-8）の明示・`Files.lines` で大容量ファイルを1行ずつ読む方法・パストラバーサルを防ぐパス検査を書く**。\n\nコード課題では `Files.lines` とパス検査を使い、折りたたみの内容もクイズ・章末演習で問います。\n\n## まず「文字」と「バイト」を区別する\n\nテキストファイルの実体はバイト列です。Javaの `String` とバイト列を相互に変換する規則が**文字コード（charset）**です。書く側と読む側で規則が違うと、文字化けしたり読み込みに失敗したりします。\n\n`Files.readString(path)` と `Files.writeString(path, text)` の文字コードを省いた呼び出し（オーバーロード）はUTF-8を使います。ただし、外部システムと受け渡すファイルでは `StandardCharsets.UTF_8` を明記すると、ファイル仕様がコードから分かります。\n\n```java\nFiles.writeString(path, text, StandardCharsets.UTF_8);\nString restored = Files.readString(path, StandardCharsets.UTF_8);\n```\n\n相手からUTF-16LEやShift_JISを指定されたら、それに合わせます。\n\n## 大きなファイルは少しずつ読む\n\n`readString` と `readAllLines` はファイル全体をメモリへ載せます。設定ファイルのように小さいと分かっている場合には便利ですが、ログやCSVのように大きくなり得るファイルには向きません。\n\n`Files.lines(path, UTF_8)` は行を必要になった分だけ読む `Stream<String>` を返します。ファイルを開いたままにするので、`try ( … )` で確実に閉じます。\n\n```java\ntry (Stream<String> lines = Files.lines(path, StandardCharsets.UTF_8)) {\n    long errors = lines.filter(line -> line.startsWith(\"ERROR\")).count();\n}\n```\n\n`Stream` は、要素が1つずつ流れてくる通り道です。この回で使う操作は3つだけです。\n\n| 書き方 | すること |\n|---|---|\n| `lines.filter(条件)` | 条件（`Predicate`）に合うものだけを通す |\n| `.count()` | 通ってきた数を数える（結果は `long`） |\n| `.toList()` | 通ってきたものを `List` にまとめる |\n\n1つの `Stream` は一度限りなので、再検索時は開き直します（詳しい操作は実践・開発基盤編で学びます）。\n\n:::more フォルダーを作る・中身を一覧にする\n`Files.createDirectories(dir)` は、存在しない親ディレクトリも含めて作ります。すでに存在していても成功するため、業務処理の準備に使いやすいメソッドです。`Files.list(dir)` は直下だけ、`Files.walk(dir)` は子孫までたどります。どちらも開いたディレクトリを保持するStreamなのでtry-with-resourcesで閉じます。\n\n一覧にはディレクトリも混ざります。通常のファイルだけを扱いたいときは `Files.isRegularFile(path)` で、ディレクトリかどうかは `Files.isDirectory(path)` で判定します。表示や比較にファイル名だけが必要なときは `path.getFileName()` を使います。\n:::\n\n## パストラバーサルを防ぐ\n\n利用者が `../secret.txt` や絶対パスを入力できると、意図した保存先の外を読んだり書いたりする**パストラバーサル**につながります。基準ディレクトリを絶対パスにして正規化（`.` や `..` を整理）し、入力を結合した結果が基準の内側か確認します。\n\n```java\nPath base = Path.of(\"uploads\").toAbsolutePath().normalize();\nPath candidate = base.resolve(userInput).normalize();\nif (!candidate.startsWith(base) || candidate.equals(base)) {\n    throw new IllegalArgumentException(\"許可されていないパス\");\n}\n```\n\nこれで、`..` や絶対パスを使って外へ出る入力を断れます。\n\n:::more シンボリックリンクがある環境では\n`normalize()` は文字列上の整理で、シンボリックリンク（別の場所を指すショートカットのようなファイル）の行き先までは確認しません。攻撃者が基準ディレクトリ内にリンクを作れる環境では、リンクを禁止するか、存在するパスを `toRealPath()` で解決して基準の実体パス内か追加確認します。\n:::\n\n:::more 書き込みの途中で止まっても、ファイルを壊さない方法\n対象ファイルへ直接書くと、書き込み中の停止で途中までの内容が残ります。そこで同じディレクトリに一時ファイルを作り、書き込みを閉じてから移動で置き換えます。\n\n```java\nPath temp = Files.createTempFile(target.getParent(), \"settings-\", \".tmp\");\ntry {\n    Files.writeString(temp, newText, StandardCharsets.UTF_8);\n    Files.move(temp, target,\n            StandardCopyOption.ATOMIC_MOVE,\n            StandardCopyOption.REPLACE_EXISTING);\n} finally {\n    Files.deleteIfExists(temp);\n}\n```\n\n`ATOMIC_MOVE` は対応するファイルシステムなら、移動を不可分な操作（途中の状態が見えない1回の切り替え）として行います。ただしJava仕様では、これを指定すると他のオプションは無視され、対象がすでに存在する場合に置き換えるか失敗するかは実装依存です。つまり `REPLACE_EXISTING` も一緒に渡すだけで、すべての環境に原子的な置き換えを保証できるわけではありません。対象のファイルシステムで動作を確認し、未対応なら `AtomicMoveNotSupportedException` を受けて、非原子的な移動へ切り替えるか処理を失敗させるかを要件で決めます。権限不足など別の `IOException` まで安易にフォールバック（別の方法へ切り替えること）させないことも重要です。また、原子的な切り替えは「停電後も必ずディスクに残る」という耐久性まで保証するものではありません。\n:::\n\n公式資料: [Files](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html) / [Path](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Path.html) / [StandardCopyOption](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/StandardCopyOption.html)",
+      "explanation": "この回でできるようになること … **文字コード（UTF-8）を明示してファイルを読み書きし、大きなファイルは `Files.lines` で1行ずつ処理する**。\n\n## まず「文字」と「バイト」を区別する\n\nテキストファイルの実体はバイト列です。Javaの `String` とバイト列を相互に変換する規則が**文字コード（charset）**です。書く側と読む側で規則が違うと、文字化けしたり読み込みに失敗したりします。\n\n`Files.readString(path)` と `Files.writeString(path, text)` の文字コードを省いた呼び出し（オーバーロード）はUTF-8を使います。ただし、外部システムと受け渡すファイルでは `StandardCharsets.UTF_8` を明記すると、ファイル仕様がコードから分かります。\n\n```java\nFiles.writeString(path, text, StandardCharsets.UTF_8);\nString restored = Files.readString(path, StandardCharsets.UTF_8);\n```\n\n相手からUTF-16LEやShift_JISを指定されたら、それに合わせます。\n\n## 大きなファイルは少しずつ読む\n\n`readString` と `readAllLines` はファイル全体をメモリへ載せます。設定ファイルのように小さいと分かっている場合には便利ですが、ログやCSVのように大きくなり得るファイルには向きません。\n\n`Files.lines(path, UTF_8)` は行を必要になった分だけ読む `Stream<String>` を返します。ファイルを開いたままにするので、`try ( … )` で確実に閉じます。\n\n```java\ntry (Stream<String> lines = Files.lines(path, StandardCharsets.UTF_8)) {\n    long errors = lines.filter(line -> line.startsWith(\"ERROR\")).count();\n}\n```\n\n`Stream` は、要素が1つずつ流れてくる通り道です。この回で使う操作は3つだけです。\n\n| 書き方 | すること |\n|---|---|\n| `lines.filter(条件)` | 条件（`Predicate`）に合うものだけを通す |\n| `.count()` | 通ってきた数を数える（結果は `long`） |\n| `.toList()` | 通ってきたものを `List` にまとめる |\n\n1つの `Stream` は一度限りなので、再検索時は開き直します（詳しい操作は実践・開発基盤編で学びます）。\n\n:::more フォルダーを作る・中身を一覧にする\n`Files.createDirectories(dir)` は、存在しない親ディレクトリも含めて作ります。すでに存在していても成功するため、業務処理の準備に使いやすいメソッドです。`Files.list(dir)` は直下だけ、`Files.walk(dir)` は子孫までたどります。どちらも開いたディレクトリを保持するStreamなのでtry-with-resourcesで閉じます。\n\n一覧にはディレクトリも混ざります。通常のファイルだけを扱いたいときは `Files.isRegularFile(path)` で、ディレクトリかどうかは `Files.isDirectory(path)` で判定します。表示や比較にファイル名だけが必要なときは `path.getFileName()` を使います。\n:::\n\n公式資料: [Files](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html) / [StandardCharsets](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/charset/StandardCharsets.html)",
       "points": [
         "外部とのテキスト入出力では文字コードを明示し、書く側と読む側の契約をそろえる",
-        "大きくなり得るファイルは `Files.lines` で少しずつ処理する",
-        "利用者のパスは基準ディレクトリから解決し、正規化後も内側か検査する",
-        "重要なファイルは同じディレクトリの一時ファイルへ書き、閉じてから原子的な移動を試す"
+        "大きくなり得るファイルは `Files.lines` で少しずつ処理し、`try-with-resources` で閉じる"
       ],
       "samples": [
         {
@@ -737,7 +734,92 @@
           ],
           "answer": 2,
           "explanation": "`readAllLines` と `readString` は、ファイル全体をメモリへ載せるので数GBでは足りません。分割してコピーする方法も、結局同じ量を読むうえに一時ファイルまで作ります。`Files.lines` なら必要な行を順に読めるので、一定のメモリで絞り込めます。ファイルを保持するので `try-with-resources` で閉じます。"
+        }
+      ]
+    },
+    {
+      "id": "57-7",
+      "title": "パストラバーサルと、安全なファイル更新",
+      "objectiveIds": [
+        "ch57-o5"
+      ],
+      "explanation": "この回でできるようになること … **利用者から受け取ったパスが基準ディレクトリの外へ出ないか検査し、一時ファイルを使った安全なファイル更新の考え方を知る**。\n\n## パストラバーサルを防ぐ\n\n利用者が `../secret.txt` や絶対パスを入力できると、意図した保存先の外を読んだり書いたりする**パストラバーサル**につながります。基準ディレクトリを絶対パスにして正規化（`.` や `..` を整理）し、入力を結合した結果が基準の内側か確認します。\n\n```java\nPath base = Path.of(\"uploads\").toAbsolutePath().normalize();\nPath candidate = base.resolve(userInput).normalize();\nif (!candidate.startsWith(base) || candidate.equals(base)) {\n    throw new IllegalArgumentException(\"許可されていないパス\");\n}\n```\n\nこれで、`..` や絶対パスを使って外へ出る入力を断れます。\n\n:::more シンボリックリンクがある環境では\n`normalize()` は文字列上の整理で、シンボリックリンク（別の場所を指すショートカットのようなファイル）の行き先までは確認しません。攻撃者が基準ディレクトリ内にリンクを作れる環境では、リンクを禁止するか、存在するパスを `toRealPath()` で解決して基準の実体パス内か追加確認します。\n:::\n\n:::more 書き込みの途中で止まっても、ファイルを壊さない方法\n対象ファイルへ直接書くと、書き込み中の停止で途中までの内容が残ります。そこで同じディレクトリに一時ファイルを作り、書き込みを閉じてから移動で置き換えます。\n\n```java\nPath temp = Files.createTempFile(target.getParent(), \"settings-\", \".tmp\");\ntry {\n    Files.writeString(temp, newText, StandardCharsets.UTF_8);\n    Files.move(temp, target,\n            StandardCopyOption.ATOMIC_MOVE,\n            StandardCopyOption.REPLACE_EXISTING);\n} finally {\n    Files.deleteIfExists(temp);\n}\n```\n\n`ATOMIC_MOVE` は対応するファイルシステムなら、移動を不可分な操作（途中の状態が見えない1回の切り替え）として行います。ただしJava仕様では、これを指定すると他のオプションは無視され、対象がすでに存在する場合に置き換えるか失敗するかは実装依存です。つまり `REPLACE_EXISTING` も一緒に渡すだけで、すべての環境に原子的な置き換えを保証できるわけではありません。対象のファイルシステムで動作を確認し、未対応なら `AtomicMoveNotSupportedException` を受けて、非原子的な移動へ切り替えるか処理を失敗させるかを要件で決めます。権限不足など別の `IOException` まで安易にフォールバック（別の方法へ切り替えること）させないことも重要です。また、原子的な切り替えは「停電後も必ずディスクに残る」という耐久性まで保証するものではありません。\n:::\n\n公式資料: [Files](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html) / [Path](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Path.html) / [StandardCopyOption](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/StandardCopyOption.html)",
+      "points": [
+        "利用者のパスは基準ディレクトリから解決し、正規化後も内側か検査する",
+        "重要なファイルは同じディレクトリの一時ファイルへ書き、閉じてから原子的な移動を試す"
+      ],
+      "samples": [
+        {
+          "caption": "基準ディレクトリの内側かどうかを resolve と normalize で判定する",
+          "code": "import java.nio.file.Path;\n\npublic class Main {\n    public static void main(String[] args) {\n        Path base = Path.of(\"uploads\").toAbsolutePath().normalize();\n        String[] inputs = {\"images/a.txt\", \"../secret.txt\", \".\"};\n\n        for (String input : inputs) {\n            Path candidate = base.resolve(input).normalize();\n            boolean allowed = candidate.startsWith(base) && !candidate.equals(base);\n            System.out.println(input + \" -> \" + (allowed ? \"ALLOW\" : \"REJECT\"));\n        }\n    }\n}\n",
+          "expected": "images/a.txt -> ALLOW\n../secret.txt -> REJECT\n. -> REJECT"
+        }
+      ],
+      "task": "入力されたパスが、`uploads` フォルダの中に収まっているかを調べます。`base` はひな形にあります。\n\n1. `base.resolve(input).normalize()` で、行き先の `candidate` を作る\n2. `candidate` が `base` そのもの、または `base` の外なら、`REJECT` と出力する\n3. 内側なら、`ALLOW ` のうしろに `base.relativize(candidate)` を付けて出力する（`base.relativize(candidate)` は、`base` から見た `candidate` への相対パスを返します）\n\n入力は、ファイルパスが1つ（空白なし。`..` を含むパスや絶対パスも来ます）です。`images/a.png` なら `ALLOW images/a.png`、`../secret.txt` なら `REJECT` と出力します。",
+      "starterCode": "import java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        String input = new Scanner(System.in).next();\n        Path base = Path.of(\"uploads\").toAbsolutePath().normalize();\n        // resolveしてから、baseの内側か確認しよう\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "通常の子ファイル",
+          "stdin": "images/a.txt",
+          "expected": "ALLOW images/a.txt"
         },
+        {
+          "label": "親へ脱出",
+          "stdin": "../secret.txt",
+          "expected": "REJECT"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "途中から親へ脱出",
+          "stdin": "images/../../secret.txt",
+          "expected": "REJECT"
+        },
+        {
+          "label": "カレント表記を整理",
+          "stdin": "./safe.txt",
+          "expected": "ALLOW safe.txt"
+        },
+        {
+          "label": "基準自身はファイルとして拒否",
+          "stdin": ".",
+          "expected": "REJECT"
+        },
+        {
+          "label": "絶対パス",
+          "stdin": "/tmp/outside.txt",
+          "expected": "REJECT"
+        }
+      ],
+      "hints": [
+        "比較する前にbaseとcandidateの両方を `toAbsolutePath().normalize()` した状態へそろえます。",
+        "許可条件は `candidate.startsWith(base) && !candidate.equals(base)` です。",
+        "表示には入力文字列をそのまま使わず、検査済みの `base.relativize(candidate)` を使います。"
+      ],
+      "solution": "import java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        String input = new Scanner(System.in).next();\n        Path base = Path.of(\"uploads\").toAbsolutePath().normalize();\n        Path candidate = base.resolve(input).normalize();\n        if (!candidate.startsWith(base) || candidate.equals(base)) {\n            System.out.println(\"REJECT\");\n        } else {\n            System.out.println(\"ALLOW \" + base.relativize(candidate));\n        }\n    }\n}\n",
+      "sourceChecks": [
+        {
+          "pattern": "\\.resolve\\s*\\(",
+          "minimum": 1,
+          "message": "利用者入力は基準ディレクトリからresolveしてください。"
+        },
+        {
+          "pattern": "\\.normalize\\s*\\(",
+          "minimum": 2,
+          "message": "`..` を整理してから比較できるよう、baseとcandidateをnormalizeしてください。"
+        },
+        {
+          "pattern": "\\.startsWith\\s*\\(",
+          "minimum": 1,
+          "message": "解決後のcandidateがbaseの内側かstartsWithで確認してください。"
+        },
+        {
+          "pattern": "\\.relativize\\s*\\(",
+          "minimum": 1,
+          "message": "許可後の表示には、検査済みのパスからrelativizeした値を使ってください。"
+        }
+      ],
+      "quiz": [
         {
           "question": "基準ディレクトリに利用者入力をresolveしたあとに必要な確認はどれですか。",
           "choices": [
@@ -759,75 +841,6 @@
           ],
           "answer": 1,
           "explanation": "未対応なら例外になり、黙って通常の移動へ切り替わることはありません（切り替わったとしても原子性は保てません）。一時ファイルへ書いてコピーする方法も、途中の状態を見られる可能性が残ります。`REPLACE_EXISTING` は既存ファイルを置き換える指定で、原子性とは別です。未対応の環境では、失敗させるか保証を弱めて移動するかをデータの重要度から決めます。"
-        }
-      ],
-      "extraTasks": [
-        {
-          "kind": "drill",
-          "task": "入力されたパスが、`uploads` フォルダの中に収まっているかを調べます。`base` はひな形にあります。\n\n1. `base.resolve(input).normalize()` で、行き先の `candidate` を作る\n2. `candidate` が `base` そのもの、または `base` の外なら、`REJECT` と出力する\n3. 内側なら、`ALLOW ` のうしろに `base.relativize(candidate)` を付けて出力する（`base.relativize(candidate)` は、`base` から見た `candidate` への相対パスを返します）\n\n入力は、ファイルパスが1つ（空白なし。`..` を含むパスや絶対パスも来ます）です。`images/a.png` なら `ALLOW images/a.png`、`../secret.txt` なら `REJECT` と出力します。",
-          "starterCode": "import java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        String input = new Scanner(System.in).next();\n        Path base = Path.of(\"uploads\").toAbsolutePath().normalize();\n        // resolveしてから、baseの内側か確認しよう\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "通常の子ファイル",
-              "stdin": "images/a.txt",
-              "expected": "ALLOW images/a.txt"
-            },
-            {
-              "label": "親へ脱出",
-              "stdin": "../secret.txt",
-              "expected": "REJECT"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "途中から親へ脱出",
-              "stdin": "images/../../secret.txt",
-              "expected": "REJECT"
-            },
-            {
-              "label": "カレント表記を整理",
-              "stdin": "./safe.txt",
-              "expected": "ALLOW safe.txt"
-            },
-            {
-              "label": "基準自身はファイルとして拒否",
-              "stdin": ".",
-              "expected": "REJECT"
-            },
-            {
-              "label": "絶対パス",
-              "stdin": "/tmp/outside.txt",
-              "expected": "REJECT"
-            }
-          ],
-          "hints": [
-            "比較する前にbaseとcandidateの両方を `toAbsolutePath().normalize()` した状態へそろえます。",
-            "許可条件は `candidate.startsWith(base) && !candidate.equals(base)` です。",
-            "表示には入力文字列をそのまま使わず、検査済みの `base.relativize(candidate)` を使います。"
-          ],
-          "solution": "import java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        String input = new Scanner(System.in).next();\n        Path base = Path.of(\"uploads\").toAbsolutePath().normalize();\n        Path candidate = base.resolve(input).normalize();\n        if (!candidate.startsWith(base) || candidate.equals(base)) {\n            System.out.println(\"REJECT\");\n        } else {\n            System.out.println(\"ALLOW \" + base.relativize(candidate));\n        }\n    }\n}\n",
-          "sourceChecks": [
-            {
-              "pattern": "\\.resolve\\s*\\(",
-              "minimum": 1,
-              "message": "利用者入力は基準ディレクトリからresolveしてください。"
-            },
-            {
-              "pattern": "\\.normalize\\s*\\(",
-              "minimum": 2,
-              "message": "`..` を整理してから比較できるよう、baseとcandidateをnormalizeしてください。"
-            },
-            {
-              "pattern": "\\.startsWith\\s*\\(",
-              "minimum": 1,
-              "message": "解決後のcandidateがbaseの内側かstartsWithで確認してください。"
-            },
-            {
-              "pattern": "\\.relativize\\s*\\(",
-              "minimum": 1,
-              "message": "許可後の表示には、検査済みのパスからrelativizeした値を使ってください。"
-            }
-          ]
         }
       ]
     },
