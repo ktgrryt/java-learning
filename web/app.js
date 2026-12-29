@@ -4796,8 +4796,6 @@
       '<span class="equipment-help-tip" id="' + tipId + '" role="tooltip">' +
       '<span class="equipment-help-title">' + esc(help.name) + '</span>' +
       '<span class="equipment-help-body">' + esc(help.body) + '</span>' +
-      '<span class="equipment-help-foot">新しい設備に買い替えると、' +
-      '効果も新しいほうに置き換わります（前の設備の分とは足しません）。</span>' +
       '</span></span></span></div>' +
       '<strong>' + (tier ? 'Lv.' + tier : 'まだ無い') + '</strong></header>';
   }
