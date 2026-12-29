@@ -974,16 +974,18 @@ function connect(url) {
     await open('decor');
     out.decor = await buy([...document.querySelectorAll('.cafe-decor-card')].find(b => !b.disabled && !b.classList.contains('owned') && !b.classList.contains('secret')));
     await open('items');
-    const itemButton = document.querySelector('#cafePanelitems .cafe-item-buy:not(:disabled)');
-    const item = c2.items.find(i => i.id === itemButton.dataset.id);
     const goods = () => CafeScene.shelfView().goods.map(g => g.name);
     for (let i = 0; i < 40 && CafeScene.shelfView().near < 1; i++) { await wait(100); }
+    const itemButton = document.querySelector('#cafePanelitems .cafe-item-buy:not(:disabled)');     // 待つ間に描き替わるので、ここで取る
+    const item = c2.items.find(i => i.id === itemButton.dataset.id);
     const before = goods();
     out.item = await buy(itemButton);
     const prop = CafeScene.propOf('item', item);
+    for (let i = 0; i < 40 && goods().indexOf(prop) < 0; i++) { await wait(100); }
     out.shelf = { prop, before, after: goods() };
     // 棚の品を押すと揺れて、名前と効果を言う
     const good = CafeScene.shelfView().goods.find(g => g.name === prop);
+    if (!good) { out.shelf.toast = document.getElementById('toast').textContent; out.shelf.said = ''; out.shelf.name = item.name; return out; }
     const tap = (x, y) => {
       const slot = document.getElementById('cafeSceneSlot');
       ['pointerdown', 'pointerup'].forEach(type => slot.dispatchEvent(new PointerEvent(type,
