@@ -21,6 +21,7 @@ import people  # noqa: E402
 import props  # noqa: E402
 import rooms  # noqa: E402
 import shops  # noqa: E402
+import showcase  # noqa: E402
 import specials  # noqa: E402
 import stage  # noqa: E402
 import stall  # noqa: E402
@@ -116,6 +117,11 @@ def one_shop(n, a):
         return folk('shop-%02d' % n)
     if a.what == 'seats':
         return covers(n, a, os.path.join(a.out, 'shop-%02d.webp' % n))
+    if a.what == 'shelf':
+        shelf_close(n)
+        p = os.path.join(a.work, 'shelf-%02d.png' % n)
+        stage.render(p)
+        return stage.finish(p, os.path.join(a.out, 'shelf-%02d.webp' % n), light=lt, part=CLOSE)
     p = os.path.join(a.work, 'shop-%02d.png' % n)
     stage.render(p)
     dst = os.path.join(a.out, 'shop-%02d.webp' % n)
@@ -346,6 +352,12 @@ def folks(n, a):
         one_room(n, a)
 
 
+def shelf(n, a):
+    """コレクション棚に寄ったときの絵。"""
+    a.scale = CLOSE
+    one_shop(n, a) if n == 1 else one_room(n, a)
+
+
 def reliefs(n, a):
     one_shop(n, a)
     if n > 1:
@@ -418,6 +430,11 @@ def one_room(n, a):
         return folk('room-%02d' % n)
     if a.what == 'seats':
         return covers(n, a, os.path.join(a.out, 'room-%02d.webp' % n))
+    if a.what == 'shelf':
+        shelf_close(n)
+        p = os.path.join(a.work, 'shelf-%02d.png' % n)
+        stage.render(p)
+        return stage.finish(p, os.path.join(a.out, 'shelf-%02d.webp' % n), light=lt, part=CLOSE)
     p = os.path.join(a.work, 'room-%02d.png' % n)
     stage.render(p)
     dst = os.path.join(a.out, 'room-%02d.webp' % n)
@@ -904,11 +921,90 @@ def sheet(lt, a, kind, sets, gear=()):
     json.dump({k: [*pos[k], *v] for k, v in at.items()}, open(os.path.join(a.work, '%s-%s.json' % (kind, lt)), 'w'))
 
 
+CLOSE = 5       # コレクション棚へ寄ったときの絵（shelf-NN・goods-光）の細かさ。舞台の1に、この画素数を使う
+
+
+def foot(n):
+    """棚の足元の真ん中の、舞台での位置。"""
+    return stage.project(*showcase.SPOT[n])
+
+
+def frame(b):
+    """舞台の [左, 上, 右, 下] だけを描く。"""
+    r = kit.bpy.context.scene.render
+    r.use_border = r.use_crop_to_border = True
+    r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = b[0] / stage.W, b[2] / stage.W, 1 - b[3] / stage.H, 1 - b[1] / stage.H
+
+
+def shelf_box(n):
+    """棚に寄ったときの絵の範囲。棚の四方に、まわりの店へなじませる余白を付ける。"""
+    x, y, z = showcase.SPOT[n]
+    w, d = showcase.W / 2 + .1, showcase.D / 2 + .05
+    P = [stage.project(x + i * w, y + j * d, z + k) for i in (-1, 1) for j in (-1, 1) for k in (0, showcase.TOP + .1)]
+    return [math.floor(min(p[0] for p in P)) - 60, math.floor(min(p[1] for p in P)) - 40, math.ceil(max(p[0] for p in P)) + 60, math.ceil(max(p[1] for p in P)) + 40]
+
+
+def shelf_close(n):
+    """いま場にある店から、棚のまわりだけを細かく描く。棚の手前に重なる家具や照明は隠す。"""
+    b = shelf_box(n)
+    core = b[0] + 60, b[1] + 40, b[2] - 60, b[3] - 40
+    here = stage.project(*showcase.SPOT[n][:2])[1]
+    for x, y, obs in interiors.GROUPS:
+        if (x, y) == showcase.SPOT[n][:2] or stage.project(x, y)[1] <= here:
+            continue
+        P = [stage.project(*(o.matrix_world @ kit.Vector(c))) for o in obs if o.type != 'LIGHT' for c in o.bound_box]
+        if P and min(p[0] for p in P) < core[2] and max(p[0] for p in P) > core[0] and min(p[1] for p in P) < core[3] and max(p[1] for p in P) > core[1]:
+            for o in obs:
+                o.hide_render = True
+    frame(b)
+
+
+def goods(lt, a):
+    """コレクション棚に並ぶ品。自分の升に立たせて1つずつ、棚に落ちる影ごと描く。位置は棚の足元から測る。"""
+    from PIL import Image
+    ims, at = [], {}
+    n = {'day': 4, 'dusk': 7, 'night': 9, 'space': 14}[lt]
+    x, y, z = showcase.SPOT[n]
+    M, o0 = T((x, y, z)), foot(n)
+    for i, k in enumerate(ITEMS):
+        if a.put and k not in a.put.split(','):
+            continue
+        p = os.path.join(a.work, 'goods-%s-%s.png' % (lt, k))
+        kit.reset(sum(map(ord, k)))
+        stage.config(a.samples, CLOSE * a.scale, True)
+        stage.camera()
+        g = stage.lights(lt)['glow']
+        rooms.lights(lt)
+        stage.spill(lt)
+        props.LIGHT = lt
+        showcase.build(M, n, rooms.THEMES[n], g)
+        for o in kit.bpy.context.scene.objects:
+            if o.type in ('MESH', 'CURVE'):
+                if o.name.startswith('led'):
+                    o.visible_camera = False
+                else:
+                    o.is_shadow_catcher = True
+        obs = showcase.stock(k, specials.ITEMS[k][0], g)
+        showcase.turn(obs, M @ T(showcase.slot(i)))
+        P = [stage.project(*q) for o in obs for q in points(o)]
+        b = [math.floor(min(q[0] for q in P)) - 6, math.floor(min(q[1] for q in P)) - 6, math.ceil(max(q[0] for q in P)) + 14, math.ceil(max(q[1] for q in P)) + 6]
+        frame(b)
+        if not (a.keep and os.path.exists(p)):
+            stage.render(p)
+        im = stage.layer(Image.open(p), lt, CLOSE * a.scale)
+        ims.append((k, im))
+        at[k] = [round(b[0] - o0[0], 2), round(b[1] - o0[1], 2), b[2] - b[0], b[3] - b[1]]
+    im, pos = pack(ims, 1400)
+    save_layer(im, os.path.join(a.out, 'goods-%s.webp' % lt))
+    json.dump({k: [*pos[k], *v] for k, v in at.items()}, open(os.path.join(a.work, 'goods-%s.json' % lt), 'w'))
+
+
 ICON, ICON_COLS = 160, 8
-# 買い物の画面に出す品。名前は props.SETS と specials.ITEMS のもの。ここに無い品は、画面では絵文字のまま出る
-ICONS = [k for t in GEAR.values() for k in t] + (
-         'drip_statue tamper stampbook luckycoin madeleine megaphone rushbell boostblend truck holecake '
+# スペシャルアイテムの品。並びは CafeCatalog と同じで、コレクション棚の左上からの並びにもなる
+ITEMS = ('drip_statue tamper stampbook luckycoin madeleine megaphone rushbell boostblend truck holecake '
          'mapboard invitation toolbox droplet goldencoin notebook lifetrophy ooroaster pipeline threads hq triblend ctltower blueprint crown').split()
+# 買い物の画面に出す品。名前は props.SETS と specials.ITEMS のもの。ここに無い品は、画面では絵文字のまま出る
+ICONS = [k for t in GEAR.values() for k in t] + ITEMS
 
 
 def icons(a):
@@ -1222,6 +1318,10 @@ def index(a):
         assert len(at) == len(rows_), 'ランク%d の seats-%02d.webp が seats.json と合いません。描き直してください' % (n, n)
         seats_[n] = [q + [round(x - far * math.sin(math.radians(turn)), 3), round(y + far * math.cos(math.radians(turn)), 3), round(turn / 45) % 8, come, leave, round(up, 3), int(stand_)]
                      for q, ((x, y), turn, far, up, stand_, come, leave) in zip(at, rows_)]
+    shelves = {}
+    for n in range(1, 17):
+        b = shelf_box(n)
+        shelves[n] = [*(round(v, 1) for v in foot(n)), round(stage.project(*showcase.SPOT[n][:2], 0)[1]), b[0], b[1], b[2] - b[0], b[3] - b[1]]
     lines = lambda d: ',\n'.join('    %d: %s' % (k, json.dumps(v)) for k, v in d.items())
     folk_ = ',\n'.join('    "%s": %s' % (k, json.dumps(v)) for k, v in json.load(open(FOLK)).items() if v)
     enter = ',\n'.join('    %d: %s' % (n, json.dumps(nearer(n))) for n in range(1, 17))
@@ -1244,15 +1344,17 @@ def index(a):
                 ' *        座る場所の x, y（ここからは地面の座標）, 椅子の向き（45度単位）, 注文した所から椅子の横までの道, 椅子の横から帰りの列までの道, 席の高さの差, 立ち席なら 1]\n'
                 ' * folk: 背景の絵 → 絵に描き込まれていて動かない人 [頭の x, 頭の y, 足元の y, 誰か（web/cafe-talk.js の CAST。b は店の人、g は客）]\n'
                 ' * reliefs: 画素ごとの高さと日の当たり方の絵（relief-….webp）がある背景。人の影を物の形に沿って曲げるのに使う\n'
+                ' * shelves: ランク → コレクション棚 [足元の x, y, 奥行きの基準, 寄ったときの絵 shelf-NN.webp の x, y, 幅, 高さ（どれも舞台での値）]\n'
+                ' * goods: 光 → 棚に載る品 → [goods-光.webp 上の x, y, 棚の足元から測った x, y, 幅, 高さ]。絵は舞台の5倍の細かさ\n'
                 ' * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */\n'
-                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  doors: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  seats: {\n%s\n  },\n  folk: {\n%s\n  },\n  reliefs: %s,\n  icons: %s,\n  decorIcons: %s\n};\n"
-                % (h.hexdigest()[:10], props_, decor_, enter, lines(doors), lines(shift), lines(fronts_), lines(seats_), folk_, json.dumps(reliefs), json.dumps(ICONS), json.dumps(list(decor.ITEMS))))
+                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  doors: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  seats: {\n%s\n  },\n  folk: {\n%s\n  },\n  reliefs: %s,\n  shelves: {\n%s\n  },\n  goods: {\n%s\n  },\n  icons: %s,\n  decorIcons: %s\n};\n"
+                % (h.hexdigest()[:10], props_, decor_, enter, lines(doors), lines(shift), lines(fronts_), lines(seats_), folk_, json.dumps(reliefs), lines(shelves), rows('goods'), json.dumps(ICONS), json.dumps(list(decor.ITEMS))))
 
 
 if __name__ == '__main__':
     q = argparse.ArgumentParser()
-    q.add_argument('what', choices=['shop', 'room', 'seats', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index', 'paths', 'folk'])
-    q.add_argument('ids', nargs='*', help='shop/room/thumb はランク、props/decor/casts/actors は day dusk night space、icons は空か decor')
+    q.add_argument('what', choices=['shop', 'room', 'shelf', 'goods', 'seats', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index', 'paths', 'folk'])
+    q.add_argument('ids', nargs='*', help='shop/room/shelf/thumb はランク、goods/props/decor/casts/actors は day dusk night space、icons は空か decor')
     q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
     q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
     q.add_argument('--only', default='', help='props/decor/icons: この品だけを描き直し、残りはいまのシートから引き継ぐ（カンマ区切り）')
@@ -1277,4 +1379,4 @@ if __name__ == '__main__':
     if a.what == 'paths':
         paths([int(i) for i in a.ids] or range(1, 17), a)
     for i in a.ids if a.what not in ('icons', 'paths') else ():
-        dict(shop=one_shop, room=one_room, seats=seats, relief=reliefs, folk=folks, thumb=thumb, network=net, props=one_prop, decor=one_decor, casts=casts, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
+        dict(shop=one_shop, room=one_room, shelf=shelf, goods=goods, seats=seats, relief=reliefs, folk=folks, thumb=thumb, network=net, props=one_prop, decor=one_decor, casts=casts, actors=actors)[a.what](int(i) if i.isdigit() else i, a)

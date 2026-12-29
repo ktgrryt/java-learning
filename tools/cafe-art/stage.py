@@ -471,8 +471,8 @@ def spill(light):
             lamp((x, y, 2.6), '#ffb060', 90 if light == 'night' else 45, .5)
 
 
-def finish(src, dst, back=None, tilt=True, quality=84, light='day'):
-    """光のにじみ・奥と手前のぼけ・周辺減光を足して WebP にする。"""
+def finish(src, dst, back=None, tilt=True, quality=84, light='day', part=0):
+    """光のにじみ・奥と手前のぼけ・周辺減光を足して WebP にする。画面の一部だけを描いた絵なら、part にその細かさを渡す（ぼけと周辺減光は、画面の端にしか掛からないので省く）。"""
     from PIL import Image, ImageFilter
     im = Image.open(src).convert('RGBA')
     w, h = im.size
@@ -481,14 +481,14 @@ def finish(src, dst, back=None, tilt=True, quality=84, light='day'):
         b.alpha_composite(im)
         im = b
     im = im.convert('RGB')
-    k = w / 1920
+    k = part or w / 1920
     a = np.asarray(im).astype(np.float32) / 255
     lum = a.max(2, keepdims=True)
     hi = Image.fromarray((np.clip((lum - (.86 if light == 'day' else .7)) / .3, 0, 1) * a * 255).astype(np.uint8))
     g = {'day': .16, 'dusk': .4, 'night': .55, 'space': .45}[light]
     glow = np.asarray(hi.filter(ImageFilter.GaussianBlur(10 * k))).astype(np.float32) / 255 * g + np.asarray(hi.filter(ImageFilter.GaussianBlur(38 * k))).astype(np.float32) / 255 * g
     a = 1 - (1 - a) * (1 - np.clip(glow, 0, 1))
-    if tilt:
+    if tilt and not part:
         im2 = Image.fromarray((a * 255).astype(np.uint8))
         yy = np.linspace(0, 1, h)[:, None]
         for lo, r in ((.17, 2.2), (.08, 4.5)):
@@ -498,7 +498,7 @@ def finish(src, dst, back=None, tilt=True, quality=84, light='day'):
         a = np.asarray(im2).astype(np.float32) / 255
     y, x = np.mgrid[-1:1:h * 1j, -1:1:w * 1j]
     v = 1 - .2 * np.clip((x * x * .8 + y * y * .7) - .55, 0, 1)[:, :, None]
-    im = Image.fromarray((np.clip(a * v, 0, 1) * 255).astype(np.uint8))
+    im = Image.fromarray((np.clip(a if part else a * v, 0, 1) * 255).astype(np.uint8))
     im = tone(im, light)
     im = im.filter(ImageFilter.UnsharpMask(1.2, 60, 2))
     im.save(dst, quality=quality, method=6)

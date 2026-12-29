@@ -1869,6 +1869,13 @@ body.view-onboarding .content { margin-right: 0; }
   border-bottom: 0;
   transform: translateX(-50%);
 }
+.cafe-say.under::after {      /* 上に空きが無いとき、棚の品の下へ出す */
+  top: auto;
+  bottom: calc(100% - 1px);
+  border: 7px solid transparent;
+  border-top: 0;
+  border-bottom-color: #fffaf0;
+}
 @keyframes cafe-say { from { opacity: 0; scale: 0.7; } }
 
 /* 絵の上に重ねる札。絵は昼にも夜にもなるので、色はテーマに関係なく暗い札に固定する。 */
@@ -2324,36 +2331,6 @@ body.view-onboarding .content { margin-right: 0; }
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-}
-/* コレクション棚。1段に6つ（app.js の renderCafeShelf と同じ数）。板は升目ごとに描いて横へつなげる */
-.cafe-shelf {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px 0;
-  margin: 14px 0 0;
-  padding: 12px 14px 14px;
-  border: 1px solid #6b4329;
-  border-radius: 10px;
-  background: linear-gradient(#8a5f40, #7a5236);
-  box-shadow: inset 0 2px 10px rgb(40 20 8 / 45%);
-  list-style: none;
-}
-.cafe-shelf li {
-  display: grid;
-  height: 82px;
-  padding: 0 4px;
-  place-items: end center;
-  border-bottom: 9px solid #c99a68;
-  box-shadow: 0 3px 4px rgb(40 20 8 / 35%);
-  font-size: 40px;
-}
-.cafe-shelf .cafe-icon { width: 70px; max-width: 100%; height: 70px; object-fit: contain; }
-.cafe-shelf li.empty::before {
-  width: 26px;
-  height: 5px;
-  border-radius: 50%;
-  background: rgb(40 20 8 / 28%);
-  content: '';
 }
 .cafe-item-shop .arrived .cafe-icon { animation: cafe-collected 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes cafe-collected {
@@ -4421,6 +4398,10 @@ body.view-cafe .toast {
   max-height: calc(100vh - var(--topbar-h) - 90px);
 }
 body.view-cafe:has(.cafe-stage.panel-open) .toast { --toast-side: clamp(420px, 40vw, 600px); }
+/* 棚に寄っている間は、棚の左の空きに収める（買った品が棚に現れるところを隠さない） */
+@media (min-width: 990px) and (min-height: 561px) {
+  body.view-cafe:has(.cafe-stage.shelf-open) .toast { width: clamp(180px, 15.5vw, 240px); }
+}
 body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
 /* 札の横に並ぶ幅が無いか、背が低い画面では、店の絵の下端へ出す */
 @media (max-width: 989px), (max-height: 560px) {
@@ -5108,9 +5089,6 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
   .cafe-item-action { align-items: stretch; flex-direction: column; }
   .cafe-item-buy { width: 100%; }
   /* 買える品が最初の画面に入るよう、棚は低くする */
-  .cafe-shelf { padding: 8px 10px 10px; }
-  .cafe-shelf li { height: 60px; padding: 0 2px; border-bottom-width: 7px; font-size: 30px; }
-  .cafe-shelf .cafe-icon { height: 50px; }
   .equipment-paths { grid-template-columns: 1fr; }
   .equipment-swap { grid-template-columns: 1fr; }
   .equipment-arrow { transform: rotate(90deg); }
@@ -5145,6 +5123,7 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
 @media (max-width: 760px) and (orientation: portrait) {
   .cafe-stage { --cafe-low: 0px; }
   .cafe-stage.panel-open { --cafe-side: 0px; --cafe-low: 62%; }
+  .cafe-stage.shelf-open { --cafe-low: 52%; }     /* 棚が大きく見えるよう、店の絵を広めに残す */
   .cafe-scene-slot::before {
     position: absolute;
     inset: -40px;

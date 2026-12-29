@@ -68,8 +68,9 @@
   };
   /* 店の外の飾り。設備が増えるごとに花や街灯が加わり、外の絵（トップページ）に出る。 */
   var INTERIOR = ['pots', 'planters', 'hedge', 'lights', 'lamps', 'topiary', 'arch', 'cats'];
-  /* スペシャルアイテムのid → 品の絵。店内には置かず、アイテム画面のコレクション棚に並べる
-     （全25種を店の絵へ足すとごちゃついて、設備で店が育つ様子が見えなくなるため）。 */
+  /* スペシャルアイテムのid → 品の絵。床には置かず、店に1つあるコレクション棚に並べる
+     （全25種を店じゅうへ散らすとごちゃついて、設備で店が育つ様子が見えなくなるため）。
+     棚は店の絵に描いてあり（tools/cafe-art/showcase.py）、買った品だけをここで自分の升に重ねる。 */
   var ITEM_PROPS = {
     persistence_dripper: 'drip_statue', first_try_tamper: 'tamper', golden_bean: 'stampbook', lucky_coin: 'luckycoin',
     attendance_calendar: 'madeleine', quiz_crown: 'megaphone', rush_bell: 'rushbell', review_chain_blend: 'boostblend',
@@ -124,6 +125,17 @@
   function propOf(track, item) {
     if (track === 'item') { return ITEM_PROPS[item.id] || null; }
     return (TRACKS[track] || [])[item.tier - 1] || null;
+  }
+
+  /** 棚に並ぶ品の名前。 */
+  function goodsFor(view) {
+    return (view.items || []).map(function (id) { return ITEM_PROPS[id]; }).filter(Boolean);
+  }
+  /** 棚の品の、シート（goods-光.webp）上の切り出し位置と舞台での位置。 */
+  function shelved(name, light, level) {
+    var g = ((ART.goods || {})[light] || {})[name];
+    var foot = (ART.shelves || {})[level];
+    return g && foot ? { sx: g[0], sy: g[1], x: foot[0] + g[2], y: foot[1] + g[3], w: g[4], h: g[5] } : null;
   }
 
   var ICON_COLS = 8;
@@ -257,7 +269,11 @@
       mix: 0, cam: { at: 0, v: 0 }, walk: null, layer: null,
       // free: スクロールで外と店内の間を動かしている間。goal は cam が向かう先（途中で止めれば、そこに留まる）
       free: false, goal: 0,
-      lens: fullLens(), aim: fullLens(),      // 見る人が寄せた拡大。lens がいまの姿、aim が向かう先
+      // 見る人が寄せた拡大。aim が向かう先、held がそこへ寄っていく途中の姿。lens は、棚へ寄るぶんも合わせて実際に映す範囲
+      lens: fullLens(), held: fullLens(), aim: fullLens(),
+      // shelf: 棚を見せているか。near: 棚へどこまで寄ったか（0 = 寄っていない、1 = 棚が画面いっぱい）とその速さ。
+      // goods: 棚の品。room: 画面のうち札やボタンに隠れない範囲を返す関数。onShelf / onGood: 棚・棚の品を押されたとき
+      shelf: false, near: { at: 0, v: 0 }, goods: [], room: null, onShelf: null, onGood: null,
       oldLevel: 0, fade: 1, visible: true, running: false,
       // jolts: 押されて揺れている品 → 揺れ始めた時刻。says: 出ている吹き出し。talk: セリフを決める関数（カフェ画面だけが渡す）
       jolts: {}, says: [], talk: null, nextTalk: 4,
@@ -934,6 +950,7 @@
     walkThrough(s, dt);
     glide(s, dt);
     followLens(s, dt);
+    nearShelf(s, dt);
     var inside = s.mix > 0.5 && !openAir(view.level);      // 湯気や花びらは、いま濃く見えている側に合わせる
     s.fade = Math.min(1, s.fade + dt / 0.9);
     if (s.zoom) {
@@ -942,6 +959,8 @@
     }
     s.births = s.births.filter(function (b) {
       if (s.clock < b.at) { return true; }
+      var good = shelved(b.name, lightOf(view.level), view.level);
+      if (good && b.good) { burst(s, good.x + good.w * 0.45, good.y + good.h * 0.5, 30, 22, true); return false; }
       var box = placed(b.name, lightOf(view.level), view.level);
       if (box) { burst(s, box.x + box.w * 0.35, box.y + box.h * 0.5, 130, b.big ? 30 : 16); }
       return false;
@@ -1014,7 +1033,7 @@
       p.life += dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      if (p.kind === 'spark') { p.vx *= 1 - 1.7 * dt; p.vy = p.vy * (1 - 1.7 * dt) + 60 * dt; }
+      if (p.kind === 'spark') { p.vx *= 1 - 1.7 * dt; p.vy = p.vy * (1 - 1.7 * dt) + (p.tiny ? 12 : 60) * dt; }
       if (p.kind === 'petal') { p.x += Math.sin(p.life * 2 + p.spin) * 14 * dt; }
       if (p.grow) { p.size += p.grow * dt; }
     });
@@ -1025,14 +1044,15 @@
   }
 
   var SPARKS = ['255,206,110', '255,130,120', '130,225,255', '190,150,255', '150,255,190'];
-  function burst(s, x, y, speed, count) {
+  /** 光の粒を散らす。tiny は、棚に寄って見ているときの小さな粒。 */
+  function burst(s, x, y, speed, count, tiny) {
     var color = SPARKS[Math.floor(Math.random() * SPARKS.length)];
     for (var i = 0; i < count; i++) {
       var a = i / count * Math.PI * 2;
       var v = speed * (i % 3 === 0 ? 0.55 : 1) * rnd(0.9, 1.1);
       s.fx.push({
         kind: 'spark', x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-        size: rnd(2.2, 3.6), life: 0, max: rnd(1.1, 1.7), alpha: 1, color: i % 5 === 0 ? '255,250,230' : color
+        size: rnd(2.2, 3.6) * (tiny ? 0.24 : 1), tiny: !!tiny, life: 0, max: rnd(1.1, 1.7), alpha: 1, color: i % 5 === 0 ? '255,250,230' : color
       });
     }
   }
@@ -1737,7 +1757,9 @@
 
   function drawFx(ctx, p) {
     var t = p.life / p.max;
-    var a = p.alpha * Math.min(1, p.life * 3) * (1 - t);
+    var far = p.tiny ? 1 : 1 - closeness(stage);      // 棚へ寄っている間は、手前の湯気や花びらを消す
+    if (far <= 0) { return; }
+    var a = p.alpha * Math.min(1, p.life * 3) * (1 - t) * far;
     ctx.globalAlpha = clamp(a, 0, 1);
     if (p.kind === 'puff') {
       ctx.drawImage(dot('255,252,246'), p.x - p.size, p.y - p.size, p.size * 2, p.size * 2);
@@ -1763,7 +1785,7 @@
       ctx.stroke();
     } else if (p.kind === 'glint') {
       var r = p.size * Math.sin(Math.PI * t) * 1.6;
-      ctx.globalAlpha = p.alpha * Math.sin(Math.PI * t);
+      ctx.globalAlpha = p.alpha * Math.sin(Math.PI * t) * far;
       ctx.drawImage(dot(p.color), p.x - r, p.y - r, r * 2, r * 2);
       ctx.fillStyle = 'rgba(' + p.color + ',.9)';
       ctx.fillRect(p.x - r * 1.5, p.y - 0.7, r * 3, 1.4);
@@ -1793,7 +1815,8 @@
 
   function drawProp(ctx, s, name, light, fix) {
     var box = placed(name, light, s.view.level);
-    if (!box) { return; }
+    var veil = box ? 1 - closeness(s) * beforeShelf(s, box) : 0;      // 棚へ寄っている間は、棚の前の物を消す
+    if (veil <= 0) { return; }
     var img = pic(FINE + box.sheet + '-' + name);
     if (img) { box.sx = box.sy = 0; }
     var k = img ? 2 : 1;
@@ -1804,33 +1827,197 @@
     var age = s.born[name] == null ? 9 : s.clock - s.born[name];
     if (age < 0) { return; }
     if (fix) {
-      ctx.globalAlpha = clamp(age / 0.7, 0, 1);
+      ctx.globalAlpha = clamp(age / 0.7, 0, 1) * veil;
       ctx.drawImage(fix.bent, fix.left, fix.top);
-      ctx.globalAlpha = 1;
       img = trimmed(fix, img, box, k);
       box.sx = box.sy = 0;
     }
+    ctx.globalAlpha = veil;
     if (jolting(s, name)) {
       ctx.save();
       jolt(ctx, s, name, box);
       ctx.drawImage(img, box.sx, box.sy, box.w * k, box.h * k, x, y, box.w, box.h);
       ctx.restore();
+      ctx.globalAlpha = 1;
       return;
     }
     if (age < 0.7) {   // 新しく買った物は弾んで現れる
-      var t = age / 0.7;
-      var swell = 1 + Math.pow(2, -9 * t) * Math.sin((t * 9 - 0.75) * 2.1) * 0.8;
-      var cx = x + box.w * 0.35;
       ctx.save();
-      ctx.globalAlpha = Math.min(1, t * 5);
-      ctx.translate(cx, y + box.h);
-      ctx.scale(swell, swell);
-      ctx.translate(-cx, -(y + box.h));
+      popIn(ctx, age / 0.7, x + box.w * 0.35, y + box.h);
       ctx.drawImage(img, box.sx, box.sy, box.w * k, box.h * k, x, y, box.w, box.h);
       ctx.restore();
+      ctx.globalAlpha = 1;
       return;
     }
     ctx.drawImage(img, box.sx, box.sy, box.w * k, box.h * k, x, y, box.w, box.h);
+    ctx.globalAlpha = 1;
+  }
+  /** 足元 (x, y) を軸に、弾みながら現れる。t は 0〜1。 */
+  function popIn(ctx, t, x, y) {
+    var swell = 1 + Math.pow(2, -9 * t) * Math.sin((t * 9 - 0.75) * 2.1) * 0.8;
+    ctx.globalAlpha *= Math.min(1, t * 5);
+    ctx.translate(x, y);
+    ctx.scale(swell, swell);
+    ctx.translate(-x, -y);
+  }
+
+  // ---------------------------------------------------------------- 棚
+
+  var CLOSE = 5;           // shelf-NN と goods-光 の細かさ。舞台の1に、この画素数（render.py の CLOSE）
+  var EDGE = [60, 40];     // 寄り絵の、棚の左右と上下に付いている余白（render.py の shelf_box）
+
+  /** 棚の寄り絵が、いまどれだけ見えているか（0〜1）。寄り終わる少し前に、普通の絵から入れ替わる。 */
+  function closeness(s) { return s ? ease((s.near.at - 0.3) / 0.5) : 0; }
+  /** その物の絵が、棚の寄り絵の範囲に掛かっているか。 */
+  function beforeShelf(s, box) {
+    var b = (ART.shelves || {})[s.view.level];
+    return b && box.x < b[3] + b[5] && box.x + box.w > b[3] && box.y < b[4] + b[6] && box.y + box.h > b[4] ? 1 : 0;
+  }
+
+  /* 品の絵は、寄っても粗くないように5倍で描いてある。店全体を見るときにそのまま縮めるとちらつくので、
+     半分ずつ縮めた組を1度だけ作り、映す大きさに近いものを使う。 */
+  var smaller = {};
+  function goodsSheet(light, fine) {
+    var name = 'goods-' + light;
+    var img = pic(name);
+    if (!img) { return null; }
+    if (!smaller[name]) {
+      smaller[name] = [{ img: img, k: CLOSE }];
+      for (var i = 1; i < 3; i++) {
+        var from = smaller[name][i - 1];
+        var c = document.createElement('canvas');
+        c.width = Math.ceil(from.img.width / 2);
+        c.height = Math.ceil(from.img.height / 2);
+        c.getContext('2d').drawImage(from.img, 0, 0, from.img.width / 2, from.img.height / 2);
+        smaller[name].push({ img: c, k: from.k / 2 });
+      }
+    }
+    var fit = smaller[name].filter(function (o) { return o.k >= fine; });
+    return fit[fit.length - 1] || smaller[name][0];
+  }
+  /** 棚の品を、自分の升に並べる。 */
+  function drawGoods(ctx, s, light, alpha) {
+    var sheet = s.goods.length && goodsSheet(light, s.density / s.lens.w);
+    if (!sheet) { return; }
+    var k = sheet.k;
+    s.goods.forEach(function (name) {
+      var g = shelved(name, light, s.view.level);
+      var age = s.born[name] == null ? 9 : s.clock - s.born[name];
+      if (!g || age < 0) { return; }
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (age < 0.7) { popIn(ctx, age / 0.7, g.x + g.w * 0.45, g.y + g.h * 0.9); }
+      if (jolting(s, name)) { sway(ctx, s, name, g.x + g.w * 0.42, g.y + g.h * 0.88, 3, 0.13); }
+      ctx.drawImage(sheet.img, g.sx * k / CLOSE, g.sy * k / CLOSE, g.w * k, g.h * k, g.x, g.y, g.w, g.h);
+      ctx.restore();
+    });
+  }
+  /** 棚へ寄ったときの細かい絵。まわりの店へなじむよう、四方の縁を透けさせておく。 */
+  var closeUp = { level: 0, img: null };
+  function closeArt(level) {
+    if (closeUp.level === level) { return closeUp.img; }
+    var img = pic('shelf-' + two(level));
+    if (!img) { return null; }
+    var c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    var g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'destination-out';
+    [[0, 0, 1, 0], [c.width, 0, -1, 0], [0, 0, 0, 1], [0, c.height, 0, -1]].forEach(function (e) {
+      var band = (e[2] ? EDGE[0] : EDGE[1]) * CLOSE * 0.8;
+      var fill = g.createLinearGradient(e[0], e[1], e[0] + e[2] * band, e[1] + e[3] * band);
+      fill.addColorStop(0, 'rgba(0,0,0,1)');
+      fill.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = fill;
+      g.fillRect(0, 0, c.width, c.height);
+    });
+    closeUp = { level: level, img: c };
+    return c;
+  }
+  function drawClose(ctx, s, light) {
+    var a = closeness(s);
+    var b = (ART.shelves || {})[s.view.level];
+    var img = a > 0 && b && closeArt(s.view.level);
+    if (!img) { return; }
+    ctx.globalAlpha = a;
+    ctx.drawImage(img, b[3], b[4], b[5], b[6]);
+    ctx.globalAlpha = 1;
+    drawGoods(ctx, s, light, a);
+  }
+
+  /** 棚を見せる（やめる）。棚へ寄っている間は、見る人の手では視点を動かさない。room は、画面のうち空いている範囲を返す関数。 */
+  function shelf(on, room) {
+    var s = stage;
+    if (!s || !s.view) { return false; }
+    on = !!on && !!(ART.shelves || {})[s.view.level];
+    s.room = room || s.room;
+    if (on === s.shelf) { return on; }
+    s.shelf = on;
+    hushAll(s);
+    s.node.classList.remove('on-thing');
+    s.node.classList.toggle('closer', !on && s.aim.w < 1);
+    if (on) { load('shelf-' + two(s.view.level), wake); }
+    if (reducedMotion()) { s.near = { at: on ? 1 : 0, v: 0 }; }
+    wake();
+    return on;
+  }
+  var NEARING = 6;         // 棚へ寄る速さ
+  function shelfGoal(s) { return s.shelf && (s.mix > 0.5 || openAir(s.view.level)) ? 1 : 0; }      // 外を見ていたら、店内が見えてから寄る
+  function nearShelf(s, dt) {
+    var n = s.near;
+    var goal = shelfGoal(s);
+    n.v += (NEARING * NEARING * (goal - n.at) - 2 * NEARING * n.v) * dt;
+    n.at = clamp(n.at + n.v * dt, 0, 1);
+    if (Math.abs(goal - n.at) < 0.001 && Math.abs(n.v) < 0.02) { s.near = { at: goal, v: 0 }; }
+  }
+  /** 棚がちょうど収まる範囲。器の形（パネルを開いた残り）に合わせて決める。 */
+  function shelfLens(s) {
+    var b = ART.shelves[s.view.level];
+    var a = approachOf(s, !openAir(s.view.level));
+    var box = s.canvas.getBoundingClientRect();
+    var k = Math.max(box.width / W, box.height / H) || 1;
+    var free = (s.room && s.room()) || box;
+    var w = (b[5] - EDGE[0] * 2) * a.k;
+    var h = (b[6] - EDGE[1] * 2) * a.k;
+    var wide = clamp(k / Math.min(free.width * 0.92 / w, free.height * 0.94 / h), 1 / 9, 1);
+    var at = [free.left + free.width / 2, free.top + free.height / 2];
+    return {
+      w: wide,
+      x: clamp(a.x + (b[3] + b[5] / 2 - a.x) * a.k - (at[0] - box.left - (box.width - W * k) * 0.5) / k * wide, 0, W - W * wide),
+      y: clamp(a.y + (b[4] + b[6] / 2 - a.y) * a.k - (at[1] - box.top - (box.height - H * k) * 0.46) / k * wide, 0, H - H * wide)
+    };
+  }
+  /** いま実際に映す範囲。見る人が寄せた姿から棚までを、同じ割合で大きくなるようにつなぐ。 */
+  function eye(s) {
+    if (s.near.at <= 0) { return s.held; }
+    var from = s.held;
+    var to = shelfLens(s);
+    var w = from.w * Math.pow(to.w / from.w, s.near.at);
+    var f = Math.abs(from.w - to.w) < 0.001 ? s.near.at : (from.w - w) / (from.w - to.w);
+    return { w: w, x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f };
+  }
+
+  /** 絵の上の点にある、棚の品。いちばん近いものを選ぶ。 */
+  function goodAt(s, at, slack) {
+    var found = null;
+    var best = 1;
+    s.goods.forEach(function (name) {
+      var g = shelved(name, lightOf(s.view.level), s.view.level);
+      if (!g) { return; }
+      var d = Math.max(Math.abs(at.x - g.x - g.w * 0.42) / (g.w / 2 + slack), Math.abs(at.y - g.y - g.h / 2) / (g.h / 2 + slack));
+      if (d < best) { best = d; found = name; }
+    });
+    return found;
+  }
+  /** 店の中の棚。押すとアイテムの画面を開けるよう、切り抜いてある家具の絵で当たりを見る。 */
+  function onShelf(s, at) {
+    var b = (ART.shelves || {})[s.view.level];
+    var img = b && pic('front-' + two(s.view.level));
+    return !!img && furniture(s.view.level).some(function (f) {
+      return f[6] === b[2] && f[2] < b[0] && f[2] + f[4] > b[0]
+        && inked({ img: img, sx: f[0], sy: f[1], w: f[4], h: f[5], x: f[2], y: f[3], k: 1 }, at.x, at.y, GRACE);
+    });
   }
 
   /** 外か店内のどちらか一方を、奥から手前へ描く。 */
@@ -1851,7 +2038,7 @@
     if (trim) { trim(); }     // 背景だけを整える。人や物はこのあと、薄くせずに描く
 
     var crowd = inside ? s.crowd : fromStreet(s.crowd);
-    presence = reducedMotion() ? 1 : s.cast;
+    presence = (reducedMotion() ? 1 : s.cast) * (inside || open ? 1 - closeness(s) : 1);
     seen = sightings[inside ? 1 : 0] = {};
     if (!inside && !open) { stature = statureAt(s); }
     // 奥から手前へ。人も小物の間を通る
@@ -1877,6 +2064,8 @@
         } });
       });
     }
+    var stand = (inside || open) && (ART.shelves || {})[s.view.level];
+    if (stand) { list.push({ y: stand[2] + 0.5, draw: function () { drawGoods(ctx, s, light, s.fade); } }); }
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (o) { o.draw(); });
 
@@ -1887,6 +2076,7 @@
     var byDepth = function (a, b) { return (a.x - a.y) - (b.x - b.y); };
     s.cars.sort(byDepth).forEach(function (m) { drawCar(ctx, m, light, s.clock); });
     ctx.restore();
+    if (stand) { drawClose(ctx, s, light); }
     return true;
   }
 
@@ -1928,6 +2118,7 @@
       s.canvas.height = H * s.density;
       s.layer = null;
     }
+    s.lens = eye(s);
     ctx.setTransform(s.density, 0, 0, s.density, 0, 0);
     ctx.globalAlpha = 1;
     ctx.save();
@@ -2061,7 +2252,7 @@
    */
   function travel(amount, clientX, clientY) {
     var s = stage;
-    if (!s || !s.view || s.zoom || !amount) { return; }
+    if (!s || !s.view || s.zoom || s.shelf || !amount) { return; }
     var reach = Math.log(nearness(s.view.level));
     if (s.walk) {            // 歩いている途中なら、いまの所から引き継ぐ
       s.walk = null;
@@ -2119,7 +2310,7 @@
 
   /** 視点が動いている最中か。 */
   function moving(s) {
-    return !!(s.walk || s.zoom) || s.lens.w !== s.aim.w || s.lens.x !== s.aim.x || s.lens.y !== s.aim.y
+    return !!(s.walk || s.zoom) || s.near.at !== shelfGoal(s) || s.held.w !== s.aim.w || s.held.x !== s.aim.x || s.held.y !== s.aim.y
       || (s.free && (s.cam.at !== s.goal || s.mix !== (s.view.inside ? 1 : 0)));
   }
 
@@ -2135,18 +2326,18 @@
   function followLens(s, dt) {
     var k = 1 - Math.exp(-dt * FOLLOW);
     ['w', 'x', 'y'].forEach(function (key) {
-      var rest = s.aim[key] - s.lens[key];
-      s.lens[key] = Math.abs(rest) < (key === 'w' ? 0.0005 : 0.05) ? s.aim[key] : s.lens[key] + rest * k;
+      var rest = s.aim[key] - s.held[key];
+      s.held[key] = Math.abs(rest) < (key === 'w' ? 0.0005 : 0.05) ? s.aim[key] : s.held[key] + rest * k;
     });
   }
   function setAim(s, aim) {
     s.aim = aim;
-    s.node.classList.toggle('closer', aim.w < 1);     // つかんで動かせる印
+    s.node.classList.toggle('closer', aim.w < 1 && !s.shelf);     // つかんで動かせる印
   }
   function aimAt(s, w, x, y) {
     w = clamp(w, 1 / LENS_MAX, 1);
     setAim(s, { w: w, x: clamp(x, 0, W - W * w), y: clamp(y, 0, H - H * w) });
-    if (reducedMotion()) { s.lens = s.aim; }
+    if (reducedMotion()) { s.held = s.aim; }
     wake();
   }
   /** 画面の1点が、描く面のどこか。器に合わせて端が切れているぶん（object-fit: cover）を戻す。 */
@@ -2161,7 +2352,7 @@
   /** 指した所を動かさずに、factor 倍だけ寄る（1より小さければ離れる）。買った物を見せている間は何もしない。 */
   function magnify(factor, clientX, clientY) {
     var s = stage;
-    if (!s || !s.view || s.zoom) { return magnification(); }
+    if (!s || !s.view || s.zoom || s.shelf) { return magnification(); }
     var at = onCanvas(s, clientX, clientY);
     var w = clamp(s.aim.w / factor, 1 / LENS_MAX, 1);
     aimAt(s, w, s.aim.x + at.x * (s.aim.w - w), s.aim.y + at.y * (s.aim.w - w));
@@ -2170,7 +2361,7 @@
   /** 寄っているときに、見ている所をずらす。 */
   function pan(dx, dy) {
     var s = stage;
-    if (!s || !s.view || s.zoom || s.aim.w >= 1) { return; }
+    if (!s || !s.view || s.zoom || s.shelf || s.aim.w >= 1) { return; }
     var k = onCanvas(s, 0, 0).k;
     aimAt(s, s.aim.w, s.aim.x - dx / k * s.aim.w, s.aim.y - dy / k * s.aim.w);
   }
@@ -2259,13 +2450,14 @@
   function jolting(s, name) { return s.jolts[name] != null && s.clock - s.jolts[name] < JOLT; }
   /** 品の足元を軸に、左右へ傾けながら小さく跳ねさせる。背の高い品は、てっぺんが大きく振れすぎないよう角度を抑える。 */
   function jolt(ctx, s, name, box) {
+    var b = bodyOf(name, s) || { x: box.w * 0.2, y: 0, w: box.w * 0.45, h: box.h };
+    sway(ctx, s, name, box.x + b.x + b.w / 2, box.y + b.y + b.h, 8, Math.min(0.07, 9 / b.h));
+  }
+  function sway(ctx, s, name, x, y, high, tilt) {
     var t = s.clock - s.jolts[name];
     var power = Math.pow(1 - t / JOLT, 1.4);
-    var b = bodyOf(name, s) || { x: box.w * 0.2, y: 0, w: box.w * 0.45, h: box.h };
-    var x = box.x + b.x + b.w / 2;
-    var y = box.y + b.y + b.h;
-    ctx.translate(x, y - Math.abs(Math.sin(t * 19)) * 8 * power);
-    ctx.rotate(Math.sin(t * 38) * Math.min(0.07, 9 / b.h) * power);
+    ctx.translate(x, y - Math.abs(Math.sin(t * 19)) * high * power);
+    ctx.rotate(Math.sin(t * 38) * tilt * power);
     ctx.translate(-x, -y);
   }
 
@@ -2391,10 +2583,14 @@
     return on && (!p.piece || inked(p.piece, x, y, GRACE));
   }
 
-  /** その点にある物か人。{ person } / { prop } / { car }。何も無ければ null。重なっていれば、手前に描いてあるものを選ぶ。 */
+  /** その点にある物か人。{ person } / { prop } / { car } / { shelf } / { good }（棚へ寄っている間は、棚の品だけ）。何も無ければ null。重なっていれば、手前に描いてあるものを選ぶ。 */
   function under(s, clientX, clientY, slack) {
     var at = fromStage(s, clientX, clientY);
     var near = (slack || 4) * at.reach;
+    if (s.shelf) {
+      var good = goodAt(s, at, near);
+      return good ? { good: good } : null;
+    }
     var side = sideOf(s);
     var e = side ? entry(s.view.level) : [1, 0, 0];
     // 車は、人や物より後に描いてある
@@ -2427,6 +2623,10 @@
       return top;
     }
     var prop = foremost(0);
+    if (s.onShelf && (side || openAir(s.view.level)) && onShelf(s, at)) {
+      var stand = ART.shelves[s.view.level][2];
+      if (!(prop && prop.depth > stand) && !(person && person.depth > stand)) { return { shelf: true }; }
+    }
     if (person && !(prop && prop.depth > person.depth)) { return { person: person }; }      // 品の陰にいる人より、手前の品が先
     prop = prop || foremost(near);
     if (prop) { return { prop: prop.name }; }
@@ -2445,7 +2645,18 @@
     if (!s || !s.view || s.zoom || s.walk) { return false; }
     var hit = under(s, clientX, clientY, slack);
     if (!hit) { return false; }
-    if (hit.prop) {
+    if (hit.shelf) {
+      s.onShelf();
+      return true;
+    }
+    if (hit.good) {
+      if (!reducedMotion() && !jolting(s, hit.good)) { s.jolts[hit.good] = s.clock; }
+      var about = s.onGood && s.onGood(Object.keys(ITEM_PROPS).filter(function (id) { return ITEM_PROPS[id] === hit.good; })[0]);
+      if (about) {
+        hushAll(s);
+        say(s, { key: 'g' + hit.good }, about);
+      }
+    } else if (hit.prop) {
       if (!reducedMotion() && !jolting(s, hit.prop)) { s.jolts[hit.prop] = s.clock; }
     } else if (hit.car) {
       hit.car.hop = s.clock;
@@ -2517,6 +2728,10 @@
   function hushAll(s) { s.says.slice().forEach(function (one) { hush(s, one); }); }
   /** 喋っている人の頭の上（canvas の座標）。もう見えない所にいれば null。 */
   function whereIs(s, who) {
+    if (who.key[0] === 'g') {      // 棚の品
+      var g = s.shelf && s.near.at > 0.5 && shelved(who.key.slice(1), lightOf(s.view.level), s.view.level);
+      return g ? toStage(s, g.x + g.w * 0.42, g.y).concat(toStage(s, g.x, g.y + g.h)[1]) : null;      // 3つ目は品の下端
+    }
     var now = folkIn(s).filter(function (p) { return p.key === who.key; })[0];
     return now ? toStage(s, now.x, now.y - (now.tall + 6) * now.k) : null;
   }
@@ -2532,13 +2747,17 @@
       if (!at || x < 0 || y < 0 || x > box.width || y > box.height + 60) { hush(s, one); return; }
       var left = clamp(x - one.w / 2, 8, Math.max(8, box.width - one.w - 8));
       var top = Math.max(8, y - one.h - 9);
+      // 棚の品は、上の札に隠れるほど高い所にあれば、下から吹き出す
+      var under = at.length > 2 && s.room && y - one.h - 9 < s.room().top - box.top;
+      if (under) { top = (at[2] - origin.y) * origin.k + 7; }
+      one.el.classList.toggle('under', !!under);
       one.el.style.transform = 'translate(' + left.toFixed(1) + 'px,' + top.toFixed(1) + 'px)';
       one.el.style.setProperty('--tail', clamp(x - left, 14, one.w - 14).toFixed(1) + 'px');
     });
   }
   /** 押さなくても、たまに誰かが喋る。一度に喋るのは2人まで。 */
   function chatter(s, dt) {
-    if (!s.talk || s.zoom || moving(s)) { return; }
+    if (!s.talk || s.zoom || s.shelf || moving(s)) { return; }
     s.nextTalk -= dt;
     if (s.nextTalk > 0) { return; }
     s.nextTalk = rnd(5, 11);
@@ -2582,7 +2801,7 @@
   // ------------------------------------------------------------ 外から使う口
 
   function signature(view) {
-    return JSON.stringify([!!view.inside, view.level, view.interior || 0, propsFor(view).sort(), view.decor, view.decorInside, tiersOf(view).chapter >= FIREWORK_TIER, crowdSize(view)]);
+    return JSON.stringify([!!view.inside, view.level, view.interior || 0, propsFor(view).sort(), view.items, view.decor, view.decorInside, tiersOf(view).chapter >= FIREWORK_TIER, crowdSize(view)]);
   }
 
   /**
@@ -2592,6 +2811,8 @@
    * view.onSide は、見えている側が外と店内で入れ替わったときに呼ぶ（引数は店内なら true）。
    * view.onSale は、見えている側でお客さんが1人買い終えるたびに呼ぶ（引数は、その人の立っている所）。
    * view.talk は、人が喋るたびに呼ぶ（引数は、その人がいま何をしているところか。返した文を吹き出しに出す）。
+   * view.items は、棚に並べるスペシャルアイテムのid。view.onShelf は、店の中の棚が押されたときに呼ぶ。
+   * view.onGood は、寄って見ている棚の品が押されたときに呼ぶ（引数はアイテムのid。返した文を吹き出しに出す）。
    * view.opened は、新しい店の開店を祝うとき。見た目を選び直しただけのときは付けず、静かに入れ替える。
    * 自動売上のたびに呼ばれるので、同じ店なら動いている人や車をそのまま続ける。
    */
@@ -2600,9 +2821,10 @@
     var onSide = view.onSide;
     var onSale = view.onSale;
     var talk = view.talk;
+    var touch = { onShelf: view.onShelf || null, onGood: view.onGood || null };
     var opened = !!view.opened;
     var level = clamp(Math.round(view.level) || 1, 1, MAX_LEVEL);
-    view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), bustle: view.bustle, decor: view.decor || [], decorInside: view.decorInside || [], from: view.from, inside: !!view.inside };
+    view = { level: level, interior: view.interior || 0, tiers: tiersOf(view), bustle: view.bustle, decor: view.decor || [], decorInside: view.decorInside || [], items: view.items || [], from: view.from, inside: !!view.inside };
     if (!stage || stage.node !== node) {
       var last = stage;
       if (last && last.watch) { last.watch.disconnect(); }
@@ -2616,11 +2838,14 @@
       s.onSale = onSale;
       if (s.talk && !talk) { s.node.classList.remove('on-thing'); hushAll(s); }      // カフェ画面を離れたら黙る
       s.talk = talk || null;
+      Object.assign(s, touch);
     }
-    if (!onSide && s.free) {     // カフェ画面を離れたら、途中で止めていた視点も元へ戻す
+    if (!onSide && (s.free || s.shelf || s.near.at)) {     // カフェ画面を離れたら、途中で止めていた視点も、棚へ寄っていた視点も元へ戻す
       arrive(s);
+      s.shelf = false;
+      s.near = { at: 0, v: 0 };
       setAim(s, fullLens());
-      s.lens = fullLens();
+      s.held = fullLens();
     }
     if (s.sig === sig) { wake(); return false; }
     var first = !s.view;
@@ -2634,7 +2859,10 @@
     var names = propsFor(view);
     // 外から中へ移ったときの設備は、買ったばかりではないので弾ませない
     var fresh = first || turned ? [] : names.filter(function (n) { return s.props.indexOf(n) < 0; });
+    var goods = goodsFor(view);
+    var gained = first || turned ? [] : goods.filter(function (n) { return s.goods.indexOf(n) < 0; });
     s.props = names;
+    s.goods = goods;
     s.view = view;
     if (turned || opening) { hushAll(s); }
     if (turned) { endZoom(s); setAim(s, fullLens()); }
@@ -2643,7 +2871,7 @@
       s.free = false;
     } else if (first || turned) {
       arrive(s);
-      s.lens = fullLens();
+      s.held = fullLens();
       s.fx = [];
     }
     // 器が絵と違う縦横比だと端が切れる。店が中央に入るようにする
@@ -2692,6 +2920,18 @@
         wake();
       });
     });
+    if (goods.length) {
+      load('goods-' + light, function () {
+        if (stage !== s) { return; }
+        if (!reducedMotion()) {
+          gained.forEach(function (n, k) {      // 買った品が、棚の自分の升に現れる
+            s.born[n] = s.clock + 0.3 + k * 0.12;
+            s.births.push({ name: n, at: s.born[n], good: true });
+          });
+        }
+        wake();
+      });
+    }
     wake();
     return true;
 
@@ -2718,6 +2958,7 @@
     ['props-', 'decor-'].forEach(function (kind) {
       if (kind === 'props-' || s.view.decor.length + s.view.decorInside.length) { load('relief-' + kind + light, wake); }
     });
+    if (s.onShelf) { load('shelf-' + two(s.view.level), wake); }      // 棚へ寄ったとき、待たせずに見せる
     [false, true].forEach(function (inside) {
       var name = backdrop(s.view.level, inside);
       if ((ART.reliefs || []).indexOf(name) >= 0) { load('relief-' + name, wake); }
@@ -2769,6 +3010,7 @@
     earn: earn,
     still: reducedMotion,      // 「視差効果を減らす」で、お客さんが動かない静止画になっているか
     spotlight: spotlight,
+    shelf: shelf,              // 棚へ寄って見せる（やめる）
     magnification: magnification,
     travel: travel,
     depth: function () { return stage ? stage.goal + Math.log(magnification()) : 0; },
@@ -2783,6 +3025,28 @@
     maxLevel: MAX_LEVEL,
     // 検査用（tools/check-cafe-scene.js）
     propsFor: propsFor,
+    goodsFor: goodsFor,
+    shelved: shelved,
+    shelfView: function () {        // 棚へどこまで寄ったか・棚の範囲と並んでいる品の位置（画面の座標）
+      var s = stage;
+      var b = s && s.view && (ART.shelves || {})[s.view.level];
+      if (!b) { return null; }
+      var box = s.canvas.getBoundingClientRect();
+      var from = onCanvas(s, box.left, box.top);
+      var on = function (x, y) {
+        var at = toStage(s, x, y);
+        return [box.left + (at[0] - from.x) * from.k, box.top + (at[1] - from.y) * from.k];
+      };
+      return {
+        near: s.near.at, from: on(b[3] + EDGE[0], b[4] + EDGE[1]), to: on(b[3] + b[5] - EDGE[0], b[4] + b[6] - EDGE[1]), foot: on(b[0], b[1]),
+        close: !!pic('shelf-' + two(s.view.level)),
+        goods: s.goods.map(function (name) {
+          var g = shelved(name, lightOf(s.view.level), s.view.level);
+          var at = on(g.x + g.w * 0.42, g.y + g.h / 2);
+          return { name: name, x: at[0], y: at[1], shaking: jolting(s, name), born: s.born[name] != null };
+        })
+      };
+    },
     placed: placed,
     lightOf: lightOf,
     networkStage: networkStage,
@@ -2804,7 +3068,7 @@
     },
     at: function (x, y) {      // その点を押すと誰（何）が答えるか
       var hit = stage && stage.view ? under(stage, x, y) : null;
-      return !hit ? null : hit.person ? hit.person.key : hit.prop || 'car';
+      return !hit ? null : hit.person ? hit.person.key : hit.prop || hit.good || (hit.shelf ? 'shelf' : 'car');
     },
     walkers: function () { return stage ? stage.crowd.people : []; },      // 動く人（folk の key は 'm' + id）
     cars: function () { return stage ? stage.cars.map(function (m) { return { way: m.dist, x: m.x, y: m.y }; }) : []; },       // 走っている車

@@ -3878,6 +3878,7 @@
         document.getElementById('cafePanelBody').scrollTop = 0;
       }
     } else if (button.dataset.view) {
+      if (cafePanel === 'items') { openCafePanel(null); }      // 棚から離れて、選んだ側の全体を見せる
       CafeScene.widen();
       showCafeSide(button.dataset.view === 'inside');
     } else if (button.id === 'cafeExpandBtn') {
@@ -3936,7 +3937,10 @@
     if (section) {
       document.getElementById('cafePanelBody').scrollTop = 0;
       document.getElementById('cafePanel').focus({ preventScroll: true });
-      if (section === 'items') { acknowledgeCafeItems(); }
+      if (section === 'items') {
+        showCafeSide(true);      // 棚は店内にあるので、外を見ていたら中へ移してから寄る
+        acknowledgeCafeItems();
+      }
     } else {
       var back = document.getElementById('cafeTab' + cafeDockOf(from));
       if (back) { back.focus({ preventScroll: true }); }
@@ -3997,6 +4001,25 @@
     });
   }
 
+  /**
+   * 棚を見せるのに使える所（画面の座標）。店の絵の枠から、上の札と下のボタンに隠れるぶんを除く。
+   * パネルが滑り出る途中にも呼ばれるので、毎回いまの位置を測る。
+   */
+  function cafeShelfRoom() {
+    var slot = document.getElementById('cafeSceneSlot').getBoundingClientRect();
+    var view = document.getElementById('cafeView').getBoundingClientRect();
+    var dock = document.getElementById('cafeDock').getBoundingClientRect();
+    var top = Math.min(view.bottom + 6, slot.top + slot.height * 0.3);
+    var bottom = dock.height ? dock.top - 8 : slot.bottom - 8;
+    return { left: slot.left, top: top, width: slot.width, height: Math.max(80, bottom - top) };
+  }
+
+  /** 棚の品を押したときに、その品が答えること。 */
+  function cafeShelfNote(id) {
+    var item = (cafeState().items || []).filter(function (each) { return each.id === id; })[0];
+    return item ? '「' + item.name + '」' + item.description : '';
+  }
+
   /** 店の外と中を行き来する。 */
   function showCafeSide(inside) {
     var walkingIn = cafeWalkingIn;
@@ -4036,11 +4059,13 @@
     document.getElementById('cafeAsk').innerHTML = renderCafeAsk();
     document.getElementById('cafeDock').innerHTML = renderCafeDock();
     root.classList.toggle('panel-open', !!cafePanel);
+    root.classList.toggle('shelf-open', cafePanel === 'items');
     document.getElementById('cafePanel').hidden = !cafePanel;
     document.getElementById('cafePanelTitle').textContent = cafePanel ? panels[cafePanel][0] : '';
     document.getElementById('cafePanelTabs').innerHTML = renderCafePanelTabs();
     body.innerHTML = cafePanel ? panels[cafePanel][1]() : '';
     body.scrollTop = top;
+    CafeScene.shelf(cafePanel === 'items', cafeShelfRoom);      // アイテムの画面を開いている間は、店の棚へ寄る
 
     if (held && !root.contains(held)) {
       var again = key && (inPanel ? document.getElementById('cafePanel') : root).querySelector(key);
@@ -4075,6 +4100,8 @@
     };
     view.onSale = serveCafeGuest;
     view.talk = function (who) { return CafeTalk.line(who, cafeTalkState()); };
+    view.onShelf = cafeHasItemsTab() ? function () { openCafePanel('items'); } : null;
+    view.onGood = cafeShelfNote;
     placeCafeScene(slot, view);
     // 縦長の画面で絵の上下に空く所へ、同じ絵をぼかして敷く
     slot.style.setProperty('--cafe-around', 'url("' + CafeScene.picture(view.level, cafeInside) + '")');
@@ -4210,6 +4237,7 @@
       return (cafe.decor || []).filter(function (item) { return item.placed && !!item.inside === side; });
     }
     var seen = decorOn(inside);
+    var goods = (cafe.items || []).filter(function (item) { return item.owned; });
     return {
       level: Math.min(shown, CafeScene.maxLevel),
       title: level.title,
@@ -4220,9 +4248,11 @@
       tiers: tiers,
       decor: decorOn(false).map(function (item) { return item.id; }),
       decorInside: decorOn(true).map(function (item) { return item.id; }),
+      items: goods.map(function (item) { return item.id; }),
       label: (inside ? '現在のJava Caféの' + cafeInsideName() + '。' : '現在のJava Café。') + level.title + '（店構えLv.' + level.level
         + (shown === level.level ? '' : '・見た目はLv.' + shown + '「' + cafeLevelTitle(shown) + '」')
         + '・内装' + furnishing + '）。置いてある設備' + Object.keys(tiers).length + '点'
+        + (goods.length && (inside || shown === 1) ? '。棚のアイテム: ' + goods.map(function (item) { return item.name; }).join('、') : '')
         + (seen.length ? '。' + (inside ? cafeInsideName() : cafeOutsideName()) + 'の飾り: ' + seen.map(function (item) { return item.name; }).join('、') : '')
     };
   }
@@ -4571,30 +4601,17 @@
       '<button type="button" class="outline-btn" data-id="ask-keep" data-look="shop" data-tier="' + cafeLook('shop') + '">今のまま</button></div></div>';
   }
 
-  /** 設備とは別に所持できる、ラッシュ・VIP・同時発動・編クリアの記念品などのスペシャルアイテム図鑑。 */
-  /**
-   * 手に入れたスペシャルアイテムを並べるコレクション棚。店の絵へ置くと数が多くてごちゃつくので、
-   * 飾る場所をここに分けてある。まだの枠は空けておき、何が入るかは明かさない。
-   */
-  function renderCafeShelf(items, totalCount) {
-    var owned = items.filter(function (item) { return item.owned; });
-    var cells = owned.map(function (item) {
-      return '<li data-item="' + esc(item.id) + '" title="' + esc(item.name) + '" aria-label="' + esc(item.name) + '">'
-        + cafeIconHtml('item', item) + '</li>';
-    });
-    // 空の枠は、いま埋めている段（6つ）の分だけ。全部見せると、買える品が画面の外へ押し出される
-    var shown = Math.min(totalCount, (Math.floor(owned.length / 6) + 1) * 6);
-    for (var i = owned.length; i < shown; i++) { cells.push('<li class="empty" aria-hidden="true"></li>'); }
-    return '<ul class="cafe-shelf" aria-label="コレクション棚（' + numberText(owned.length) + '個）">' + cells.join('') + '</ul>';
-  }
-
-  /** 手に入れた品が、棚とカードに現れるところを見せる。 */
+  /** 手に入れた品のカードを弾ませる。品そのものは、店の棚に現れる（cafe-scene.js）。 */
   function showCafeCollected(id) {
     document.querySelectorAll('#cafePanelitems [data-item="' + CSS.escape(id) + '"]').forEach(function (node) {
       node.classList.add('arrived');
     });
   }
 
+  /**
+   * 設備とは別に所持できる、ラッシュ・VIP・同時発動・編クリアの記念品などのスペシャルアイテム。
+   * 手に入れた品は店の棚に並ぶので、ここには買うためのカードと、効果の説明だけを出す。
+   */
   function renderCafeItems() {
     var cafe = cafeState();
     var items = cafe.items || [];
@@ -4602,7 +4619,6 @@
     if (!items.length && !lockedItems.length) { return ''; }
 
     var ownedCount = items.filter(function (item) { return item.owned; }).length;
-    var totalCount = Number(cafe.totalItemCount || (items.length + lockedItems.length));
 
     // まだ持っていない品（安い順）を先に、持っている品を後ろに並べる
     var ordered = items.filter(function (item) { return !item.owned; })
@@ -4647,7 +4663,6 @@
       '<span>所持 ' + numberText(ownedCount) + '個</span>' +
       '<span title="正確な累計 ' + numberText(cafe.lifetimeCash) + 'コイン">累計獲得 '
         + cafeNumberText(cafe.lifetimeCash) + 'コイン</span></div></header>' +
-      renderCafeShelf(items, totalCount) +
       (items.length
         ? '<div class="cafe-item-grid">' + discoveredCards + '</div>'
         : '<p class="menu-note cafe-section-note">まだ発見したアイテムはありません。</p>') +

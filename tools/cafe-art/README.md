@@ -32,6 +32,8 @@ $P render.py network 0 11 --samples 48    # 店舗網（0〜11 = 1, 2, 4, … 20
 $P render.py props day --samples 40       # 小物（day / dusk / night / space）
 $P render.py decor day --samples 64       # コインで買う飾り。店内と店の外（同上）
 $P render.py actors day --samples 20      # 人・影・車と、宇宙の転送ゲート（同上）。--only body,carry,shadow,sit で人だけ
+$P render.py shelf 4 --samples 20         # コレクション棚に寄ったときの絵（1〜16）。舞台の5倍の細かさで、棚のまわりだけを描く
+$P render.py goods day --samples 32       # コレクション棚に並ぶ品（day / dusk / night / space）。棚に落ちる影ごと、1品ずつ
 $P render.py coin --samples 48
 $P render.py icons --samples 64           # 買い物の画面に出す品の絵（props と同じ形を1つずつ）
 $P render.py icons decor --samples 64     # 飾りの、買い物の画面に出す絵
@@ -70,6 +72,11 @@ $P render.py index                        # 最後に必ず。小物の位置と
 `--put a,b,c --work 同じ場所 --out 仮の場所` で品を分けて何本か同時に描き、最後に `--keep` だけで
 まとめる使い方もできます（光ごとに100品ほどあるので、1本で描くと時間がかかります）。
 
+**コレクション棚**（`showcase.py`）は、床に立つほかの家具と同じように店の絵へ描き込みます。棚の形・向き・段の高さはどの店でも同じなので、
+品の絵（`goods-<光>.webp`）は光ごとに1組で足ります。棚の寸法（`COLS`〜`ROOM`）や `slot()` を変えたら、`goods` を4つの光すべてと、
+全ランクの `room`（ランク1は `shop`）・`shelf` を描き直します。場所（`SPOT`）を変えるだけなら `goods` は描き直さずに済みます。
+店内を直したときは、棚のまわりが変わっていなくても `shelf` を描き直してください。寄ったときだけ前の姿に見えます。
+
 **店の外観や店内を直したら `relief` も、設備や飾りを直したら `casts` も描き直してください。** 忘れると、影だけが前の形に沿って曲がります。
 
 **`--fine` は、普通の絵を描いて `index` まで終えてから**使います。いまの `art.js` の位置どおりに切り出し、普通の絵へ
@@ -96,7 +103,8 @@ $P render.py index                        # 最後に必ず。小物の位置と
 | `decor.py` | コインで買って置く飾り。店内（壁・足もと・フロア）と店の外（看板・くつろぎ・庭） |
 | `grand.py` | ランク6〜16の設備（`props.py` の続き） |
 | `indoor.py` | 屋外の物や建物になりがちな設備を、室内の家具や什器として作ったもの |
-| `specials.py` | コレクション棚に並ぶスペシャルアイテムの品（店内には置かない） |
+| `specials.py` | コレクション棚に並ぶスペシャルアイテムの品 |
+| `showcase.py` | コレクション棚。ランクごとの素材と置き場所（`SPOT`）、品が立つ升（`slot()`） |
 | `network.py` | 店舗網の星 |
 | `render.py` | 書き出しの入口 |
 | `fonts/` | 看板の書体 Pacifico（SIL Open Font License、`OFL.txt`） |
@@ -139,5 +147,7 @@ $P render.py index                        # 最後に必ず。小物の位置と
   道筋は `cafe-scene.js` の `roads()` にあり、道どうしが近づく所は `survey()` が割り出して1人ずつ通します。
 - 注文台の前（1.3〜2.15, 1.95）には人を描き込みません。歩いてきたお客さんがそこで注文します。
 - 品を足すときは `props.SETS`（ランク6以降は `grand.py` の末尾）に加えます。
-  スペシャルアイテムの品は `specials.ITEMS` と `ITEM_PROPS` で、店内には置かず `icons` だけに描きます。
+  スペシャルアイテムの品は `specials.ITEMS`・`render.ITEMS`（棚の並び順）・`cafe-scene.js` の `ITEM_PROPS` に加え、`icons` と `goods` に描きます。
+  床には置かず、コレクション棚だけに並べます。棚は25升なので、それより増やすときは `showcase.py` の段か列も増やします。
+- **コレクション棚の前は空けておきます**（奥の角、`showcase.SPOT`）。店全体を見たときに品が隠れないよう、照明・幕・背の高い家具を重ねません。
 - 水平な面に使う金は `props.gold()` です。鏡のような金（`metal=1`）は、上から見ると黒く沈みます。
