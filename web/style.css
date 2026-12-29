@@ -4,11 +4,11 @@
    だけは、ふつうのコードエディタと同じ中間色の暗い面にする（茶色に寄せると、色分けした
    文字が読みにくくなる）。
 
-   配色は2枚だけ持つ。どちらを出すかは <html data-theme="light|dark"> で決まり、
-   これは theme.js が起動時に必ず書き込む（「システムに合わせる」を選んでいるときは
-   OSの設定を読んで light / dark のどちらかに解決してから書き込む）。
-   つまりCSS側は prefers-color-scheme を見ない。3択の分岐はJS側の1箇所だけにして、
-   ここには「明るい配色」と「暗い配色」の2枚しか置かない。
+   配色は3枚持つ（暗い・明るい・ハイコントラスト）。どれを出すかは
+   <html data-theme="light|dark|contrast"> で決まり、これは theme.js が起動時に必ず
+   書き込む（「システム」を選んでいるときは OSの設定を読んで light / dark のどちらかに
+   解決してから書き込む）。つまりCSS側は prefers-color-scheme を見ない。
+   選択肢の分岐はJS側の1箇所だけにして、ここには配色しか置かない。
 
    **赤は判（スタンプ）にしか使わない。**赤い面があるたびに「間違えた」と読めてしまい、
    判を押したときの赤も目立たなくなるため、不正解はキャラメル色と言葉で示す。
@@ -20,17 +20,26 @@
   color-scheme: dark;
 
   /* 暗い配色（既定）。data-theme が付く前の一瞬もこれが出る。 */
-  --bg:            #1c1512;
-  --bg-elev:       #2a201a;
-  --bg-elev-2:     #35291f;
-  --bg-code:       #221914;   /* 一段沈めた面（章の列・出力の枠）。コードの面は --code-bg */
-  --border:        #4a3a2f;
-  --border-soft:   #3d3028;
-  --outline:       #75604f;   /* 押せるものの輪郭 */
+  /* 面は 地 → カード → カードの中の札 の3段。隣り合う段の明るさの比を 1.25 以上に保つ
+     （1.13 しかなかったときは、カードと地の境目が見えないと指摘された）。
+     面の差だけでは足りないので、縁（--edge）も必ず一緒に出す。 */
+  --bg:            #140e0b;
+  --bg-elev:       #2e241c;
+  --bg-elev-2:     #433528;
+  --bg-code:       #1d1511;   /* 一段沈めた面（章の列・出力の枠）。コードの面は --code-bg */
+  --border:        #75604f;
+  --border-soft:   #5e4c3e;
+  --outline:       #a08770;   /* 押せるものの輪郭 */
+  /* 面の縁。明るい配色は面の差だけで見分けられるので透明にしてある（→「面の縁」） */
+  --edge:          #7d6755;
+  --edge-soft:     #5e4c3e;
+  /* 解説の図の箱と囲いの線 */
+  --fig-edge:      #a08770;
+  --fig-edge-soft: #7d6755;
 
   --text:          #f3e9dd;
   --text-dim:      #c2ae9c;
-  --text-faint:    #a08c7c;
+  --text-faint:    #b39f8e;
 
   --accent:        #f0b95a;   /* キャラメル。線・棒・文字色に使う */
   --accent-dim:    #b98a3c;
@@ -44,7 +53,7 @@
   --ng:            #f0a07a;
   --ng-bg:         #3a2318;
   --info:          #c9b8a8;
-  --lock:          #5d4c40;
+  --lock:          #75604f;
 
   /* 選んでいるもの（編の枠・章の行・正解の選択肢） */
   --pick:          #6d4a35;
@@ -55,7 +64,7 @@
   --now:           #43311c;
   --now-strong:    #8a642a;
   --on-now:        #fff6e8;
-  --track:         #4a3a2f;
+  --track:         #5e4c3e;
 
   /* ヘッダ。明るい配色でも暗い帯のままにする（店の看板） */
   --bar:           #150f0c;
@@ -158,6 +167,10 @@
   --border:      #dccab5;
   --border-soft: #e5d8c8;
   --outline:     #c4ad96;
+  --edge:        transparent;
+  --edge-soft:   transparent;
+  --fig-edge:      #dccab5;
+  --fig-edge-soft: #e5d8c8;
 
   --text:        #2e211a;
   --text-dim:    #6d584a;
@@ -203,6 +216,88 @@
   --tok-fn:      #7a5a00;
   --tok-literal: #8a3b6e;
   --tok-annot:   #6d584a;
+}
+
+/* ハイコントラストの配色。喫茶店の色より読みやすさを取り、黒い地・白い線・黄色の強調に絞る。
+   面の明るさの差には頼らず、境目はすべて線で示す。字は 7:1（WCAG の AAA）以上にする。
+   選んでいるものは白黒を反転させるので、色の見分けがつかなくても分かる。
+   暗い配色との差分だけを書く。変数で届かない所の手当ては「ハイコントラストの手当て」にある。 */
+:root[data-theme="contrast"] {
+  --bg:            #000000;
+  --bg-elev:       #0a0a0a;
+  --bg-elev-2:     #242424;
+  --bg-code:       #000000;
+  --border:        #d0d0d0;
+  --border-soft:   #a6a6a6;
+  --outline:       #ffffff;
+  --edge:          #ffffff;
+  --edge-soft:     #a6a6a6;
+  --fig-edge:      #ffffff;
+  --fig-edge-soft: #a6a6a6;
+
+  --text:          #ffffff;
+  --text-dim:      #ebebeb;
+  --text-faint:    #d6d6d6;
+
+  --accent:        #ffd60a;
+  --accent-dim:    #ffd60a;
+  --accent-surface: #ffd60a;
+  --on-accent:     #000000;
+  --soft:          #333333;
+  --on-soft:       #ffffff;
+  --ok:            #8ff0a0;
+  --ok-bg:         #06290f;
+  --ng:            #ffb380;
+  --ng-bg:         #3a1a00;
+  --info:          #b8dcff;
+  --lock:          #a6a6a6;
+
+  --pick:          #ffffff;
+  --on-pick:       #000000;
+  --pick-dim:      #2b2b2b;
+  --pick-track:    #d0d0d0;
+  --now:           #332b00;
+  --now-strong:    #5c4c00;
+  --on-now:        #ffffff;
+  --track:         #595959;
+
+  --bar:           #000000;
+  --bar-text:      #ffffff;
+  --bar-dim:       #ebebeb;
+  --bar-line:      #ffffff;
+  --bar-mark:      #ffd60a;
+
+  --fx-tips:       #ffc48a;
+  --fx-streak:     #ffb380;
+  --fx-new:        #ffd60a;
+  --fx-new-text:   #ffd60a;
+  --scene-void:    #000000;
+
+  --tok-keyword:   #ffb8e6;
+  --tok-type:      #ffe3b8;
+  --tok-string:    #d8f08a;
+  --tok-number:    #ffc48a;
+  --tok-comment:   #d6d6d6;
+  --tok-fn:        #ffe88a;
+  --tok-literal:   #ffb8e6;
+  --tok-annot:     #ebebeb;
+
+  --code-bg:       #000000;
+  --code-raise:    #141414;
+  --code-raise-2:  #2b2b2b;
+  --code-text:     #ffffff;
+  --code-dim:      #e0e0e0;
+  --code-faint:    #c4c4c4;
+  --code-line:     #d0d0d0;
+  --code-line-soft: #a6a6a6;
+  --code-accent:   #8cd0ff;
+  --code-tok-keyword: #9cc8ff;
+  --code-tok-type:    #6ff0d4;
+  --code-tok-string:  #ffc09a;
+  --code-tok-number:  #d4f0b8;
+  --code-tok-comment: #a8e08a;
+  --code-tok-fn:      #ffffa8;
+  --code-tok-annot:   #ffdf8a;
 }
 
 * { box-sizing: border-box; }
@@ -613,7 +708,7 @@ body.toc-open .content {
 body.toc-open.sidebar-hidden .content { --side-room: 0px; }
 .loading { padding: 60px; text-align: center; color: var(--text-dim); }
 
-/* ── 設定（明るさ / コードの文字サイズ / 通知 / 実行環境 / 進捗のリセット） ──
+/* ── 設定（テーマ / コードの文字サイズ / 通知 / 実行環境 / 進捗のリセット） ──
    ヘッダの右端のつまみの印ひとつにまとめてある。位置の合わせ方は .coin-log と同じ
    （body直下 + fixed で、JS がボタンの真下へ寄せる）。
 
@@ -632,18 +727,39 @@ body.toc-open.sidebar-hidden .content { --side-room: 0px; }
   color: var(--text);
   font-size: 13px;
   line-height: 1.45;
-  box-shadow: 0 14px 36px rgba(30, 16, 8, 0.28);
+  box-shadow: 0 0 0 1px var(--edge), 0 14px 36px rgba(30, 16, 8, 0.28);
   z-index: 130;          /* 通知(120)より前。真下に重なる位置に出るため */
 }
 .settings-pop[hidden] { display: none; }   /* display:flex に勝たせるため後ろに置く */
 
-/* ミニ用語辞典。箱（.settings-pop）・見出し・×・検索欄・分野の選び方は、設定とサイドバーの
-   部品をそのまま使う。ここに書くのは、辞典にしか無い一覧と、箱の幅だけ */
+/* ミニ用語辞典。箱（.settings-pop）・見出し・×・検索欄は、設定とサイドバーの
+   部品をそのまま使う。ここに書くのは、辞典にしか無い分野の帯と一覧、箱の幅だけ */
 .glossary-pop { width: min(440px, calc(100vw - 20px)); }
 .glossary-controls { display: flex; flex: none; flex-direction: column; gap: 8px; margin: 10px 0 4px; }
-.settings-seg.glossary-seg { grid-template-columns: repeat(5, auto); gap: 2px; }
-.glossary-seg .settings-seg-btn { padding: 5px 2px; font-size: 12px; white-space: nowrap; }
-.glossary-list { flex: 1; min-height: 0; overflow-y: auto; }
+/* 分野の帯。選んでいるものは、編のタブ（.part-tab.active）と同じ塗りで示す */
+.glossary-seg {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.glossary-seg-btn {
+  padding: 5px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.glossary-seg-btn:hover { color: var(--text); }
+.glossary-seg-btn[aria-checked="true"] { background: var(--pick); color: var(--on-pick); }
+/* 左右の2pxは、例の縁（→「面の縁」）がスクロールの枠で切れないようにするため */
+.glossary-list { flex: 1; min-height: 0; margin: 0 -2px; padding: 0 2px; overflow-y: auto; }
 /* 区切りはコインの履歴と同じ細い線。分野は種類の表示なので、注意を引く色の札にしない */
 .glossary-item { padding: 12px 0; border-top: 1px solid var(--border-soft); }
 .glossary-item:first-child { border-top: 0; }
@@ -694,7 +810,7 @@ body.toc-open.sidebar-hidden .content { --side-room: 0px; }
   flex: 1;
   min-height: 0;         /* これが無いと中身の高さで伸びてスクロールしなくなる */
   overflow-y: auto;
-  /* 行（.theme-opt / .settings-switch）を左右へ5pxずつ広げ、文字の左端を見出しとそろえる。
+  /* スイッチの行（.settings-switch）を左右へ5pxずつ広げ、文字の左端を見出しとそろえる。
      その分の余白をここに持たせておかないと、はみ出した幅で横スクロールバーが出る */
   margin: 10px -6px 0;
   padding: 0 6px;
@@ -768,7 +884,7 @@ body.toc-open.sidebar-hidden .content { --side-room: 0px; }
 .settings-note-update a { color: var(--accent); }
 
 /* パネルの先頭に置くぶん（→ web/app.js の settingsHtml）。上の余白は要らず、
-   下は「画面の明るさ」の見出しと詰まらないだけ空ける。 */
+   下は「テーマ」の行と詰まらないだけ空ける。 */
 #settingsUpdateNote .settings-note-update { margin: 0 0 12px; }
 
 .settings-data-actions {
@@ -796,31 +912,37 @@ body.toc-open.sidebar-hidden .content { --side-room: 0px; }
 }
 .settings-reset:hover:not(:disabled) { border-color: var(--ng); background: var(--ng-bg); color: var(--ng); }
 
-/* 設定パネルの選択肢の行（明るさの3択）。印（✓）は右端にそろえる。 */
-.theme-opt {
+/* 選択肢から1つを選ぶ行（テーマ・コードの文字サイズ → web/app.js の settingsSelectHtml）。
+   左に名前、右にいまの値。押すと一覧が開く。一覧はブラウザのものを使う（→ .review-select）。
+   名前の左端は、下のスイッチの行とそろえる。 */
+.settings-pick {
   display: flex;
   align-items: center;
-  gap: 9px;
-  width: calc(100% + 10px);
-  margin: 0 -5px;
-  padding: 7px 5px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-dim);
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text);
   font-size: 13px;
-  text-align: left;
-  transition: color 0.12s, background 0.12s;
+  font-weight: 700;
 }
-.theme-opt:hover { background: var(--bg-elev-2); color: var(--text); }
-.theme-opt-label { flex: 1; min-width: 0; }
-/* 選択中の印。場所を常に取っておき、選び直しても行の幅が動かないようにする。 */
-.theme-opt-check { flex: none; width: 12px; text-align: center; opacity: 0; }
-.theme-opt[aria-checked="true"] { color: var(--text); font-weight: 700; }
-.theme-opt[aria-checked="true"] .theme-opt-check { opacity: 1; color: var(--accent); }
+.settings-pick + .settings-pick { margin-top: 8px; }
+.settings-pick select {
+  flex: none;
+  width: 168px;
+  min-height: 36px;
+  padding: 5px 9px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.settings-pick select:hover { border-color: var(--text-dim); }
+.settings-pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* オン/オフの1行（報酬の通知・更新の確認 → web/app.js の settingsSwitchHtml）。
-   入切の2つしかないものは、選択肢を縦に2つ並べるより行1本のほうが短く読める。 */
+   入切の2つしかないものは、一覧を開かせるより行1本のほうが早い。 */
 .settings-switch {
   display: flex;
   align-items: center;
@@ -832,7 +954,7 @@ body.toc-open.sidebar-hidden .content { --side-room: 0px; }
   border-radius: 7px;
   background: transparent;
   color: var(--text);
-  font-size: 13px;          /* .theme-opt と同じ大きさ（区画をまたいで字の大きさを変えない） */
+  font-size: 13px;          /* .settings-pick と同じ大きさ（区画をまたいで字の大きさを変えない） */
   font-weight: 700;
   text-align: left;
   transition: background 0.12s;
@@ -876,33 +998,6 @@ body.toc-open.sidebar-hidden .content { --side-room: 0px; }
 /* スイッチの区画は見出しを持たない（ラベルが見出しの役をする）ので、
    添え書きはスイッチのすぐ下に詰める。 */
 .settings-switch + .settings-note { margin-top: 4px; }
-
-/* コードの文字サイズ選択（小 / 標準 / 大）。3択を1本の帯に並べて高さを抑える。 */
-.settings-seg {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3px;
-  padding: 3px;
-  border: 1px solid var(--border-soft);
-  border-radius: 8px;
-  background: var(--bg);
-}
-.settings-seg-btn {
-  padding: 5px 6px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-dim);
-  font-size: 12.5px;
-  font-weight: 600;
-  transition: color 0.12s, background 0.12s;
-}
-.settings-seg-btn:hover { color: var(--text); }
-.settings-seg-btn[aria-checked="true"] {
-  background: var(--bg-elev-2);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border);
-}
 
 /* 普段変えない詳細情報（実行環境・学習データ）は折りたたんでおき、一覧性を保つ。 */
 .settings-fold > summary {
@@ -950,7 +1045,7 @@ body.toc-open.sidebar-hidden .content { --side-room: 0px; }
   color: var(--text);
   font-size: 13px;
   line-height: 1.45;
-  box-shadow: 0 14px 36px rgba(30, 16, 8, 0.28);
+  box-shadow: 0 0 0 1px var(--edge), 0 14px 36px rgba(30, 16, 8, 0.28);
   z-index: 130;          /* 通知(120)より前。真下に重なる位置に出るため */
 }
 .coin-log[hidden] { display: none; }   /* display:flex に勝たせるため後ろに置く */
@@ -1952,7 +2047,7 @@ body.view-onboarding .content { margin-right: 0; }
   flex-direction: column;
   width: var(--cafe-side);
   background: var(--bg);
-  box-shadow: -14px 0 40px rgba(20, 10, 4, 0.34);
+  box-shadow: 0 0 0 1px var(--edge), -14px 0 40px rgba(20, 10, 4, 0.34);
   color: var(--text);
   animation: cafe-panel-in 0.35s ease;
 }
@@ -3155,7 +3250,10 @@ body.task-focus-open { overflow: hidden; }
   font-size: 15.5px;
   line-height: 1.65;
 }
-.md-goal-body .inline-code {
+.md-goal-body .inline-code,
+.card-hint .inline-code,
+.hints > .card .inline-code,
+.hint-box .inline-code {
   background: color-mix(in srgb, var(--on-now) 10%, transparent);
   color: inherit;
 }
@@ -3234,15 +3332,15 @@ body.task-focus-open { overflow: hidden; }
 }
 
 /* 箱と領域 */
-.fig-box        { fill: var(--bg-elev-2); stroke: var(--border); stroke-width: 1.2; }
-.fig-box-plain  { fill: var(--bg-elev); stroke: var(--border); stroke-width: 1.2; }
+.fig-box        { fill: var(--bg-elev-2); stroke: var(--fig-edge); stroke-width: 1.2; }
+.fig-box-plain  { fill: var(--bg-elev); stroke: var(--fig-edge); stroke-width: 1.2; }
 .fig-box-accent { fill: none; stroke: var(--accent); stroke-width: 1.6; }
 .fig-box-ok     { fill: var(--ok-bg); stroke: var(--ok); stroke-width: 1.2; }
 .fig-box-ng     { fill: var(--ng-bg); stroke: var(--ng); stroke-width: 1.2; }
 /* 主役ではない箱。塗らずに枠だけにして、コードブロックと見間違えないようにする */
-.fig-box-dim    { fill: none; stroke: var(--border-soft); stroke-width: 1.2; }
+.fig-box-dim    { fill: none; stroke: var(--fig-edge-soft); stroke-width: 1.2; }
 /* 「ヒープ」「スタック」のような、囲いだけを示す枠 */
-.fig-region     { fill: none; stroke: var(--border); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.fig-region     { fill: none; stroke: var(--fig-edge); stroke-width: 1.2; stroke-dasharray: 5 4; }
 .fig-fill       { fill: var(--bg-elev-2); stroke: none; }
 .fig-fill-accent { fill: var(--accent); stroke: none; }
 .fig-fill-ok    { fill: var(--ok); stroke: none; }
@@ -3254,7 +3352,7 @@ body.task-focus-open { overflow: hidden; }
 .fig-line-accent { fill: none; stroke: var(--accent); stroke-width: 1.8; }
 .fig-line-ok     { fill: none; stroke: var(--ok); stroke-width: 1.8; }
 .fig-line-ng     { fill: none; stroke: var(--ng); stroke-width: 1.8; }
-.fig-line-soft   { fill: none; stroke: var(--border); stroke-width: 1.2; }
+.fig-line-soft   { fill: none; stroke: var(--fig-edge); stroke-width: 1.2; }
 .fig-dashed      { stroke-dasharray: 5 4; }
 .fig-arrowhead        { fill: var(--text-dim); stroke: none; }
 .fig-arrowhead-accent { fill: var(--accent); stroke: none; }
@@ -4078,7 +4176,7 @@ pre.code-plain { color: var(--text); }
   color: var(--text);
   font-size: 13px;
   line-height: 1.45;
-  box-shadow: 0 14px 36px rgba(30, 16, 8, 0.28);
+  box-shadow: 0 0 0 1px var(--edge), 0 14px 36px rgba(30, 16, 8, 0.28);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.28s, transform 0.28s cubic-bezier(0.2, 0.9, 0.2, 1);
@@ -5024,8 +5122,8 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
   .topbar, body.view-task:not(.view-lesson) .topbar { gap: 6px; }
   .top-nav { gap: 8px; }
   .brand-logo { height: 17px; }
-  .settings-seg.glossary-seg { gap: 0; }
-  .glossary-seg .settings-seg-btn { font-size: 11px; }
+  .glossary-seg { gap: 0; }
+  .glossary-seg-btn { font-size: 11px; }
 }
 
 @media (max-width: 760px) and (orientation: portrait) {
@@ -5072,3 +5170,79 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
   .cafe-panel-body { padding: 0 14px 24px; }
 }
 @keyframes cafe-panel-up { from { transform: translateY(100%); } }
+
+/* ── 面の縁 ───────────────────────────────────────────────────────────
+   枠を持たない面（カード・パネル・コード・引用など）の縁を、ここでまとめて引く。
+   暗い画面では面の明るさの差だけだと境目が見えないため。明るい配色では --edge が透明なので
+   何も出ない。border ではなく box-shadow なのは、配色を切り替えても寸法を動かさないため。
+   自前の box-shadow を持つ箱（設定・通知など）は、それぞれの場所で先頭に縁を足してある。
+   新しく枠のない面を作ったら、ここにも足すこと。 */
+.menu-hero,
+.next-card,
+.next-cafe,
+.next-cafe-enter,
+.next-cafe-tag,
+.part-tab,
+.chapter-browser,
+.chapter-list,
+.step-read,
+.lesson-view > .quiz:not(:empty),
+.lesson-next,
+.task-read,
+.task-work,
+.review-resume,
+.review-empty,
+.review-list { box-shadow: 0 0 0 1px var(--edge); }
+
+/* カードの中に置く面は、外側の縁より弱くして入れ子の順が分かるようにする */
+.ch-current,
+.md-quote,
+pre.code,
+.out-pre,
+.hint-box,
+.hints > .card,
+.card-hint,
+.diag,
+.quiz-feedback,
+.glossary-example,
+.equipment-impact,
+.task-clear-chip { box-shadow: 0 0 0 1px var(--edge-soft); }
+
+/* 隣とくっついている帯は、境目の1辺だけに引く */
+.topbar { box-shadow: 0 1px var(--edge); }
+.code-head,
+.project-head,
+.runtime-lab-head { box-shadow: inset 0 -1px var(--edge-soft); }
+.card-code > .actions { box-shadow: inset 0 1px var(--edge-soft); }
+
+/* ── ハイコントラストの手当て ─────────────────────────────────────────
+   色を変数で持っていない所と、薄さで差を付けている所だけをここで直す。 */
+/* :where で強さを足さない（答え合わせの選択肢は薄くしない → .quiz-choice:disabled） */
+:where([data-theme="contrast"]) button:disabled { opacity: 0.65; }
+[data-theme="contrast"] :is(.bar-icon, .bar-menu) { color: var(--bar-text); }
+[data-theme="contrast"] :is(.lesson-id, .stacked-cta small, .cafe-buy s, .toast-chapter em small) { opacity: 1; }
+[data-theme="contrast"] .upgrade-card.locked { opacity: 0.85; }
+[data-theme="contrast"] :is(button, a, summary, select, input, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+[data-theme="contrast"] .topbar button:focus-visible { outline-offset: -4px; }
+/* 検索欄は、中の入力欄ではなく枠ごと囲む（入力欄だけだと虫めがねに重なる） */
+[data-theme="contrast"] .side-search-input:focus-visible { outline: 0; }
+[data-theme="contrast"] .side-search-field:has(.side-search-input:focus-visible) { outline: 3px solid var(--accent); }
+/* 文中のコード片は、字の色だけでなく枠でも見分けられるようにする */
+[data-theme="contrast"] .inline-code { box-shadow: inset 0 0 0 1px var(--edge-soft); }
+[data-theme="contrast"] .soft-btn { border-color: var(--outline); }
+[data-theme="contrast"] .quiz-choice.is-picked-ng { border-color: var(--accent); }
+[data-theme="contrast"] .md-goal { border-color: var(--accent); }
+/* 店の絵に重ねる札。透けると、絵の明るい所で字が読みにくくなる */
+[data-theme="contrast"] :is(.cafe-hud, .cafe-ask, .cafe-view, .cafe-dock, .cafe-buff:not(.hot)) {
+  border: 1px solid #ffffff;
+  background: #000000;
+  color: #ffffff;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-theme="contrast"] :is(.cafe-view button:not([aria-pressed="true"]), .cafe-dock-btn:not(.active)) { color: #ffffff; }
+[data-theme="contrast"] .cafe-level-progress { background: #595959; }
+[data-theme="contrast"] .overlay { background: rgba(0, 0, 0, 0.88); }

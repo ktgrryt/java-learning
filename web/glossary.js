@@ -238,7 +238,7 @@
   function panelHtml(query, cat, lessonTitleFn) {
     var tabs = CATEGORIES.map(function (c) {
       var active = c.id === cat;
-      return '<button class="settings-seg-btn" type="button" role="radio"'
+      return '<button class="glossary-seg-btn" type="button" role="radio"'
         + ' data-glossary-cat="' + c.id + '" aria-checked="' + active + '">'
         + esc(c.label) + '</button>';
     }).join('');
@@ -248,7 +248,7 @@
       + '          title="閉じる" aria-label="用語辞典を閉じる">×</button>'
       + '</div>'
       + '<div class="glossary-controls">'
-      // 検索欄は一覧（サイドバー）と、分野の選び方は設定の「文字サイズ」と同じ部品を使う
+      // 検索欄は一覧（サイドバー）と同じ部品を使う
       + '  <div class="side-search-field">'
       + '    <span class="side-search-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.8" cy="8.8" r="5.2"/><path d="m12.8 12.8 3.6 3.6"/></svg></span>'
       + '    <input class="side-search-input" id="glossarySearch" type="search"'
@@ -257,7 +257,7 @@
       + '    <button class="side-search-clear" id="glossaryClear" type="button"'
       + '            title="絞り込みをやめる" aria-label="絞り込みをやめる"' + (query ? '' : ' hidden') + '>×</button>'
       + '  </div>'
-      + '  <div class="settings-seg glossary-seg" role="radiogroup" aria-label="分野で絞り込む">' + tabs + '</div>'
+      + '  <div class="glossary-seg" role="radiogroup" aria-label="分野で絞り込む">' + tabs + '</div>'
       + '</div>'
       + '<div class="glossary-list" id="glossaryList">' + renderList(query, cat, lessonTitleFn) + '</div>';
   }
