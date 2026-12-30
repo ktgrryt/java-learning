@@ -112,6 +112,14 @@ public final class ErrorTranslator {
                     return "文字列と整数は別の型です。`\"123\"` は文字列、`123` は整数です。"
                             + "クォートの有無と、左側に書いた型を確かめましょう。";
                 }
+                if (msg.contains("Optional")) {
+                    return "`Optional<T>` は値そのものではなく「入っているかもしれない箱」です。"
+                            + "中身を取り出すなら `orElse(...)` や `orElseThrow()` を使いましょう。";
+                }
+                if (msg.contains("BigDecimal")) {
+                    return "`BigDecimal` と `int` / `double` は別の型です。"
+                            + "`new BigDecimal(\"...\")` や `BigDecimal.valueOf(...)` で変換しましょう。";
+                }
                 return "型が合っていません。左側の箱の型と、右側の値の型が同じか確かめましょう。";
             }
             case "compiler.err.var.might.not.have.been.initialized" -> {
@@ -187,6 +195,27 @@ public final class ErrorTranslator {
             case "compiler.err.abstract.cant.be.instantiated",
                  "compiler.err.new.abstract.cant.be.instantiated" -> {
                 return "抽象クラスやインタフェースは `new` で直接作れません。";
+            }
+            case "compiler.err.cant.ref.non.effectively.final.var" -> {
+                return "ラムダ式や匿名クラスの中から使う外側のローカル変数は、あとから書き換えられません（実質的 final）。"
+                        + "外側の変数を書き換える代わりに、Stream の集計メソッド（`sum` / `count` / `reduce` など）を使うか、"
+                        + "別の構造へ変えましょう。";
+            }
+            case "compiler.err.not.exhaustive" -> {
+                return "`switch` 式ですべてのパターンを網羅できていません。"
+                        + "足りない `case` を書き足すか、`default -> ...` を追加しましょう。";
+            }
+            case "compiler.err.cant.apply.diamond", "compiler.err.cant.infer.local.var.type" -> {
+                return "右辺だけでは型を推論できませんでした。"
+                        + "ジェネリクスの型引数（`<String>` など）や変数の型を明示して書きましょう。";
+            }
+            case "compiler.err.override.weaker.access" -> {
+                return "オーバーライドしたメソッドの公開範囲が親より狭くなっています。"
+                        + "インターフェースや親クラスと同じ公開範囲（例: `public`）を付けましょう。";
+            }
+            case "compiler.err.does.not.override.abstract" -> {
+                return "抽象クラスやインターフェースで約束されたメソッドを実装しきれていません。"
+                        + "足りないメソッド名・引数・戻り値の型を確認して書き足しましょう。";
             }
             default -> {
                 return "";
@@ -279,6 +308,24 @@ public final class ErrorTranslator {
         }
         if (stderr.contains("NegativeArraySizeException")) {
             return "配列の長さにマイナスの数を指定しています。";
+        }
+        if (stderr.contains("DateTimeParseException")) {
+            return "日付や時刻の書式が想定と合っていません。区切り文字・桁数・`DateTimeFormatter` のパターン（`yyyy-MM-dd` など）を確かめましょう。";
+        }
+        if (stderr.contains("DateTimeException")) {
+            return "日付や時刻の値が正しくありません。存在しない日付（例: 2月30日）や範囲外の時刻になっていないか確かめましょう。";
+        }
+        if (stderr.contains("NoSuchFileException") || stderr.contains("FileNotFoundException")) {
+            return "指定したファイルが見つかりません。ファイル名やパスのつづり、先にファイルが作られているかを確かめましょう。";
+        }
+        if (stderr.contains("PatternSyntaxException")) {
+            return "正規表現の書き方に誤りがあります。かっこの対応やエスケープ（`\\` の数）を確かめましょう。";
+        }
+        if (stderr.contains("IllegalArgumentException")) {
+            return "メソッドに渡した引数の値が不正です。範囲や条件（負の数・空文字・書式など）を確かめましょう。";
+        }
+        if (stderr.contains("IllegalStateException")) {
+            return "今の状態ではこの操作を呼べません。事前の準備や呼び出す順番（すでに閉じたあとなど）を確かめましょう。";
         }
         return "";
     }

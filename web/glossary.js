@@ -262,10 +262,179 @@
       + '<div class="glossary-list" id="glossaryList">' + renderList(query, cat, lessonTitleFn) + '</div>';
   }
 
+  // 解説本文へさりげなくインライン注釈を付ける代表語。短い1〜2文字語や一般語を避け、
+  // 学習者が後半の章で思い出しにくい専門語に絞る（1レッスンにつき各語1か所まで）。
+  var INLINE_KEYWORDS = [
+    ['Transactional Outbox', '54-8'],
+    ['3層アーキテクチャ', '21-1'],
+    ['SQLインジェクション', '28-5'],
+    ['ガベージコレクション', '30-1'],
+    ['try-with-resources', '13-5'],
+    ['Bean Validation', '29-1'],
+    ['ポリモーフィズム', '11-1'],
+    ['コンストラクタ', '8-2'],
+    ['オーバーライド', '10-2'],
+    ['オーバーロード', '7-3'],
+    ['インターフェース', '12-1'],
+    ['マイグレーション', '46-9'],
+    ['トランザクション', '46-4'],
+    ['ジェネリクス', '41-1'],
+    ['カプセル化', '9-1'],
+    ['メソッド参照', '17-1'],
+    ['仮想スレッド', '34-2'],
+    ['抽象クラス', '11-3'],
+    ['テストダブル', '45-8'],
+    ['Stream API', '40-1'],
+    ['BigDecimal', '42-1'],
+    ['非機能要件', '72-2'],
+    ['楽観ロック', '26-5'],
+    ['N+1問題', '26-3'],
+    ['ラムダ式', '17-1'],
+    ['可観測性', '55-3'],
+    ['切り戻し', '75-2'],
+    ['冪等性', '54-4'],
+    ['Optional', '40-4'],
+    ['readiness', '63-4'],
+    ['liveness', '63-4'],
+    ['CSRF', '28-5'],
+    ['XSS', '28-5']
+  ];
+
+  var SKIP_INLINE = 'pre, code, svg, ruby, h1, h2, h3, h4, a, button, .glossary-ref, summary';
+  var ASCII_WORD = /[A-Za-z0-9_]/;
+  var activeTip = null;
+  var activeAnchor = null;
+
+  function findEntryByLesson(lessonId) {
+    for (var i = 0; i < TERMS.length; i++) {
+      if (TERMS[i].lesson === lessonId) { return TERMS[i]; }
+    }
+    return null;
+  }
+
+  function indexOfInlineKeyword(text, word) {
+    var asciiHead = ASCII_WORD.test(word.charAt(0));
+    var asciiTail = ASCII_WORD.test(word.charAt(word.length - 1));
+    var at = text.indexOf(word);
+    while (at >= 0) {
+      var badBefore = asciiHead && at > 0 && ASCII_WORD.test(text.charAt(at - 1));
+      var badAfter = asciiTail && at + word.length < text.length && ASCII_WORD.test(text.charAt(at + word.length));
+      if (!badBefore && !badAfter) { return at; }
+      at = text.indexOf(word, at + 1);
+    }
+    return -1;
+  }
+
+  function closeTip() {
+    if (activeTip && activeTip.parentNode) { activeTip.parentNode.removeChild(activeTip); }
+    if (activeAnchor) { activeAnchor.setAttribute('aria-expanded', 'false'); }
+    activeTip = null;
+    activeAnchor = null;
+  }
+
+  function openTip(anchor, entry, lessonTitleFn, onJump) {
+    if (activeAnchor === anchor) { closeTip(); return; }
+    closeTip();
+    var tip = document.createElement('div');
+    tip.className = 'glossary-tip';
+    tip.setAttribute('role', 'dialog');
+    tip.setAttribute('aria-label', entry.term + 'の説明');
+    var lessonLabel = lessonTitleFn ? lessonTitleFn(entry.lesson) : entry.lesson;
+    tip.innerHTML =
+      '<div class="glossary-tip-head">'
+      + '<strong>' + esc(entry.term) + '</strong>'
+      + '<button type="button" class="glossary-tip-close" aria-label="閉じる">×</button>'
+      + '</div>'
+      + '<p class="glossary-tip-desc">' + esc(entry.desc) + '</p>'
+      + (entry.example ? '<code class="glossary-example">' + esc(entry.example) + '</code>' : '')
+      + '<div class="glossary-foot">'
+      + '  <button class="glossary-jump" type="button">'
+      + '学ぶレッスンを開く（' + esc(lessonLabel) + '）→</button>'
+      + '</div>';
+    document.body.appendChild(tip);
+
+    var rect = anchor.getBoundingClientRect();
+    var tipW = Math.min(340, window.innerWidth - 20);
+    tip.style.width = tipW + 'px';
+    var left = Math.max(10, Math.min(window.innerWidth - tipW - 10, rect.left));
+    var top = rect.bottom + 6;
+    if (top + tip.offsetHeight > window.innerHeight - 10 && rect.top - tip.offsetHeight - 6 > 10) {
+      top = rect.top - tip.offsetHeight - 6;
+    }
+    tip.style.left = left + 'px';
+    tip.style.top = Math.max(10, top) + 'px';
+
+    anchor.setAttribute('aria-expanded', 'true');
+    activeTip = tip;
+    activeAnchor = anchor;
+
+    tip.querySelector('.glossary-tip-close').addEventListener('click', closeTip);
+    tip.querySelector('.glossary-jump').addEventListener('click', function () {
+      var target = entry.lesson;
+      closeTip();
+      if (onJump) { onJump(target); }
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    if (!activeTip) { return; }
+    if (activeTip.contains(e.target) || (activeAnchor && activeAnchor.contains(e.target))) { return; }
+    closeTip();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && activeTip) {
+      var prev = activeAnchor;
+      closeTip();
+      if (prev) { prev.focus(); }
+    }
+  });
+
+  /**
+   * 解説本文（.card-explain）に再登場した既習用語へ、押すと1行説明が出る印を付ける。
+   * その語を初めて教えているレッスン自身には付けない。1語につき1か所まで。
+   */
+  function annotate(root, currentLessonId, lessonTitleFn, onJump) {
+    closeTip();
+    if (!root) { return; }
+    var host = root.querySelector('.card-explain');
+    if (!host) { return; }
+    var usedLessons = {};
+    INLINE_KEYWORDS.forEach(function (pair) {
+      var word = pair[0];
+      var lessonId = pair[1];
+      if (lessonId === currentLessonId || usedLessons[lessonId]) { return; }
+      var entry = findEntryByLesson(lessonId);
+      if (!entry) { return; }
+      var walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+      var node;
+      while ((node = walker.nextNode())) {
+        if (!node.parentElement || node.parentElement.closest(SKIP_INLINE)) { continue; }
+        var at = indexOfInlineKeyword(node.nodeValue, word);
+        if (at < 0) { continue; }
+        var found = node.splitText(at);
+        found.splitText(word.length);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'glossary-ref';
+        btn.setAttribute('aria-expanded', 'false');
+        btn.title = 'クリックで用語の意味を確認';
+        btn.textContent = word;
+        btn.addEventListener('click', function () {
+          openTip(btn, entry, lessonTitleFn, onJump);
+        });
+        found.parentNode.replaceChild(btn, found);
+        usedLessons[lessonId] = true;
+        return;
+      }
+    });
+  }
+
   global.JQGlossary = {
     terms: TERMS,
     categories: CATEGORIES,
     panelHtml: panelHtml,
-    renderList: renderList
+    renderList: renderList,
+    annotate: annotate,
+    closeTip: closeTip
   };
 })(window);

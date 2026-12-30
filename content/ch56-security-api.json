@@ -181,6 +181,7 @@
         "文字列は`equals`、時刻は`now < claims.expiresAt()`と`now >= claims.notBefore()`、スコープは`contains`で確認します。"
       ],
       "solution": "import java.util.*;\n\nrecord Claims(String issuer, String audience, long expiresAt,\n              long notBefore, Set<String> scopes) {\n}\n\npublic class Main {\n    static boolean allowed(Claims claims, long now) {\n        return claims.issuer().equals(\"https://id.example\")\n                && claims.audience().equals(\"orders\")\n                && now < claims.expiresAt()\n                && now >= claims.notBefore()\n                && claims.scopes().contains(\"orders:read\");\n    }\n\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        String issuer = scanner.next();\n        String audience = scanner.next();\n        long now = scanner.nextLong();\n        long expiresAt = scanner.nextLong();\n        long notBefore = scanner.nextLong();\n        Set<String> scopes = new HashSet<>(\n                Arrays.asList(scanner.next().split(\",\")));\n        Claims claims = new Claims(issuer, audience, expiresAt, notBefore, scopes);\n        System.out.println(allowed(claims, now) ? \"ALLOW\" : \"DENY\");\n    }\n}\n",
+      "solutionNote": "JWT は署名の検証だけでなく、`iss`（発行者）・`aud`（宛先）・`exp`（有効期限）・必要な `scope` の**すべて**を突き合わせて初めて信頼できます。1項目でも欠けると別サービス向けトークンの流用を許してしまいます。",
       "quiz": [
         {
           "question": "受け取ったJWTの署名は正しいと分かりました。ほかに確かめるのはどれでしょう。",

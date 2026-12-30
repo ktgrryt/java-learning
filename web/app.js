@@ -1706,6 +1706,97 @@
    * 続きの入口と同じ強さで並ぶと、どこを見ればよいのか分からなくなるためで、
    * 設定の「学習の記録」へ移してある（→ learningRecordHtml）。
    */
+  var LEARNING_ROUTES = [
+    {
+      id: 'all',
+      label: 'すべて（全8編）',
+      desc: '',
+      parts: [],
+      startLesson: null
+    },
+    {
+      id: 'web-starter',
+      label: '未経験→Web業務アプリ最短',
+      desc: 'Java基礎から、実務で頻出のStream・SQL・HTTP、Web基礎、Spring Bootまでを一気につなぐ標準ルートです。',
+      parts: ['java-se', 'advanced-java', 'jakarta-ee', 'professional-java'],
+      startLesson: '1-1'
+    },
+    {
+      id: 'modern-jvm',
+      label: '経験者のモダンJava・JVM強化',
+      desc: 'Java経験者向けに、Java 21のモダン記法・Stream/ジェネリクス・JVMメモリ・並行処理・本番運用へ直行するルートです。',
+      parts: ['advanced-java', 'practical-java', 'production-java'],
+      startLesson: '40-1'
+    },
+    {
+      id: 'design-ops',
+      label: '設計・上流工程・障害調査',
+      desc: '3層設計とAPI境界から、要件・設計・試験・移行のSDLC工程、既存改修と本番ログ障害調査までを集中して学びます。',
+      parts: ['jakarta-ee', 'sdlc', 'business-capstone'],
+      startLesson: '21-1'
+    }
+  ];
+  var activeRouteId = 'all';
+
+  function activeRoute() {
+    return LEARNING_ROUTES.find(function (r) { return r.id === activeRouteId; }) || LEARNING_ROUTES[0];
+  }
+
+  function renderRouteBar() {
+    var host = document.getElementById('routeGuide');
+    if (!host) { return; }
+    var route = activeRoute();
+    var chips = LEARNING_ROUTES.map(function (r) {
+      var on = r.id === activeRouteId;
+      return '<button type="button" class="route-chip' + (on ? ' active' : '') + '"'
+        + ' data-route="' + r.id + '" aria-pressed="' + on + '">' + esc(r.label) + '</button>';
+    }).join('');
+    var detail = '';
+    if (route.id !== 'all') {
+      var startLessonObj = route.startLesson && findLesson(route.startLesson);
+      var partNames = route.parts.map(function (pid) {
+        var p = curriculumParts().find(function (item) { return item.id === pid; });
+        return p ? p.title : pid;
+      });
+      detail =
+        '<div class="route-detail">' +
+        '  <div class="route-detail-copy">' +
+        '    <p class="route-detail-desc">' + esc(route.desc) + '</p>' +
+        '    <p class="route-detail-parts">対象の編: ' + partNames.map(function (n) {
+               return '<span class="route-part-badge">' + esc(n) + '</span>';
+             }).join(' → ') + '</p>' +
+        '  </div>' +
+        (startLessonObj
+          ? '  <button type="button" class="soft-btn route-start-btn" data-lesson="' + esc(route.startLesson) + '">'
+              + '入口から見る（' + esc(displayLessonId(startLessonObj)) + '）→</button>'
+          : '') +
+        '</div>';
+    }
+    host.innerHTML =
+      '<div class="route-bar" role="group" aria-label="目的別ルート案内">' +
+      '  <span class="route-bar-label">目的別ルート:</span>' +
+      '  <div class="route-chips">' + chips + '</div>' +
+      '</div>' + detail;
+
+    [].forEach.call(host.querySelectorAll('[data-route]'), function (btn) {
+      btn.addEventListener('click', function () {
+        activeRouteId = btn.dataset.route || 'all';
+        var r = activeRoute();
+        if (r.parts.length && r.parts.indexOf(activePartId) < 0) {
+          activePartId = r.parts[0];
+        }
+        renderRouteBar();
+        renderChapterCards();
+      });
+    });
+    var startBtn = host.querySelector('.route-start-btn');
+    if (startBtn) {
+      startBtn.addEventListener('click', function () {
+        selectLesson(startBtn.dataset.lesson);
+      });
+    }
+  }
+
   function renderMenu() {
     var stars = state.progress.starCount;
     var done = stars === state.totalTasks;
@@ -1721,6 +1812,7 @@
       '      <p>全' + parts.length + '編 ' + state.chapters.length + '章' + (stars
                ? '　これまでに<strong>' + numberText(stars) + '問</strong>クリア' : '') + '</p>' +
       '    </header>' +
+      '    <div class="route-guide" id="routeGuide"></div>' +
       '    <div class="part-grid" id="partTabs" role="tablist" aria-label="カリキュラムの編"></div>' +
       '  </section>' +
       '  <section class="home-section" id="partPanel" role="tabpanel" aria-label="選んだ編の章">' +
@@ -1732,6 +1824,7 @@
       '  </section>' +
       '</div>';
 
+    renderRouteBar();
     renderChapterCards();
 
     var goBtn = document.getElementById('continueBtn');
@@ -5172,6 +5265,48 @@
       .catch(function () { /* 画面を閉じる途中なら精算できなくても継続しない */ });
   }
 
+  var RUBRIC_AXES = [
+    { key: 'explain', label: '説明', note: '仕組み・理由の理解' },
+    { key: 'implement', label: '実装', note: 'コード・設定の作成' },
+    { key: 'diagnose', label: '診断', note: '不具合・原因の特定' },
+    { key: 'test', label: 'テスト', note: '境界確認・自動検証' },
+    { key: 'decide', label: '判断', note: '設計・運用の意思決定' }
+  ];
+
+  /** 全章の rubric（実務5軸）を合算し、どこが伸びているかを一覧にする。 */
+  function rubricSummaryHtml() {
+    var totals = {};
+    RUBRIC_AXES.forEach(function (axis) { totals[axis.key] = { done: 0, total: 0 }; });
+    (state.chapters || []).forEach(function (ch) {
+      var dims = ch.rubric && ch.rubric.dimensions;
+      if (!dims) { return; }
+      RUBRIC_AXES.forEach(function (axis) {
+        var d = dims[axis.key];
+        if (d && d.measured && d.total > 0) {
+          totals[axis.key].done += Number(d.done || 0);
+          totals[axis.key].total += Number(d.total || 0);
+        }
+      });
+    });
+    var rows = RUBRIC_AXES.filter(function (axis) {
+      return totals[axis.key].total > 0;
+    }).map(function (axis) {
+      var t = totals[axis.key];
+      var pct = Math.min(100, Math.round((t.done / t.total) * 100));
+      return '<div class="rubric-axis" title="' + esc(axis.note) + '">' +
+        '  <div class="rubric-axis-head">' +
+        '    <span class="rubric-axis-label">' + esc(axis.label) + '<small>' + esc(axis.note) + '</small></span>' +
+        '    <span class="rubric-axis-val">' + numberText(t.done) + ' / ' + numberText(t.total) + '</span>' +
+        '  </div>' +
+        '  <div class="rubric-bar" aria-hidden="true"><span class="rubric-bar-fill" style="width:' + pct + '%"></span></div>' +
+        '</div>';
+    }).join('');
+    if (!rows) { return ''; }
+    return '<div class="rubric-summary">' +
+      '  <div class="rubric-summary-title">実務の5つの力（全章の積み上げ）</div>' +
+      rows + '</div>';
+  }
+
   /** 学習の記録（設定パネルの中）。次の行動には使わないが、見返したいときのために残す。 */
   function learningRecordHtml() {
     // クリアした問題だけを数えると、8件中7件通っている問題が0件扱いになって
@@ -5187,7 +5322,7 @@
       (state.quizTotal
         ? settingsRow('クイズ正解', numberText(state.quizCorrect) + '問')
         : '') +
-      '</div>';
+      '</div>' + rubricSummaryHtml();
   }
 
   /*
@@ -5269,12 +5404,16 @@
     }
 
     tabs.innerHTML = '';
+    var route = activeRoute();
     parts.forEach(function (part) {
       var progress = partProgress(part);
       var active = part.id === activePartId;
+      var inRoute = route.parts.length > 0 && route.parts.indexOf(part.id) >= 0;
+      var dimRoute = route.parts.length > 0 && !inRoute;
       var button = document.createElement('button');
       button.type = 'button';
-      button.className = 'part-tab' + (active ? ' active' : '');
+      button.className = 'part-tab' + (active ? ' active' : '')
+        + (inRoute ? ' is-route-match' : '') + (dimRoute ? ' is-route-other' : '');
       button.setAttribute('role', 'tab');
       button.setAttribute('aria-selected', active ? 'true' : 'false');
       button.setAttribute('aria-controls', 'partPanel');
@@ -5425,6 +5564,14 @@
 
     renderQuiz(lesson);
     furigana.apply(main, lesson.id);
+    if (window.JQGlossary && window.JQGlossary.annotate) {
+      window.JQGlossary.annotate(main, lesson.id, function (lid) {
+        var l = findLesson(lid);
+        return l ? displayLessonId(l) + ' ' + l.title : lid;
+      }, function (targetId) {
+        if (findLesson(targetId)) { selectLesson(targetId); }
+      });
+    }
     renderLessonNext(lesson);
     paintedLessonId = lesson.id;
 
@@ -6863,27 +7010,70 @@
     lesson.samples.forEach(function (sample, index) {
       var box = document.createElement('div');
       box.className = 'card card-sample';
+      var isSql = sample.language === 'sql';
+      var hasStdin = !isSql && sample.stdin != null && String(sample.stdin) !== '';
       box.innerHTML =
         '<div class="sample-head">' +
         '  <span class="sample-caption">' + esc(sample.caption) + '</span>' +
-        '  <button class="run-btn small" data-i="' + index + '">実行する</button>' +
+        '  <div class="sample-actions">' +
+        '    <button class="ghost-btn small sample-edit-btn" type="button" aria-pressed="false">編集して試す</button>' +
+        '    <button class="ghost-btn small sample-reset-btn" type="button" hidden>元に戻す</button>' +
+        '    <button class="run-btn small sample-run-btn" type="button" data-i="' + index + '">実行する</button>' +
+        '  </div>' +
         '</div>' +
-        '<pre class="code"><code>' + (sample.language === 'sql' ? hlSql : hlJava)(sample.code) + '</code></pre>' +
+        '<pre class="code sample-view"><code>' + (isSql ? hlSql : hlJava)(sample.code) + '</code></pre>' +
+        '<div class="sample-edit-wrap" hidden>' +
+        '  <textarea class="sample-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="サンプルコードの編集"></textarea>' +
+        (hasStdin
+          ? '  <label class="sample-stdin-row"><span>入力（stdin）</span><textarea class="sample-stdin-input" rows="2" spellcheck="false"></textarea></label>'
+          : '') +
+        '  <p class="sample-edit-hint">数値を変えたり行を足したりして、動きの違いを確かめられます（Ctrl+Enter / ⌘+Enter でも実行）。</p>' +
+        '</div>' +
         '<div class="sample-out" hidden></div>';
 
+      var pre = box.querySelector('.sample-view');
+      var editWrap = box.querySelector('.sample-edit-wrap');
+      var editor = box.querySelector('.sample-editor');
+      var stdinInput = box.querySelector('.sample-stdin-input');
+      var editBtn = box.querySelector('.sample-edit-btn');
+      var resetBtn = box.querySelector('.sample-reset-btn');
+      var runBtn = box.querySelector('.sample-run-btn');
       var out = box.querySelector('.sample-out');
-      box.querySelector('button').addEventListener('click', function () {
-        var btn = this;
-        btn.disabled = true;
-        btn.textContent = '実行中…';
+
+      editor.value = sample.code;
+      editor.rows = Math.min(22, Math.max(5, sample.code.split('\n').length + 1));
+      if (stdinInput) { stdinInput.value = sample.stdin || ''; }
+
+      var editing = false;
+      function syncReset() {
+        var dirty = editor.value !== sample.code
+          || (stdinInput && stdinInput.value !== (sample.stdin || ''));
+        resetBtn.hidden = !editing || !dirty;
+      }
+
+      function toggleEdit() {
+        editing = !editing;
+        pre.hidden = editing;
+        editWrap.hidden = !editing;
+        editBtn.setAttribute('aria-pressed', String(editing));
+        editBtn.textContent = editing ? '表示に戻す' : '編集して試す';
+        syncReset();
+        if (editing) { editor.focus(); }
+      }
+
+      function runSample() {
+        var codeToRun = editing ? editor.value : sample.code;
+        var stdinToRun = (editing && stdinInput) ? stdinInput.value : (sample.stdin || '');
+        runBtn.disabled = true;
+        runBtn.textContent = '実行中…';
         out.hidden = false;
         out.className = 'sample-out';
         out.textContent = '';
         // libLessonId は「同梱ライブラリの引き当て」専用。lessonId を送ると
         // サンプルのコードが1問目の書きかけとして保存されてしまう
-        api('run', sample.language === 'sql'
-          ? { code: sample.code, language: 'sql', libLessonId: currentId, sampleIndex: index }
-          : { code: sample.code, stdin: sample.stdin || '', libLessonId: currentId })
+        api('run', isSql
+          ? { code: codeToRun, language: 'sql', libLessonId: currentId, sampleIndex: index }
+          : { code: codeToRun, stdin: stdinToRun, libLessonId: currentId })
           .then(function (res) {
             out.innerHTML = renderRunOutput(res);
           })
@@ -6891,10 +7081,36 @@
             out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
           })
           .then(function () {
-            btn.disabled = false;
-            btn.textContent = '実行する';
+            runBtn.disabled = false;
+            runBtn.textContent = '実行する';
           });
+      }
+
+      editBtn.addEventListener('click', toggleEdit);
+      resetBtn.addEventListener('click', function () {
+        editor.value = sample.code;
+        if (stdinInput) { stdinInput.value = sample.stdin || ''; }
+        syncReset();
+        editor.focus();
       });
+      editor.addEventListener('input', syncReset);
+      if (stdinInput) { stdinInput.addEventListener('input', syncReset); }
+      editor.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          runSample();
+          return;
+        }
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          var start = editor.selectionStart;
+          var end = editor.selectionEnd;
+          editor.value = editor.value.slice(0, start) + '    ' + editor.value.slice(end);
+          editor.selectionStart = editor.selectionEnd = start + 4;
+          syncReset();
+        }
+      });
+      runBtn.addEventListener('click', runSample);
       host.appendChild(box);
     });
   }
@@ -7433,13 +7649,46 @@
     return value === '' ? '<em class="diff-missing">空行</em>' : esc(value);
   }
 
-  /** 期待と実際を行単位で並べる。ずれた行だけ色を付ける。 */
+  /** 全角スペースだけ視認しやすい印を添える（テキストコピー時は元の文字のまま）。 */
+  function escDiffChunk(text) {
+    return esc(text).replace(/\u3000/g, '<span class="diff-fullspace" title="全角スペース">　</span>');
+  }
+
+  /**
+   * 食い違った1行について、共通する先頭・末尾を残し、異なった箇所だけを <mark> で強調する。
+   * 完全に別物、または片方が欠けているときは従来どおり行全体を強調する。
+   */
+  function diffActualHtml(d) {
+    if (d.same || d.expected === null || d.actual === null || d.expected === '' || d.actual === '') {
+      return '<span>' + diffCell(d.actual) + '</span>';
+    }
+    var e = d.expected;
+    var a = d.actual;
+    var minLen = Math.min(e.length, a.length);
+    var p = 0;
+    while (p < minLen && e.charAt(p) === a.charAt(p)) { p++; }
+    var s = 0;
+    while (s < minLen - p && e.charAt(e.length - 1 - s) === a.charAt(a.length - 1 - s)) { s++; }
+    // 共通部分がまったくない場合は行全体強調に任せる
+    if (p === 0 && s === 0) {
+      return '<span>' + escDiffChunk(a) + '</span>';
+    }
+    var head = a.slice(0, p);
+    var mid = a.slice(p, a.length - s);
+    var tail = s > 0 ? a.slice(a.length - s) : '';
+    var marked = mid.length > 0
+      ? '<mark class="diff-mark">' + escDiffChunk(mid) + '</mark>'
+      : '<mark class="diff-mark diff-mark-gap" title="ここに文字が不足しています">▾</mark>';
+    return '<span class="diff-inline">' + escDiffChunk(head) + marked + escDiffChunk(tail) + '</span>';
+  }
+
+  /** 期待と実際を行単位で並べる。ずれた行は異なる箇所を強調する。 */
   function renderDiff(c, inputLabel) {
     var rows = c.diff.map(function (d) {
       return '<tr class="' + (d.same ? 'same' : 'differ') + '">' +
         '<td class="diff-no">' + d.lineNo + '</td>' +
         '<td class="diff-cell">' + diffCell(d.expected) + '</td>' +
-        '<td class="diff-cell"><span>' + diffCell(d.actual) + '</span></td>' +
+        '<td class="diff-cell">' + diffActualHtml(d) + '</td>' +
         '</tr>';
     }).join('');
 
@@ -7450,7 +7699,7 @@
         '<th>あなたの出力</th></tr></thead><tbody><tr class="' + (only.same ? 'same' : 'differ') + '">' +
         '<td class="diff-cell">' + esc(String(c.stdin).trim()) + '</td>' +
         '<td class="diff-cell">' + diffCell(only.expected) + '</td>' +
-        '<td class="diff-cell"><span>' + diffCell(only.actual) + '</span></td></tr></tbody></table>';
+        '<td class="diff-cell">' + diffActualHtml(only) + '</td></tr></tbody></table>';
     }
 
     // 入力は「試されること」の表と同じ見せ方にそろえる ― 複数行なら行のまま出す。
@@ -7581,10 +7830,17 @@
               (task.type === 'artifact' ? esc(res.solution)
                 : (task.type === 'sql' ? hlSql : hlJava)(res.solution)) + '</code></pre>';
           }
+          var solutionExplain = res.solutionNote
+            ? '<div class="solution-explain">'
+              + '<div class="solution-explain-head">ポイント・別解</div>'
+              + '<div class="solution-explain-body">' + renderMarkdown(res.solutionNote) + '</div>'
+              + '</div>'
+            : '';
           row.innerHTML = '<div class="card card-solution">'
             + '<div class="solution-head">模範解答'
             + '<button class="ghost-btn small" data-role="copy">エディタに入れる</button></div>'
             + solutionBody
+            + solutionExplain
             + '<p class="solution-note">写すだけでなく、1行ずつ「なぜそう書くのか」を'
             + '声に出して説明できるか試してみましょう。</p></div>';
           showInTaskFocus(row);

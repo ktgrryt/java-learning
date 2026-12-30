@@ -148,6 +148,7 @@
         "成功なら `balances.put(from, f - amount);` と `balances.put(to, t + amount);` です。成功しても失敗しても、合計は1500のままです。"
       ],
       "solution": "import jakarta.transaction.Transactional;\nimport java.util.*;\n\nclass TransferService {\n    private final Map<String, Integer> balances = new LinkedHashMap<>(Map.of(\"A\", 1000, \"B\", 500));\n\n    @Transactional\n    String transfer(String from, String to, int amount) {\n        Integer f = balances.get(from);\n        Integer t = balances.get(to);\n        if (from.equals(to) || f == null || t == null || amount <= 0 || f < amount) {\n            return \"失敗\";\n        }\n\n        balances.put(from, f - amount);\n        balances.put(to, t + amount);\n        return \"A=\" + balances.get(\"A\") + \" B=\" + balances.get(\"B\");\n    }\n}\n\npublic class TxTransfer {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        TransferService service = new TransferService();\n        while (sc.hasNext()) {\n            System.out.println(service.transfer(sc.next(), sc.next(), sc.nextInt()));\n        }\n    }\n}\n",
+      "solutionNote": "自己送金（`from.equals(to)`）を最初に拒否し、残高不足や不正金額のチェックを**書き込み前**に済ませることで、失敗時に残高総額の不変条件が崩れないようにしています。実環境では例外送出時の `@Transactional` による自動 rollback と組み合わせて整合性を守ります。",
       "sourceChecks": [
         {
           "pattern": "@Transactional\\b",
@@ -184,6 +185,19 @@
             "implement",
             "diagnose"
           ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "Jakartaの `@Transactional` の既定ルールで、処理途中で投げられたときに自動 rollback の対象となる例外はどれでしょう。",
+          "choices": [
+            "検査例外（`IOException` など）だけが自動対象",
+            "非検査例外（`RuntimeException` や `Error`）",
+            "`catch` で握りつぶして正常終了した例外",
+            "`return \"失敗\"` のように戻り値で返した文字列"
+          ],
+          "answer": 1,
+          "explanation": "既定では `RuntimeException` と `Error` がメソッドの外へ出たときに自動 rollback されます。検査例外は既定では rollback されず（必要なら `rollbackOn` で指定）、例外を握りつぶしたり文字列を返したりしただけでは rollback は起きません。"
         }
       ]
     },
@@ -287,6 +301,11 @@
           "label": "複数キー",
           "stdin": "a book\nb pen\na changed",
           "expected": "created key=a order=1 item=book\ncreated key=b order=2 item=pen\nreplay key=a order=1 item=book"
+        },
+        {
+          "label": "3回同じキーでも1回目の結果を返す",
+          "stdin": "k9 tea\nk9 coffee\nk9 cake",
+          "expected": "created key=k9 order=1 item=tea\nreplay key=k9 order=1 item=tea\nreplay key=k9 order=1 item=tea"
         }
       ],
       "hints": [

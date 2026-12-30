@@ -82,6 +82,11 @@
               "label": "別入力",
               "stdin": "book",
               "expected": "999"
+            },
+            {
+              "label": "長い商品名でも固定値",
+              "stdin": "special-coffee",
+              "expected": "999"
             }
           ],
           "hints": [
@@ -123,6 +128,19 @@
           "minimum": 0,
           "message": "実装は自分で `new` せず、コンテナに作らせてください。",
           "maximum": 0
+        }
+      ],
+      "quiz": [
+        {
+          "question": "CDIでフィールド注入よりコンストラクタ注入が推奨される主な理由はどれでしょう。",
+          "choices": [
+            "コンストラクタ注入なら `@Inject` 注釈を一切書かずに済むため",
+            "依存を `final` で不変にでき、単体テストでも直接渡せるため",
+            "フィールド注入は `private` フィールドへは動作しないため",
+            "コンストラクタ注入の方が毎回新しいDB接続を開けるため"
+          ],
+          "answer": 1,
+          "explanation": "コンストラクタ注入にすると依存先を `private final` として必須化でき、CDIコンテナを起動しない単体テストでも `new Service(fakeRepo)` で素直にテストできます。注釈の省略やDB接続の開閉とは関係ありません。"
         }
       ]
     },
@@ -197,6 +215,19 @@
             }
           ],
           "solution": "import jakarta.enterprise.context.ApplicationScoped;\n\nclass CurrentRequest {\n    String user;\n}\n\npublic class DiRequestScope {\n    public static void main(String[] args) {\n        MiniDi d = MiniDi.container();\n        CurrentRequest x = d.get(CurrentRequest.class), y = d.get(CurrentRequest.class);\n        x.user = \"alice\";\n        System.out.println(x == y ? \"same\" : \"separate\");\n    }\n}\n"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "利用者ごとの買い物かごのように、ユーザー単位で独立させたい状態に選ぶべきスコープはどれでしょう。",
+          "choices": [
+            "`@ApplicationScoped`（アプリ全体で1つを共有する）",
+            "`@Stateless`（リクエスト間で状態を保持しない）",
+            "`@SessionScoped`（利用者のセッションごとに1つ持つ）",
+            "`@RequestScoped`（1回のHTTPリクエスト終了で破棄する）"
+          ],
+          "answer": 2,
+          "explanation": "複数画面をまたいで利用者ごとに独立した状態を持つには `@SessionScoped` を使います。`@ApplicationScoped` は全利用者で共有されるため他人のデータと混ざり、`@RequestScoped` は次のリクエストへ持ち越せません。"
         }
       ]
     },
@@ -369,7 +400,18 @@
           "expected": "こんにちは, Java"
         }
       ],
-      "hiddenCases": [],
+      "hiddenCases": [
+        {
+          "label": "別の名前",
+          "stdin": "Taro",
+          "expected": "こんにちは, Taro"
+        },
+        {
+          "label": "日本語の名前",
+          "stdin": "花子",
+          "expected": "こんにちは, 花子"
+        }
+      ],
       "hints": [
         "①はコンストラクタのすぐ上の行に `@Inject` です。付けないと、MiniDiは何を渡せばよいか分かりません。",
         "②は `return repository.prefix() + \", \" + name;` です。"

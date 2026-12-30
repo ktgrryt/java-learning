@@ -94,6 +94,11 @@
           "label": "0円",
           "stdin": "free 0",
           "expected": "id=1 name=free price=0"
+        },
+        {
+          "label": "高額な商品",
+          "stdin": "espresso 9800",
+          "expected": "id=1 name=espresso price=9800"
         }
       ],
       "hints": [
@@ -159,6 +164,19 @@
           "pattern": "\\.persist\\s*\\(",
           "minimum": 1,
           "message": "作ったProductは `em.persist` で保存してください。"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "JPAの `@Entity` クラスに、引数のないコンストラクタ（`protected` または `public`）を用意する理由はどれでしょう。",
+          "choices": [
+            "Javaのどのクラスでも引数なしコンストラクタが必須のため",
+            "DTOへ変換するときに `record` として扱えるようにするため",
+            "主キーの自動採番（`@GeneratedValue`）を有効にするため",
+            "JPAが検索結果からインスタンスを復元するときに呼び出すため"
+          ],
+          "answer": 3,
+          "explanation": "JPA実装はDBから読み込んだ行をオブジェクトへ復元するとき、リフレクションで引数なしコンストラクタを呼び出します。Java一般の必須要件でも、DTO変換や採番のための条件でもありません。"
         }
       ]
     },
@@ -261,6 +279,19 @@
           "minimum": 1,
           "message": "入力IDのTaskは `em.find(Task.class, id)` で取り出してください。"
         }
+      ],
+      "quiz": [
+        {
+          "question": "`EntityManager#find` で取得した管理状態（Managed）のEntityについて、トランザクション内でフィールドを変更したときの動きはどれでしょう。",
+          "choices": [
+            "変更が追跡され、コミット時のフラッシュでDBへ反映される",
+            "`em.persist` をもう一度呼ばないとDBへは一切反映されない",
+            "フィールドを変更した瞬間に毎回自動でコミットされる",
+            "管理状態のEntityは読み取り専用なので例外が発生する"
+          ],
+          "answer": 0,
+          "explanation": "管理状態のEntityは `EntityManager` が変更を監視しているため、トランザクション終了時（フラッシュ時）に差分が `UPDATE` として反映されます。`persist` は新規作成用であり、変更ごとの即コミットや読み取り専用ではありません。"
+        }
       ]
     },
     {
@@ -302,6 +333,7 @@
         "続けて `.setParameter(\"name\", name)` で値を入れ、`.getResultList()` で受け取ります。件数は `size()` です。"
       ],
       "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass Person {\n    @Id\n    @GeneratedValue\n    Long id;\n    String name;\n\n    protected Person() { }\n\n    Person(String n) {\n        name = n;\n    }\n}\n\npublic class JpaQuery {\n    public static void main(String[] args) {\n        EntityManager em = MiniJpa.open();\n        for (String n : List.of(\"山田\", \"佐藤\", \"山田\")) {\n            em.persist(new Person(n));\n        }\n        String name = new Scanner(System.in).nextLine();\n        List<Person> list = em\n                .createQuery(\"SELECT p FROM Person p WHERE p.name = :name\", Person.class)\n                .setParameter(\"name\", name)\n                .getResultList();\n        System.out.println(\"件数=\" + list.size());\n    }\n}\n",
+      "solutionNote": "JPQL はテーブル名・列名ではなく **Entity のクラス名・フィールド名** で書きます。名前付きパラメータ `:name` を使うことで、SQLインジェクションを防ぎつつ読みやすいクエリになります。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -502,7 +534,18 @@
           "expected": "id=1 title=Sample price=0"
         }
       ],
-      "hiddenCases": [],
+      "hiddenCases": [
+        {
+          "label": "高額な本",
+          "stdin": "CleanCode 4800",
+          "expected": "id=1 title=CleanCode price=4800"
+        },
+        {
+          "label": "短い題名",
+          "stdin": "Go 1500",
+          "expected": "id=1 title=Go price=1500"
+        }
+      ],
       "hints": [
         "クラスに `@Entity`、`id` に `@Id` と `@GeneratedValue` を付けます。",
         "保存は `em.persist(book);` です。"

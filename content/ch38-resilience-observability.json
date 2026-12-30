@@ -34,6 +34,10 @@
         {
           "caption": "同時に受け付ける数を Semaphore で絞る",
           "code": "import java.util.concurrent.Semaphore;\n\npublic class Main {\n    public static void main(String[] args) {\n        Semaphore slots = new Semaphore(2);   // 同時に処理できるのは2件まで\n\n        for (int i = 1; i <= 3; i++) {\n            boolean accepted = slots.tryAcquire();   // 空きが無ければ待たずに false\n            System.out.println(\"要求\" + i + \": \" + (accepted ? \"受け付けた\" : \"断った\"));\n        }\n\n        slots.release();                              // 1件終わって枠が空く\n        System.out.println(\"要求4: \" + (slots.tryAcquire() ? \"受け付けた\" : \"断った\"));\n    }\n}"
+        },
+        {
+          "caption": "サーキットブレーカーの遮断（OPEN）と試し呼び出し（HALF_OPEN）からの復帰",
+          "code": "public class Main {\n    enum State { CLOSED, OPEN, HALF_OPEN }\n\n    public static void main(String[] args) {\n        State state = State.CLOSED;\n        int threshold = 2;       // 連続失敗のしきい値\n        int cooldown = 2;        // OPEN を維持する呼び出し回数\n        int failures = 0;\n        int openWait = 0;\n        String[] events = {\"fail\", \"fail\", \"ok\", \"ok\", \"ok\", \"ok\"};\n\n        for (int i = 0; i < events.length; i++) {\n            String ev = events[i];\n            if (state == State.OPEN) {\n                openWait++;\n                if (openWait < cooldown) {\n                    System.out.println((i + 1) + \": REJECT (OPEN)\");\n                    continue;\n                }\n                state = State.HALF_OPEN;\n            }\n            if (ev.equals(\"ok\")) {\n                failures = 0;\n                openWait = 0;\n                String prev = state.name();\n                state = State.CLOSED;\n                System.out.println((i + 1) + \": OK (\" + prev + \" -> CLOSED)\");\n            } else {\n                failures++;\n                if (state == State.HALF_OPEN || failures >= threshold) {\n                    state = State.OPEN;\n                    openWait = 0;\n                }\n                System.out.println((i + 1) + \": FAIL -> \" + state);\n            }\n        }\n    }\n}\n"
         }
       ],
       "task": "失敗したら、もう一度試す処理を作ります。この操作は、最初の `failFirst` 回は失敗し、その次から成功します。\n\n1. 成功するか、`maxAttempts` 回試すまで、くり返す\n   - `attempts` を1増やす\n   - `attempts` が `failFirst` より大きければ、成功\n2. 試した回数を `attempts=3`、結果を `result=success` か `result=failed` の形で出力する\n\n入力は `failFirst maxAttempts` です。`2 3` なら、出力はこうです。\n\n```\nattempts=3\nresult=success\n```",
@@ -159,7 +163,8 @@
           "answer": 2,
           "explanation": "`OPEN` は失敗中の下流を一時的に呼ばない状態で、すぐ失敗として返すことでタイムアウト待ちによるスレッドや接続の消費を防ぎます。長く待って呼んだり上限なく再試行したりすると下流と自分の両方に負荷をかけ続けますし、待ち行列の上限を解除するとメモリを使い切ってしまいます。一定時間後は `HALF_OPEN` で少数の呼び出しを試し、回復を確認します。"
         }
-      ]
+      ],
+      "solutionNote": "再試行には必ず回数上限（`maxAttempts`）を設け、失敗原因が再試行で直る一時障害かどうかも意識して設計します。"
     },
     {
       "id": "38-2",
@@ -169,7 +174,12 @@
         "38-o4"
       ],
       "explanation": "この回でできるようになること … **全体の数字・処理の流れ・詳しい記録を1つの番号でつなぎ、本番トラブルの本当の原因へ素早くたどり着けるようになる**。\n\n本番で何かおかしいとき、外から見て原因を探せるようにしておくことを **可観測性** と呼びます。使う道具は3つです。\n\n| 道具 | 分かること | たとえると |\n|---|---|---|\n| メトリクス | 件数、遅さなどの数の変化 | 車の計器 |\n| トレース | 1件の依頼が、どこを通ったか | 荷物の配送番号 |\n| ログ | そのとき何が起きたか | 防犯カメラの記録 |\n\n```svg 同じ `traceId` をログに残せば、メトリクスで気づいた異常をログとトレースまで辿れる\n<svg viewBox=\"0 0 720 244\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"26\">1件のリクエストが通る経路（trace）</text>\n  <rect class=\"fig-box-accent\" x=\"60\" y=\"42\" width=\"600\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"76\" y=\"56\">API /orders   traceId=abc</text>\n  <rect class=\"fig-box\" x=\"140\" y=\"78\" width=\"260\" height=\"26\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"156\" y=\"91\">決済サービス呼び出し</text>\n  <rect class=\"fig-box\" x=\"420\" y=\"78\" width=\"180\" height=\"26\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"436\" y=\"91\">DB 更新</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"52\" y=\"56\" text-anchor=\"end\">親</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"132\" y=\"91\" text-anchor=\"end\">子</text>\n\n  <rect class=\"fig-box\" x=\"14\" y=\"130\" width=\"220\" height=\"70\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-small\" x=\"124\" y=\"150\" text-anchor=\"middle\">ログ</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"124\" y=\"172\" text-anchor=\"middle\">個別の出来事を残す</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"124\" y=\"190\" text-anchor=\"middle\">構造化して traceId を入れる</text>\n\n  <rect class=\"fig-box\" x=\"250\" y=\"130\" width=\"220\" height=\"70\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-small\" x=\"360\" y=\"150\" text-anchor=\"middle\">メトリクス</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"172\" text-anchor=\"middle\">件数・遅さの時系列</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"190\" text-anchor=\"middle\">異常に気づくのはここ</text>\n\n  <rect class=\"fig-box-accent\" x=\"486\" y=\"130\" width=\"220\" height=\"70\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-small fig-t-accent\" x=\"596\" y=\"150\" text-anchor=\"middle\">トレース</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"596\" y=\"172\" text-anchor=\"middle\">1件が通った経路と時間</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"596\" y=\"190\" text-anchor=\"middle\">どこで遅いかが分かる</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"230\">パスワード・トークン・個人情報は残さない。同じ例外を各層で何度も ERROR にせず、責任を持つ境界で一度記録する</text>\n</svg>\n```\n\n## 調べる順番\n\n1. **メトリクス** で、おかしくなった時間を見つける\n2. **トレース** で、失敗した依頼と、失敗した場所を見つける\n3. **ログ** で、そこで何が起きたかを読む\n\n3つをつなぐのが `traceId`（依頼1件に1つ付ける番号）です。どのサービスのログにも、同じ番号を残します。\n\n## トレースは、木の形をしている\n\n1つの処理の区間を **span** と呼びます。spanは、自分を呼んだ親のspanを覚えています。\n\n| `traceId` | span | 親 | サービス | 時間 | 結果 |\n|---|---|---|---|---|---|\n| `t-1002` | `s1` | なし（根） | `gateway` | 1200ms | `error` |\n| `t-1002` | `s2` | `s1` | `orders` | 1100ms | `error` |\n| `t-1002` | `s3` | `s2` | `inventory` | 1000ms | `error`（いちばん深い） |\n\n`gateway` が `orders` を呼び、`orders` が `inventory` を呼んだ、と読みます。\n\n奥で失敗すると、呼び出した側もつられて失敗します。だから、**原因は、いちばん深いエラーの場所にある** ことがほとんどです。\n\n## 数で目標を決める\n\n- **SLI** … 実際に測った値。「成功した割合は99.7%」\n- **SLO** … 目標の値。「直近30日の成功した割合を、99.9%以上にする」\n\n応答時間は、平均だけでなく **p95** も見ます。「95%の要求は、この時間以内に終わった」という値です。平均だけだと、一部の人だけがとても遅いことに気づけません。\n\n:::more ログに書くもの、書かないもの（確認クイズに1問出ます）\n書くもの: 時刻、レベル、出来事の名前、`traceId`、結果、かかった時間。\n\n書かないもの: パスワード、トークン、個人情報。\n\n同じ例外を、いろいろな場所で何度も `ERROR` にすると、何件起きたのか分からなくなります。責任を持つ1か所で、1回だけ記録します。\n:::\n\n:::more 何を測るか、いつ知らせるか（確認クイズに1問出ます）\nまず、応答時間、要求の数、失敗の数、混み具合（スレッドや接続がどれだけ埋まっているか）の4つを測ります。\n\n人を呼ぶ通知（アラート）は、「CPUが高い」よりも、「利用者が失敗している」に近いものを中心にします。通知には、調べ方の手順書も付けておきます。\n:::\n\n:::more 豆知識：「可観測性（`Observability`）」はどこから来た言葉？\n**`Observability`** はもともと制御工学の用語で、「箱の中を直接のぞけなくても、外に出てくる出力（ログ・メトリクス・トレース）だけで内部の状態をどれだけ正確に推測できるか」を表す言葉です。監視（決められた項目を見張る）より一歩進み、未知の障害でも外からの手がかりで原因を突き止められる性質を指します。\n:::",
-      "samples": [],
+      "samples": [
+        {
+          "caption": "メトリクス・トレース・構造化ログを traceId で突き合わせる",
+          "code": "import java.util.*;\n\npublic class Main {\n    record Span(String traceId, String service, int ms, boolean error) {}\n\n    public static void main(String[] args) {\n        List<Span> spans = List.of(\n            new Span(\"tr-101\", \"gateway\", 12, false),\n            new Span(\"tr-101\", \"orders\",  45, false),\n            new Span(\"tr-102\", \"gateway\", 15, false),\n            new Span(\"tr-102\", \"payment\", 420, true)\n        );\n        String failedTrace = spans.stream()\n                .filter(Span::error)\n                .map(Span::traceId)\n                .findFirst().orElse(\"none\");\n        System.out.println(\"error traceId=\" + failedTrace);\n        spans.stream()\n                .filter(s -> s.traceId().equals(failedTrace))\n                .forEach(s -> System.out.println(\"  span \" + s.service() + \" \" + s.ms() + \"ms error=\" + s.error()));\n    }\n}\n"
+        }
+      ],
       "task": "要求の記録を読んで、4つの値を出力します。\n\n1. `requests=3` … 要求の数\n2. `errors=1` … 状態の番号が500以上のものの数\n3. `avg=40ms` … かかった時間の平均（端数は切り捨て）。0件なら0\n4. `max=80ms` … かかった時間の最大。0件なら0\n\n入力は、件数 `n` と、`n` 組の「状態の番号 かかったミリ秒」です。`3 200 10 503 80 404 30` なら、出力はこうです。\n\n```\nrequests=3\nerrors=1\navg=40ms\nmax=80ms\n```",
       "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int errors = 0;\n        long sum = 0;\n        long max = 0;\n        for (int i = 0; i < n; i++) {\n            int status = sc.nextInt();\n            int latency = sc.nextInt();\n            // ① errors、sum、max を更新する\n        }\n\n        // ② 4行を出力する。平均は、0件のときに割り算をしないようにする\n    }\n}\n",
       "visibleCases": [
@@ -426,7 +436,8 @@
           "rubric": [
             "implement",
             "decide"
-          ]
+          ],
+          "solutionNote": "同時実行数の上限（バックプレッシャー）と連続失敗での遮断（サーキットブレーカー）を入り口で先に判定することで、下流障害がシステム全体へ波及する連鎖障害を防ぎます。"
         },
         {
           "objectiveIds": [
@@ -552,6 +563,50 @@
             "implement",
             "diagnose"
           ]
+        },
+        {
+          "kind": "applied",
+          "required": false,
+          "rubric": [
+            "implement",
+            "decide"
+          ],
+          "objectiveIds": [
+            "38-o2"
+          ],
+          "task": "【発展】サーキットブレーカーの3状態（`CLOSED`・`OPEN`・`HALF_OPEN`）を実装します。\n\n入力は1行目に1以上の整数 `threshold cooldown n`（連続失敗しきい値・遮断回数・イベント数）、続いて `n` 個の応答（`ok` / `fail`）です。\n\n初期状態 `CLOSED`（`failures=0`, `rejected=0`）から、各イベントを次で処理し1行ずつ出力してください。\n- `OPEN` で `rejected < cooldown` の間は `rejected` を1増やし `REJECT` を出して次へ\n- `OPEN` で `rejected == cooldown` なら `HALF_OPEN` として今回の呼び出しを試す\n- `ok` なら `failures=0`, `rejected=0`, `CLOSED` に戻して `OK`\n- `fail` なら `failures` を1増やし、`HALF_OPEN` または `failures >= threshold` なら `OPEN`（`rejected=0`）にして `FAIL OPEN`、それ以外は `FAIL CLOSED`",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int threshold = sc.nextInt();\n        int cooldown = sc.nextInt();\n        int n = sc.nextInt();\n\n        String state = \"CLOSED\";\n        int failures = 0;\n        int rejected = 0;\n\n        for (int i = 0; i < n; i++) {\n            String event = sc.next();\n            if (state.equals(\"OPEN\")) {\n                if (rejected < cooldown) {\n                    rejected++;\n                    System.out.println(\"REJECT\");\n                    continue;\n                }\n                state = \"HALF_OPEN\";\n            }\n            // TODO: ok / fail に応じて state・failures・rejected を更新し、OK / FAIL OPEN / FAIL CLOSED を出力する\n        }\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "遮断のあとにHALF_OPENから復帰する",
+              "stdin": "2 2 6\nfail fail ok ok ok ok",
+              "expected": "FAIL CLOSED\nFAIL OPEN\nREJECT\nREJECT\nOK\nOK"
+            },
+            {
+              "label": "HALF_OPENの試し呼び出しが失敗して再びOPENになる",
+              "stdin": "2 1 5\nfail fail ok fail ok",
+              "expected": "FAIL CLOSED\nFAIL OPEN\nREJECT\nFAIL OPEN\nREJECT"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "途中で成功すると連続失敗カウントがリセットされる",
+              "stdin": "2 1 5\nfail ok fail ok fail",
+              "expected": "FAIL CLOSED\nOK\nFAIL CLOSED\nOK\nFAIL CLOSED"
+            },
+            {
+              "label": "しきい値1なら最初の失敗で即OPENになる",
+              "stdin": "1 2 5\nfail ok ok ok fail",
+              "expected": "FAIL OPEN\nREJECT\nREJECT\nOK\nFAIL OPEN"
+            }
+          ],
+          "hints": [
+            "ループの先頭で `if (state.equals(\"OPEN\"))` を調べ、`if (rejected < cooldown)` なら `rejected++; System.out.println(\"REJECT\"); continue;` とすると簡潔です。",
+            "`rejected == cooldown` に達して `OPEN` を抜けるときに `state = \"HALF_OPEN\";` へ切り替えてから、その後の `ok` / `fail` 判定へ進みます。",
+            "`fail` の分岐では `if (state.equals(\"HALF_OPEN\") || failures >= threshold)` で再び `OPEN`（`rejected = 0`）へ移します。"
+          ],
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int threshold = sc.nextInt();\n        int cooldown = sc.nextInt();\n        int n = sc.nextInt();\n\n        String state = \"CLOSED\";\n        int failures = 0;\n        int rejected = 0;\n\n        for (int i = 0; i < n; i++) {\n            String event = sc.next();\n            if (state.equals(\"OPEN\")) {\n                if (rejected < cooldown) {\n                    rejected++;\n                    System.out.println(\"REJECT\");\n                    continue;\n                }\n                state = \"HALF_OPEN\";\n            }\n            if (event.equals(\"ok\")) {\n                failures = 0;\n                rejected = 0;\n                state = \"CLOSED\";\n                System.out.println(\"OK\");\n            } else {\n                failures++;\n                boolean trip = state.equals(\"HALF_OPEN\") || failures >= threshold;\n                state = trip ? \"OPEN\" : \"CLOSED\";\n                if (trip) rejected = 0;\n                System.out.println(\"FAIL \" + state);\n            }\n        }\n    }\n}\n",
+          "solutionNote": "サーキットブレーカーの肝は、`OPEN` で即座に失敗を返して相手先を休ませたあと、いきなり全量を戻さず `HALF_OPEN` で少数だけ試す点にあります。試し呼び出しが失敗したら再び `OPEN` へ戻すことで、回復途中の依存先を再び押し潰す事故を防ぎます。"
         }
       ]
     }

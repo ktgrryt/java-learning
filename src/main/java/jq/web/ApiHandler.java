@@ -1260,6 +1260,9 @@ public final class ApiHandler implements HttpHandler {
                     ? task.solution()
                     : JavaSnippetFormatter.formatIfCompact(task.solution()));
         }
+        if (!task.solutionNote().isEmpty()) {
+            m.put("solutionNote", task.solutionNote());
+        }
         return m;
     }
 

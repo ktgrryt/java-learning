@@ -79,6 +79,10 @@ def main():
 
     print(f'Java基礎編の問題について、模範解答が要求する道具がヒントの外にあるかを見ました'
           f'（意図してヒントだけに置く{len(ALLOWED)}件は対象外）。')
+    hint_only_later = [r for r in reference if r[3] == 'ヒントにしかありません']
+    if hint_only_later:
+        print(f'  参考（実践編以降でヒントにのみ現れる道具）: {len(hint_only_later)}件'
+              '（`--list` で一覧）')
     if listing and reference:
         print(f'\n参考（実践編以降。道具を渡したうえで判断を測る作りなので失敗にしません）:')
         for chapter, pid, missing, where in reference:

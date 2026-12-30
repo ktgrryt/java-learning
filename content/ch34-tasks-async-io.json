@@ -67,6 +67,7 @@
         "③は別のループで `for (Future<Long> f : futures)` と回し、`f.get()` を出力します。同じループの中で `get` すると、1件ずつ待ってしまいます。"
       ],
       "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int size = sc.nextInt();\n        int n = sc.nextInt();\n        long[] values = new long[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextLong();\n        }\n\n        try (ExecutorService pool = Executors.newFixedThreadPool(size)) {\n            List<Future<Long>> futures = new ArrayList<>();\n            for (long value : values) {\n                futures.add(pool.submit(() -> value * value));\n            }\n\n            for (Future<Long> f : futures) {\n                System.out.println(f.get());\n            }\n        }\n    }\n}\n",
+      "solutionNote": "Java 19以降の `ExecutorService` は `AutoCloseable` を実装しているため、`try-with-resources` で囲めば投入した全タスクの完了待ちとシャットダウンまで漏れなく行えます。",
       "sourceChecks": [
         {
           "pattern": "\\.submit\\s*\\(",
@@ -293,6 +294,7 @@
         "②は `for (CompletableFuture<Integer> f : futures)` で回し、`f.join()` を出力します。"
       ],
       "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] values = new int[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextInt();\n        }\n\n        List<CompletableFuture<Integer>> futures = new ArrayList<>();\n        for (int value : values) {\n            futures.add(CompletableFuture.supplyAsync(() -> value * 2)\n                    .thenApply(x -> x + 1));\n        }\n\n        for (CompletableFuture<Integer> f : futures) {\n            System.out.println(f.join());\n        }\n    }\n}\n",
+      "solutionNote": "`supplyAsync` で開始し `thenApply` で次段をつなぐと、複数の非同期処理を並列に走らせたあと `join()` で結果を回収できます。ループ内で毎回すぐ `join()` すると逐次実行に戻ってしまう点に注意します。",
       "sourceChecks": [
         {
           "pattern": "supplyAsync\\s*\\(",

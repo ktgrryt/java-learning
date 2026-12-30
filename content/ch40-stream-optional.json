@@ -71,6 +71,7 @@
         "`.filter(v -> v % 2 == 0)`、`.map(v -> v * 2)`、`.toList();` の順につなぎます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> values = new ArrayList<>();\n        for (int i = 0; i < n; i++) values.add(sc.nextInt());\n        List<Integer> result = values.stream()\n                .filter(v -> v % 2 == 0)\n                .map(v -> v * 2)\n                .toList();\n        System.out.println(result);\n    }\n}\n",
+      "solutionNote": "`filter` で対象を絞ってから `map` で変換する順番にすると、不要な要素への変換コストを避けられます。末尾の `.toList()`（Java 16以降）は変更不可リストを返すため、後から追加・削除したい場合は `Collectors.toCollection(ArrayList::new)` を選びます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -353,6 +354,7 @@
         "最後は `.collect(Collectors.groupingBy(w -> w, TreeMap::new, Collectors.counting()));` です。「単語そのもの」がキーなので `w -> w` と書きます。"
       ],
       "solution": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n        Map<String, Long> counts = words.stream()\n                .map(w -> w.toLowerCase(Locale.ROOT))\n                .collect(Collectors.groupingBy(w -> w, TreeMap::new, Collectors.counting()));\n        counts.forEach((k, v) -> System.out.println(k + \"=\" + v));\n    }\n}\n",
+      "solutionNote": "`groupingBy` の第2引数に `TreeMap::new` を渡すと、キー（単語）が自動的に辞書順で整列されます。`toLowerCase(Locale.ROOT)` を使うことで、実行環境のロケール差（トルコ語の `I` など）による不具合も防げます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -466,6 +468,7 @@
         "件数は `xs.length`、合計は `Arrays.stream(xs).sum()` です。"
       ],
       "solution": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int from = sc.nextInt(), to = sc.nextInt();\n        int[] xs = IntStream.rangeClosed(from, to)\n                .filter(n -> n % 3 == 0)\n                .toArray();\n        System.out.println(\"count=\" + xs.length + \" sum=\" + Arrays.stream(xs).sum());\n    }\n}\n",
+      "solutionNote": "Stream は終端操作を1回呼ぶと再利用できません。件数と合計の両方が要るときは一度配列やリストへ受けるか、`IntStream#summaryStatistics()` を使って1回の走査で `getCount()` と `getSum()` を取る別解もあります。",
       "extraTasks": [
         {
           "kind": "applied",

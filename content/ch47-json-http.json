@@ -190,7 +190,8 @@
           "minimum": 1,
           "message": "表示する値は、組み立てたリクエストから `method()`・`uri()`・`timeout()` で読み出してください。"
         }
-      ]
+      ],
+      "solutionNote": "外部HTTP呼び出しには必ず `.timeout(Duration.ofSeconds(...))` を付け、応答待ちが無限に張り付く障害を防ぎます。`HttpRequest` は不変なので安全にログ確認や再利用ができます。"
     },
     {
       "id": "47-3",
@@ -455,7 +456,21 @@
         "`JsonMapper.builder()` に、決まりを1つずつ足します。項目が無い・`null` を断るのは `FAIL_ON_MISSING_CREATOR_PROPERTIES` と `FAIL_ON_NULL_CREATOR_PROPERTIES`、うしろの余分な文字を断るのは `FAIL_ON_TRAILING_TOKENS` です（どれも `enable`）。",
         "`\"3\"` や `3.5` を勝手に整数にさせないために、`ALLOW_COERCION_OF_SCALARS` と `ACCEPT_FLOAT_AS_INT` を `disable` します。未知の項目は、はじめから断られます。",
         "`mapper.readValue(json, OrderRequest.class)` で形を確かめたあと、空白だけの文字列と、個数の正負を調べます。JSON全体が `null` だと、`readValue` は `null` を返します。"
-      ]
+      ],
+      "quiz": [
+        {
+          "question": "Jackson で外部からの JSON を DTO へ読み込むとき、数値項目に文字列 `\"100\"` や小数 `1.5` が混ざるのを防ぐ理由として適切なものはどれでしょう。",
+          "choices": [
+            "JSON文字列は小文字へ自動変換されてしまうため",
+            "意図しない暗黙変換を許すと不正な入力が業務処理へ通るため",
+            "厳格設定にしないと JSON 自体を1件も読めなくなるため",
+            "DTO クラスのフィールド名が自動で暗号化されてしまうため"
+          ],
+          "answer": 1,
+          "explanation": "既定の緩い型変換のままにすると、本来は整数であるべき項目に小数や文字列が紛れても通ってしまい、後段の計算やデータ整合性を壊します。境界（DTO変換）で厳格に弾くことで契約を守れます。"
+        }
+      ],
+      "solutionNote": "Jackson の既定設定は文字列の数値や小数の切り捨てなどを暗黙変換することがあります。`CoercionConfig` で厳格に弾き、ドメイン制約も境界で検査することで意図しないデータ混入を防ぎます。"
     },
     {
       "id": "47-5",

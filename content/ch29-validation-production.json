@@ -110,6 +110,7 @@
         "`List<String> errors = MiniValidator.validate(p);` で検査します。`errors.isEmpty()` なら `valid`、違えば `errors.forEach(System.out::println);` で1行ずつ出します。"
       ],
       "solution": "import jakarta.validation.constraints.*;\nimport java.util.*;\n\nrecord CreateProduct(\n        @NotBlank(message = \"名前は必須です\")\n        @Size(max = 20, message = \"名前は20文字以内です\")\n        String name,\n\n        @Min(value = 0, message = \"価格は0以上です\")\n        @Max(value = 100000, message = \"価格は100000以下です\")\n        int price\n) { }\n\npublic class ValidateProduct {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        if (name.equals(\"_\")) {\n            name = \"\";\n        }\n        CreateProduct p = new CreateProduct(name, sc.nextInt());\n        List<String> errors = MiniValidator.validate(p);\n        if (errors.isEmpty()) {\n            System.out.println(\"valid\");\n        } else {\n            errors.forEach(System.out::println);\n        }\n    }\n}\n",
+      "solutionNote": "入力形式の制約（`@NotBlank`, `@Min` など）をDTOの注釈へ宣言しておくと、Service層へ不正値が流れ込む前に入口で統一的に `400` 応答へ変換できます。",
       "extraTasks": [
         {
           "kind": "applied",

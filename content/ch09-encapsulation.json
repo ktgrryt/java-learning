@@ -86,6 +86,7 @@
         "`setAge` は、まず `if (age < 0) { return; }` で抜け、そのあとに `this.age = age;` と書きます。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Person {\n    private String name;\n    private int age;\n\n    Person(String name, int age) {\n        this.name = name;\n        this.age = age < 0 ? 0 : age;\n    }\n\n    String getName() {\n        return name;\n    }\n\n    int getAge() {\n        return age;\n    }\n\n    void setAge(int age) {\n        if (age < 0) {\n            return;\n        }\n        this.age = age;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        int age = sc.nextInt();\n        int newAge = sc.nextInt();\n\n        Person p = new Person(name, age);\n        System.out.println(p.getName() + \" \" + p.getAge());\n\n        p.setAge(newAge);\n        System.out.println(p.getName() + \" \" + p.getAge());\n    }\n}\n",
+      "solutionNote": "コンストラクタと `setAge` の**両方**で負の値を防ぐのがポイントです。片方だけ守ると、もう一方の入口から不正な状態のインスタンスを作れてしまいます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -522,6 +523,19 @@
             "「同じパッケージの中だけ」は**修飾子を書かない**状態です（パッケージプライベート）。4段階の表をもう一度見て、広い順に並べてみてください。",
             "`note()` は `season + \"の \" + label()` です。`label()` を `protected` にすれば、別パッケージのサブクラスから呼べます。"
           ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "別パッケージにあるクラスから参照したいメソッドに付けるアクセス修飾子として適切なものはどれでしょう。",
+          "choices": [
+            "`private`（同じクラス内からだけ見える）",
+            "`public`（別パッケージからも呼び出せる）",
+            "修飾子なし（同じパッケージ内からだけ見える）",
+            "`final`（書き換え禁止を表す修飾子）"
+          ],
+          "answer": 1,
+          "explanation": "パッケージをまたいで外部から利用させたいクラスやメソッドには `public` を付けます。修飾子なし（パッケージプライベート）は同じパッケージ内限定、`private` は自クラス内限定で、`final` は可視性ではなく変更・継承禁止の指定です。"
         }
       ]
     },

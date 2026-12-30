@@ -164,6 +164,19 @@
             }
           ]
         }
+      ],
+      "quiz": [
+        {
+          "question": "`@WebServlet(\"/hello\")` を付けたクラスで、ブラウザからURLを開いたときのGET要求を受けるメソッドはどれでしょう。",
+          "choices": [
+            "`doGet(HttpServletRequest req, HttpServletResponse res)`",
+            "`main(String[] args, HttpServletResponse res)`",
+            "`runGet(HttpServletRequest req, String url)`",
+            "`onRequest(HttpServletRequest req, HttpServletResponse res)`"
+          ],
+          "answer": 0,
+          "explanation": "HTTPのGET要求は `HttpServlet` の `doGet` メソッドが受け取ります。`main` は単独プログラムの入口で、`runGet` や `onRequest` はサーブレットの標準メソッドではありません。"
+        }
       ]
     },
     {
@@ -285,6 +298,19 @@
             }
           ]
         }
+      ],
+      "quiz": [
+        {
+          "question": "リクエストパラメータが指定されなかったとき、`req.getParameter(\"name\")` が返す値はどれでしょう。",
+          "choices": [
+            "空文字列 `\"\"`",
+            "`null`",
+            "`\"undefined\"`",
+            "例外 `IllegalArgumentException`"
+          ],
+          "answer": 1,
+          "explanation": "該当する名前のパラメータが無いとき `getParameter` は `null` を返します（`?name=` のように値だけ空なら `\"\"` です）。そのまま `isBlank()` や `equals()` を呼ぶと `NullPointerException` になるため、先に `null` を確認します。"
+        }
       ]
     },
     {
@@ -396,6 +422,19 @@
             }
           ]
         }
+      ],
+      "quiz": [
+        {
+          "question": "一覧の取得と新規作成で、HTTPメソッドと成功時ステータスコードの自然な組み合わせはどれでしょう。",
+          "choices": [
+            "取得は `POST` と `201`、新規作成は `GET` と `200`",
+            "取得は `DELETE` と `200`、新規作成は `GET` と `204`",
+            "取得は `GET` と `200`、新規作成は `POST` と `201`",
+            "取得は `PUT` と `404`、新規作成は `POST` と `400`"
+          ],
+          "answer": 2,
+          "explanation": "データの取得には副作用のない `GET` と `200 OK`、新規作成には `POST` と `201 Created` を使います。`400` や `404` はクライアント側のエラー、`DELETE` は削除用のメソッドです。"
+        }
       ]
     },
     {
@@ -426,6 +465,11 @@
           "label": "前の値が漏れない",
           "stdin": "GET /hello?name=山田 alice\nGET /hello bob",
           "expected": "200 OK\nこんにちは、山田さん\n200 OK\nこんにちは、ゲストさん"
+        },
+        {
+          "label": "空白だけの名前はゲスト",
+          "stdin": "GET /hello?name=%20%20 alice\nGET /hello?name=花子 bob",
+          "expected": "200 OK\nこんにちは、ゲストさん\n200 OK\nこんにちは、花子さん"
         }
       ],
       "hints": [
@@ -434,6 +478,7 @@
         "`name == null || name.isBlank()` なら `name = \"ゲスト\";` として、`name` を出力します。"
       ],
       "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/hello\")\npublic class SafeServlet extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String name = req.getParameter(\"name\");\n        if (name == null || name.isBlank()) {\n            name = \"ゲスト\";\n        }\n        res.getWriter().println(\"こんにちは、\" + name + \"さん\");\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(SafeServlet.class).serve();\n    }\n}\n",
+      "solutionNote": "Servlet のインスタンスは複数リクエスト（複数スレッド）で共有されるため、リクエストごとの値をフィールドへ置くと他人の結果で上書きされます。メソッド内のローカル変数（スタック上）に置けばスレッドごとに独立し安全です。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -479,6 +524,19 @@
           "minimum": 0,
           "maximum": 0,
           "message": "この課題ではSafeServletにフィールドを宣言せず、名前をdoGet内のローカル変数へ置いてください。フィールド名を変えても共有状態の問題は解決しません。"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "サーブレットクラスのフィールドに、リクエストごとの利用者名を入れてはいけない理由はどれでしょう。",
+          "choices": [
+            "フィールドは `doGet` の中から読み書きできないため",
+            "フィールドは `String` 型を保持できないため",
+            "1回のリクエスト終了後にメモリから自動削除されないため",
+            "1つのインスタンスを複数リクエストのスレッドが共有するため"
+          ],
+          "answer": 3,
+          "explanation": "サーブレットは原則1インスタンスが複数スレッドで同時に使われます。リクエスト固有の値をフィールドへ置くと他の利用者の値で上書きされてしまうため、メソッド内のローカル変数に置きます。構文上は書けてしまう点が落とし穴です。"
         }
       ]
     },

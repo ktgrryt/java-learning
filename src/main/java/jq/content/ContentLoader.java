@@ -542,6 +542,7 @@ public final class ContentLoader {
                 List.copyOf(cases),
                 List.copyOf(hints),
                 MiniJson.str(raw, "solution", ""),
+                MiniJson.str(raw, "solutionNote", ""),
                 List.copyOf(sourceChecks),
                 artifact,
                 project,

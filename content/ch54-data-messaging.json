@@ -459,12 +459,23 @@
           "label": "すべて重複",
           "stdin": "3 x x x",
           "expected": "PROCESS x\nSKIP x\nSKIP x"
+        },
+        {
+          "label": "1件だけ",
+          "stdin": "1 e1",
+          "expected": "PROCESS e1"
+        },
+        {
+          "label": "すべて新規",
+          "stdin": "3 a b c",
+          "expected": "PROCESS a\nPROCESS b\nPROCESS c"
         }
       ],
       "hints": [
         "`Set.add` の戻り値は、新しく追加できたときだけ `true` です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<String> done = new HashSet<>();\n        for (int i = 0; i < n; i++) {\n            String id = sc.next();\n            if (done.add(id)) {\n                System.out.println(\"PROCESS \" + id);\n            } else {\n                System.out.println(\"SKIP \" + id);\n            }\n        }\n    }\n}\n",
+      "solutionNote": "`Set#add` は「まだ入っていなければ追加して `true`、すでに存在すれば `false`」を返すため、1回の呼び出しで重複判定と記録を同時に行えます。本番ではこのID集合をDBの一意制約で永続化します。",
       "quiz": [
         {
           "question": "受信側が処理を終えた直後に、確認応答（ack）の送信が失敗しました。at-least-onceを前提にすると、必要な備えはどれでしょう。",

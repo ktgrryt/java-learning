@@ -1,4 +1,8 @@
+import jq.content.TestCase;
+import jq.judge.CaseResult;
+import jq.judge.Judge;
 import jq.runner.Diagnostic;
+import jq.runner.ErrorTranslator;
 import jq.runner.JavaRunner;
 import jq.runner.RunResult;
 import jq.runner.RunningProcesses;
@@ -17,13 +21,15 @@ public final class JavaRunnerCheck {
         standardInputStillWorks();
         wrapperAddsNothingToStderr();
         importHintNamesThePackage();
+        intermediateErrorHintsWork();
+        judgeMismatchDiagnosticsWork();
         stackTraceKeepsTheLearnersLine();
         normalExitCleansUpChild();
         timeoutCleansUpChild();
         entryPointIsTheOuterClass();
         // 以後の起動を断る状態になるので、必ず最後に行う
         appShutdownStopsRunningCode();
-        System.out.println("java runner（入出力・import忘れのヒント・自分の行が残るstack trace・子プロセス回収・"
+        System.out.println("java runner（入出力・import忘れと中級エラーのヒント・出力ズレ診断・自分の行が残るstack trace・子プロセス回収・"
                 + "起動するクラスの見分け・アプリ終了時の停止）"
                 + ": すべて合格");
     }
@@ -67,6 +73,63 @@ public final class JavaRunnerCheck {
                     }
                 }
                 """, "import", "自作クラスの書き忘れ");
+    }
+
+    /** 中級・モダンJavaで頻出するコンパイルエラー・実行時例外に日本語ヒントが付くことを確かめる。 */
+    private static void intermediateErrorHintsWork() {
+        requireHint("""
+                import java.util.List;
+                public class Main {
+                    public static void main(String[] args) {
+                        int total = 0;
+                        List.of(1, 2, 3).forEach(n -> total += n);
+                        System.out.println(total);
+                    }
+                }
+                """, "実質的 final", "ラムダ内の実質的final違反");
+
+        requireHint("""
+                public class Main {
+                    public static void main(String[] args) {
+                        int x = 1;
+                        String s = switch (x) {
+                            case 1 -> "one";
+                        };
+                        System.out.println(s);
+                    }
+                }
+                """, "網羅", "switch式の網羅性不足");
+
+        require(ErrorTranslator.forRuntimeError("java.time.format.DateTimeParseException: Text '2026/01/01'")
+                .contains("DateTimeFormatter"), "DateTimeParseException のヒントが返りません");
+        require(ErrorTranslator.forRuntimeError("java.nio.file.NoSuchFileException: missing.txt")
+                .contains("ファイルが見つかりません"), "NoSuchFileException のヒントが返りません");
+        require(ErrorTranslator.forRuntimeError("java.lang.IllegalArgumentException: negative")
+                .contains("引数"), "IllegalArgumentException のヒントが返りません");
+    }
+
+    /** 出力不一致の自動診断（全角スペース・全角記号・大小文字・空白・改行・空出力）を確かめる。 */
+    private static void judgeMismatchDiagnosticsWork() {
+        requireMismatchHint("Hello, Java!", "", "何も出力されていません", "空出力");
+        requireMismatchHint("Hello Java", "Hello\u3000Java", "全角スペース", "全角スペース混入");
+        requireMismatchHint("price: 100", "price： 100", "全角と半角", "全角記号混入");
+        requireMismatchHint("Hello, Java!", "hello, java!", "大文字と小文字", "大文字小文字違い");
+        requireMismatchHint("a b c", "a  b c", "スペースの数や位置", "連続スペース違い");
+        requireMismatchHint("a\nb", "ab", "改行の位置", "改行不足");
+        // ロジックの全く違う出力には余計な推測ヒントを出さない
+        CaseResult unrelated = Judge.judge(
+                new TestCase("別値", "", "42", false),
+                new RunResult("99\n", "", 0, false, false));
+        require(!unrelated.pass() && unrelated.hint().isEmpty(),
+                "無関係な出力不一致に誤ったヒントが付いています: " + unrelated.hint());
+    }
+
+    private static void requireMismatchHint(String expected, String actual, String want, String what) {
+        CaseResult result = Judge.judge(
+                new TestCase(what, "", expected, false),
+                new RunResult(actual, "", 0, false, false));
+        require(!result.pass() && result.hint().contains(want),
+                what + "の診断ヒントに `" + want + "` が含まれません: " + result.hint());
     }
 
     private static void requireHint(String source, String expected, String what) {

@@ -197,6 +197,7 @@
         "表示は `MiniJUnit` の仕事です。`System.out.println` は書きません。"
       ],
       "solution": "import org.junit.jupiter.api.Test;\n\nimport java.util.Scanner;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\nimport static org.junit.jupiter.api.Assertions.assertThrows;\n\nclass PriceRulesTest {\n\n    @Test\n    void rate0KeepsPrice() {\n        assertEquals(1200, PriceRules.discounted(1200, 0));\n    }\n\n    @Test\n    void rate100IsFree() {\n        assertEquals(0, PriceRules.discounted(1200, 100));\n    }\n\n    @Test\n    void negativePriceThrows() {\n        assertThrows(IllegalArgumentException.class, () -> PriceRules.discounted(-1, 10));\n    }\n}\n\npublic class Main {\n\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        PriceRules.select(scanner.nextInt());\n        MiniJUnit.run(PriceRulesTest.class);\n    }\n}",
+      "solutionNote": "正常系・境界値（0%・100%）・異常系（負の割引率など）を別々の `@Test` メソッドに分けると、壊れたときにどの条件が失敗したかレポート名から即座に特定できます。",
       "quiz": [
         {
           "question": "「この入力なら例外が投げられる」ことをJUnitで確かめるには、どれを使うでしょう。",

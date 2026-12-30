@@ -37,6 +37,10 @@
           "caption": "確定済みIDの次からチャンクを作る",
           "code": "public class Main {\n    public static void main(String[] args) {\n        int total = 8;\n        int chunkSize = 3;\n        int checkpoint = 3;\n        for (int from = checkpoint + 1; from <= total; from += chunkSize) {\n            int to = Math.min(total, from + chunkSize - 1);\n            System.out.println(from + \"-\" + to);\n            checkpoint = to; // 実務ではチャンクの更新と同じトランザクションで確定\n        }\n    }\n}\n",
           "expected": "4-6\n7-8"
+        },
+        {
+          "caption": "チェックポイントをファイルへ保存し、途中停止のあとに再開する",
+          "code": "import java.nio.file.*;\n\npublic class Main {\n    static int loadCheckpoint(Path file) throws Exception {\n        if (!Files.exists(file)) return 0;\n        String text = Files.readString(file).trim();\n        return text.isEmpty() ? 0 : Integer.parseInt(text);\n    }\n\n    static void runBatch(Path cpFile, int total, int chunkSize, int failOn) throws Exception {\n        int done = loadCheckpoint(cpFile);\n        System.out.println(\"起動: checkpoint=\" + done);\n        for (int from = done + 1; from <= total; from += chunkSize) {\n            int to = Math.min(from + chunkSize - 1, total);\n            if (failOn >= from && failOn <= to) {\n                System.out.println(\"障害発生: \" + from + \"..\" + to + \" はロールバック（checkpoint=\" + done + \" のまま）\");\n                return;\n            }\n            Files.writeString(cpFile, String.valueOf(to));\n            done = to;\n            System.out.println(\"確定: \" + from + \"..\" + to + \" -> checkpoint=\" + done);\n        }\n        System.out.println(\"完了: 全\" + total + \"件\");\n    }\n\n    public static void main(String[] args) throws Exception {\n        Path cp = Files.createTempFile(\"batch-cp-\", \".txt\");\n        try {\n            Files.deleteIfExists(cp);\n            System.out.println(\"--- 1回目（6件目で障害） ---\");\n            runBatch(cp, 8, 2, 6);\n            System.out.println(\"--- 2回目（再起動して再開） ---\");\n            runBatch(cp, 8, 2, -1);\n        } finally {\n            Files.deleteIfExists(cp);\n        }\n    }\n}\n"
         }
       ],
       "task": "1番から `total` 番までのデータを、`chunkSize` 件ずつ処理します。`checkpoint` 番までは終わっているので、その次から始めます。\n\n1. 1まとまりごとに、始まり `from` と終わり `to` を決める。`to` は `total` を超えないようにする\n2. 失敗する番号 `failAt` が、`from` から `to` の間にあれば、`ROLLBACK 4-6` の形で出力して、くり返しをやめる\n3. そうでなければ `COMMIT 1-3` の形で出力し、`checkpoint` を `to` まで進め、件数を `processed` に足す\n4. 最後に `CHECKPOINT 番号` と `PROCESSED 件数` を出力する\n\n入力は `total chunkSize checkpoint failAt` です。`failAt` が `-1` のときは、失敗しません。`10 3 0 5` なら、出力はこうです。\n\n```\nCOMMIT 1-3\nROLLBACK 4-6\nCHECKPOINT 3\nPROCESSED 3\n```",
@@ -202,7 +206,8 @@
             "ch65-o2"
           ]
         }
-      ]
+      ],
+      "solutionNote": "前回の確定位置 `checkpoint` の次（`checkpoint + 1`）から開始し、末尾が `total` を超えないよう `Math.min(from + chunkSize - 1, total)` で切り止めるのがチャンク分割の基本形です。"
     },
     {
       "id": "54-7",
@@ -336,7 +341,52 @@
           "solution": "import java.util.*;\n\nrecord Item(long id, String outcome) {}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long checkpoint = sc.nextLong();\n        int d = sc.nextInt();\n        Set<Long> done = new HashSet<>();\n        for (int i = 0; i < d; i++) {\n            done.add(sc.nextLong());\n        }\n        int n = sc.nextInt();\n        List<Item> chunk = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            chunk.add(new Item(sc.nextLong(), sc.next()));\n        }\n\n        boolean failed = false;\n        for (Item item : chunk) {\n            if (item.outcome().equals(\"fail\")) {\n                failed = true;\n            }\n        }\n\n        int effects = 0;\n        if (!failed) {\n            for (Item item : chunk) {\n                if (done.add(item.id())) {\n                    effects++;\n                }\n                checkpoint = Math.max(checkpoint, item.id());\n            }\n        }\n\n        System.out.println(\"RESULT \" + (failed ? \"ROLLBACK\" : \"COMMIT\"));\n        System.out.println(\"CHECKPOINT \" + checkpoint);\n        System.out.println(\"EFFECTS \" + effects);\n        System.out.println(\"DONE \" + done.size());\n    }\n}\n",
           "objectiveIds": [
             "ch65-o1"
-          ]
+          ],
+          "solutionNote": "チャンク内で1件でも失敗したら全体をロールバックしてチェックポイントを進めないことで、「途中まで反映された不整合状態」を防ぎます。"
+        },
+        {
+          "kind": "applied",
+          "required": false,
+          "rubric": [
+            "implement",
+            "diagnose"
+          ],
+          "objectiveIds": [
+            "ch65-o1"
+          ],
+          "task": "【発展】チェックポイントをファイルへ永続化し、途中停止のあとに**再起動して途中から再開**するバッチを実装します。\n\n入力は1以上の整数3つ `total chunkSize failAt` です（`failAt` は `total` 以下）。\n\n`runOnce(Path cpFile, int total, int chunkSize, int failAt)` を完成させてください。\n- `cpFile` があれば中の整数を読み、無ければ `0` を `checkpoint` とする\n- `checkpoint + 1` から `total` まで `chunkSize` 件ずつ（`from..to`）処理する\n- `from <= failAt && failAt <= to` なら `FAIL from..to` を出力し、`cpFile` を更新せず戻る\n- 正常なら `cpFile` へ `to` を書いて `COMMIT from..to` を出力する\n\n`main` は1回目（`failAt` で失敗）と2回目（`failAt = -1` で再開）を実行し、最後に `FINAL=<最終値>` を出します。",
+          "starterCode": "import java.nio.file.*;\nimport java.util.*;\n\npublic class Main {\n    static void runOnce(Path cpFile, int total, int chunkSize, int failAt) throws Exception {\n        // TODO: cpFile から checkpoint を読む（無ければ 0）\n        // TODO: checkpoint + 1 から total まで chunkSize 件ずつ処理する\n        //       failAt を含むチャンクは FAIL from..to を出して cpFile を更新せず return\n        //       正常チャンクは cpFile へ to を書いて COMMIT from..to を出す\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int total = sc.nextInt();\n        int chunkSize = sc.nextInt();\n        int failAt = sc.nextInt();\n\n        Path cpFile = Files.createTempFile(\"jq-batch-cp-\", \".txt\");\n        try {\n            Files.deleteIfExists(cpFile);\n            System.out.println(\"RUN1\");\n            runOnce(cpFile, total, chunkSize, failAt);\n            System.out.println(\"RUN2\");\n            runOnce(cpFile, total, chunkSize, -1);\n            String last = Files.exists(cpFile) ? Files.readString(cpFile).trim() : \"0\";\n            System.out.println(\"FINAL=\" + last);\n        } finally {\n            Files.deleteIfExists(cpFile);\n        }\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "途中で失敗して再開する",
+              "stdin": "6 2 4",
+              "expected": "RUN1\nCOMMIT 1..2\nFAIL 3..4\nRUN2\nCOMMIT 3..4\nCOMMIT 5..6\nFINAL=6"
+            },
+            {
+              "label": "先頭チャンクで失敗する",
+              "stdin": "5 2 1",
+              "expected": "RUN1\nFAIL 1..2\nRUN2\nCOMMIT 1..2\nCOMMIT 3..4\nCOMMIT 5..5\nFINAL=5"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "端数チャンクで失敗して再開する",
+              "stdin": "7 3 7",
+              "expected": "RUN1\nCOMMIT 1..3\nCOMMIT 4..6\nFAIL 7..7\nRUN2\nCOMMIT 7..7\nFINAL=7"
+            },
+            {
+              "label": "1件ずつ処理して途中で失敗する",
+              "stdin": "4 1 3",
+              "expected": "RUN1\nCOMMIT 1..1\nCOMMIT 2..2\nFAIL 3..3\nRUN2\nCOMMIT 3..3\nCOMMIT 4..4\nFINAL=4"
+            }
+          ],
+          "hints": [
+            "開始時の読み込みは `int checkpoint = Files.exists(cpFile) ? Integer.parseInt(Files.readString(cpFile).trim()) : 0;` で書けます。",
+            "チャンクのループは `for (int from = checkpoint + 1; from <= total; from += chunkSize)` とし、終端は `int to = Math.min(from + chunkSize - 1, total);` です。",
+            "`failAt >= from && failAt <= to` のときは `System.out.println(\"FAIL \" + from + \"..\" + to); return;` とすれば、`cpFile` は直前チャンクのまま残ります。"
+          ],
+          "solution": "import java.nio.file.*;\nimport java.util.*;\n\npublic class Main {\n    static void runOnce(Path cpFile, int total, int chunkSize, int failAt) throws Exception {\n        int checkpoint = 0;\n        if (Files.exists(cpFile)) {\n            String saved = Files.readString(cpFile).trim();\n            if (!saved.isEmpty()) {\n                checkpoint = Integer.parseInt(saved);\n            }\n        }\n        for (int from = checkpoint + 1; from <= total; from += chunkSize) {\n            int to = Math.min(from + chunkSize - 1, total);\n            if (failAt >= from && failAt <= to) {\n                System.out.println(\"FAIL \" + from + \"..\" + to);\n                return;\n            }\n            Files.writeString(cpFile, String.valueOf(to));\n            System.out.println(\"COMMIT \" + from + \"..\" + to);\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int total = sc.nextInt();\n        int chunkSize = sc.nextInt();\n        int failAt = sc.nextInt();\n\n        Path cpFile = Files.createTempFile(\"jq-batch-cp-\", \".txt\");\n        try {\n            Files.deleteIfExists(cpFile);\n            System.out.println(\"RUN1\");\n            runOnce(cpFile, total, chunkSize, failAt);\n            System.out.println(\"RUN2\");\n            runOnce(cpFile, total, chunkSize, -1);\n            String last = Files.exists(cpFile) ? Files.readString(cpFile).trim() : \"0\";\n            System.out.println(\"FINAL=\" + last);\n        } finally {\n            Files.deleteIfExists(cpFile);\n        }\n    }\n}\n",
+          "solutionNote": "チェックポイントは「チャンクの処理が成功して確定した直後」にだけ永続化するのが原則です。失敗したチャンク（`FAIL`）ではファイルを書き換えずに抜けるため、再起動後は確定済みの次の番号から重複なく再開できます。本番では業務テーブルの更新とチェックポイント更新を同一DBトランザクションに収めます。"
         }
       ]
     }

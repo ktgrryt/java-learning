@@ -122,13 +122,30 @@ def collect():
         for lesson in chapter['lessons']:
             text = lesson.get('explanation', '') or ''
             blocks = [(m.group(1), m.group(2)) for m in BLOCK.finditer(text)]
+            prior_stmts = []
             for index, (language, body) in enumerate(blocks):
                 if language != 'java':
                     continue
                 following = blocks[index + 1] if index + 1 < len(blocks) else None
                 unit = read_block(lesson['id'], body, following, skipped)
                 if unit:
+                    if not unit['whole'] and prior_stmts:
+                        unit['prelude'] = '\n'.join(prior_stmts)
                     units.append(unit)
+                # 同じレッスン内の後続断片が前のブロックの変数を参照することがあるため、
+                # 安全な文ブロックだけを文脈候補として控えておく（出力行は省く）。
+                if (not any(w in body for w in UNSAFE)
+                        and not any(DECLARATION.search(ln) for ln in body.split('\n'))
+                        and 'void main' not in body
+                        and body.count('{') == body.count('}')
+                        and body.count('(') == body.count(')')):
+                    cleaned = '\n'.join(
+                        ln for ln in body.split('\n')
+                        if not ln.strip().startswith(('import ', 'package '))
+                        and 'System.out.' not in ln
+                    ).strip()
+                    if cleaned:
+                        prior_stmts.append(cleaned)
     return units, skipped
 
 
@@ -244,6 +261,19 @@ def run_all(units, workdir, skipped):
         (workdir / f'{name}.java').write_text(source, encoding='utf-8')
 
     broken = compile_snippets(workdir, names)
+    # 単独では変数宣言が足りずに落ちた断片だけ、同じレッスン内の直前ブロックを補って再試行する。
+    retry = []
+    for index, unit in enumerate(units):
+        name = names[index]
+        if name in broken and not unit['whole'] and unit.get('prelude'):
+            source = (IMPORTS + f'\npublic class {name} {{\n'
+                      '    public static void main(String[] args) throws Exception {\n'
+                      + unit['prelude'] + '\n' + unit['body'] + '\n    }\n}\n')
+            (workdir / f'{name}.java').write_text(source, encoding='utf-8')
+            retry.append(name)
+    if retry:
+        still_broken = compile_snippets(workdir, retry)
+        broken -= (set(retry) - still_broken)
     alive = [(i, n) for i, n in enumerate(names) if n not in broken]
     write_runner(workdir, alive)
     if subprocess.run(['javac', '-nowarn', '-cp', str(workdir), '-d', str(workdir),

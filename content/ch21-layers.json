@@ -140,6 +140,19 @@
             }
           ]
         }
+      ],
+      "quiz": [
+        {
+          "question": "3層アーキテクチャで、画面やHTTP向けの表示文言を組み立てる役割として適切な層はどれでしょう。",
+          "choices": [
+            "`Controller`（外部とのやり取りを担当する層）",
+            "`Service`（業務ルールと計算を担当する層）",
+            "`Repository`（データ保存と取得を担当する層）",
+            "`Entity`（表の1行ぶんの項目を持つ入れ物）"
+          ],
+          "answer": 0,
+          "explanation": "表示文言やHTTP応答の形を決めるのは `Controller` の役割です。`Service` へ表示文言を書くと別の画面やAPIから再利用しにくくなり、`Repository` はデータの出し入れ、`Entity` はデータの保持に専念させます。"
+        }
       ]
     },
     {
@@ -245,6 +258,19 @@
             }
           ]
         }
+      ],
+      "quiz": [
+        {
+          "question": "`Service` が具象クラスではなく `Repository` のインターフェースへ依存すると得られる利点はどれでしょう。",
+          "choices": [
+            "データベースのSQL文を自動生成できるようになる",
+            "`Service` を書き換えずにテスト用の実装へ差し替えられる",
+            "`Controller` を経由せずに画面へ直接出力できるようになる",
+            "クラスファイルの数が減って起動速度が速くなる"
+          ],
+          "answer": 1,
+          "explanation": "インターフェースで境界を切っておくと、本番のDB実装とメモリ上のテスト実装を `Service` 本体を変更せずに差し替えられます。SQLの自動生成や画面出力の省略、起動速度とは別の目的です。"
+        }
       ]
     },
     {
@@ -349,6 +375,19 @@
               "message": "見つからなかったIDはリストに入れません。`null` を混ぜないよう弾いてください。"
             }
           ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`Entity` をそのまま外へ返さず、別の `DTO` へ詰め替えて返す主な理由はどれでしょう。",
+          "choices": [
+            "`Entity` は `String` 型のフィールドを持てないため",
+            "`DTO` にすると数値の計算速度が上がるため",
+            "機密項目を落とし、外部契約と内部構造を分離するため",
+            "`Repository` が `DTO` しか受け付けないため"
+          ],
+          "answer": 2,
+          "explanation": "`Entity` にはパスワードハッシュなど外へ出してはいけない項目が含まれることがあり、テーブル変更がそのままAPI破壊につながります。`DTO` へ詰め替えることで公開項目を限定し、内部構造の変更から外部契約を守れます。型制限や計算速度の問題ではありません。"
         }
       ]
     },
@@ -465,6 +504,19 @@
             "diagnose"
           ]
         }
+      ],
+      "quiz": [
+        {
+          "question": "下位の層で起きた例外を上位の層向けの例外へ包み直すとき、元の例外（`cause`）を渡す理由はどれでしょう。",
+          "choices": [
+            "利用者画面へスタックトレース全文をそのまま表示するため",
+            "コンパイルエラーを回避する構文上の必須条件を満たすため",
+            "例外を投げた元の処理へ自動でリトライ実行させるため",
+            "ログ調査で根本原因のスタックトレースを追えるようにするため"
+          ],
+          "answer": 3,
+          "explanation": "元の例外を `cause` として残すと、障害調査のログで「どの層の何が引き金だったか」を根本まで追えます。利用者画面へ内部詳細を見せるためではなく、構文上の強制や自動再試行の機能でもありません。"
+        }
       ]
     },
     {
@@ -569,6 +621,7 @@
         "Controllerは `service.findName(id)` の結果を受け取り、`null` なら `\"not found\"`、そうでなければ `\"user=\" + name` を返します。"
       ],
       "solution": "import java.util.*;\n\ninterface UserRepository {\n    String findName(int id);\n}\n\nclass MemoryUserRepository implements UserRepository {\n    private final Map<Integer, String> users = Map.of(1, \"山田\", 2, \"佐藤\");\n\n    public String findName(int id) {\n        return users.get(id);\n    }\n}\n\nclass UserService {\n    private final UserRepository repository;\n\n    UserService(UserRepository repository) {\n        this.repository = repository;\n    }\n\n    String findName(int id) {\n        return repository.findName(id);\n    }\n}\n\nclass UserController {\n    private final UserService service;\n    UserController(UserService service) { this.service = service; }\n    String show(int id) {\n        String name = service.findName(id);\n        return name == null ? \"not found\" : \"user=\" + name;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        int id = new Scanner(System.in).nextInt();\n        System.out.println(new UserController(new UserService(new MemoryUserRepository())).show(id));\n    }\n}\n",
+      "solutionNote": "`UserService` はインターフェース `UserRepository` だけに依存し、検索結果（データ）を返す責務に絞っています。表示文言の組み立てを Controller / `main` 側に置くことで、Repository の差し替えや画面・API双方での再利用が容易になります。",
       "extraTasks": [
         {
           "objectiveIds": [

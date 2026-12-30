@@ -203,6 +203,7 @@
       "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
       "starterCode": "-- ここに SELECT を書く\n",
       "solution": "SELECT id, total\nFROM orders\nWHERE ordered_on >= '2026-04-03'\nORDER BY total DESC, id;\n",
+      "solutionNote": "必要な列だけを `SELECT` へ明示し、`WHERE` で絞ってから `ORDER BY` で並び順を固定する書き方が実務の基本です。`ORDER BY` を省くとデータベースの都合で行順が変わる恐れがあります。",
       "visibleCases": [
         {
           "label": "用意してある注文",
@@ -726,6 +727,7 @@
       "setup": "CREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL,\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\n-- 2000件の注文。100件に1件が NEW\nINSERT INTO orders (id, customer_id, status, total, ordered_on)\nSELECT n, MOD(n, 50) + 1,\n       CASE WHEN MOD(n, 100) = 0 THEN 'NEW' ELSE 'PAID' END,\n       MOD(n * 37, 5000),\n       DATE '2025-01-01' + CAST(n / 4 AS INTEGER)\nFROM GENERATE_SERIES(1, 2000) AS g(n);",
       "starterCode": "-- ここに CREATE INDEX を書く\n",
       "solution": "CREATE INDEX idx_orders_status_date ON orders (status, ordered_on);\n",
+      "solutionNote": "複合インデックスは「先頭の列から順に」使われるため、等価条件（`status = 'NEW'`）を先に、範囲条件（`ordered_on > ...`）を後ろに置くと走査行数を大幅に絞れます。",
       "visibleCases": [
         {
           "label": "探し方が変わったか",
@@ -854,6 +856,7 @@
       "setup": "CREATE TABLE products (\n  id      BIGINT PRIMARY KEY,\n  name    VARCHAR(100) NOT NULL,\n  stock   INTEGER NOT NULL,\n  version INTEGER NOT NULL\n);\nINSERT INTO products (id, name, stock, version) VALUES (1, 'ノート', 10, 3), (2, 'ペン', 5, 3);",
       "starterCode": "-- ここに UPDATE を書く\n",
       "solution": "UPDATE products\nSET stock = stock - 2, version = version + 1\nWHERE id = 1 AND version = 3;\n",
+      "solutionNote": "楽観ロックでは `WHERE id = ... AND version = ...` で読み取った時点の版番号を条件に含め、同時に `version = version + 1` へ更新します。更新件数が `0` 件なら「他の処理が先に書き換えた」と検知できます。",
       "visibleCases": [
         {
           "label": "誰も変えていない",

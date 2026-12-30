@@ -51,6 +51,11 @@ public final class Judge {
                 ? List.copyOf(allDiff.subList(0, MAX_DIFF_LINES))
                 : allDiff;
 
+        String resolvedHint = hint == null ? "" : hint;
+        if (!pass && !run.timedOut() && !run.crashed() && resolvedHint.isEmpty()) {
+            resolvedHint = mismatchHint(expected, actual);
+        }
+
         return new CaseResult(
                 testCase.label(),
                 testCase.hidden(),
@@ -61,8 +66,59 @@ public final class Judge {
                 diff,
                 diffTruncated,
                 run.stderr(),
-                hint,
+                resolvedHint,
                 run.timedOut());
+    }
+
+    /**
+     * 期待出力と実出力が食い違ったとき、見た目では気づきにくい代表的なズレを1行で案内する。
+     * 該当しなければ空文字を返す（本質的なロジックの違いに余計な推測を足さない）。
+     */
+    static String mismatchHint(String expected, String actual) {
+        if (actual.isEmpty() && !expected.isEmpty()) {
+            return "何も出力されていません。出力する処理や分岐の条件が通っているか確かめましょう。";
+        }
+        if (actual.contains("\u3000") && !expected.contains("\u3000")) {
+            return "出力に全角スペース（　）が混ざっています。半角スペースに直しましょう。";
+        }
+        if (toHalfWidthAscii(expected).equals(toHalfWidthAscii(actual))) {
+            return "文字はほぼ合っていますが、全角と半角の違いがあります（記号・数字・スペースなどを見比べてみましょう）。";
+        }
+        if (expected.equalsIgnoreCase(actual)) {
+            return "文字は合っていますが、大文字と小文字が違います。";
+        }
+        if (collapseLineSpaces(expected).equals(collapseLineSpaces(actual))) {
+            return "文字は合っていますが、スペースの数や位置が違います（先頭や途中の空白を見比べてみましょう）。";
+        }
+        if (expected.replace("\n", "").equals(actual.replace("\n", ""))) {
+            return "文字は合っていますが、改行の位置や空行の数が違います。";
+        }
+        return "";
+    }
+
+    /** 全角スペースと全角ASCII（！〜～）を半角へ寄せて比較するための正規化。 */
+    private static String toHalfWidthAscii(String text) {
+        StringBuilder sb = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\u3000') {
+                sb.append(' ');
+            } else if (c >= '\uFF01' && c <= '\uFF5E') {
+                sb.append((char) (c - 0xFEE0));
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    /** 行ごとの前後空白を落とし、連続する半角空白・タブを1つにまとめる。 */
+    private static String collapseLineSpaces(String text) {
+        String[] lines = text.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            lines[i] = lines[i].trim().replaceAll("[ \\t]+", " ");
+        }
+        return String.join("\n", lines);
     }
 
     /** 行末の空白を除去し、CRLF を LF にそろえ、末尾の空行を落とす。 */

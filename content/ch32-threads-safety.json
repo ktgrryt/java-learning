@@ -67,6 +67,7 @@
         "`start` のループが終わったあとに、別のループで `t.join();` を呼びます。"
       ],
       "solution": "import java.util.*;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int workers = sc.nextInt();\n        int iterations = sc.nextInt();\n        AtomicInteger count = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        for (int w = 0; w < workers; w++) {\n            Thread t = new Thread(() -> {\n                for (int i = 0; i < iterations; i++) {\n                    count.incrementAndGet();\n                }\n            });\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n\n        System.out.println(count.get());\n    }\n}\n",
+      "solutionNote": "`int count++` は「読む→足す→書く」の3段階に分かれるため複数スレッドで数え漏れが起きます。`AtomicInteger#incrementAndGet()` を使うと1回の不可分操作になり、全スレッドを `join()` で待ち合わせることで最終値を確実に観測できます。",
       "sourceChecks": [
         {
           "pattern": "\\bnew\\s+Thread\\s*\\(|Thread\\s*\\.\\s*of(Platform|Virtual)\\s*\\(",
@@ -253,6 +254,7 @@
         "`start` のループのあとで、`for (Thread t : threads) { t.join(); }` です。"
       ],
       "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String[] words = new String[n];\n        for (int i = 0; i < n; i++) {\n            words[i] = sc.next();\n        }\n\n        Map<String, Integer> counts = new ConcurrentHashMap<>();\n        List<Thread> threads = new ArrayList<>();\n\n        for (String word : words) {\n            Thread t = new Thread(() -> counts.merge(word, 1, Integer::sum));\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n\n        new TreeMap<>(counts).forEach((k, v) -> System.out.println(k + \"=\" + v));\n    }\n}\n",
+      "solutionNote": "`ConcurrentHashMap` を使っていても `get` してから `put` する2段階では競合します。`merge(word, 1, Integer::sum)`（または `compute`）のようにマップ側の原子的な更新メソッドを使うのが定石です。",
       "sourceChecks": [
         {
           "pattern": "\\bnew\\s+Thread\\s*\\(|Thread\\s*\\.\\s*of(Platform|Virtual)\\s*\\(",

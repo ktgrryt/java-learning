@@ -172,6 +172,19 @@
             }
           ]
         }
+      ],
+      "quiz": [
+        {
+          "question": "JDBC で `Connection`・`PreparedStatement`・`ResultSet` を `try-with-resources` で開く理由はどれでしょう。",
+          "choices": [
+            "SQL文の構文エラーをコンパイル時に検出するため",
+            "複数のSQLを自動で1つのトランザクションにまとめるため",
+            "検索結果の行数をあらかじめ配列へ一括コピーするため",
+            "例外が起きても接続などの資源を漏れなく閉じるため"
+          ],
+          "answer": 3,
+          "explanation": "JDBCの接続やステートメントは閉じ忘れるとDB側の接続枠が枯渇します。`try-with-resources` なら正常終了でも例外発生でも確実に `close()` されます。SQLのコンパイル時検証やトランザクション制御とは別です。"
+        }
       ]
     },
     {
@@ -219,6 +232,7 @@
         "`ps.executeUpdate()` は、変わった行の数を返します。`1` なら `更新しました`、そうでなければ `対象なし` です。"
       ],
       "solution": "import java.sql.*;\nimport java.util.*;\n\npublic class JdbcUpdate {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int id = sc.nextInt(), balance = sc.nextInt();\n        if (balance < 0) {\n            System.out.println(\"不正な残高\");\n            return;\n        }\n        try (Connection con = MiniJdbc.open();\n             PreparedStatement ps = con.prepareStatement(\"UPDATE users SET balance = ? WHERE id = ?\")) {\n            ps.setInt(1, balance);\n            ps.setInt(2, id);\n            System.out.println(ps.executeUpdate() == 1 ? \"更新しました\" : \"対象なし\");\n        }\n    }\n}\n",
+      "solutionNote": "不正な入力（負の残高など）はSQLを投げる前に弾き、更新自体は `PreparedStatement` の `?` へバインドして実行します。戻り値の更新件数（`executeUpdate()`）を確認することで対象不在も見落とさずに済みます。",
       "sourceChecks": [
         {
           "pattern": "\\bsetInt\\s*\\(",
@@ -248,6 +262,11 @@
               "label": "対象なし",
               "stdin": "99",
               "expected": "対象なし"
+            },
+            {
+              "label": "負のIDは対象なし",
+              "stdin": "-1",
+              "expected": "対象なし"
             }
           ],
           "hints": [
@@ -267,6 +286,19 @@
               "message": "DELETE は `executeUpdate` です。戻り値が削除件数になります。"
             }
           ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "利用者の入力値をSQLへ渡すとき、文字列結合ではなく `PreparedStatement` の `?` を使う理由はどれでしょう。",
+          "choices": [
+            "入力をSQL命令ではなく値として扱い、SQLインジェクションを防ぐため",
+            "SQLの `WHERE` 句を省略して全件検索を高速化するため",
+            "データベース側のテーブル定義を自動で変更できるようにするため",
+            "`ResultSet` を使わずにJavaのリストへ直接変換するため"
+          ],
+          "answer": 0,
+          "explanation": "`?` のプレースホルダに `setString` や `setInt` で値を渡すと、単なるデータとして扱われるため、入力に `' OR '1'='1` などが含まれてもSQL文の構造を書き換えられません。検索省略やリスト直接変換のための仕組みではありません。"
         }
       ]
     },

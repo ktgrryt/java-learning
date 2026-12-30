@@ -173,6 +173,19 @@
           "minimum": 1,
           "message": "表示側へ渡す値は `req.setAttribute` でリクエスト属性に入れてください。"
         }
+      ],
+      "quiz": [
+        {
+          "question": "フォーム登録（`POST`）の直後に完了画面へ移るとき、`forward` ではなく `redirect` を選ぶ主な理由はどれでしょう。",
+          "choices": [
+            "再読み込み時の二重送信を防ぐため（PRGパターン）",
+            "リクエスト属性を次の画面へそのまま引き継ぐため",
+            "ブラウザのアドレスバーのURLを変えないようにするため",
+            "サーバーとの通信回数を1回に減らすため"
+          ],
+          "answer": 0,
+          "explanation": "`POST` の結果を `forward` で返すとブラウザのURLが登録先のままになり、再読み込みで同じ `POST` が再送されます。`redirect` で `GET` 画面へ移せば二重送信を防げます。リクエスト属性の引き継ぎやURL維持は `forward` の特徴です。"
+        }
       ]
     },
     {
@@ -278,6 +291,19 @@
       "rubric": [
         "implement",
         "test"
+      ],
+      "quiz": [
+        {
+          "question": "ログアウト処理で `session.invalidate()` を呼ぶ目的として適切なものはどれでしょう。",
+          "choices": [
+            "ブラウザに保存された画像キャッシュを消去するため",
+            "その利用者のセッション情報をサーバー側で破棄するため",
+            "他のログイン中ユーザー全員を強制ログアウトするため",
+            "データベース上の会員レコード自体を削除するため"
+          ],
+          "answer": 1,
+          "explanation": "`session.invalidate()` はその利用者にひも付いたセッションと属性をサーバー側で無効化します。ブラウザの画像キャッシュやDBの会員データ、他ユーザーのセッションには影響しません。"
+        }
       ]
     },
     {
@@ -326,6 +352,7 @@
         "`c.setMaxAge(60 * 60 * 24 * 30);` と `c.setPath(\"/\");` を付けてから、`res.addCookie(c);` です。"
       ],
       "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/lang\")\npublic class LangServlet extends HttpServlet {\n    /** 名前が name の Cookie の値を返す。無ければ other を返す。 */\n    private static String cookie(HttpServletRequest req, String name, String other) {\n        Cookie[] cookies = req.getCookies();\n        if (cookies != null) {\n            for (Cookie c : cookies) {\n                if (c.getName().equals(name)) {\n                    return c.getValue();\n                }\n            }\n        }\n        return other;\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String lang = cookie(req, \"lang\", \"ja\");\n        String set = req.getParameter(\"set\");\n\n        if (set != null) {\n            if (!set.equals(\"ja\") && !set.equals(\"en\")) {\n                res.sendError(400, \"langはjaまたはenです\");\n                return;\n            }\n            lang = set;\n            Cookie c = new Cookie(\"lang\", set);\n            c.setMaxAge(60 * 60 * 24 * 30);\n            c.setPath(\"/\");\n            res.addCookie(c);\n        }\n\n        res.getWriter().println(\"lang=\" + lang);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(LangServlet.class).showCookies().serve();\n    }\n}\n",
+      "solutionNote": "入力値をそのまま Cookie へ書かず、許可リスト（`ja` / `en`）で先に検証するのが安全です。`setHttpOnly(true)` と `setMaxAge(...)` を併せて指定し、不要な露出や無期限保存を避けます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -373,6 +400,19 @@
               "message": "どのパスでも読めるように `setPath(\"/\")` を指定してください。"
             }
           ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "セッションIDなどの大切な Cookie に `HttpOnly` 属性を付ける目的はどれでしょう。",
+          "choices": [
+            "HTTPではなくHTTPS通信だけで送信させるため",
+            "ブラウザを閉じたあとも期限まで保存し続けるため",
+            "ページ内の JavaScript から Cookie を読み取れなくするため",
+            "Cookie の値に日本語や空白をそのまま入れられるようにするため"
+          ],
+          "answer": 2,
+          "explanation": "`HttpOnly` を付けると `document.cookie` などJavaScriptからの参照を遮断でき、XSS発生時のCookie盗難を抑えられます。HTTPS限定は `Secure` 属性、保存期間の指定は `Max-Age` の役割です。"
         }
       ]
     },
@@ -434,6 +474,11 @@
               "label": "POSTは405",
               "stdin": "POST /hello",
               "expected": "[開始] POST /hello\n[終了] status=405\n405 Method Not Allowed"
+            },
+            {
+              "label": "別のURLにもかかる",
+              "stdin": "GET /other",
+              "expected": "[開始] GET /other\n[終了] status=404\n404 Not Found"
             }
           ],
           "hints": [

@@ -138,6 +138,11 @@
               "label": "別商品",
               "stdin": "pen 150",
               "expected": "201 /products/3 3:pen:150"
+            },
+            {
+              "label": "0円の商品",
+              "stdin": "sample 0",
+              "expected": "201 /products/3 3:sample:0"
             }
           ],
           "hints": [
@@ -167,6 +172,19 @@
               "message": "受け取る形式を `@Consumes(MediaType.APPLICATION_JSON)` で宣言してください。"
             }
           ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "Jakarta REST のリソースクラスで、URLパス `/api/items/42` の `42` をメソッド引数として受け取る注釈はどれでしょう。",
+          "choices": [
+            "`@QueryParam(\"id\")`",
+            "`@HeaderParam(\"id\")`",
+            "`@PathParam(\"id\")`",
+            "`@FormParam(\"id\")`"
+          ],
+          "answer": 2,
+          "explanation": "`@Path(\"/items/{id}\")` のようにURLパス中に埋め込んだ値を受け取るのは `@PathParam` です。`?id=42` のようなクエリ文字列は `@QueryParam`、HTTPヘッダは `@HeaderParam`、フォーム本文は `@FormParam` を使います。"
         }
       ]
     },
@@ -255,6 +273,19 @@
           ],
           "solution": "import java.util.*;\n\npublic class RestPaging {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int offset = sc.nextInt();\n        int limit = sc.nextInt();\n\n        List<Integer> all = List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);\n\n        offset = Math.max(0, offset);\n        limit = Math.max(1, Math.min(5, limit));\n\n        int from = Math.min(offset, all.size());\n        int to = Math.min(from + limit, all.size());\n        List<Integer> page = all.subList(from, to);\n\n        int next = to < all.size() ? to : -1;\n\n        System.out.println(\"items=\" + page + \" nextOffset=\" + next);\n    }\n}\n"
         }
+      ],
+      "quiz": [
+        {
+          "question": "件数が多い一覧APIで、全件を一括返却せずページング（`limit` / `offset` 等）を設ける主な理由はどれでしょう。",
+          "choices": [
+            "JSON配列には100件までしか要素を入れられないため",
+            "HTTPの `GET` では応答本文のサイズが4KBに制限されるため",
+            "データベースの `SELECT` 文では全件取得が禁止されているため",
+            "1回の応答でメモリや通信・DB負荷が膨らみすぎるのを防ぐため"
+          ],
+          "answer": 3,
+          "explanation": "レコードが増えたときに全件を一度に返すと、DBスキャン・JVMメモリ消費・ネットワーク転送時間が急増して障害の原因になります。JSON配列やHTTP/SQLの仕様上限による制約ではありません。"
+        }
       ]
     },
     {
@@ -307,6 +338,7 @@
         "`&&` は `||` より先に計算されます。かっこを付けると、読む人に伝わりやすくなります。"
       ],
       "solution": "import java.util.*;\n\npublic class RestAuth {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        String role = sc.next();\n        String owner = sc.next();\n        if (caller.equals(\"-\")) {\n            System.out.println(\"401 Unauthorized\");\n            return;\n        }\n        boolean allowed = role.equals(\"admin\") || (role.equals(\"user\") && caller.equals(owner));\n        System.out.println(allowed ? \"200 OK\" : \"403 Forbidden\");\n    }\n}\n",
+      "solutionNote": "未認証（誰か分からない → `401`）を最初に判定し、次に認可（権限があるか → 管理者または本人以外は `403`）を判定する順番を守ると、認証と認可の責務が混ざりません。",
       "quiz": [
         {
           "question": "RESTのURLとして、基本に沿っているのはどれでしょう。",

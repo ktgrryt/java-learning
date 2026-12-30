@@ -24,6 +24,7 @@ import java.util.Map;
  * @param project project問題の対象と実行方法。それ以外ではnull
  * @param runtimeLab runtime-lab問題の対象、必要環境、実行時検査。それ以外ではnull
  * @param sql      sql問題の、先に流すSQLとケースごとのSQL。それ以外ではnull
+ * @param solutionNote 模範解答を開いたときに添える振り返り解説・別解メモ（省略可・空文字）
  * @param rubric   この問題が測る実務能力（省略可）。空なら型から導く（{@link #rubricDimensions()}）
  * @param objectiveIds この問題が測る章の到達目標（省略可）。空ならレッスンの指定を使う
  */
@@ -37,6 +38,7 @@ public record Task(
         List<TestCase> cases,
         List<String> hints,
         String solution,
+        String solutionNote,
         List<SourceCheck> sourceChecks,
         ArtifactSpec artifact,
         ProjectSpec project,
