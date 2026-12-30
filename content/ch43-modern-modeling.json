@@ -66,6 +66,7 @@
         "②は `record Ok(String value) implements Result { }` の形です。③は `kind.equals(\"ok\") ? new Ok(text) : new Error(text)` です。変数の型も `Result` に変えられます。"
       ],
       "solution": "import java.util.*;\n\nsealed interface Result permits Ok, Error { }\n\nrecord Ok(String value) implements Result { }\n\nrecord Error(String message) implements Result { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next(), text = sc.next();\n        Result r = kind.equals(\"ok\") ? new Ok(text) : new Error(text);\n        System.out.println(r);\n    }\n}\n",
+      "solutionNote": "`sealed interface Result permits Ok, Err` と実装 `record` を組み合わせることで、取り得る結果の種類をコンパイラへ明示し、予期せぬサブタイプの追加を防げます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -95,6 +96,7 @@
             "`Circle` はこれ以上継承させないので `final class Circle extends Shape { }`、`Rectangle` は自由に継承させるので `non-sealed class Rectangle extends Shape { }` です。"
           ],
           "solution": "import java.util.*;\n\nsealed abstract class Shape permits Circle, Rectangle { }\n\nfinal class Circle extends Shape { }\n\nnon-sealed class Rectangle extends Shape { }\n\npublic class Main {\n    public static void main(String[] args) {\n        String kind = new Scanner(System.in).next();\n        Shape s = kind.equals(\"circle\") ? new Circle() : new Rectangle();\n        System.out.println(s.getClass().getSimpleName());\n    }\n}\n",
+          "solutionNote": "`sealed` の直接サブクラスは `final`（継承終了）・`sealed`（さらに限定）・`non-sealed`（開放）のいずれかを明示するルールがあり、型階層の設計意図がコード上で明確になります。",
           "sourceChecks": [
             {
               "pattern": "\\bsealed\\b",
@@ -189,6 +191,7 @@
         "`case Add(int value) -> start + value;` と `case Reset() -> 0;` です。"
       ],
       "solution": "import java.util.*;\n\nsealed interface Command permits Add, Reset { }\n\nrecord Add(int value) implements Command { }\n\nrecord Reset() implements Command { }\n\npublic class Main {\n    static int apply(int start, Command c) {\n        return switch (c) {\n            case Add(int value) -> start + value;\n            case Reset() -> 0;\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int start = sc.nextInt();\n        String op = sc.next();\n        Command c = op.equals(\"add\") ? new Add(sc.nextInt()) : new Reset();\n        System.out.println(apply(start, c));\n    }\n}\n",
+      "solutionNote": "`sealed` 型に対するパターンマッチ `switch` は全 `permits` 先を列挙すれば `default` 不要で網羅性が保証されます。新しい型を増やしたときの分岐漏れをコンパイルエラーで検知できます。",
       "sourceChecks": [
         {
           "pattern": "\\bswitch\\s*\\(",
@@ -236,6 +239,7 @@
             "`null` は `case null -> \"null\";` と書きます。文字列は `case String text -> \"text:\" + text;`、最後は `default -> \"other\";` です。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    static String describe(Object x) {\n        return switch (x) {\n            case null -> \"null\";\n            case Integer n when n > 0 -> \"positive:\" + n;\n            case Integer n -> \"integer:\" + n;\n            case String text -> \"text:\" + text;\n            default -> \"other\";\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next();\n        Object x = switch (kind) {\n            case \"null\" -> null;\n            case \"int\" -> sc.nextInt();\n            default -> sc.next();\n        };\n        System.out.println(describe(x));\n    }\n}\n",
+          "solutionNote": "任意の `Object` に対する `switch` では `case null -> ...` で `null` も分岐でき、`case String s when s.isBlank() -> ...` のように `when` ガードで詳細条件を添えられます。",
           "sourceChecks": [
             {
               "pattern": "\\bcase\\s+null\\b",
@@ -312,6 +316,7 @@
         "`value instanceof Order(Customer(String name), int amount)` と書くと、型の確認と、`name` と `amount` の取り出しが同時にできます。`if` の中で `name + \":\" + amount` を返します。"
       ],
       "solution": "import java.util.*;\n\nrecord Customer(String name) { }\n\nrecord Order(Customer customer, int amount) { }\n\npublic class Main {\n    static String label(Object value) {\n        if (value instanceof Order(Customer(String name), int amount)) {\n            return name + \":\" + amount;\n        }\n        return \"unknown\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(label(new Order(new Customer(sc.next()), sc.nextInt())));\n    }\n}\n",
+      "solutionNote": "レコードパターン `case Order(Customer(var name), Money(var amount)) ->` を使うと、入れ子になった `record` の中身を1ステップで安全に分解して取り出せます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -346,6 +351,7 @@
             "`Add` なら、左右をそれぞれ `eval` してから足します。`case Add(Expr left, Expr right) -> eval(left) + eval(right);` です。"
           ],
           "solution": "import java.util.*;\n\nsealed interface Expr permits Num, Add { }\n\nrecord Num(int value) implements Expr { }\n\nrecord Add(Expr left, Expr right) implements Expr { }\n\npublic class Main {\n    static int eval(Expr e) {\n        return switch (e) {\n            case Num(int value) -> value;\n            case Add(Expr left, Expr right) -> eval(left) + eval(right);\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Expr e = new Add(new Add(new Num(sc.nextInt()), new Num(sc.nextInt())), new Num(sc.nextInt()));\n        System.out.println(eval(e));\n    }\n}\n",
+          "solutionNote": "`sealed interface Expr` と再帰的なレコードパターン `switch` の組み合わせは、構文木やルール式の評価を型安全かつ簡潔に書けるモダンJavaの象徴的なイディオムです。",
           "sourceChecks": [
             {
               "pattern": "\\bcase\\s+Num\\s*\\(",
@@ -427,6 +433,7 @@
         }
       ],
       "solution": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.METHOD)\n@interface Command {\n    String value();\n}\n\nclass Handler {\n    @Command(\"create\")\n    void add() { }\n\n    @Command(\"list\")\n    void show() { }\n\n    void helper() { }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Method[] methods = Handler.class.getDeclaredMethods();\n        Arrays.sort(methods, Comparator.comparing(Method::getName));   // 順番が決まっていないので並べる\n\n        for (Method m : methods) {\n            Command command = m.getAnnotation(Command.class);\n            if (command != null) {\n                System.out.println(command.value() + \"->\" + m.getName());\n            }\n        }\n    }\n}\n",
+      "solutionNote": "実行時にリフレクションで読む独自アノテーションには必ず `@Retention(RetentionPolicy.RUNTIME)` を付けます（既定の `CLASS` のままだと実行時に取得できません）。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -461,6 +468,7 @@
             "`r.min()` と `r.max()` で、書いてある範囲を読めます。直接 `0` や `150` とは書きません。"
           ],
           "solution": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.RECORD_COMPONENT)\n@interface Range {\n    int min();\n    int max();\n}\n\nrecord User(@Range(min = 0, max = 150) int age) { }\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        User u = new User(new Scanner(System.in).nextInt());\n        Range r = User.class.getRecordComponents()[0].getAnnotation(Range.class);\n        boolean ok = u.age() >= r.min() && u.age() <= r.max();\n        System.out.println(ok ? \"valid\" : \"invalid\");\n    }\n}\n",
+          "solutionNote": "フィールドの `@Range` 注釈から `min()`・`max()` を取り出し、`field.setAccessible(true)` 経由で値を検査する仕組みは、Bean Validation 等フレームワーク内部の原型です。",
           "sourceChecks": [
             {
               "pattern": "getAnnotation\\s*\\(",
@@ -534,6 +542,7 @@
         "華氏から摂氏へは `(v - 32) * 5 / 9` です。`sealed` なので、2つ書けば `default` は要りません。"
       ],
       "solution": "import java.util.*;\n\nsealed interface Temperature permits Celsius, Fahrenheit { }\n\nrecord Celsius(double value) implements Temperature { }\n\nrecord Fahrenheit(double value) implements Temperature { }\n\npublic class Main {\n    static double celsius(Temperature t) {\n        return switch (t) {\n            case Celsius(double v) -> v;\n            case Fahrenheit(double v) -> (v - 32) * 5 / 9;\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String unit = sc.next();\n        double v = sc.nextDouble();\n        Temperature t = unit.equals(\"C\") ? new Celsius(v) : new Fahrenheit(v);\n        System.out.printf(Locale.ROOT, \"%.1f%n\", celsius(t));\n    }\n}\n",
+      "solutionNote": "温度単位を `sealed` 型に閉じ込めておけば、摂氏／華氏の換算漏れをコンパイラが防ぎ、新しい単位（ケルビンなど）を足したときも全 `switch` が更新対象として浮かび上がります。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -572,6 +581,7 @@
             "`Sms` も同じ形です。2つ書けば全部の種類がそろうので、`default` は要りません。"
           ],
           "solution": "import java.util.*;\n\nsealed interface Notice permits Email, Sms { }\n\nrecord Email(String address) implements Notice { }\n\nrecord Sms(String number) implements Notice { }\n\npublic class Main {\n    static String route(Notice n) {\n        return switch (n) {\n            case Email(String a) -> \"email:\" + a;\n            case Sms(String p) -> \"sms:\" + p;\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Notice n = sc.next().equals(\"email\") ? new Email(sc.next()) : new Sms(sc.next());\n        System.out.println(route(n));\n    }\n}\n",
+          "solutionNote": "`case Email(var addr) ->`・`case Sms(var phone) ->` のように型判定と成分取り出しを同時に書くことで、キャストや `get*` 呼び出しのボイラープレートをなくせます。",
           "sourceChecks": [
             {
               "pattern": "\\bsealed\\b",
@@ -616,6 +626,7 @@
             "続けて `.getAnnotation(Code.class)` で `Code code` を取り出し、`code.value()` を出力します。"
           ],
           "solution": "import java.lang.annotation.*;\nimport java.lang.reflect.*;\nimport java.util.*;\n\n@Retention(RetentionPolicy.RUNTIME)\n@Target(ElementType.FIELD)\n@interface Code {\n    int value();\n}\n\nenum Status {\n    @Code(200) OK, @Code(404) NOT_FOUND, @Code(500) ERROR\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Status status = Status.valueOf(new Scanner(System.in).next());\n        Code code = Status.class.getField(status.name()).getAnnotation(Code.class);\n        System.out.println(status + \"=\" + code.value());\n    }\n}\n",
+          "solutionNote": "`enum` 定数もクラス上のフィールドとして表現されるため、`enumVal.getDeclaringClass().getField(enumVal.name()).getAnnotation(Code.class)` で定数ごとの注釈メタデータを読み取れます。",
           "sourceChecks": [
             {
               "pattern": "getAnnotation\\s*\\(",

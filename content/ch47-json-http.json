@@ -81,6 +81,7 @@
         "`\"` は `case '\"' -> b.append(\"\\\\\\\"\");`、改行は `case '\\n' -> b.append(\"\\\\n\");` です。タブも同じ形です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    static String quote(String value) {\n        StringBuilder b = new StringBuilder(\"\\\"\");\n        for (char c : value.toCharArray()) {\n            switch (c) {\n                case '\\\\' -> b.append(\"\\\\\\\\\");\n                case '\"' -> b.append(\"\\\\\\\"\");\n                case '\\n' -> b.append(\"\\\\n\");\n                case '\\t' -> b.append(\"\\\\t\");\n                default -> b.append(c);\n            }\n        }\n        return b.append('\"').toString();\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> lines = new ArrayList<>();\n        while (sc.hasNextLine()) {\n            lines.add(sc.nextLine());\n        }\n        String name = String.join(\"\\n\", lines);\n        System.out.println(\"{\\\"name\\\":\" + quote(name) + \"}\");\n    }\n}\n",
+      "solutionNote": "`\\` を先にエスケープし、続いて `\"`・`\\n`・`\\r` 等を変換します。手組みがいかにミスしやすいかを体験したうえで、実務では Jackson 等のJSONライブラリを使う判断につなげます。",
       "quiz": [
         {
           "question": "JSONを、文字列の連結で組み立てると、何が問題になるでしょう。",
@@ -262,6 +263,7 @@
         "「メソッドの条件」と「ステータスの条件」を、それぞれ `||` でつないで `boolean` の変数に入れると、`RETRY` の条件は2つの `&&` で書けます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    static String classify(String method, int status) {\n        if (status >= 200 && status < 300) {\n            return \"SUCCESS\";\n        }\n\n        boolean canRepeat = method.equals(\"GET\") || method.equals(\"PUT\") || method.equals(\"DELETE\");\n        boolean temporary = status == 429 || status == 502 || status == 503 || status == 504;\n        return canRepeat && temporary ? \"RETRY\" : \"FAIL\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(classify(sc.next(), sc.nextInt()));\n    }\n}\n",
+      "solutionNote": "再試行してよいのは「冪等なメソッド（`GET`/`PUT`/`DELETE`）かつ一時障害（`429`/`503`など）」に限るのが原則です。`400` や `404`、冪等でない `POST` の闇雲な再送は二重処理や負荷悪化を招きます。",
       "quiz": [
         {
           "question": "POSTの応答が返ってこなかったので、同じ内容を送り直します。何に気をつけるでしょう。",
@@ -336,6 +338,7 @@
         "正しいときは `return Optional.of(dto.name() + \":\" + dto.age());` です。"
       ],
       "solution": "import java.util.*;\n\nrecord UserDto(String name, int age) { }\n\npublic class Main {\n    static Optional<String> map(UserDto dto) {\n        if (dto.name().equals(\"null\") || dto.age() < 0 || dto.age() > 150) {\n            return Optional.empty();\n        }\n        return Optional.of(dto.name() + \":\" + dto.age());\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 1; i <= n; i++) {\n            var dto = new UserDto(sc.next(), sc.nextInt());\n            var value = map(dto);\n            System.out.println(value.orElse(\"INVALID \" + i));\n        }\n    }\n}\n",
+      "solutionNote": "外部APIのDTOから自システムのモデルへ変換する境界（マッパー）で必須項目・形式・範囲をまとめて検証しておくと、内部ドメイン層を常に妥当なデータだけに保てます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -394,7 +397,8 @@
           "objectiveIds": [
             "ch47-o4",
             "ch47-o2"
-          ]
+          ],
+          "solutionNote": "実HTTP通信ではタイムアウト・ステータスコード確認・エラー本文の扱い・再試行上限をすべてコード上で明示し、相手サーバーが不安定でも自プロセスが巻き込まれないようにします。"
         }
       ],
       "quiz": [
@@ -528,6 +532,7 @@
         "③は `parts.add(\"\\\"\" + e.getKey() + \"\\\":\\\"\" + escape(e.getValue()) + \"\\\"\");` です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    static String escape(String v) {\n        return v.replace(\"\\\\\", \"\\\\\\\\\").replace(\"\\\"\", \"\\\\\\\"\");\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        LinkedHashMap<String, String> fields = new LinkedHashMap<>();\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            String value = sc.next();\n\n            if (fields.containsKey(key)) {\n                System.out.println(\"DUPLICATE_KEY \" + key);\n                return;\n            }\n            fields.put(key, value);\n        }\n\n        List<String> parts = new ArrayList<>();\n        for (Map.Entry<String, String> e : fields.entrySet()) {\n            parts.add(\"\\\"\" + e.getKey() + \"\\\":\\\"\" + escape(e.getValue()) + \"\\\"\");\n        }\n        System.out.println(\"{\" + String.join(\",\", parts) + \"}\");\n    }\n}\n",
+      "solutionNote": "キーと文字列値を必ずエスケープして `\"` で囲み、項目間を `,` でつなぎます（末尾カンマはJSON仕様違反）。この手間の多さがシリアライザを使う理由そのものです。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -585,7 +590,8 @@
             "先に②の「再試行できない」（`!canRetry`）を片付けると、残りは再試行する場合だけになります。",
             "③は `k < maxAttempts` なら `wait=` を付けて、そうでなければ付けずに出力します。最後の回のあとは、もう待たないからです。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String method = sc.next();\n        int maxAttempts = sc.nextInt();\n        int baseMs = sc.nextInt();\n        Set<Integer> retryable = Set.of(429, 502, 503, 504);\n        boolean idempotent = Set.of(\"GET\", \"PUT\", \"DELETE\").contains(method);\n\n        long wait = baseMs;\n        for (int k = 1; k <= maxAttempts; k++) {\n            int status = sc.nextInt();\n            boolean canRetry = idempotent && retryable.contains(status);\n\n            if (status >= 200 && status < 300) {\n                System.out.println(k + \" SUCCESS \" + status);\n                System.out.println(\"RESULT OK \" + k);\n                return;\n            }\n            if (!canRetry) {\n                System.out.println(k + \" FAIL \" + status);\n                System.out.println(\"RESULT FAILED \" + k);\n                return;\n            }\n            if (k < maxAttempts) {\n                System.out.println(k + \" RETRY \" + status + \" wait=\" + wait);\n            } else {\n                System.out.println(k + \" RETRY \" + status);\n            }\n\n            wait = wait * 2;\n        }\n        System.out.println(\"RESULT GIVEUP \" + maxAttempts);\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String method = sc.next();\n        int maxAttempts = sc.nextInt();\n        int baseMs = sc.nextInt();\n        Set<Integer> retryable = Set.of(429, 502, 503, 504);\n        boolean idempotent = Set.of(\"GET\", \"PUT\", \"DELETE\").contains(method);\n\n        long wait = baseMs;\n        for (int k = 1; k <= maxAttempts; k++) {\n            int status = sc.nextInt();\n            boolean canRetry = idempotent && retryable.contains(status);\n\n            if (status >= 200 && status < 300) {\n                System.out.println(k + \" SUCCESS \" + status);\n                System.out.println(\"RESULT OK \" + k);\n                return;\n            }\n            if (!canRetry) {\n                System.out.println(k + \" FAIL \" + status);\n                System.out.println(\"RESULT FAILED \" + k);\n                return;\n            }\n            if (k < maxAttempts) {\n                System.out.println(k + \" RETRY \" + status + \" wait=\" + wait);\n            } else {\n                System.out.println(k + \" RETRY \" + status);\n            }\n\n            wait = wait * 2;\n        }\n        System.out.println(\"RESULT GIVEUP \" + maxAttempts);\n    }\n}\n",
+          "solutionNote": "試行ごとに成功なら即終了、一時失敗なら待機して上限回数まで再試行し、上限に達したら失敗確定として上位へ返すのがリトライループの基本構造です。"
         },
         {
           "objectiveIds": [
@@ -648,7 +654,8 @@
             "②は `Integer.parseInt(age)` を `try` で囲み、`catch (NumberFormatException e)` で `\"AGE\"` を返します。",
             "読めたときも、`value < 0 || value > 150` なら `\"AGE\"` です。全部通ったら、最後に `return \"\";` とします。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n\n    static String check(String name, String age, String status) {\n        if (name.equals(\"null\")) {\n            return \"NAME\";\n        }\n        try {\n            int value = Integer.parseInt(age);\n            if (value < 0 || value > 150) {\n                return \"AGE\";\n            }\n        } catch (NumberFormatException e) {\n            return \"AGE\";\n        }\n        if (!status.equals(\"active\") && !status.equals(\"inactive\")) {\n            return \"STATUS\";\n        }\n        return \"\";\n    }\n\n    static String escape(String v) {\n        return v.replace(\"\\\\\", \"\\\\\\\\\").replace(\"\\\"\", \"\\\\\\\"\");\n    }\n\n    static String toJson(String name, String age, String status) {\n        return \"{\\\"name\\\":\\\"\" + escape(name) + \"\\\",\\\"age\\\":\" + Integer.parseInt(age)\n                + \",\\\"status\\\":\\\"\" + status.toUpperCase(Locale.ROOT) + \"\\\"}\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> items = new ArrayList<>();\n        for (int k = 1; k <= n; k++) {\n            String name = sc.next();\n            String age = sc.next();\n            String status = sc.next();\n\n            String reason = check(name, age, status);\n            if (reason.isEmpty()) {\n                items.add(toJson(name, age, status));\n            } else {\n                System.out.println(\"INVALID \" + k + \" \" + reason);\n            }\n        }\n        System.out.println(\"[\" + String.join(\",\", items) + \"]\");\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n\n    static String check(String name, String age, String status) {\n        if (name.equals(\"null\")) {\n            return \"NAME\";\n        }\n        try {\n            int value = Integer.parseInt(age);\n            if (value < 0 || value > 150) {\n                return \"AGE\";\n            }\n        } catch (NumberFormatException e) {\n            return \"AGE\";\n        }\n        if (!status.equals(\"active\") && !status.equals(\"inactive\")) {\n            return \"STATUS\";\n        }\n        return \"\";\n    }\n\n    static String escape(String v) {\n        return v.replace(\"\\\\\", \"\\\\\\\\\").replace(\"\\\"\", \"\\\\\\\"\");\n    }\n\n    static String toJson(String name, String age, String status) {\n        return \"{\\\"name\\\":\\\"\" + escape(name) + \"\\\",\\\"age\\\":\" + Integer.parseInt(age)\n                + \",\\\"status\\\":\\\"\" + status.toUpperCase(Locale.ROOT) + \"\\\"}\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> items = new ArrayList<>();\n        for (int k = 1; k <= n; k++) {\n            String name = sc.next();\n            String age = sc.next();\n            String status = sc.next();\n\n            String reason = check(name, age, status);\n            if (reason.isEmpty()) {\n                items.add(toJson(name, age, status));\n            } else {\n                System.out.println(\"INVALID \" + k + \" \" + reason);\n            }\n        }\n        System.out.println(\"[\" + String.join(\",\", items) + \"]\");\n    }\n}\n",
+          "solutionNote": "外部データを1件ずつ検証し、不正データを弾きつつ有効データだけを変換・出力する境界チェックのパターンは、バッチ連携やAPIゲートウェイで頻出します。"
         }
       ]
     }

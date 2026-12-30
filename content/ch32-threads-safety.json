@@ -151,6 +151,7 @@
         "ラムダの中は `try { sum.addAndGet(v * v); } finally { latch.countDown(); }`、待つのは `latch.await();`、合計は `sum.get()` です。"
       ],
       "solution": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long[] values = new long[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextLong();\n        }\n\n        CountDownLatch latch = new CountDownLatch(n);\n        AtomicLong sum = new AtomicLong();\n\n        for (long v : values) {\n            new Thread(() -> {\n                try {\n                    sum.addAndGet(v * v);\n                } finally {\n                    latch.countDown();\n                }\n            }).start();\n        }\n        latch.await();\n\n        System.out.println(sum.get());\n    }\n}\n",
+      "solutionNote": "`CountDownLatch(n)` を使うと、各ワーカーが `finally` 内で `latch.countDown()` を呼び、メインスレッドが `latch.await()` 1回で全完了を安全に待ち合わせられます。",
       "sourceChecks": [
         {
           "pattern": "\\bcountDown\\s*\\(",
@@ -311,6 +312,7 @@
             "`balance()` は `return balance;` の1行です。読むだけでも `synchronized` を付けます。"
           ],
           "solution": "import java.util.*;\nimport java.util.concurrent.atomic.*;\n\nclass Account {\n    private int balance;\n\n    Account(int balance) {\n        this.balance = balance;\n    }\n\n    synchronized boolean withdraw(int amount) {\n        if (balance < amount) {\n            return false;\n        }\n        balance -= amount;\n        return true;\n    }\n\n    synchronized int balance() {\n        return balance;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int initial = sc.nextInt();\n        int requests = sc.nextInt();\n        int amount = sc.nextInt();\n\n        Account account = new Account(initial);\n        AtomicInteger success = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < requests; i++) {\n            Thread t = new Thread(() -> {\n                if (account.withdraw(amount)) {\n                    success.incrementAndGet();\n                }\n            });\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n\n        System.out.println(\"balance=\" + account.balance());\n        System.out.println(\"success=\" + success.get());\n    }\n}\n",
+          "solutionNote": "残高確認（`balance >= amount`）と減算（`balance -= amount`）を同じ `synchronized` ブロックへまとめることで、2スレッドが同時に残高チェックをすり抜けて負になる競合を防ぎます。",
           "sourceChecks": [
             {
               "pattern": "\\bsynchronized\\s+boolean\\s+withdraw\\s*\\(",
@@ -371,7 +373,8 @@
           "rubric": [
             "implement",
             "diagnose"
-          ]
+          ],
+          "solutionNote": "実並行テストでは、単一変数の更新なら `AtomicInteger`、複数項目にまたがる不変条件なら `synchronized`（または `Lock`）で保護し、負荷をかけても取りこぼしが0になることを確認します。"
         }
       ],
       "quiz": [
@@ -478,6 +481,7 @@
         "待つのは `latch.await();` です。"
       ],
       "solution": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        AtomicInteger sum = new AtomicInteger();\n        AtomicLong squareSum = new AtomicLong();\n        CountDownLatch latch = new CountDownLatch(n);\n        for (int i = 0; i < n; i++) {\n            int value = sc.nextInt();\n            new Thread(() -> {\n                try {\n                    sum.addAndGet(value);\n                    squareSum.addAndGet((long) value * value);\n                } finally {\n                    latch.countDown();\n                }\n            }).start();\n        }\n        latch.await();\n        System.out.println(\"sum=\" + sum.get() + \" squareSum=\" + squareSum.get());\n    }\n}\n",
+      "solutionNote": "独立した複数集計値も `AtomicLong` 等で保護して全スレッドを `join()` / `CountDownLatch` で待ち合わせれば、競合なく正確な合計と2乗和を得られます。",
       "sourceChecks": [
         {
           "pattern": "\\bnew\\s+Thread\\s*\\(|Thread\\s*\\.\\s*of(Platform|Virtual)\\s*\\(",
@@ -548,6 +552,7 @@
             "在庫を減らすメソッドと売上を足すメソッドを別々に `synchronized` にすると、片方だけ済んだ状態が途中で他のスレッドから見えてしまいます。最後の検算は終わった後の値しか見ないので、この食い違いは `INVARIANT_OK` のまま見逃されます。だから、まとめて1つのメソッドに書きます。"
           ],
           "solution": "import java.util.*;\nimport java.util.concurrent.atomic.*;\n\nclass Shop {\n    private int rest;\n    private long revenue;\n    private final int price;\n\n    Shop(int rest, int price) {\n        this.rest = rest;\n        this.price = price;\n    }\n\n    synchronized boolean buy(int amount) {\n        if (rest < amount) {\n            return false;\n        }\n        rest -= amount;\n        revenue += (long) amount * price;\n        return true;\n    }\n\n    synchronized int rest() {\n        return rest;\n    }\n\n    synchronized long revenue() {\n        return revenue;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int stock = sc.nextInt();\n        int price = sc.nextInt();\n        int n = sc.nextInt();\n        int amount = sc.nextInt();\n\n        Shop shop = new Shop(stock, price);\n        AtomicInteger ok = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            Thread t = new Thread(() -> {\n                if (shop.buy(amount)) {\n                    ok.incrementAndGet();\n                }\n            });\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n\n        int sold = stock - shop.rest();\n        System.out.println(\"ok=\" + ok.get() + \" sold=\" + sold + \" revenue=\" + shop.revenue() + \" rest=\" + shop.rest());\n        boolean correct = (long) sold * price == shop.revenue();\n        System.out.println(correct ? \"INVARIANT_OK\" : \"INVARIANT_BROKEN\");\n    }\n}\n",
+          "solutionNote": "在庫減算と売上加算のように「2つの変数が常に整合しているべき不変条件」は、個別の `AtomicInteger` ではなく同じロック（`synchronized`）で1単位として守ります。",
           "sourceChecks": [
             {
               "pattern": "\\bsynchronized\\s+boolean\\s+buy\\s*\\(",
@@ -608,6 +613,7 @@
             "中は `from.add(-amount);` と `to.add(amount);` です。鍵を取る順番と、お金の向きは別のものです。"
           ],
           "solution": "import java.util.*;\n\nclass Account {\n    final int id;\n    private long balance;\n\n    Account(int id, long balance) {\n        this.id = id;\n        this.balance = balance;\n    }\n\n    void add(long amount) {\n        balance += amount;\n    }\n\n    long balance() {\n        return balance;\n    }\n}\n\npublic class Main {\n    static void transfer(Account from, Account to, long amount) {\n        Account first = from.id < to.id ? from : to;\n        Account second = from.id < to.id ? to : from;\n\n        synchronized (first) {\n            synchronized (second) {\n                from.add(-amount);\n                to.add(amount);\n            }\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        List<Account> accounts = new ArrayList<>();\n        for (int i = 0; i < m; i++) {\n            accounts.add(new Account(i, sc.nextLong()));\n        }\n\n        int n = sc.nextInt();\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            Account from = accounts.get(sc.nextInt());\n            Account to = accounts.get(sc.nextInt());\n            long amount = sc.nextLong();\n            Thread t = new Thread(() -> transfer(from, to, amount));\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n\n        long total = 0;\n        for (Account a : accounts) {\n            System.out.println(a.id + \"=\" + a.balance());\n            total += a.balance();\n        }\n        System.out.println(\"total=\" + total);\n    }\n}\n",
+          "solutionNote": "2つの口座を同時にロックする送金では、口座IDの昇順など**常に同じ順番**でロックを取ることで、A→B と B→A が同時に走ってもデッドロックが起きない構造にします。",
           "sourceChecks": [
             {
               "pattern": "\\bsynchronized\\b",

@@ -120,6 +120,7 @@
         "`main` は `try { System.out.println(discounted(price, rate)); } catch (IllegalArgumentException e) { … }` の形です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    static int discounted(int price, int rate) {\n        if (price < 0 || rate < 0 || rate > 100) {\n            throw new IllegalArgumentException();\n        }\n        return price - price * rate / 100;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int price = sc.nextInt();\n        int rate = sc.nextInt();\n\n        try {\n            System.out.println(discounted(price, rate));\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
+      "solutionNote": "`System.out.println` による表示と計算ロジックを分け、値を返す純粋なメソッド `discounted` に切り出すだけで、テストから直接戻り値を検証できるようになります。",
       "quiz": [
         {
           "question": "いつ実行しても同じ結果になる単体テストを書きたいとき、よい設計はどれでしょう。",
@@ -308,6 +309,7 @@
         "`total` の最初で `int rate = source.rate();` と受け取り、`base < 0 || rate < 0` なら例外を投げます。"
       ],
       "solution": "import java.util.*;\n\ninterface RateSource {\n    int rate();\n}\n\nclass PriceService {\n    static int total(int base, RateSource source) {\n        int rate = source.rate();\n        if (base < 0 || rate < 0) {\n            throw new IllegalArgumentException();\n        }\n        return base + base * rate / 100;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int base = sc.nextInt();\n        int rate = sc.nextInt();\n\n        try {\n            RateSource source = () -> rate;\n            System.out.println(PriceService.total(base, source));\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
+      "solutionNote": "税率取得のような外部依存をインターフェース引数として外から渡せるようにすると、テストでは固定値を返すスタブへ差し替えて外部環境なしで検証できます。",
       "quiz": [
         {
           "question": "アプリのRepositoryを、実際のDBにつないで確かめます。このテストは、どの層に当たるでしょう。",
@@ -509,9 +511,11 @@
           ],
           "rubric": [
             "implement"
-          ]
+          ],
+          "solutionNote": "公開したいパッケージだけを `exports` し、内部パッケージを隠蔽することで、モジュール境界を越えた意図しない依存をコンパイル時に確実に止められます。"
         }
-      ]
+      ],
+      "solutionNote": "`pom.xml` の `<maven.compiler.release>` や依存スコープ（`test`）を正しく整えることで、どの開発者の環境でも同じJDK仕様・同じテスト構成で再現ビルドできます。"
     },
     {
       "id": "45-5",
@@ -652,6 +656,7 @@
         "false側は `assertEquals(expected, PriceRules.discounted(price, rate))` です。"
       ],
       "solution": "import org.junit.jupiter.params.ParameterizedTest;\nimport org.junit.jupiter.params.provider.CsvSource;\n\nimport java.util.Scanner;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\nimport static org.junit.jupiter.api.Assertions.assertThrows;\n\nclass DiscountCasesTest {\n    @ParameterizedTest\n    @CsvSource({\n        \"1200, 0, 1200, false\",\n        \"1200, 100, 0, false\",\n        \"-1, 10, 0, true\"\n    })\n    void discountedPrice(int price, int rate, int expected, boolean throwsExpected) {\n        if (throwsExpected) {\n            assertThrows(IllegalArgumentException.class,\n                    () -> PriceRules.discounted(price, rate));\n        } else {\n            assertEquals(expected, PriceRules.discounted(price, rate));\n        }\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        PriceRules.select(new Scanner(System.in).nextInt());\n        MiniJUnit.run(DiscountCasesTest.class);\n    }\n}\n",
+      "solutionNote": "`@ParameterizedTest` と `@CsvSource` を使うと、同じ検証ロジックを境界値・通常値の複数パターンへ重複コードなしで一気に適用できます。",
       "libs": [
         "junit-jupiter",
         "cafe-price-rules"
@@ -775,6 +780,7 @@
         "②は `repository.save(new Order(id, \"CANCELLED\"));` です。recordは書き換えられないので、新しく作って保存します。"
       ],
       "solution": "import java.util.*;\n\nrecord Order(long id, String status) {}\n\ninterface OrderRepository {\n    Optional<Order> findById(long id);\n    void save(Order order);\n}\n\nclass FakeOrderRepository implements OrderRepository {\n    private final Map<Long, Order> orders = new LinkedHashMap<>();\n\n    public Optional<Order> findById(long id) {\n        return Optional.ofNullable(orders.get(id));\n    }\n\n    public void save(Order order) {\n        orders.put(order.id(), order);\n    }\n}\n\nclass OrderService {\n    private final OrderRepository repository;\n    OrderService(OrderRepository repository) { this.repository = repository; }\n\n    String cancel(long id) {\n        Optional<Order> found = repository.findById(id);\n        if (found.isEmpty()) {\n            return \"NOT_FOUND\";\n        }\n        String status = found.get().status();\n        if (status.equals(\"PAID\")) {\n            return \"CONFLICT\";\n        }\n        if (status.equals(\"CANCELLED\")) {\n            return \"NO_CHANGE\";\n        }\n\n        repository.save(new Order(id, \"CANCELLED\"));\n        return \"CANCELLED\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        FakeOrderRepository repository = new FakeOrderRepository();\n        for (int i = 0; i < n; i++) repository.save(new Order(sc.nextLong(), sc.next()));\n        long targetId = sc.nextLong();\n        System.out.println(new OrderService(repository).cancel(targetId));\n        System.out.println(\"FINAL \" + repository.findById(targetId).map(Order::status).orElse(\"NONE\"));\n    }\n}\n",
+      "solutionNote": "本物DBの代わりにインメモリ `Map` を使う `FakeOrderRepository` を用意すると、保存→取得→取消の状態変化を高速かつ安定してテストできます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -811,7 +817,8 @@
           "rubric": [
             "implement",
             "test"
-          ]
+          ],
+          "solutionNote": "実JUnit 5 では `@BeforeEach` で毎回きれいな状態を作り、`assertEquals` / `assertThrows` で正常系と例外系の両方を明示的に固定するのが安定スイートの基本です。"
         }
       ],
       "quiz": [
@@ -900,6 +907,7 @@
         "③は件数と、`items.get(0)` の両方を `assertEquals` で確かめます。"
       ],
       "solution": "import org.junit.jupiter.api.BeforeEach;\nimport org.junit.jupiter.api.Test;\n\nimport java.util.*;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\nclass FixtureTest {\n    static final List<String> items = new ArrayList<>();\n\n    @BeforeEach\n    void setUp() {\n        items.clear();\n        items.add(\"base\");\n    }\n\n    @Test\n    void addingKeepsExpectedSize() {\n        items.add(\"extra\");\n        assertEquals(2, items.size());\n    }\n\n    @Test\n    void freshFixtureStartsWithBase() {\n        assertEquals(1, items.size());\n        assertEquals(\"base\", items.get(0));\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) FixtureTest.items.add(sc.next());\n        MiniJUnit.run(FixtureTest.class);\n    }\n}\n",
+      "solutionNote": "テスト間で共有されたリストやフィールドを前のテストが汚したままにすると実行順依存の不安定テストになります。`@BeforeEach` で毎回初期化して独立性を保ちます。",
       "libs": [
         "junit-jupiter"
       ],
@@ -955,6 +963,7 @@
             "止まった時計は `Clock.fixed(now, ZoneOffset.UTC)` で作り、`isExpired(deadline, clock)` に渡します。"
           ],
           "solution": "import java.time.Clock;\nimport java.time.Instant;\nimport java.time.ZoneOffset;\nimport java.util.Scanner;\n\npublic class Main {\n    static boolean isExpired(Instant deadline, Clock clock) {\n        return !clock.instant().isBefore(deadline);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next());\n        Instant deadline = Instant.parse(sc.next());\n        Clock clock = Clock.fixed(now, ZoneOffset.UTC);\n        System.out.println(isExpired(deadline, clock) ? \"EXPIRED\" : \"ACTIVE\");\n    }\n}\n",
+          "solutionNote": "現在時刻に依存する期限判定へ `Clock` を渡せる設計にしておけば、深夜0時またぎや未来日のケースも `Clock.fixed` で100%再現可能になります。",
           "sourceChecks": [
             {
               "pattern": "Clock\\s*\\.\\s*fixed\\s*\\(",
@@ -1017,6 +1026,7 @@
             "`risks` が空なら `STABLE` と出力されます。何も加えなければ、そのままです。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int stable = 0;\n        int flaky = 0;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            String clock = sc.next();\n            String random = sc.next();\n            String state = sc.next();\n            String wait = sc.next();\n            String network = sc.next();\n            List<String> risks = new ArrayList<>();\n            if (clock.equals(\"real\")) {\n                risks.add(\"CLOCK\");\n            }\n            if (random.equals(\"unseeded\")) {\n                risks.add(\"RANDOM\");\n            }\n            if (state.equals(\"shared\")) {\n                risks.add(\"STATE\");\n            }\n            if (wait.equals(\"sleep\")) {\n                risks.add(\"WAIT\");\n            }\n            if (network.equals(\"live\")) {\n                risks.add(\"NETWORK\");\n            }\n\n            if (risks.isEmpty()) {\n                stable++;\n                System.out.println(name + \" STABLE\");\n            } else {\n                flaky++;\n                System.out.println(name + \" FLAKY \" + String.join(\",\", risks));\n            }\n        }\n        System.out.println(\"SUMMARY stable=\" + stable + \" flaky=\" + flaky);\n    }\n}\n",
+          "solutionNote": "不安定テスト（Flaky Test）の主因は「共有状態・現在時刻・乱数・外部ネットワーク・固定sleep」の5つです。これらを境界から切り離す視点が品質維持の要です。",
           "rubric": [
             "test",
             "decide"

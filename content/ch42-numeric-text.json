@@ -129,6 +129,7 @@
             "`int c = a.compareTo(b);` は、同じなら `0`、`a` が大きければ正の数、小さければ負の数になります。`if` で3つに分けて出力します。"
           ],
           "solution": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        BigDecimal a = new BigDecimal(sc.next());\n        BigDecimal b = new BigDecimal(sc.next());\n        int c = a.compareTo(b);\n        if (c == 0) {\n            System.out.println(\"same\");\n        } else if (c > 0) {\n            System.out.println(\"left\");\n        } else {\n            System.out.println(\"right\");\n        }\n    }\n}\n",
+          "solutionNote": "`BigDecimal#equals` はスケール（`1.0` と `1.00`）の違いも別物とみなします。数値としての大小・同値比較には必ず `compareTo(...) == 0` を使います。",
           "sourceChecks": [
             {
               "pattern": "\\.compareTo\\s*\\(",
@@ -223,6 +224,7 @@
         "あふれたときは `catch (ArithmeticException e) { … }` へ来ます。そこで `overflow` を出力します。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long a = sc.nextLong(), b = sc.nextLong();\n        try {\n            System.out.println(Math.addExact(a, b));\n        } catch (ArithmeticException e) {\n            System.out.println(\"overflow\");\n        }\n    }\n}\n",
+      "solutionNote": "通常の `+` はあふれても黙って負の数へ巻き戻りますが、`Math.addExact(a, b)` を使えばオーバーフロー時に必ず `ArithmeticException` で検知できます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -261,6 +263,7 @@
             "`for` で `i` を `2` から `n` まで回し、`result = result.multiply(BigInteger.valueOf(i));` と掛けていきます。`int` は `BigInteger.valueOf` で変えてから渡します。"
           ],
           "solution": "import java.math.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int n = new Scanner(System.in).nextInt();\n        BigInteger result = BigInteger.ONE;\n        for (int i = 2; i <= n; i++) {\n            result = result.multiply(BigInteger.valueOf(i));\n        }\n        System.out.println(result);\n    }\n}\n",
+          "solutionNote": "`BigInteger` は任意精度の整数を扱えるため、`BigInteger.ONE` から `.multiply(BigInteger.valueOf(i))` を繰り返せば `long` を超える階乗も正確に求められます。",
           "sourceChecks": [
             {
               "pattern": "BigInteger\\s*\\.\\s*(ONE|valueOf)",
@@ -349,6 +352,7 @@
         "最後に `setScale(2, RoundingMode.HALF_UP)` を呼ぶと、桁数と丸め方が決まります。"
       ],
       "solution": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        BigDecimal price = new BigDecimal(sc.next());\n        int count = sc.nextInt();\n        int rate = sc.nextInt();\n        BigDecimal total = price.multiply(BigDecimal.valueOf(count))\n                .multiply(BigDecimal.valueOf(100 - rate))\n                .divide(BigDecimal.valueOf(100))\n                .setScale(2, RoundingMode.HALF_UP);\n        System.out.println(\"total=\" + total);\n    }\n}\n",
+      "solutionNote": "割引計算はすべて `BigDecimal` のまま掛け算・割り算を行い、最後に1回だけ `setScale(2, RoundingMode.HALF_UP)`（または `divide(..., 2, RoundingMode.HALF_UP)`）で丸めると途中誤差を防げます。",
       "sourceChecks": [
         {
           "pattern": "\\.multiply\\s*\\(",
@@ -408,6 +412,7 @@
             "`catch` の中で `BigInteger.valueOf(a).multiply(BigInteger.valueOf(b))` を使います。"
           ],
           "solution": "import java.math.BigInteger;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long a = sc.nextLong();\n        long b = sc.nextLong();\n        try {\n            System.out.println(\"long=\" + Math.multiplyExact(a, b));\n        } catch (ArithmeticException e) {\n            System.out.println(\"big=\" + BigInteger.valueOf(a).multiply(BigInteger.valueOf(b)));\n        }\n    }\n}\n",
+          "solutionNote": "まず `Math.multiplyExact(a, b)` で高速に計算し、`ArithmeticException` を受け止めたときだけ `BigInteger.valueOf(a).multiply(BigInteger.valueOf(b))` へ切り替えるハイブリッド手法です。",
           "sourceChecks": [
             {
               "pattern": "multiplyExact\\s*\\(",
@@ -464,6 +469,7 @@
             "一度あふれたら、そのあとの `addExact` は呼ばなくて構いません。"
           ],
           "solution": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long count = 0;\n        boolean overflow = false;\n        BigDecimal total = BigDecimal.ZERO;\n        for (int i = 0; i < n; i++) {\n            BigDecimal price = new BigDecimal(sc.next());\n            long each = sc.nextLong();\n            total = total.add(price.multiply(BigDecimal.valueOf(each)));\n            if (!overflow) {\n                try {\n                    count = Math.addExact(count, each);\n                } catch (ArithmeticException e) {\n                    overflow = true;\n                }\n            }\n        }\n        System.out.println(\"count=\" + (overflow ? \"overflow\" : String.valueOf(count)));\n        System.out.println(\"total=\" + total.setScale(2, RoundingMode.HALF_UP));\n    }\n}\n",
+          "solutionNote": "個数は `BigInteger`（または `addExact` 検知）、金額は `BigDecimal` と、桁あふれと丸め誤差の2つのリスクをそれぞれ適切な数値型で防ぎます。",
           "sourceChecks": [
             {
               "pattern": "addExact\\s*\\(",

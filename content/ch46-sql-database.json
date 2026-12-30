@@ -62,6 +62,7 @@
       "setup": "",
       "starterCode": "CREATE TABLE customers(--ここに、 列を3つ書く);\n",
       "solution": "CREATE TABLE customers(id BIGINT PRIMARY KEY, name VARCHAR(100) NOT NULL, email VARCHAR(255) NOT NULL UNIQUE);\n",
+      "solutionNote": "`PRIMARY KEY`・`NOT NULL`・`UNIQUE` をテーブル定義へ刻んでおくと、アプリ側のバグや別経路の更新からもデータ整合性をDB層で最後の砦として守れます。",
       "visibleCases": [
         {
           "label": "決まりを1つずつ試す",
@@ -93,6 +94,7 @@
           "setup": "CREATE TABLE customers (id BIGINT PRIMARY KEY, name VARCHAR(100) NOT NULL);\nINSERT INTO customers (id, name) VALUES (1, '山田');",
           "starterCode": "-- ここに、orders を作る CREATE TABLE を書く\n",
           "solution": "CREATE TABLE orders(id BIGINT PRIMARY KEY, customer_id BIGINT NOT NULL REFERENCES customers(id), status VARCHAR(20) NOT NULL CHECK(status IN('NEW', 'PAID', 'CANCELLED')), total INTEGER NOT NULL CHECK(total >= 0));\n",
+          "solutionNote": "外部キー `REFERENCES customers(id)` と `CHECK` 制約を付けることで、存在しない顧客IDの注文や負の合計金額といった矛盾データの登録をDBが拒否してくれます。",
           "visibleCases": [
             {
               "label": "決まりを1つずつ試す",
@@ -125,6 +127,7 @@
           "setup": "CREATE TABLE customers (id BIGINT PRIMARY KEY, name VARCHAR(100) NOT NULL);\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL\n);",
           "starterCode": "-- ① 顧客を2人入れる\n\n-- ② 佐藤さんの注文を1件入れる\n",
           "solution": "INSERT INTO customers (id, name) VALUES (1, '山田');\nINSERT INTO customers (id, name) VALUES (2, '佐藤');\nINSERT INTO orders (id, customer_id, status, total) VALUES (10, 2, 'NEW', 1500);\n",
+          "solutionNote": "外部キーがある表へデータを入れるときは、必ず親テーブル（`customers`）を先に `INSERT` してから子テーブル（`orders`）を入れます。",
           "visibleCases": [
             {
               "label": "入った行",
@@ -234,6 +237,7 @@
           "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
           "starterCode": "-- ここに SELECT を書く\n",
           "solution": "SELECT id, status, total FROM orders WHERE status IN('NEW', 'PAID') AND total >= 500 ORDER BY id;\n",
+          "solutionNote": "`WHERE` で複数条件を `AND` で絞り、`ORDER BY ... DESC LIMIT ...` と組み合わせると「上位N件」をDB側で効率よく取り出せます。",
           "visibleCases": [
             {
               "label": "用意してある注文",
@@ -259,6 +263,7 @@
           "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');",
           "starterCode": "-- ここに SELECT を書く\n",
           "solution": "SELECT id, name\nFROM customers\nWHERE phone IS NULL\nORDER BY id;\n",
+          "solutionNote": "SQLの `NULL` は値ではないため `= NULL` ではなく `IS NULL` / `IS NOT NULL` を使います。`COALESCE` を使うと欠損時の代替値も返せます。",
           "visibleCases": [
             {
               "label": "用意してある顧客",
@@ -329,6 +334,7 @@
       "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
       "starterCode": "-- ここに SELECT を書く\n",
       "solution": "SELECT o.id, c.name, o.total\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nORDER BY o.id;\n",
+      "solutionNote": "`INNER JOIN` は両方の表に一致する行だけを返します。結合条件 `ON` を書き忘れると全組み合わせ（直積）になるため必ず明示します。",
       "visibleCases": [
         {
           "label": "用意してある注文",
@@ -354,6 +360,7 @@
           "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
           "starterCode": "-- ここに SELECT を書く\n",
           "solution": "SELECT c.name, o.id AS paid_order\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'PAID'\nORDER BY c.id, o.id;\n",
+          "solutionNote": "注文が0件の顧客も結果へ残したいときは `LEFT JOIN` を使います。右側の表に一致しない列は `NULL` になります。",
           "visibleCases": [
             {
               "label": "用意してある注文",
@@ -384,6 +391,7 @@
           "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
           "starterCode": "-- ここに SELECT を書く\n",
           "solution": "SELECT c.id, c.name\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nWHERE o.id IS NULL\nORDER BY c.id;\n",
+          "solutionNote": "3表以上を結合するときも `JOIN ... ON ...` を順に積み重ね、どの表の列か曖昧にならないようテーブル別名（`c.name` 等）を付けると読みやすくなります。",
           "visibleCases": [
             {
               "label": "用意してある注文",
@@ -455,6 +463,7 @@
       "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
       "starterCode": "-- ここに SELECT を書く\n",
       "solution": "SELECT status, COUNT(*) AS cnt, SUM(total) AS amount\nFROM orders\nGROUP BY status\nORDER BY status;\n",
+      "solutionNote": "`GROUP BY` を使うときは、集約関数（`COUNT`・`SUM`・`AVG`）以外の `SELECT` 列をすべて `GROUP BY` へ並べます。`HAVING` は集約後の結果に対する絞り込みです。",
       "visibleCases": [
         {
           "label": "用意してある注文",
@@ -479,6 +488,7 @@
           "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
           "starterCode": "-- ここに SELECT を書く\n",
           "solution": "SELECT c.name, SUM(o.total) AS amount\nFROM customers c\nJOIN orders o ON o.customer_id = c.id\nWHERE o.status = 'PAID'\nGROUP BY c.id, c.name\nHAVING SUM(o.total) >= 1000\nORDER BY amount DESC, c.id;\n",
+          "solutionNote": "`LEFT JOIN` と `COUNT(o.id)` を組み合わせると、注文0件の顧客を `0` として数えられます（`COUNT(*)` にすると `NULL` 行も `1` と数えてしまう点に注意します）。",
           "visibleCases": [
             {
               "label": "用意してある注文",
@@ -517,6 +527,7 @@
           "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
           "starterCode": "-- ここに SELECT を書く\n",
           "solution": "SELECT c.name, COALESCE(SUM(o.total), 0) AS amount\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'PAID'\nGROUP BY c.id, c.name\nORDER BY c.id;\n",
+          "solutionNote": "`COALESCE(SUM(o.total), 0)` と `HAVING` / `ORDER BY` を組み合わせると、欠損を `0` として扱いながら顧客別の売上集計をきれいに並べられます。",
           "visibleCases": [
             {
               "label": "用意してある注文",
@@ -588,6 +599,7 @@
       "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
       "starterCode": "-- ここに UPDATE を書く\n",
       "solution": "UPDATE orders\nSET status = 'PAID'\nWHERE id = 2 AND status = 'NEW';\n",
+      "solutionNote": "`UPDATE` 文では必ず `WHERE` 句で対象行を限定します。`WHERE` を書き忘れるとテーブルの全行が書き換わってしまうため、先に同じ `WHERE` で `SELECT` 確認する習慣が安全です。",
       "visibleCases": [
         {
           "label": "NEW の注文を PAID にする",
@@ -620,6 +632,7 @@
           "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
           "starterCode": "-- ここに DELETE を書く\n",
           "solution": "DELETE FROM orders WHERE status = 'CANCELLED' AND ordered_on < '2026-04-15';\n",
+          "solutionNote": "`DELETE` も同様に `WHERE` で対象を厳密に絞ります。外部キーで参照されている親行は、子行の扱い（削除や制約）を確認してから消します。",
           "visibleCases": [
             {
               "label": "古い取り消しを消す",
@@ -647,6 +660,7 @@
           "setup": "CREATE TABLE accounts (\n  id      BIGINT PRIMARY KEY,\n  owner   VARCHAR(100) NOT NULL,\n  balance INTEGER NOT NULL CHECK (balance >= 0)\n);\nINSERT INTO accounts (id, owner, balance) VALUES (1, '山田', 30000), (2, '佐藤', 5000);",
           "starterCode": "-- ここに、4つの文を順に書く\n",
           "solution": "BEGIN;\nUPDATE accounts SET balance = balance - 8000 WHERE id = 1;\nUPDATE accounts SET balance = balance + 8000 WHERE id = 2;\nCOMMIT;\n",
+          "solutionNote": "送金のような複数行更新は `BEGIN`〜`COMMIT` の1トランザクションへ包み、途中で失敗したら `ROLLBACK` して「引き落としだけ完了」という半端な状態を防ぎます。",
           "visibleCases": [
             {
               "label": "送金したあとの残高",
@@ -754,6 +768,7 @@
           "setup": "CREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL,\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\n-- 2000件の注文。100件に1件が NEW\nINSERT INTO orders (id, customer_id, status, total, ordered_on)\nSELECT n, MOD(n, 50) + 1,\n       CASE WHEN MOD(n, 100) = 0 THEN 'NEW' ELSE 'PAID' END,\n       MOD(n * 37, 5000),\n       DATE '2025-01-01' + CAST(n / 4 AS INTEGER)\nFROM GENERATE_SERIES(1, 2000) AS g(n);",
           "starterCode": "-- ① 作る前の探し方を見る\n\n-- ② インデックスを作る\n\n-- ③ 作った後の探し方を見る\n",
           "solution": "EXPLAIN ANALYZE SELECT id FROM orders WHERE customer_id = 20;\n\nCREATE INDEX idx_orders_customer ON orders (customer_id);\n\nEXPLAIN ANALYZE SELECT id FROM orders WHERE customer_id = 20;\n",
+          "solutionNote": "`EXPLAIN` で実行計画を確認し、全表走査（Seq Scan / Table Scan）からインデックス走査へ変わったことを推測ではなく実測で確かめるのがSQLチューニングの基本です。",
           "visibleCases": [
             {
               "label": "作る前と、作った後",
@@ -779,6 +794,7 @@
           "setup": "CREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL,\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\n-- 2000件の注文。100件に1件が NEW\nINSERT INTO orders (id, customer_id, status, total, ordered_on)\nSELECT n, MOD(n, 50) + 1,\n       CASE WHEN MOD(n, 100) = 0 THEN 'NEW' ELSE 'PAID' END,\n       MOD(n * 37, 5000),\n       DATE '2025-01-01' + CAST(n / 4 AS INTEGER)\nFROM GENERATE_SERIES(1, 2000) AS g(n);\nCREATE INDEX idx_orders_date ON orders (ordered_on);",
           "starterCode": "-- ① 範囲で比べる形で数える\n\n-- ② ①に EXPLAIN を付ける\n",
           "solution": "SELECT COUNT(*) AS cnt FROM orders\nWHERE ordered_on >= '2026-01-01' AND ordered_on < '2026-02-01';\n\nEXPLAIN SELECT COUNT(*) AS cnt FROM orders\nWHERE ordered_on >= '2026-01-01' AND ordered_on < '2026-02-01';\n",
+          "solutionNote": "列に関数を掛ける条件（`YEAR(ordered_on) = ...` 等）はインデックスが効きにくくなります。`ordered_on >= '...' AND ordered_on < '...'` のように範囲比較へ書き換えるとインデックスを活用できます。",
           "visibleCases": [
             {
               "label": "1月の件数と、探し方",
@@ -884,6 +900,7 @@
           "setup": "CREATE TABLE accounts (\n  id      BIGINT PRIMARY KEY,\n  owner   VARCHAR(100) NOT NULL,\n  balance INTEGER NOT NULL CHECK (balance >= 0)\n);\nINSERT INTO accounts (id, owner, balance) VALUES (1, '山田', 30000), (2, '佐藤', 5000);",
           "starterCode": "-- ここに、順に書く\n",
           "solution": "BEGIN;\nSELECT id, balance FROM accounts WHERE id IN (1, 2) ORDER BY id FOR UPDATE;\nUPDATE accounts SET balance = balance - 3000 WHERE id = 2;\nUPDATE accounts SET balance = balance + 3000 WHERE id = 1;\nCOMMIT;\n",
+          "solutionNote": "複数口座を同時にロックするとき、すべての処理で「IDの小さい順」など同じロック獲得順序に統一すると、互いに待ち合うデッドロックを構造的に防げます。",
           "visibleCases": [
             {
               "label": "送金したあとの残高",
@@ -944,6 +961,7 @@
       "setup": "CREATE TABLE customers (id BIGINT PRIMARY KEY, name VARCHAR(100) NOT NULL);\nINSERT INTO customers (id, name) VALUES (1, '山田'), (2, '佐藤');",
       "starterCode": "-- ① 列を足す\n\n-- ② 今ある行に値を入れる\n\n-- ③ 「必ず入れる」を付ける\n",
       "solution": "ALTER TABLE customers ADD COLUMN rank VARCHAR(20);\nUPDATE customers SET rank = 'STANDARD' WHERE rank IS NULL;\nALTER TABLE customers ALTER COLUMN rank SET NOT NULL;\n",
+      "solutionNote": "既存行がある表へ `NOT NULL` 列を後から足すときは、①まず `NULL` 許可または `DEFAULT` 付きで `ADD COLUMN` → ②既存行を埋める（`UPDATE`）→ ③`SET NOT NULL` の段階移行にすると本番停止を避けられます。",
       "visibleCases": [
         {
           "label": "今ある行と、新しい行",
@@ -1005,6 +1023,7 @@
       "setup": "CREATE TABLE products (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  price INTEGER NOT NULL,\n  stock INTEGER NOT NULL CHECK (stock >= 0)\n);\nINSERT INTO products (id, name, price, stock) VALUES\n  (1, 'ノート', 200, 10),\n  (2, 'ペン',   100, 50),\n  (3, 'はさみ', 600,  3);\nCREATE TABLE orders (\n  id     BIGINT PRIMARY KEY,\n  status VARCHAR(20) NOT NULL\n);\nINSERT INTO orders (id, status) VALUES (1, 'PAID'), (2, 'NEW'), (3, 'CANCELLED');",
       "starterCode": "-- ここに CREATE TABLE を書く\n",
       "solution": "CREATE TABLE order_items(id BIGINT PRIMARY KEY, order_id BIGINT NOT NULL REFERENCES orders(id), product_id BIGINT NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL CHECK(quantity >= 1));\n",
+      "solutionNote": "明細テーブルに `orders` と `products` 双方への外部キーと `quantity > 0` の `CHECK` 制約を付けることで、孤立明細や不正数量をDBレベルで防ぎます。",
       "visibleCases": [
         {
           "label": "決まりを1つずつ試す",
@@ -1031,6 +1050,7 @@
           "setup": "CREATE TABLE products (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  price INTEGER NOT NULL,\n  stock INTEGER NOT NULL CHECK (stock >= 0)\n);\nINSERT INTO products (id, name, price, stock) VALUES\n  (1, 'ノート', 200, 10),\n  (2, 'ペン',   100, 50),\n  (3, 'はさみ', 600,  3);\nCREATE TABLE orders (\n  id     BIGINT PRIMARY KEY,\n  status VARCHAR(20) NOT NULL\n);\nINSERT INTO orders (id, status) VALUES (1, 'PAID'), (2, 'NEW'), (3, 'CANCELLED');\nCREATE TABLE order_items (\n  id         BIGINT PRIMARY KEY,\n  order_id   BIGINT NOT NULL REFERENCES orders(id),\n  product_id BIGINT NOT NULL REFERENCES products(id),\n  quantity   INTEGER NOT NULL CHECK (quantity > 0)\n);\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES\n  (1, 1, 1, 3),\n  (2, 1, 2, 5),\n  (3, 2, 1, 1),\n  (4, 3, 3, 1);",
           "starterCode": "--PAID の注文の明細だけを取り出したものに、 paid という名前を付ける WITH paid AS(SELECT i.product_id, i.quantity FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.status = 'PAID')-- ここに、 products と paid をつなぐ SELECT を書く\n",
           "solution": "--PAID の注文の明細だけを取り出したものに、 paid という名前を付ける WITH paid AS(SELECT i.product_id, i.quantity FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.status = 'PAID') SELECT p.name, COALESCE(SUM(s.quantity), 0) AS sold, COALESCE(SUM(p.price * s.quantity), 0) AS amount FROM products p LEFT JOIN paid s ON s.product_id = p.id GROUP BY p.id, p.name ORDER BY amount DESC, p.id;\n",
+          "solutionNote": "結合・絞り込み・集約・ソートを組み合わせるときは、`WHERE`（行の絞り込み）→ `GROUP BY`（集約）→ `HAVING`（集約後の絞り込み）→ `ORDER BY` の実行順を意識すると迷いません。",
           "visibleCases": [
             {
               "label": "用意してある注文",
@@ -1070,6 +1090,7 @@
           "setup": "CREATE TABLE products (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  price INTEGER NOT NULL,\n  stock INTEGER NOT NULL CHECK (stock >= 0)\n);\nINSERT INTO products (id, name, price, stock) VALUES\n  (1, 'ノート', 200, 10),\n  (2, 'ペン',   100, 50),\n  (3, 'はさみ', 600,  3);\nCREATE TABLE orders (\n  id     BIGINT PRIMARY KEY,\n  status VARCHAR(20) NOT NULL\n);\nINSERT INTO orders (id, status) VALUES (1, 'PAID'), (2, 'NEW'), (3, 'CANCELLED');\nCREATE TABLE order_items (\n  id         BIGINT PRIMARY KEY,\n  order_id   BIGINT NOT NULL REFERENCES orders(id),\n  product_id BIGINT NOT NULL REFERENCES products(id),\n  quantity   INTEGER NOT NULL CHECK (quantity > 0)\n);\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES\n  (1, 1, 1, 3),\n  (2, 1, 2, 5),\n  (3, 2, 1, 1),\n  (4, 3, 3, 1);",
           "starterCode": "-- ここに、順に書く\n",
           "solution": "BEGIN;\nUPDATE orders SET status = 'CANCELLED' WHERE id = 2;\nUPDATE products SET stock = stock + 1 WHERE id = 1;\nCOMMIT;\n",
+          "solutionNote": "複数テーブルをまたぐ分析クエリでは、まず主軸となる表を決め、必要に応じて `LEFT JOIN` と `COALESCE` で0件データも落とさず集計します。",
           "visibleCases": [
             {
               "label": "取り消したあと",
@@ -1193,7 +1214,8 @@
             "ch46-o1",
             "ch46-o2",
             "ch46-o3"
-          ]
+          ],
+          "solutionNote": "実PostgreSQL上でスキーマ設計・制約・インデックス・ロック・移行を一通り動かして `EXPLAIN` と挙動を確認することで、SQLの理論が実務の勘所として定着します。"
         }
       ]
     }

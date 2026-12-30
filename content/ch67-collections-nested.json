@@ -58,6 +58,7 @@
         "`pop` のときは、`stack.pollFirst()` で先頭を取り出します。空なら例外ではなく `null` が返るので、そのときは `empty` を出力します。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Deque<String> stack = new ArrayDeque<>();\n        for (int i = 0; i < n; i++) {\n            String op = sc.next();\n            if (op.equals(\"push\")) {\n                stack.addFirst(sc.next());\n            } else {\n                String v = stack.pollFirst();\n                System.out.println(v == null ? \"empty\" : v);\n            }\n        }\n        System.out.println(\"rest=\" + stack);\n    }\n}\n",
+      "solutionNote": "スタック用途では古い `Stack` クラスではなく `ArrayDeque` を使い、`push` / `pop` / `peek`（または `addFirst` / `removeFirst`）で操作するのが現代Javaの推奨です。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -92,6 +93,7 @@
             "`it.next()` で1つ取り出し、負の数なら `it.remove();` です。`next()` は呼ぶたびに次へ進むので、1周に1回だけ呼びます。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) xs.add(sc.nextInt());\n        Iterator<Integer> it = xs.iterator();\n        while (it.hasNext()) {\n            if (it.next() < 0) {\n                it.remove();\n            }\n        }\n        System.out.println(xs);\n        if (xs.isEmpty()) {\n            System.out.println(\"first=none last=none\");\n        } else {\n            System.out.println(\"first=\" + xs.getFirst() + \" last=\" + xs.getLast());\n        }\n    }\n}\n",
+          "solutionNote": "走査中に要素を消すときは `Iterator<Integer> it = list.iterator();` から `it.remove()` を呼ぶと、拡張 `for` の `ConcurrentModificationException` を避けられます。",
           "sourceChecks": [
             {
               "pattern": "\\.remove\\s*\\(\\s*\\)",
@@ -169,6 +171,7 @@
         "`Catalog.Item item = new Catalog.Item(sc.next(), sc.nextInt());` です。"
       ],
       "solution": "import java.util.*;\n\nclass Catalog {\n    static record Item(String name, int price) { }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Catalog.Item item = new Catalog.Item(sc.next(), sc.nextInt());\n        System.out.println(item.name() + \"=\" + item.price());\n    }\n}\n",
+      "solutionNote": "外部から単独で使う必要のない補助データ型を `Catalog` 内の `record`（暗黙に `static`）としてネストすると、関連する型が1か所へまとまり名前空間も汚れません。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -203,6 +206,7 @@
             "`Step` は `c.new Step()` で作られているので、`c` の `value` が増えます。`static` を付けると、外側の `value` に触れなくなります。"
           ],
           "solution": "import java.util.*;\n\nclass Counter {\n    private int value;\n\n    class Step {\n        void add(int n) {\n            value += n;\n        }\n    }\n\n    int value() {\n        return value;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Counter c = new Counter();\n        Counter.Step step = c.new Step();\n        step.add(sc.nextInt());\n        step.add(sc.nextInt());\n        System.out.println(c.value());\n    }\n}\n",
+          "solutionNote": "非 `static` 内部クラスは外側インスタンスへの暗黙参照を持つため外側フィールドへ直接アクセスできます。逆に外側参照が不要なときはメモリ保持を避けるため `static` ネストクラスを選びます。",
           "sourceChecks": [
             {
               "pattern": "\\bstatic\\s+class\\s+Step\\b",
@@ -282,6 +286,7 @@
         "`reversed()` はそのまま `println` に渡すと `[3, 2, 1]` の形で出ます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Deque<Integer> deque = new ArrayDeque<>();\n        for (int i = 0; i < n; i++) {\n            deque.addLast(sc.nextInt());\n        }\n        if (deque.isEmpty()) {\n            System.out.println(\"first=none last=none reversed=[]\");\n            return;\n        }\n        System.out.println(\"first=\" + deque.getFirst() + \" last=\" + deque.getLast()\n                + \" reversed=\" + deque.reversed());\n    }\n}\n",
+      "solutionNote": "Java 21の `SequencedCollection` API（`getFirst()`・`getLast()`・`reversed()`）を使うと、`Deque` や `List` の両端アクセスと逆順ビューを統一的に書けます。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -320,6 +325,7 @@
             "③は `cart.new Discount().apply(rate)` です。内部クラスのインスタンスは、`外側のインスタンス.new 内側()` の形で作ります。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    /** 外側のインスタンスを要さないので static なネスト record。 */\n    record Line(String name, int price) {\n        @Override\n        public String toString() {\n            return name + \"=\" + price;\n        }\n    }\n\n    private int total;\n\n    /** 外側の total に触るので 内部クラス（static を付けない）。 */\n    class Discount {\n        int apply(int rate) {\n            return total * (100 - rate) / 100;\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Line> lines = new ArrayList<>();\n        Main cart = new Main();\n        for (int i = 0; i < n; i++) {\n            Line line = new Line(sc.next(), sc.nextInt());\n            lines.add(line);\n            cart.total += line.price();\n        }\n        int rate = sc.nextInt();\n        int discounted = cart.new Discount().apply(rate);\n\n        System.out.println(\"lines=\" + lines);\n        System.out.println(\"total=\" + cart.total);\n        System.out.println(\"discounted=\" + discounted);\n    }\n}\n",
+          "solutionNote": "ネストした `record` は自動的に `static` になるため、外側インスタンスなしでも独立して生成でき、親クラスに紐づく明細型をすっきり表現できます。",
           "sourceChecks": [
             {
               "pattern": "\\.new\\s+Discount\\s*\\(",
@@ -371,6 +377,7 @@
             "`queue.peek()` は空のとき `null` を返すので、先に `isEmpty()` を見ます。`queue.isEmpty() ? \"none\" : queue.peek().name()` です。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    /** 受付票。外側を要さないので static なネスト record。 */\n    record Ticket(String name, int priority) {\n        @Override\n        public String toString() {\n            return name + \"(\" + priority + \")\";\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Queue<Ticket> queue = new ArrayDeque<>();\n        for (int i = 0; i < n; i++) {\n            queue.add(new Ticket(sc.next(), sc.nextInt()));\n        }\n        int drop = sc.nextInt();\n        Iterator<Ticket> it = queue.iterator();\n        while (it.hasNext()) {\n            if (it.next().priority() == drop) {\n                it.remove();\n            }\n        }\n\n        String next = queue.isEmpty() ? \"none\" : queue.peek().name();\n\n        System.out.println(\"next=\" + next);\n        System.out.println(\"left=\" + queue.size() + \" \" + queue);\n    }\n}\n",
+          "solutionNote": "待ち行列（`Queue`）から条件に合う要素を取り除くときは `removeIf` または `Iterator#remove` を使い、先頭からの取り出しは `poll()` で空時 `null` を安全に扱います。",
           "sourceChecks": [
             {
               "pattern": "iterator\\s*\\(",

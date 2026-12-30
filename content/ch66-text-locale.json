@@ -68,6 +68,7 @@
         "全体を調べるので、`Pattern.compile(…).matcher(text).matches()` を使い、`true` なら `valid` です。"
       ],
       "solution": "import java.util.*;\nimport java.util.regex.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String text = new Scanner(System.in).nextLine();\n        boolean ok = Pattern.compile(\"[A-Z]{3}-\\\\d{4}\").matcher(text).matches();\n        System.out.println(ok ? \"valid\" : \"invalid\");\n    }\n}\n",
+      "solutionNote": "文字列全体がパターンに合うか調べるには `Pattern.compile(\"^[A-Z]{3}-[0-9]{4}$\").matcher(s).matches()` を使います。何度も使う `Pattern` は定数でコンパイル済みにして再利用します。",
       "sourceChecks": [
         {
           "pattern": "Pattern\\s*\\.\\s*compile\\s*\\(|\\.matches\\s*\\(",
@@ -114,6 +115,7 @@
             "中では `m.group(1)` を出力します。`1` は、1つ目の `( )` で囲んだ部分です。"
           ],
           "solution": "import java.util.*;\nimport java.util.regex.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String text = new Scanner(System.in).nextLine();\n        Matcher m = Pattern.compile(\"#([A-Za-z0-9_]+)\").matcher(text);\n        while (m.find()) {\n            System.out.println(m.group(1));\n        }\n    }\n}\n",
+          "solutionNote": "文中の複数一致を順に拾うときは `matches()` ではなく `while (m.find())` を使い、キャプチャグループ `m.group(1)` で `#` の後ろだけを取り出します。",
           "sourceChecks": [
             {
               "pattern": "\\.find\\s*\\(",
@@ -196,6 +198,7 @@
         "`NumberFormat.getNumberInstance(locale).format(value)` が、整形した文字列を返します。"
       ],
       "solution": "import java.text.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String key = sc.next();\n        long value = sc.nextLong();\n        Locale locale = key.equals(\"de\") ? Locale.GERMANY : Locale.US;\n        System.out.println(NumberFormat.getNumberInstance(locale).format(value));\n    }\n}\n",
+      "solutionNote": "`NumberFormat.getIntegerInstance(locale)` を使うと、`Locale.US` は `,`、`Locale.GERMANY` は `.` と国ごとの桁区切り記号を自動で切り替えられます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -245,6 +248,7 @@
             "`MessageFormat.format(bundle.getString(\"greeting\"), name)` を出力します。"
           ],
           "solution": "import java.text.*;\nimport java.util.*;\n\nclass MessagesJa extends ListResourceBundle {\n    protected Object[][] getContents() {\n        return new Object[][] {{\"greeting\", \"こんにちは、{0}さん\"}};\n    }\n}\n\nclass MessagesEn extends ListResourceBundle {\n    protected Object[][] getContents() {\n        return new Object[][] {{\"greeting\", \"Hello, {0}\"}};\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String lang = sc.next(), name = sc.next();\n        ResourceBundle bundle = lang.equals(\"ja\") ? new MessagesJa() : new MessagesEn();\n        System.out.println(MessageFormat.format(bundle.getString(\"greeting\"), name));\n    }\n}\n",
+          "solutionNote": "文言テンプレートを `ResourceBundle` に外出しし、`MessageFormat.format(template, name)` でプレースホルダ `{0}` へ埋め込むことで、語順の違う多言語対応がコード変更なしで可能になります。",
           "sourceChecks": [
             {
               "pattern": "MessageFormat\\s*\\.\\s*format\\s*\\(",
@@ -292,7 +296,8 @@
             "`DateTimeFormatter.ofPattern(パターン, Locale.JAPAN)` のように、`ofPattern` は `Locale` を受け取れます。",
             "`toUpperCase(Locale.ROOT)` です。トルコ語では `i` の大文字が `İ` になるので、識別や比較のための大文字化は必ずロケールを渡します。",
             "桁区切りは `String.format(Locale.ROOT, \"%,d\", 金額)`、または `NumberFormat.getNumberInstance(Locale.JAPAN).format(金額)` です。トルコ語では桁区切りが `.` になります。"
-          ]
+          ],
+          "solutionNote": "金額・日付・文字列変換のすべてで `Locale` と文字コードを明示指定すると、JVMの既定ロケールを `-Duser.language=tr` や `de` に変えても完全に同じ領収書が出力されます。"
         }
       ],
       "quiz": [
@@ -364,6 +369,7 @@
         "年は `m.group(1)`、月は `m.group(2)`、日は `m.group(3)` です。"
       ],
       "solution": "import java.util.*;\nimport java.util.regex.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String text = new Scanner(System.in).nextLine().strip();\n        Matcher m = Pattern.compile(\"(\\\\d{4})-(\\\\d{2})-(\\\\d{2})\").matcher(text);\n        if (m.matches()) {\n            System.out.println(\"y=\" + m.group(1) + \" m=\" + m.group(2) + \" d=\" + m.group(3));\n        } else {\n            System.out.println(\"invalid\");\n        }\n    }\n}\n",
+      "solutionNote": "`^(\\d{4})-(\\d{2})-(\\d{2})$` のキャプチャグループを使うと、形式チェックと同時に `group(1)`〜`group(3)` で年・月・日を安全に抜き出せます。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -416,6 +422,7 @@
             "`matcher(text).matches()` が `true` なら、`text.replace(\",\", \"\")` を出力します。"
           ],
           "solution": "import java.util.*;\nimport java.util.regex.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String text = new Scanner(System.in).next();\n        boolean ok = Pattern.compile(\"0|[1-9]\\\\d{0,2}(,\\\\d{3})*\").matcher(text).matches();\n        System.out.println(ok ? text.replace(\",\", \"\") : \"invalid\");\n    }\n}\n",
+          "solutionNote": "`^[1-9][0-9]{0,2}(,[0-9]{3})*$` のように3桁区切り規則を正規表現で検証してから `.replace(\",\", \"\")` で数値化すると、`12,34` のような不正カンマを確実に弾けます。",
           "sourceChecks": [
             {
               "pattern": "Pattern\\s*\\.\\s*compile\\s*\\(|\\.matches\\s*\\(",
@@ -470,6 +477,7 @@
             "②は `NumberFormat f = NumberFormat.getNumberInstance(Locale.US);` を作り、`f.setMinimumFractionDigits(2);` と `f.setMaximumFractionDigits(2);` で小数を2桁にそろえます。丸め方は `f.setRoundingMode(RoundingMode.HALF_UP);` です。"
           ],
           "solution": "import java.math.*;\nimport java.text.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        BigDecimal total = BigDecimal.ZERO;\n        for (int i = 0; i < n; i++) {\n            total = total.add(new BigDecimal(sc.next()));\n        }\n        NumberFormat f = NumberFormat.getNumberInstance(Locale.US);\n        f.setMinimumFractionDigits(2);\n        f.setMaximumFractionDigits(2);\n        f.setRoundingMode(RoundingMode.HALF_UP);\n        System.out.println(\"total=\" + f.format(total));\n    }\n}\n",
+          "solutionNote": "`BigDecimal` で合計を出したあと、`DecimalFormat` または `NumberFormat`（`Locale.US` 指定＋最小/最大小数2桁）で整形すると、環境差なく桁区切りと小数2桁をそろえられます。",
           "sourceChecks": [
             {
               "pattern": "\\.add\\s*\\(",

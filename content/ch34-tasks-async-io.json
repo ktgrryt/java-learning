@@ -124,6 +124,7 @@
             "②は `for (Future<Integer> f : pool.invokeAll(tasks))` と書けます。返ってくる順番は `tasks` と同じです。"
           ],
           "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int size = sc.nextInt();\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            words.add(sc.next());\n        }\n\n        try (ExecutorService pool = Executors.newFixedThreadPool(size)) {\n            List<Callable<Integer>> tasks = new ArrayList<>();\n            for (String word : words) {\n                tasks.add(() -> word.length());\n            }\n\n            int total = 0;\n            for (Future<Integer> f : pool.invokeAll(tasks)) {\n                total += f.get();\n            }\n            System.out.println(total);\n        }\n    }\n}\n",
+          "solutionNote": "`executor.invokeAll(tasks)` はリストの全 `Callable` が完了するまで待ち、投入順と同じ順番で `List<Future<T>>` を返すため、結果の集約をすっきり書けます。",
           "sourceChecks": [
             {
               "pattern": "\\.invokeAll\\s*\\(",
@@ -193,7 +194,8 @@
           "rubric": [
             "implement",
             "test"
-          ]
+          ],
+          "solutionNote": "リクエストごとに `new Thread` を立てるのではなく、`ExecutorService` で並列度の上限を制御し、`try-with-resources` で確実に終了させるのがサーバー実装の基本です。"
         }
       ],
       "quiz": [
@@ -341,6 +343,7 @@
             "`futures.add(executor.submit(() -> word.toUpperCase(Locale.ROOT) + \":\" + Thread.currentThread().isVirtual()));` です。"
           ],
           "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            words.add(sc.next());\n        }\n\n        List<Future<String>> futures = new ArrayList<>();\n        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {\n            for (String word : words) {\n                futures.add(executor.submit(() -> word.toUpperCase(Locale.ROOT)\n                        + \":\" + Thread.currentThread().isVirtual()));\n            }\n        }\n\n        for (Future<String> f : futures) {\n            System.out.println(f.get());\n        }\n    }\n}\n",
+          "solutionNote": "`Executors.newVirtualThreadPerTaskExecutor()` を使えば、従来の `ExecutorService` と同じ書き方で軽量な仮想スレッドをタスクごとに起動でき、I/O待ちの多い処理を効率よくさばけます。",
           "sourceChecks": [
             {
               "pattern": "newVirtualThreadPerTaskExecutor\\s*\\(",
@@ -452,6 +455,7 @@
         "番号は `i + 1` です。`(i + 1) + \":\" + read.get(i)` と、かっこを付けて足します。"
       ],
       "solution": "import java.nio.charset.*;\nimport java.nio.file.*;\nimport java.util.*;\n\npublic class Main {\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> lines = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            lines.add(sc.next());\n        }\n\n        Path path = Path.of(\"data.txt\");\n        Files.write(path, lines, StandardCharsets.UTF_8);\n\n        List<String> read = Files.readAllLines(path, StandardCharsets.UTF_8);\n        for (int i = 0; i < read.size(); i++) {\n            System.out.println((i + 1) + \":\" + read.get(i));\n        }\n    }\n}\n",
+      "solutionNote": "`Files.writeString` / `Files.readString` で文字コード `UTF_8` を明示して読み書きすると、バッファ管理やクローズ漏れの心配なく安全にI/O境界を扱えます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -486,6 +490,7 @@
             "書き終わったら `buffer.flip()` してから、`while (buffer.hasRemaining())` の中で `buffer.getInt()` を足します。"
           ],
           "solution": "import java.nio.*;\nimport java.util.*;\n\npublic class Main {\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        ByteBuffer buffer = ByteBuffer.allocate(n * Integer.BYTES);\n\n        for (int i = 0; i < n; i++) {\n            buffer.putInt(sc.nextInt());\n        }\n\n        long sum = 0;\n        buffer.flip();\n        while (buffer.hasRemaining()) {\n            sum += buffer.getInt();\n        }\n\n        System.out.println(sum);\n    }\n}\n",
+          "solutionNote": "`ByteBuffer` は書き込み（`putInt`）から読み込み（`getInt`）へ切り替えるときに必ず `buf.flip()` を呼び、limit と position を読み出しモードへ反転させます。",
           "sourceChecks": [
             {
               "pattern": "\\.flip\\s*\\(",
@@ -622,6 +627,7 @@
         "②は `int result = f.get();` と受け取ってから、`total` に足して出力します。`get` を2回書く必要はありません。"
       ],
       "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int poolSize = sc.nextInt();\n        int n = sc.nextInt();\n        long total = 0;\n        try (ExecutorService pool = Executors.newFixedThreadPool(poolSize)) {\n            List<Future<Integer>> futures = new ArrayList<>();\n            for (int i = 0; i < n; i++) {\n                int value = sc.nextInt();\n                futures.add(pool.submit(() -> value > 0 ? value * 2 : 0));\n            }\n            for (Future<Integer> f : futures) {\n                int result = f.get();\n                total += result;\n                System.out.println(result);\n            }\n        }\n        System.out.println(\"total=\" + total);\n    }\n}\n",
+      "solutionNote": "`try (var pool = Executors.newFixedThreadPool(...))` でタスクを投入して `Future#get()` で回収すれば、プール終了忘れによるプロセス残留も起きません。",
       "sourceChecks": [
         {
           "pattern": "\\.submit\\s*\\(",
@@ -687,6 +693,7 @@
             "③は `int result = f.join();` と受け取ります。"
           ],
           "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    static int divide(int b) {\n        if (b == 0) {\n            throw new IllegalArgumentException();\n        }\n        return 100 / b;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<CompletableFuture<Integer>> futures = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            int a = sc.nextInt();\n            int b = sc.nextInt();\n            CompletableFuture<Integer> left = CompletableFuture.supplyAsync(() -> a * 2);\n            CompletableFuture<Integer> right = CompletableFuture.supplyAsync(() -> divide(b));\n\n            futures.add(left.thenCombine(right, Integer::sum)\n                    .exceptionally(e -> -1));\n        }\n\n        long sum = 0;\n        for (CompletableFuture<Integer> f : futures) {\n            int result = f.join();\n            sum += result;\n            System.out.println(\"value=\" + result);\n        }\n        System.out.println(\"sum=\" + sum);\n    }\n}\n",
+          "solutionNote": "独立した2つの非同期処理は `f1.thenCombine(f2, ...)` で並列実行のまま結果を合流でき、失敗時の回復は `.exceptionally(...)` で安全に代替値へフォールバックできます。",
           "sourceChecks": [
             {
               "pattern": "thenCombine\\s*\\(",
@@ -749,6 +756,7 @@
             "②は、34-3で書いたファイルの読み書きと同じです。`Files.write` で書き、`Files.readAllLines` で読みます。"
           ],
           "solution": "import java.nio.charset.*;\nimport java.nio.file.*;\nimport java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n\n    static int bytes(String word) {\n        return word.getBytes(StandardCharsets.UTF_8).length;\n    }\n\n    static String describe(String word) {\n        return word + \":\" + word.length() + \":\" + bytes(word);\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            words.add(sc.next());\n        }\n\n        List<String> lines = new ArrayList<>();\n        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {\n            List<Future<String>> futures = new ArrayList<>();\n            for (String word : words) {\n                futures.add(pool.submit(() -> describe(word)));\n            }\n            for (Future<String> f : futures) {\n                lines.add(f.get());\n            }\n        }\n\n        Path path = Path.of(\"words.txt\");\n        Files.write(path, lines, StandardCharsets.UTF_8);\n        List<String> read = Files.readAllLines(path, StandardCharsets.UTF_8);\n        for (int i = 0; i < read.size(); i++) {\n            System.out.println((i + 1) + \":\" + read.get(i));\n        }\n\n        int chars = 0;\n        int bytes = 0;\n        for (String word : words) {\n            chars += word.length();\n            bytes += bytes(word);\n        }\n        System.out.println(\"chars=\" + chars + \" bytes=\" + bytes);\n    }\n}\n",
+          "solutionNote": "仮想スレッドでの処理結果を集めてファイルへ書き戻すときも、文字数（`length()`）と UTF-8 バイト数（`getBytes(UTF_8).length`）の違いを意識し、すべての資源を `try-with-resources` で閉じます。",
           "sourceChecks": [
             {
               "pattern": "StandardCharsets\\s*\\.\\s*UTF_8",

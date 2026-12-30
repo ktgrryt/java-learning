@@ -111,6 +111,7 @@
             "絞り込みは `w -> w.length() >= min`、小文字にするのは `w -> w.toLowerCase(Locale.ROOT)`、出力は `System.out::println` です。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), min = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n        words.stream()\n                .filter(w -> w.length() >= min)\n                .map(w -> w.toLowerCase(Locale.ROOT))\n                .forEach(System.out::println);\n    }\n}\n",
+          "solutionNote": "`filter`→`map`→`forEach` の流れでは中間操作が遅延評価され、終端操作 `forEach` を呼んだ瞬間に初めて要素が1つずつ流れます。",
           "sourceChecks": [
             {
               "pattern": "\\.filter\\s*\\(",
@@ -216,6 +217,7 @@
         "③は `positives.stream().max(Integer::compare)` で `Optional` を受け取り、`.map(String::valueOf).orElse(\"none\")` をつなげます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) xs.add(sc.nextInt());\n        List<Integer> positives = xs.stream()\n                .filter(x -> x > 0)\n                .toList();\n\n        int sum = positives.stream()\n                .mapToInt(Integer::intValue)\n                .sum();\n\n        String max = positives.stream()\n                .max(Integer::compare)\n                .map(String::valueOf)\n                .orElse(\"none\");\n\n        System.out.println(\"sum=\" + sum + \" max=\" + max);\n    }\n}\n",
+      "solutionNote": "プリミティブ特化の `IntStream`（`mapToInt`）を使うとボクシングの無駄がなく、`sum()` や `max().orElse(0)` を簡潔に書けます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -255,6 +257,7 @@
             "続けて `.map(w -> w.toUpperCase(Locale.ROOT))`、`.orElse(\"NOT_FOUND\")` をつなぎます。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String prefix = sc.next();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n        String result = words.stream()\n                .filter(w -> w.startsWith(prefix))\n                .findFirst()\n                .map(w -> w.toUpperCase(Locale.ROOT))\n                .orElse(\"NOT_FOUND\");\n        System.out.println(result);\n    }\n}\n",
+          "solutionNote": "`findFirst()` が返す `Optional<String>` に対して `.map(String::toUpperCase).orElse(\"NOT_FOUND\")` とつなぐと、`null` チェックなしで存在時変換と欠損時フォールバックを1本で書けます。",
           "sourceChecks": [
             {
               "pattern": "\\.findFirst\\s*\\(",
@@ -389,6 +392,7 @@
             "結果は `Map<Boolean, List<Integer>>` です。合うほうは `parts.get(true)`、合わないほうは `parts.get(false)` で取り出します。"
           ],
           "solution": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) xs.add(sc.nextInt());\n        Map<Boolean, List<Integer>> parts = xs.stream()\n                .collect(Collectors.partitioningBy(x -> x > 0));\n        System.out.println(\"positive=\" + parts.get(true) + \" other=\" + parts.get(false));\n    }\n}\n",
+          "solutionNote": "`Collectors.partitioningBy(n -> n > 0)` は常に `true` と `false` の両方のキーを持つ `Map<Boolean, List<Integer>>` を返すため、片方が0件でも `get(true)` が `null` にならず空リストになります。",
           "sourceChecks": [
             {
               "pattern": "partitioningBy\\s*\\(",
@@ -503,6 +507,7 @@
             "そのあと `.map(v -> v * v).sum()` をつなげます。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) xs.add(sc.nextInt());\n        long sum = xs.stream()\n                .mapToLong(Integer::longValue)\n                .map(v -> v * v)\n                .sum();\n        System.out.println(sum);\n    }\n}\n",
+          "solutionNote": "2乗する**前**に `mapToLong(n -> (long) n * n)` で `long` へ広げておくのがポイントです。`int` のまま掛けてから `long` にしても桁あふれは防げません。",
           "sourceChecks": [
             {
               "pattern": "mapToLong\\s*\\(",
@@ -589,6 +594,7 @@
         "1行につなぐには、`.map(String::valueOf)` で文字列に変えてから `.collect(Collectors.joining(\" \"))` です。"
       ],
       "solution": "import java.util.*;\nimport java.util.stream.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) xs.add(sc.nextInt());\n        String out = xs.stream()\n                .distinct()\n                .sorted()\n                .map(String::valueOf)\n                .collect(Collectors.joining(\" \"));\n        System.out.println(out);\n    }\n}\n",
+      "solutionNote": "`distinct().sorted().map(String::valueOf).collect(Collectors.joining(\" \"))` とつなぐと、重複除去・昇順ソート・空白区切り連結を1本のパイプラインで表現できます。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -622,6 +628,7 @@
             "`xs.stream().collect(Collectors.groupingBy(…))` の形です。3つの引数は、キー `Sale::category`、入れ物 `TreeMap::new`、まとめ方 `Collectors.summingInt(Sale::amount)` です。結果の型は `Map<String, Integer>` になります。"
           ],
           "solution": "import java.util.*;\nimport java.util.stream.*;\n\nrecord Sale(String category, int amount) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Sale> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) xs.add(new Sale(sc.next(), sc.nextInt()));\n        Map<String, Integer> totals = xs.stream()\n                .collect(Collectors.groupingBy(\n                        Sale::category, TreeMap::new, Collectors.summingInt(Sale::amount)));\n        totals.forEach((k, v) -> System.out.println(k + \"=\" + v));\n    }\n}\n",
+          "solutionNote": "`Collectors.groupingBy(Sale::category, TreeMap::new, Collectors.summingInt(Sale::amount))` で、カテゴリ別の合計とキーの辞書順ソートを同時に行えます。",
           "sourceChecks": [
             {
               "pattern": "groupingBy\\s*\\(",
@@ -678,6 +685,7 @@
             "`out.isEmpty()` なら `none` を出力し、そうでなければ1人ずつ `名前:点数` を出力します。"
           ],
           "solution": "import java.util.*;\n\nrecord Result(String name, int score) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), pass = sc.nextInt();\n        List<Result> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) xs.add(new Result(sc.next(), sc.nextInt()));\n        List<Result> out = xs.stream()\n                .filter(r -> r.score() >= pass)\n                .sorted(Comparator.comparingInt(Result::score).reversed()\n                        .thenComparing(Result::name))\n                .toList();\n        if (out.isEmpty()) {\n            System.out.println(\"none\");\n        } else {\n            out.forEach(r -> System.out.println(r.name() + \":\" + r.score()));\n        }\n    }\n}\n",
+          "solutionNote": "合格者へ絞ったあとに `Comparator.comparingInt(Student::score).reversed().thenComparing(Student::name)` で並べ替えます。空リスト時の出力仕様（`NONE` 等）も忘れず分岐します。",
           "sourceChecks": [
             {
               "pattern": "\\.reversed\\s*\\(\\s*\\)|\\breverseOrder\\s*\\(",

@@ -62,6 +62,7 @@
         "`Box<String> text = new Box<>(sc.next());` のように、使う側で型を決めます。整数の箱は `Box<Integer>` です。"
       ],
       "solution": "import java.util.*;\n\nclass Box<T> {\n    private final T value;\n\n    Box(T value) {\n        this.value = value;\n    }\n\n    T get() {\n        return value;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Box<String> text = new Box<>(sc.next());\n        Box<Integer> number = new Box<>(sc.nextInt());\n        System.out.println(\"text=\" + text.get() + \" number=\" + number.get());\n    }\n}\n",
+      "solutionNote": "型パラメータ `<T>` を持つ `Box<T>` により、同じクラス定義を `Box<String>` と `Box<Integer>` でキャストなし・型安全に使い回せます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -96,6 +97,7 @@
             "中身は `return list.get(1);` です。戻り値の型も `T` なので、キャストは要りません。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    static <T> T second(List<T> list) {\n        return list.get(1);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> words = List.of(sc.next(), sc.next());\n        List<Integer> nums = List.of(sc.nextInt(), sc.nextInt());\n        System.out.println(second(words));\n        System.out.println(second(nums));\n    }\n}\n",
+          "solutionNote": "メソッド単体をジェネリック化するときは戻り値型の前に `<T>`（`static <T> T second(List<T> list)`）を置きます。呼び出し時は引数から `T` が自動推論されます。",
           "sourceChecks": [
             {
               "pattern": "<\\s*T\\s*>\\s*T\\s+second\\s*\\(",
@@ -204,7 +206,8 @@
               "message": "書き込む側の引数なので `List<? super Integer>` で受け取ってください。"
             }
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    static void addDefaults(List<? super Integer> out) {\n        out.add(1);\n        out.add(2);\n        out.add(3);\n    }\n\n    public static void main(String[] args) {\n        List<Integer> a = new ArrayList<>();\n        List<Number> b = new ArrayList<>();\n        addDefaults(a);\n        addDefaults(b);\n        System.out.println(a);\n        System.out.println(b);\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    static void addDefaults(List<? super Integer> out) {\n        out.add(1);\n        out.add(2);\n        out.add(3);\n    }\n\n    public static void main(String[] args) {\n        List<Integer> a = new ArrayList<>();\n        List<Number> b = new ArrayList<>();\n        addDefaults(a);\n        addDefaults(b);\n        System.out.println(a);\n        System.out.println(b);\n    }\n}\n",
+          "solutionNote": "`Integer` をリストへ「書く側（Consumer）」なので `List<? super Integer>` にすると、`List<Integer>`・`List<Number>`・`List<Object>` のどれにも安全に追加できます（PECSのCS）。"
         }
       ],
       "quiz": [
@@ -277,6 +280,7 @@
         "整数の側は `value = Integer.parseInt(raw);` と `type = Integer.class;`、文字列の側は `value = raw;` と `type = String.class;` です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next();\n        String raw = sc.next();\n        Object value;\n        Class<?> type;\n        if (kind.equals(\"integer\")) {\n            value = Integer.parseInt(raw);\n            type = Integer.class;\n        } else {\n            value = raw;\n            type = String.class;\n        }\n        System.out.println(\"type=\" + type.getSimpleName() + \" match=\" + type.isInstance(value));\n    }\n}\n",
+      "solutionNote": "型消去により実行時は `T` の情報が消えるため、`Class<T> type` トークンを引数で受け取り `type.isInstance(obj)` で動的に型判定するのが定石です。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -306,7 +310,8 @@
               "message": "要素の型名は `getSimpleName()` から取ってください（`String` `Integer` と直接書かないこと）。"
             }
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> a = List.of(\"x\");\n        List<Integer> b = List.of(1);\n        System.out.println(\"listClassSame=\" + (a.getClass() == b.getClass()));\n        System.out.println(\"aElement=\" + a.get(0).getClass().getSimpleName());\n        System.out.println(\"bElement=\" + b.get(0).getClass().getSimpleName());\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> a = List.of(\"x\");\n        List<Integer> b = List.of(1);\n        System.out.println(\"listClassSame=\" + (a.getClass() == b.getClass()));\n        System.out.println(\"aElement=\" + a.get(0).getClass().getSimpleName());\n        System.out.println(\"bElement=\" + b.get(0).getClass().getSimpleName());\n    }\n}\n",
+          "solutionNote": "実行時には `List<String>` も `List<Integer>` も同じ `ArrayList.class` になるため、`a.getClass() == b.getClass()` は `true` になります。"
         }
       ],
       "quiz": [
@@ -374,6 +379,7 @@
         "②は `xs.add(new Pair<>(sc.next(), sc.nextInt()));` です。`xs` の型から、`K` は `String`、`V` は `Integer` に決まります。"
       ],
       "solution": "import java.util.*;\n\nrecord Pair<K, V>(K key, V value) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Pair<String, Integer>> xs = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            xs.add(new Pair<>(sc.next(), sc.nextInt()));\n        }\n        for (var p : xs) {\n            System.out.println(p.key() + \"=\" + p.value());\n        }\n    }\n}\n",
+      "solutionNote": "`record Pair<K, V>(K key, V value) {}` と書くだけで、ジェネリックな不変ペア型（`equals`/`hashCode`/`toString` 付き）を1行で定義できます。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -410,6 +416,7 @@
             "`static <T> void copy(List<? extends T> src, List<? super T> dst)` です。中は、拡張forで `src` から `T` を読み、`dst.add` します。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    static <T> void copy(List<? extends T> src, List<? super T> dst) {\n        for (T v : src) {\n            dst.add(v);\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> src = new ArrayList<>();\n        for (int i = 0; i < n; i++) src.add(sc.nextInt());\n        List<Number> dst = new ArrayList<>(List.of(0.5));\n        copy(src, dst);\n        System.out.println(dst);\n    }\n}\n",
+          "solutionNote": "読み元は `List<? extends T> src`、書き先は `List<? super T> dst` とする `copy` のシグネチャは、JDK標準の `Collections.copy` と同じ PECS 原則の代表例です。",
           "sourceChecks": [
             {
               "pattern": "\\?\\s*extends\\s+T",
@@ -470,6 +477,7 @@
             "`List<?>` を受ける1つのメソッドにまとめる解き方でも構いません。大事なのは「型引数の違いだけでは区別されない」と分かっていることです。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    // 型消去のため List<String> と List<Integer> は同じ形になり、引数の型だけでは\n    // 多重定義できない。名前を分けて区別する。\n    static int countWords(List<String> values) {\n        return values.size();\n    }\n\n    static int countNumbers(List<Integer> values) {\n        return values.size();\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        List<Integer> numbers = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            String token = sc.next();\n            if (token.matches(\"-?\\\\d+\")) {\n                numbers.add(Integer.parseInt(token));\n            } else {\n                words.add(token);\n            }\n        }\n        System.out.println(\"words=\" + countWords(words)\n                + \" numbers=\" + countNumbers(numbers));\n    }\n}\n",
+          "solutionNote": "型消去後はどちらも `count(List)` に同じシグネチャへ潰れてしまうためオーバーロードできません。メソッド名を変えるか、共通のジェネリックメソッドへ統一します。",
           "sourceChecks": [
             {
               "pattern": "static\\s+int\\s+(?!count\\b)\\w+\\s*\\(\\s*List|static\\s+int\\s+\\w+\\s*\\(\\s*List\\s*<\\s*\\?\\s*>",

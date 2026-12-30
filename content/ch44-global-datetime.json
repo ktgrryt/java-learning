@@ -76,6 +76,7 @@
         "`DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm XXX\")` を作り、`.format(…)` に渡します。"
       ],
       "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant instant = Instant.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        DateTimeFormatter f = DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm XXX\");\n        System.out.println(instant.atZone(zone).format(f));\n    }\n}\n",
+      "solutionNote": "`Instant`（タイムライン上の絶対点）はタイムゾーンを持たないため、人へ表示する瞬間に `instant.atZone(ZoneId.of(zone))` で地域の時計へ変換します。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -109,6 +110,7 @@
             "`OffsetDateTime.parse(text)` で読み、`.toInstant()` で瞬間に変えます。そのまま `println` に渡せます。"
           ],
           "solution": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String text = new Scanner(System.in).next();\n        System.out.println(OffsetDateTime.parse(text).toInstant());\n    }\n}\n",
+          "solutionNote": "オフセット付き文字列（`OffsetDateTime.parse(...)`）から `.toInstant()` を呼べば、どの地域から送られた時刻も世界共通の1点へ正規化して比較・保存できます。",
           "sourceChecks": [
             {
               "pattern": "OffsetDateTime\\s*\\.\\s*parse\\s*\\(",
@@ -186,6 +188,7 @@
         "経った時間は、もとの `Instant` どうしで `Duration.between(from, to).toHours()` と求めます。夏時間の切り替えがあっても正しくなります。"
       ],
       "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        ZoneId zone = ZoneId.of(sc.next());\n        Instant from = Instant.parse(sc.next());\n        Instant to = Instant.parse(sc.next());\n        DateTimeFormatter f = DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm\");\n        System.out.println(\"from=\" + from.atZone(zone).format(f));\n        System.out.println(\"to=\" + to.atZone(zone).format(f));\n        System.out.println(\"hours=\" + Duration.between(from, to).toHours());\n    }\n}\n",
+      "solutionNote": "夏時間（DST）の切替をまたぐと地域の時計の見た目と実際の経過時間が1時間ずれます。実経過時間の計算には `Duration.between(i1, i2)`（絶対時刻ベース）を使います。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -220,6 +223,7 @@
             "調整後の時刻は `z.toLocalDateTime()`、時差は `z.getOffset()`、瞬間は `z.toInstant()` です。"
           ],
           "solution": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDateTime local = LocalDateTime.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        ZonedDateTime z = local.atZone(zone);\n        System.out.println(\"local=\" + z.toLocalDateTime() + \" offset=\" + z.getOffset() + \" instant=\" + z.toInstant());\n    }\n}\n",
+          "solutionNote": "夏時間開始時の「存在しない時刻」や終了時の「2回存在する時刻」は、`ZonedDateTime.of(local, zone)` でJVMが規則に沿って自動調整する挙動を把握しておくことが重要です。",
           "sourceChecks": [
             {
               "pattern": "\\.atZone\\s*\\(",
@@ -306,6 +310,7 @@
         "`now.isBefore(limit)` なら `active`、それ以外（ちょうど同じ時刻も含む）は `expired` です。"
       ],
       "solution": "import java.time.*;\nimport java.util.*;\n\nclass ExpiryService {\n    private final Clock clock;\n\n    ExpiryService(Clock clock) {\n        this.clock = clock;\n    }\n\n    String status(Instant limit) {\n        Instant now = Instant.now(clock);\n        return now.isBefore(limit) ? \"active\" : \"expired\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next());\n        Instant limit = Instant.parse(sc.next());\n        Clock clock = Clock.fixed(now, ZoneOffset.UTC);\n        System.out.println(new ExpiryService(clock).status(limit));\n    }\n}\n",
+      "solutionNote": "`Instant.now()` を直接呼ぶと実行時刻によってテスト結果が変わってしまいます。`Clock` を外から注入して `Instant.now(clock)` にすれば、`Clock.fixed(...)` で境界時刻を何度でも決定的にテストできます。",
       "sourceChecks": [
         {
           "pattern": "now\\s*\\(\\s*(?:this\\s*\\.\\s*)?clock\\b|\\bclock\\s*\\.\\s*instant\\s*\\(",
@@ -363,6 +368,7 @@
             "`hour >= 5 && hour < 12` なら `morning`、`hour >= 12 && hour < 18` なら `afternoon`、どちらでもなければ `night` です。"
           ],
           "solution": "import java.time.*;\nimport java.util.*;\n\nclass GreetingService {\n    private final Clock clock;\n    private final ZoneId zone;\n\n    GreetingService(Clock c, ZoneId z) {\n        clock = c;\n        zone = z;\n    }\n\n    String greeting() {\n        int hour = Instant.now(clock).atZone(zone).getHour();\n        if (hour >= 5 && hour < 12) {\n            return \"morning\";\n        }\n        if (hour >= 12 && hour < 18) {\n            return \"afternoon\";\n        }\n        return \"night\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        System.out.println(new GreetingService(Clock.fixed(now, ZoneOffset.UTC), zone).greeting());\n    }\n}\n",
+          "solutionNote": "`ZonedDateTime.now(clock)` は `clock` が持つタイムゾーンも同時に反映してくれるため、異なる地域の時間帯ロジックを単体テストで安全に再現できます。",
           "sourceChecks": [
             {
               "pattern": "now\\s*\\(\\s*(?:this\\s*\\.\\s*)?clock\\b|\\bclock\\s*\\.\\s*instant\\s*\\(",
@@ -433,6 +439,7 @@
         "`a.toInstant().compareTo(b.toInstant())` は、同じ瞬間なら `0`、`a` が先なら負、あとなら正の数になります。`if` で3つに分けます。"
       ],
       "solution": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        OffsetDateTime a = OffsetDateTime.parse(sc.next());\n        OffsetDateTime b = OffsetDateTime.parse(sc.next());\n\n        int c = a.toInstant().compareTo(b.toInstant());\n        if (c == 0) {\n            System.out.println(\"same\");\n        } else if (c < 0) {\n            System.out.println(\"before\");\n        } else {\n            System.out.println(\"after\");\n        }\n    }\n}\n",
+      "solutionNote": "オフセットが違う2つの時刻でも、`Instant` へ変換して `compareTo`（または `equals` / `isBefore` / `isAfter`）で比べれば、世界で同じ瞬間かどうかを正確に判定できます。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -471,6 +478,7 @@
             "地域の形で出すには `end.atZone(zone).format(DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm\"))` とします。"
           ],
           "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant start = Instant.parse(sc.next());\n        long minutes = sc.nextLong();\n        ZoneId zone = ZoneId.of(sc.next());\n        Instant end = start.plus(Duration.ofMinutes(minutes));\n        System.out.println(\"instant=\" + end);\n        System.out.println(\"local=\" + end.atZone(zone).format(DateTimeFormatter.ofPattern(\"yyyy-MM-dd HH:mm\")));\n    }\n}\n",
+          "solutionNote": "`Instant` へ `Duration.ofMinutes(minutes)` を足してから `atZone(zone)` で表示すると、夏時間切替をまたいでも「物理的にちょうどN分後」の現地時刻が得られます。",
           "sourceChecks": [
             {
               "pattern": "Duration\\s*\\.\\s*of|plusMinutes|ChronoUnit\\s*\\.\\s*MINUTES",
@@ -526,6 +534,7 @@
             "`now.isBefore(endExclusive)` なら `active`、そうでなければ `expired` です。"
           ],
           "solution": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant now = Instant.parse(sc.next());\n        ZoneId zone = ZoneId.of(sc.next());\n        LocalDate date = LocalDate.parse(sc.next());\n        Instant endExclusive = date.plusDays(1).atStartOfDay(zone).toInstant();\n        System.out.println(now.isBefore(endExclusive) ? \"active\" : \"expired\");\n    }\n}\n",
+          "solutionNote": "「その日の終わりまで有効」は翌日の `00:00`（`limitDate.plusDays(1).atStartOfDay(zone).toInstant()`）より前（`now.isBefore(endExclusive)`）と半開区間で判定すると、23:59:59.999 の端数漏れやDST境界ミスを防げます。",
           "sourceChecks": [
             {
               "pattern": "plusDays\\s*\\(\\s*1\\s*\\)",

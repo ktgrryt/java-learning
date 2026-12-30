@@ -68,6 +68,7 @@
         "`type.getClassLoader() == null` なら `bootstrap` です。"
       ],
       "solution": "import java.util.Scanner;\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        String name = new Scanner(System.in).next();\n        Class<?> type = Class.forName(name);\n        String module = type.getModule().isNamed() ? type.getModule().getName() : \"unnamed\";\n        String loader = type.getClassLoader() == null ? \"bootstrap\" : \"application\";\n        System.out.println(\"class=\" + type.getSimpleName());\n        System.out.println(\"module=\" + module);\n        System.out.println(\"loader=\" + loader);\n    }\n}\n",
+      "solutionNote": "`Class.forName` で取得した `Class<?>` から `getSimpleName()`・`getModule().getName()`・`getClassLoader()` を調べることで、JDK標準クラス（bootstrap loader = `null`）とアプリクラスの違いが見えます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -108,6 +109,7 @@
             "`if (mode.equals(\"init\"))` で分けて、それぞれ `type` に入れます。"
           ],
           "solution": "import java.util.*;\n\nclass Plugin {\n    static {\n        System.out.println(\"Pluginを初期化しました\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        String mode = sc.next();\n        String name = sc.next();\n        Class<?> type;\n        if (mode.equals(\"init\")) {\n            type = Class.forName(name);\n        } else {\n            type = Class.forName(name, false, Main.class.getClassLoader());\n        }\n\n        String module = type.getModule().isNamed() ? type.getModule().getName() : \"unnamed\";\n        System.out.println(\"name=\" + type.getSimpleName());\n        System.out.println(\"module=\" + module);\n        System.out.println(\"loader=\" + (type.getClassLoader() == null ? \"bootstrap\" : \"application\"));\n    }\n}\n",
+          "solutionNote": "`Class.forName(name, false, loader)` はクラス読み込みだけ行い `static` 初期化ブロックを走らせません。`true`（または通常の `Class.forName(name)`）で初めて初期化が実行されます。",
           "sourceChecks": [
             {
               "pattern": "Class\\s*\\.\\s*forName\\s*\\(",
@@ -234,6 +236,7 @@
         "`cache.size() > capacity` なら、`cache.keySet().iterator().next()` で先頭のキーを取り、`cache.remove(…)` で消します。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int capacity = sc.nextInt();\n        int n = sc.nextInt();\n        Map<String, Integer> cache = new LinkedHashMap<>(16, 0.75f, true);\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            cache.put(key, i);\n            if (cache.size() > capacity) {\n                String oldest = cache.keySet().iterator().next();\n                cache.remove(oldest);\n            }\n        }\n        System.out.println(cache.keySet());\n    }\n}\n",
+      "solutionNote": "`LinkedHashMap` をアクセス順（`accessOrder = true`）で生成し、`removeEldestEntry` で上限超えを追い出すと、メモリが増え続けない安全なLRUキャッシュを簡潔に作れます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -267,7 +270,8 @@
             "超えた文字数は `int excess = b.length() - max;` です。",
             "`excess > 0` なら `b.delete(0, excess);` で、先頭から `excess` 文字を消します。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int max = sc.nextInt();\n        int n = sc.nextInt();\n        StringBuilder b = new StringBuilder();\n        for (int i = 0; i < n; i++) {\n            b.append(sc.next());\n            int excess = b.length() - max;\n            if (excess > 0) {\n                b.delete(0, excess);\n            }\n        }\n        System.out.println(b);\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int max = sc.nextInt();\n        int n = sc.nextInt();\n        StringBuilder b = new StringBuilder();\n        for (int i = 0; i < n; i++) {\n            b.append(sc.next());\n            int excess = b.length() - max;\n            if (excess > 0) {\n                b.delete(0, excess);\n            }\n        }\n        System.out.println(b);\n    }\n}\n",
+          "solutionNote": "無制限に `StringBuilder` や `List` へ追記し続けるとヒープを食い潰します。保持上限（スライディングウィンドウ）を設けて古いデータを捨てる設計がリーク防止の基本です。"
         },
         {
           "kind": "applied",
@@ -328,7 +332,8 @@
           ],
           "rubric": [
             "diagnose"
-          ]
+          ],
+          "solutionNote": "実ヒープ計測では、不要になった参照が `static` コレクション等へ残り続けてGC回収できない箇所を特定し、上限やライフサイクルを切ることでメモリ使用量を安定させます。"
         }
       ],
       "quiz": [
@@ -434,6 +439,7 @@
         "③は `type.getSimpleName()` と、①②の変数をつなげて出力します。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int boot = 0;\n        int app = 0;\n        for (int i = 0; i < n; i++) {\n            Class<?> type = Class.forName(sc.next());\n            String module = type.getModule().isNamed() ? type.getModule().getName() : \"unnamed\";\n\n            String loader;\n            if (type.getClassLoader() == null) {\n                loader = \"bootstrap\";\n                boot++;\n            } else {\n                loader = \"application\";\n                app++;\n            }\n\n            System.out.println(\"simple=\" + type.getSimpleName() + \" module=\" + module + \" loader=\" + loader);\n        }\n        System.out.println(\"bootstrap=\" + boot + \" application=\" + app);\n    }\n}\n",
+      "solutionNote": "クラスの所属モジュールとローダを調べると、JDK本体（`java.base` 等・bootstrap）とユーザーコード（unnamed module・app loader）の境界を正確に判別できます。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -482,6 +488,7 @@
             "③は `cache.get(key) != null` で調べます。`containsKey` では「使った」ことにならず、並び順が変わりません。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int n = sc.nextInt();\n        int evicted = 0;\n        Map<String, Integer> cache = new LinkedHashMap<>(16, 0.75f, true);\n        for (int i = 0; i < n; i++) {\n            String op = sc.next();\n            String key = sc.next();\n\n            if (op.equals(\"put\")) {\n                cache.put(key, i);\n                if (cache.size() > limit) {\n                    String oldest = cache.keySet().iterator().next();\n                    cache.remove(oldest);\n                    evicted++;\n                }\n                System.out.println(\"put \" + key + \" size=\" + cache.size());\n            } else {\n                if (cache.get(key) != null) {\n                    System.out.println(\"hit \" + key);\n                } else {\n                    System.out.println(\"miss \" + key);\n                }\n            }\n        }\n        System.out.println(\"keys=\" + new ArrayList<>(cache.keySet()));\n        System.out.println(\"evicted=\" + evicted);\n    }\n}\n",
+          "solutionNote": "アクセス順 `LinkedHashMap` では `get` したキーも「最近使った」扱いになり追い出し順が後ろへ回ります。上限超過時に最も古く使われていない要素から自動で削除されます。",
           "sourceChecks": [
             {
               "pattern": "\\.iterator\\s*\\(|removeEldestEntry",
@@ -547,6 +554,7 @@
             "続けて `catch (IllegalStateException e) { }` を書くと、例外が起きても次の資源へ進めます。"
           ],
           "solution": "import java.util.*;\n\nclass Tracked implements AutoCloseable {\n    static int open;\n    private final String name;\n\n    Tracked(String name) {\n        this.name = name;\n        open++;\n        System.out.println(\"open \" + name);\n    }\n\n    void use(boolean fail) {\n        if (fail) {\n            System.out.println(\"error \" + name);\n            throw new IllegalStateException(name);\n        }\n        System.out.println(\"use \" + name);\n    }\n\n    public void close() {\n        open--;\n        System.out.println(\"close \" + name);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            boolean fail = sc.next().equals(\"fail\");\n            try (Tracked t = new Tracked(name)) {\n                t.use(fail);\n            } catch (IllegalStateException e) {\n                // error の行は use が出力済み。次の資源へ進む\n            }\n        }\n        System.out.println(\"open=\" + Tracked.open);\n    }\n}\n",
+          "solutionNote": "`AutoCloseable` を実装して `try-with-resources` で管理することで、ヒープ外のネイティブ資源（ファイル・ソケット・接続）もGC任せにせず確実に解放できます。",
           "sourceChecks": [
             {
               "pattern": "\\btry\\s*\\(",

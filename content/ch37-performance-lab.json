@@ -224,7 +224,8 @@
       "rubric": [
         "diagnose"
       ],
-      "extraTasks": []
+      "extraTasks": [],
+      "solutionNote": "`jcmd <pid> Thread.print` のスレッドダンプから「互いに相手が持つロックを待っている循環」を読み取り、ロック取得順序を統一してデッドロックを解消します。"
     },
     {
       "id": "37-3",
@@ -314,7 +315,8 @@
       "rubric": [
         "diagnose"
       ],
-      "extraTasks": []
+      "extraTasks": [],
+      "solutionNote": "勘で最適化せず、JFR（Java Flight Recorder）とGCログで実際に時間やメモリを消費しているホットスポットを計測してから原因を特定する手順が性能改善の王道です。"
     },
     {
       "id": "37-4",
@@ -351,6 +353,7 @@
         "配列の番号は `0` から始まるので、`sorted[rank - 1]` を返します。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    static long percentile(long[] sorted, int percent) {\n        int rank = (percent * sorted.length + 99) / 100;\n        return sorted[rank - 1];\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long[] xs = new long[n];\n        for (int i = 0; i < n; i++) xs[i] = sc.nextLong();\n        Arrays.sort(xs);\n        System.out.println(\"p50=\" + percentile(xs, 50) + \" p95=\" + percentile(xs, 95));\n    }\n}\n",
+      "solutionNote": "平均値だけでは一部の遅いリクエスト（テールレイテンシ）が隠れてしまいます。ソート済み配列から `ceil(p * n / 100)` 番目を引く p95 / p99 を使うことで、利用者が体感する遅さを捉えられます。",
       "quiz": [
         {
           "question": "小さな処理の速さを測るのに、JMHのような専用の道具を使うのはなぜでしょう。",
@@ -388,6 +391,7 @@
           "task": "性能改善の測定記録をレビューする\n\n「30%速くなったので採用したい」という報告が来ました。測り方はこうです。\n\n| | 改善前 | 改善後 |\n|---|---|---|\n| JDK | 21 | 25 |\n| 入力 | 10万件 | 1万件 |\n| 測り方 | ウォームアップして5回 | 初回の1回だけ |\n| エラー率 | 0% | 5% |\n\nどう判断するかを、選択肢のコードで `review/decision.json` に書いてください。\n\n- `comparison`（比べ方は正しいか）: `valid` 正しい / `invalid` 正しくない\n- `next`（次にすること）: `fastest-only` いちばん速かった1回を結果にする / `same-conditions-repeat` 条件をそろえて、何回も測り直す\n- `adopt`（採用するか）: `adopt` 30%速いので採用する / `hold` 正しさとエラー率も確かめてから決める",
           "starterContent": "{\n  \"comparison\": \"TODO\",\n  \"next\": \"TODO\",\n  \"adopt\": \"TODO\"\n}\n",
           "solution": "{\n  \"comparison\": \"invalid\",\n  \"next\": \"same-conditions-repeat\",\n  \"adopt\": \"hold\"\n}\n",
+          "solutionNote": "性能比較の記録では、ウォームアップ有無・データ量・入力条件・環境差がそろっているかを点検し、条件の異なる数字から早計な結論を出さないことが重要です。",
           "artifact": {
             "path": "review/decision.json",
             "format": "json",
