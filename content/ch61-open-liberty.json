@@ -73,7 +73,7 @@
       "objectiveIds": [
         "ch61-o1"
       ],
-      "explanation": "この回でできるようになること … **サーバー側が持つ機能とアプリ側で作る部分の境目を整理し、無駄な同梱のないすっきりした構成を組めるようになる**。\n\nOpen Libertyは、Jakarta EEとMicroProfileの仕様に沿ったアプリケーションを動かすための軽量なアプリケーションサーバーです。ここでいうサーバーは物理マシンの意味ではなく、HTTP受付、DI、トランザクション、セキュリティなど、業務アプリが共通して必要とする実行機能を提供するランタイムです。アプリはJakarta RESTなどの標準APIを使い、Open Libertyがその処理を実装します。\n\n最初に、この章で使う4つの言葉を区別します。\n\n- 仕様: 「このAPIはどう書き、どう動くべきか」という共通ルールです。Jakarta EEやMicroProfileが定めます。\n- 実装: 仕様どおりに実際の処理を行うソフトウェアです。Open Libertyがこの役割を担います。\n- ランタイム／アプリケーションサーバー: アプリを起動し、HTTP、DI、トランザクションなどを提供する実行環境です。\n- WAR（Web Application Archive）: コンパイル済みクラスや設定をまとめたWebアプリの配布ファイルです。Open Libertyへ配置して実行します。\n\n## 使う機能は、サーバーが持っている\n\nだから、アプリの中には入れません。`pom.xml` の `scope` に、`provided`（サーバーが用意する）と書きます。\n\n```xml\n<dependency>\n  <groupId>jakarta.platform</groupId>\n  <artifactId>jakarta.jakartaee-api</artifactId>\n  <version>11.0.0</version>\n  <!-- コンパイルには要るが、実行時はサーバーが用意する -->\n  <scope>provided</scope>\n</dependency>\n```\n\n`provided` を付け忘れるとAPIがWARへ同梱され、**サーバーが持つ実装と二重になります。**起動時のエラーや、原因の分かりにくい不具合の元になります。\n\n成果物の形と、Open Liberty用のプラグインも `pom.xml` に書きます。\n\n```xml\n<packaging>war</packaging>\n\n<build>\n  <plugins>\n    <plugin>\n      <groupId>io.openliberty.tools</groupId>\n      <artifactId>liberty-maven-plugin</artifactId>\n      <version>3.12.2</version>\n    </plugin>\n  </plugins>\n</build>\n```\n\n## ファイルの置き場所\n\nアプリのJARにWebサーバーを組み込む構成もありますが、Open Libertyではランタイムの構成とアプリの成果物を分けて扱います。典型的なMavenプロジェクトは次の役割に分かれます。\n\n```text\npom.xml                         依存関係とLiberty Maven Plugin\nsrc/main/java                   Jakarta EE / MicroProfileのコード\nsrc/main/liberty/config/\n  server.xml                    有効にする機能、HTTPポートなど\ntarget/*.war                    配布するアプリケーション\n```\n\n:::more 開発中の動かし方\n`server.xml`はOpen Libertyランタイムの設定です。アプリコードを書き換えずに、ポート、Feature、データソースなどの環境構成を変えられます。`mvn liberty:dev`を実行すると、サーバーを起動したままコードや設定の変更を検出して再コンパイル・再配置できます。Enterキーでテストを実行でき、`-DhotTests`を付ければ変更時の自動テストも可能です。最初の手順は次の通りです。\n\n```bash\nmvn liberty:dev\ncurl 'http://localhost:9080/api/greeting?name=Java'\n# Ctrl+Cで終了\nmvn test\nmvn package\n```\n\nWARは「古い形式だから必ず避けるもの」ではありません。アプリとランタイム構成を分離し、組織で標準化したサーバー運用に載せやすい成果物です。コンテナではOpen Libertyのイメージへ`server.xml`とWARを組み込めます。まずは`labs/frameworks/open-liberty`の最小アプリで、コード、`server.xml`、実行コマンドの関係を確認してください。\n:::\n",
+      "explanation": "この回でできるようになること … **サーバー側が持つ機能とアプリ側で作る部分の境目を整理し、無駄な同梱のないすっきりした構成を組めるようになる**。\n\nOpen Libertyは、Jakarta EEとMicroProfileの仕様に沿ったアプリケーションを動かすための軽量なアプリケーションサーバーです。ここでいうサーバーは物理マシンの意味ではなく、HTTP受付、DI、トランザクション、セキュリティなど、業務アプリが共通して必要とする実行機能を提供するランタイムです。アプリはJakarta RESTなどの標準APIを使い、Open Libertyがその処理を実装します。\n\n最初に、この章で使う4つの言葉を区別します。\n\n- 仕様: 「このAPIはどう書き、どう動くべきか」という共通ルールです。Jakarta EEやMicroProfileが定めます。\n- 実装: 仕様どおりに実際の処理を行うソフトウェアです。Open Libertyがこの役割を担います。\n- ランタイム／アプリケーションサーバー: アプリを起動し、HTTP、DI、トランザクションなどを提供する実行環境です。\n- WAR（Web Application Archive）: コンパイル済みクラスや設定をまとめたWebアプリの配布ファイルです。Open Libertyへ配置して実行します。\n\n## 使う機能は、サーバーが持っている\n\nだから、アプリの中には入れません。`pom.xml` の `scope` に、`provided`（サーバーが用意する）と書きます。\n\n```xml\n<dependency>\n  <groupId>jakarta.platform</groupId>\n  <artifactId>jakarta.jakartaee-api</artifactId>\n  <version>11.0.0</version>\n  <!-- コンパイルには要るが、実行時はサーバーが用意する -->\n  <scope>provided</scope>\n</dependency>\n```\n\n`provided` を付け忘れるとAPIがWARへ同梱され、**サーバーが持つ実装と二重になります。**起動時のエラーや、原因の分かりにくい不具合の元になります。\n\n成果物の形と、Open Liberty用のプラグインも `pom.xml` に書きます。\n\n```xml\n<packaging>war</packaging>\n\n<build>\n  <plugins>\n    <plugin>\n      <groupId>io.openliberty.tools</groupId>\n      <artifactId>liberty-maven-plugin</artifactId>\n      <version>3.12.2</version>\n    </plugin>\n  </plugins>\n</build>\n```\n\n## ファイルの置き場所\n\nアプリのJARにWebサーバーを組み込む構成もありますが、Open Libertyではランタイムの構成とアプリの成果物を分けて扱います。典型的なMavenプロジェクトは次の役割に分かれます。\n\n```text\npom.xml                         依存関係とLiberty Maven Plugin\nsrc/main/java                   Jakarta EE / MicroProfileのコード\nsrc/main/liberty/config/\n  server.xml                    有効にする機能、HTTPポートなど\ntarget/*.war                    配布するアプリケーション\n```\n\n:::more 開発中の動かし方\n`server.xml`はOpen Libertyランタイムの設定です。アプリコードを書き換えずに、ポート、Feature、データソースなどの環境構成を変えられます。`mvn liberty:dev`を実行すると、サーバーを起動したままコードや設定の変更を検出して再コンパイル・再配置できます。Enterキーでテストを実行でき、`-DhotTests`を付ければ変更時の自動テストも可能です。最初の手順は次の通りです。\n\n```bash\nmvn liberty:dev\ncurl 'http://localhost:9080/api/greeting?name=Java'\n# Ctrl+Cで終了\nmvn test\nmvn package\n```\n\nWARは「古い形式だから必ず避けるもの」ではありません。アプリとランタイム構成を分離し、組織で標準化したサーバー運用に載せやすい成果物です。コンテナではOpen Libertyのイメージへ`server.xml`とWARを組み込めます。まずは`labs/frameworks/open-liberty`の最小アプリで、コード、`server.xml`、実行コマンドの関係を確認してください。\n:::\n\n:::more 現場でよくある失敗（NG → OK）\n- **NG:** アプリのWARの中にサーバー標準ライブラリまで同梱してしまい、クラスローダ衝突を起こす → **OK:** サーバーが提供する Jakarta EE API は `provided` スコープにし、機能追加は `server.xml` 側で宣言する\n:::",
       "samples": [],
       "task": "アプリをOpen Libertyに置いて動かせるように、`pom.xml` を直します。今は、サーバーが持っているはずの機能まで、アプリの中に入れる書き方になっています。\n\n1. `<packaging>` を `war` にする\n2. `jakarta.jakartaee-api` に `<scope>provided</scope>` を付ける\n3. `microprofile-health-api` にも、同じ `scope` を付ける\n4. `<build>` の `<plugins>` の中に、`liberty-maven-plugin` を書く（`groupId` は `io.openliberty.tools`）\n\n`junit-jupiter` の `<scope>test</scope>` は、そのまま残します。\n\n書き方は、解説の例を見てください。",
       "hints": [
@@ -264,6 +264,11 @@
           "label": "1つだけ",
           "stdin": "GET /api/stock?item=milk\n",
           "expected": "200 OK {\"item\":\"milk\",\"count\":0}"
+        },
+        {
+          "label": "coffeeを複数回問い合わせる",
+          "stdin": "GET /api/stock?item=coffee\nGET /api/stock?item=coffee\n",
+          "expected": "200 OK {\"item\":\"coffee\",\"count\":12}\n200 OK {\"item\":\"coffee\",\"count\":12}"
         }
       ],
       "hints": [
@@ -375,6 +380,11 @@
               "label": "ほかの商品",
               "stdin": "GET /api/stock/tea\nGET /api/stock/juice\n",
               "expected": "200 OK {\"item\":\"tea\",\"count\":3}\n404 Not Found {\"message\":\"juice は扱っていません\"}"
+            },
+            {
+              "label": "無い商品だけの問い合わせ",
+              "stdin": "GET /api/stock/soda\n",
+              "expected": "404 Not Found {\"message\":\"soda は扱っていません\"}"
             }
           ],
           "hints": [
@@ -541,7 +551,7 @@
       "objectiveIds": [
         "ch61-o5"
       ],
-      "explanation": "この回でできるようになること … **サーバー本体の安全な更新とアプリ機能の切り替えを分けて計画し、長く安心して保守し続けられる運用を描けるようになる**。\n\nOpen LibertyのZero Migration Architectureは、ランタイム本体を新しくしても、アプリが指定するversioned featureを維持することで、そのFeatureのAPIと動作をできるだけ保つ設計です。目的は、セキュリティ修正やバグ修正を含む新しいOpen Libertyランタイムへ継続的に上げやすくすることです。\n\n```text\n変更前: Open Liberty旧版 + restfulWS-4.0\n変更後: Open Liberty新版 + restfulWS-4.0\n                              ↑ Feature版は同じ\n```\n\n## サーバーの更新と、機能の版上げは別\n\nこのランタイム更新と、`restfulWS-4.0`から将来の新しいFeature版へ変えるAPI仕様更新は別です。後者では仕様差に合わせたコード・設定変更が必要になる可能性があります。「Zero Migrationだからテスト不要」「すべての変更が無条件で互換」という意味ではありません。\n\n:::more それでも影響が出ることがある場合\n互換性の中心は、Open Libertyが文書化して提供する構成とFeatureです。Java自体の版を変える、アプリが直接使うサードパーティライブラリを変える、文書化されていない内部動作へ依存する、セキュリティ上どうしても挙動修正が必要になる、といった場合は別の影響があり得ます。ランタイム更新でも回帰テストと段階リリースは行います。\n\n:::\n\n## 2つに分けて計画する\n\n実務では次の2本を分けて計画します。\n\n1. 定期的なランタイム更新: Feature版は維持し、脆弱性修正を早く取り込む。自動テスト、起動確認、主要APIのスモークテストを行う。\n2. 計画的な仕様更新: Feature版やJakarta EE platform版を上げ、仕様差、非推奨API、コード、設定を調査して移行する。\n\n100個のサービスでランタイム更新のたびに全コード移行が必要になる状況を避け、ランタイム保守とAPI仕様移行を別の速度で進められることが、Zero Migrationの実務的な価値です。",
+      "explanation": "この回でできるようになること … **サーバー本体の安全な更新とアプリ機能の切り替えを分けて計画し、長く安心して保守し続けられる運用を描けるようになる**。\n\nOpen LibertyのZero Migration Architectureは、ランタイム本体を新しくしても、アプリが指定するversioned featureを維持することで、そのFeatureのAPIと動作をできるだけ保つ設計です。目的は、セキュリティ修正やバグ修正を含む新しいOpen Libertyランタイムへ継続的に上げやすくすることです。\n\n```text\n変更前: Open Liberty旧版 + restfulWS-4.0\n変更後: Open Liberty新版 + restfulWS-4.0\n                              ↑ Feature版は同じ\n```\n\n## サーバーの更新と、機能の版上げは別\n\nこのランタイム更新と、`restfulWS-4.0`から将来の新しいFeature版へ変えるAPI仕様更新は別です。後者では仕様差に合わせたコード・設定変更が必要になる可能性があります。「Zero Migrationだからテスト不要」「すべての変更が無条件で互換」という意味ではありません。\n\n:::more それでも影響が出ることがある場合\n互換性の中心は、Open Libertyが文書化して提供する構成とFeatureです。Java自体の版を変える、アプリが直接使うサードパーティライブラリを変える、文書化されていない内部動作へ依存する、セキュリティ上どうしても挙動修正が必要になる、といった場合は別の影響があり得ます。ランタイム更新でも回帰テストと段階リリースは行います。\n\n:::\n\n## 2つに分けて計画する\n\n実務では次の2本を分けて計画します。\n\n1. 定期的なランタイム更新: Feature版は維持し、脆弱性修正を早く取り込む。自動テスト、起動確認、主要APIのスモークテストを行う。\n2. 計画的な仕様更新: Feature版やJakarta EE platform版を上げ、仕様差、非推奨API、コード、設定を調査して移行する。\n\n100個のサービスでランタイム更新のたびに全コード移行が必要になる状況を避け、ランタイム保守とAPI仕様移行を別の速度で進められることが、Zero Migrationの実務的な価値です。\n\n:::more 現場でよくある失敗（NG → OK）\n- **NG:** 「Zero Migration だから検証不要」と誤解し、ランタイム更新をテストなしで本番投入する → **OK:** 互換性の高いマイナー更新でも自動テストと疎通確認を通し、メジャー版切替時は仕様変更点を確認する\n:::",
       "samples": [],
       "quiz": [
         {
@@ -587,7 +597,7 @@
         "ch61-o3",
         "ch61-o4"
       ],
-      "explanation": "この回でできるようになること … **開発中の素早い確認から実サーバーでの検証・高速起動の特徴までを押さえ、状況に合う試し方を選べるようになる**。\n\n## テスト\n\nOpen Libertyでも、純粋なServiceのJUnit、Resourceの境界テスト、実サーバーを起動する結合テストを分けます。`liberty:dev`では変更を反映しながらテストでき、MavenのFailsafe Pluginを組み合わせれば、サーバー起動後にHTTP経由の統合テストを実行できます。本番と同じFeature、設定、Java版で確認することが大切です。\n\n## 運用\n\n運用ではMicroProfile Health、構造化ログ、メトリクス、トレースを監視基盤へ接続します。`server.xml`や環境変数は成果物と同様にレビューし、Featureの変更、ポート、TLS、データソース、秘密情報の渡し方を管理します。コンテナではランタイムイメージの更新とアプリWARの更新を分けて追跡できます。\n\n## InstantOn … 途中まで起動した状態を保存しておく\n\nInstantOnはOpen Liberty固有の起動高速化手段です。CRIU（実行中プロセスの状態を保存・復元するLinuxの仕組み）を使い、JVMとアプリを途中まで起動したcheckpointをイメージへ保存します。コンテナ起動時は通常の初期化を最初から繰り返さずrestoreするため、ミリ秒単位の起動を狙えます。アプリをOS向けのネイティブ実行ファイルへ事前コンパイルする方式とは異なり、JVM/JITの実行特性を保ったまま高速起動を狙う方法です。\n\n:::more InstantOnを使うときの条件（確認クイズに1問出ます）\nただしInstantOnは通常起動のスイッチではありません。Linux、CRIU、対応JDK、コンテナ権限、対応Featureなどの条件を確認する必要があります。checkpoint時に秘密情報や外部接続を固定しないよう、初期化をcheckpoint前とrestore後のどちらで行うかも設計します。まず通常のJVM起動を正しく運用し、起動時間が要件上の問題になったときに測定して採用してください。\n\n起動の速さだけで製品を選ばず、長時間稼働時の性能、メモリ、ビルド・運用の複雑さ、プラットフォーム制約を合わせて比較します。\n\n:::\n\n必須演習ではOpen Libertyの`server.xml`、Jakarta Validation、MicroProfile Healthを編集し、実サーバーのHTTP応答を確認します。InstantOn対応表をJavaで分類する問題は任意です。",
+      "explanation": "この回でできるようになること … **開発中の素早い確認から実サーバーでの検証・高速起動の特徴までを押さえ、状況に合う試し方を選べるようになる**。\n\n## テスト\n\nOpen Libertyでも、純粋なServiceのJUnit、Resourceの境界テスト、実サーバーを起動する結合テストを分けます。`liberty:dev`では変更を反映しながらテストでき、MavenのFailsafe Pluginを組み合わせれば、サーバー起動後にHTTP経由の統合テストを実行できます。本番と同じFeature、設定、Java版で確認することが大切です。\n\n## 運用\n\n運用ではMicroProfile Health、構造化ログ、メトリクス、トレースを監視基盤へ接続します。`server.xml`や環境変数は成果物と同様にレビューし、Featureの変更、ポート、TLS、データソース、秘密情報の渡し方を管理します。コンテナではランタイムイメージの更新とアプリWARの更新を分けて追跡できます。\n\n## InstantOn … 途中まで起動した状態を保存しておく\n\nInstantOnはOpen Liberty固有の起動高速化手段です。CRIU（実行中プロセスの状態を保存・復元するLinuxの仕組み）を使い、JVMとアプリを途中まで起動したcheckpointをイメージへ保存します。コンテナ起動時は通常の初期化を最初から繰り返さずrestoreするため、ミリ秒単位の起動を狙えます。アプリをOS向けのネイティブ実行ファイルへ事前コンパイルする方式とは異なり、JVM/JITの実行特性を保ったまま高速起動を狙う方法です。\n\n:::more InstantOnを使うときの条件（確認クイズに1問出ます）\nただしInstantOnは通常起動のスイッチではありません。Linux、CRIU、対応JDK、コンテナ権限、対応Featureなどの条件を確認する必要があります。checkpoint時に秘密情報や外部接続を固定しないよう、初期化をcheckpoint前とrestore後のどちらで行うかも設計します。まず通常のJVM起動を正しく運用し、起動時間が要件上の問題になったときに測定して採用してください。\n\n起動の速さだけで製品を選ばず、長時間稼働時の性能、メモリ、ビルド・運用の複雑さ、プラットフォーム制約を合わせて比較します。\n\n:::\n\n必須演習ではOpen Libertyの`server.xml`、Jakarta Validation、MicroProfile Healthを編集し、実サーバーのHTTP応答を確認します。InstantOn対応表をJavaで分類する問題は任意です。\n\n:::more 現場でよくある失敗（NG → OK）\n- **NG:** 起動時スナップショット（InstantOn）を取る前に接続先固有の秘密値を焼き込んでしまう → **OK:** 環境固有の接続先や認証情報はチェックポイント復元後の実行時環境変数から読み込む\n:::",
       "samples": [],
       "quiz": [
         {
@@ -753,6 +763,11 @@
             {
               "label": "DBが動いている",
               "stdin": "[要求]\nGET /health/live\nGET /health/ready\n",
+              "expected": "200 OK {\"status\":\"UP\",\"checks\":[{\"name\":\"process\",\"status\":\"UP\"}]}\n200 OK {\"status\":\"UP\",\"checks\":[{\"name\":\"database\",\"status\":\"UP\"}]}"
+            },
+            {
+              "label": "明示的にdemo.db.up=trueを指定",
+              "stdin": "[microprofile-config.properties]\ndemo.db.up=true\n[要求]\nGET /health/live\nGET /health/ready\n",
               "expected": "200 OK {\"status\":\"UP\",\"checks\":[{\"name\":\"process\",\"status\":\"UP\"}]}\n200 OK {\"status\":\"UP\",\"checks\":[{\"name\":\"database\",\"status\":\"UP\"}]}"
             }
           ],

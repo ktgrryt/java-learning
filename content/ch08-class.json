@@ -956,6 +956,49 @@
               "message": "コンストラクタの中で `next` を1つ進めてください（`next++` や `next += 1` など）。"
             }
           ]
+        },
+        {
+          "kind": "applied",
+          "required": false,
+          "rubric": [
+            "diagnose",
+            "implement"
+          ],
+          "objectiveIds": [
+            "ch08-o1"
+          ],
+          "task": "【発展・デバッグ】名札を表示するコードに **2つのバグ** があります。直して正しく動くようにしてください。\n\n- 1つ目: 名前が `\"-\"` のとき `User` を作らず `null` のままにしているが、`format` が `null` を確認せず `NullPointerException` で落ちる（`null` なら `\"ゲスト\"` を返す）\n- 2つ目: `User` のコンストラクタで `name = name;` と書いてしまい、フィールドが初期化されず `null` になる\n\n入力は1語です。`\"-\"` なら `ゲスト`、それ以外ならその名前を出力します。",
+          "starterCode": "import java.util.Scanner;\n\nclass User {\n    String name;\n\n    User(String name) {\n        name = name;\n    }\n}\n\npublic class Main {\n    static String format(User user) {\n        return user.name;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String input = sc.next();\n        User u = input.equals(\"-\") ? null : new User(input);\n        System.out.println(format(u));\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "通常の名前",
+              "stdin": "Taro",
+              "expected": "Taro"
+            },
+            {
+              "label": "未登録（null）",
+              "stdin": "-",
+              "expected": "ゲスト"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "日本語の名前",
+              "stdin": "花子",
+              "expected": "花子"
+            },
+            {
+              "label": "1文字の名前",
+              "stdin": "A",
+              "expected": "A"
+            }
+          ],
+          "hints": [
+            "コンストラクタで引数とフィールドが同じ名前のときは `this.name = name;` と書きます。",
+            "`format` の先頭で `if (user == null) { return \"ゲスト\"; }` と確認してから `user.name` を返します。"
+          ],
+          "solution": "import java.util.Scanner;\n\nclass User {\n    String name;\n\n    User(String name) {\n        this.name = name;\n    }\n}\n\npublic class Main {\n    static String format(User user) {\n        if (user == null) {\n            return \"ゲスト\";\n        }\n        return user.name;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String input = sc.next();\n        User u = input.equals(\"-\") ? null : new User(input);\n        System.out.println(format(u));\n    }\n}\n",
+          "solutionNote": "コンストラクタの `name = name;` は仮引数自身への代入になり、フィールドは既定値 `null` のまま残ります。`this.name = name;` でフィールドを初期化し、参照を使う前に `user == null` を確認するのが基本です。"
         }
       ]
     }

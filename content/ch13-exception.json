@@ -963,6 +963,54 @@
               "message": "`Resource` は `try (Resource r = new Resource())` の形（try-with-resources）で開いてください。"
             }
           ]
+        },
+        {
+          "kind": "applied",
+          "required": false,
+          "rubric": [
+            "diagnose",
+            "implement"
+          ],
+          "objectiveIds": [
+            "ch13-o2"
+          ],
+          "task": "【発展・デバッグ】数値を割って結果を表示するコードが、どのエラーでも `その他` としか出力できない不具合があります。\n\n今は `catch (Exception e)` 1つだけで全部まとめて受け止めているため、エラーの種類を区別できていません。\n- 数値以外（`NumberFormatException`）なら `数値エラー`\n- 0除算（`ArithmeticException`）なら `0除算`\n- それ以外の例外は `その他`\nと区別して出力するよう、`catch` の並び順に気をつけて直してください。\n\n入力は2つの語（割られる数と割る数）です。正常なら整数除算の商を出力します。",
+          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String aText = sc.next();\n        String bText = sc.next();\n        try {\n            int a = Integer.parseInt(aText);\n            int b = Integer.parseInt(bText);\n            System.out.println(a / b);\n        } catch (Exception e) {\n            System.out.println(\"その他\");\n        }\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "正常な割り算",
+              "stdin": "20 4",
+              "expected": "5"
+            },
+            {
+              "label": "0で割る",
+              "stdin": "20 0",
+              "expected": "0除算"
+            },
+            {
+              "label": "数値以外",
+              "stdin": "abc 4",
+              "expected": "数値エラー"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "2つ目が数値以外",
+              "stdin": "10 xyz",
+              "expected": "数値エラー"
+            },
+            {
+              "label": "負の数の割り算",
+              "stdin": "-9 2",
+              "expected": "-4"
+            }
+          ],
+          "hints": [
+            "`catch` は上から順に判定されるため、具体的な例外（子クラス）を先に、広い `Exception` を最後に並べます。",
+            "`catch (Exception e)` の上に `catch (NumberFormatException e)` と `catch (ArithmeticException e)` を書き足します。"
+          ],
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String aText = sc.next();\n        String bText = sc.next();\n        try {\n            int a = Integer.parseInt(aText);\n            int b = Integer.parseInt(bText);\n            System.out.println(a / b);\n        } catch (NumberFormatException e) {\n            System.out.println(\"数値エラー\");\n        } catch (ArithmeticException e) {\n            System.out.println(\"0除算\");\n        } catch (Exception e) {\n            System.out.println(\"その他\");\n        }\n    }\n}\n",
+          "solutionNote": "親クラスの `Exception` を先に書くと、それより下の `catch` に永遠に到達できないためJavaはコンパイルエラーで止めてくれます。具体的な例外ほど上、広い例外ほど下へ並べるのがルールです。"
         }
       ],
       "sourceChecks": [

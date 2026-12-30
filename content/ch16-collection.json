@@ -1076,6 +1076,49 @@
               "message": "新しいリストを作るのではなく、`values` から `remove` で削除してください。"
             }
           ]
+        },
+        {
+          "kind": "applied",
+          "required": false,
+          "rubric": [
+            "diagnose",
+            "implement"
+          ],
+          "objectiveIds": [
+            "ch16-o3"
+          ],
+          "task": "【発展・デバッグ】リストから負の数をすべて取り除くコードが、実行時に `ConcurrentModificationException` で落ちてしまいます。\n\n拡張 `for` の途中で `list.remove(...)` を呼んでいるのが原因です。安全な削除方法（`removeIf` など）へ直して、残った要素を出力してください。\n\n入力は、要素数 `n`（1以上）と `n` 個の整数です。",
+          "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> list = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            list.add(sc.nextInt());\n        }\n\n        for (Integer x : list) {\n            if (x < 0) {\n                list.remove(x);\n            }\n        }\n        System.out.println(list);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "正と負が混ざる",
+              "stdin": "5 3 -1 0 -4 2",
+              "expected": "[3, 0, 2]"
+            },
+            {
+              "label": "すべて負の数",
+              "stdin": "3 -1 -2 -3",
+              "expected": "[]"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "負の数が無い",
+              "stdin": "3 10 20 30",
+              "expected": "[10, 20, 30]"
+            },
+            {
+              "label": "連続して負の数がある",
+              "stdin": "4 -5 -6 7 -8",
+              "expected": "[7]"
+            }
+          ],
+          "hints": [
+            "拡張 `for` ループの中で `list.remove(...)` を呼ぶと、イテレータが変更を検知して例外を投げます。",
+            "ループ全体を `list.removeIf(x -> x < 0);` の1行へ置き換えると、安全かつ簡潔に条件削除できます。"
+          ],
+          "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> list = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            list.add(sc.nextInt());\n        }\n\n        list.removeIf(x -> x < 0);\n        System.out.println(list);\n    }\n}\n",
+          "solutionNote": "拡張 `for` は裏で `Iterator` を使って走査しているため、本体から直接 `list.remove` すると `ConcurrentModificationException` になります。条件に合う要素を消すときは `removeIf` を使うのが最も簡潔で、明示的に `Iterator#remove` を使う別解もあります。"
         }
       ]
     }

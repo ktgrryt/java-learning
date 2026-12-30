@@ -822,6 +822,54 @@
               "message": "外側の配列と、行ごとの内側の配列の両方を作ってください（`new int[r][]` を作ってから、行ごとに `table[i] = new int[k];`）。"
             }
           ]
+        },
+        {
+          "kind": "applied",
+          "required": false,
+          "rubric": [
+            "diagnose",
+            "implement"
+          ],
+          "objectiveIds": [
+            "ch06-o2"
+          ],
+          "task": "【発展・デバッグ】配列の最大値を求めるコードに **2つのバグ** が入っています。直して正しく動くようにしてください。\n\n- 1つ目: 配列がすべて負の数のときに `0` が出力されてしまう\n- 2つ目: `for` ループの条件ミスで範囲外エラー（`ArrayIndexOutOfBoundsException`）になる\n\n入力は、要素数 `n`（1以上）と、`n` 個の整数です。最大値を1行で出力します。",
+          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] a = new int[n];\n        for (int i = 0; i < n; i++) {\n            a[i] = sc.nextInt();\n        }\n\n        int max = 0;\n        for (int i = 0; i <= a.length; i++) {\n            if (a[i] > max) {\n                max = a[i];\n            }\n        }\n        System.out.println(max);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "すべて負の数",
+              "stdin": "3 -5 -2 -9",
+              "expected": "-2"
+            },
+            {
+              "label": "正と負が混ざる",
+              "stdin": "4 -10 3 0 8",
+              "expected": "8"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "1要素だけ（負）",
+              "stdin": "1 -42",
+              "expected": "-42"
+            },
+            {
+              "label": "先頭が最大",
+              "stdin": "3 100 50 20",
+              "expected": "100"
+            },
+            {
+              "label": "末尾が最大",
+              "stdin": "3 -10 -20 -1",
+              "expected": "-1"
+            }
+          ],
+          "hints": [
+            "最大値の初期値は `0` ではなく、配列の先頭要素 `a[0]` にします。",
+            "配列の有効な添字は `0` から `a.length - 1` までなので、ループ条件は `i <= a.length` ではなく `i < a.length` に直します。"
+          ],
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] a = new int[n];\n        for (int i = 0; i < n; i++) {\n            a[i] = sc.nextInt();\n        }\n\n        int max = a[0];\n        for (int i = 1; i < a.length; i++) {\n            if (a[i] > max) {\n                max = a[i];\n            }\n        }\n        System.out.println(max);\n    }\n}\n",
+          "solutionNote": "最大・最小探索の2大バグである「初期値 `0` 固定（負数で破綻）」と「`<= a.length` の境界超過」を直しています。初期値を `a[0]` にしたらループは `i = 1` から始めても `i = 0` から始めても正しく動きます。"
         }
       ]
     }

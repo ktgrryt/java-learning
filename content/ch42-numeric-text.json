@@ -471,6 +471,49 @@
               "message": "個数のあふれは `Math.addExact` で検出します。"
             }
           ]
+        },
+        {
+          "kind": "applied",
+          "required": false,
+          "rubric": [
+            "diagnose",
+            "implement"
+          ],
+          "objectiveIds": [
+            "ch42-o1"
+          ],
+          "task": "【発展・デバッグ】商品の合計金額を計算するコードに、**金額計算のバグ** があります。`double` の2進丸め誤差で `0.1 + 0.2` が `0.30000000000000004` のようにずれる不具合です。\n\n文字列から `BigDecimal` を作って正確に加算し、小数2桁（`RoundingMode.HALF_UP`）で出力するように直してください。\n\n入力は、2つの金額（文字列）です。`0.1 0.2` なら `0.30` と出力します。",
+          "starterCode": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String aText = sc.next();\n        String bText = sc.next();\n\n        double sum = Double.parseDouble(aText) + Double.parseDouble(bText);\n        System.out.println(sum);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "0.1 + 0.2",
+              "stdin": "0.1 0.2",
+              "expected": "0.30"
+            },
+            {
+              "label": "税込み端数の四捨五入",
+              "stdin": "1.005 2.000",
+              "expected": "3.01"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "整数入力",
+              "stdin": "100 250",
+              "expected": "350.00"
+            },
+            {
+              "label": "細かい小数",
+              "stdin": "19.99 0.01",
+              "expected": "20.00"
+            }
+          ],
+          "hints": [
+            "`Double.parseDouble` を使わず、`new BigDecimal(aText)` と `new BigDecimal(bText)` で直接10進数として読み込みます。",
+            "`.add(...)` で足したあと、`.setScale(2, RoundingMode.HALF_UP)` で小数2桁へそろえて出力します。"
+          ],
+          "solution": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String aText = sc.next();\n        String bText = sc.next();\n\n        BigDecimal sum = new BigDecimal(aText)\n                .add(new BigDecimal(bText))\n                .setScale(2, RoundingMode.HALF_UP);\n        System.out.println(sum);\n    }\n}\n",
+          "solutionNote": "`double` を経由してから `new BigDecimal(double)` へ渡すと2進丸め誤差がそのまま残ってしまいます。金額は入力の文字列から直接 `new BigDecimal(String)` を作り、`setScale` で丸めモードを明示するのが鉄則です。"
         }
       ],
       "quiz": [

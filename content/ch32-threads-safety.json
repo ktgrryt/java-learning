@@ -620,6 +620,49 @@
               "message": "ロックを取る前に2つの口座IDを比べ、小さい方から取ってください（`from.id < to.id ? from : to`）。`from` → `to` の順で取ると、逆向きの送金と組んだときにデッドロックします。"
             }
           ]
+        },
+        {
+          "kind": "applied",
+          "required": false,
+          "rubric": [
+            "diagnose",
+            "implement"
+          ],
+          "objectiveIds": [
+            "32-o2"
+          ],
+          "task": "【発展・デバッグ】複数スレッドで合計回数を数えるコードに **2つの並行バグ** があります。直してください。\n\n- 1つ目: 共有の `int[] count` を保護せず `count[0]++` しているため、更新が競合して数え漏れる\n- 2つ目: 起動したスレッドの完了を `join()` で待たずに出力しているため、途中の値が出てしまう\n\n入力は1以上の整数2つ `workers loops` です。期待する合計 `workers * loops` を正しく出力します。",
+          "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int workers = sc.nextInt();\n        int loops = sc.nextInt();\n\n        int[] count = {0};\n        List<Thread> threads = new ArrayList<>();\n        for (int w = 0; w < workers; w++) {\n            Thread t = new Thread(() -> {\n                for (int i = 0; i < loops; i++) {\n                    count[0]++;\n                }\n            });\n            t.start();\n            threads.add(t);\n        }\n        System.out.println(count[0]);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "4スレッド×5000回",
+              "stdin": "4 5000",
+              "expected": "20000"
+            },
+            {
+              "label": "2スレッド×1000回",
+              "stdin": "2 1000",
+              "expected": "2000"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "8スレッド×5000回",
+              "stdin": "8 5000",
+              "expected": "40000"
+            },
+            {
+              "label": "1スレッド×100回",
+              "stdin": "1 100",
+              "expected": "100"
+            }
+          ],
+          "hints": [
+            "`int[] count = {0};` を `AtomicInteger count = new AtomicInteger();` に変え、加算は `count.incrementAndGet();` にします。",
+            "出力の前に `for (Thread t : threads) { t.join(); }` を入れて、全スレッドが終わるのを待ちます。"
+          ],
+          "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int workers = sc.nextInt();\n        int loops = sc.nextInt();\n\n        AtomicInteger count = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        for (int w = 0; w < workers; w++) {\n            Thread t = new Thread(() -> {\n                for (int i = 0; i < loops; i++) {\n                    count.incrementAndGet();\n                }\n            });\n            t.start();\n            threads.add(t);\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n        System.out.println(count.get());\n    }\n}\n",
+          "solutionNote": "並行カウンタの2大ミスは「非原子的な `++` の競合」と「完了待ち（`join`）の抜け」です。`AtomicInteger#incrementAndGet()` で更新を不可分にし、全スレッドの `join()` を済ませてから `count.get()` を読むことで、常に正確な合計を得られます。"
         }
       ]
     }
