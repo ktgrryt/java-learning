@@ -446,6 +446,36 @@ const HELPERS = `window.__t = {
       && !solution.sameAsStarter,
     '模範解答でコピーアイコン（エディタを上書きしない）と差分表示トグルのオン／オフを切り替えられる', solution);
 
+  // コメントは人によって消したり足したりするので、差分に数えない（文字列の中の // は別）
+  const comments = await ev(`(async () => {
+    const root = '#solution-${TASK} ';
+    const toggle = document.querySelector(root + '[data-role="diff"]');
+    const code = window.__t.editor().value;
+    const diffOf = async text => {
+      window.__t.type(text);
+      toggle.click();
+      await window.__t.sleep(100);
+      const lines = [...document.querySelectorAll(root + '.solution-diff-line.is-del, '
+        + root + '.solution-diff-line.is-add')].map(n => n.textContent.trim());
+      const same = !!document.querySelector(root + '.solution-diff-same');
+      toggle.click();
+      await window.__t.sleep(100);
+      return { same: same, lines: lines };
+    };
+    const out = {
+      onlyComments: await diffOf('/* 複数行の\\n\\n   メモ */\\n'
+        + code.replace(/;\\n/, '; // 行末のメモ\\n        // 自分のメモ\\n')),
+      inString: await diffOf(code.replace(/;\\n/, ';\\n        // メモ\\n        String url = "http://a";\\n'))
+    };
+    window.__t.type(code);
+    return out;
+  })()`);
+  check(comments.onlyComments.same && comments.onlyComments.lines.length === 0,
+    '差分表示は、違いがコメントだけなら一致とみなす', comments.onlyComments);
+  check(!comments.inString.same && comments.inString.lines.length === 1
+      && comments.inString.lines[0].includes('"http://a";'),
+    '差分表示は、文字列の中の // をコメントと取り違えない', comments.inString);
+
   // ── 正解（★・コイン・通知・応答の形）────────────────────────
   const coinsBefore = await ev(`window.__t.coins()`);
   const pass = await ev(`(async () => {
