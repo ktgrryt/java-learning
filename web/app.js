@@ -7835,6 +7835,148 @@
     }
   }
 
+  /** テキストをクリップボードへコピーする（HTTP 環境でも動くフォールバック付き）。 */
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () {
+        return fallbackCopyText(text);
+      });
+    }
+    return fallbackCopyText(text);
+  }
+
+  function fallbackCopyText(text) {
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        resolve();
+      } catch (e) {
+        reject(e);
+      } finally {
+        ta.remove();
+      }
+    });
+  }
+
+  /** 自分のコード（mineText）と模範解答（solText）の行単位差分（LCS）を作る。 */
+  function buildLineDiff(mineText, solText) {
+    var norm = function (s) {
+      var t = String(s || '').replace(/\r\n?/g, '\n').replace(/\n$/, '');
+      return t === '' ? [] : t.split('\n');
+    };
+    var a = norm(mineText);
+    var b = norm(solText);
+    var start = 0;
+    while (start < a.length && start < b.length && a[start] === b[start]) { start++; }
+    var endA = a.length - 1;
+    var endB = b.length - 1;
+    while (endA >= start && endB >= start && a[endA] === b[endB]) { endA--; endB--; }
+
+    var ops = [];
+    for (var p = 0; p < start; p++) { ops.push({ op: 'eq', line: a[p] }); }
+
+    var midA = a.slice(start, endA + 1);
+    var midB = b.slice(start, endB + 1);
+    var delCount = 0;
+    var addCount = 0;
+
+    if (midA.length * midB.length <= 200000) {
+      var m = midA.length;
+      var n = midB.length;
+      var dp = new Array(m + 1);
+      for (var i = 0; i <= m; i++) { dp[i] = new Int32Array(n + 1); }
+      for (var i2 = m - 1; i2 >= 0; i2--) {
+        for (var j2 = n - 1; j2 >= 0; j2--) {
+          dp[i2][j2] = midA[i2] === midB[j2]
+            ? dp[i2 + 1][j2 + 1] + 1
+            : (dp[i2 + 1][j2] >= dp[i2][j2 + 1] ? dp[i2 + 1][j2] : dp[i2][j2 + 1]);
+        }
+      }
+      var x = 0;
+      var y = 0;
+      while (x < m && y < n) {
+        if (midA[x] === midB[y]) {
+          ops.push({ op: 'eq', line: midA[x] });
+          x++; y++;
+        } else if (dp[x + 1][y] >= dp[x][y + 1]) {
+          ops.push({ op: 'del', line: midA[x] });
+          delCount++; x++;
+        } else {
+          ops.push({ op: 'add', line: midB[y] });
+          addCount++; y++;
+        }
+      }
+      while (x < m) { ops.push({ op: 'del', line: midA[x++] }); delCount++; }
+      while (y < n) { ops.push({ op: 'add', line: midB[y++] }); addCount++; }
+    } else {
+      for (var k = 0; k < midA.length; k++) { ops.push({ op: 'del', line: midA[k] }); delCount++; }
+      for (var l = 0; l < midB.length; l++) { ops.push({ op: 'add', line: midB[l] }); addCount++; }
+    }
+
+    for (var s = endA + 1; s < a.length; s++) { ops.push({ op: 'eq', line: a[s] }); }
+    return { ops: ops, delCount: delCount, addCount: addCount };
+  }
+
+  function renderSingleDiffBlock(mineText, solText) {
+    var diff = buildLineDiff(mineText, solText);
+    if (diff.delCount === 0 && diff.addCount === 0) {
+      return { same: true, delCount: 0, addCount: 0, html: '' };
+    }
+    var linesHtml = diff.ops.map(function (item) {
+      var cls = item.op === 'del' ? 'is-del' : (item.op === 'add' ? 'is-add' : 'is-eq');
+      var sign = item.op === 'del' ? '-' : (item.op === 'add' ? '+' : ' ');
+      return '<span class="solution-diff-line ' + cls + '">'
+        + '<span class="diff-sign" aria-hidden="true">' + sign + '</span>'
+        + '<span class="diff-text">' + (item.line === '' ? ' ' : esc(item.line)) + '</span>'
+        + '</span>';
+    }).join('');
+    var legend = '<div class="solution-diff-legend">'
+      + '<span class="diff-badge diff-badge-del">- 自分のコード（' + diff.delCount + '行）</span>'
+      + '<span class="diff-badge diff-badge-add">+ 模範解答（' + diff.addCount + '行）</span>'
+      + '</div>';
+    return {
+      same: false,
+      delCount: diff.delCount,
+      addCount: diff.addCount,
+      html: legend + '<div class="solution-diff-wrap"><pre class="solution-diff">' + linesHtml + '</pre></div>'
+    };
+  }
+
+  function renderSolutionDiffView(task, res, taskId, solutionBody) {
+    if (task.type === 'project' || task.type === 'runtime-lab') {
+      var mineFiles = (editors[taskId] && editors[taskId].getFiles) ? (editors[taskId].getFiles() || {}) : {};
+      var paths = Object.keys(res.files || {});
+      var anyDiff = false;
+      var blocks = paths.map(function (path) {
+        var block = renderSingleDiffBlock(mineFiles[path] || '', res.files[path] || '');
+        if (!block.same) { anyDiff = true; }
+        var badge = block.same
+          ? '<span class="diff-file-same">一致</span>'
+          : '<span class="diff-file-counts">-' + block.delCount + ' / +' + block.addCount + '</span>';
+        return '<div class="project-solution-file"><code>' + esc(path) + '</code> ' + badge + '</div>'
+          + (block.same ? '' : block.html);
+      }).join('');
+      if (!anyDiff) {
+        return '<div class="solution-diff-same">すべてのファイルが模範解答と一致しています。</div>' + solutionBody;
+      }
+      return blocks;
+    }
+    var mine = (editors[taskId] && editors[taskId].getValue) ? editors[taskId].getValue() : '';
+    var single = renderSingleDiffBlock(mine, res.solution || '');
+    if (single.same) {
+      return '<div class="solution-diff-same">自分のコードと模範解答は一致しています。</div>' + solutionBody;
+    }
+    return single.html;
+  }
+
   /** 左カラムの模範解答と解説を開き、必要ならそこへスクロールして自分のコードと横並びで見比べられるようにする。 */
   function openTaskSolution(lessonId, taskId, opts) {
     var scroll = !!(opts && opts.scroll);
@@ -7860,8 +8002,10 @@
       .then(function (res) {
         delete row.dataset.loading;
         var solutionBody;
+        var copyPayload;
         if (task.type === 'project' || task.type === 'runtime-lab') {
-          solutionBody = Object.keys(res.files || {}).map(function (path) {
+          var paths = Object.keys(res.files || {});
+          solutionBody = paths.map(function (path) {
             var workspace = task.type === 'runtime-lab' ? task.runtimeLab : task.project;
             var file = workspace.files.find(function (item) { return item.path === path; });
             var highlighted = file && file.language === 'java'
@@ -7869,10 +8013,14 @@
             return '<div class="project-solution-file"><code>' + esc(path) + '</code></div>' +
               '<pre class="code"><code>' + highlighted + '</code></pre>';
           }).join('');
+          copyPayload = paths.length === 1
+            ? (res.files[paths[0]] || '')
+            : paths.map(function (path) { return '// === ' + path + ' ===\n' + (res.files[path] || ''); }).join('\n\n');
         } else {
           solutionBody = '<pre class="code"><code>' +
             (task.type === 'artifact' ? esc(res.solution)
               : (task.type === 'sql' ? hlSql : hlJava)(res.solution)) + '</code></pre>';
+          copyPayload = res.solution || '';
         }
         var solutionExplain = res.solutionNote
           ? '<div class="solution-explain">'
@@ -7881,22 +8029,46 @@
             + '</div>'
           : '';
         row.innerHTML = '<div class="card card-solution">'
-          + '<div class="solution-head">模範解答'
-          + '<button class="ghost-btn small" data-role="copy">エディタに入れる</button></div>'
-          + solutionBody
+          + '<div class="solution-head"><span>模範解答</span>'
+          + '<div class="solution-head-actions">'
+          + '<button class="ghost-btn small" type="button" data-role="diff" aria-pressed="false">差分を見る</button>'
+          + '<button class="ghost-btn small" type="button" data-role="copy">コピー</button>'
+          + '</div></div>'
+          + '<div class="solution-code-area">' + solutionBody + '</div>'
           + solutionExplain
           + '<p class="solution-note">写すだけでなく、1行ずつ「なぜそう書くのか」を'
           + '声に出して説明できるか試してみましょう。</p></div>';
         var card = row.querySelector('.card-solution');
+        var codeArea = card.querySelector('.solution-code-area');
+        var diffBtn = card.querySelector('[data-role="diff"]');
+        var copyBtn = card.querySelector('[data-role="copy"]');
         revealSolutionElement(card, scroll);
-        row.querySelector('[data-role="copy"]').addEventListener('click', function () {
-          if (task.type === 'project' || task.type === 'runtime-lab') {
-            editors[taskId].setFiles(res.files || {});
-          } else {
-            editors[taskId].setValue(res.solution);
-          }
-          editors[taskId].focus();
-          scheduleSave(taskId);
+
+        var showingDiff = false;
+        diffBtn.addEventListener('click', function () {
+          showingDiff = !showingDiff;
+          diffBtn.setAttribute('aria-pressed', showingDiff ? 'true' : 'false');
+          diffBtn.classList.toggle('is-active', showingDiff);
+          diffBtn.textContent = showingDiff ? '模範解答に戻す' : '差分を見る';
+          codeArea.innerHTML = showingDiff
+            ? renderSolutionDiffView(task, res, taskId, solutionBody)
+            : solutionBody;
+        });
+
+        var copyTimer = null;
+        copyBtn.addEventListener('click', function () {
+          copyTextToClipboard(copyPayload).then(function () {
+            copyBtn.textContent = 'コピーしました';
+            copyBtn.classList.add('is-copied');
+            if (copyTimer) { clearTimeout(copyTimer); }
+            copyTimer = setTimeout(function () {
+              copyBtn.textContent = 'コピー';
+              copyBtn.classList.remove('is-copied');
+              copyTimer = null;
+            }, 1800);
+          }).catch(function () {
+            copyBtn.textContent = 'コピー失敗';
+          });
         });
       })
       .catch(function (e) {
