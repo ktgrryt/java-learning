@@ -84,7 +84,8 @@
   var reviewSession = null; // { items: [{kind, lessonId, taskId/index}], position,
                             //   queue: 問題だけ, quizQueue: クイズだけ, cleared, clearedKeys,
                             //   answers: {"lessonId#taskId": {code/files, result}},
-                            //   quizAnswers: {"lessonId#index": {choice, correct, answer, explanation}} }
+                            //   quizAnswers: {"lessonId#index": {choice, correct, answer, explanation}},
+                            //   earnedCash: セット内で獲得したコイン合計 }
   var reviewTaskId = null;  // 復習で開いている問題ID（レッスンIDは currentId）
   /*
    * 復習で開いている確認クイズの番号（0から数える。レッスンIDは currentId）。
@@ -2598,7 +2599,8 @@
     reviewSession = {
       items: mixReviewItems(queue, quizQueue), position: 0,
       queue: queue, cleared: 0, clearedKeys: {}, answers: {},
-      quizQueue: quizQueue, quizAnswers: {}
+      quizQueue: quizQueue, quizAnswers: {},
+      earnedCash: 0
     };
     saveReviewRun();
     openCurrentReviewItem();
@@ -2620,7 +2622,8 @@
     reviewSession = {
       items: mixReviewItems([], quizQueue), position: 0,
       queue: [], cleared: 0, clearedKeys: {}, answers: {},
-      quizQueue: quizQueue, quizAnswers: {}
+      quizQueue: quizQueue, quizAnswers: {},
+      earnedCash: 0
     };
     saveReviewRun();
     openCurrentReviewItem();
@@ -2730,12 +2733,17 @@
    * 開始ボタンを使う。終了直後の1画面だけ reviewRun を保ち、同じ項目を続けて出さない。
    */
   function finishReviewSession() {
+    var finished = reviewSession && !reviewSession.standalone ? reviewSession : null;
     if (!reviewRun) { startReviewRun(); }
     reviewRun.sets++;
+    var setNumber = reviewRun.sets;
     reviewJustFinished = true;
     reviewSession = null;
     clearReviewRun();
     goReview();
+    if (finished) {
+      showReviewSummaryNotification(finished, setNumber);
+    }
   }
 
   /**
@@ -3776,12 +3784,16 @@
    *
    * 状態の変化はその場の画面で見せる ―― バッジ（🔥苦手 → もう一度 → 安定）と合格の1枚が担う。
    */
-  function onReviewCleared(taskId) {
-    if (reviewSession) {
-      var key = currentId + '#' + taskId;
+  function onReviewCleared(lessonId, taskId, res, session) {
+    if (reviewSession && (!session || reviewSession === session)) {
+      var key = lessonId + '#' + taskId;
       if (!reviewSession.clearedKeys[key]) {
         reviewSession.clearedKeys[key] = true;
         reviewSession.cleared++;
+      }
+      var cash = Number(res && res.cafeAward && res.cafeAward.cash || 0);
+      if (cash > 0) {
+        reviewSession.earnedCash = Number(reviewSession.earnedCash || 0) + cash;
       }
       // 通したところで抜ける人がいちばん多いので、ここは必ず控える
       saveReviewRun();
@@ -7435,6 +7447,7 @@
   function submit(taskId) {
     if (busyTask) { return; }
     var review = isReviewing();
+    var submittedSession = review ? reviewSession : null;
     var result = document.getElementById('result-' + taskId);
     setBusy(taskId, true, '採点中…');
     result.innerHTML = '<div class="card card-result"><div class="spinner">採点中…</div></div>';
@@ -7470,7 +7483,7 @@
           if (review) {
             rememberReviewAnswer(wasCurrent, taskId, payload, res);
             notifyReviewReward(res, wasCurrent, taskId);
-            onReviewCleared(taskId);
+            onReviewCleared(wasCurrent, taskId, res, submittedSession);
           } else {
             notifyTaskReward(res, wasCurrent, taskId, cafeBefore);
             celebrate(res);
@@ -8544,6 +8557,66 @@
     });
   }
 
+  /**
+   * 復習セットを終えて復習ホームへ戻ったときのまとめ通知。
+   *
+   * <p>1問ずつの報酬は採点結果の枠に出るが、セットの最後に「セットの結果へ →」を押しても
+   * 復習ホームへ戻るだけだと区切りや達成感が薄い。セット全体で何問解いて何コイン獲得したかを
+   * 1枚の通知にまとめて出す。</p>
+   *
+   * <p>コインの獲得履歴（📒）へはここでは記録しない（各問題を解いた時点で
+   * showCafeRewardNotification が1問ずつ記録済みなので、重ねると二重になる）。</p>
+   */
+  function showReviewSummaryNotification(session, setNumber) {
+    var totalTasks = Array.isArray(session.queue) ? session.queue.length : 0;
+    var clearedTasks = Number(session.cleared || 0);
+    var totalQuizzes = Array.isArray(session.quizQueue) ? session.quizQueue.length : 0;
+    var quizAnswers = session.quizAnswers || {};
+    var answeredQuizzes = 0;
+    var correctQuizzes = 0;
+    Object.keys(quizAnswers).forEach(function (key) {
+      var ans = quizAnswers[key];
+      if (!ans) { return; }
+      answeredQuizzes++;
+      if (ans.correct) { correctQuizzes++; }
+    });
+    var totalItems = totalTasks + totalQuizzes;
+    var solvedCount = clearedTasks + answeredQuizzes;
+    var earnedCash = Number(session.earnedCash || 0);
+    var empty = solvedCount === 0 && earnedCash <= 0;
+    var perfect = totalItems > 0 && clearedTasks >= totalTasks && correctQuizzes >= totalQuizzes;
+
+    var kicker = empty
+      ? '復習セット終了'
+      : (setNumber > 1 ? '復習 ' + numberText(setNumber) + 'セット目 完了' : '復習セット完了');
+    var title;
+    if (empty) {
+      title = '解いた項目はありませんでした';
+    } else if (perfect) {
+      title = '全' + numberText(totalItems) + '問クリア！おつかれさま';
+    } else if (totalItems > 0) {
+      title = numberText(solvedCount) + ' / ' + numberText(totalItems) + '問 解きました！';
+    } else {
+      title = '復習セットを終えました';
+    }
+
+    enqueueNotification({
+      type: 'review-summary',
+      kicker: kicker,
+      title: title,
+      perfect: perfect,
+      empty: empty,
+      totalTasks: totalTasks,
+      clearedTasks: clearedTasks,
+      totalQuizzes: totalQuizzes,
+      answeredQuizzes: answeredQuizzes,
+      correctQuizzes: correctQuizzes,
+      cash: earnedCash,
+      balance: cafeState().cash,
+      duration: empty ? 5000 : 8000
+    });
+  }
+
   /** 従来の短い操作結果も同じ右上通知へ送り、同時発生時の上書きを防ぐ。 */
   function toast(message) {
     enqueueNotification({ type: 'message', message: String(message), duration: 5000 });
@@ -8647,7 +8720,10 @@
         return ev.indexOf('大当たり') >= 0 || ev.indexOf('同時発動ボーナス') >= 0 || ev.indexOf('突破！') >= 0;
       })
     );
-    el.className = 'toast toast-' + notification.type + (isJackpot ? ' toast-jackpot' : '');
+    var isPerfectReview = notification.type === 'review-summary' && !!notification.perfect;
+    el.className = 'toast toast-' + notification.type
+      + (isJackpot ? ' toast-jackpot' : '')
+      + (isPerfectReview ? ' toast-review-perfect' : '');
     if (notification.type === 'reward') {
       var stats = [];
       if (notification.newStar) {
@@ -8701,6 +8777,42 @@
         + esc(notification.chapter.title) + '</span></div>' + toastCloseButtonHtml() + '</div>'
         + chapterGainHtml(notification.chapter)
         + chapterNextHtml(notification.chapter);
+    } else if (notification.type === 'review-summary') {
+      var summaryStats = [];
+      if (!notification.empty) {
+        if (notification.totalTasks > 0) {
+          summaryStats.push('<div class="toast-stat"><span aria-hidden="true">✓</span>'
+            + '<small>解いた問題</small><b>' + numberText(notification.clearedTasks)
+            + ' / ' + numberText(notification.totalTasks) + '問</b></div>');
+        }
+        if (notification.totalQuizzes > 0) {
+          var quizText = notification.answeredQuizzes === 0
+            ? '0 / ' + numberText(notification.totalQuizzes) + '問'
+            : notification.answeredQuizzes >= notification.totalQuizzes
+              ? numberText(notification.correctQuizzes) + ' / ' + numberText(notification.totalQuizzes) + '問 正解'
+              : numberText(notification.answeredQuizzes) + ' / ' + numberText(notification.totalQuizzes)
+                + '問（正解 ' + numberText(notification.correctQuizzes) + '問）';
+          summaryStats.push('<div class="toast-stat"><span aria-hidden="true">✓</span>'
+            + '<small>確認クイズ</small><b>' + quizText + '</b></div>');
+        }
+      }
+      var summaryEarnedHtml = notification.cash > 0
+        ? '<div class="toast-earned" title="正確な獲得 ' + numberText(notification.cash) + 'コイン">'
+          + '<span class="toast-earned-icon" aria-hidden="true">🪙</span>'
+          + '<div><small>合計獲得コイン</small><strong><b>+' + cafeNumberText(notification.cash)
+          + '</b><span>コイン</span></strong></div></div>'
+        : '';
+      var summaryBalanceHtml = notification.cash > 0
+        ? '<div class="toast-balance" title="正確な残高 ' + numberText(notification.balance) + 'コイン">'
+          + '<span>現在の残高</span><b>' + cafeNumberText(notification.balance) + 'コイン</b></div>'
+        : '';
+      el.innerHTML = '<div class="toast-head">'
+        + '<div class="toast-title"><small>' + esc(notification.kicker)
+        + '</small><strong>' + esc(notification.title) + '</strong></div>'
+        + toastCloseButtonHtml() + '</div>'
+        + summaryEarnedHtml
+        + (summaryStats.length ? '<div class="toast-stats">' + summaryStats.join('') + '</div>' : '')
+        + summaryBalanceHtml;
     } else if (notification.type === 'sales') {
       el.innerHTML = '<div class="toast-head"><div class="toast-title"><small>' + esc(notification.kicker)
         + '</small><strong>' + esc(notification.title) + '</strong></div>' + toastCloseButtonHtml() + '</div>'

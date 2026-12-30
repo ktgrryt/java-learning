@@ -1078,17 +1078,41 @@ const HELPERS = `window.__t = {
   // 「もう出した」ぶんが抜けたままになる（`servedTaskKeys` が残るため）。また、正誤や獲得額は
   // 各項目ですでに分かるので、復習ホームに重複する結果カードは出さない。
   const finished = await ev(`(async () => {
+    const logLen = () => {
+      try { return JSON.parse(localStorage.getItem('jq-coin-log') || '[]').length; }
+      catch (e) { return 0; }
+    };
+    const logBefore = logLen();
     document.getElementById('reviewNextBtn').click();   // 「セットの結果へ →」
     await window.__t.until(() => location.hash === '#review');
     await window.__t.sleep(300);
+    const toast = document.getElementById('toast');
+    const textOf = sel => ((toast && toast.querySelector(sel)) || {}).textContent || '';
     return {
       summary: !!document.querySelector('.review-summary'),
       resume: !!document.querySelector('.review-resume'),
-      saved: !!localStorage.getItem('jq-review-run')
+      saved: !!localStorage.getItem('jq-review-run'),
+      toastShown: !!(toast && toast.classList.contains('show')),
+      toastClass: toast ? toast.className : '',
+      toastTitle: textOf('.toast-title').replace(/\\s+/g, ' ').trim(),
+      toastEarned: textOf('.toast-earned').replace(/\\s+/g, ' ').trim(),
+      toastStats: textOf('.toast-stats').replace(/\\s+/g, ' ').trim(),
+      toastBalance: textOf('.toast-balance').replace(/\\s+/g, ' ').trim(),
+      logDelta: logLen() - logBefore
     };
   })()`);
   check(!finished.summary && !finished.resume && !finished.saved,
     'セットを終えると重複する結果カードを出さず、続きの控えも消えている', finished);
+  check(finished.toastShown
+      && /toast-review-summary/.test(finished.toastClass)
+      && /toast-review-perfect/.test(finished.toastClass),
+    'セットを終えると右上に復習セット完了のまとめ通知が出る', finished);
+  check(finished.toastStats.indexOf('1 / 1問') >= 0
+      && finished.toastEarned.indexOf('コイン') >= 0
+      && finished.toastBalance.indexOf('残高') >= 0,
+    'まとめ通知に解いた問題数・合計獲得コイン・現在の残高が出る', finished);
+  check(finished.logDelta === 0,
+    'まとめ通知ではコイン獲得履歴を二重計上しない', finished.logDelta);
 
   // ── 1問だけ復習したときの「通った」のひとこと（苦手度で出し分ける）──────
   //
@@ -1675,13 +1699,20 @@ const HELPERS = `window.__t = {
       if (document.querySelector('.review-page')) { break; }
     }
     const atHome = !!document.querySelector('.review-page');
+    const toast = document.getElementById('toast');
+    const skipToast = {
+      shown: !!(toast && toast.classList.contains('show')),
+      cls: toast ? toast.className : '',
+      text: ((toast && toast.textContent) || '').replace(/\\s+/g, ' ').trim(),
+      earned: !!(toast && toast.querySelector('.toast-earned'))
+    };
     const again = document.getElementById('reviewStartBtn');
     if (!again) { return { firstKeys: firstKeys, atHome: atHome, noSecond: true }; }
     again.click();
     await window.__t.sleep(800);
     const after = saved();
     return {
-      firstKeys: firstKeys, atHome: atHome,
+      firstKeys: firstKeys, atHome: atHome, skipToast: skipToast,
       secondKeys: after ? after.set.items.map(keyOf) : null,
       servedTasks: after ? Object.keys(after.run.servedTaskKeys) : null,
       servedQuizzes: after ? Object.keys(after.run.servedQuizKeys) : null
@@ -1693,6 +1724,13 @@ const HELPERS = `window.__t = {
   } else {
     check(skipping.atHome && skipping.firstKeys.length > 0,
       '1問も解かずに「次へ」だけでセットの結果まで進める（この検査の前提）', skipping.firstKeys);
+    check(skipping.skipToast && skipping.skipToast.shown
+        && /toast-review-summary/.test(skipping.skipToast.cls)
+        && !/toast-review-perfect/.test(skipping.skipToast.cls)
+        && !skipping.skipToast.earned
+        && skipping.skipToast.text.indexOf('解いた項目はありませんでした') >= 0,
+      '1問も解かずに終えたときのまとめ通知はコインやお祝いを出さず控えめに知らせる',
+      skipping.skipToast);
     check(skipping.servedTasks.length === 0 && skipping.servedQuizzes.length === 0,
       '飛ばしただけの項目に「もう解いた」印を付けない',
       { tasks: skipping.servedTasks, quizzes: skipping.servedQuizzes });
