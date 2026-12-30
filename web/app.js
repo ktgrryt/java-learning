@@ -667,13 +667,22 @@
 
     var learningBtn = document.getElementById('learningBtn');
     var cafeBtn = document.getElementById('cafeBtn');
+    var reviewNavBtn = document.getElementById('reviewNavBtn');
+    var reviewNavBadge = document.getElementById('reviewNavBadge');
+    var due = reviewDueSummary();
     var section = currentView === 'cafe' ? 'cafe'
       : (currentView === 'review' || isReviewing() ? 'review' : 'learning');
-    [[learningBtn, 'learning'], [document.getElementById('reviewNavBtn'), 'review'], [cafeBtn, 'cafe']]
+    [[learningBtn, 'learning'], [reviewNavBtn, 'review'], [cafeBtn, 'cafe']]
       .forEach(function (pair) {
         pair[0].classList.toggle('active', pair[1] === section);
         pair[0].setAttribute('aria-current', pair[1] === section ? 'page' : 'false');
       });
+    if (reviewNavBadge) {
+      reviewNavBadge.hidden = due.total === 0;
+      reviewNavBadge.textContent = due.total > 99 ? '99+' : String(due.total);
+    }
+    reviewNavBtn.classList.toggle('has-due', due.total > 0);
+    reviewNavBtn.setAttribute('aria-label', due.total > 0 ? '復習（要復習 ' + due.total + '件）' : '復習');
     var newItems = Number(cafeState().unseenItemCount || 0) > 0;
     cafeBtn.classList.toggle('has-notification', newItems);
     cafeBtn.setAttribute('aria-label', newItems ? 'カフェ（新しいアイテムがあります）' : 'カフェ');
@@ -1863,6 +1872,7 @@
     var where = done ? '全レッスンを終えました'
       : (part ? part.title + ' ' : '')
         + (chapter ? '第' + displayChapterNumber(chapter) + '章 ' + chapter.title : '');
+    var due = reviewDueSummary();
 
     return '' +
       '<section class="next-card" aria-label="次にやること">' +
@@ -1873,8 +1883,9 @@
       '      <button class="primary-btn next-go" id="continueBtn" type="button" data-target="' + esc(target) + '">' +
                esc(continueLabel(lesson, stars, done)) + ARROW_ICON +
       '      </button>' +
-             reviewHeroButtonHtml() +
+             reviewHeroButtonHtml(due) +
       '    </div>' +
+           reviewHeroNoteHtml(due) +
       '  </div>' +
          homeCafeHtml(stars) +
       '</section>';
@@ -1901,6 +1912,29 @@
   }
 
   /**
+   * 今日が復習日・期限切れの件数をまとめる。
+   * ヘッダの「復習」バッジと、学習ホームの復習ボタンで同じ数え方を使う。
+   */
+  function reviewDueSummary() {
+    if (!state || !state.chapters) {
+      return { candidates: 0, total: 0, pastDue: 0, dueToday: 0 };
+    }
+    var candidates = reviewMenuCandidates();
+    var pastDue = 0;
+    var dueToday = 0;
+    candidates.forEach(function (entry) {
+      if (entry.dueDays < 0) { pastDue++; }
+      else if (entry.dueDays === 0) { dueToday++; }
+    });
+    return {
+      candidates: candidates.length,
+      total: pastDue + dueToday,
+      pastDue: pastDue,
+      dueToday: dueToday
+    };
+  }
+
+  /**
    * 続きのボタンのとなりに置く復習の入口。
    *
    * 数えるのは<b>期限が来た項目</b>で、復習ホームの先頭に出る数と同じである
@@ -1908,12 +1942,29 @@
    * 解き直せるものがまだ1つも無いあいだは出さない ―― 押せないボタンは案内にならず、
    * ヘッダの「復習」を開けば理由も読める。
    */
-  function reviewHeroButtonHtml() {
-    var candidates = reviewMenuCandidates();
-    if (!candidates.length) { return ''; }
-    var overdue = candidates.filter(function (entry) { return entry.overdue; }).length;
-    return '<button class="outline-btn" id="reviewBtn" type="button">復習する'
-      + (overdue ? '<span>' + overdue + '件</span>' : '') + '</button>';
+  function reviewHeroButtonHtml(due) {
+    if (!due.candidates) { return ''; }
+    if (due.total > 0) {
+      return '<button class="outline-btn review-hero-btn is-due" id="reviewBtn" type="button">'
+        + '<span class="review-due-dot" aria-hidden="true"></span>'
+        + '復習する'
+        + '<span class="review-due-pill">' + due.total + '件</span>'
+        + '</button>';
+    }
+    return '<button class="outline-btn review-hero-btn" id="reviewBtn" type="button">復習する</button>';
+  }
+
+  function reviewHeroNoteHtml(due) {
+    if (due.total <= 0) { return ''; }
+    var text;
+    if (due.pastDue > 0 && due.dueToday > 0) {
+      text = '期限切れ ' + due.pastDue + '件・今日が復習日 ' + due.dueToday + '件あります';
+    } else if (due.pastDue > 0) {
+      text = '期限切れの復習が ' + due.pastDue + '件あります';
+    } else {
+      text = '今日が復習日の項目が ' + due.dueToday + '件あります';
+    }
+    return '<p class="next-review-note">' + esc(text) + '</p>';
   }
 
   // ------------------------------------------------------------ 復習モード
@@ -6249,10 +6300,84 @@
     block.querySelector('.task-focus-btn').addEventListener('click', function () {
       if (taskFocus) { leaveTaskFocus(true); } else { enterTaskFocus(n); }
     });
+    attachTaskReadSplit(block.querySelector('.task-block-body'));
 
     // 開示済みヒントの描画は、このかたまりを document に挿してから
     // （renderRevealedHints は id で引くので、繋ぐ前だと見つからない）
     return block;
+  }
+
+  /** 通常表示での問題文とコードの横幅比率（%）。ドラッグや矢印キーで調整して覚えておく。 */
+  var TASK_READ_SPLIT = { key: 'jq-task-read', css: '--task-read', initial: 38.5, min: 22, max: 64 };
+
+  function attachTaskReadSplit(body) {
+    var read = body && body.querySelector('.task-read');
+    if (!read) { return; }
+    var split = TASK_READ_SPLIT;
+    var bar = document.createElement('div');
+    bar.className = 'task-split-read';
+    bar.tabIndex = 0;
+    bar.setAttribute('role', 'separator');
+    bar.setAttribute('aria-orientation', 'vertical');
+    bar.setAttribute('aria-label', '問題文とコードの幅を調整');
+    bar.setAttribute('aria-valuemin', split.min);
+    bar.setAttribute('aria-valuemax', split.max);
+    bar.title = 'ドラッグで幅を調整（ダブルクリックで元に戻す）';
+    body.insertBefore(bar, read.nextSibling);
+
+    var size;
+    function clampPct(next, widthPx) {
+      var minPct = split.min;
+      var maxPct = split.max;
+      if (widthPx > 0) {
+        minPct = Math.max(minPct, (240 + 8) / widthPx * 100);
+        maxPct = Math.min(maxPct, (widthPx - 340 - 8) / widthPx * 100);
+        if (maxPct < minPct) { maxPct = minPct; }
+      }
+      return Math.min(maxPct, Math.max(minPct, next));
+    }
+    function apply(next, widthPx) {
+      size = clampPct(next, widthPx);
+      body.style.setProperty(split.css, size.toFixed(1) + '%');
+      bar.setAttribute('aria-valuenow', Math.round(size));
+    }
+    function save() {
+      try { localStorage.setItem(split.key, size.toFixed(1)); } catch (e) { /* 使えなくても困らない */ }
+      [].forEach.call(document.querySelectorAll('.task-block-body'), function (other) {
+        if (other !== body) { other.style.setProperty(split.css, size.toFixed(1) + '%'); }
+      });
+    }
+    apply(focusSplitSize(split));
+
+    bar.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      bar.focus();
+      bar.setPointerCapture(e.pointerId);
+      bar.classList.add('is-dragging');
+      document.body.classList.add('is-col-resizing');
+    });
+    bar.addEventListener('pointermove', function (e) {
+      if (!bar.hasPointerCapture(e.pointerId)) { return; }
+      var rect = body.getBoundingClientRect();
+      if (rect.width <= 0) { return; }
+      apply((e.clientX - rect.left) / rect.width * 100, rect.width);
+    });
+    bar.addEventListener('lostpointercapture', function () {
+      bar.classList.remove('is-dragging');
+      document.body.classList.remove('is-col-resizing');
+      save();
+    });
+    bar.addEventListener('dblclick', function () {
+      apply(split.initial, body.getBoundingClientRect().width);
+      save();
+    });
+    bar.addEventListener('keydown', function (e) {
+      var step = e.key === 'ArrowRight' ? 2 : (e.key === 'ArrowLeft' ? -2 : 0);
+      if (!step) { return; }
+      e.preventDefault();
+      apply(size + step, body.getBoundingClientRect().width);
+      save();
+    });
   }
 
   // --------------------------------------------------------- 全画面で解く
@@ -7449,12 +7574,17 @@
         : '') +
       (label ? '<button class="primary-btn pass-next" type="button" data-role="pass-next"'
         + (next ? ' data-step="' + esc(next.key) + '"' : '') + '>' + esc(label) + '</button>' : '');
+    var side = review
+      ? '<div class="pass-review-actions">'
+        + (actions ? '<div class="pass-actions">' + actions + '</div>' : '')
+        + '<div class="review-ease" id="reviewEase"></div>'
+        + '</div>'
+      : (actions ? '<div class="pass-actions">' + actions + '</div>' : '');
     return '<div class="pass-panel' + (fresh ? ' is-fresh' : '') + '">' +
       '<span class="pass-ring">' + stampHtml(task ? taskIndexOf(lesson, task) : 0) + '</span>' +
       '<div class="pass-copy"><h3>' + esc(title) + '</h3>' +
       (notes.length ? '<p>' + esc(notes.join('　')) + '</p>' : '') + '</div>' +
-      (actions ? '<div class="pass-actions">' + actions + '</div>' : '') +
-      (review ? '<div class="review-ease" id="reviewEase"></div>' : '') +
+      side +
       '</div>';
   }
 
@@ -7925,15 +8055,11 @@
         + '<span class="diff-text">' + (item.line === '' ? ' ' : esc(item.line)) + '</span>'
         + '</span>';
     }).join('');
-    var legend = '<div class="solution-diff-legend">'
-      + '<span class="diff-badge diff-badge-del">- 自分のコード（' + diff.delCount + '行）</span>'
-      + '<span class="diff-badge diff-badge-add">+ 模範解答（' + diff.addCount + '行）</span>'
-      + '</div>';
     return {
       same: false,
       delCount: diff.delCount,
       addCount: diff.addCount,
-      html: legend + '<div class="solution-diff-wrap"><pre class="solution-diff">' + linesHtml + '</pre></div>'
+      html: '<div class="solution-diff-wrap"><pre class="solution-diff">' + linesHtml + '</pre></div>'
     };
   }
 
@@ -8015,27 +8141,38 @@
             + '<div class="solution-explain-body">' + renderMarkdown(res.solutionNote) + '</div>'
             + '</div>'
           : '';
+        var COPY_ICON = '<svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor"'
+          + ' stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+          + '<rect x="7" y="7" width="9" height="10" rx="1.8"/>'
+          + '<path d="M5 13H4.8A1.8 1.8 0 0 1 3 11.2V4.8A1.8 1.8 0 0 1 4.8 3h6.4A1.8 1.8 0 0 1 13 4.8V5"/>'
+          + '</svg>';
+        var COPIED_ICON = '<svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor"'
+          + ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+          + '<path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>';
         row.innerHTML = '<div class="card card-solution">'
           + '<div class="solution-head"><span>模範解答</span>'
           + '<div class="solution-head-actions">'
-          + '<button class="ghost-btn small" type="button" data-role="diff" aria-pressed="false">差分を見る</button>'
-          + '<button class="ghost-btn small" type="button" data-role="copy">コピー</button>'
+          + '<button class="solution-diff-toggle" type="button" role="switch" data-role="diff" aria-checked="false">'
+          + '<span class="solution-diff-toggle-label">差分表示</span>'
+          + '<span class="solution-diff-toggle-track" aria-hidden="true"><span class="solution-diff-toggle-knob"></span></span>'
+          + '</button>'
+          + '<button class="solution-copy-btn" type="button" data-role="copy" aria-label="コピー" title="コピー">'
+          + COPY_ICON
+          + '</button>'
           + '</div></div>'
           + '<div class="solution-code-area">' + solutionBody + '</div>'
           + solutionExplain
           + '</div>';
         var card = row.querySelector('.card-solution');
         var codeArea = card.querySelector('.solution-code-area');
-        var diffBtn = card.querySelector('[data-role="diff"]');
+        var diffToggle = card.querySelector('[data-role="diff"]');
         var copyBtn = card.querySelector('[data-role="copy"]');
         revealSolutionElement(card, scroll);
 
         var showingDiff = false;
-        diffBtn.addEventListener('click', function () {
+        diffToggle.addEventListener('click', function () {
           showingDiff = !showingDiff;
-          diffBtn.setAttribute('aria-pressed', showingDiff ? 'true' : 'false');
-          diffBtn.classList.toggle('is-active', showingDiff);
-          diffBtn.textContent = showingDiff ? '模範解答に戻す' : '差分を見る';
+          diffToggle.setAttribute('aria-checked', showingDiff ? 'true' : 'false');
           codeArea.innerHTML = showingDiff
             ? renderSolutionDiffView(task, res, taskId, solutionBody)
             : solutionBody;
@@ -8044,16 +8181,21 @@
         var copyTimer = null;
         copyBtn.addEventListener('click', function () {
           copyTextToClipboard(copyPayload).then(function () {
-            copyBtn.textContent = 'コピーしました';
+            copyBtn.innerHTML = COPIED_ICON;
+            copyBtn.setAttribute('aria-label', 'コピーしました');
+            copyBtn.setAttribute('title', 'コピーしました');
             copyBtn.classList.add('is-copied');
             if (copyTimer) { clearTimeout(copyTimer); }
             copyTimer = setTimeout(function () {
-              copyBtn.textContent = 'コピー';
+              copyBtn.innerHTML = COPY_ICON;
+              copyBtn.setAttribute('aria-label', 'コピー');
+              copyBtn.setAttribute('title', 'コピー');
               copyBtn.classList.remove('is-copied');
               copyTimer = null;
             }, 1800);
           }).catch(function () {
-            copyBtn.textContent = 'コピー失敗';
+            copyBtn.setAttribute('aria-label', 'コピー失敗');
+            copyBtn.setAttribute('title', 'コピー失敗');
           });
         });
       })

@@ -396,7 +396,10 @@ const HELPERS = `window.__t = {
     const diffBtn = document.querySelector('#solution-${TASK} [data-role="diff"]');
     if (!copy || !diffBtn) { return { shown: false }; }
     const beforeEditor = window.__t.editor().value;
-    const copyLabel = copy.textContent.trim();
+    const copyLabel = copy.getAttribute('aria-label');
+    const copyHasIcon = !!copy.querySelector('svg');
+    const diffRole = diffBtn.getAttribute('role');
+    const diffCheckedInit = diffBtn.getAttribute('aria-checked');
     const diffLabel = diffBtn.textContent.trim();
     const solCode = (document.querySelector('#solution-${TASK} .card-solution pre.code code') || {}).textContent || '';
     copy.click();
@@ -404,10 +407,13 @@ const HELPERS = `window.__t = {
     const editorUntouched = window.__t.editor().value === beforeEditor;
     diffBtn.click();
     await window.__t.sleep(100);
+    const diffCheckedOn = diffBtn.getAttribute('aria-checked');
     const diffShown = !!document.querySelector('#solution-${TASK} .solution-diff');
+    const noLegend = !document.querySelector('#solution-${TASK} .solution-diff-legend');
     const diffLines = document.querySelectorAll('#solution-${TASK} .solution-diff-line.is-add, #solution-${TASK} .solution-diff-line.is-del').length;
     diffBtn.click();
     await window.__t.sleep(100);
+    const diffCheckedOff = diffBtn.getAttribute('aria-checked');
     const diffClosed = !document.querySelector('#solution-${TASK} .solution-diff')
       && !!document.querySelector('#solution-${TASK} .card-solution pre.code');
     // 後続の正解・復習検査のため、模範解答のコードをエディタへ入力する
@@ -418,19 +424,27 @@ const HELPERS = `window.__t = {
     return {
       shown: solCode.length > 0,
       copyLabel,
+      copyHasIcon,
+      diffRole,
+      diffCheckedInit,
+      diffCheckedOn,
+      diffCheckedOff,
       diffLabel,
       editorUntouched,
       diffShown,
+      noLegend,
       diffLines,
       diffClosed,
       sameAsStarter: ed.value === ${JSON.stringify(head.starter)},
       code: ed.value
     };
   })()`);
-  check(solution.shown && solution.copyLabel === 'コピー' && solution.editorUntouched
-      && solution.diffLabel === '差分を見る' && solution.diffShown && solution.diffLines > 0 && solution.diffClosed
+  check(solution.shown && solution.copyLabel === 'コピー' && solution.copyHasIcon && solution.editorUntouched
+      && solution.diffRole === 'switch' && solution.diffLabel === '差分表示'
+      && solution.diffCheckedInit === 'false' && solution.diffCheckedOn === 'true' && solution.diffCheckedOff === 'false'
+      && solution.diffShown && solution.noLegend && solution.diffLines > 0 && solution.diffClosed
       && !solution.sameAsStarter,
-    '模範解答でコピー（エディタを上書きしない）と自分のコードとの差分表示を切り替えられる', solution);
+    '模範解答でコピーアイコン（エディタを上書きしない）と差分表示トグルのオン／オフを切り替えられる', solution);
 
   // ── 正解（★・コイン・通知・応答の形）────────────────────────
   const coinsBefore = await ev(`window.__t.coins()`);
