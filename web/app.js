@@ -8615,7 +8615,7 @@
     if (empty) {
       title = '解いた項目はありませんでした';
     } else if (perfect) {
-      title = '全' + numberText(totalItems) + '問クリア！おつかれさま';
+      title = '全' + numberText(totalItems) + '問クリア！';
     } else if (totalItems > 0) {
       title = numberText(solvedCount) + ' / ' + numberText(totalItems) + '問 解きました！';
     } else {
