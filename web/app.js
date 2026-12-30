@@ -7458,7 +7458,7 @@
     var showSolBtn = !!(task && task.hasSolution);
     var actions = (showSolBtn
         ? '<button class="outline-btn pass-solution" type="button" data-role="pass-solution" data-task-id="'
-          + esc(taskId) + '">模範解答を比べる</button>'
+          + esc(taskId) + '">解説を見る</button>'
         : '') +
       (label ? '<button class="primary-btn pass-next" type="button" data-role="pass-next"'
         + (next ? ' data-step="' + esc(next.key) + '"' : '') + '>' + esc(label) + '</button>' : '');
@@ -7471,7 +7471,7 @@
       '</div>';
   }
 
-  /** 採点結果の枠へ入れる。合格の1枚にある「次へ」と「模範解答を比べる」も、ここで繋ぐ。 */
+  /** 採点結果の枠へ入れる。合格の1枚にある「次へ」と「解説を見る」も、ここで繋ぐ。 */
   function putResult(result, html) {
     result.innerHTML = html;
     var solBtn = result.querySelector('[data-role="pass-solution"]');
@@ -7479,6 +7479,8 @@
       solBtn.addEventListener('click', function () {
         openTaskSolution(currentId, solBtn.dataset.taskId, { scroll: true });
       });
+    } else if (result && result.id && result.id.indexOf('result-') === 0) {
+      maybeShowSolutionButton(currentId, result.id.slice('result-'.length));
     }
     var button = result.querySelector('[data-role="pass-next"]');
     if (!button) { return; }
@@ -7833,16 +7835,20 @@
     }
   }
 
-  /** 左カラムの模範解答を開き、必要ならそこへスクロールして自分のコードと横並びで見比べられるようにする。 */
+  /** 左カラムの模範解答と解説を開き、必要ならそこへスクロールして自分のコードと横並びで見比べられるようにする。 */
   function openTaskSolution(lessonId, taskId, opts) {
     var scroll = !!(opts && opts.scroll);
     var lesson = findLesson(lessonId);
     var task = lesson && findTask(lesson, taskId);
     if (!task || !task.hasSolution) { return; }
-    maybeShowSolutionButton(lessonId, taskId);
     var host = document.getElementById('solution-' + taskId);
-    var row = host && host.querySelector('.solution-row');
-    if (!row) { return; }
+    if (!host) { return; }
+    var row = host.querySelector('.solution-row');
+    if (!row) {
+      row = document.createElement('div');
+      row.className = 'solution-row';
+      host.appendChild(row);
+    }
     var existing = row.querySelector('.card-solution');
     if (existing) {
       revealSolutionElement(existing, scroll);
@@ -7895,6 +7901,9 @@
       })
       .catch(function (e) {
         delete row.dataset.loading;
+        if (!row.querySelector('.card-solution') && !row.querySelector('[data-role="solution"]')) {
+          row.remove();
+        }
         showError(e, taskId);
       });
   }
@@ -7904,12 +7913,31 @@
     var task = lesson && findTask(lesson, taskId);
     if (!task || !task.hasSolution) { return; }
     var host = document.getElementById('solution-' + taskId);
-    if (!host || host.querySelector('.solution-row')) { return; }
+    if (!host) { return; }
     if (!task.cleared && revealedHintCount(taskId) < task.hintCount) { return; }
+
+    var existingRow = host.querySelector('.solution-row');
+    // すでに解答カードが開いている場合はそのまま残す
+    if (existingRow && existingRow.querySelector('.card-solution')) { return; }
+
+    // 合格パネルに「解説を見る」が出ている間は、左下の重複ボタンを出さない
+    var hasPassPanel = !!document.querySelector('#result-' + taskId + ' .pass-panel');
+    if (hasPassPanel) {
+      if (existingRow) { existingRow.remove(); }
+      return;
+    }
+
+    // 未クリアでヒントを全部見たときは救済用の「答えを見る」、クリア済みで開き直したときは「解説を見る」
+    var label = task.cleared ? '解説を見る' : '答えを見る';
+    if (existingRow) {
+      var btn = existingRow.querySelector('[data-role="solution"]');
+      if (btn) { btn.textContent = label; }
+      return;
+    }
 
     var row = document.createElement('div');
     row.className = 'solution-row';
-    row.innerHTML = '<button class="outline-btn" type="button" data-role="solution">模範解答を見る</button>';
+    row.innerHTML = '<button class="outline-btn" type="button" data-role="solution">' + esc(label) + '</button>';
     host.appendChild(row);
 
     row.querySelector('[data-role="solution"]').addEventListener('click', function () {
