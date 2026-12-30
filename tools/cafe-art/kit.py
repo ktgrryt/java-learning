@@ -629,17 +629,18 @@ def door(M, x, w=1.15, h=2.2, col='#3d6f66', glow=.9, frame='#50331f', double=Fa
     N = M @ T((x, 0, 0))
     d, dz = mat(col, .38, var=.06, coat=.3), wood(frame, 'z', .45)
     boxes([((s * (w / 2 + .08), -.03, h / 2 + .04), (.16, .3, h + .08)) for s in (-1, 1)] + [((0, -.03, h + .1), (w + .4, .34, .2))], dz, N)
-    leafs = ((-w / 4, w / 2), (w / 4, w / 2)) if double else ((0, w),)
-    for cx, ww in leafs:
-        L = N @ T((cx, 0, 0))
-        st = .13
-        boxes([((s * (ww / 2 - st / 2), .02, h / 2), (st, .09, h)) for s in (-1, 1)]
-              + [((0, .02, st), (ww, .09, st * 2)), ((0, .02, h - st / 2), (ww, .09, st)), ((0, .02, h * .4), (ww, .09, st))], d, L)
-        box(L, (0, .04, h * .23), (ww - .2, .05, h * .24), d)
-        boxes([((0, .02, h * .68), (.04, .06, h * .5)), ((0, .02, h * .7), (ww - .2, .06, .04))], d, L, .005)
-        box(L, (0, .05, h * .68), (ww - .22, .012, h * .5), glass('#ffe9c4'), 0)
-    hx = .06 if double else w / 2 - .1
-    tube([(hx, -.1, h * .4), (hx, -.14, h * .44), (hx, -.14, h * .55), (hx, -.1, h * .59)], .018, mat('#e2b04a', .22, 1), N)
+    with touch('leaf'):         # 開く板。render.doorway() が枠と分けて描く
+        leafs = ((-w / 4, w / 2), (w / 4, w / 2)) if double else ((0, w),)
+        for cx, ww in leafs:
+            L = N @ T((cx, 0, 0))
+            st = .13
+            boxes([((s * (ww / 2 - st / 2), .02, h / 2), (st, .09, h)) for s in (-1, 1)]
+                  + [((0, .02, st), (ww, .09, st * 2)), ((0, .02, h - st / 2), (ww, .09, st)), ((0, .02, h * .4), (ww, .09, st))], d, L)
+            box(L, (0, .04, h * .23), (ww - .2, .05, h * .24), d)
+            boxes([((0, .02, h * .68), (.04, .06, h * .5)), ((0, .02, h * .7), (ww - .2, .06, .04))], d, L, .005)
+            box(L, (0, .05, h * .68), (ww - .22, .012, h * .5), glass('#ffe9c4'), 0)
+        hx = .06 if double else w / 2 - .1
+        tube([(hx, -.1, h * .4), (hx, -.14, h * .44), (hx, -.14, h * .55), (hx, -.1, h * .59)], .018, mat('#e2b04a', .22, 1), N)
 
 
 def awning(M, x, z, w, out=.95, drop=.5, c1='#c9543c', c2='#fbeed6', stripe=.3, scallop=True):

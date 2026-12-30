@@ -1714,49 +1714,44 @@
   function indoors(crowd, m) { return !!crowd.road.door && m.stairs && m.x - m.y < DOORSTEP + 0.1; }
 
   /**
-   * 店の扉。閉まっている間は店の絵のまま。開くときは、絵から扉の板だけを取って奥へ回し、
-   * 空いた所に店内の明かりと、出入りする人を描く。扉は正面を向いているので、枠は長方形になる。
+   * 店の扉。閉まっている間は店の絵のまま。開くときは、板を外した入口の絵（door-NN の上半分。奥に本物の店内が見える）を置き、
+   * 出入りする人と、ガラスの透けた板（下半分）を重ねる。板だけが奥へ回り、ガラス越しの店内は動かない。
+   * 屋根の先など扉の手前にある物は入口の絵から抜いてあるので、その上には何も描かれない。
    */
-  function drawDoor(ctx, crowd, shop, light, level, open) {
+  var hall = null;       // 入口を組み立てる下書き
+  function drawDoor(ctx, crowd, light, level, open) {
     var d = (ART.doors || {})[level];
-    if (!d || open <= 0) { return; }
-    var w = d[2] - d[0];
-    var h = d[3] - d[1];
-    var floor = Math.min(46, h * 0.36);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(d[0], d[1], w, h);
-    ctx.clip();
-    var g = ctx.createLinearGradient(0, d[1], 0, d[3] - floor);
-    g.addColorStop(0, '#7c4526');
-    g.addColorStop(0.45, '#e39a52');
-    g.addColorStop(1, '#a8622f');
-    ctx.fillStyle = g;
-    ctx.fillRect(d[0], d[1], w, h - floor);
-    g = ctx.createLinearGradient(0, d[3] - floor, 0, d[3]);
-    g.addColorStop(0, '#8a5230');
-    g.addColorStop(1, '#c98a55');
-    ctx.fillStyle = g;
-    ctx.fillRect(d[0], d[3] - floor, w, floor);
-    crowd.people.forEach(function (m) { 
+    var img = d && open > 0 && pic('door-' + two(level));
+    if (!img) { return; }
+    var k = img.width / d[7];
+    hall = hall || document.createElement('canvas').getContext('2d');
+    var g = hall;
+    g.canvas.width = img.width;       // 大きさを入れ直すと、前に描いたものは消える
+    g.canvas.height = d[8] * k;
+    g.drawImage(img, 0, 0, img.width, d[8] * k, 0, 0, img.width, d[8] * k);
+    g.globalCompositeOperation = 'source-atop';      // このあとは、入口の中だけに描く
+    g.setTransform(k, 0, 0, k, -d[5] * k, -d[6] * k);
+    var shown = presence;
+    presence *= clamp(open * 2.5, 0, 1);      // 閉まる間際はガラスの奥へ紛れさせ、閉まったとたんに消えて見えないようにする
+    crowd.people.forEach(function (m) {
       if (!indoors(crowd, m)) { return; }
-      drawPose(ctx, bodySheet(m, light), BODY, m, light, 0);
-      if (seen[m.id]) { seen[m.id].edge = [d[0], w]; }      // 見えるのは扉の枠の中だけ
+      drawPose(g, bodySheet(m, light), BODY, m, light, 0);
+      if (seen[m.id]) { seen[m.id].edge = [d[0], d[2] - d[0]]; }      // 見えるのは扉の枠の中だけ
     });
+    presence = shown;
     var turn = ease(open) * 1.42;       // 開ききっても板の厚みが少し見える角度
-    var leaf = w / d[4];
+    var leaf = (d[2] - d[0]) / d[4];
     for (var i = 0; i < d[4]; i++) {
-      var hinge = i ? d[2] : d[0];
       var way = i ? -1 : 1;
-      ctx.save();
+      g.save();
       // 蝶番の側を軸に、横は縮み、奥へ行くほど上へずれる
-      ctx.transform(Math.cos(turn), -way * Math.sin(turn) * 0.5, 0, 1, hinge, d[1]);
-      ctx.drawImage(shop.img, (i ? d[2] - leaf : d[0]) * shop.k, d[1] * shop.k, leaf * shop.k, h * shop.k, i ? -leaf : 0, 0, leaf, h);
-      ctx.fillStyle = 'rgba(30,14,6,' + 0.35 * open + ')';
-      ctx.fillRect(i ? -leaf : 0, 0, leaf, h);
-      ctx.restore();
+      g.transform(Math.cos(turn), -way * Math.sin(turn) * 0.5, 0, 1, i ? d[2] : d[0], d[6]);
+      g.globalAlpha = 1;
+      if (g.filter !== undefined) { g.filter = 'brightness(' + (1 - 0.3 * open) + ')'; }      // 開くほど、板は日陰になる
+      g.drawImage(img, ((i ? d[2] - leaf : d[0]) - d[5]) * k, d[8] * k, leaf * k, d[8] * k, i ? -leaf : 0, 0, leaf, d[8]);
+      g.restore();
     }
-    ctx.restore();
+    ctx.drawImage(g.canvas, d[5], d[6], d[7], d[8]);
   }
 
   /** 転送ゲート。near は店内の絵で街を大きくする倍率（entry）。人が通ると膜が明るくなる。 */
@@ -2129,7 +2124,7 @@
     var names = open || inside === s.view.inside ? s.props
       : propsFor({ level: s.view.level, inside: inside, interior: s.view.interior, tiers: s.view.tiers, decor: s.view.decor, decorInside: s.view.decorInside });
     var land = groundOf(s, inside, names, light);
-    if (!inside) { drawDoor(ctx, crowd, shop, light, s.view.level, Math.max(crowd.door, knocked(s))); }
+    if (!inside) { drawDoor(ctx, crowd, light, s.view.level, Math.max(crowd.door, knocked(s))); }
     var near = entry(s.view.level);
     var tone = toneOf(s.view.level, inside ? 'street' : 'outside');
     if (light !== 'space') { s.cars.forEach(function (m) { drawCarShade(ctx, m, light, land, inside ? near : [1, 0, 0], tone); }); }
@@ -3242,6 +3237,7 @@
         if (reducedMotion()) { s.fade = 1; }
       }
     });
+    if ((ART.doors || {})[level] && (!view.inside || s.walk)) { load('door-' + two(level), wake); }
     if (light === 'space') { load('gate-space', wake); }
     ['props-', 'cars-'].concat(light === 'space' ? [] : ['carshades-'], view.decor.length + view.decorInside.length ? ['decor-'] : []).forEach(function (kind) {
       load(kind + light, function () {

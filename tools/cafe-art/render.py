@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 
+import building  # noqa: E402
 import decor  # noqa: E402
 import grand  # noqa: E402,F401  props.SETS へランク6〜16の設備を足す
 import indoor  # noqa: E402,F401  屋外の物を室内向けに作り直した設備
@@ -117,6 +118,8 @@ def one_shop(n, a):
         return folk('shop-%02d' % n)
     if a.what == 'touch':
         return touch('shop-%02d' % n, a)
+    if a.what == 'doorway':
+        return doorway(n, a)
     if a.what == 'seats':
         return covers(n, a, os.path.join(a.out, 'shop-%02d.webp' % n))
     if a.what == 'shelf':
@@ -336,6 +339,15 @@ TOUCH = os.path.join(HERE, 'touch.json')        # touch が書き出す、押す
 LEAST = 60                                      # 見えている所がこの画素数より狭い物は、押しにくいので入れない
 
 
+def number(t):
+    """物ごとの番号（pass_index の 1/1000）を色にする。"""
+    info, k, e = (t.nodes.new('ShaderNode' + n) for n in ('ObjectInfo', 'Math', 'Emission'))
+    k.operation, k.inputs[1].default_value = 'DIVIDE', 1000
+    t.links.new(info.outputs['Object Index'], k.inputs[0])
+    t.links.new(k.outputs[0], e.inputs[0])
+    return e.outputs[0]
+
+
 def touch(name, a):
     """店の絵に描き込まれた木・街灯など（kit.TOUCH）の形を touch-….webp へ切り出し、場所を touch.json へ書く。押すと動くようにするため。
 
@@ -346,7 +358,7 @@ def touch(name, a):
     b = kit.bpy
     sc = b.context.scene
     grouped = {o for g in interiors.GROUPS for o in g[2]} if name == 'shop-01' else set()      # 切り出して重ねる家具の飾りは、店の絵を揺らしても隠れたまま
-    items = [(kind, parts) for kind, parts in kit.TOUCH if not grouped & set(parts)]
+    items = [(kind, parts) for kind, parts in kit.TOUCH if kind != 'leaf' and not grouped & set(parts)]
     for o in sc.objects:
         o.pass_index = 0
         if clear(o):                # ガラスの向こうの木も押せる
@@ -357,12 +369,6 @@ def touch(name, a):
     sc.render.film_transparent = True
     b.context.view_layer.update()
 
-    def number(t):
-        info, k, e = (t.nodes.new('ShaderNode' + n) for n in ('ObjectInfo', 'Math', 'Emission'))
-        k.operation, k.inputs[1].default_value = 'DIVIDE', 1000
-        t.links.new(info.outputs['Object Index'], k.inputs[0])
-        t.links.new(k.outputs[0], e.inputs[0])
-        return e.outputs[0]
     v = shoot(os.path.join(a.work, 'touch-%s.png' % name), number, 1, .01)
     ids = np.round(v[:, :, 0] * 1000 * (v[:, :, 3] > .5)).astype(int)
     deps = b.context.evaluated_depsgraph_get()
@@ -420,6 +426,98 @@ def touchable(a):
     with open(TOUCH, 'w') as f:
         f.write('{\n%s\n}\n' % ',\n'.join('  "%s": %s' % (k, json.dumps(out[k])) for k in sorted(out) if out[k]))
     return out
+
+
+def door_box(n):
+    """店の扉の、舞台での [左, 上, 右, 下]。"""
+    wide, tall, z, _two = DOORS[n]
+    x, y = stage.project(FOOT_[n][1] - shops.CC / 2, FOOT_[n][2] + shops.CC / 2, z)     # 角を落とした面の中央
+    k = stage.W / stage.CAM['ortho']
+    return x - wide / 2 * k, y - tall * k * math.cos(math.radians(stage.CAM['elev'])), x + wide / 2 * k, y
+
+
+def doorway_box(n):
+    """入口の絵（door-NN.webp）の、舞台での [左, 上, 幅, 高さ]。"""
+    b = door_box(n)
+    x, y = math.floor(b[0]) - 3, math.floor(b[1]) - 3
+    return x, y, math.ceil(b[2]) + 3 - x, math.ceil(b[3]) + 3 - y
+
+
+def doorway(n, a):
+    """扉が開くときの絵。上に「板を外した入口から見える店内」、下に「ガラスの透けた板だけ」を、2倍の細かさで並べる。
+
+    店の絵から扉を切り取って回すと、ガラス越しに見える店内まで板に張り付いて動いてしまう。店内の絵の不透明な所は、
+    閉まった扉が見えている範囲。屋根の先のように扉の手前にある物は抜いてあり、開いた扉や人がその上へ出ない。"""
+    import numpy as np
+    from PIL import Image, ImageDraw
+    b, lt = kit.bpy, LIGHT[n]
+    sc = b.context.scene
+    leaf = [parts for kind, parts in kit.TOUCH if kind == 'leaf'][-1]       # 隣の家の扉は、店より先に作ってある
+    X, Y, w, h = doorway_box(n)
+    pad = 48                                    # にじみは、まわりの明るさも拾う
+    r = sc.render
+    r.resolution_percentage = FINE * 100
+    r.use_border = r.use_crop_to_border = True
+    r.border_min_x, r.border_max_x = (X - pad) / stage.W, (X + w + pad) / stage.W
+    r.border_min_y, r.border_max_y = 1 - (Y + h + pad) / stage.H, 1 - (Y - pad) / stage.H
+    p = os.path.join(a.work, 'door-%02d.png' % n)
+    inner = (pad * FINE, pad * FINE, (pad + w) * FINE, (pad + h) * FINE)
+
+    # 板を外した入口。床板の端が見えないよう、敷居を渡す
+    low = building.RAISED.get(n, .27) + .012
+    at = T((FOOT_[n][1] - shops.CC / 2, FOOT_[n][2] + shops.CC / 2, 0)) @ R(45)
+    sill = kit.box(at, (0, .2, low / 2), (DOORS[n][0] + .1, .42, low), kit.wood('#4a3020', 'x'), .01)
+    for o in leaf:
+        o.hide_render = True
+    stage.render(p)
+    stage.finish(p, p + '.webp', light=lt, part=FINE, quality=100)
+    room = Image.open(p + '.webp').convert('RGB').crop(inner)
+    # 板だけ。ほかの物は写さないが、影と照り返しは残す
+    sill.hide_render = True
+    for o in leaf:
+        o.hide_render = clear(o)
+    cam = [o for o in sc.objects if o not in leaf and o.visible_camera]
+    for o in cam:
+        o.visible_camera = False
+    r.film_transparent = True
+    stage.render(p)
+    board = np.asarray(stage.tone(Image.open(p).convert('RGBA'), lt).crop(inner)).astype(np.float32)
+    # 閉まった扉が見えている範囲
+    for o in cam:
+        o.visible_camera = True
+    for o in leaf:
+        o.hide_render = False
+    for o in sc.objects:
+        o.pass_index = 1 if o in leaf else 0
+    v = shoot(p, number, 16, 1.2)
+    seen = Image.fromarray((np.clip(v[:, :, 0] * 1000, 0, 1) * 255).astype(np.uint8)).crop(inner)
+    around = seen.point(lambda v: 255 if v > 250 else 0)
+    ImageDraw.floodfill(around, (0, 0), 128)
+    seen = Image.composite(seen, Image.new('L', seen.size, 255), around.point(lambda v: 255 if v == 128 else 0))      # 外とつながらない所は、板の継ぎ目のすき間なので埋める
+    # 板は正面だけを使う（上の面は、回すと形が合わない。段に隠れている下の端も要らない）
+    box = [(v - o) * FINE for v, o in zip(door_box(n), (X, Y, X, Y))]
+    my, mx = np.mgrid[:h * FINE, :w * FINE] + .5
+    tall = np.nonzero((np.asarray(seen) > 128).any(1))[0]
+    face = (mx > box[0]) & (mx < box[2]) & (my > max(box[1], tall[0])) & (my < min(box[3], tall[-1] + 1))
+    board[~face] = 0
+    # ガラス。閉まっているときの店の絵と明るさが揃うよう、色を薄く重ねる
+    pane = face & (board[:, :, 3] < 20)
+    look = pane & (np.asarray(seen) > 250)
+    shut = Image.open(os.path.join(HERE, '..', '..', 'web', 'cafe', '2x', 'shop-%02d.webp' % n)).convert('RGB').crop((X * FINE, Y * FINE, (X + w) * FINE, (Y + h) * FINE))
+    was, now = np.median(np.asarray(shut)[look], 0), np.median(np.asarray(room)[look], 0)
+    for thick in np.arange(.15, .6, .05):       # なるべく薄い色で
+        haze = (was - (1 - thick) * now) / thick
+        if haze.min() >= 0 and haze.max() <= 255:
+            break
+    board[pane] = [*np.clip(haze, 0, 255), thick * 255]
+    board = Image.fromarray(board.astype(np.uint8))
+    room.putalpha(seen)
+    out = Image.new('RGBA', (w * FINE, h * FINE * 2))
+    out.paste(room, (0, 0))
+    out.paste(board, (0, h * FINE))
+    out.save(os.path.join(a.out, 'door-%02d.webp' % n), quality=90, method=6)
+    os.remove(p + '.webp')
+    print('入口', n, out.size, flush=True)
 
 
 def who(staff, shirt, style, rows):
@@ -1422,10 +1520,8 @@ def index(a):
     touch_ = ',\n'.join('    "%s": %s' % (k, json.dumps(v)) for k, v in sorted(touchable(a).items()) if v)
     enter = ',\n'.join('    %d: %s' % (n, json.dumps(nearer(n))) for n in range(1, 17))
     doors = {}
-    for n, (wide, tall, z, two) in DOORS.items():
-        x, y = stage.project(FOOT_[n][1] - shops.CC / 2, FOOT_[n][2] + shops.CC / 2, z)     # 角を落とした面の中央
-        k = stage.W / stage.CAM['ortho']
-        doors[n] = [round(x - wide / 2 * k, 1), round(y - tall * k * math.cos(math.radians(stage.CAM['elev'])), 1), round(x + wide / 2 * k, 1), round(y, 1), 2 if two else 1]
+    for n in DOORS:
+        doors[n] = [*(round(v, 1) for v in door_box(n)), 2 if DOORS[n][3] else 1, *doorway_box(n)]
     reliefs = sorted(f[7:-5] for f in os.listdir(a.out) if re.match(r'relief-.*\.webp$', f))
     with open(dst, 'w', encoding='utf-8') as f:
         f.write('/* tools/cafe-art/render.py index が書き出す。手で直さない。\n'
@@ -1433,7 +1529,7 @@ def index(a):
                 ' * props: 光 → 小物 → [シート上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]\n'
                 ' * decor: 買って置く飾り。書き方は props と同じ\n'
                 ' * enter: ランク → 外観の世界を店内の世界へ移す [倍率, x, y]（render.py の nearer）\n'
-                ' * doors: ランク → 店の扉の、舞台での [左, 上, 右, 下, 扉の枚数]（ランク1と2には無い）\n'
+                ' * doors: ランク → 店の扉の、舞台での [左, 上, 右, 下, 扉の枚数, 入口の絵 door-NN.webp を置く x, y, 幅, 高さ]（ランク1には無い）\n'
                 ' * spots: ランク → 品の名前 → 絵を props・decor の位置から動かす量 [x, y]（間取りごとに置き場所が違う）\n'
                 ' * fronts: ランク → 店内の家具 [front-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 奥行きの基準]。設備・人と奥行き順に重ねる\n'
                 ' * seats: ランク → 客が入れ替わる席 [seats-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 家具の番号（fronts の何番目か）,\n'
@@ -1450,7 +1546,7 @@ def index(a):
 
 if __name__ == '__main__':
     q = argparse.ArgumentParser()
-    q.add_argument('what', choices=['shop', 'room', 'shelf', 'goods', 'seats', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index', 'paths', 'folk', 'touch'])
+    q.add_argument('what', choices=['shop', 'room', 'shelf', 'goods', 'seats', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index', 'paths', 'folk', 'touch', 'doorway'])
     q.add_argument('ids', nargs='*', help='shop/room/shelf/thumb はランク、goods/props/decor/casts/actors は day dusk night space、icons は空か decor')
     q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
     q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
@@ -1476,4 +1572,4 @@ if __name__ == '__main__':
     if a.what == 'paths':
         paths([int(i) for i in a.ids] or range(1, 17), a)
     for i in a.ids if a.what not in ('icons', 'paths') else ():
-        dict(shop=one_shop, room=one_room, shelf=shelf, goods=goods, seats=seats, relief=reliefs, folk=both, touch=both, thumb=thumb, network=net, props=one_prop, decor=one_decor, casts=casts, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
+        dict(shop=one_shop, room=one_room, shelf=shelf, goods=goods, seats=seats, relief=reliefs, folk=both, touch=both, doorway=one_shop, thumb=thumb, network=net, props=one_prop, decor=one_decor, casts=casts, actors=actors)[a.what](int(i) if i.isdigit() else i, a)

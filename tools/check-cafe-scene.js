@@ -445,6 +445,12 @@ ok('扉のある店の扉の位置が、入口の上にある', (function () {
   }
   return !index.doors[1];
 })());
+/* 店の絵から扉を切り取って回すと、ガラス越しの店内まで扉に張り付いて動く（利用者の指摘）。入口と板は、別の絵を使う。 */
+ok('扉のある店に、入口の奥の店内と扉の板の絵があり、扉がその中に収まる', Object.keys(index.doors).every(function (n) {
+  var d = index.doors[n];
+  return is('door-' + ('0' + n).slice(-2), d[7] * 2, d[8] * 4)
+    && d[5] <= d[0] && d[6] <= d[1] && d[5] + d[7] >= d[2] && d[6] + d[8] >= d[3];
+}));
 /* 絵の歩幅と、画面で進む距離が違うと、足が地面を滑って見える。 */
 var figures = fs.readFileSync(path.join(root, 'tools/cafe-art/people.py'), 'utf8');
 var gait = /STEP, STANCE = ([\d.]+), ([\d.]+)/.exec(figures);
