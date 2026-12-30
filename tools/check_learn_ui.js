@@ -393,17 +393,44 @@ const HELPERS = `window.__t = {
     document.querySelector('#solution-${TASK} [data-role="solution"]').click();
     const copy = await window.__t.until(() =>
       document.querySelector('#solution-${TASK} [data-role="copy"]'));
-    if (!copy) { return { shown: false }; }
-    const body = document.querySelector('#solution-${TASK} .card-solution').textContent;
+    const diffBtn = document.querySelector('#solution-${TASK} [data-role="diff"]');
+    if (!copy || !diffBtn) { return { shown: false }; }
+    const beforeEditor = window.__t.editor().value;
+    const copyLabel = copy.textContent.trim();
+    const diffLabel = diffBtn.textContent.trim();
+    const solCode = (document.querySelector('#solution-${TASK} .card-solution pre.code code') || {}).textContent || '';
     copy.click();
-    await window.__t.sleep(300);
-    return { shown: body.length > 0, copiedIntoEditor: (window.__t.editor().value || '').length > 0,
-             sameAsStarter: window.__t.editor().value === ${JSON.stringify(head.starter)},
-             // 復習の節でひな形から解き直すときに使い回す（模範解答を2回開かない）
-             code: window.__t.editor().value };
+    await window.__t.sleep(200);
+    const editorUntouched = window.__t.editor().value === beforeEditor;
+    diffBtn.click();
+    await window.__t.sleep(100);
+    const diffShown = !!document.querySelector('#solution-${TASK} .solution-diff');
+    const diffLines = document.querySelectorAll('#solution-${TASK} .solution-diff-line.is-add, #solution-${TASK} .solution-diff-line.is-del').length;
+    diffBtn.click();
+    await window.__t.sleep(100);
+    const diffClosed = !document.querySelector('#solution-${TASK} .solution-diff')
+      && !!document.querySelector('#solution-${TASK} .card-solution pre.code');
+    // 後続の正解・復習検査のため、模範解答のコードをエディタへ入力する
+    const ed = window.__t.editor();
+    ed.value = solCode;
+    ed.dispatchEvent(new Event('input', { bubbles: true }));
+    await window.__t.sleep(200);
+    return {
+      shown: solCode.length > 0,
+      copyLabel,
+      diffLabel,
+      editorUntouched,
+      diffShown,
+      diffLines,
+      diffClosed,
+      sameAsStarter: ed.value === ${JSON.stringify(head.starter)},
+      code: ed.value
+    };
   })()`);
-  check(solution.shown && solution.copiedIntoEditor && !solution.sameAsStarter,
-    '模範解答を開いてエディタへ入れられる', solution);
+  check(solution.shown && solution.copyLabel === 'コピー' && solution.editorUntouched
+      && solution.diffLabel === '差分を見る' && solution.diffShown && solution.diffLines > 0 && solution.diffClosed
+      && !solution.sameAsStarter,
+    '模範解答でコピー（エディタを上書きしない）と自分のコードとの差分表示を切り替えられる', solution);
 
   // ── 正解（★・コイン・通知・応答の形）────────────────────────
   const coinsBefore = await ev(`window.__t.coins()`);
