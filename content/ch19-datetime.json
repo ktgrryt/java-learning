@@ -86,6 +86,7 @@
         "3行目は `date.getMonthValue()` です。`getMonth()` だと `MAY` のような英語の enum が出てしまいます。"
       ],
       "solution": "import java.time.LocalDate;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int y = sc.nextInt();\n        int m = sc.nextInt();\n        int d = sc.nextInt();\n\n        LocalDate date = LocalDate.of(y, m, d);\n\n        System.out.println(date);\n        System.out.println(date.getYear());\n        System.out.println(date.getMonthValue());\n        System.out.println(date.getDayOfMonth());\n        System.out.println(date.isLeapYear());\n    }\n}\n",
+      "solutionNote": "`LocalDate.of(year, month, day)` は月はそのまま `1..12` で指定します（旧 `Date`/`Calendar` のような0始まりではない）。年・月・日・曜日を各メソッドで取り出せます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -136,6 +137,7 @@
             "4行目は `import java.time.DateTimeException;` を使って `try { System.out.println(\"別の日 \" + LocalDate.of(y, m, d)); } catch (DateTimeException e) { System.out.println(\"別の日 \" + e.getClass().getSimpleName()); }` です。"
           ],
           "solution": "import java.time.DateTimeException;\nimport java.time.LocalDate;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.next();\n        int y = sc.nextInt();\n        int m = sc.nextInt();\n        int d = sc.nextInt();\n\n        LocalDate date = LocalDate.parse(s);\n\n        System.out.println(\"parse \" + date);\n        System.out.println(\"月 \" + date.getMonth());\n        System.out.println(\"曜日 \" + date.getDayOfWeek());\n\n        try {\n            System.out.println(\"別の日 \" + LocalDate.of(y, m, d));\n        } catch (DateTimeException e) {\n            System.out.println(\"別の日 \" + e.getClass().getSimpleName());\n        }\n    }\n}\n",
+          "solutionNote": "`LocalDate.parse(\"2024-05-03\")` は ISO-8601 形式を直接読め、存在しない日付（2月30日など）を渡すと `DateTimeParseException` / `DateTimeException` で確実に検知してくれます。",
           "sourceChecks": [
             {
               "pattern": "LocalDate\\.parse\\s*\\(",
@@ -244,6 +246,7 @@
         "4行目は `date.plusMonths(1)` です。行き先の月に同じ日がないときは、その月の最後の日になります。"
       ],
       "solution": "import java.time.LocalDate;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int y = sc.nextInt();\n        int m = sc.nextInt();\n        int d = sc.nextInt();\n        int n = sc.nextInt();\n\n        LocalDate date = LocalDate.of(y, m, d);\n\n        System.out.println(date);\n        System.out.println(date.plusDays(n));\n        System.out.println(date);\n        System.out.println(date.plusMonths(1));\n    }\n}\n",
+      "solutionNote": "`LocalDate` は不変なので `date.plusDays(7)` を呼んでも元の `date` は変わりません。計算結果は新しい `LocalDate` として返される点に注意します。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -294,6 +297,7 @@
             "3行目は `date.minusDays(n).isBefore(date)` と `date.plusDays(-n).isEqual(date.minusDays(n))` を `+ \" \" +` でつなげて1行にします。"
           ],
           "solution": "import java.time.LocalDate;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int y = sc.nextInt();\n        int m = sc.nextInt();\n        int d = sc.nextInt();\n        int n = sc.nextInt();\n\n        LocalDate date = LocalDate.of(y, m, d);\n\n        System.out.println(\"往復 \" + date.plusMonths(1).minusMonths(1));\n        System.out.println(\"月初 \" + date.withDayOfMonth(1));\n        System.out.println(\"前 \" + date.minusDays(n).isBefore(date)\n                + \" \" + date.plusDays(-n).isEqual(date.minusDays(n)));\n    }\n}\n",
+          "solutionNote": "月末（1月31日）に `plusMonths(1)` を足すと、その月の末日（2月28日／29日）へ安全に調整されます。`withDayOfMonth(1)` などの `with*` 系も不変に新しい日付を返します。",
           "sourceChecks": [
             {
               "pattern": "plusMonths\\s*\\(",
@@ -401,6 +405,7 @@
         "`ChronoUnit.DAYS.between` の戻り値は `long` です。`long days = ...` で受け取ってください。"
       ],
       "solution": "import java.time.LocalDate;\nimport java.time.Period;\nimport java.time.temporal.ChronoUnit;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate from = LocalDate.of(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        LocalDate to = LocalDate.of(sc.nextInt(), sc.nextInt(), sc.nextInt());\n\n        Period p = Period.between(from, to);\n        System.out.println(p.getYears());\n        System.out.println(p.getMonths());\n        System.out.println(p.getDays());\n\n        long days = ChronoUnit.DAYS.between(from, to);\n        System.out.println(days);\n    }\n}\n",
+      "solutionNote": "`Period.between(from, to)` は「○年○か月○日」という暦の差、`ChronoUnit.DAYS.between(from, to)` は「通算何日」という総日数を返します。目的に応じて使い分けます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -446,6 +451,7 @@
             "③は `Duration.between(start, end).toHours()` です。30分は切り捨てられます。"
           ],
           "solution": "import java.time.Duration;\nimport java.time.LocalDate;\nimport java.time.LocalDateTime;\nimport java.time.temporal.ChronoUnit;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate from = LocalDate.of(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        LocalDate to = LocalDate.of(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        LocalDateTime start = from.atTime(sc.nextInt(), sc.nextInt());\n        LocalDateTime end = from.atTime(sc.nextInt(), sc.nextInt());\n\n        System.out.println(\"月数 \" + ChronoUnit.MONTHS.between(from, to));\n        System.out.println(\"逆 \" + ChronoUnit.DAYS.between(to, from));\n        System.out.println(\"時間 \" + Duration.between(start, end).toHours());\n\n        try {\n            Duration.between(from, to);\n            System.out.println(\"だめ 例外なし\");\n        } catch (Exception e) {\n            System.out.println(\"だめ 例外\");\n        }\n    }\n}\n",
+          "solutionNote": "`ChronoUnit` は `DAYS` だけでなく `LocalTime` どうしの `MINUTES` や `SECONDS` にも同じ `between(start, end)` の形で使えます。",
           "sourceChecks": [
             {
               "pattern": "ChronoUnit\\.",
@@ -549,6 +555,7 @@
         "4行目のパターンは `\"yyyy年M月d日\"` です。`MM` `dd` にすると `05` `03` と0埋めされてしまいます。"
       ],
       "solution": "import java.time.LocalDateTime;\nimport java.time.format.DateTimeFormatter;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int y = sc.nextInt();\n        int m = sc.nextInt();\n        int d = sc.nextInt();\n        int h = sc.nextInt();\n        int mi = sc.nextInt();\n\n        LocalDateTime dt = LocalDateTime.of(y, m, d, h, mi);\n\n        System.out.println(dt);\n        System.out.println(dt.format(DateTimeFormatter.ofPattern(\"yyyy/MM/dd\")));\n        System.out.println(dt.format(DateTimeFormatter.ofPattern(\"HH:mm\")));\n        System.out.println(dt.format(DateTimeFormatter.ofPattern(\"yyyy年M月d日\")));\n    }\n}\n",
+      "solutionNote": "`DateTimeFormatter.ofPattern(\"yyyy/MM/dd HH:mm\")` では大文字 `MM` が月、小文字 `mm` が分、大文字 `HH` が24時間制の時です。大小文字の取り違えに注意します。",
       "sourceChecks": [
         {
           "pattern": "DateTimeFormatter\\s*\\.\\s*ofPattern",
@@ -606,6 +613,7 @@
             "2行目は `System.out.println(\"24時間 \" + dt.format(DateTimeFormatter.ofPattern(\"HH\")));` です。3・4行目は書式だけが変わります。"
           ],
           "solution": "import java.time.LocalDateTime;\nimport java.time.format.DateTimeFormatter;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String text = sc.next() + \" \" + sc.next();\n\n        DateTimeFormatter reader = DateTimeFormatter.ofPattern(\"yyyy/MM/dd HH:mm\");\n        LocalDateTime dt = LocalDateTime.parse(text, reader);\n\n        System.out.println(\"読んだ \" + dt);\n        System.out.println(\"24時間 \" + dt.format(DateTimeFormatter.ofPattern(\"HH\")));\n        System.out.println(\"12時間 \" + dt.format(DateTimeFormatter.ofPattern(\"hh\")));\n        System.out.println(\"文字 \" + dt.format(DateTimeFormatter.ofPattern(\"yyyy'y'M'm'd'd'\")));\n    }\n}\n",
+          "solutionNote": "独自書式の文字列を読むときは `LocalDateTime.parse(text, formatter)` の第2引数へ `DateTimeFormatter` を渡します。出力と同じフォーマッタをそのまま読み込みにも使えます。",
           "sourceChecks": [
             {
               "pattern": "ofPattern\\s*\\(",
@@ -684,6 +692,7 @@
         "返ってきた日付を、そのまま `System.out.println(…)` に渡します。"
       ],
       "solution": "import java.time.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate date = LocalDate.parse(sc.next());\n        long days = sc.nextLong();\n        System.out.println(date.plusDays(days));\n    }\n}\n",
+      "solutionNote": "`date.plusDays(days)` は月またぎ・うるう年・年またぎをすべて正しく処理してくれるため、自力で日数計算するよりはるかに安全です。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -721,6 +730,7 @@
             "開始日を先に渡します。逆にすると、プラスとマイナスが入れ替わります。"
           ],
           "solution": "import java.time.*;\nimport java.time.temporal.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate start = LocalDate.parse(sc.next());\n        LocalDate end = LocalDate.parse(sc.next());\n        System.out.println(\"days=\" + ChronoUnit.DAYS.between(start, end));\n    }\n}\n",
+          "solutionNote": "2つの日付の間の総日数は `ChronoUnit.DAYS.between(d1, d2)` を使います。`Period#getDays()` は「か月未満の端数日数」だけなので混同しないよう注意します。",
           "sourceChecks": [
             {
               "pattern": "ChronoUnit\\s*\\.\\s*DAYS\\s*\\.\\s*between|\\.until\\s*\\(",
@@ -760,6 +770,7 @@
             "形は `\"yyyy年M月d日(E)\"` です。`M` と `d` は1文字にすると、`8` が `08` になりません。`E` が曜日です。"
           ],
           "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        LocalDate date = LocalDate.parse(new Scanner(System.in).next());\n        DateTimeFormatter f = DateTimeFormatter.ofPattern(\"yyyy年M月d日(E)\", Locale.JAPANESE);\n        System.out.println(date.format(f));\n    }\n}\n",
+          "solutionNote": "曜日表記は実行環境のロケールに左右されるため、`DateTimeFormatter.ofPattern(\"yyyy/MM/dd(E)\", Locale.JAPANESE)` のように `Locale` を明示するとどのマシンでも同じ表示になります。",
           "sourceChecks": [
             {
               "pattern": "Locale\\.",

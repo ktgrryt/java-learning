@@ -90,6 +90,7 @@
         "`try` の中で例外が起きると、その行以降は実行されずに `catch` へ飛びます。そのため両方が出力されることはありません。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        try {\n            System.out.println(a / b);\n        } catch (ArithmeticException e) {\n            System.out.println(\"0では割れません\");\n        }\n    }\n}\n",
+      "solutionNote": "`try` の中で `ArithmeticException` が起きると残りの行を飛ばして `catch` へ移り、プログラム全体が異常終了せず安全に次の処理へ進めます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -140,6 +141,7 @@
             "2行目は `try-catch` の **外** に `System.out.println(\"小数 \" + a / (double) b);` と書きます。`(double)` を忘れると整数の割り算になります。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            int a = sc.nextInt();\n            int b = sc.nextInt();\n\n            try {\n                System.out.println(\"整数 \" + a / b);\n            } catch (ArithmeticException e) {\n                System.out.println(\"整数 エラー \" + e.getClass().getSimpleName());\n            }\n\n            System.out.println(\"小数 \" + a / (double) b);\n        }\n    }\n}\n",
+          "solutionNote": "整数の `10 / 0` は `ArithmeticException` を投げますが、浮動小数点 `10.0 / 0.0` は例外にならず `Infinity`（`0.0 / 0.0` は `NaN`）になります。型の違いに注意します。",
           "sourceChecks": [
             {
               "pattern": "getClass\\s*\\(\\s*\\)\\s*\\.\\s*getSimpleName\\s*\\(",
@@ -254,6 +256,7 @@
         "`arr[i] / d` は左から評価されるので、添字の範囲外が先に判定されます。`i` が範囲外なら `d` が `0` でも `範囲外` です。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] arr = new int[n];\n        for (int j = 0; j < n; j++) {\n            arr[j] = sc.nextInt();\n        }\n        int i = sc.nextInt();\n        int d = sc.nextInt();\n\n        try {\n            System.out.println(arr[i] / d);\n        } catch (ArrayIndexOutOfBoundsException e) {\n            System.out.println(\"範囲外\");\n        } catch (ArithmeticException e) {\n            System.out.println(\"0除算\");\n        }\n    }\n}\n",
+      "solutionNote": "複数 `catch` は上から順に型一致を調べるため、サブクラス（具体的な例外）を先に、スーパークラス（広い例外）を後ろに書きます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -304,6 +307,7 @@
             "例外の種類の名前は `e.getClass().getSimpleName()` です。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static void doIt(String type) {\n        int[] arr = {1, 2, 3};\n        if (type.equals(\"A\")) {\n            System.out.println(arr[9]);\n        } else if (type.equals(\"Z\")) {\n            System.out.println(10 / 0);\n        } else if (type.equals(\"N\")) {\n            String s = null;\n            System.out.println(s.length());\n        } else if (type.equals(\"P\")) {\n            System.out.println(Integer.parseInt(\"abc\"));\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            String type = sc.next();\n            try {\n                doIt(type);\n                System.out.println(\"正常\");\n            } catch (ArithmeticException | ArrayIndexOutOfBoundsException e) {\n                System.out.println(\"計算エラー \" + e.getClass().getSimpleName());\n            } catch (RuntimeException e) {\n                System.out.println(\"その他 \" + e.getClass().getSimpleName());\n            }\n        }\n    }\n}\n",
+          "solutionNote": "同じ回復処理をする例外は `catch (AException | BException e)` とマルチキャッチでまとめられ、想定外の例外だけ最後の広い `catch` で受け止められます。",
           "sourceChecks": [
             {
               "pattern": "catch\\s*\\([^)]*\\|",
@@ -416,6 +420,7 @@
         "`half` で受け止めなかった例外は、呼び出した `main` の `catch` に届きます。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static int half(int n) {\n        try {\n            return 100 / n;\n        } finally {\n            System.out.println(\"finally \" + n);\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            int n = sc.nextInt();\n            try {\n                System.out.println(\"結果 \" + half(n));\n            } catch (ArithmeticException e) {\n                System.out.println(\"受け止めた \" + e.getClass().getSimpleName());\n            }\n        }\n    }\n}\n",
+      "solutionNote": "`finally` は `catch` が無い `try-finally` でも有効で、例外が呼び出し元へ伝播する直前に必ず後片付けを実行します。",
       "sourceChecks": [
         {
           "pattern": "static\\s+int\\s+half\\s*\\(",
@@ -503,6 +508,7 @@
         "`finally` の中は `System.out.println(\"片付け \" + n);` の1行です。どの `return` を通っても実行されます。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static String check(int n) {\n        System.out.println(\"調べます \" + n);\n        try {\n            if (n < 0) {\n                throw new IllegalArgumentException(\"マイナス\");\n            }\n            return \"正常\";\n        } catch (IllegalArgumentException e) {\n            return \"異常\";\n        } finally {\n            System.out.println(\"片付け \" + n);\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        System.out.println(check(a));\n        System.out.println(check(b));\n    }\n}\n",
+      "solutionNote": "`throw new ...` で不正状態を明示的に通知すると、呼び出し側が例外として確実に受け止められます。`finally` は `return` や `throw` の直前でも必ず通ります。",
       "sourceChecks": [
         {
           "pattern": "\\bfinally\\b",
@@ -598,6 +604,7 @@
         "`try-catch` はループの **中** に書きます。外に書くと、1つ失敗したところで全部が終わってしまいます。"
       ],
       "solution": "import java.util.Scanner;\n\nclass TooSmallException extends Exception {\n    TooSmallException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n\n    static int check(int n) throws TooSmallException {\n        if (n < 10) {\n            throw new TooSmallException(\"小さすぎます: \" + n);\n        }\n        return n;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            int n = sc.nextInt();\n            try {\n                System.out.println(\"OK \" + check(n));\n            } catch (TooSmallException e) {\n                System.out.println(\"NG \" + e.getMessage());\n            }\n        }\n    }\n}\n",
+      "solutionNote": "検査例外（`Exception` 継承で `RuntimeException` 以外）を投げるメソッドは、宣言へ `throws TooSmallException` を書くことで呼び出し元へ対処を強制できます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -648,6 +655,7 @@
             "2つの例外に親子関係は無いので、`catch` の順番はどちらが先でも構いません。"
           ],
           "solution": "import java.util.Scanner;\n\nclass TooBigException extends Exception {\n    TooBigException(String message) {\n        super(message);\n    }\n}\n\nclass NegativeException extends RuntimeException {\n    NegativeException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n\n    static int check(int n) throws TooBigException {\n        if (n > 100) {\n            throw new TooBigException(\"大きすぎます: \" + n);\n        }\n        if (n < 0) {\n            throw new NegativeException(\"マイナスです: \" + n);\n        }\n        return n;\n    }\n\n    static int relay(int n) throws TooBigException {\n        return check(n) * 2;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            int n = sc.nextInt();\n            try {\n                System.out.println(\"OK \" + relay(n));\n            } catch (TooBigException e) {\n                System.out.println(\"検査 \" + e.getMessage());\n            } catch (NegativeException e) {\n                System.out.println(\"非検査 \" + e.getMessage());\n            }\n        }\n    }\n}\n",
+          "solutionNote": "その場で回復できない検査例外は無理に握りつぶさず `throws` で上位へ伝播させ、判断できる層でまとめて扱うのが原則です。",
           "sourceChecks": [
             {
               "pattern": "relay\\s*\\(\\s*int\\s+\\w+\\s*\\)\\s*throws\\s+TooBigException",
@@ -795,6 +803,7 @@
             "②は `} catch (IllegalArgumentException e) { ... } finally { System.out.println(\"おわり\"); }` の形にします。"
           ],
           "solution": "import java.util.Scanner;\n\nclass Box implements AutoCloseable {\n    private final String name;\n\n    Box(String name) {\n        this.name = name;\n        System.out.println(\"開く \" + name);\n    }\n\n    void put(int n) {\n        if (n < 0) {\n            throw new IllegalArgumentException(\"入りません\");\n        }\n        System.out.println(name + \"に\" + n);\n    }\n\n    @Override\n    public void close() {\n        System.out.println(\"閉じる \" + name);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        try (Box x = new Box(\"X\");\n             Box y = new Box(\"Y\");\n             Box z = new Box(\"Z\")) {\n            x.put(n);\n            y.put(n);\n            z.put(n);\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"エラー\");\n        } finally {\n            System.out.println(\"おわり\");\n        }\n    }\n}\n",
+          "solutionNote": "`implements AutoCloseable` と `public void close()` を実装するだけで自作クラスも `try-with-resources` に対応でき、利用側の閉じ忘れを構造的に防げます。",
           "sourceChecks": [
             {
               "pattern": "implements\\s+AutoCloseable",
@@ -880,6 +889,7 @@
         "うしろに `catch (NumberFormatException e) { … }` を続けて、その中で `invalid` を表示します。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String text = sc.hasNextLine() ? sc.nextLine() : \"\";\n        try {\n            System.out.println(Integer.parseInt(text) * 2);\n        } catch (NumberFormatException e) {\n            System.out.println(\"invalid\");\n        }\n    }\n}\n",
+      "solutionNote": "ユーザー入力の数値変換は失敗し得るため、`NumberFormatException` をピンポイントで受け止めてフォールバック文言（`invalid`）へ切り替えます。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -918,7 +928,8 @@
             "範囲の外かどうかは、`age < 0 || age > 150` で調べます。",
             "例外は `throw new InvalidAgeException(\"age out of range\");` で投げます。かっこの中が、`e.getMessage()` で取り出せる文です。"
           ],
-          "solution": "import java.util.*;\n\nclass InvalidAgeException extends Exception {\n    InvalidAgeException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n    static void validate(int age) throws InvalidAgeException {\n        if (age < 0 || age > 150) {\n            throw new InvalidAgeException(\"age out of range\");\n        }\n    }\n\n    public static void main(String[] args) {\n        int age = new Scanner(System.in).nextInt();\n        try {\n            validate(age);\n            System.out.println(\"ok\");\n        } catch (InvalidAgeException e) {\n            System.out.println(e.getMessage());\n        }\n    }\n}\n"
+          "solution": "import java.util.*;\n\nclass InvalidAgeException extends Exception {\n    InvalidAgeException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n    static void validate(int age) throws InvalidAgeException {\n        if (age < 0 || age > 150) {\n            throw new InvalidAgeException(\"age out of range\");\n        }\n    }\n\n    public static void main(String[] args) {\n        int age = new Scanner(System.in).nextInt();\n        try {\n            validate(age);\n            System.out.println(\"ok\");\n        } catch (InvalidAgeException e) {\n            System.out.println(e.getMessage());\n        }\n    }\n}\n",
+          "solutionNote": "業務上の不正値（範囲外の年齢など）は独自例外クラスへ具体的なメッセージを添えて `throw` すると、呼び出し側が原因を判別しやすくなります。"
         },
         {
           "objectiveIds": [
@@ -951,6 +962,7 @@
             "`main` は `try (Resource r = new Resource()) { r.use(fail); } catch (RuntimeException e) { System.out.println(\"error\"); }` の形です。`close()` は自動で呼ばれます。"
           ],
           "solution": "import java.util.*;\n\nclass Resource implements AutoCloseable {\n    void use(boolean fail) {\n        if (fail) {\n            throw new RuntimeException();\n        }\n        System.out.println(\"using\");\n    }\n\n    @Override\n    public void close() {\n        System.out.println(\"closed\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        boolean fail = !new Scanner(System.in).next().equals(\"use\");\n        try (Resource r = new Resource()) {\n            r.use(fail);\n        } catch (RuntimeException e) {\n            System.out.println(\"error\");\n        }\n    }\n}\n",
+          "solutionNote": "`try (Resource r = ...)` を使えば、処理の途中で例外が飛んでも `close()` が自動実行されるため、後片付け漏れのない簡潔なコードになります。",
           "sourceChecks": [
             {
               "pattern": "throw\\s+new\\s+RuntimeException",

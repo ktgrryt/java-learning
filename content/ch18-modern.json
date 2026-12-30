@@ -90,6 +90,7 @@
         "③は `var sum = 0;` のあと、`for (var j = 1; j <= n; j++) { sum += j; }` です。"
       ],
       "solution": "import java.util.ArrayList;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String s = sc.next();\n\n        var i = n;\n        var text = s;\n        var list = new ArrayList<String>();\n        var sum = 0;\n        for (var j = 1; j <= n; j++) {\n            sum += j;\n        }\n\n        System.out.println(i * 2);\n        System.out.println(text.length());\n        list.add(s);\n        list.add(s);\n        System.out.println(list);\n        System.out.println(sum);\n    }\n}\n",
+      "solutionNote": "`var` は実行時の動的型ではなく、コンパイル時に右辺から型を推論する構文です。右辺を見ただけで型が明らかな場面で使うと冗長さを減らせます。",
       "sourceChecks": [
         {
           "pattern": "\\bvar\\s+[A-Za-z_$][A-Za-z0-9_$]*",
@@ -147,6 +148,7 @@
             "④は `var seisu = k / 2;` と `var shousu = k / 2.0;` です。"
           ],
           "solution": "import java.util.ArrayList;\nimport java.util.Scanner;\nimport java.util.TreeMap;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        var words = new ArrayList<String>();\n        for (var i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n\n        var line = \"語\";\n        for (var w : words) {\n            line += \" \" + w;\n        }\n        System.out.println(line);\n\n        var map = new TreeMap<String, Integer>();\n        for (var w : words) {\n            map.put(w, w.length());\n        }\n        System.out.println(\"長さ \" + map);\n\n        var seisu = k / 2;\n        var shousu = k / 2.0;\n        System.out.println(\"割り算 \" + seisu + \" \" + shousu);\n    }\n}\n",
+          "solutionNote": "`Map.Entry<String, Integer>` のような長いジェネリクス型を拡張 `for` で受けるとき、`for (var e : map.entrySet())` と書くと可読性が大きく上がります。",
           "sourceChecks": [
             {
               "pattern": "\\bvar\\s+[A-Za-z_$][A-Za-z0-9_$]*",
@@ -244,6 +246,7 @@
         "②も同じ形で、`->` の右が数になります。`default` を書かないと「決まらない場合がある」というコンパイルエラーになります。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        String type = switch (n) {\n            case 1, 2, 3, 4, 5 -> \"平日\";\n            case 6, 7 -> \"休日\";\n            default -> \"?\";\n        };\n\n        int score = switch (n) {\n            case 1, 2, 3, 4, 5 -> n * 100;\n            case 6, 7 -> 0;\n            default -> -1;\n        };\n\n        System.out.println(type);\n        System.out.println(score);\n    }\n}\n",
+      "solutionNote": "`switch` 式は結果を直接変数へ代入でき、すべての分岐が値を返すことをコンパイラが保証してくれます。従来の `switch` 文でありがちな代入漏れを防げます。",
       "sourceChecks": [
         {
           "pattern": "=\\s*switch\\s*\\(",
@@ -306,6 +309,7 @@
             "中身は `if (b == 0) { yield 0; }` のあとに `yield a / b;` です。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String op = sc.next();\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        int result = switch (op) {\n            case \"add\" -> a + b;\n            case \"sub\" -> a - b;\n            case \"mul\" -> a * b;\n            case \"div\" -> {\n                if (b == 0) {\n                    yield 0;\n                }\n                yield a / b;\n            }\n            default -> 0;\n        };\n        System.out.println(\"結果 \" + result);\n\n        // break を書かないと、一致した case から下まで流れる\n        StringBuilder sb = new StringBuilder(\"流れ \");\n        switch (op.charAt(0)) {\n            case 'a':\n                sb.append(\"a\");\n            case 's':\n                sb.append(\"s\");\n            case 'm':\n                sb.append(\"m\");\n            default:\n                sb.append(\"d\");\n        }\n        System.out.println(sb);\n    }\n}\n",
+          "solutionNote": "`switch` 式の `case` が複数文になるときは `{ ... yield 値; }` で値を返します。`return` はメソッド自体を抜けてしまうため、`switch` 式の結果には `yield` を使います。",
           "sourceChecks": [
             {
               "pattern": "\\byield\\b",
@@ -388,6 +392,7 @@
         "終了の `\"\"\"` を内容と同じ字下げ位置に置いてください。左に寄せると各行の先頭に空白が残ります。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n\n        String message = \"\"\"\n                %sさん\n                ようこそ\n                Java Café へ\"\"\".formatted(name);\n\n        System.out.println(message);\n    }\n}\n",
+      "solutionNote": "テキストブロック（`\"\"\"`）は複数行のJSONやHTMLをエスケープなしでそのまま書けます。`.formatted(...)` を続けるとプレースホルダへ値もきれいに埋め込めます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -433,6 +438,7 @@
             "④は1行目を `残り \\`、2行目を `%d 件\"\"\".formatted(k);` とします。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        int k = sc.nextInt();\n\n        String withNewline = \"\"\"\n                %sさん\n                \"\"\".formatted(name);\n        System.out.println(\"[\" + withNewline + \"]\");\n\n        String withoutNewline = \"\"\"\n                %sさん\"\"\".formatted(name);\n        System.out.println(\"[\" + withoutNewline + \"]\");\n\n        String quoted = \"\"\"\n                \"%s\" と言った\"\"\".formatted(name);\n        System.out.println(quoted);\n\n        String joined = \"\"\"\n                残り \\\n                %d 件\"\"\".formatted(k);\n        System.out.println(joined);\n\n        System.out.println(\"長さ \" + joined.length());\n    }\n}\n",
+          "solutionNote": "テキストブロックの共通インデントは閉じ `\"\"\"` の位置を基準に削られます。行末の `\\` は改行の連結、`\\s` は末尾空白の明示的な保持に使います。",
           "sourceChecks": [
             {
               "pattern": "formatted\\s*\\(",
@@ -566,6 +572,7 @@
             "②の中身は `return new Money(label, amount + n);` です。"
           ],
           "solution": "import java.util.HashMap;\nimport java.util.Scanner;\n\nrecord Money(String label, int amount) {\n    Money {\n        if (amount < 0) {\n            throw new IllegalArgumentException(\"マイナスは不可: \" + amount);\n        }\n    }\n\n    Money plus(int n) {\n        return new Money(label, amount + n);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String label = sc.next();\n        int amount = sc.nextInt();\n        int n = sc.nextInt();\n\n        Money m = new Money(label, amount);\n        System.out.println(m);\n        System.out.println(\"plus \" + m.plus(n));\n        System.out.println(\"元 \" + m);\n\n        try {\n            new Money(label, -1);\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"弾かれた \" + e.getMessage());\n        }\n\n        HashMap<Money, String> map = new HashMap<>();\n        map.put(m, \"あり\");\n        System.out.println(\"キー \" + map.get(new Money(label, amount)));\n    }\n}\n",
+          "solutionNote": "`record` のコンパクトコンストラクタ（`Money { if (amount < 0) ... }`）へ検証を書いておくと、不正な値を持つインスタンスの生成を必ず入口で止められます。",
           "sourceChecks": [
             {
               "pattern": "Money\\s*\\{",
@@ -665,6 +672,7 @@
         "取り出すメソッドは `String japanese() { return japanese; }` です。"
       ],
       "solution": "import java.util.Scanner;\n\nenum Season {\n    SPRING(\"春\"), SUMMER(\"夏\"), AUTUMN(\"秋\"), WINTER(\"冬\");\n\n    private final String japanese;\n\n    Season(String japanese) {\n        this.japanese = japanese;\n    }\n\n    String japanese() {\n        return japanese;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            String name = sc.next();\n            try {\n                Season s = Season.valueOf(name);\n                System.out.println(s.name() + \" \" + s.ordinal() + \" \" + s.japanese());\n            } catch (IllegalArgumentException e) {\n                System.out.println(\"不明\");\n            }\n        }\n\n        System.out.println(\"全部 \" + Season.values().length);\n    }\n}\n",
+      "solutionNote": "決まった選択肢を文字列ではなく `enum` にすると、スペルミスをコンパイル時に防げ、`switch` で全定数を網羅チェックできます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -710,6 +718,7 @@
             "②は `return values()[(ordinal() + 1) % values().length];` です。"
           ],
           "solution": "import java.util.Scanner;\n\ninterface Named {\n    String jp();\n}\n\nenum Signal implements Named {\n    RED, YELLOW, GREEN;\n\n    @Override\n    public String jp() {\n        return switch (this) {\n            case RED -> \"赤\";\n            case YELLOW -> \"黄\";\n            case GREEN -> \"青\";\n        };\n    }\n\n    Signal next() {\n        return values()[(ordinal() + 1) % values().length];\n    }\n}\n\npublic class Main {\n    static void show(String label, Named n) {\n        System.out.println(label + \" \" + n.jp());\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String a = sc.next();\n        String b = sc.next();\n\n        Signal sa = Signal.valueOf(a);\n        Signal sb = Signal.valueOf(b);\n\n        show(\"1つ目\", sa);\n        show(\"2つ目\", sb);\n        System.out.println(\"同じ \" + (sa == sb));\n        System.out.println(\"次 \" + sa.next().name());\n    }\n}\n",
+          "solutionNote": "`enum` 自身に状態遷移や表示名などのメソッドを持たせておくと、呼び出し側に散らばりがちな `if` / `switch` を `enum` の中へ集約できます。",
           "sourceChecks": [
             {
               "pattern": "values\\s*\\(\\s*\\)",
@@ -808,6 +817,7 @@
         "残りは `default -> \"weekday\";` です。`var type = switch (day) { … };` と、最後に `;` を付けます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        var day = new Scanner(System.in).next();\n        var type = switch (day) {\n            case \"SAT\", \"SUN\" -> \"weekend\";\n            default -> \"weekday\";\n        };\n        System.out.println(type);\n    }\n}\n",
+      "solutionNote": "複数ラベルをまとめた `switch` 式（`case \"SAT\", \"SUN\" -> \"週末\"`）にすると、条件分岐と変数代入を1か所で漏れなく表現できます。",
       "sourceChecks": [
         {
           "pattern": "=\\s*switch\\s*\\(",
@@ -852,6 +862,7 @@
             "条件は `best == null || p.price() > best.price()` です。`>=` にすると、同じ値段のとき後のほうに入れ替わってしまいます。"
           ],
           "solution": "import java.util.*;\n\nrecord Product(String name, int price) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        var sc = new Scanner(System.in);\n        var n = sc.nextInt();\n        Product best = null;\n        for (var i = 0; i < n; i++) {\n            var p = new Product(sc.next(), sc.nextInt());\n            if (best == null || p.price() > best.price()) {\n                best = p;\n            }\n        }\n        System.out.println(best.name() + \"=\" + best.price());\n    }\n}\n",
+          "solutionNote": "`record` のアクセサは `getPrice()` ではなくフィールド名と同じ `price()` です。`Comparator.comparingInt(Product::price)` とも相性よく組めます。",
           "sourceChecks": [
             {
               "pattern": "\\.price\\s*\\(\\s*\\)",
@@ -891,6 +902,7 @@
             "3つの定数を全部書けば、`default` は要りません。"
           ],
           "solution": "import java.util.*;\n\nenum Level {\n    LOW, MEDIUM, HIGH\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        var level = Level.valueOf(new Scanner(System.in).next());\n        var priority = switch (level) {\n            case LOW -> 1;\n            case MEDIUM -> 2;\n            case HIGH -> 3;\n        };\n        System.out.println(\"priority=\" + priority);\n    }\n}\n",
+          "solutionNote": "外部文字列を入口で `Level.valueOf(...)` により `enum` へ変換してしまえば、以降の処理は型安全に `switch` やメソッド呼び出しで扱えます。",
           "sourceChecks": [
             {
               "pattern": "=\\s*switch\\s*\\(",

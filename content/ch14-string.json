@@ -86,6 +86,7 @@
         "5行目の `s.length()` は、`s` が一度も変わっていないので入力の長さそのままです。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.next();\n\n        System.out.println(s.toUpperCase());\n        System.out.println(s);\n        System.out.println(s.concat(\"!\"));\n        System.out.println(s);\n        System.out.println(s.length());\n    }\n}\n",
+      "solutionNote": "`String` は不変（immutable）なので、`s.toUpperCase()` を呼んだだけでは `s` 自体は変わりません。変換後の文字列を使うには戻り値を受け取る必要があります。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -136,6 +137,7 @@
             "②は `System.out.println(\"[\" + padded.trim() + \"]\");` です。戻り値を使ったときだけ、空白の取れた文字列になります。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static void viaString(String s) {\n        s = s.toUpperCase();\n        System.out.println(\"中 \" + s);\n    }\n\n    static void viaArray(String[] arr) {\n        arr[0] = arr[0].toUpperCase();\n        System.out.println(\"中 \" + arr[0]);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.next();\n\n        viaString(s);\n        System.out.println(\"外 \" + s);\n\n        String[] arr = {s};\n        viaArray(arr);\n        System.out.println(\"外 \" + arr[0]);\n\n        String padded = \"  \" + s + \"  \";\n        padded.trim();\n\n        System.out.println(\"[\" + padded + \"]\");\n        System.out.println(\"[\" + padded.trim() + \"]\");\n    }\n}\n",
+          "solutionNote": "`String` を引数で渡しても中身は書き換えられませんが、`char[]` 配列は可変なので変更が呼び出し元へ伝わります。不変性の安全さを対比で押さえる問題です。",
           "sourceChecks": [
             {
               "pattern": "static\\s+void\\s+viaString\\s*\\(",
@@ -293,6 +295,7 @@
             "③は `System.out.println(\"置換 \" + s.replace(t, \"*\"));` です。`replace` は見つかったところを全部置き換えます。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.next();\n        String t = sc.next();\n\n        int first = s.indexOf(t);\n        if (first == -1) {\n            System.out.println(\"位置 なし\");\n        } else {\n            System.out.println(\"位置 \" + first);\n        }\n\n        int last = s.lastIndexOf(t);\n        if (last == -1) {\n            System.out.println(\"最後 なし\");\n        } else {\n            System.out.println(\"最後 \" + last);\n        }\n\n        System.out.println(\"置換 \" + s.replace(t, \"*\"));\n    }\n}\n",
+          "solutionNote": "`indexOf` は見つからないとき `-1` を返します。`-1` のまま `substring` へ渡すと `StringIndexOutOfBoundsException` になるため、先に `idx >= 0` を確かめます。",
           "sourceChecks": [
             {
               "pattern": "lastIndexOf\\s*\\(",
@@ -412,6 +415,7 @@
         "5行目は入力に関係なく `System.out.println(\"abc\" == \"abc\");` です。リテラルはプールで共有されるので `true` になります。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String a = sc.next();\n        String b = sc.next();\n\n        System.out.println(a.equals(b));\n        System.out.println(a == b);\n        System.out.println(a.equalsIgnoreCase(b));\n\n        int r = a.compareTo(b);\n        System.out.println(r < 0 ? \"前\" : r > 0 ? \"後\" : \"同じ\");\n\n        System.out.println(\"abc\" == \"abc\");\n    }\n}\n",
+      "solutionNote": "`==` は参照の同一性、`equals` は文字内容の一致を比べます。`new String(...)` は別の実体を作るため中身が同じでも `==` は `false` になります。",
       "sourceChecks": [
         {
           "pattern": "==",
@@ -474,6 +478,7 @@
             "2行目は `\"new \" + (new String(x) == x)`、3行目は `\"差 \" + x.compareTo(y)` です。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String x = sc.next();\n        String y = sc.next();\n\n        String a = \"[\" + x + \"]\";\n        String b = \"[\" + x + \"]\";\n\n        System.out.println(\"実行時 \" + (a == b));\n        System.out.println(\"new \" + (new String(x) == x));\n        System.out.println(\"差 \" + x.compareTo(y));\n    }\n}\n",
+          "solutionNote": "リテラルどうしは文字列プールで共有されて `==` が `true` になることがありますが、実行時の結合や入力では別実体になります。文字列比較は常に `equals` を使います。",
           "sourceChecks": [
             {
               "pattern": "new\\s+String\\s*\\(",
@@ -588,6 +593,7 @@
         "2行目は `sb.reverse()` を呼んでから `sb` を出力します。`reverse()` は `sb` 自身を変えるので、3行目の長さは変わりません。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < k; i++) {\n            String word = sc.next();\n            if (sb.length() > 0) {\n                sb.append(\",\");\n            }\n            sb.append(word);\n        }\n\n        System.out.println(sb);\n        sb.reverse();\n        System.out.println(sb);\n        System.out.println(sb.length());\n    }\n}\n",
+      "solutionNote": "ループの中で `String` を `+` 連結すると毎回新しい文字列が作られます。`StringBuilder#append` で積み上げて最後に `toString()` するのが定石です。",
       "sourceChecks": [
         {
           "pattern": "\\.append\\s*\\(",
@@ -650,6 +656,7 @@
             "④は `sb.delete(0, 2);`（終わりの位置は含みません）、⑤は `System.out.println(x.toString().equals(y.toString()));` です。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.next();\n\n        StringBuilder sb = new StringBuilder(s);\n        System.out.println(sb);\n\n        sb.insert(0, \"<\").append(\">\");\n        System.out.println(sb);\n\n        sb.setCharAt(1, '*');\n        System.out.println(sb);\n\n        sb.deleteCharAt(0);\n        System.out.println(sb);\n\n        sb.delete(0, 2);\n        System.out.println(sb);\n\n        StringBuilder x = new StringBuilder(s);\n        StringBuilder y = new StringBuilder(s);\n        System.out.println(x.equals(y));\n        System.out.println(x.toString().equals(y.toString()));\n    }\n}\n",
+          "solutionNote": "`StringBuilder` は可変なので `append`・`insert`・`delete`・`reverse` のすべてが自分自身を直接書き換えます。メソッドチェーンでつなげて書くこともできます。",
           "sourceChecks": [
             {
               "pattern": "\\.insert\\s*\\(",
@@ -769,6 +776,7 @@
         "最長は `if (w.length() > longest.length()) { longest = w; }` です。`>=` にすると、同じ長さのとき後の方になってしまいます。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static String capitalize(String s) {\n        return s.substring(0, 1).toUpperCase() + s.substring(1);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        String[] words = new String[k];\n        for (int i = 0; i < k; i++) {\n            words[i] = sc.next();\n        }\n\n        int total = 0;\n        String longest = words[0];\n\n        for (String w : words) {\n            System.out.println(w + \" \" + w.length() + \" \" + capitalize(w));\n            total += w.length();\n            if (w.length() > longest.length()) {\n                longest = w;\n            }\n        }\n\n        System.out.println(\"合計 \" + total);\n        System.out.println(\"最長 \" + longest);\n    }\n}\n",
+      "solutionNote": "各単語を `trim()` や `toLowerCase()` で正規化してから長さ比較・集計を行うと、大文字小文字や余白のばらつきに左右されず正確に集計できます。",
       "sourceChecks": [
         {
           "pattern": "static\\s+String\\s+capitalize\\s*\\(",
@@ -826,6 +834,7 @@
             "②は `initials.append(Character.toUpperCase(w.charAt(0)));` です。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        String[] words = new String[k];\n        for (int i = 0; i < k; i++) {\n            words[i] = sc.next();\n        }\n\n        StringBuilder sb = new StringBuilder();\n        StringBuilder initials = new StringBuilder();\n        int sum = 0;\n        String shortest = words[0];\n\n        for (String w : words) {\n            if (sb.length() > 0) {\n                sb.append(\"-\");\n            }\n            sb.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));\n\n            initials.append(Character.toUpperCase(w.charAt(0)));\n            sum += w.charAt(0);\n\n            if (w.length() < shortest.length()) {\n                shortest = w;\n            }\n        }\n\n        System.out.println(sb);\n        System.out.println(\"頭文字 \" + initials);\n        System.out.println(\"コードの和 \" + sum);\n        System.out.println(\"最短 \" + shortest);\n    }\n}\n",
+          "solutionNote": "先頭1文字だけ大文字にする処理は `Character.toUpperCase(w.charAt(0)) + w.substring(1)` が基本です。空文字が来る可能性がある実務では `w.isEmpty()` の確認も添えます。",
           "sourceChecks": [
             {
               "pattern": "Character\\.toUpperCase\\s*\\(",
@@ -881,6 +890,7 @@
         "逆にした文字列は `new StringBuilder(text).reverse().toString()` で作れます。もとの文字列と `equals` で比べます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        String text = new Scanner(System.in).next().toLowerCase();\n        String reversed = new StringBuilder(text).reverse().toString();\n        System.out.println(text.equals(reversed) ? \"palindrome\" : \"not palindrome\");\n    }\n}\n",
+      "solutionNote": "大小文字を無視して回文判定するには、先に `toLowerCase()` でそろえてから `new StringBuilder(s).reverse().toString().equals(s)` と比べるのが最も簡潔です。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -920,6 +930,7 @@
             "空白の区切りは `split(\"\\\\s+\")` です。`\\\\s+` は「空白が1つ以上続くところ」を表します。分けた配列の `length` が単語の数です。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String line = (sc.hasNextLine() ? sc.nextLine() : \"\").strip();\n        int count = line.isEmpty() ? 0 : line.split(\"\\\\s+\").length;\n        System.out.println(\"words=\" + count);\n    }\n}\n",
+          "solutionNote": "前後の空白を `trim()` で落とし、空行なら `0` を返してから `split(\"\\\\s+\")` で連続空白もまとめて区切ると単語数を正確に数えられます。",
           "sourceChecks": [
             {
               "pattern": "\\.strip\\s*\\(|\\.trim\\s*\\(",
@@ -966,6 +977,7 @@
             "`-` は単語の**間**だけに入ります。`if (i > 0)` のとき、`word` より先に `b.append(\"-\");` をします。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String word = sc.next();\n        int n = sc.nextInt();\n        StringBuilder b = new StringBuilder();\n        for (int i = 0; i < n; i++) {\n            if (i > 0) {\n                b.append(\"-\");\n            }\n            b.append(word);\n        }\n        System.out.println(b);\n    }\n}\n",
+          "solutionNote": "ループ内で `if (i > 0) sb.append('-'); sb.append(word);` と区切りを2回目以降の前へ置くと、末尾に余分な `-` が付かずにきれいに連結できます。",
           "sourceChecks": [
             {
               "pattern": "\\.append\\s*\\(",

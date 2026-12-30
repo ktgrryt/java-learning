@@ -142,6 +142,7 @@
             "③は引数がないので、空のかっこを書いて `Fixed tag = () -> \"おわり\";` です。"
           ],
           "solution": "import java.util.Scanner;\n\n@FunctionalInterface\ninterface Calc {\n    int apply(int a, int b);\n}\n\n@FunctionalInterface\ninterface Single {\n    int apply(int a);\n}\n\n@FunctionalInterface\ninterface Fixed {\n    String get();\n}\n\npublic class Main {\n    // ラムダを引数で受け取って呼び出す\n    static void show(String label, Calc calc, int a, int b) {\n        System.out.println(label + \" \" + calc.apply(a, b));\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        show(\"大きい方\", (x, y) -> x > y ? x : y, a, b);\n\n        Calc div = (x, y) -> {\n            if (y == 0) {\n                return 0;\n            }\n            return x / y;\n        };\n        show(\"割り算\", div, a, b);\n\n        Single twice = x -> x * 2;\n        System.out.println(\"2倍 \" + twice.apply(a));\n\n        Fixed tag = () -> \"おわり\";\n        System.out.println(tag.get());\n    }\n}\n",
+          "solutionNote": "引数0個は `() -> ...`、1個は `x -> ...`（かっこ省略可）、複数行の本体は `{ ... return ...; }` と、形に応じたラムダ記法を使い分けます。",
           "sourceChecks": [
             {
               "pattern": "->",
@@ -268,6 +269,7 @@
         "2行目は `numbers.removeIf(isEven);` の1行です。作った `Predicate` をそのまま渡せます。"
       ],
       "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.function.Predicate;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<Integer> numbers = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            numbers.add(sc.nextInt());\n        }\n\n        Predicate<Integer> isEven = n -> n % 2 == 0;\n\n        int count = 0;\n        for (int n : numbers) {\n            if (isEven.test(n)) {\n                count++;\n            }\n        }\n        System.out.println(count);\n\n        numbers.removeIf(isEven);\n        System.out.println(numbers);\n    }\n}\n",
+      "solutionNote": "`Predicate<T>` は真偽を返す条件を部品化する関数型インターフェースです。`removeIf` にそのまま渡せばループを書かずに条件削除ができます。",
       "sourceChecks": [
         {
           "pattern": "Predicate\\s*<",
@@ -345,6 +347,7 @@
             "4行目は `numbers.removeIf(isEven.and(isPositive));` としてから `System.out.println(numbers);` です。"
           ],
           "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.function.Predicate;\n\npublic class Main {\n    // 条件を受け取って、当てはまる個数を返す\n    static int count(List<Integer> list, Predicate<Integer> p) {\n        int c = 0;\n        for (int n : list) {\n            if (p.test(n)) {\n                c++;\n            }\n        }\n        return c;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<Integer> numbers = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            numbers.add(sc.nextInt());\n        }\n\n        Predicate<Integer> isEven = n -> n % 2 == 0;\n        Predicate<Integer> isPositive = n -> n > 0;\n\n        System.out.println(\"偶数かつ正 \" + count(numbers, isEven.and(isPositive)));\n        System.out.println(\"偶数または正 \" + count(numbers, isEven.or(isPositive)));\n        System.out.println(\"奇数 \" + count(numbers, isEven.negate()));\n\n        numbers.removeIf(isEven.and(isPositive));\n        System.out.println(numbers);\n    }\n}\n",
+          "solutionNote": "`isPositive.and(isEven)`・`.or(...)`・`.negate()` で既存 `Predicate` を合成すると、条件ロジックを再利用しながら読みやすく組み合わせられます。",
           "sourceChecks": [
             {
               "pattern": "\\.and\\s*\\(",
@@ -443,6 +446,7 @@
         "③は `Consumer<String> shout = s -> System.out.println(s + \"!\");` です。値を返さず、出力して終わりです。"
       ],
       "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.function.Consumer;\nimport java.util.function.Function;\nimport java.util.function.Supplier;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n\n        Function<String, Integer> length = s -> s.length();\n        Consumer<String> shout = s -> System.out.println(s + \"!\");\n        Supplier<String> end = () -> \"おわり\";\n\n        for (String w : words) {\n            System.out.println(w + \" \" + length.apply(w));\n        }\n\n        words.forEach(shout);\n\n        System.out.println(end.get());\n    }\n}\n",
+      "solutionNote": "`Function<T,R>`（変換：`apply`）・`Consumer<T>`（消費：`accept`）・`Supplier<T>`（生成：`get`）の3つは標準API全体で共通して使われる基本パーツです。",
       "quiz": [
         {
           "question": "`Consumer<String>` の説明として正しいのはどれでしょう。",
@@ -522,6 +526,7 @@
         "③は `for (String w : words) { System.out.println(both.apply(w)); }`、④は `words.forEach(System.out::println);` です。"
       ],
       "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.function.Function;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n\n        Function<Integer, String> label = n -> n + \"文字\";\n        Function<String, Integer> len = String::length;\n        Function<String, String> both = len.andThen(label);\n\n        for (String w : words) {\n            System.out.println(both.apply(w));\n        }\n\n        System.out.println(\"----\");\n        words.forEach(System.out::println);\n\n        int sum = 0;\n        for (String w : words) {\n            sum += len.apply(w);\n        }\n        System.out.println(\"合計 \" + sum);\n    }\n}\n",
+      "solutionNote": "既存メソッドを1つ呼ぶだけのラムダは `String::trim` のようにメソッド参照へ置き換えられ、`f.andThen(g)` で2つの変換をパイプラインのようにつなげられます。",
       "sourceChecks": [
         {
           "pattern": "::",
@@ -627,6 +632,7 @@
         "②をラムダで書くなら、`Integer.compare(s1.length(), s2.length())` が `0` でなければそれを返し、`0` なら `s1.compareTo(s2)` を返します。"
       ],
       "solution": "import java.util.ArrayList;\nimport java.util.Comparator;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n\n        List<String> byDict = new ArrayList<>(words);\n        byDict.sort(Comparator.naturalOrder());\n        System.out.println(byDict);\n\n        List<String> byLength = new ArrayList<>(words);\n        byLength.sort((s1, s2) -> {\n            int byLengthResult = Integer.compare(s1.length(), s2.length());\n            return byLengthResult != 0 ? byLengthResult : s1.compareTo(s2);\n        });\n        System.out.println(byLength);\n\n        List<String> reverse = new ArrayList<>(words);\n        reverse.sort(Comparator.reverseOrder());\n        System.out.println(reverse);\n    }\n}\n",
+      "solutionNote": "`Comparator.naturalOrder()`・`Comparator.comparingInt(String::length)`・`Comparator.reverseOrder()` を使うと、引き算による桁あふれバグも避けつつ意図が明確なソートが書けます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -682,6 +688,7 @@
             "③は `words.sort(Comparator.reverseOrder());` です。"
           ],
           "solution": "import java.util.ArrayList;\nimport java.util.Comparator;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            words.add(sc.next());\n        }\n\n        List<String> longFirst = new ArrayList<>(words);\n        longFirst.sort(Comparator.comparingInt(String::length).reversed());\n        System.out.println(\"長い順 \" + longFirst);\n\n        List<String> longThenDict = new ArrayList<>(words);\n        longThenDict.sort(Comparator.comparingInt(String::length).reversed()\n                .thenComparing(Comparator.naturalOrder()));\n        System.out.println(\"長い順→辞書順 \" + longThenDict);\n\n        System.out.println(\"元 \" + words);\n\n        words.sort(Comparator.reverseOrder());\n        System.out.println(\"破壊的 \" + words);\n    }\n}\n",
+          "solutionNote": "`first.thenComparing(second)` で第1キー・第2キーの複合ソートを宣言的に組み立てられます。元のリストを壊したくないときはコピーを作ってから `sort` します。",
           "sourceChecks": [
             {
               "pattern": "Comparator\\.comparingInt\\s*\\(",
@@ -761,6 +768,7 @@
         "渡すときは `sumIf(values, v -> v % 2 == 0)` のように、2つ目の引数にラムダ式をそのまま書きます。"
       ],
       "solution": "import java.util.*;\nimport java.util.function.Predicate;\n\npublic class Main {\n    static int sumIf(List<Integer> values, Predicate<Integer> cond) {\n        int sum = 0;\n        for (int v : values) {\n            if (cond.test(v)) {\n                sum += v;\n            }\n        }\n        return sum;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> values = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            values.add(sc.nextInt());\n        }\n        System.out.println(\"偶数 \" + sumIf(values, v -> v % 2 == 0));\n        System.out.println(\"正 \" + sumIf(values, v -> v > 0));\n    }\n}\n",
+      "solutionNote": "集計メソッドの引数に `Predicate<Integer>` を受け取る設計にすると、「偶数だけ合計」「10以上だけ合計」を同じ1つのメソッドで使い回せます。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -798,6 +806,7 @@
             "`thenComparing` で同じ長さのときの自然順を足します。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n        words.sort(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));\n        words.forEach(System.out::println);\n    }\n}\n",
+          "solutionNote": "`Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder())` とつなぐだけで「長さ昇順、同長なら辞書順」が1行で表せます。",
           "sourceChecks": [
             {
               "pattern": "Comparator\\s*\\.\\s*comparing",
@@ -847,6 +856,7 @@
             "`plusThree` は `x -> x + 3` です。`andThen` は、左の結果を右へ渡します。先に2倍、次に3を足す順になります。"
           ],
           "solution": "import java.util.*;\nimport java.util.function.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int n = new Scanner(System.in).nextInt();\n        Function<Integer, Integer> twice = x -> x * 2;\n        Function<Integer, Integer> plusThree = x -> x + 3;\n        System.out.println(twice.andThen(plusThree).apply(n));\n    }\n}\n",
+          "solutionNote": "小さな `Function` を `andThen` で合成しておくと、各段階の変換を独立してテスト・再利用でき、呼び出し側も1回の `.apply(...)` で済みます。",
           "sourceChecks": [
             {
               "pattern": "\\b[a-zA-Z_]\\w*\\s*\\*\\s*2\\b|\\b2\\s*\\*\\s*[a-zA-Z_]\\w*\\b|\\b([a-zA-Z_]\\w*)\\s*\\+\\s*\\1\\b",

@@ -86,6 +86,7 @@
         "マイナスどうしの比較では、`0` に近い方が大きい値です（`-10` と `-20` なら `-10` が最大）。"
       ],
       "solution": "import java.util.Scanner;\n\nimport static java.lang.Math.abs;\nimport static java.lang.Math.max;\nimport static java.lang.Math.min;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        System.out.println(abs(a) + abs(b));\n        System.out.println(max(a, b));\n        System.out.println(min(a, b));\n    }\n}\n",
+      "solutionNote": "`import static java.lang.Math.*;` を使うと `Math.` を省いて `max(a, b)` のように書けますが、乱用すると出所が分かりにくくなるため定数やテストのアサーションなど限定的に使います。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -136,6 +137,7 @@
             "③は `java.util.function.Predicate<Integer> p = n -> n > 0;` です。`import` の代わりに、使う場所でパッケージ名から書きます。"
           ],
           "solution": "import java.util.*;\n\nimport static java.lang.Math.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        System.out.println(\"面積 \" + round(PI * pow(a, 2)));\n        System.out.println(\"平方根 \" + round(sqrt(abs(b))));\n\n        java.util.function.Predicate<Integer> p = n -> n > 0;\n        int count = 0;\n        if (p.test(a)) {\n            count++;\n        }\n        if (p.test(b)) {\n            count++;\n        }\n        System.out.println(\"正の数 \" + count);\n\n        List<Integer> list = new ArrayList<>();\n        list.add(a);\n        list.add(b);\n        System.out.println(\"リスト \" + list);\n\n        System.out.println(\"自動 \" + String.valueOf(a).length());\n    }\n}\n",
+          "solutionNote": "同名クラス（例: `java.util.Date` と `java.sql.Date`）が衝突する場合は、片方だけ `import` してもう片方を完全修飾名で書くと曖昧さを解消できます。",
           "sourceChecks": [
             {
               "pattern": "import\\s+static\\s+java\\.lang\\.Math",
@@ -260,7 +262,8 @@
           "answer": 3,
           "explanation": "モジュールは必須ではありません。`module-info.java` がなければ **unnamed module（名前のないモジュール）** として扱われ、これまでどおりクラスパスで動きます（このアプリもそうです）。置かなくてもコンパイルエラーや実行時例外にはならず、専用の名前付きモジュールが自動で作られるわけでもありません。なお `java.base` はどのモジュールからも暗黙的に `requires` されるので、`String` や `List` はいつでも使えます。"
         }
-      ]
+      ],
+      "solutionNote": "`module-info.java` に `exports` と `requires` を宣言することで、公開パッケージ以外の内部実装を別モジュールから参照できないようコンパイル時・実行時の両方で守れます。"
     },
     {
       "id": "20-2",
@@ -327,6 +330,7 @@
         "③は `for (Item item : items) { ... }` で、`item.name()` と `item.subtotal()` を使います。"
       ],
       "solution": "import java.util.ArrayList;\nimport java.util.Comparator;\nimport java.util.List;\nimport java.util.Scanner;\n\nrecord Item(String name, int count, int price) {\n    int subtotal() {\n        return count * price;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<Item> items = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            String name = sc.next();\n            int count = sc.nextInt();\n            int price = sc.nextInt();\n            items.add(new Item(name, count, price));\n        }\n\n        items.sort(Comparator.comparingInt(Item::subtotal).reversed()\n                .thenComparing(Item::name));\n\n        int total = 0;\n        for (Item item : items) {\n            System.out.println(item.name() + \" \" + item.subtotal());\n            total += item.subtotal();\n        }\n        System.out.println(\"合計 \" + total);\n    }\n}\n",
+      "solutionNote": "小計（`price * count`）の降順ソートは `Comparator.comparingInt(Item::subtotal).reversed()` のように書くと意図が一目で分かります。同率時の第2キーも `.thenComparing(...)` で安定させられます。",
       "sourceChecks": [
         {
           "pattern": "\\brecord\\s+Item\\b",
@@ -385,6 +389,7 @@
             "④は `for (Item item : items)` の中で、`stock.put(item.name(), stock.getOrDefault(item.name(), 0) + item.count());` です。"
           ],
           "solution": "import java.util.ArrayList;\nimport java.util.Comparator;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.TreeMap;\n\nrecord Item(String name, int count, int price) {\n    int subtotal() {\n        return count * price;\n    }\n}\n\npublic class Main {\n    static String names(List<Item> items) {\n        String s = \"\";\n        for (Item item : items) {\n            s += \" \" + item.name();\n        }\n        return s;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<Item> items = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            String name = sc.next();\n            int count = sc.nextInt();\n            int price = sc.nextInt();\n            items.add(new Item(name, count, price));\n        }\n\n        List<Item> byCount = new ArrayList<>(items);\n        byCount.sort(Comparator.comparingInt(Item::count).thenComparing(Item::name));\n        System.out.println(\"個数順\" + names(byCount));\n\n        List<Item> byPrice = new ArrayList<>(items);\n        byPrice.sort(Comparator.comparingInt(Item::price).reversed().thenComparing(Item::name));\n        System.out.println(\"高い順\" + names(byPrice));\n\n        List<Item> mine = new ArrayList<>(items);\n        mine.sort((x, y) -> {\n            int bySubtotal = Integer.compare(x.subtotal(), y.subtotal());\n            return bySubtotal != 0 ? bySubtotal : y.name().compareTo(x.name());\n        });\n        System.out.println(\"自作\" + names(mine));\n\n        TreeMap<String, Integer> stock = new TreeMap<>();\n        for (Item item : items) {\n            stock.put(item.name(), stock.getOrDefault(item.name(), 0) + item.count());\n        }\n        System.out.println(\"在庫 \" + stock);\n    }\n}\n",
+          "solutionNote": "同じデータに対して複数の並び順が必要なときは、元のリストをコピーしてからそれぞれ別の `Comparator` で並べ替えると互いの結果に影響しません。",
           "sourceChecks": [
             {
               "pattern": "thenComparing",
@@ -460,6 +465,7 @@
         "中は `if (counts.get(key) > bestCount)` のとき、`best` と `bestCount` の両方を入れ替えます。`>` なので、同じ回数なら先に出てきた（辞書順で先の）単語が残ります。"
       ],
       "solution": "import java.util.HashMap;\nimport java.util.Map;\nimport java.util.Scanner;\nimport java.util.Set;\nimport java.util.TreeSet;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        Map<String, Integer> counts = new HashMap<>();\n        Set<String> longWords = new TreeSet<>();\n\n        for (int i = 0; i < k; i++) {\n            String word = sc.next();\n            counts.put(word, counts.getOrDefault(word, 0) + 1);\n            if (word.length() >= 3) {\n                longWords.add(word);\n            }\n        }\n\n        System.out.println(\"異なる単語 \" + counts.size());\n\n        String best = null;\n        int bestCount = 0;\n        for (String key : new TreeSet<>(counts.keySet())) {\n            if (counts.get(key) > bestCount) {\n                best = key;\n                bestCount = counts.get(key);\n            }\n        }\n        if (best == null) {\n            System.out.println(\"最多 なし\");\n        } else {\n            System.out.println(\"最多 \" + best + \" \" + bestCount);\n        }\n\n        System.out.println(\"長い単語 \" + longWords);\n    }\n}\n",
+      "solutionNote": "`Map` で出現回数を数えつつ、一定文字数以上の語を別のコレクションへ集めることで、1回の入力走査から複数の集計結果をきれいに得られます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -511,6 +517,7 @@
             "③は `counts.containsKey(t)` と `counts.getOrDefault(t, 0)` を使います。"
           ],
           "solution": "import java.util.HashMap;\nimport java.util.Map;\nimport java.util.Scanner;\nimport java.util.Set;\nimport java.util.TreeMap;\nimport java.util.TreeSet;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        Map<String, Integer> counts = new HashMap<>();\n        Set<String> heads = new TreeSet<>();\n\n        for (int i = 0; i < k; i++) {\n            String word = sc.next();\n            counts.put(word, counts.getOrDefault(word, 0) + 1);\n            heads.add(word.substring(0, 1));\n        }\n        String t = sc.next();\n\n        String worst = null;\n        int worstCount = 0;\n        for (String key : new TreeSet<>(counts.keySet())) {\n            if (worst == null || counts.get(key) < worstCount) {\n                worst = key;\n                worstCount = counts.get(key);\n            }\n        }\n        if (worst == null) {\n            System.out.println(\"最少 なし\");\n        } else {\n            System.out.println(\"最少 \" + worst + \" \" + worstCount);\n        }\n\n        System.out.println(\"明細 \" + new TreeMap<>(counts));\n        System.out.println(\"頭文字 \" + heads);\n        System.out.println(\"検索 \" + t + \" \" + counts.containsKey(t) + \" \" + counts.getOrDefault(t, 0));\n    }\n}\n",
+          "solutionNote": "最小出現回数の探索では最初のエントリを基準に比較し、単一検索では `counts.getOrDefault(target, 0)` を使うと未登録語でも `null` にならず `0` を返せます。",
           "sourceChecks": [
             {
               "pattern": "getOrDefault\\s*\\(",
@@ -586,6 +593,7 @@
         "③は `return switch (score / 10) { case 10, 9 -> \"A\"; case 8, 7 -> \"B\"; case 6 -> \"C\"; default -> \"D\"; };` です。`10` を忘れると、100点の人が `D` になってしまいます。"
       ],
       "solution": "import java.util.Scanner;\n\nclass InvalidScoreException extends Exception {\n    InvalidScoreException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n\n    static int check(int score) throws InvalidScoreException {\n        if (score < 0 || score > 100) {\n            throw new InvalidScoreException(\"範囲外: \" + score);\n        }\n        return score;\n    }\n\n    static String grade(int score) {\n        return switch (score / 10) {\n            case 10, 9 -> \"A\";\n            case 8, 7 -> \"B\";\n            case 6 -> \"C\";\n            default -> \"D\";\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        int sum = 0;\n        int validCount = 0;\n        int passCount = 0;\n\n        for (int i = 0; i < k; i++) {\n            String name = sc.next();\n            int score = sc.nextInt();\n\n            try {\n                int valid = check(score);\n                System.out.println(name + \" \" + valid + \" \" + grade(valid));\n                sum += valid;\n                validCount++;\n                if (valid >= 60) {\n                    passCount++;\n                }\n            } catch (InvalidScoreException e) {\n                System.out.println(name + \" 範囲外\");\n            }\n        }\n\n        System.out.println(\"平均 \" + (validCount == 0 ? 0 : sum / validCount));\n        System.out.println(\"合格 \" + passCount);\n    }\n}\n",
+      "solutionNote": "入力検証（範囲チェック）・評価ランク判定・データ表現（`record` 等）をそれぞれ独立した小さな部品に分けておくと、テストや仕様変更が容易になります。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -637,6 +645,7 @@
             "`catch` の中は `System.out.println(name + \" \" + e.getMessage());` と `invalid++;` です。"
           ],
           "solution": "import java.util.Scanner;\nimport java.util.TreeMap;\n\nclass InvalidScoreException extends Exception {\n    InvalidScoreException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n\n    static int check(int score) throws InvalidScoreException {\n        if (score < 0 || score > 100) {\n            throw new InvalidScoreException(\"範囲外: \" + score);\n        }\n        return score;\n    }\n\n    static String grade(int score) {\n        return switch (score / 10) {\n            case 10, 9 -> \"A\";\n            case 8, 7 -> \"B\";\n            case 6 -> \"C\";\n            default -> \"D\";\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        TreeMap<String, Integer> grades = new TreeMap<>();\n        int max = -1;\n        int min = 101;\n        int invalid = 0;\n\n        for (int i = 0; i < k; i++) {\n            String name = sc.next();\n            int score = sc.nextInt();\n            try {\n                String g = grade(check(score));\n                System.out.println(name + \" \" + g);\n                grades.put(g, grades.getOrDefault(g, 0) + 1);\n                max = Math.max(max, score);\n                min = Math.min(min, score);\n            } catch (InvalidScoreException e) {\n                System.out.println(name + \" \" + e.getMessage());\n                invalid++;\n            }\n        }\n\n        System.out.println(\"評価 \" + grades);\n        System.out.println(\"最高 \" + (max < 0 ? \"なし\" : String.valueOf(max)));\n        System.out.println(\"最低 \" + (min > 100 ? \"なし\" : String.valueOf(min)));\n        System.out.println(\"無効 \" + invalid);\n    }\n}\n",
+          "solutionNote": "不正データを例外で弾きつつ有効データだけを集計・整形する流れは、業務アプリの入力境界→業務処理→出力という基本構造そのものです。",
           "sourceChecks": [
             {
               "pattern": "catch\\s*\\(\\s*InvalidScoreException",
@@ -709,6 +718,7 @@
         "まだ無い商品は `stock.getOrDefault(name, 0)` が `0` を返します。`stock.put(name, stock.getOrDefault(name, 0) + count);` です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Integer> stock = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int count = sc.nextInt();\n            stock.put(name, stock.getOrDefault(name, 0) + count);\n        }\n        stock.forEach((k, v) -> System.out.println(k + \"=\" + v));\n    }\n}\n",
+      "solutionNote": "`TreeMap` と `merge(name, count, Integer::sum)`（または `getOrDefault`）を組み合わせると、商品ごとの合計を辞書順で簡潔に集計できます。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -743,6 +753,7 @@
             "点数の高い順は `Comparator.comparingInt(Result::score).reversed()`、同じ点のときの基準は、そのうしろに `.thenComparing(Result::name)` を足します。"
           ],
           "solution": "import java.util.*;\n\nrecord Result(String name, int score) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Result> list = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            list.add(new Result(sc.next(), sc.nextInt()));\n        }\n\n        list.removeIf(r -> r.score() < 60);\n        list.sort(Comparator.comparingInt(Result::score).reversed()\n                .thenComparing(Result::name));\n        for (Result r : list) {\n            System.out.println(r.name() + \":\" + r.score());\n        }\n    }\n}\n",
+          "solutionNote": "合格者だけ絞り込んでから「点数降順・同点なら名前昇順」で並べ替える流れは、フィルタ→複合 `Comparator` ソートの典型パターンです。",
           "sourceChecks": [
             {
               "pattern": "\\.\\s*removeIf\\s*\\(",
@@ -797,6 +808,7 @@
             "`new Shipment(item, ordered.plusDays(days))` を変数に入れ、`item()` と `shipDate()` で取り出して表示します。"
           ],
           "solution": "import java.time.*;\nimport java.util.*;\n\nrecord Shipment(String item, LocalDate shipDate) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate ordered = LocalDate.parse(sc.next());\n        long days = sc.nextLong();\n        String item = sc.next();\n        Shipment shipment = new Shipment(item, ordered.plusDays(days));\n        System.out.println(shipment.item() + \" ships \" + shipment.shipDate());\n    }\n}\n",
+          "solutionNote": "`LocalDate#plusDays` と `record` を組み合わせることで、元の注文データを壊さずに新しい出荷予定オブジェクトを型安全に組み立てられます。",
           "sourceChecks": [
             {
               "pattern": "new\\s+Shipment\\s*\\(",

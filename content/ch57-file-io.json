@@ -85,6 +85,7 @@
         "`length()` は改行も1文字として数えます。`hello` と `world` なら 5 + 1 + 5 + 1 で 12 です。"
       ],
       "solution": "import java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        Scanner sc = new Scanner(System.in);\n        String a = sc.next();\n        String b = sc.next();\n\n        Path memo = Path.of(\"memo.txt\");\n        Files.writeString(memo, a + \"\\n\" + b + \"\\n\");\n\n        String text = Files.readString(memo);\n        System.out.println(\"文字数 \" + text.length());\n        System.out.print(text);\n    }\n}\n",
+      "solutionNote": "`Files.writeString` と `Files.readString`（Java 11以降）は UTF-8 で1回で読み書きでき、ストリームの開閉漏れも起きない最も簡潔なファイルI/O APIです。",
       "sourceChecks": [
         {
           "pattern": "Files\\s*\\.\\s*writeString\\s*\\(",
@@ -137,6 +138,7 @@
             "`Files.deleteIfExists(p)` の戻り値をそのまま出力してください。消せたので `true` です。"
           ],
           "solution": "import java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        Scanner sc = new Scanner(System.in);\n        String word = sc.next();\n\n        Path p = Path.of(\"data.txt\");\n\n        Files.writeString(p, word);\n        System.out.println(\"書いた \" + word.length());\n        System.out.println(\"ある \" + Files.exists(p));\n        System.out.println(\"読んだ \" + Files.readString(p));\n        System.out.println(\"消した \" + Files.deleteIfExists(p));\n        System.out.println(\"ある \" + Files.exists(p));\n    }\n}\n",
+          "solutionNote": "存在確認は `Files.exists(path)`、削除は `Files.deleteIfExists(path)` を使うと、ファイルが無いときに例外で落ちず安全に後始末できます。",
           "sourceChecks": [
             {
               "pattern": "Files\\.exists\\s*\\(",
@@ -229,6 +231,7 @@
         "行番号を付けたいので、拡張forではなく添字の `for` で回して `(i + 1)` を出します。"
       ],
       "solution": "import java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            words.add(sc.next());\n        }\n\n        Path p = Path.of(\"words.txt\");\n        Files.write(p, words);\n\n        List<String> lines = Files.readAllLines(p);\n        System.out.println(\"行数 \" + lines.size());\n\n        int total = 0;\n        for (int i = 0; i < lines.size(); i++) {\n            System.out.println((i + 1) + \":\" + lines.get(i));\n            total += lines.get(i).length();\n        }\n        System.out.println(\"合計 \" + total);\n    }\n}\n",
+      "solutionNote": "複数行の一括書き込みは `Files.write(path, lines)`、1行ずつの読み込みは `Files.readAllLines(path)` で `List<String>` としてそのまま扱えます。",
       "sourceChecks": [
         {
           "pattern": "Files\\s*\\.\\s*write\\s*\\(",
@@ -281,6 +284,7 @@
             "`CREATE` が無いと、まだファイルが無いときに失敗します。`APPEND` が無いと毎回上書きされます。"
           ],
           "solution": "import java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.StandardOpenOption;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        Path p = Path.of(\"log.txt\");\n        Files.deleteIfExists(p);\n\n        for (int i = 0; i < n; i++) {\n            Files.writeString(p, sc.next() + \"\\n\",\n                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);\n        }\n\n        List<String> lines = Files.readAllLines(p);\n        System.out.println(\"行数 \" + lines.size());\n        for (String line : lines) {\n            System.out.println(line);\n        }\n    }\n}\n",
+          "solutionNote": "既存内容を消さずに末尾へ追記するには `StandardOpenOption.CREATE, StandardOpenOption.APPEND` を渡します。オプションなしだと既定で上書きになります。",
           "sourceChecks": [
             {
               "pattern": "APPEND",
@@ -364,6 +368,7 @@
         "読めなかったときは `e.getClass().getSimpleName()` で例外の種類の名前を出します。`getMessage()` は使いません。"
       ],
       "solution": "import java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n\n        Files.writeString(Path.of(\"there.txt\"), \"ある\");\n\n        try {\n            System.out.println(\"読めた \" + Files.readString(Path.of(name)));\n        } catch (IOException e) {\n            System.out.println(\"読めない \" + e.getClass().getSimpleName());\n        }\n    }\n}\n",
+      "solutionNote": "ファイルが存在しない場合は `NoSuchFileException`（`IOException` の一種）が飛ぶため、`try-catch` で受け止めて代替の振る舞いへ切り替えます。",
       "sourceChecks": [
         {
           "pattern": "\\bcatch\\s*\\(",
@@ -440,6 +445,7 @@
             "読めた個数を数える変数をループの外に用意して、`exists` が `true` のときだけ増やします。"
           ],
           "solution": "import java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        Files.writeString(Path.of(\"there.txt\"), \"data\");\n\n        int found = 0;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            Path p = Path.of(name);\n            if (Files.exists(p)) {\n                System.out.println(name + \" ある \" + Files.readString(p).length());\n                found++;\n            } else {\n                System.out.println(name + \" ない\");\n            }\n        }\n\n        System.out.println(\"読めた \" + found);\n    }\n}\n",
+          "solutionNote": "`Files.exists` で事前確認すると通常フローとして分岐できますが、確認直後に別プロセスが消す可能性もあるため、実務では `IOException` 処理と併用します。",
           "sourceChecks": [
             {
               "pattern": "Files\\.exists\\s*\\(",
@@ -501,6 +507,7 @@
         "行数は `Files.readAllLines(p).size()` で求めます。"
       ],
       "solution": "import java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n\n        Path p = Path.of(\"out.txt\");\n        Files.write(p, words);\n        System.out.println(\"行数 \" + Files.readAllLines(p).size());\n    }\n}\n",
+      "solutionNote": "読んだ単語を `List<String>` に集めて `Files.write` で1行ずつ書き出せば、改行コードの扱いもOSに任せて簡潔に書けます。",
       "sourceChecks": [
         {
           "pattern": "Files\\s*\\.\\s*write",
@@ -552,6 +559,7 @@
             "読み返した行は文字列なので、`Integer.parseInt(line)` で整数へ戻して足します。"
           ],
           "solution": "import java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        List<String> lines = new ArrayList<>();\n        for (int i = 0; i < n; i++) lines.add(String.valueOf(sc.nextInt()));\n\n        Path p = Path.of(\"nums.txt\");\n        Files.write(p, lines);\n\n        int total = 0;\n        for (String line : Files.readAllLines(p)) {\n            total += Integer.parseInt(line);\n        }\n        System.out.println(\"合計 \" + total);\n    }\n}\n",
+          "solutionNote": "ファイルの中身は常に文字列なので、書き出すときは `String.valueOf(n)`、読み戻して集計するときは `Integer.parseInt(line)` で相互変換します。",
           "sourceChecks": [
             {
               "pattern": "Files\\s*\\.\\s*write",
@@ -614,6 +622,7 @@
             "`/` でつなぐところは、`StringBuilder` に足す前に「すでに何か入っているか」を見て区切りを入れます（14-4と同じやり方）。"
           ],
           "solution": "import java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n        int k = sc.nextInt();\n\n        Path all = Path.of(\"all.txt\");\n        Path longFile = Path.of(\"long.txt\");\n\n        Files.write(all, words);\n\n        List<String> kept = new ArrayList<>();\n        for (String line : Files.readAllLines(all)) {\n            if (line.length() >= k) kept.add(line);\n        }\n        Files.write(longFile, kept);\n\n        List<String> allLines = Files.readAllLines(all);\n        List<String> longLines = Files.readAllLines(longFile);\n\n        System.out.println(\"全体 \" + allLines.size());\n        System.out.println(\"長い \" + longLines.size());\n\n        StringBuilder sb = new StringBuilder();\n        for (String line : longLines) {\n            if (sb.length() > 0) sb.append(\"/\");\n            sb.append(line);\n        }\n        System.out.println(sb);\n    }\n}\n",
+          "solutionNote": "元ファイルを読んで条件ごとに2つのリストへ振り分けてから出力先ファイルへ書き分けると、入出力の責務が明確になり検証もしやすくなります。",
           "sourceChecks": [
             {
               "pattern": "Files\\.readAllLines\\s*\\(",
@@ -689,6 +698,7 @@
         "`count()` まで、`try` の中で終わらせます。外へ持ち出すと、ファイルを閉じたあとに読もうとして例外になります。"
       ],
       "solution": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String prefix = sc.next();\n        List<String> words = new ArrayList<>();\n        for (int i = 0; i < n; i++) words.add(sc.next());\n\n        Path path = Path.of(\"large.txt\");\n        Files.write(path, words, StandardCharsets.UTF_8);\n        try (Stream<String> lines = Files.lines(path, StandardCharsets.UTF_8)) {\n            long count = lines.filter(line -> line.startsWith(prefix)).count();\n            System.out.println(\"MATCH \" + count);\n        }\n    }\n}\n",
+      "solutionNote": "大きなファイルを `Files.readAllLines` で読むとメモリを使い切る恐れがあります。`try (var lines = Files.lines(path))` や `BufferedReader` で1行ずつ処理し、必ず `try-with-resources` で閉じます。",
       "sourceChecks": [
         {
           "pattern": "Files\\s*\\.\\s*lines\\s*\\(",
@@ -797,6 +807,7 @@
         "表示には入力文字列をそのまま使わず、検査済みの `base.relativize(candidate)` を使います。"
       ],
       "solution": "import java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        String input = new Scanner(System.in).next();\n        Path base = Path.of(\"uploads\").toAbsolutePath().normalize();\n        Path candidate = base.resolve(input).normalize();\n        if (!candidate.startsWith(base) || candidate.equals(base)) {\n            System.out.println(\"REJECT\");\n        } else {\n            System.out.println(\"ALLOW \" + base.relativize(candidate));\n        }\n    }\n}\n",
+      "solutionNote": "`base.resolve(input).normalize()` で `..` を解決したあとに `.startsWith(base.normalize())` を確かめることで、意図したフォルダの外へ出るパストラバーサルを防ぎます。",
       "sourceChecks": [
         {
           "pattern": "\\.resolve\\s*\\(",
@@ -895,6 +906,7 @@
         "`Files.readString(utf16, StandardCharsets.UTF_16LE)` のように、読むときも文字コードを渡します。"
       ],
       "solution": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        String text = new Scanner(System.in).next();\n        Path utf8 = Path.of(\"utf8.txt\");\n        Path utf16 = Path.of(\"utf16le.txt\");\n        Files.writeString(utf8, text, StandardCharsets.UTF_8);\n        Files.writeString(utf16, text, StandardCharsets.UTF_16LE);\n        System.out.println(\"UTF8 \" + Files.size(utf8));\n        System.out.println(\"UTF16LE \" + Files.size(utf16));\n        System.out.println(\"TEXT \"\n                + Files.readString(utf8, StandardCharsets.UTF_8) + \"|\"\n                + Files.readString(utf16, StandardCharsets.UTF_16LE));\n    }\n}\n",
+      "solutionNote": "同じ日本語文字列でも UTF-8 と UTF-16 ではバイト数が変わります。読み書きする双方で文字コード（`StandardCharsets.UTF_8` 等）を明示して一致させるのが文字化け防止の鉄則です。",
       "sourceChecks": [
         {
           "pattern": "StandardCharsets\\s*\\.\\s*UTF_8",
@@ -952,6 +964,7 @@
             "名前だけを取り出すのは `p.getFileName().toString()`、並べ替えは `names.sort(Comparator.naturalOrder());` です。"
           ],
           "solution": "import java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.ArrayList;\nimport java.util.Comparator;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Path dir = Path.of(\"work\", \"incoming\");\n        Files.createDirectories(dir);\n\n        // 前に作ったファイルを消す\n        try (Stream<Path> entries = Files.list(dir)) {\n            for (Path old : entries.toList()) {\n                Files.deleteIfExists(old);\n            }\n        }\n        // 空のファイルを作る\n        for (int i = 0; i < n; i++) {\n            Files.writeString(dir.resolve(sc.next()), \"\");\n        }\n\n        List<String> names = new ArrayList<>();\n        try (Stream<Path> entries = Files.list(dir)) {\n            for (Path p : entries.toList()) {\n                String name = p.getFileName().toString();\n                if (Files.isRegularFile(p) && name.endsWith(\".txt\")) {\n                    names.add(name);\n                }\n            }\n        }\n        names.sort(Comparator.naturalOrder());\n\n        String list = names.isEmpty() ? \"\" : \" \" + String.join(\",\", names);\n        System.out.println(\"TXT \" + names.size() + list);\n    }\n}\n",
+          "solutionNote": "`Files.list(dir)` はOSのディレクトリハンドルを掴むため、必ず `try-with-resources` で閉じながら `.filter(...)` で対象拡張子を絞り込みます。",
           "sourceChecks": [
             {
               "pattern": "Files\\s*\\.\\s*createDirectories\\s*\\(",
@@ -1004,6 +1017,7 @@
             "②を `try { … }` の中に書き、③を `catch (AtomicMoveNotSupportedException e) { … }` の中に書きます。"
           ],
           "solution": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.AtomicMoveNotSupportedException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.StandardCopyOption;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        String oldText = sc.next();\n        String newText = sc.next();\n        Path dir = Path.of(\"config\");\n        Path target = dir.resolve(\"settings.txt\");\n        Files.createDirectories(dir);\n        Files.writeString(target, oldText, StandardCharsets.UTF_8);\n\n        Path temp = null;\n        try {\n            temp = Files.createTempFile(dir, \"settings-\", \".tmp\");\n            Files.writeString(temp, newText, StandardCharsets.UTF_8);\n            try {\n                Files.move(temp, target,\n                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);\n            } catch (AtomicMoveNotSupportedException e) {\n                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);\n            }\n        } finally {\n            if (temp != null) {\n                Files.deleteIfExists(temp);   // 失敗しても、一時ファイルを残さない\n            }\n        }\n\n        System.out.println(\"TARGET \" + Files.readString(target, StandardCharsets.UTF_8));\n        System.out.println(\"TEMP_EXISTS \" + (temp != null && Files.exists(temp)));\n        System.out.println(\"DIRECTORY \" + Files.isDirectory(dir));\n    }\n}\n",
+          "solutionNote": "一時ファイルへ最後まで書き終えてから `Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)` で差し替えると、書き込み途中のクラッシュで設定ファイルが壊れる事故を防げます。",
           "sourceChecks": [
             {
               "pattern": "Files\\s*\\.\\s*createTempFile\\s*\\(\\s*(?:dir|target\\s*\\.\\s*getParent\\s*\\(\\s*\\))",

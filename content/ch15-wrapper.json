@@ -86,6 +86,7 @@
         "4行目は `Integer.toString(n).length()` です。`String.valueOf(n).length()`（次の `15-2` で学びます）でも同じ結果になります。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        System.out.println(Integer.MAX_VALUE);\n        System.out.println(Integer.MIN_VALUE);\n        System.out.println(Integer.valueOf(n));\n        System.out.println(Integer.toString(n).length());\n    }\n}\n",
+      "solutionNote": "`Integer.valueOf(n)` で基本型 `int` を参照型 `Integer` へ包め、`.intValue()` で取り出せます。現代のJavaではこれらを自動で行うオートボクシングが働きます。",
       "sourceChecks": [
         {
           "pattern": "Integer\\.MAX_VALUE",
@@ -153,6 +154,7 @@
             "3行目は `Boolean.parseBoolean(flag)` です。`true` `TRUE` `True` は `true`、それ以外はすべて `false` です。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        char c = sc.next().charAt(0);\n        String flag = sc.next();\n\n        System.out.println(Integer.toBinaryString(n));\n        System.out.println(Character.isDigit(c));\n        System.out.println(Boolean.parseBoolean(flag));\n    }\n}\n",
+          "solutionNote": "`Integer.MAX_VALUE`・`Integer.toBinaryString`・`Character.isDigit` など、基本型そのものでは持てない定数や変換ユーティリティがラッパークラスにまとまっています。",
           "sourceChecks": [
             {
               "pattern": "Integer\\.toBinaryString\\s*\\(",
@@ -277,6 +279,7 @@
         "`1.5` や `2147483648` も例外になります。特別な判定を書く必要はなく、`catch` に任せてください。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            String text = sc.next();\n            try {\n                System.out.println(Integer.parseInt(text) * 2);\n            } catch (NumberFormatException e) {\n                System.out.println(\"変換できません\");\n            }\n        }\n    }\n}\n",
+      "solutionNote": "文字列→数値は `Integer.parseInt` / `Double.parseDouble`、数値→文字列は `String.valueOf`（または `Integer.toString`）を使います。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -332,6 +335,7 @@
             "②は `System.out.println(\"文字数 \" + String.valueOf(sum).length());` です。マイナス記号も1文字に数えます。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        int sum = 0;\n        for (int i = 0; i < k; i++) {\n            String text = sc.next();\n            try {\n                int n = Integer.parseInt(text);\n                System.out.println(\"整数 \" + n * 2);\n                sum += n;\n            } catch (NumberFormatException e) {\n                try {\n                    double d = Double.parseDouble(text);\n                    System.out.println(\"小数 \" + d * 2);\n                } catch (NumberFormatException e2) {\n                    System.out.println(\"不明\");\n                }\n            }\n        }\n\n        System.out.println(\"整数の合計 \" + sum);\n        System.out.println(\"文字数 \" + String.valueOf(sum).length());\n    }\n}\n",
+          "solutionNote": "まず `Integer.parseInt` を試し、`NumberFormatException` を受け止めた `catch` 側で `Double.parseDouble` へフォールバックする2段構えで柔軟に読み取れます。",
           "sourceChecks": [
             {
               "pattern": "Double\\.parseDouble\\s*\\(",
@@ -430,6 +434,7 @@
         "4行目の `c == null` は安全です。`c` を `int` に入れたり計算に使うと `NullPointerException` で落ちます。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        Integer a = n;\n        Integer b = n;\n        Integer c = null;\n\n        System.out.println(a == b);\n        System.out.println(a.equals(b));\n        System.out.println(a + b);\n        System.out.println(c == null);\n    }\n}\n",
+      "solutionNote": "`Integer` のキャッシュ範囲（`-128..127`）では `==` が偶然 `true` になりますが、範囲外では別実体になり `false` になります。ラッパー型の値比較は必ず `equals` または `Objects.equals` を使います。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -485,6 +490,7 @@
             "②は `System.out.println(twice(a));`、③は `System.out.println(boxed(n));` です。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    static int twice(int x) {\n        return x * 2;\n    }\n\n    static Integer boxed(int x) {\n        return x * 3;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        Integer a = n;\n        Integer nul = null;\n\n        try {\n            int x = nul;\n            System.out.println(x);\n        } catch (NullPointerException e) {\n            System.out.println(\"代入でNPE\");\n        }\n\n        try {\n            int y = nul + 1;\n            System.out.println(y);\n        } catch (NullPointerException e) {\n            System.out.println(\"計算でNPE\");\n        }\n\n        System.out.println(twice(a));\n        System.out.println(boxed(n));\n    }\n}\n",
+          "solutionNote": "`null` の `Integer` を自動アンボクシング（`int x = nul;`）すると `NullPointerException` が起きます。`null` が入り得る値は計算前に `!= null` を確認します。",
           "sourceChecks": [
             {
               "pattern": "catch\\s*\\(\\s*NullPointerException",
@@ -581,6 +587,7 @@
         "変えられなかったときは `catch (NumberFormatException e)` へ来ます。そこで `invalid++;` をします。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), sum = 0, invalid = 0;\n        for (int i = 0; i < n; i++) {\n            String text = sc.next();\n            try {\n                sum += Integer.parseInt(text);\n            } catch (NumberFormatException e) {\n                invalid++;\n            }\n        }\n        System.out.println(\"sum=\" + sum + \" invalid=\" + invalid);\n    }\n}\n",
+      "solutionNote": "変換できない語が混ざる入力は、1語ずつ `try { sum += Integer.parseInt(s); } catch (NumberFormatException e) { invalid++; }` とすると途中で止まらず全件処理できます。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -615,6 +622,7 @@
             "②は `for (Integer v : values)` で回します。`null` を足すと例外になるので、`if (v != null)` の中で `count++;` と `sum += v;` をします。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Integer[] values = new Integer[n];\n        for (int i = 0; i < n; i++) {\n            String t = sc.next();\n            values[i] = t.equals(\"_\") ? null : Integer.valueOf(t);\n        }\n        int count = 0, sum = 0;\n        for (Integer v : values) {\n            if (v != null) {\n                count++;\n                sum += v;\n            }\n        }\n        System.out.println(\"count=\" + count + \" sum=\" + sum);\n    }\n}\n",
+          "solutionNote": "基本型 `int[]` は欠損を表せませんが、参照型 `Integer[]` なら未入力を `null` として保持できます。集計時は `if (x != null)` で安全に読みます。",
           "sourceChecks": [
             {
               "pattern": "(?:!=|==)\\s*null|\\bnull\\s*(?:!=|==)|Objects\\.(?:nonNull|isNull)",
@@ -659,6 +667,7 @@
             "`==` は「同じ実体か」を調べます。小さい数では、たまたま `true` になることがあるので使いません。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Integer a = Integer.valueOf(sc.nextInt());\n        Integer b = Integer.valueOf(sc.nextInt());\n        System.out.println(a.equals(b) ? \"same\" : \"different\");\n    }\n}\n",
+          "solutionNote": "`Objects.equals(a, b)` を使えば、値が `1000` でも正しく比較でき、さらに片方や両方が `null` の場合でも `NullPointerException` を防げます。",
           "sourceChecks": [
             {
               "pattern": "\\.equals\\s*\\(",

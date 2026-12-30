@@ -90,6 +90,7 @@
         "④は `list.size()`、⑤は `for (String s : list) { ... }` です。`/*` の行と「ここまで」の行を消すのも忘れずに。"
       ],
       "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<String> list = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            list.add(sc.next());\n        }\n\n        System.out.println(list.size());\n        for (String s : list) {\n            System.out.println(s);\n        }\n\n        if (list.isEmpty()) {\n            System.out.println(\"末尾 なし\");\n        } else {\n            System.out.println(\"末尾 \" + list.get(list.size() - 1));\n        }\n    }\n}\n",
+      "solutionNote": "宣言の左辺をインターフェース型 `List<String>`、右辺を実装クラス `new ArrayList<>()` にすると、あとから別の `List` 実装へ差し替えやすい設計になります。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -145,6 +146,7 @@
             "③は `System.out.println(\"位置 \" + list.indexOf(t));`、④は `list.clear();` です。"
           ],
           "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<String> list = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            list.add(sc.next());\n        }\n        String t = sc.next();\n\n        System.out.println(list);\n\n        list.add(0, \"先頭\");\n        System.out.println(list);\n\n        list.set(list.size() - 1, \"末尾\");\n        System.out.println(list);\n\n        System.out.println(\"位置 \" + list.indexOf(t));\n\n        list.clear();\n        System.out.println(\"消した後 \" + list.size() + \" \" + list.isEmpty());\n    }\n}\n",
+          "solutionNote": "`add`・`set`・`remove`・`contains` などの基本操作はすべて元の `ArrayList` を直接変更します。要素数は配列の `.length` ではなく `.size()` を使います。",
           "sourceChecks": [
             {
               "pattern": "\\.add\\s*\\(\\s*0\\s*,",
@@ -259,6 +261,7 @@
         "③は `for (int n : numbers) { if (n > max) { max = n; } }` です。`max` は先頭の要素から始めているので、マイナスばかりでも正しく求まります。"
       ],
       "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<Integer> numbers = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            numbers.add(sc.nextInt());\n        }\n\n        int sum = 0;\n        for (int n : numbers) {\n            sum += n;\n        }\n        System.out.println(\"合計 \" + sum);\n\n        if (numbers.isEmpty()) {\n            System.out.println(\"最大 なし\");\n        } else {\n            int max = numbers.get(0);\n            for (int n : numbers) {\n                if (n > max) {\n                    max = n;\n                }\n            }\n            System.out.println(\"最大 \" + max);\n        }\n    }\n}\n",
+      "solutionNote": "ジェネリクス `<Integer>` を指定すると取り出すときのキャストが不要になり、誤って `String` を入れようとしてもコンパイル時に弾いてくれます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -314,6 +317,7 @@
             "中は `if (n == null) { nullCount++; } else { safe += n; }` です。"
           ],
           "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<Integer> numbers = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            String t = sc.next();\n            if (t.equals(\"null\")) {\n                numbers.add(null);\n            } else {\n                numbers.add(Integer.parseInt(t));\n            }\n        }\n\n        System.out.println(numbers);\n\n        try {\n            int sum = 0;\n            for (int n : numbers) {\n                sum += n;\n            }\n            System.out.println(\"intで回すと \" + sum);\n        } catch (NullPointerException e) {\n            System.out.println(\"intで回すと NPE\");\n        }\n\n        int safe = 0;\n        int nullCount = 0;\n        for (Integer n : numbers) {\n            if (n == null) {\n                nullCount++;\n            } else {\n                safe += n;\n            }\n        }\n        System.out.println(\"安全な合計 \" + safe);\n        System.out.println(\"nullの個数 \" + nullCount);\n    }\n}\n",
+          "solutionNote": "`List<Integer>` に `null` が混ざるとき、拡張 `for` のループ変数を基本型 `int` にするとアンボクシングで落ちます。`Integer` で受けて `if (x == null) continue;` と書きます。",
           "sourceChecks": [
             {
               "pattern": "\\.add\\s*\\(\\s*null\\s*\\)",
@@ -406,6 +410,7 @@
         "`byValue.remove(v)` と書くと `v` が `int` なので「位置」の削除になってしまいます。`Integer.valueOf(v)` で包んでください。"
       ],
       "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        List<Integer> byIndex = new ArrayList<>();\n        List<Integer> byValue = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            int n = sc.nextInt();\n            byIndex.add(n);\n            byValue.add(n);\n        }\n        int v = sc.nextInt();\n\n        byIndex.remove(0);\n        System.out.println(byIndex);\n\n        while (byValue.contains(v)) {\n            byValue.remove(Integer.valueOf(v));\n        }\n        System.out.println(byValue);\n    }\n}\n",
+      "solutionNote": "`List<Integer>` では `remove(1)` は「1番目（添字）」を削除し、`remove(Integer.valueOf(1))` は「値 `1`」を削除します。引数型の違いによる定番の落とし穴です。",
       "sourceChecks": [
         {
           "pattern": "\\.remove\\s*\\(",
@@ -473,6 +478,7 @@
             "③の中は `if (back.get(i) == v) { back.remove(i); }` です。消した分だけ後ろがずれても、これから見るのは前だけなので取りこぼしません。"
           ],
           "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    // 呼ぶたびに同じ中身の新しいリストを返す\n    static List<Integer> make(int[] src) {\n        List<Integer> list = new ArrayList<>();\n        for (int n : src) {\n            list.add(n);\n        }\n        return list;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        int[] src = new int[k];\n        for (int i = 0; i < k; i++) {\n            src[i] = sc.nextInt();\n        }\n        int v = sc.nextInt();\n\n        System.out.println(\"位置0 \" + make(src).remove(0));\n        System.out.println(\"値v \" + make(src).remove(Integer.valueOf(v)));\n\n        List<Integer> back = make(src);\n        for (int i = back.size() - 1; i >= 0; i--) {\n            if (back.get(i) == v) {\n                back.remove(i);\n            }\n        }\n        System.out.println(\"後ろから \" + back);\n\n        List<Integer> front = make(src);\n        for (int i = 0; i < front.size(); i++) {\n            if (front.get(i) == v) {\n                front.remove(i);\n            }\n        }\n        System.out.println(\"前から \" + front);\n\n        List<Integer> loop = make(src);\n        try {\n            for (Integer n : loop) {\n                loop.add(n);\n            }\n            System.out.println(\"拡張for 例外なし\");\n        } catch (Exception e) {\n            System.out.println(\"拡張for \" + e.getClass().getSimpleName());\n        }\n    }\n}\n",
+          "solutionNote": "前から `remove` すると後ろの要素が左へ詰まって次の要素を飛ばしてしまいます。後ろから回すか `removeIf` を使えば取りこぼしなく削除できます。",
           "sourceChecks": [
             {
               "pattern": "make\\s*\\(",
@@ -642,6 +648,7 @@
             "3〜5は、`counts.keySet()`、`counts.remove(d)`、`counts` を文字列につないで出力するだけです。"
           ],
           "solution": "import java.util.Map;\nimport java.util.Scanner;\nimport java.util.TreeMap;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        Map<String, Integer> counts = new TreeMap<>();\n        for (int i = 0; i < k; i++) {\n            String word = sc.next();\n            counts.put(word, counts.getOrDefault(word, 0) + 1);\n        }\n        String d = sc.next();\n\n        for (Map.Entry<String, Integer> e : counts.entrySet()) {\n            System.out.println(e.getKey() + \"=\" + e.getValue());\n        }\n\n        System.out.println(\"キー \" + counts.keySet());\n        System.out.println(\"消した \" + counts.remove(d));\n        System.out.println(\"残り \" + counts);\n    }\n}\n",
+          "solutionNote": "`TreeMap` はキーを自然順序で保つため、`for (var entry : counts.entrySet())` で回すだけでソート済みのキーと値を同時に取り出せます。",
           "sourceChecks": [
             {
               "pattern": "entrySet\\s*\\(",
@@ -764,6 +771,7 @@
         "④は `ordered.size()`、`ordered`、`sorted` をそれぞれ `println` に渡します。"
       ],
       "solution": "import java.util.LinkedHashSet;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.Set;\nimport java.util.TreeSet;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        Set<String> ordered = new LinkedHashSet<>();\n        Set<String> sorted = new TreeSet<>();\n        for (int i = 0; i < k; i++) {\n            String word = sc.next();\n            ordered.add(word);\n            sorted.add(word);\n        }\n\n        System.out.println(ordered.size());\n        System.out.println(ordered);\n        System.out.println(sorted);\n\n        try {\n            List.of(\"x\").add(\"y\");\n        } catch (UnsupportedOperationException e) {\n            System.out.println(\"変更できません\");\n        }\n    }\n}\n",
+      "solutionNote": "`LinkedHashSet` は「最初に現れた順」、`TreeSet` は「昇順（辞書順）」を保ちながら重複を取り除きます。順序要件に合わせて実装を選び分けます。",
       "quiz": [
         {
           "question": "重複を除きつつ、**追加した順番をそのまま保ちたい**ときに選ぶ `Set` の実装クラスはどれでしょう。",
@@ -843,6 +851,7 @@
         "③は `fixedSize.set(0, \"Z\");` です。"
       ],
       "solution": "import java.util.ArrayList;\nimport java.util.Arrays;\nimport java.util.HashSet;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.Set;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        String[] arr = new String[k];\n        Set<String> seen = new HashSet<>();\n        for (int i = 0; i < k; i++) {\n            arr[i] = sc.next();\n            if (seen.add(arr[i])) {\n                System.out.println(\"初 \" + arr[i]);\n            } else {\n                System.out.println(\"既 \" + arr[i]);\n            }\n        }\n\n        System.out.println(\"種類 \" + seen.size());\n\n        List<String> fixedSize = Arrays.asList(arr);\n        fixedSize.set(0, \"Z\");\n        System.out.println(\"asList set \" + fixedSize);\n\n        try {\n            fixedSize.add(\"Y\");\n        } catch (UnsupportedOperationException e) {\n            System.out.println(\"asList add NG\");\n        }\n\n        List<String> copy = new ArrayList<>(fixedSize);\n        copy.add(\"W\");\n        System.out.println(\"詰め替え \" + copy);\n    }\n}\n",
+      "solutionNote": "`seen.add(word)` は初出なら追加して `true`、既出なら何もせず `false` を返すため、`contains` と `add` を2回呼ぶより簡潔かつ効率的です。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -890,7 +899,8 @@
             "戻り値の型は `int` です。`public int hashCode() { ... }` の形になります。",
             "中身は `return name.hashCode();` です。同じ名前なら、必ず同じ数になります。"
           ],
-          "solution": "import java.util.*;\n\n/** equals だけを上書きし、hashCode は上書きしていないクラス（わざとこのままにしてあります） */\nclass BadTag {\n    private final String name;\n\n    BadTag(String name) {\n        this.name = name;\n    }\n\n    @Override\n    public boolean equals(Object o) {\n        if (!(o instanceof BadTag)) {\n            return false;\n        }\n        BadTag other = (BadTag) o;\n        return this.name.equals(other.name);\n    }\n}\n\n/** equals と hashCode の両方を上書きするクラス */\nclass GoodTag {\n    private final String name;\n\n    GoodTag(String name) {\n        this.name = name;\n    }\n\n    @Override\n    public boolean equals(Object o) {\n        if (!(o instanceof GoodTag)) {\n            return false;\n        }\n        GoodTag other = (GoodTag) o;\n        return this.name.equals(other.name);\n    }\n\n    @Override\n    public int hashCode() {\n        return name.hashCode();\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name1 = sc.next();\n        String name2 = sc.next();\n        BadTag bad1 = new BadTag(name1);\n        BadTag bad2 = new BadTag(name1);\n        Set<BadTag> badSet = new HashSet<>();\n        badSet.add(bad1);\n        badSet.add(bad2);\n        Map<BadTag, String> badMap = new HashMap<>();\n        badMap.put(bad1, \"A\");\n\n        GoodTag good1 = new GoodTag(name1);\n        GoodTag good2 = new GoodTag(name1);\n        Set<GoodTag> goodSet = new HashSet<>();\n        goodSet.add(good1);\n        goodSet.add(good2);\n        Map<GoodTag, String> goodMap = new HashMap<>();\n        goodMap.put(good1, \"A\");\n\n        System.out.println(\"BadTag 件数 \" + badSet.size());\n        System.out.println(\"BadTag 取り出し \" + badMap.get(bad2));\n        System.out.println(\"GoodTag 件数 \" + goodSet.size());\n        System.out.println(\"GoodTag 取り出し \" + goodMap.get(good2));\n        goodSet.add(new GoodTag(name2));\n        System.out.println(\"GoodTag 別名も入れた件数 \" + goodSet.size());\n    }\n}\n"
+          "solution": "import java.util.*;\n\n/** equals だけを上書きし、hashCode は上書きしていないクラス（わざとこのままにしてあります） */\nclass BadTag {\n    private final String name;\n\n    BadTag(String name) {\n        this.name = name;\n    }\n\n    @Override\n    public boolean equals(Object o) {\n        if (!(o instanceof BadTag)) {\n            return false;\n        }\n        BadTag other = (BadTag) o;\n        return this.name.equals(other.name);\n    }\n}\n\n/** equals と hashCode の両方を上書きするクラス */\nclass GoodTag {\n    private final String name;\n\n    GoodTag(String name) {\n        this.name = name;\n    }\n\n    @Override\n    public boolean equals(Object o) {\n        if (!(o instanceof GoodTag)) {\n            return false;\n        }\n        GoodTag other = (GoodTag) o;\n        return this.name.equals(other.name);\n    }\n\n    @Override\n    public int hashCode() {\n        return name.hashCode();\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name1 = sc.next();\n        String name2 = sc.next();\n        BadTag bad1 = new BadTag(name1);\n        BadTag bad2 = new BadTag(name1);\n        Set<BadTag> badSet = new HashSet<>();\n        badSet.add(bad1);\n        badSet.add(bad2);\n        Map<BadTag, String> badMap = new HashMap<>();\n        badMap.put(bad1, \"A\");\n\n        GoodTag good1 = new GoodTag(name1);\n        GoodTag good2 = new GoodTag(name1);\n        Set<GoodTag> goodSet = new HashSet<>();\n        goodSet.add(good1);\n        goodSet.add(good2);\n        Map<GoodTag, String> goodMap = new HashMap<>();\n        goodMap.put(good1, \"A\");\n\n        System.out.println(\"BadTag 件数 \" + badSet.size());\n        System.out.println(\"BadTag 取り出し \" + badMap.get(bad2));\n        System.out.println(\"GoodTag 件数 \" + goodSet.size());\n        System.out.println(\"GoodTag 取り出し \" + goodMap.get(good2));\n        goodSet.add(new GoodTag(name2));\n        System.out.println(\"GoodTag 別名も入れた件数 \" + goodSet.size());\n    }\n}\n",
+          "solutionNote": "`HashSet` はまず `hashCode()` でバケットを絞り、次に `equals()` で一致確認します。両方をそろえて実装して初めて「中身が同じオブジェクト」の重複排除が効きます。"
         }
       ],
       "quiz": [
@@ -971,6 +981,7 @@
         "まだ無い単語では、`counts.getOrDefault(word, 0)` が `0` を返します。`counts.put(word, counts.getOrDefault(word, 0) + 1);` です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Integer> counts = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String word = sc.next();\n            counts.put(word, counts.getOrDefault(word, 0) + 1);\n        }\n        for (Map.Entry<String, Integer> e : counts.entrySet()) {\n            System.out.println(e.getKey() + \"=\" + e.getValue());\n        }\n    }\n}\n",
+      "solutionNote": "`counts.put(w, counts.getOrDefault(w, 0) + 1)` と `TreeMap` の組み合わせは、出現回数を数えて辞書順で出す最もよく使う定番パターンです。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -1005,6 +1016,7 @@
             "表示は `for (int v : values)` です。「最初の1つか」を覚える `boolean first = true;` を用意し、2つ目からは先に `\" \"` を出します。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<Integer> values = new TreeSet<>();\n        for (int i = 0; i < n; i++) {\n            values.add(sc.nextInt());\n        }\n        boolean first = true;\n        for (int v : values) {\n            if (!first) {\n                System.out.print(\" \");\n            }\n            System.out.print(v);\n            first = false;\n        }\n        System.out.println();\n    }\n}\n",
+          "solutionNote": "`TreeSet<Integer>` に値を順に `add` するだけで、重複除去と昇順ソートの2つを同時に満たせます。",
           "sourceChecks": [
             {
               "pattern": "\\.sort\\s*\\(|Collections\\s*\\.\\s*sort",
@@ -1063,6 +1075,7 @@
             "消した回数はループの外に変数を用意して、`remove` のたびに1つ増やします。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> values = new ArrayList<>();\n        for (int i = 0; i < n; i++) values.add(sc.nextInt());\n\n        int removed = 0;\n        for (int i = values.size() - 1; i >= 0; i--) {\n            if (values.get(i) < 0) {\n                values.remove(i);\n                removed++;\n            }\n        }\n\n        System.out.println(values);\n        System.out.println(\"削除 \" + removed);\n    }\n}\n",
+          "solutionNote": "条件に合う要素をリストから削除するときは `list.removeIf(x -> x < 0)` を使うと、添字ズレも `ConcurrentModificationException` も起きず最も安全です。",
           "sourceChecks": [
             {
               "pattern": "removeIf",

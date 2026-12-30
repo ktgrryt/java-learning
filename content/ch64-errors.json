@@ -83,6 +83,7 @@
         "割り算をする**前に**片方を `double` にします。`(double) a / b` と書くと、`a` が小数になってから割られます。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        double average = (double) a / b;\n\n        System.out.println(average);\n    }\n}\n",
+      "solutionNote": "平均点のような論理バグはコンパイルが通るため、期待値と実際の出力を見比べて「整数除算の切り捨て」や「かっこ抜け」などの計算式を1段ずつ追うのが確実です。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -126,7 +127,8 @@
             "`60` 点のときにどちらへ入るかを、いまの条件で確かめてみます。",
             "「以上」は `>=` です。`>` だと `60` そのものが含まれません。"
           ],
-          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int score = sc.nextInt();\n\n        if (score >= 60) {\n            System.out.println(\"合格\");\n        } else {\n            System.out.println(\"不合格\");\n        }\n    }\n}\n"
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int score = sc.nextInt();\n\n        if (score >= 60) {\n            System.out.println(\"合格\");\n        } else {\n            System.out.println(\"不合格\");\n        }\n    }\n}\n",
+          "solutionNote": "境界（ちょうど合格点など）だけ間違うバグは `>` と `>=` の1文字差が典型原因です。境界のちょうどその値と前後1つを試すとすぐ見つけられます。"
         }
       ],
       "quiz": [
@@ -232,6 +234,7 @@
         "割り算をする**前に** `b` が0かどうかを `if` で確かめます。0のときは割り算をせず、決められた文字を表示します。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        if (b == 0) {\n            System.out.println(\"0では割れません\");\n        } else {\n            System.out.println(a / b);\n        }\n    }\n}\n",
+      "solutionNote": "スタックトレースの末尾から自分のクラス名と行番号を探すと、`ArithmeticException: / by zero` の発生行がすぐ特定できます。割る前に `b == 0` を判定して防ぎます。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -275,7 +278,8 @@
             "`NumberFormatException` のメッセージ `For input string: \"abc\"` に、変換できなかった文字列がそのまま出ています。",
             "「数字ではないとき」を先に分けると読みやすくなります。`if (!input.matches(\"-?[0-9]+\")) { ... } else { ... }` の外側で分け、`else` の中で `18` 以上かどうかを分けます。"
           ],
-          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        String input = sc.nextLine().trim();\n\n        if (!input.matches(\"-?[0-9]+\")) {\n            System.out.println(\"数字を入れてください\");\n        } else {\n            int age = Integer.parseInt(input);\n            if (age >= 18) {\n                System.out.println(\"大人\");\n            } else {\n                System.out.println(\"子ども\");\n            }\n        }\n    }\n}\n"
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        String input = sc.nextLine().trim();\n\n        if (!input.matches(\"-?[0-9]+\")) {\n            System.out.println(\"数字を入れてください\");\n        } else {\n            int age = Integer.parseInt(input);\n            if (age >= 18) {\n                System.out.println(\"大人\");\n            } else {\n                System.out.println(\"子ども\");\n            }\n        }\n    }\n}\n",
+          "solutionNote": "文字列を `Integer.parseInt` へ渡す前に `input.matches(\"-?[0-9]+\")` などで形式確認しておくと、数字以外の入力で落ちずに安全な分岐へ流せます。"
         }
       ],
       "quiz": [
@@ -370,6 +374,7 @@
         "片方を小数にすると割り算の結果が小数になります。`100` を `100.0` と書きます。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int price = sc.nextInt();\n\n        double total = price * (1 + 10 / 100.0);\n\n        System.out.printf(\"%.1f%n\", total);\n    }\n}\n",
+      "solutionNote": "消費税計算では演算の優先順位や整数除算のタイミングに注意します。途中経過を `println` で確認する癖をつけると計算ミスをすぐ切り分けられます。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -418,7 +423,8 @@
             "`ArithmeticException: ゼロ除算` は、整数を0で割ったときに出ます。`at` の行が指す行番号を見ると、落ちているのは2つ目の `println`（`total / people`）だと分かります。",
             "合計の行は人数に関係なく表示します。`if` で分けるのは1人あたりの行だけです。"
           ],
-          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int unit = sc.nextInt();\n        int count = sc.nextInt();\n        int people = sc.nextInt();\n\n        int total = unit * count;\n\n        System.out.println(\"合計=\" + total);\n\n        if (people == 0) {\n            System.out.println(\"1人あたり=不明\");\n        } else {\n            System.out.println(\"1人あたり=\" + total / people);\n        }\n    }\n}\n"
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int unit = sc.nextInt();\n        int count = sc.nextInt();\n        int people = sc.nextInt();\n\n        int total = unit * count;\n\n        System.out.println(\"合計=\" + total);\n\n        if (people == 0) {\n            System.out.println(\"1人あたり=不明\");\n        } else {\n            System.out.println(\"1人あたり=\" + total / people);\n        }\n    }\n}\n",
+          "solutionNote": "人数が `0` のときに割り勘すると0除算例外で落ちます。外部入力で割る処理では「0が来る可能性」を常に先にガードするのが実務の基本です。"
         },
         {
           "kind": "applied",
@@ -467,7 +473,8 @@
             "1つ目は文字列の比べ方です。`sc.next()` で読んだ文字列を `==` で比べると、中身が同じでも `false` になります。",
             "2つ目は境界です。「`1000` 以上」は `>=` で書きます。"
           ],
-          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        String rank = sc.next();\n        int amount = sc.nextInt();\n\n        int discount = 0;\n\n        if (rank.equals(\"gold\")) {\n            discount = 20;\n        } else if (rank.equals(\"silver\") && amount >= 1000) {\n            discount = 10;\n        }\n\n        System.out.println(\"割引=\" + discount);\n    }\n}\n"
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        String rank = sc.next();\n        int amount = sc.nextInt();\n\n        int discount = 0;\n\n        if (rank.equals(\"gold\")) {\n            discount = 20;\n        } else if (rank.equals(\"silver\") && amount >= 1000) {\n            discount = 10;\n        }\n\n        System.out.println(\"割引=\" + discount);\n    }\n}\n",
+          "solutionNote": "バグが複数あるときは一度に全部変えず、1か所直して実行・確認を繰り返すと、どの修正がどの出力に効いたかを正確に把握できます。"
         }
       ]
     }
