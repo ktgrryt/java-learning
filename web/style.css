@@ -12,6 +12,9 @@
 
    **赤は判（スタンプ）にしか使わない。**赤い面があるたびに「間違えた」と読めてしまい、
    判を押したときの赤も目立たなくなるため、不正解はキャラメル色と言葉で示す。
+   例外はクイズの答え合わせ（--quiz-*）だけ。茶色どうしでは当たったのか選んだだけなのかが
+   ぱっと見で分からないと指摘され（2026-12）、抹茶とレンガの色に分けた。判の朱より
+   茶に寄せた色にしてあり、ほかの画面では使わない。
    ========================================================================= */
 
 :root {
@@ -52,10 +55,16 @@
   --ok-bg:         #332c1d;
   --ng:            #f0a07a;
   --ng-bg:         #3a2318;
+  /* クイズの答え合わせ。正解は抹茶、不正解はレンガ */
+  --quiz-ok:       #a5d083;
+  --quiz-ok-bg:    #2f3d22;
+  --quiz-ng:       #f59b80;
+  --quiz-ng-bg:    #4a251a;
+  --on-quiz:       #1d1511;   /* 印の丸の中の線 */
   --info:          #c9b8a8;
   --lock:          #75604f;
 
-  /* 選んでいるもの（編の枠・章の行・正解の選択肢） */
+  /* 選んでいるもの（編の枠・章の行） */
   --pick:          #6d4a35;
   --on-pick:       #ffffff;
   --pick-dim:      #ecdccb;
@@ -188,6 +197,11 @@
   --ok-bg:       #f3ecd9;
   --ng:          #95460f;
   --ng-bg:       #fbebcf;
+  --quiz-ok:     #3d6e2b;
+  --quiz-ok-bg:  #e8f1da;
+  --quiz-ng:     #a63c22;
+  --quiz-ng-bg:  #fae4db;
+  --on-quiz:     #ffffff;   /* 印の丸の中の線 */
   --info:        #5f5348;
   --lock:        #b8a797;
 
@@ -249,6 +263,11 @@
   --ok-bg:         #06290f;
   --ng:            #ffb380;
   --ng-bg:         #3a1a00;
+  --quiz-ok:       #8ff0a0;
+  --quiz-ok-bg:    #06290f;
+  --quiz-ng:       #ff9f8c;
+  --quiz-ng-bg:    #3a0f06;
+  --on-quiz:       #000000;   /* 印の丸の中の線 */
   --info:          #b8dcff;
   --lock:          #a6a6a6;
 
@@ -4872,22 +4891,31 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
 .quiz-choice-text .md-p { margin: 0; }
 .quiz-choice-text .code-block { margin: 6px 0 0; }
 
-/* 正解は「選んだ」塗りつぶし、選んで外したものはキャラメル色 */
+/* 答え合わせ。塗りつぶし（--pick）は「選んでいる」の意味なので使わず、
+   正解は抹茶、外したものはレンガの枠と薄い地で示す。右端の印（quiz-icon）も同じ色になる */
 .quiz-choice.is-picked-ok,
 .quiz-choice.is-picked-ok:hover,
 .quiz-choice.is-answer,
-.quiz-choice.is-answer:hover { border-color: var(--pick); background: var(--pick); color: var(--on-pick); }
-.quiz-choice.is-picked-ok .quiz-mark,
-.quiz-choice.is-answer .quiz-mark { color: var(--pick-dim); }
+.quiz-choice.is-answer:hover { --verdict: var(--quiz-ok); border-color: var(--verdict); background: var(--quiz-ok-bg); }
 .quiz-choice.is-picked-ng,
-.quiz-choice.is-picked-ng:hover { border-color: var(--now-strong); background: var(--now); }
-.quiz-choice.is-picked-ok .inline-code,
-.quiz-choice.is-answer .inline-code { background: color-mix(in srgb, var(--on-pick) 16%, transparent); color: inherit; }
+.quiz-choice.is-picked-ng:hover { --verdict: var(--quiz-ng); border-color: var(--verdict); background: var(--quiz-ng-bg); }
+.quiz-choice:is(.is-picked-ok, .is-picked-ng, .is-answer) { box-shadow: inset 0 0 0 1px var(--verdict); }
+.quiz-choice:is(.is-picked-ok, .is-picked-ng, .is-answer) .quiz-mark { color: var(--verdict); }
+.quiz-choice:is(.is-picked-ok, .is-picked-ng, .is-answer) .inline-code { background: color-mix(in srgb, var(--verdict) 14%, transparent); color: inherit; }
+/* 選ばなかった残り。薄さ（opacity）ではなく字の色で退かせて、読める濃さは保つ */
+.quiz-choice.is-rest,
+.quiz-choice.is-rest .inline-code { color: var(--text-dim); }
 
-.quiz-feedback { margin-top: 14px; padding: 14px 18px; border-radius: 8px; background: var(--bg-code); }
-.quiz-verdict { font-size: 15px; font-weight: 700; }
-.quiz-ok { color: var(--ok); }
-.quiz-ng { color: var(--ng); }
+.quiz-icon { flex: none; width: 24px; height: 24px; }
+.quiz-icon circle { fill: var(--verdict); }
+.quiz-icon path { stroke: var(--on-quiz); }
+.quiz-answer-tag { flex: none; color: var(--verdict); font-size: 14px; font-weight: 700; }
+
+.quiz-feedback { margin-top: 14px; padding: 16px 18px; border-left: 5px solid var(--verdict); border-radius: 8px; background: var(--bg-code); }
+.quiz-feedback.is-ok { --verdict: var(--quiz-ok); }
+.quiz-feedback.is-ng { --verdict: var(--quiz-ng); }
+.quiz-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--verdict); font-size: 20px; font-weight: 900; line-height: 1.4; }
+.quiz-verdict-answer { color: var(--text); font-size: 16px; font-weight: 700; }
 .quiz-explain { margin-top: 6px; font-size: 15px; }
 .quiz-explain .md-p:last-child { margin-bottom: 0; }
 
@@ -5572,7 +5600,6 @@ pre.code,
 /* 文中のコード片は、字の色だけでなく枠でも見分けられるようにする */
 [data-theme="contrast"] .inline-code { box-shadow: inset 0 0 0 1px var(--edge-soft); }
 [data-theme="contrast"] .soft-btn { border-color: var(--outline); }
-[data-theme="contrast"] .quiz-choice.is-picked-ng { border-color: var(--accent); }
 [data-theme="contrast"] .md-goal { border-color: var(--accent); }
 /* 店の絵に重ねる札。透けると、絵の明るい所で字が読みにくくなる */
 [data-theme="contrast"] :is(.cafe-hud, .cafe-ask, .cafe-view, .cafe-dock, .cafe-buff:not(.hot)) {

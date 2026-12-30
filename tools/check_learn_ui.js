@@ -2758,6 +2758,38 @@ const HELPERS = `window.__t = {
   check(quizFurigana.before === 1 && quizFurigana.answered && quizFurigana.after === 1,
     'クイズに付いたふりがなは、答えたあとも1か所のまま残る', quizFurigana);
 
+  // 当たり外れは、色だけでなく ✓ / ✕ の印でも分かること。以前は正解も不正解も茶色の塗りで、
+  // 当たったのか選んだだけなのかがぱっと見で分からなかった（2026-12・利用者の指摘）。
+  // 全部の選択肢を順に選び、最後に元の答え（先頭）へ戻す
+  const quizMarks = await ev(`(async () => {
+    const item = () => document.querySelector('#quiz .quiz-item');
+    const seen = [];
+    const total = item().querySelectorAll('.quiz-choice').length;
+    for (let n = total - 1; n >= 0; n--) {
+      item().querySelectorAll('.quiz-choice')[n].click();
+      await window.__t.until(() => item().querySelectorAll('.quiz-choice')[n].matches('.is-picked-ok, .is-picked-ng'), 40);
+      const look = c => {
+        const icon = c.querySelector('.quiz-icon');
+        return { icon: !!icon, color: getComputedStyle(c).borderTopColor, tag: !!c.querySelector('.quiz-answer-tag') };
+      };
+      const rows = [].slice.call(item().querySelectorAll('.quiz-choice'));
+      const right = rows.find(c => c.matches('.is-picked-ok, .is-answer'));
+      seen.push({
+        correct: rows[n].matches('.is-picked-ok'), picked: look(rows[n]), answer: look(right),
+        icons: item().querySelectorAll('.quiz-choice .quiz-icon').length,
+        verdict: item().querySelector('.quiz-verdict').textContent
+      });
+    }
+    return seen;
+  })()`);
+  const hits = quizMarks.filter(m => m.correct);
+  const misses = quizMarks.filter(m => !m.correct);
+  check(hits.length === 1 && hits[0].icons === 1 && hits[0].picked.icon && hits[0].verdict === '正解！',
+    'クイズに正解すると、選んだ選択肢だけに印が付く', hits);
+  check(misses.length > 0 && misses.every(m => m.icons === 2 && m.picked.icon && m.answer.icon && m.answer.tag
+      && m.picked.color !== m.answer.color && m.verdict.indexOf('不正解') === 0),
+    'クイズを間違えると、選んだ答えと正解の両方に、色の違う印が付く', misses);
+
   // 既定では出さず、設定で出せること。描き直さずに切り替えるので、開いたままの画面にその場で効き、読み直しても残る
   await open('#3-1');
   const FURIGANA_LOOK = `(() => {

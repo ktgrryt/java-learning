@@ -3527,16 +3527,7 @@
   /** 復習で出すクイズの本体。{@code answered} が来た回だけ結果と解説を足す。 */
   function reviewQuizItemHtml(lesson, quiz, index, answered) {
     var choices = quiz.choices.map(function (text, i) {
-      var cls = 'quiz-choice';
-      if (answered) {
-        if (i === answered.choice) { cls += answered.correct ? ' is-picked-ok' : ' is-picked-ng'; }
-        if (!answered.correct && i === answered.answer) { cls += ' is-answer'; }
-      }
-      return '<button class="' + cls + '" type="button" data-choice="' + i + '"'
-        + (answered ? ' disabled' : '') + '>' +
-        '<span class="quiz-mark">' + CHOICE_LABELS[i] + '</span>' +
-        '<span class="quiz-choice-text">' + renderMarkdown(text) + '</span>' +
-        '</button>';
+      return quizChoiceHtml(text, i, answered, 'type="button"' + (answered ? ' disabled' : ''));
     }).join('');
     return '<div class="quiz-item">' +
       '  <div class="quiz-item-head">' +
@@ -6940,15 +6931,7 @@
 
   function quizItemHtml(lesson, quiz, index, result) {
     var choices = quiz.choices.map(function (text, i) {
-      var cls = 'quiz-choice';
-      if (result) {
-        if (i === result.choice) { cls += result.correct ? ' is-picked-ok' : ' is-picked-ng'; }
-        if (!result.correct && i === result.answer) { cls += ' is-answer'; }
-      }
-      return '<button class="' + cls + '" data-index="' + index + '" data-choice="' + i + '">' +
-        '<span class="quiz-mark">' + CHOICE_LABELS[i] + '</span>' +
-        '<span class="quiz-choice-text">' + renderMarkdown(text) + '</span>' +
-        '</button>';
+      return quizChoiceHtml(text, i, result, 'data-index="' + index + '"');
     }).join('');
 
     // id はクイズの行を画面内で一意に参照するために付ける
@@ -6962,13 +6945,50 @@
       '</div>';
   }
 
+  /** 正誤の印（丸に ✓ / ✕）。色だけに頼らず、形でも当たり外れが分かるようにする。 */
+  function quizIconHtml(ok, label) {
+    return '<svg class="quiz-icon" viewBox="0 0 24 24" fill="none" stroke-width="2.6"' +
+      ' stroke-linecap="round" stroke-linejoin="round" ' +
+      (label ? 'role="img" aria-label="' + label + '"' : 'aria-hidden="true"') + '>' +
+      '<circle cx="12" cy="12" r="12"/>' +
+      '<path d="' + (ok ? 'M6.8 12.4l3.6 3.6 6.8-7.6' : 'M8 8l8 8M16 8l-8 8') + '"/></svg>';
+  }
+
+  /**
+   * 選択肢1つ。レッスンの確認クイズと復習で共通。
+   *
+   * 答えたあとは、選んだ選択肢と正解の選択肢の右端に印を出し、残りは控えめにする。
+   * 間違えた回だけ、正解の側に「正解」の札を添える（印のある行が2つ並ぶため）。
+   */
+  function quizChoiceHtml(text, i, result, attrs) {
+    var cls = 'quiz-choice';
+    var mark = '';
+    if (result) {
+      if (i === result.choice) {
+        cls += result.correct ? ' is-picked-ok' : ' is-picked-ng';
+        mark = quizIconHtml(result.correct, result.correct ? '正解' : '不正解');
+      } else if (!result.correct && i === result.answer) {
+        cls += ' is-answer';
+        mark = '<span class="quiz-answer-tag">正解</span>' + quizIconHtml(true);
+      } else {
+        cls += ' is-rest';
+      }
+    }
+    return '<button class="' + cls + '" data-choice="' + i + '" ' + attrs + '>' +
+      '<span class="quiz-mark">' + CHOICE_LABELS[i] + '</span>' +
+      '<span class="quiz-choice-text">' + renderMarkdown(text) + '</span>' + mark +
+      '</button>';
+  }
+
   function quizFeedbackHtml(result) {
     if (!result) { return ''; }
-    var head = result.correct
-      ? '<span class="quiz-verdict quiz-ok">正解</span>'
-      : '<span class="quiz-verdict quiz-ng">不正解　正解は '
-          + CHOICE_LABELS[result.answer] + '</span>';
-    return '<div class="quiz-feedback">' + head +
+    var head = '<div class="quiz-verdict">' + quizIconHtml(result.correct) +
+      (result.correct
+        ? '<span>正解！</span>'
+        : '<span>不正解</span><span class="quiz-verdict-answer">正解は '
+            + CHOICE_LABELS[result.answer] + '</span>') +
+      '</div>';
+    return '<div class="quiz-feedback ' + (result.correct ? 'is-ok' : 'is-ng') + '">' + head +
       (result.explanation ? '<div class="quiz-explain">' + renderMarkdown(result.explanation) + '</div>' : '') +
       '</div>';
   }
