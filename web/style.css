@@ -4155,7 +4155,7 @@ pre.code-plain { color: var(--text); }
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 20px;
-  padding: 12px 24px;
+  padding: 12px 20px 12px 24px;
   background: var(--paper) url("stamp/paper.webp?v=1") 0 0 / 200px 200px;
   color: var(--paper-text);
 }
@@ -4187,15 +4187,50 @@ pre.code-plain { color: var(--text); }
 .pass-coins b { margin-right: 2px; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .pass-reward-notes { margin: 4px 0 0; padding: 0; list-style: none; color: var(--paper-dim); font-size: 13px; line-height: 1.6; }
 .pass-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-/* 復習の合格パネルでは「解説を見る」と「もう理解した」の上端と高さをそろえ、
-   説明文だけがボタンの下へ伸びるようにする */
-.pass-review-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 12px; }
+/* 復習の合格パネルでは「解説を見る」と「もう理解した／元に戻す」を1行に揃え、
+   状態表示や説明文はその下の段へ右揃えで置く（押した前後でボタンが縦横にずれないようにする） */
+.pass-review-actions {
+  display: grid;
+  grid-template-columns: auto;
+  align-items: center;
+  justify-items: end;
+  gap: 6px 12px;
+  margin-left: auto;
+}
+.pass-review-actions:has(.pass-solution) { grid-template-columns: 1fr auto; }
+.pass-review-actions > .pass-actions,
+.pass-review-actions > .review-ease:not(:empty) { display: contents; }
+.pass-review-actions .pass-solution { grid-row: 1; grid-column: 1; }
+.pass-review-actions #reviewEaseBtn { grid-row: 1; grid-column: 1; }
+.pass-review-actions:has(.pass-solution) #reviewEaseBtn { grid-column: 2; }
+.pass-review-actions #reviewEaseNote {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  justify-self: end;
+  text-align: right;
+  line-height: 1.4;
+}
 .pass-next { min-height: 48px; padding: 0 32px; font-size: 17px; background: #5a3a29; color: #ffffff; }
 /* 紙は配色によらず明るいので、上に置くボタンの色も紙に合わせる */
-.pass-solution { min-height: 44px; padding: 0 18px; font-size: 14px; font-weight: 700; border-color: var(--paper-dim); background: transparent; color: var(--paper-text); }
+.pass-solution { min-height: 44px; padding: 0 18px; font-size: 14px; font-weight: 700; white-space: nowrap; border-color: var(--paper-dim); background: transparent; color: var(--paper-text); }
 .pass-solution:hover:not(:disabled) { border-color: var(--paper-text); background: color-mix(in srgb, var(--paper-text) 6%, transparent); }
-.pass-panel #reviewEaseBtn { min-height: 44px; padding: 0 18px; font-size: 14px; border-color: var(--paper-dim); color: var(--paper-text); }
-.pass-panel #reviewEaseBtn.small { min-height: 36px; padding: 0 14px; font-size: 13.5px; }
+.pass-panel #reviewEaseBtn,
+.pass-panel #reviewEaseBtn.small {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 124px;
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 14px;
+  line-height: 1.4;
+  white-space: nowrap;
+  border-color: var(--paper-dim);
+  color: var(--paper-text);
+}
 .pass-panel #reviewEaseBtn:hover:not(:disabled) { border-color: var(--paper-text); background: color-mix(in srgb, var(--paper-text) 6%, transparent); }
 
 .spinner { padding: 6px 0; color: var(--text-dim); font-size: 15px; }
@@ -5108,9 +5143,8 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
 /* 押したあとの状態。ボタンと見間違えないよう、枠を付けない */
 .review-ease-done { display: inline-flex; align-items: center; gap: 7px; color: var(--ok); font-size: 15px; }
 /* 合格の紙は配色によらず明るいので、字も紙に合わせる */
-.pass-panel .review-ease { justify-content: flex-start; }
 .pass-panel .review-ease small { color: var(--paper-dim); }
-.pass-panel .review-ease-done { color: var(--paper-text); }
+.pass-panel .review-ease-done { color: var(--paper-text); font-size: 13.5px; }
 .quiz-item > .review-ease { margin-top: 14px; }
 
 .review-quiz-view > * { max-width: var(--read-w); margin-right: auto; margin-left: auto; }
@@ -5363,6 +5397,10 @@ body.view-cafe .toast:not(.show) { transform: translateX(-28px); }
   .review-resume-actions .primary-btn,
   .review-resume-actions .ghost-btn { flex: 1 1 auto; }
   .review-row-main { gap: 8px; padding: 9px 11px; }
+  .pass-panel { padding: 12px 16px; }
+  .pass-review-actions { margin-left: 0; justify-items: start; }
+  .pass-review-actions:has(.pass-solution) { grid-template-columns: auto 1fr; }
+  .pass-review-actions #reviewEaseNote { justify-self: start; text-align: left; }
   .review-row-id { min-width: 0; }
   /* 種類の言葉は残す。消すと問題とクイズが見分けられない */
   .review-row-kind { min-width: 0; }

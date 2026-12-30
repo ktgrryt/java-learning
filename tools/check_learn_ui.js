@@ -1192,11 +1192,25 @@ const HELPERS = `window.__t = {
     // 状態は文字、操作はボタン。押したあとの状態がボタンの中に書かれていたら読み分けられない
     const status = () => { const n = document.querySelector('.review-ease-done');
       return n && !n.closest('button') ? n.textContent.trim() : ''; };
-    const passed = { label: (btn() || {}).textContent || '', note: note(), status: status(), ...(await state()) };
+    const layout = () => {
+      const sol = document.querySelector('#result-${TASK} [data-role="pass-solution"]');
+      const b = btn();
+      const n = document.getElementById('reviewEaseNote');
+      if (!sol || !b || !n) { return null; }
+      const sr = sol.getBoundingClientRect();
+      const br = b.getBoundingClientRect();
+      const nr = n.getBoundingClientRect();
+      return {
+        solTop: Math.round(sr.top), solLeft: Math.round(sr.left), solHeight: Math.round(sr.height),
+        btnTop: Math.round(br.top), btnLeft: Math.round(br.left), btnHeight: Math.round(br.height), btnRight: Math.round(br.right),
+        noteTop: Math.round(nr.top), noteRight: Math.round(nr.right)
+      };
+    };
+    const passed = { label: (btn() || {}).textContent || '', note: note(), status: status(), layout: layout(), ...(await state()) };
     if (!btn()) { return { passed: passed }; }
     btn().click();
     await window.__t.until(() => btn() && btn().textContent.indexOf('戻す') >= 0, 40);
-    const eased = { label: btn().textContent.trim(), note: note(), status: status(), ...(await state()) };
+    const eased = { label: btn().textContent.trim(), note: note(), status: status(), layout: layout(), ...(await state()) };
     btn().click();
     await window.__t.until(() => btn() && btn().textContent.indexOf('もう理解した') >= 0, 40);
     const undone = await state();
@@ -1216,6 +1230,17 @@ const HELPERS = `window.__t = {
   check(!!easeTask.eased && easeTask.eased.status === '120日後まで出しません'
       && easeTask.eased.label === '元に戻す' && !easeTask.eased.note,
     '押したあとは、状態を文字で・操作は「元に戻す」だけをボタンで出す', easeTask.eased);
+  const pl = easeTask.passed && easeTask.passed.layout;
+  const el = easeTask.eased && easeTask.eased.layout;
+  check(!!pl && !!el
+      && Math.abs(pl.solTop - pl.btnTop) <= 1 && Math.abs(pl.solHeight - pl.btnHeight) <= 1
+      && pl.noteTop >= pl.btnTop + pl.btnHeight
+      && Math.abs(el.solTop - el.btnTop) <= 1 && Math.abs(el.solHeight - el.btnHeight) <= 1
+      && el.noteTop >= el.btnTop + el.btnHeight
+      && Math.abs(pl.solTop - el.solTop) <= 1 && Math.abs(pl.solLeft - el.solLeft) <= 1
+      && Math.abs(pl.btnTop - el.btnTop) <= 1 && Math.abs(pl.btnLeft - el.btnLeft) <= 1,
+    '復習の合格パネルで「解説を見る」と「もう理解した／元に戻す」が押した前後とも同じ行・同じ高さでずれない',
+    { passed: pl, eased: el });
   check(!!easeTask.eased && easeTask.eased.weight === easeTask.passed.weight,
     '飛ばしても苦手度は動かない（動くのは次に出す日だけ）', easeTask.eased);
   check(!!easeTask.undone && easeTask.undone.due === easeTask.passed.due
