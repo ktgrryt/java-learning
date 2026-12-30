@@ -7455,19 +7455,31 @@
     else if (res.allPass && !res.next && !review) { notes.push('これで全問完了です。おつかれさまでした'); }
     var next = review || !lesson ? null : nextLessonStep(lesson, 'task-' + taskId);
     var label = review ? '' : (next ? next.label + 'へ進む' : (lesson && nextLesson(lesson.id) ? '次のレッスンへ' : 'カフェへ'));
+    var showSolBtn = !!(task && task.hasSolution);
+    var actions = (showSolBtn
+        ? '<button class="outline-btn pass-solution" type="button" data-role="pass-solution" data-task-id="'
+          + esc(taskId) + '">模範解答を比べる</button>'
+        : '') +
+      (label ? '<button class="primary-btn pass-next" type="button" data-role="pass-next"'
+        + (next ? ' data-step="' + esc(next.key) + '"' : '') + '>' + esc(label) + '</button>' : '');
     return '<div class="pass-panel' + (fresh ? ' is-fresh' : '') + '">' +
       '<span class="pass-ring">' + stampHtml(task ? taskIndexOf(lesson, task) : 0) + '</span>' +
       '<div class="pass-copy"><h3>' + esc(title) + '</h3>' +
       (notes.length ? '<p>' + esc(notes.join('　')) + '</p>' : '') + '</div>' +
-      (label ? '<button class="primary-btn pass-next" type="button" data-role="pass-next"'
-        + (next ? ' data-step="' + esc(next.key) + '"' : '') + '>' + esc(label) + '</button>' : '') +
+      (actions ? '<div class="pass-actions">' + actions + '</div>' : '') +
       (review ? '<div class="review-ease" id="reviewEase"></div>' : '') +
       '</div>';
   }
 
-  /** 採点結果の枠へ入れる。合格の1枚にある「次へ」も、ここで繋ぐ。 */
+  /** 採点結果の枠へ入れる。合格の1枚にある「次へ」と「模範解答を比べる」も、ここで繋ぐ。 */
   function putResult(result, html) {
     result.innerHTML = html;
+    var solBtn = result.querySelector('[data-role="pass-solution"]');
+    if (solBtn) {
+      solBtn.addEventListener('click', function () {
+        openTaskSolution(currentId, solBtn.dataset.taskId, { scroll: true });
+      });
+    }
     var button = result.querySelector('[data-role="pass-next"]');
     if (!button) { return; }
     button.addEventListener('click', function () {
@@ -7799,6 +7811,94 @@
       .catch(function (e) { showError(e, taskId); });
   }
 
+  /** 模範解答カードを見える位置まで送り、必要なら目印のハイライトを1回だけ当てる。 */
+  function revealSolutionElement(el, pulse) {
+    if (!el) { return; }
+    var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (taskFocus) {
+      showInTaskFocus(el);
+    } else {
+      var read = el.closest('.task-read');
+      if (read && getComputedStyle(read).overflowY === 'auto') {
+        var top = Math.max(0, read.scrollTop + el.getBoundingClientRect().top - read.getBoundingClientRect().top - 16);
+        read.scrollTo({ top: top, behavior: calm ? 'auto' : 'smooth' });
+      } else if (el.scrollIntoView) {
+        el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+      }
+    }
+    if (pulse) {
+      el.classList.remove('is-focus-pulse');
+      void el.offsetWidth;
+      el.classList.add('is-focus-pulse');
+    }
+  }
+
+  /** 左カラムの模範解答を開き、必要ならそこへスクロールして自分のコードと横並びで見比べられるようにする。 */
+  function openTaskSolution(lessonId, taskId, opts) {
+    var scroll = !!(opts && opts.scroll);
+    var lesson = findLesson(lessonId);
+    var task = lesson && findTask(lesson, taskId);
+    if (!task || !task.hasSolution) { return; }
+    maybeShowSolutionButton(lessonId, taskId);
+    var host = document.getElementById('solution-' + taskId);
+    var row = host && host.querySelector('.solution-row');
+    if (!row) { return; }
+    var existing = row.querySelector('.card-solution');
+    if (existing) {
+      revealSolutionElement(existing, scroll);
+      return;
+    }
+    if (row.dataset.loading === '1') { return; }
+    row.dataset.loading = '1';
+    api('solution', { lessonId: lessonId, taskId: taskId })
+      .then(function (res) {
+        delete row.dataset.loading;
+        var solutionBody;
+        if (task.type === 'project' || task.type === 'runtime-lab') {
+          solutionBody = Object.keys(res.files || {}).map(function (path) {
+            var workspace = task.type === 'runtime-lab' ? task.runtimeLab : task.project;
+            var file = workspace.files.find(function (item) { return item.path === path; });
+            var highlighted = file && file.language === 'java'
+              ? hlJava(res.files[path]) : esc(res.files[path]);
+            return '<div class="project-solution-file"><code>' + esc(path) + '</code></div>' +
+              '<pre class="code"><code>' + highlighted + '</code></pre>';
+          }).join('');
+        } else {
+          solutionBody = '<pre class="code"><code>' +
+            (task.type === 'artifact' ? esc(res.solution)
+              : (task.type === 'sql' ? hlSql : hlJava)(res.solution)) + '</code></pre>';
+        }
+        var solutionExplain = res.solutionNote
+          ? '<div class="solution-explain">'
+            + '<div class="solution-explain-head">ポイント・別解</div>'
+            + '<div class="solution-explain-body">' + renderMarkdown(res.solutionNote) + '</div>'
+            + '</div>'
+          : '';
+        row.innerHTML = '<div class="card card-solution">'
+          + '<div class="solution-head">模範解答'
+          + '<button class="ghost-btn small" data-role="copy">エディタに入れる</button></div>'
+          + solutionBody
+          + solutionExplain
+          + '<p class="solution-note">写すだけでなく、1行ずつ「なぜそう書くのか」を'
+          + '声に出して説明できるか試してみましょう。</p></div>';
+        var card = row.querySelector('.card-solution');
+        revealSolutionElement(card, scroll);
+        row.querySelector('[data-role="copy"]').addEventListener('click', function () {
+          if (task.type === 'project' || task.type === 'runtime-lab') {
+            editors[taskId].setFiles(res.files || {});
+          } else {
+            editors[taskId].setValue(res.solution);
+          }
+          editors[taskId].focus();
+          scheduleSave(taskId);
+        });
+      })
+      .catch(function (e) {
+        delete row.dataset.loading;
+        showError(e, taskId);
+      });
+  }
+
   function maybeShowSolutionButton(lessonId, taskId) {
     var lesson = findLesson(lessonId);
     var task = lesson && findTask(lesson, taskId);
@@ -7813,48 +7913,7 @@
     host.appendChild(row);
 
     row.querySelector('[data-role="solution"]').addEventListener('click', function () {
-      api('solution', { lessonId: lessonId, taskId: taskId })
-        .then(function (res) {
-          var solutionBody;
-          if (task.type === 'project' || task.type === 'runtime-lab') {
-            solutionBody = Object.keys(res.files || {}).map(function (path) {
-              var workspace = task.type === 'runtime-lab' ? task.runtimeLab : task.project;
-              var file = workspace.files.find(function (item) { return item.path === path; });
-              var highlighted = file && file.language === 'java'
-                ? hlJava(res.files[path]) : esc(res.files[path]);
-              return '<div class="project-solution-file"><code>' + esc(path) + '</code></div>' +
-                '<pre class="code"><code>' + highlighted + '</code></pre>';
-            }).join('');
-          } else {
-            solutionBody = '<pre class="code"><code>' +
-              (task.type === 'artifact' ? esc(res.solution)
-                : (task.type === 'sql' ? hlSql : hlJava)(res.solution)) + '</code></pre>';
-          }
-          var solutionExplain = res.solutionNote
-            ? '<div class="solution-explain">'
-              + '<div class="solution-explain-head">ポイント・別解</div>'
-              + '<div class="solution-explain-body">' + renderMarkdown(res.solutionNote) + '</div>'
-              + '</div>'
-            : '';
-          row.innerHTML = '<div class="card card-solution">'
-            + '<div class="solution-head">模範解答'
-            + '<button class="ghost-btn small" data-role="copy">エディタに入れる</button></div>'
-            + solutionBody
-            + solutionExplain
-            + '<p class="solution-note">写すだけでなく、1行ずつ「なぜそう書くのか」を'
-            + '声に出して説明できるか試してみましょう。</p></div>';
-          showInTaskFocus(row);
-          row.querySelector('[data-role="copy"]').addEventListener('click', function () {
-            if (task.type === 'project' || task.type === 'runtime-lab') {
-              editors[taskId].setFiles(res.files || {});
-            } else {
-              editors[taskId].setValue(res.solution);
-            }
-            editors[taskId].focus();
-            scheduleSave(taskId);
-          });
-        })
-        .catch(function (e) { showError(e, taskId); });
+      openTaskSolution(lessonId, taskId, { scroll: true });
     });
   }
 

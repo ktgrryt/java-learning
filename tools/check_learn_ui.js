@@ -2764,6 +2764,23 @@ const HELPERS = `window.__t = {
       '章クリアのカードに、これから増える割合とブランド倍率の変化が出る', byTask.gain);
     check((byTask.clearText.match(/クリア|終え/g) || []).length === 1,
       '章を終えたことは見出しで1回だけ言う', byTask.clearText);
+
+    const passSol = await ev(`(async () => {
+      const btn = document.querySelector('#result-${lastTask} [data-role="pass-solution"]');
+      if (!btn) { return { present: false }; }
+      const label = btn.textContent.trim();
+      btn.click();
+      const card = await window.__t.until(() =>
+        document.querySelector('#solution-${lastTask} .card-solution'));
+      return {
+        present: true,
+        label,
+        opened: !!card,
+        hasExplain: !!(card && card.querySelector('.solution-explain'))
+      };
+    })()`);
+    check(passSol.present && passSol.label === '模範解答を比べる' && passSol.opened && passSol.hasExplain,
+      '合格カードの「模範解答を比べる」から、ヒント未開示でも模範解答と解説を横並びで開ける', passSol);
   }
 
   // ── 📣の解放条件は誰にも出さない（2026-08-22に所持者へ、2026-08-26に全員へ）──────
