@@ -87,6 +87,7 @@
         "2つの条件は `&&` でつなぎます。`||` のほうは、丸かっこで囲みます。"
       ],
       "solution": "import java.time.*;\nimport java.util.*;\n\nrecord Deploy(Instant at, String name) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Instant target = Instant.parse(sc.next());\n        int n = sc.nextInt();\n        Deploy latest = null;\n        for (int i = 0; i < n; i++) {\n            Deploy deploy = new Deploy(Instant.parse(sc.next()), sc.next());\n            if (!deploy.at().isAfter(target)\n                    && (latest == null || deploy.at().isAfter(latest.at()))) {\n                latest = deploy;\n            }\n        }\n\n        if (latest == null) {\n            System.out.println(\"previous=NONE\");\n        } else {\n            long seconds = Duration.between(latest.at(), target).toSeconds();\n            System.out.println(\"previous=\" + latest.name() + \" elapsedSeconds=\" + seconds);\n        }\n    }\n}\n",
+      "solutionNote": "`!deploy.at().isAfter(target)` で「障害時刻以前（同時刻含む）」を判定し、`latest == null || deploy.at().isAfter(latest.at())` で最新配備を更新します。`Instant` の比較に `isBefore` / `isAfter` を使うとタイムゾーン差異のない正確な前後判定ができます。",
       "sourceChecks": [
         {
           "pattern": "isAfter|isBefore|compareTo",
@@ -128,6 +129,7 @@
             "秒数は `Duration.between(latest.at(), target).toSeconds()` です。古いほうを先に書きます。"
           ],
           "solution": "import java.time.*;\nimport java.util.*;\n\nrecord Deploy(Instant at, String name) { }\n\npublic class Main {\n    static Deploy latestBefore(Instant target, List<Deploy> deploys) {\n        Deploy latest = null;\n        for (Deploy deploy : deploys) {\n            if (!deploy.at().isAfter(target)\n                    && (latest == null || deploy.at().isAfter(latest.at()))) {\n                latest = deploy;\n            }\n        }\n        return latest;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int m = sc.nextInt();\n        List<Instant> targets = new ArrayList<>();\n        for (int i = 0; i < m; i++) {\n            targets.add(Instant.parse(sc.next()));\n        }\n        int n = sc.nextInt();\n        List<Deploy> deploys = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            deploys.add(new Deploy(Instant.parse(sc.next()), sc.next()));\n        }\n\n        for (Instant target : targets) {\n            Deploy latest = latestBefore(target, deploys);\n            if (latest == null) {\n                System.out.println(\"previous=NONE\");\n            } else {\n                long seconds = Duration.between(latest.at(), target).toSeconds();\n                System.out.println(\"previous=\" + latest.name() + \" elapsedSeconds=\" + seconds);\n            }\n        }\n    }\n}\n",
+          "solutionNote": "`latestBefore` が `null` のケース（初配備より前の障害）を分岐し、見つかったときは `Duration.between(prev.at(), target).toSeconds()` で配備から障害発生までの経過秒数を出します。経過時間が短いほど直前変更が原因である可能性が高い重要な手掛かりになります。",
           "rubric": [
             "diagnose"
           ],
@@ -218,6 +220,7 @@
         "`bulk` は `stores.isEmpty() ? 1 : 2` です。注文が何件でも、2回で済みます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<Long> stores = new LinkedHashSet<>();\n        for (int i = 0; i < n; i++) {\n            stores.add(sc.nextLong());\n        }\n        int perRow = 1 + n;\n        int bulk = stores.isEmpty() ? 1 : 2;\n        System.out.println(\"perRow=\" + perRow + \" bulk=\" + bulk + \" saved=\" + (perRow - bulk));\n    }\n}\n",
+      "solutionNote": "N+1 問題（`1 + n` 回）を一括取得（`n == 0` なら `1` 回、それ以外は `1 + 1 = 2` 回）に変えるだけで、件数 `n` が増えるほど DB 負荷の差 `saved` が劇的に開きます。`n == 0` のときに不要な `IN ()` クエリを投げない境界処理も実務で大切です。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -257,6 +260,7 @@
             "`size` が0なら `(0 + 2) / 3 = 0` なので、同じ式で0になります。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int n = sc.nextInt();\n        Set<Long> distinct = new LinkedHashSet<>();\n        for (int i = 0; i < n; i++) {\n            distinct.add(sc.nextLong());\n        }\n        int size = distinct.size();\n        int chunks = size == 0 ? 0 : (size + limit - 1) / limit;\n        System.out.println(\"distinct=\" + size + \" chunks=\" + chunks\n                + \" bulk=\" + (1 + chunks) + \" perRow=\" + (1 + n));\n    }\n}\n",
+          "solutionNote": "`IN` 句の上限 `limit` に収めるためのチャンク数は、`size == 0 ? 0 : (size + limit - 1) / limit` で整数切り上げできます。さらに重複する店舗 ID を `Set` で先に潰すことで、問い合わせ回数を最小限に抑えられます。",
           "sourceChecks": [
             {
               "pattern": "Math\\s*\\.\\s*ceil",
@@ -331,6 +335,7 @@
         "数を文字列にするのは `String.valueOf(wait)`、2倍にするのは `wait *= 2;` です。2倍にするのは、足したあとです。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxAttempts = sc.nextInt();\n        long wait = sc.nextLong();\n        List<String> waits = new ArrayList<>();\n        long total = 0;\n\n        for (int i = 1; i < maxAttempts; i++) {\n            waits.add(String.valueOf(wait));\n            total += wait;\n            wait *= 2;\n        }\n\n        System.out.println(\"calls=\" + maxAttempts\n                + \" waits=\" + (waits.isEmpty() ? \"NONE\" : String.join(\",\", waits))\n                + \" totalWaitMillis=\" + total);\n    }\n}\n",
+      "solutionNote": "リトライ待機は試行と試行の「間」に挟まるため、最大試行回数 `maxAttempts` に対して待機回数は `maxAttempts - 1` 回になります。総待機時間を事前に見積もることで、上流のタイムアウト予算を超えないリトライ設計ができます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -375,6 +380,7 @@
             "成功と、直らない失敗は、その場で `return` します。`P` をもう一度試しても、同じ結果になるだけです。"
           ],
           "solution": "import java.util.*;\n\nrecord Result(int calls, String code) { }\n\npublic class Main {\n    static Result attempt(int maxAttempts, List<String> outcomes) {\n        int calls = 0;\n        for (String outcome : outcomes) {\n            if (calls >= maxAttempts) {\n                break;\n            }\n            calls++;\n            if (outcome.equals(\"OK\")) {\n                return new Result(calls, \"ok\");\n            }\n            if (outcome.equals(\"P\")) {\n                return new Result(calls, \"order_not_found\");\n            }\n        }\n        return new Result(calls, \"inventory_timeout\");\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxAttempts = sc.nextInt();\n        int n = sc.nextInt();\n        List<String> outcomes = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            outcomes.add(sc.next());\n        }\n        Result result = attempt(maxAttempts, outcomes);\n        System.out.println(\"calls=\" + result.calls() + \" result=\" + result.code());\n    }\n}\n",
+          "solutionNote": "呼び出し結果に応じて、成功（`OK`）は即完了、恒久失敗（`P`）はリトライせず即終了、一時失敗（`T`）だけ `maxAttempts` まで継続します。ループ終了時に上限到達ならリトライ尽きとして返すことで、無駄な再試行と遅延を同時に防げます。",
           "rubric": [
             "diagnose"
           ]
@@ -466,6 +472,7 @@
         "`ready` は `true` から始まっています。1つでも `down` があれば `false` にし、`true` には戻しません。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        boolean ready = true;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            String state = sc.next();\n\n            String result = state.equals(\"up\") ? \"up\" : \"down\";\n            if (result.equals(\"down\")) {\n                ready = false;\n            }\n            System.out.println(name + \"=\" + result);\n        }\n        System.out.println(\"ready=\" + ready);\n    }\n}\n",
+      "solutionNote": "readiness 判定では `state.equals(\"up\")` のときだけ `up`、それ以外（`down` や調査自体の `error`）はすべて安全側（フェイルクローズ）に倒して `down` とし、1つでも `down` があれば `ready = false` にします。",
       "quiz": [
         {
           "question": "readinessがfalseを返したとき、運用の仕組みがすることはどれでしょう。",
@@ -542,6 +549,7 @@
         "項目を足すだけなら、知らない項目を無視する利用側は壊れません。応答では、必須の項目を消すこと・必須をやめること・型を変えることが壊す変更です。値が無いことのある項目を必須にすると、こちらが契約を守れなくなります。"
       ],
       "solution": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"Orders API\",\n    \"version\": \"2.0.0\"\n  },\n  \"paths\": {\n    \"/orders\": {\n      \"get\": {\n        \"summary\": \"顧客の注文一覧を新しい注文から順に返す\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"注文一覧\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"array\",\n                  \"items\": { \"$ref\": \"#/components/schemas/OrderSummary\" }\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"OrderSummary\": {\n        \"type\": \"object\",\n        \"required\": [\"orderId\", \"storeName\", \"amount\"],\n        \"properties\": {\n          \"orderId\": { \"type\": \"integer\", \"format\": \"int64\" },\n          \"storeName\": { \"type\": \"string\" },\n          \"amount\": { \"type\": \"integer\" },\n          \"cancelReason\": { \"type\": \"string\" }\n        }\n      }\n    }\n  }\n}\n",
+      "solutionNote": "OpenAPI 契約の更新で既存の呼び出し側を壊さないためには、追加フィールド `cancelReason` を `properties` に定義しつつ `required` には入れない（任意項目にする）ことが鍵です。仕様変更と契約互換性をスキーマ上で表現する実践です。",
       "rubric": [
         "implement",
         "decide"
@@ -662,6 +670,7 @@
             "入っているかは `upper.contains(\"DROP\")` で調べます。先に `DROP` を調べるので、両方あれば `unsafe:drop` になります。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    static String check(String sql) {\n        String upper = sql.toUpperCase();\n        if (upper.contains(\"DROP\")) {\n            return \"unsafe:drop\";\n        }\n        if (upper.contains(\"NOT NULL\")) {\n            return \"unsafe:notnull\";\n        }\n        return \"ok\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine().trim());\n        boolean safe = true;\n        for (int i = 0; i < n; i++) {\n            String result = check(sc.nextLine());\n            System.out.println(result);\n            if (!result.equals(\"ok\")) {\n                safe = false;\n            }\n        }\n        System.out.println(\"stage=\" + (safe ? \"expand\" : \"unsafe\"));\n    }\n}\n",
+          "solutionNote": "`sql.toUpperCase(Locale.ROOT)`（または `toUpperCase()`）で大小文字を統一したうえで、`DROP` → `NOT NULL` の順に危険な DDL を検知します。無停止デプロイの CI ゲートにこうした静的チェックを組み込むと、本番障害を事前に食い止められます。",
           "rubric": [
             "decide"
           ]
@@ -728,6 +737,7 @@
             "必須だったものを「あってもなくてもよい」に変えるのは、受け取る側がゆるくなるだけなので、壊れません。どちらのリストにも入りません。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> before = readLine(sc);\n        List<String> beforeRequired = readLine(sc);\n        List<String> after = readLine(sc);\n        List<String> afterRequired = readLine(sc);\n\n        List<String> removed = new ArrayList<>();\n        for (String name : before) {\n            if (!after.contains(name)) {\n                removed.add(name);\n            }\n        }\n\n        List<String> newRequired = new ArrayList<>();\n        for (String name : afterRequired) {\n            if (!beforeRequired.contains(name)) {\n                newRequired.add(name);\n            }\n        }\n\n        boolean breaking = !removed.isEmpty() || !newRequired.isEmpty();\n        System.out.println(\"removed=\" + join(removed));\n        System.out.println(\"newRequired=\" + join(newRequired));\n        System.out.println(\"breaking=\" + breaking);\n    }\n\n    /** 1行を、空白で区切ったリストにする。行が無いときや空の行なら、空のリスト。 */\n    static List<String> readLine(Scanner sc) {\n        String line = sc.hasNextLine() ? sc.nextLine().trim() : \"\";\n        return line.isEmpty() ? List.of() : List.of(line.split(\"\\\\s+\"));\n    }\n\n    static String join(List<String> names) {\n        return names.isEmpty() ? \"NONE\" : String.join(\",\", names);\n    }\n}\n",
+          "solutionNote": "リクエスト（入力）側の API 互換性では、既存クライアントが送り続ける項目の削除（`removed`）と、既存クライアントが送っていない新規必須項目の追加（`newRequired`）の2つが破壊的変更になります。レスポンス側（ch73）と対称に理解しておくと API 設計の判断がぶれません。",
           "rubric": [
             "decide"
           ]
@@ -763,7 +773,8 @@
         "test",
         "decide",
         "explain"
-      ]
+      ],
+      "solutionNote": "壊れた注文サービスの立て直しでは、N+1 解消・上限付きリトライ・readiness の正常化・安全な DB 移行・後方互換な API 更新・障害調査というこれまでの学びをすべて1つのサービスへ統合します。テストが通るだけでなく、本番で壊れにくい構造へ直すのがゴールです。"
     }
   ]
 }

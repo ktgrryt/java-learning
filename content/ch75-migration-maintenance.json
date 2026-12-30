@@ -151,6 +151,7 @@
         "`executed.add(step)` は、調べ終わったあとに書きます。`,` でつなぐのは `String.join(\",\", missing)` です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, List<String>> needs = new TreeMap<>();   // 手順 → 先に終わっているべき手順\n        for (int i = 0; i < n; i++) {\n            String step = sc.next();\n            String text = sc.next();\n            needs.put(step, text.equals(\"-\") ? List.of() : List.of(text.split(\",\")));\n        }\n        int k = sc.nextInt();\n        List<String> order = new ArrayList<>();\n        for (int i = 0; i < k; i++) {\n            order.add(sc.next());\n        }\n\n        Set<String> executed = new HashSet<>();     // もう行った手順\n        List<String> problems = new ArrayList<>();\n        int ok = 0;\n        for (String step : order) {\n            List<String> missing = new ArrayList<>();\n            for (String need : needs.get(step)) {\n                if (!executed.contains(need)) {\n                    missing.add(need);\n                }\n            }\n            if (missing.isEmpty()) {\n                ok++;\n            } else {\n                problems.add(\"NG \" + step + \" \" + String.join(\",\", missing));\n            }\n            executed.add(step);\n        }\n\n        for (String step : needs.keySet()) {\n            if (!executed.contains(step)) {\n                problems.add(\"MISSING \" + step);\n            }\n        }\n        System.out.println(problems.isEmpty() ? \"OK\" : \"NG\");\n        problems.forEach(System.out::println);\n        System.out.println(\"成立 \" + ok + \"/\" + k);\n    }\n}\n",
+      "solutionNote": "移行手順の依存関係検証では、実行済み手順を `Set<String> executed` に積みながら各ステップの前提 `needs.get(step)` がすべて含まれているかを順に確認します。前提不足があっても手順の記録として `executed.add(step)` を進めるかどうかの仕様確認が大切です。",
       "quiz": [
         {
           "question": "移行のリハーサルで、本番と同じデータ量を使う理由はどれでしょう。",
@@ -224,6 +225,7 @@
         "大きいほうを残すのは `longest = Math.max(longest, streak);` です。超えなかったら `streak = 0;` に戻します。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        double threshold = Double.parseDouble(sc.next());\n        int needed = sc.nextInt();\n        int n = sc.nextInt();\n\n        double max = 0;\n        int over = 0;      // 超えた回数\n        int streak = 0;    // いま続いている回数\n        int longest = 0;   // いちばん長く続いた回数\n        for (int i = 0; i < n; i++) {\n            double rate = Double.parseDouble(sc.next());\n            max = Math.max(max, rate);\n            if (rate > threshold) {\n                over++;\n                streak++;\n                longest = Math.max(longest, streak);\n            } else {\n                streak = 0;\n            }\n        }\n\n        System.out.printf(\"最大 %.1f%n\", max);\n        System.out.println(\"超過 \" + over);\n        System.out.println(\"最長連続 \" + longest);\n        System.out.println(\"判定 \" + (longest >= needed ? \"切り戻し\" : \"継続\"));\n    }\n}\n",
+      "solutionNote": "瞬間的なスパイクで誤って切り戻さないよう、閾値超過の「連続回数（`streak`）」を数え、下回った時点で `streak = 0` にリセットしつつ最大連続回数 `longest` を更新します。連続異常回数で判定するのは監視アラート設計の定番です。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -265,7 +267,8 @@
             "`if (stopped) { … } else if (rate <= allowed) { … } else { … }` の形です。",
             "先に `stopped` を調べます。後にすると、止めたあとの `0.3` を「進む」にしてしまいます。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        double allowed = Double.parseDouble(sc.next());\n        int n = sc.nextInt();\n        boolean stopped = false;\n        String reached = \"なし\";\n        for (int i = 0; i < n; i++) {\n            String stage = sc.next();\n            double rate = Double.parseDouble(sc.next());\n\n            if (stopped) {\n                System.out.println(stage + \" 未実施\");\n            } else if (rate <= allowed) {\n                System.out.println(stage + \" 進む\");\n                reached = stage;\n            } else {\n                System.out.println(stage + \" 止める\");\n                stopped = true;\n            }\n        }\n        System.out.println(\"到達 \" + reached);\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        double allowed = Double.parseDouble(sc.next());\n        int n = sc.nextInt();\n        boolean stopped = false;\n        String reached = \"なし\";\n        for (int i = 0; i < n; i++) {\n            String stage = sc.next();\n            double rate = Double.parseDouble(sc.next());\n\n            if (stopped) {\n                System.out.println(stage + \" 未実施\");\n            } else if (rate <= allowed) {\n                System.out.println(stage + \" 進む\");\n                reached = stage;\n            } else {\n                System.out.println(stage + \" 止める\");\n                stopped = true;\n            }\n        }\n        System.out.println(\"到達 \" + reached);\n    }\n}\n",
+          "solutionNote": "カナリアリリース（段階展開）では、ある段階でエラー率が許容値を超えたら `stopped = true` にして以降の段階はすべて `未実施` として停止します。どこまで安全に到達したか（`reached`）を記録しておくと次回の原因調査や切り戻し判断に役立ちます。"
         }
       ],
       "quiz": [
@@ -418,6 +421,7 @@
         "`String verdict = \"一致\";` と置いてから、許せる差を超えていれば `不一致` に変えます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int tolerance = sc.nextInt();\n        int fromTotal = 0;\n        int toTotal = 0;\n        boolean allMatch = true;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int from = sc.nextInt();\n            int to = sc.nextInt();\n            fromTotal += from;\n            toTotal += to;\n\n            int diff = to - from;\n            String verdict = \"一致\";\n            if (Math.abs(diff) > tolerance) {\n                verdict = \"不一致\";\n                allMatch = false;\n            }\n            System.out.println(name + \" 差 \" + diff + \" \" + verdict);\n        }\n        System.out.println(\"合計 移行元 \" + fromTotal + \" 移行先 \" + toTotal);\n        System.out.println(\"判定 \" + (allMatch ? \"移行成功\" : \"要調査\"));\n    }\n}\n",
+      "solutionNote": "移行前後のデータ突合では `diff = to - from` の符号付き差分を表示しつつ、判定には `Math.abs(diff) <= tolerance` で絶対値を使います。全区分が一致したかを `boolean allMatch` で追跡し、1区分でも不一致なら全体 NG とします。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -465,6 +469,7 @@
             "`current.compareTo(previous)` は、`current` のほうが前なら負の数になります。③は `return current.compareTo(previous) < 0;` です。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    static boolean isBad(String previous, String current) {\n        if (current.equals(\"-\")) {\n            return false;\n        }\n        if (previous.equals(\"-\")) {\n            return true;\n        }\n        return current.compareTo(previous) < 0;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String[] stages = {\"承認\", \"実施\", \"記録\"};\n        List<String> problems = new ArrayList<>();\n        int clean = 0;\n        for (int i = 0; i < n; i++) {\n            String id = sc.next();\n            String previous = sc.next();      // はじめは申請日\n            boolean found = false;\n            for (String stage : stages) {\n                String current = sc.next();\n                if (isBad(previous, current)) {\n                    problems.add(\"NG \" + id + \" \" + stage);\n                    found = true;\n                }\n                previous = current;\n            }\n            if (!found) {\n                clean++;\n            }\n        }\n\n        System.out.println(problems.isEmpty() ? \"OK\" : \"NG\");\n        problems.forEach(System.out::println);\n        System.out.println(\"正常 \" + clean + \"/\" + n);\n    }\n}\n",
+          "solutionNote": "YYYY-MM-DD 形式の日付文字列は辞書順と時系列順が一致するため、`current.compareTo(previous) < 0` で逆転を判定できます。`current` が未実施（`-`）なら問題なし、`current` 実施済みなのに `previous` が `-` なら工程飛ばしで NG と順に切り分けます。",
           "required": false
         },
         {
@@ -476,6 +481,7 @@
           "task": "移行の当日です。新しいシステムを始めてよいかを判断し、JSONに記入します。\n\n**起きていること**\n\n- 今は09:40。書き込みは止めてある\n- 注文の件数は、移す前と後で合っている。金額の合計は、合っていない\n- 注文と明細の対応は09:30に確かめ終わり、全部合っていた\n- 手順書には「09:45までに直して確かめ直せなければ、元に戻す」とある\n- 元に戻すには15分かかり、古いシステムは10:00までに再開しなければならない\n- 担当者は「件数が合っているので、新しいほうで書き込みを始めたい」と言っている\n\n**決めること**\n\n| 欄 | 選択肢 |\n|---|---|\n| `start`（新しいほうで始めるか） | `yes` / `no` |\n| `verify`（何が合えば、確認を終えるか） | `counts-only`（件数だけ） / `amount-and-relations`（金額と、明細との対応の両方） |\n| `deadline`（戻すかどうかを決める期限） | `09:45` / `10:00` |\n| `fallback`（間に合わないとき） | `resume-new`（新しいほうで始めて、あとで直す） / `rollback-before-resume`（期限のうちに元へ戻し、確かめてから始める） |\n| `recheck`（今から調べること） | `all`（全部を最初から） / `amount-only`（合っていない金額だけ） |\n\n採点は、この事例に合う判断かどうかを確かめます。",
           "starterContent": "{\n  \"start\": \"TODO\",\n  \"verify\": \"TODO\",\n  \"deadline\": \"TODO\",\n  \"fallback\": \"TODO\",\n  \"recheck\": \"TODO\"\n}\n",
           "solution": "{\n  \"start\": \"no\",\n  \"verify\": \"amount-and-relations\",\n  \"deadline\": \"09:45\",\n  \"fallback\": \"rollback-before-resume\",\n  \"recheck\": \"amount-only\"\n}\n",
+          "solutionNote": "件数が合っていても金額合計が不一致ならデータ移行は不整合のため開始は `no` です。10:00 再開期限から切り戻し所要時間 15 分を逆算した 09:45 がデッドラインであり、その時刻までに原因修正と再検証が終わらなければ迷わず切り戻す判断が本番移行の鉄則です。",
           "artifact": {
             "path": "review/decision.json",
             "format": "json",

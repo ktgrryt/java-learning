@@ -282,6 +282,7 @@
         "②は、両方に当てはまることがあります。`else` にせず、`if` を2つ書きます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Set<String>> operations = new TreeMap<>();   // データ → 操作\n        for (int i = 0; i < n; i++) {\n            String feature = sc.next();\n            String data = sc.next();\n            String operation = sc.next();\n            operations.computeIfAbsent(data, key -> new HashSet<>()).add(operation);\n        }\n\n        List<String> problems = new ArrayList<>();\n        for (String data : operations.keySet()) {\n            Set<String> found = operations.get(data);\n            if (!found.contains(\"C\")) {\n                problems.add(\"NOCREATE \" + data);\n            }\n            if (!found.contains(\"R\")) {\n                problems.add(\"NOREAD \" + data);\n            }\n        }\n\n        System.out.println(problems.isEmpty() ? \"OK\" : \"REVIEW\");\n        problems.forEach(System.out::println);\n        System.out.println(\"データ \" + operations.size());\n    }\n}\n",
+      "solutionNote": "CRUD マトリクスをデータ単位で集計すると、`C`（作成）が無い孤立データや `R`（参照）が無い書きっぱなしデータを設計段階で発見できます。`operations.computeIfAbsent(data, k -> new HashSet<>()).add(op)` で簡潔に集約できます。",
       "quiz": [
         {
           "question": "CRUD表で、あるデータに `R` と `U` はあるのに `C` が無いと分かりました。この状態の読み方はどれでしょう。",
@@ -433,6 +434,7 @@
         "許されない遷移だけを並べます。記録の総数は、許された遷移の数ではなく後半の行数です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<String> allowed = new HashSet<>();\n        for (int i = 0; i < n; i++) {\n            String from = sc.next();\n            String to = sc.next();\n            allowed.add(from + \">\" + to);\n        }\n\n        int m = sc.nextInt();\n        List<String> problems = new ArrayList<>();\n        for (int i = 0; i < m; i++) {\n            String id = sc.next();\n            String from = sc.next();\n            String to = sc.next();\n            if (!allowed.contains(from + \">\" + to)) {\n                problems.add(\"NG \" + id + \" \" + from + \" \" + to);\n            }\n        }\n\n        System.out.println(problems.isEmpty() ? \"OK\" : \"NG\");\n        problems.forEach(System.out::println);\n        System.out.println(\"不正 \" + problems.size() + \"/\" + m);\n    }\n}\n",
+      "solutionNote": "状態遷移表を `from + \">\" + to` のような正規化キーの `Set` に登録しておけば、実ログの遷移が許可リストに含まれるかを `O(1)` で検査できます。`CANCELLED -> PAID` のような禁止遷移を機械的に弾く仕組みの基本です。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -480,6 +482,7 @@
             "②の2つは、両方に当てはまることがあります。`if` を2つ、`WEAKENED` → `TYPECHANGED` の順に書きます。"
           ],
           "solution": "import java.util.*;\n\nrecord Field(String type, boolean required) {}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, Field> before = read(sc);   // 名前 → 型と、必須かどうか\n        Map<String, Field> after = read(sc);\n\n        List<String> problems = new ArrayList<>();\n        for (String name : before.keySet()) {\n            Field old = before.get(name);\n            Field now = after.get(name);\n            if (now == null) {\n                if (old.required()) {\n                    problems.add(\"REMOVED \" + name);\n                }\n            } else {\n                if (old.required() && !now.required()) {\n                    problems.add(\"WEAKENED \" + name);\n                }\n                if (!old.type().equals(now.type())) {\n                    problems.add(\"TYPECHANGED \" + name + \" \" + old.type() + \" \" + now.type());\n                }\n            }\n        }\n\n        int added = 0;\n        for (String name : after.keySet()) {\n            if (!before.containsKey(name)) {\n                added++;\n            }\n        }\n        System.out.println(problems.isEmpty() ? \"互換\" : \"非互換\");\n        problems.forEach(System.out::println);\n        System.out.println(\"追加 \" + added);\n    }\n\n    static Map<String, Field> read(Scanner sc) {\n        int n = sc.nextInt();\n        Map<String, Field> fields = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            String type = sc.next();\n            fields.put(name, new Field(type, sc.next().equals(\"required\")));\n        }\n        return fields;\n    }\n}\n",
+          "solutionNote": "レスポンス API 契約では、必須項目の削除（`REMOVED`）・必須から任意への緩和（`NOW_OPTIONAL`）・型変更（`TYPE_CHANGED`）のいずれもクライアント側が `null` 想定や型解釈で壊れる原因になります。変更前後をマップ突合で自動検証できると破壊的変更を CI で止められます。",
           "required": false
         },
         {
@@ -492,6 +495,7 @@
           "task": "設計を変える提案を見て、そのまま進めてよいかを判断し、JSONに記入します。\n\n**起きていること**\n\n- 今は、注文を保存したあと、その場で在庫を確保する。確保できなければ、注文も取り消す\n- 提案は「受付を速くするため、在庫の確保を後回しにする。受付のときに『確保済み』と返す」\n- 設計の記録（ADR）には、応答が速くなることだけが書いてある\n- 注文一覧のAPIは、在庫のことを何も返していない\n\n**決めること**\n\n| 欄 | 選択肢 |\n|---|---|\n| `contract`（使う側への約束） | `unchanged`（今と同じ） / `changes`（まだ確保していないのに、確保済みとは言えない） |\n| `alternative`（比べる案） | `none`（提案だけでよい） / `compare-sync-reservation`（今のまま続ける案や、期限付きの予約と比べる） |\n| `consequence`（起きること） | `none`（考えなくてよい） / `pending-failure`（確保待ちと、確保できなかったときの状態と知らせ方を決める） |\n| `decision` | `approve`（速くなるので承認する） / `revise`（約束と理由をそろえて、もう一度レビューする） |\n| `listApi`（注文一覧） | `change`（一覧の約束も変える） / `unchanged`（一覧には影響しない） |\n\n採点は、この事例に合う判断かどうかを確かめます。",
           "starterContent": "{\n  \"contract\": \"TODO\",\n  \"alternative\": \"TODO\",\n  \"consequence\": \"TODO\",\n  \"decision\": \"TODO\",\n  \"listApi\": \"TODO\"\n}\n",
           "solution": "{\n  \"contract\": \"changes\",\n  \"alternative\": \"compare-sync-reservation\",\n  \"consequence\": \"pending-failure\",\n  \"decision\": \"revise\",\n  \"listApi\": \"unchanged\"\n}\n",
+          "solutionNote": "同期的な在庫確保を非同期化すると、受付直後に確保失敗が起きる可能性が生まれ、「受付時に確保済みと返す」API 契約そのものが変わります。ADR には利点だけでなく代替案比較とトレードオフ（後続失敗時の扱い）を明記し、契約整合を見直す必要があります。",
           "artifact": {
             "path": "review/decision.json",
             "format": "json",

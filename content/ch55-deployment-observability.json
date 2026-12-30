@@ -118,6 +118,7 @@
         "範囲は `timeout >= 1 && timeout <= 30000` と書きます。3つの条件を `&&` でつなぎます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int timeout = sc.nextInt();\n        int poolSize = sc.nextInt();\n        int secretPresent = sc.nextInt();\n        boolean ok = timeout >= 1 && timeout <= 30000\n                && poolSize >= 1 && poolSize <= 100\n                && secretPresent == 1;\n        System.out.println(ok ? \"START\" : \"CONFIG_ERROR\");\n    }\n}\n",
+      "solutionNote": "タイムアウトや接続プール数、必須シークレットの有無を起動直前に一括検証（フェイルファスト）しておくと、設定ミスのまま本番トラフィックを受けてから深夜に障害を起こす事態を防げます。",
       "quiz": [
         {
           "question": "開発・検証・本番のそれぞれで、アプリをビルドし直さないのはなぜでしょう。",
@@ -176,6 +177,7 @@
         "ヒープが正の数なら値を、そうでなければ `INVALID` を表示します。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int nonHeap = sc.nextInt();\n        int margin = sc.nextInt();\n        int heap = limit - nonHeap - margin;\n        if (heap > 0) {\n            System.out.println(heap);\n        } else {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
+      "solutionNote": "コンテナのメモリ上限をすべて JVM ヒープに割り当てると、メタスペースやスレッドスタック・ネイティブメモリ分で上限を超え OOMKilled されます。上限からヒープ外領域と安全マージンを引いた値が正であることを確認するのがコンテナ設計の基本です。",
       "quiz": [
         {
           "question": "コンテナに付けたメモリの上限には、何が含まれるでしょう。",
@@ -284,6 +286,7 @@
         "先に `total == 0` を調べます。割合は `(total - failed) * 100.0 / total` です。`100.0` にすると、小数の割り算になります。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long total = sc.nextLong();\n        long failed = sc.nextLong();\n        if (total == 0) {\n            System.out.println(\"NO_DATA\");\n        } else {\n            double rate = (total - failed) * 100.0 / total;\n            System.out.printf(Locale.ROOT, \"%.2f%%%n\", rate);\n        }\n    }\n}\n",
+      "solutionNote": "`total == 0` を先に `NO_DATA` として弾くことで `0 / 0` の `NaN` を防ぎます。割合計算で `(total - failed) * 100.0 / total` のように `100.0`（`double`）を先に掛けておくと整数除算の切り捨てを避けられ、`Locale.ROOT` で小数点記号も固定できます。",
       "quiz": [
         {
           "question": "メトリクスのラベルに、利用者IDを付けないほうがよいのはなぜでしょう。",
@@ -370,6 +373,7 @@
         "知らない名前も止めるのは、つづりの間違いに気づくためです。黙って無視すると、設定したつもりのまま本番に出てしまいます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    static String check(String key, int value) {\n        return switch (key) {\n            case \"timeout\" -> value >= 1 && value <= 30000 ? \"OK\" : \"OUT_OF_RANGE\";\n            case \"poolSize\" -> value >= 1 && value <= 100 ? \"OK\" : \"OUT_OF_RANGE\";\n            case \"secret\" -> value == 1 ? \"OK\" : \"MISSING_SECRET\";\n            default -> \"UNKNOWN_KEY\";\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Set<String> seen = new HashSet<>();\n        boolean bad = false;\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            int value = sc.nextInt();\n            seen.add(key);\n\n            String result = check(key, value);\n            System.out.println(key + \" \" + result);\n            if (!result.equals(\"OK\")) {\n                bad = true;\n            }\n        }\n\n        boolean complete = seen.containsAll(List.of(\"timeout\", \"poolSize\", \"secret\"));\n        System.out.println(!bad && complete ? \"START\" : \"CONFIG_ERROR\");\n    }\n}\n",
+      "solutionNote": "設定項目ごとに検証ルールを `switch` 式で切り分けると、範囲外（`OUT_OF_RANGE`）・機密欠落（`MISSING_SECRET`）・未知キーを明快に分類できます。起動前チェックで具体的な違反理由を出すと復旧が格段に速くなります。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -418,7 +422,8 @@
             "②は `switch` 式で、`case \"ready\" -> 200;` のように書きます。`starting` と `draining` は `default` にまとめられます。",
             "`draining`（止まる準備中）は、壊れたのではなく「新しい仕事は受けない」という合図なので、503です。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    static int statusOf(String state) {\n        return switch (state) {\n            case \"ready\" -> 200;\n            case \"failed\" -> 500;\n            default -> 503;\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int nonHeap = sc.nextInt();\n        int margin = sc.nextInt();\n        int heap = limit - nonHeap - margin;\n\n        if (heap > 0) {\n            System.out.println(\"HEAP \" + heap);\n        } else {\n            System.out.println(\"HEAP INVALID\");\n        }\n\n        int n = sc.nextInt();\n        int ready = 0;\n        for (int k = 1; k <= n; k++) {\n            String state = sc.next();\n            System.out.println(k + \" \" + state + \" \" + statusOf(state));\n            if (state.equals(\"ready\")) {\n                ready++;\n            }\n        }\n\n        if (ready > 0) {\n            System.out.println(\"RECEIVED_TRAFFIC \" + ready);\n        } else {\n            System.out.println(\"NO_TRAFFIC\");\n        }\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    static int statusOf(String state) {\n        return switch (state) {\n            case \"ready\" -> 200;\n            case \"failed\" -> 500;\n            default -> 503;\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limit = sc.nextInt();\n        int nonHeap = sc.nextInt();\n        int margin = sc.nextInt();\n        int heap = limit - nonHeap - margin;\n\n        if (heap > 0) {\n            System.out.println(\"HEAP \" + heap);\n        } else {\n            System.out.println(\"HEAP INVALID\");\n        }\n\n        int n = sc.nextInt();\n        int ready = 0;\n        for (int k = 1; k <= n; k++) {\n            String state = sc.next();\n            System.out.println(k + \" \" + state + \" \" + statusOf(state));\n            if (state.equals(\"ready\")) {\n                ready++;\n            }\n        }\n\n        if (ready > 0) {\n            System.out.println(\"RECEIVED_TRAFFIC \" + ready);\n        } else {\n            System.out.println(\"NO_TRAFFIC\");\n        }\n    }\n}\n",
+          "solutionNote": "コンテナ起動直後（`starting`）や終了処理中（`draining`）は readiness が `503` を返してロードバランサーから切り離し、`ready` のときだけ `200` を返してトラフィックを受けます。メモリ計算とライフサイクル状態をセットで管理する実務形です。"
         },
         {
           "objectiveIds": [
@@ -476,7 +481,8 @@
             "成功率の文字は `rate(total, failed)` で作れます。",
             "`BURN` のときは、`alert = true;` も書きます。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    /** 成功率を、99.70% の形の文字列にする。 */\n    static String rate(long total, long failed) {\n        return String.format(Locale.ROOT, \"%.2f%%\", (total - failed) * 100.0 / total);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long budgetPerMille = sc.nextLong();\n        int n = sc.nextInt();\n        long sumTotal = 0;\n        long sumFailed = 0;\n        boolean alert = false;\n\n        for (int i = 0; i < n; i++) {\n            String window = sc.next();\n            long total = sc.nextLong();\n            long failed = sc.nextLong();\n            sumTotal += total;\n            sumFailed += failed;\n\n            if (total == 0) {\n                System.out.println(window + \" NO_DATA\");\n            } else if (failed * 1000 > total * budgetPerMille) {\n                System.out.println(window + \" \" + rate(total, failed) + \" BURN\");\n                alert = true;\n            } else {\n                System.out.println(window + \" \" + rate(total, failed) + \" OK\");\n            }\n        }\n\n        if (sumTotal == 0) {\n            System.out.println(\"TOTAL NO_DATA\");\n        } else {\n            System.out.println(\"TOTAL \" + rate(sumTotal, sumFailed));\n        }\n        System.out.println(alert ? \"ALERT\" : \"HEALTHY\");\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    /** 成功率を、99.70% の形の文字列にする。 */\n    static String rate(long total, long failed) {\n        return String.format(Locale.ROOT, \"%.2f%%\", (total - failed) * 100.0 / total);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long budgetPerMille = sc.nextLong();\n        int n = sc.nextInt();\n        long sumTotal = 0;\n        long sumFailed = 0;\n        boolean alert = false;\n\n        for (int i = 0; i < n; i++) {\n            String window = sc.next();\n            long total = sc.nextLong();\n            long failed = sc.nextLong();\n            sumTotal += total;\n            sumFailed += failed;\n\n            if (total == 0) {\n                System.out.println(window + \" NO_DATA\");\n            } else if (failed * 1000 > total * budgetPerMille) {\n                System.out.println(window + \" \" + rate(total, failed) + \" BURN\");\n                alert = true;\n            } else {\n                System.out.println(window + \" \" + rate(total, failed) + \" OK\");\n            }\n        }\n\n        if (sumTotal == 0) {\n            System.out.println(\"TOTAL NO_DATA\");\n        } else {\n            System.out.println(\"TOTAL \" + rate(sumTotal, sumFailed));\n        }\n        System.out.println(alert ? \"ALERT\" : \"HEALTHY\");\n    }\n}\n",
+          "solutionNote": "エラーバジェットの超過判定を浮動小数点の割り算ではなく `failed * 1000 > total * budgetPerMille` の整数乗算で比較すると、丸め誤差による誤判定を防げます。`total` や `failed` は大きくなり得るため `long` で扱う点も重要です。"
         },
         {
           "objectiveIds": [
@@ -542,7 +548,8 @@
           "rubric": [
             "implement",
             "diagnose"
-          ]
+          ],
+          "solutionNote": "コンテナを `root` のまま動かすと、万一アプリに脆弱性があったときに被害が拡大します。`Dockerfile` で数値 UID の非 root ユーザーを作成し `USER <uid>` で切り替えることで、Kubernetes の `runAsNonRoot` や読み取り専用ルート FS の制約下でも安全に動作します。"
         }
       ]
     }

@@ -151,6 +151,7 @@
         "②は、終わった数を `passed + failed`、全部の数をそれに `pending` を足した数で計算します。"
       ],
       "solution": "import java.util.*;\n\nrecord TestResult(String id, String phase, String outcome) {}\n\npublic class Main {\n    /** その工程で、その結果だった試験を数える。 */\n    static int count(List<TestResult> results, String phase, String outcome) {\n        int count = 0;\n        for (TestResult result : results) {\n            if (result.phase().equals(phase) && result.outcome().equals(outcome)) {\n                count++;\n            }\n        }\n        return count;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<TestResult> results = new ArrayList<>();\n        Set<String> phases = new TreeSet<>();\n        for (int i = 0; i < n; i++) {\n            TestResult result = new TestResult(sc.next(), sc.next(), sc.next());\n            results.add(result);\n            phases.add(result.phase());\n        }\n\n        int executed = 0;   // 終わった試験の数（全部の工程の合計）\n        for (String phase : phases) {\n            int passed = count(results, phase, \"合格\");\n            int failed = count(results, phase, \"失敗\");\n            int pending = count(results, phase, \"未実施\");\n\n            int done = passed + failed;\n            int total = done + pending;\n            System.out.println(phase + \" \" + done + \"/\" + total + \" 合格 \" + passed + \" 失敗 \" + failed);\n            executed += done;\n        }\n\n        System.out.printf(\"消化率 %.1f%n\", executed * 100.0 / n);\n        System.out.println(\"未実施 \" + (n - executed));\n    }\n}\n",
+      "solutionNote": "試験進捗は「実施済み数（合格＋失敗）/ 総数」の消化率と、合格・失敗の内訳を工程ごとに追います。工程と結果で絞り込む `count` ヘルパーを切り出しておくと集計処理の見通しが良くなります。",
       "quiz": [
         {
           "question": "「消化率90%」だけを報告したときに伝わらないのはどれでしょう。",
@@ -234,6 +235,7 @@
         "試験が少なくて不具合も少ないのは、「品質が良い」のではなく、「まだ探していない」と読みます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    static String reading(boolean lowTest, boolean highBug) {\n        if (lowTest && highBug) {\n            return \"危険\";\n        }\n        if (lowTest) {\n            return \"確かめ不足\";\n        }\n        if (highBug) {\n            return \"作りを疑う\";\n        }\n        return \"\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> readings = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            double size = Double.parseDouble(sc.next());\n            int tests = sc.nextInt();\n            int bugs = sc.nextInt();\n\n            double testDensity = tests / size;\n            double bugDensity = bugs / size;\n            String line = String.format(\"%s テスト密度 %.1f バグ密度 %.1f\", name, testDensity, bugDensity);\n\n            String reading = reading(testDensity < 10.0, bugDensity >= 3.0);\n            readings.add(reading);\n            if (!reading.isEmpty()) {\n                line += \" \" + reading;\n            }\n            System.out.println(line);\n        }\n        System.out.println(\"確かめ不足 \" + Collections.frequency(readings, \"確かめ不足\")\n                + \" 危険 \" + Collections.frequency(readings, \"危険\")\n                + \" 作りを疑う \" + Collections.frequency(readings, \"作りを疑う\"));\n    }\n}\n",
+      "solutionNote": "テスト密度とバグ密度は単独で見ると誤解を招きます。バグが少なく見えてもテスト密度が低ければ「確かめ不足」、両方悪ければ「危険」、テスト十分でバグ多発なら「作りを疑う」と2軸の組み合わせで判断するのが品質分析の基本です。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -275,7 +277,8 @@
             "最後の3日は、番号でいうと `n - 3` から `n - 1` までです。3日より少ないと負になるので、`Math.max(0, n - 3)` から始めます。",
             "10%以下かどうかは `recent <= total * 0.10` と、かけ算で比べます。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] found = new int[n];\n        int total = 0;\n        for (int i = 0; i < n; i++) {\n            found[i] = sc.nextInt();\n            total += found[i];\n        }\n        System.out.println(\"累計 \" + total);\n        System.out.printf(\"平均 %.1f%n\", (double) total / n);\n\n        int recent = 0;\n        for (int i = Math.max(0, n - 3); i < n; i++) {\n            recent += found[i];\n        }\n        System.out.println(\"直近3日 \" + recent);\n\n        if (recent <= total * 0.10) {\n            System.out.println(\"判定 収束\");\n        } else {\n            System.out.println(\"判定 未収束\");\n        }\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] found = new int[n];\n        int total = 0;\n        for (int i = 0; i < n; i++) {\n            found[i] = sc.nextInt();\n            total += found[i];\n        }\n        System.out.println(\"累計 \" + total);\n        System.out.printf(\"平均 %.1f%n\", (double) total / n);\n\n        int recent = 0;\n        for (int i = Math.max(0, n - 3); i < n; i++) {\n            recent += found[i];\n        }\n        System.out.println(\"直近3日 \" + recent);\n\n        if (recent <= total * 0.10) {\n            System.out.println(\"判定 収束\");\n        } else {\n            System.out.println(\"判定 未収束\");\n        }\n    }\n}\n",
+          "solutionNote": "バグ収束判定では配列末尾の最大3日間（`Math.max(0, n - 3)` から `n - 1` まで）の合計 `recent` を求め、全体 `total` の 10% 以下かを判定します。`n < 3` の境界でも `Math.max(0, n - 3)` を使えば配列範囲外にならず、`recent * 10 <= total` の整数比較なら小数誤差も出ません。"
         }
       ],
       "quiz": [
@@ -428,6 +431,7 @@
         "②は、`phases` を1つずつ見て、①と同じ形の文字列が `covered` に無いものを集めます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, String[]> needs = new TreeMap<>();   // 要件ID → 必要な工程\n        for (int i = 0; i < n; i++) {\n            needs.put(sc.next(), sc.next().split(\",\"));\n        }\n\n        int m = sc.nextInt();\n        Set<String> covered = new HashSet<>();           // 試験がある「要件ID>工程」\n        for (int i = 0; i < m; i++) {\n            String testId = sc.next();\n            String requirement = sc.next();\n            String phase = sc.next();\n            covered.add(requirement + \">\" + phase);\n        }\n\n        int complete = 0;\n        for (String requirement : needs.keySet()) {\n            String[] phases = needs.get(requirement);\n            List<String> missing = new ArrayList<>();\n            for (String phase : phases) {\n                if (!covered.contains(requirement + \">\" + phase)) {\n                    missing.add(phase);\n                }\n            }\n\n            if (missing.isEmpty()) {\n                complete++;\n            } else {\n                System.out.println(requirement + \" 未確認 \" + String.join(\",\", missing));\n            }\n        }\n        System.out.println(\"確認済み \" + complete + \"/\" + n);\n    }\n}\n",
+      "solutionNote": "要件 ID と試験工程のペアを `reqId + \">\" + phase` の `Set` にしておくと、各要件が要求する工程のうち未カバーの工程だけを正確に抽出できます。要件トレーサビリティの網羅確認を自動化する典型パターンです。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -475,6 +479,7 @@
             "残りの3つは、どれも「0なら満たす」なので、`default -> value == 0;` にまとめられます。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    static boolean ok(String name, double value) {\n        return switch (name) {\n            case \"消化率\" -> value >= 95;\n            case \"バグ密度\" -> value <= 2.0;\n            default -> value == 0;\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> problems = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            String text = sc.next();      // 入力のままの文字\n            if (!ok(name, Double.parseDouble(text))) {\n                problems.add(\"NG \" + name + \" \" + text);\n            }\n        }\n\n        System.out.println(problems.isEmpty() ? \"出荷可\" : \"出荷不可\");\n        problems.forEach(System.out::println);\n        System.out.println(\"満たした条件 \" + (n - problems.size()) + \"/5\");\n    }\n}\n",
+          "solutionNote": "リリース判定（Exit Criteria）は感覚ではなく、消化率・バグ密度・重大不具合 0 件などの定量的ゲートをすべて満たすかで機械的に判定します。`switch` 式で項目ごとの閾値条件を一覧化すると基準の抜けを防げます。",
           "required": false
         },
         {
@@ -486,6 +491,7 @@
           "task": "試験の結果を見て、出荷してよいかを判断し、JSONに記入します。\n\n**起きていること**\n\n- 予定していた100件の試験は、全部成功した。カバレッジ（試験が通ったコードの割合）は95%\n- 要件 `REQ-AUTH`「他人の注文は取り消せない」の試験が、1件も無い\n- APIの試験は、本人が取り消す場合だけを確かめている\n- 画面の文に誤字が1つある。影響は小さく、出荷のあとに直すと全員で決めてある\n\n**決めること**\n\n| 欄 | 選択肢 |\n|---|---|\n| `release` | `release`（出す） / `hold`（待つ） |\n| `gap`（抜けているもの） | `none`（無い） / `authorization`（してよい人かどうかの確認） |\n| `test`（足す試験） | `repeat-happy`（本人の取り消しをもう一度） / `other-owner-403-unchanged`（他人の注文なら403で、注文も変わらない） |\n| `evidence`（出してよい根拠） | `coverage-only`（カバレッジ95%） / `results-and-requirements`（試験の結果と、要件が全部確かめられていること） |\n| `typo`（誤字） | `blocker`（直るまで出さない） / `known-issue`（分かっている問題として扱い、止める理由にしない） |\n\n採点は、この事例に合う判断かどうかを確かめます。",
           "starterContent": "{\n  \"release\": \"TODO\",\n  \"gap\": \"TODO\",\n  \"test\": \"TODO\",\n  \"evidence\": \"TODO\",\n  \"typo\": \"TODO\"\n}\n",
           "solution": "{\n  \"release\": \"hold\",\n  \"gap\": \"authorization\",\n  \"test\": \"other-owner-403-unchanged\",\n  \"evidence\": \"results-and-requirements\",\n  \"typo\": \"known-issue\"\n}\n",
+          "solutionNote": "カバレッジ 95%・全試験合格であっても、認可要件 `REQ-AUTH` の試験が0件なら出荷は保留（`hold`）が妥当です。カバレッジは「書かれたコードを通ったか」しか示さず、「書き忘れたセキュリティ要件」は要件との突き合わせでしか見つけられません。",
           "artifact": {
             "path": "review/decision.json",
             "format": "json",

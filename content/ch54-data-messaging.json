@@ -90,6 +90,7 @@
         "ちょうど同じ場合はOKなので、比較は `sum > budget` で超過を判定します。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxConnections = sc.nextInt();\n        int reserved = sc.nextInt();\n        int n = sc.nextInt();\n        int sum = 0;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int instances = sc.nextInt();\n            int poolSize = sc.nextInt();\n            int total = instances * poolSize;\n            sum += total;\n            System.out.println(name + \" total=\" + total);\n        }\n        int budget = maxConnections - reserved;\n        System.out.println(\"sum=\" + sum + \" budget=\" + budget);\n        if (sum > budget) {\n            System.out.println(\"verdict=OVERSUBSCRIBED over=\" + (sum - budget));\n        } else {\n            System.out.println(\"verdict=OK headroom=\" + (budget - sum));\n        }\n    }\n}\n",
+      "solutionNote": "DB の接続上限 `maxConnections` から管理・運用用の予約枠 `reserved` を引いた値がアプリ全体で使える接続予算 `budget` です。各サービスの「インスタンス数 × プール上限」の総和がこれを超えると、オートスケール時に接続枯渇障害を起こします。",
       "quiz": [
         {
           "question": "実DBを使う結合テストでは、テスト用の表をどうやって作るのがよいでしょう。",
@@ -184,7 +185,8 @@
           "rubric": [
             "diagnose",
             "decide"
-          ]
+          ],
+          "solutionNote": "`rollback` はトランザクションを戻すだけなので高速ですが、実際のコミットや `REQUIRES_NEW`・制約遅延の挙動までは検証できません。コミット境界を含む結合テストでは `truncate`（実データ消去）を使い分けるのが実DB検証の勘所です。"
         }
       ]
     },
@@ -286,6 +288,7 @@
           "setup": "CREATE TABLE product (\n  id    BIGINT PRIMARY KEY,\n  label VARCHAR(100) NOT NULL\n);\nINSERT INTO product (id, label) VALUES (1, 'コーヒー'), (2, '紅茶');",
           "starterCode": "-- ① 新しい列を足す（expand）\n\n-- ② 今ある行の値を写す（migrate）\n",
           "solution": "ALTER TABLE product ADD COLUMN name VARCHAR(100);\nUPDATE product SET name = label WHERE name IS NULL;\n",
+          "solutionNote": "Expand & Migrate 段階では、旧列 `label` を残したまま新列 `name` を追加し、既存行を `UPDATE product SET name = label WHERE name IS NULL` で埋めます。いきなり `RENAME COLUMN` や `NOT NULL` を付けると稼働中の旧アプリが即座にエラーになります。",
           "visibleCases": [
             {
               "label": "今ある行と、2つのアプリのINSERT",
@@ -316,6 +319,7 @@
           "setup": "CREATE TABLE product (\n  id    BIGINT PRIMARY KEY,\n  label VARCHAR(100),\n  name  VARCHAR(100)\n);\nINSERT INTO product (id, label, name) VALUES (1, 'コーヒー', 'コーヒー'), (2, '紅茶', '紅茶');\nINSERT INTO product (id, label) VALUES (3, 'ケーキ');\nINSERT INTO product (id, name) VALUES (4, 'パン');",
           "starterCode": "-- ① 残っている行を写す\n\n-- ② name を必ず入れる列にする\n\n-- ③ label を消す\n",
           "solution": "UPDATE product SET name = label WHERE name IS NULL;\nALTER TABLE product ALTER COLUMN name SET NOT NULL;\nALTER TABLE product DROP COLUMN label;\n",
+          "solutionNote": "Contract 段階は、旧アプリをすべて停止してから行います。移行途中に旧アプリが書いた未コピー行を最後にもう一度 `UPDATE ... WHERE name IS NULL` で補完してから、`SET NOT NULL` → `DROP COLUMN label` の順で締めるのが安全です。",
           "visibleCases": [
             {
               "label": "移し終わった表",
@@ -340,7 +344,8 @@
             "ch54-o2"
           ]
         }
-      ]
+      ],
+      "solutionNote": "無停止デプロイでは、新旧アプリが同時に同じ DB スキーマへアクセスする時間帯が必ず発生します。新しい列 `status` に `DEFAULT` 値を付ける（または一時的に `NULL` 許容にする）ことで、列を知らない旧アプリの `INSERT` を壊さずに移行できます。"
     },
     {
       "id": "54-3",
@@ -407,6 +412,7 @@
         "「半分より多い」は `max * 2 > n` と書けます。`max / 2` のように割ると、端数が消えてしまいます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    static String keyOf(String tenant, String locale, String id) {\n        return tenant + \"/\" + locale + \"/\" + id;\n    }\n\n    static int ttlOf(String key, int base, int jitter) {\n        return base + Math.floorMod(key.hashCode(), jitter + 1);\n    }\n\n    static String verdict(int n, int jitter, int max) {\n        if (n == 0) {\n            return \"OK spread\";\n        }\n        if (jitter == 0) {\n            return \"RISK all-same\";\n        }\n        if (max >= 2 && max * 2 > n) {\n            return \"RISK concentrated\";\n        }\n        return \"OK spread\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int base = sc.nextInt();\n        int jitter = sc.nextInt();\n        int n = sc.nextInt();\n\n        Map<Integer, Integer> perTtl = new HashMap<>();   // TTL → その件数\n        int max = 0;\n        for (int i = 0; i < n; i++) {\n            String key = keyOf(sc.next(), sc.next(), sc.next());\n            int ttl = ttlOf(key, base, jitter);\n            System.out.println(key + \" \" + ttl);\n            max = Math.max(max, perTtl.merge(ttl, 1, Integer::sum));\n        }\n\n        System.out.println(\"maxSameExpiry=\" + max);\n        System.out.println(verdict(n, jitter, max));\n    }\n}\n",
+      "solutionNote": "キャッシュキーに `tenant/locale/id` のように境界を含めないと、他社や別言語のデータが混ざる深刻な事故につながります。さらに TTL に `Math.floorMod(key.hashCode(), jitter + 1)` でジッター（ばらつき）を加えることで、大量のキャッシュが同時失効して DB へ殺到するキャッシュスタンピード（雪崩）を防ぎます。",
       "quiz": [
         {
           "question": "複数の会社（テナント）が使うアプリで、キャッシュのキーに会社の番号を入れるのはなぜでしょう。",
@@ -497,6 +503,7 @@
           "setup": "CREATE TABLE points (\n  customer_id BIGINT PRIMARY KEY,\n  balance     INTEGER NOT NULL\n);\nINSERT INTO points (customer_id, balance) VALUES (1, 100), (2, 50);\nCREATE TABLE processed_event (\n  event_id VARCHAR(36) PRIMARY KEY\n);\nINSERT INTO processed_event (event_id) VALUES ('e1');",
           "starterCode": "-- ここに、順に書く\n",
           "solution": "BEGIN;\nINSERT INTO processed_event (event_id) VALUES ('e2');\nUPDATE points SET balance = balance + 30 WHERE customer_id = 1;\nCOMMIT;\n",
+          "solutionNote": "処理済みイベント表 `processed_event` への `INSERT` と業務更新（`points` 加算）を同じ DB トランザクション内で行うと、重複イベントが届いたときに主キー制約違反でトランザクション全体がロールバックされ、ポイントの二重付与を確実に防げます。",
           "visibleCases": [
             {
               "label": "1回目のあとに、もう一度届く",
@@ -547,6 +554,7 @@
       "setup": "CREATE TABLE orders (\n  id   BIGINT PRIMARY KEY,\n  item VARCHAR(50) NOT NULL\n);\nCREATE TABLE outbox_event (\n  event_id     VARCHAR(36) PRIMARY KEY,\n  event_type   VARCHAR(100) NOT NULL,\n  payload      VARCHAR(500) NOT NULL,\n  published_at TIMESTAMP\n);",
       "starterCode": "-- ここに、順に書く\n",
       "solution": "BEGIN;\nINSERT INTO orders (id, item) VALUES (7, 'tea');\nINSERT INTO outbox_event (event_id, event_type, payload)\nVALUES ('e7', 'OrderCreated', '{\"orderId\":7}');\nCOMMIT;\n",
+      "solutionNote": "注文テーブル（`orders`）と送信待ちテーブル（`outbox_event`）を同一トランザクションで保存するのが Transactional Outbox パターンです。DB 書き込みとメッセージ送信の二重書き込み問題（片方だけ成功してイベントが消える事故）を根本から防げます。",
       "visibleCases": [
         {
           "label": "保存した注文とイベント",
@@ -664,6 +672,7 @@
         "⑤の条件は `totalInstances > 0 && per == 0` です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int max = sc.nextInt();\n        int reserved = sc.nextInt();\n        int n = sc.nextInt();\n\n        String[] names = new String[n];\n        int[] instances = new int[n];\n        int totalInstances = 0;\n        for (int i = 0; i < n; i++) {\n            names[i] = sc.next();\n            instances[i] = sc.nextInt();\n            totalInstances += instances[i];\n        }\n        int budget = max - reserved;\n\n        int per = 0;\n        if (totalInstances > 0) {\n            per = budget / totalInstances;\n        }\n        System.out.println(\"BUDGET \" + budget);\n        System.out.println(\"PER_INSTANCE \" + per);\n\n        for (int i = 0; i < n; i++) {\n            System.out.println(names[i] + \" \" + instances[i] * per);\n        }\n        System.out.println(\"SPARE \" + (budget - per * totalInstances));\n\n        if (totalInstances > 0 && per == 0) {\n            System.out.println(\"INSUFFICIENT\");\n        } else {\n            System.out.println(\"OK\");\n        }\n    }\n}\n",
+      "solutionNote": "全インスタンス総数 `totalInstances` で接続予算 `budget` を整数除算して切り捨てることで、合計接続数が絶対に予算を超えないように配分できます。`totalInstances == 0` のゼロ除算ガードも忘れずに入れておくのが安全です。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -672,6 +681,7 @@
           "setup": "CREATE TABLE orders (\n  id   BIGINT PRIMARY KEY,\n  item VARCHAR(50) NOT NULL\n);\nCREATE TABLE outbox_event (\n  event_id     VARCHAR(36) PRIMARY KEY,\n  event_type   VARCHAR(100) NOT NULL,\n  payload      VARCHAR(500) NOT NULL,\n  published_at TIMESTAMP\n);\nINSERT INTO orders (id, item) VALUES (1, 'coffee');",
           "starterCode": "-- ① 列を足す\n\n-- ② 注文とイベントを、まとめて保存する\n",
           "solution": "ALTER TABLE orders ADD COLUMN channel VARCHAR(20) NOT NULL DEFAULT 'WEB';\n\nBEGIN;\nINSERT INTO orders (id, item, channel) VALUES (8, 'tea', 'APP');\nINSERT INTO outbox_event (event_id, event_type, payload)\nVALUES ('e8', 'OrderCreated', '{\"orderId\":8}');\nCOMMIT;\n",
+          "solutionNote": "`ADD COLUMN channel VARCHAR(20) NOT NULL DEFAULT 'WEB'` なら旧アプリの `INSERT` にも自動で `'WEB'` が入り互換性を保てます。続けて注文と `outbox_event` を1トランザクションで書くことで、スキーマ移行と確実なイベント発行を両立しています。",
           "visibleCases": [
             {
               "label": "保存した内容と、古いアプリのINSERT",
@@ -769,7 +779,8 @@
             "`DLQ` になる条件は2つあります。`outcome.equals(\"permanent\") || attempt >= maxAttempts` と、1つにまとめて書けます。",
             "`RETRY` の最後の数は `attempt + 1` です。文字列とつなぐので、かっこで囲みます。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxAttempts = sc.nextInt();\n        int n = sc.nextInt();\n\n        Set<String> done = new HashSet<>();\n        int processed = 0;\n        int skipped = 0;\n        int retried = 0;\n        int dlq = 0;\n\n        for (int i = 0; i < n; i++) {\n            String id = sc.next();\n            int attempt = sc.nextInt();\n            String outcome = sc.next();\n\n            if (done.contains(id)) {\n                System.out.println(\"SKIP \" + id);\n                skipped++;\n            } else if (outcome.equals(\"ok\")) {\n                System.out.println(\"PROCESS \" + id);\n                done.add(id);\n                processed++;\n            } else if (outcome.equals(\"permanent\") || attempt >= maxAttempts) {\n                System.out.println(\"DLQ \" + id);\n                dlq++;\n            } else {\n                System.out.println(\"RETRY \" + id + \" \" + (attempt + 1));\n                retried++;\n            }\n        }\n\n        System.out.println(\"SUMMARY processed=\" + processed + \" skipped=\" + skipped\n                + \" retried=\" + retried + \" dlq=\" + dlq);\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int maxAttempts = sc.nextInt();\n        int n = sc.nextInt();\n\n        Set<String> done = new HashSet<>();\n        int processed = 0;\n        int skipped = 0;\n        int retried = 0;\n        int dlq = 0;\n\n        for (int i = 0; i < n; i++) {\n            String id = sc.next();\n            int attempt = sc.nextInt();\n            String outcome = sc.next();\n\n            if (done.contains(id)) {\n                System.out.println(\"SKIP \" + id);\n                skipped++;\n            } else if (outcome.equals(\"ok\")) {\n                System.out.println(\"PROCESS \" + id);\n                done.add(id);\n                processed++;\n            } else if (outcome.equals(\"permanent\") || attempt >= maxAttempts) {\n                System.out.println(\"DLQ \" + id);\n                dlq++;\n            } else {\n                System.out.println(\"RETRY \" + id + \" \" + (attempt + 1));\n                retried++;\n            }\n        }\n\n        System.out.println(\"SUMMARY processed=\" + processed + \" skipped=\" + skipped\n                + \" retried=\" + retried + \" dlq=\" + dlq);\n    }\n}\n",
+          "solutionNote": "非同期イベント処理では「処理済みチェック（`done`）→ 成功なら記録 → 失敗なら上限回数未満は再試行、上限到達はデッドレター（DLQ）へ退避」の順序が基本です。無限リトライでキューを詰まらせない上限設計が重要になります。"
         }
       ]
     }

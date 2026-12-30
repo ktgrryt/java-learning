@@ -151,6 +151,7 @@
         "②は、`for (Task child : children)` で `child.effort()` を足してから、`task.effort()` と比べます。"
       ],
       "solution": "import java.util.*;\n\nrecord Task(String number, String name, int effort) {}\n\npublic class Main {\n    /** parent のすぐ下の作業を集める。1 の子は 1.1 で、1.1.1 は入らない。 */\n    static List<Task> childrenOf(Task parent, Collection<Task> tasks) {\n        String prefix = parent.number() + \".\";\n        List<Task> children = new ArrayList<>();\n        for (Task task : tasks) {\n            String number = task.number();\n            if (number.startsWith(prefix) && !number.substring(prefix.length()).contains(\".\")) {\n                children.add(task);\n            }\n        }\n        return children;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Task> tasks = new TreeMap<>();   // 番号の辞書順に並ぶ\n        for (int i = 0; i < n; i++) {\n            Task task = new Task(sc.next(), sc.next(), sc.nextInt());\n            tasks.put(task.number(), task);\n        }\n\n        List<String> problems = new ArrayList<>();\n        int leafTotal = 0;\n        for (Task task : tasks.values()) {\n            List<Task> children = childrenOf(task, tasks.values());\n            if (children.isEmpty()) {\n                leafTotal += task.effort();\n                if (task.effort() == 0) {\n                    problems.add(\"ZERO \" + task.number() + \" \" + task.name());\n                }\n            } else {\n                int childSum = 0;\n                for (Task child : children) {\n                    childSum += child.effort();\n                }\n                if (task.effort() != childSum) {\n                    problems.add(\"SUM \" + task.number() + \" \" + task.effort() + \" \" + childSum);\n                }\n            }\n        }\n\n        System.out.println(problems.isEmpty() ? \"OK\" : \"NG\");\n        problems.forEach(System.out::println);\n        System.out.println(\"合計 \" + leafTotal);\n    }\n}\n",
+      "solutionNote": "WBS の整合性検証では「末端タスク（子が空）の工数ゼロ＝見積り漏れ」「親タスクの工数 ≠ 直下の子タスクの合計＝積上げ不整合」の2種類をチェックします。階層構造を自動点検できると計画レビューの精度が上がります。",
       "quiz": [
         {
           "question": "WBSの工数の親子不一致があるのはどれでしょう。",
@@ -187,6 +188,7 @@
           "task": "担当者が作ったWBSを見て、承認してよいかを判断し、JSONに記入します。\n\n**起きていること**\n\n- やることは「注文機能を **試験して、本番に移行する**」まで\n- WBSの親は27人日。子は、要件5、設計8、製造14人日\n- 試験と移行を別のチームに頼む、という約束は無い\n\n**決めること**\n\n| 欄 | 選択肢 |\n|---|---|\n| `sum`（工数の合計） | `consistent`（合っている） / `inconsistent`（合っていない） |\n| `scope`（作業の範囲） | `complete`（そろっている） / `incomplete`（足りない） |\n| `action` | `approve`（合計が合うので承認する） / `add-test-migration`（試験と移行を、担当と完了の条件を決めて足し、見積り直す） |\n\n採点は、この事例に合う判断かどうかを確かめます。",
           "starterContent": "{\n  \"sum\": \"TODO\",\n  \"scope\": \"TODO\",\n  \"action\": \"TODO\"\n}\n",
           "solution": "{\n  \"sum\": \"consistent\",\n  \"scope\": \"incomplete\",\n  \"action\": \"add-test-migration\"\n}\n",
+          "solutionNote": "親と子の工数合計が数字上一致していても、約束した範囲（試験と本番移行）が WBS から丸ごと抜けていれば計画は未完成です。計算の整合性だけでなく「スコープの網羅性」を別軸で確認するのが PM・リードの重要な視点です。",
           "artifact": {
             "path": "review/decision.json",
             "format": "json",
@@ -261,6 +263,7 @@
         "小数第1位までの出力は `System.out.printf(\"%s %.1f %.1f%n\", name, expected, deviation);` と書きます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        double total = 0;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int o = sc.nextInt();\n            int m = sc.nextInt();\n            int p = sc.nextInt();\n\n            double expected = (o + 4 * m + p) / 6.0;\n            double deviation = (p - o) / 6.0;\n            total += expected;\n            System.out.printf(\"%s %.1f %.1f%n\", name, expected, deviation);\n        }\n        System.out.printf(\"合計 %.1f%n\", total);\n    }\n}\n",
+      "solutionNote": "三点見積り（PERT）では最可能値 `m` に重み 4 を置いた `(o + 4*m + p) / 6.0` で期待値を、`(p - o) / 6.0` でばらつき（標準偏差）を求めます。合計は表示用の丸め誤差が積み上がらないよう、丸める前の `double` 値を足し上げるのが正確です。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -297,7 +300,8 @@
             "`squareTotal += deviation * deviation;` のように、2乗してから足します。",
             "出力は `System.out.printf(\"期待値 %.1f%n\", expectedTotal);` の形です。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        double expectedTotal = 0;\n        double squareTotal = 0;\n        double simpleTotal = 0;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int o = sc.nextInt();\n            int m = sc.nextInt();\n            int p = sc.nextInt();\n            double expected = (o + 4 * m + p) / 6.0;\n            double deviation = (p - o) / 6.0;\n\n            expectedTotal += expected;\n            squareTotal += deviation * deviation;\n            simpleTotal += deviation;\n        }\n\n        double whole = Math.sqrt(squareTotal);\n        System.out.printf(\"期待値 %.1f%n\", expectedTotal);\n        System.out.printf(\"ばらつき %.1f%n\", whole);\n        System.out.printf(\"目安 %.1f%n\", expectedTotal + whole);\n        System.out.printf(\"作業ごとに積むと %.1f%n\", simpleTotal);\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        double expectedTotal = 0;\n        double squareTotal = 0;\n        double simpleTotal = 0;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int o = sc.nextInt();\n            int m = sc.nextInt();\n            int p = sc.nextInt();\n            double expected = (o + 4 * m + p) / 6.0;\n            double deviation = (p - o) / 6.0;\n\n            expectedTotal += expected;\n            squareTotal += deviation * deviation;\n            simpleTotal += deviation;\n        }\n\n        double whole = Math.sqrt(squareTotal);\n        System.out.printf(\"期待値 %.1f%n\", expectedTotal);\n        System.out.printf(\"ばらつき %.1f%n\", whole);\n        System.out.printf(\"目安 %.1f%n\", expectedTotal + whole);\n        System.out.printf(\"作業ごとに積むと %.1f%n\", simpleTotal);\n    }\n}\n",
+          "solutionNote": "独立な複数作業のばらつきは単純合算ではなく分散の和の平方根 `Math.sqrt(squareTotal)` で合成されるため、作業ごとに余裕を積むより全体バッファとして管理するほうが現実的な見積りになります。ただし共通依存がある場合は独立性が崩れる点に注意が必要です。"
         }
       ],
       "quiz": [
@@ -373,6 +377,7 @@
         "②は、先に「両方」の `late && over` を調べ、そのあと片方ずつ調べます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    static String actionFor(boolean late, boolean over) {\n        if (late && over) {\n            return \"範囲か期間を見直す\";\n        }\n        if (late) {\n            return \"人の配分を見る\";\n        }\n        if (over) {\n            return \"残りを見積り直す\";\n        }\n        return \"なし\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        double pv = 0;\n        double ev = 0;\n        double ac = 0;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int planned = sc.nextInt();\n            int plannedRate = sc.nextInt();\n            int actualRate = sc.nextInt();\n            ac += sc.nextInt();\n\n            pv += planned * plannedRate / 100.0;\n            ev += planned * actualRate / 100.0;\n        }\n\n        double spi = ev / pv;\n        double cpi = ev / ac;\n        System.out.printf(\"PV %.1f%n\", pv);\n        System.out.printf(\"EV %.1f%n\", ev);\n        System.out.printf(\"AC %.1f%n\", ac);\n        System.out.printf(\"SPI %.2f%n\", spi);\n        System.out.printf(\"CPI %.2f%n\", cpi);\n\n        boolean late = spi < 1;\n        boolean over = cpi < 1;\n        System.out.println(\"判定 \" + (late ? \"遅れ\" : \"予定どおり\") + \" \" + (over ? \"超過\" : \"予算内\"));\n        System.out.println(\"打ち手 \" + actionFor(late, over));\n    }\n}\n",
+      "solutionNote": "EVM では予定出来高 `PV`・実績出来高 `EV`・実コスト `AC` を比べることで、スケジュール遅延（`EV < PV`）とコスト超過（`EV < AC`）を別々に診断できます。両方同時か片方かによって打ち手（範囲見直し・要員配分・残作業再見積り）が変わります。",
       "quiz": [
         {
           "question": "進捗率を人の申告で集めると、8割から先が動かなくなるのはなぜでしょう。",
@@ -446,6 +451,7 @@
         "②の `未定` を調べる `if` は、`score` を調べる `if` の中に書きます。スコアの小さいものは、`open` に入れません。"
       ],
       "solution": "import java.util.*;\n\nrecord Risk(String id, int impact, int probability, String response) {\n    int score() {\n        return impact * probability;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Risk> risks = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            risks.add(new Risk(sc.next(), sc.nextInt(), sc.nextInt(), sc.next()));\n        }\n        // スコアの大きい順。同じなら、IDの辞書順\n        risks.sort(Comparator.comparingInt(Risk::score).reversed().thenComparing(Risk::id));\n\n        int important = 0;                     // スコアが12以上の件数\n        List<String> open = new ArrayList<>();   // そのうち、対応が決まっていないもの\n        for (Risk risk : risks) {\n            System.out.println(risk.id() + \" \" + risk.score() + \" \" + risk.response());\n            if (risk.score() >= 12) {\n                important++;\n                if (risk.response().equals(\"未定\")) {\n                    open.add(risk.id());\n                }\n            }\n        }\n\n        for (String id : open) {\n            System.out.println(\"未対応 \" + id);\n        }\n        System.out.println(\"重点 \" + important + \" 未対応 \" + open.size());\n    }\n}\n",
+      "solutionNote": "リスクは「影響度 × 発生確率」のスコアで優先順位を付け、高スコア（12以上）にもかかわらず対策が `未定` の項目を最優先で潰します。`record` に `score()` メソッドを持たせるとソートや判定のコードが簡潔になります。",
       "quiz": [
         {
           "question": "スコアの低いリスクの扱いとして適切なのはどれでしょう。",
@@ -504,6 +510,7 @@
         "③の条件は `!noOwner && days <= 0` です。"
       ],
       "solution": "import java.time.LocalDate;\nimport java.time.temporal.ChronoUnit;\nimport java.util.*;\n\nrecord Issue(String id, String owner, LocalDate due, String status) {}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate today = LocalDate.parse(sc.next());\n        int n = sc.nextInt();\n        List<Issue> issues = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            issues.add(new Issue(sc.next(), sc.next(), LocalDate.parse(sc.next()), sc.next()));\n        }\n        issues.sort(Comparator.comparing(Issue::id));\n\n        int unassigned = 0;\n        int late = 0;\n        for (Issue issue : issues) {\n            if (issue.status().equals(\"完了\")) {\n                continue;\n            }\n            long days = ChronoUnit.DAYS.between(issue.due(), today);   // 期限を過ぎた日数\n            boolean noOwner = issue.owner().equals(\"-\");\n            String line = issue.id();\n\n            if (noOwner) {\n                line += \" 担当未定\";\n                unassigned++;\n            }\n            if (days > 0) {\n                line += \" 遅延 \" + days + \"日\";\n                late++;\n            }\n            if (!noOwner && days <= 0) {\n                line += \" ok\";\n            }\n            System.out.println(line);\n        }\n        System.out.println(\"担当未定 \" + unassigned + \" 遅延 \" + late);\n    }\n}\n",
+      "solutionNote": "課題管理表では「担当者が未定（`-`）」と「期限超過（`days >= 1`）」の2つは同時に起こり得るため、`else if` ではなく独立した2つの `if` で両方検出し、どちらも当てはまらないときだけ `ok` にするのがポイントです。",
       "quiz": [
         {
           "question": "連携先のAPI仕様がまだ確定せず、今週から設計が止まっています。これはどちらへ書くのが正しいでしょう。",
@@ -562,6 +569,7 @@
         "②は `byParent.merge(parent, expected, Double::sum);` です。無ければ入れ、あれば足してくれます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Double> byParent = new TreeMap<>();   // 親の番号 → 期待値の合計\n        double expectedTotal = 0;\n        double squareTotal = 0;\n        for (int i = 0; i < n; i++) {\n            String number = sc.next();\n            String name = sc.next();\n            int o = sc.nextInt();\n            int m = sc.nextInt();\n            int p = sc.nextInt();\n            double expected = (o + 4 * m + p) / 6.0;\n            double deviation = (p - o) / 6.0;\n\n            String parent = number.substring(0, number.indexOf('.'));\n            byParent.merge(parent, expected, Double::sum);\n            expectedTotal += expected;\n            squareTotal += deviation * deviation;\n        }\n\n        for (String parent : byParent.keySet()) {\n            System.out.printf(\"%s %.1f%n\", parent, byParent.get(parent));\n        }\n        double whole = Math.sqrt(squareTotal);\n        System.out.printf(\"合計 %.1f%n\", expectedTotal);\n        System.out.printf(\"ばらつき %.1f%n\", whole);\n        System.out.printf(\"目安 %.1f%n\", expectedTotal + whole);\n    }\n}\n",
+      "solutionNote": "`number.substring(0, number.indexOf('.'))` で親番号を取り出し、`byParent.merge(parent, expected, Double::sum)` で親ごとの期待値を集計すると簡潔です。`TreeMap` を使えば親番号順に整列したサマリーが得られます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -604,6 +612,7 @@
             "③は `delays.add(new Delay(name, pv - ev));` です。"
           ],
           "solution": "import java.util.*;\n\nrecord Delay(String name, double amount) {}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        double pvTotal = 0;\n        double evTotal = 0;\n        List<Delay> delays = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int planned = sc.nextInt();\n            int plannedRate = sc.nextInt();\n            int actualRate = sc.nextInt();\n\n            double pv = planned * plannedRate / 100.0;\n            double ev = planned * actualRate / 100.0;\n            pvTotal += pv;\n            evTotal += ev;\n            if (pv > ev) {\n                delays.add(new Delay(name, pv - ev));\n            }\n        }\n        // 遅れの大きい順。同じなら、名前の辞書順\n        delays.sort(Comparator.comparingDouble(Delay::amount).reversed().thenComparing(Delay::name));\n\n        System.out.printf(\"SPI %.2f%n\", evTotal / pvTotal);\n        double delayTotal = 0;\n        for (Delay delay : delays) {\n            System.out.printf(\"%s %.1f%n\", delay.name(), delay.amount());\n            delayTotal += delay.amount();\n        }\n        System.out.printf(\"遅れ合計 %.1f%n\", delayTotal);\n    }\n}\n",
+          "solutionNote": "作業ごとの遅れ量 `pv - ev` が正のタスクだけを抽出して降順に並べることで、全体の中でどこがボトルネックになっているかを一目で特定できます。全体合計だけでなく内訳の大きい順に手を打つのが進捗回復の鉄則です。",
           "required": false
         },
         {
@@ -616,6 +625,7 @@
           "task": "担当者が立てた計画を見て、どこを直すかを判断し、JSONに記入します。\n\n**起きていること**\n\n- APIと画面は、どちらも **まだできていない同じ外部API** を使う\n- 担当者は、2つの遅れは関係ないとみなして全体の余裕を計算し、納期を約束した\n- 結合試験が、WBSに無い\n- 設計書のレビューは終わっていて、WBSでも完了になっている\n\n**決めること**\n\n| 欄 | 選択肢 |\n|---|---|\n| `scope`（作業の範囲） | `complete`（そろっている） / `add-integration`（結合試験と、その完了の条件を足す） |\n| `risk`（遅れの起き方） | `independent`（APIと画面は、関係なく遅れる） / `common-dependency`（外部APIが遅れると、両方遅れる） |\n| `deadline`（納期） | `promise`（計算した日付で約束する） / `replan`（作業の順番、人、共通のリスクを考えて、立て直す） |\n| `design`（設計レビュー） | `redo`（終わったレビューもやり直す） / `keep-done`（終わったものは完了のまま残す） |\n\n採点は、この事例に合う判断かどうかを確かめます。",
           "starterContent": "{\n  \"scope\": \"TODO\",\n  \"risk\": \"TODO\",\n  \"deadline\": \"TODO\",\n  \"design\": \"TODO\"\n}\n",
           "solution": "{\n  \"scope\": \"add-integration\",\n  \"risk\": \"common-dependency\",\n  \"deadline\": \"replan\",\n  \"design\": \"keep-done\"\n}\n",
+          "solutionNote": "同じ外部 API に依存する2作業は遅れが連動するため、独立を前提とした平方根バッファ計算は過小見積りになります。欠落した結合試験の追加・共通依存リスクの明示・納期再計画を行い、一方で完了済みの設計レビューは維持するのが冷静な切り分けです。",
           "artifact": {
             "path": "review/decision.json",
             "format": "json",

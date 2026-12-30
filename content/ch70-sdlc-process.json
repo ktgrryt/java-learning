@@ -301,6 +301,7 @@
         "②は `!referenced.contains(id)` です。工程の名前は `deliverables.get(id)` で取り出します。"
       ],
       "solution": "import java.util.*;\n\nrecord TestItem(String id, String phase, String basis) {}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, String> deliverables = new TreeMap<>();   // 成果物ID → 工程\n        for (int i = 0; i < n; i++) {\n            deliverables.put(sc.next(), sc.next());\n        }\n        int m = sc.nextInt();\n        List<TestItem> tests = new ArrayList<>();\n        for (int i = 0; i < m; i++) {\n            tests.add(new TestItem(sc.next(), sc.next(), sc.next()));\n        }\n\n        Set<String> referenced = new HashSet<>();   // 根拠として使われた成果物\n        List<String> noBasis = new ArrayList<>();\n        for (TestItem test : tests) {\n            String basis = test.basis();\n            if (deliverables.containsKey(basis)) {\n                referenced.add(basis);\n            } else {\n                noBasis.add(\"NOBASIS \" + test.id() + \" \" + basis);\n            }\n        }\n\n        List<String> untested = new ArrayList<>();\n        for (String id : deliverables.keySet()) {\n            if (!referenced.contains(id)) {\n                untested.add(\"UNTESTED \" + id + \" \" + deliverables.get(id));\n            }\n        }\n\n        Collections.sort(noBasis);\n        System.out.println(untested.isEmpty() && noBasis.isEmpty() ? \"OK\" : \"NG\");\n        untested.forEach(System.out::println);\n        noBasis.forEach(System.out::println);\n    }\n}\n",
+      "solutionNote": "試験項目がどの成果物を根拠にしているかを突き合わせることで、「根拠のない試験（`NOBASIS`）」と「試験されていない成果物（`UNTESTED`）」の両方向から抜けを機械的に検出できます。トレーサビリティマトリクスの最小実装です。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -343,6 +344,7 @@
             "`OK` のときだけ `matched++;` です。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, String> vModel = Map.of(\n                \"単体試験\", \"製造\",\n                \"結合試験\", \"詳細設計\",\n                \"総合試験\", \"基本設計\",\n                \"受入試験\", \"要件定義\");\n\n        int matched = 0;\n        for (int i = 0; i < n; i++) {\n            String testPhase = sc.next();\n            String basis = sc.next();\n            String expected = vModel.get(testPhase);\n\n            if (expected == null) {\n                System.out.println(\"UNKNOWN \" + testPhase);\n            } else if (expected.equals(basis)) {\n                System.out.println(\"OK \" + testPhase);\n                matched++;\n            } else {\n                System.out.println(\"NG \" + testPhase + \" \" + expected);\n            }\n        }\n        System.out.println(\"適合 \" + matched + \"/\" + n);\n    }\n}\n",
+          "solutionNote": "V 字モデルでは単体試験↔製造、結合試験↔詳細設計、総合試験↔基本設計、受入試験↔要件定義と対応工程が決まっています。`Map.get` の戻り値が `null` かどうかを先に確認することで、定義外の試験工程も `UNKNOWN` として安全に検出できます。",
           "required": false
         },
         {
@@ -354,6 +356,7 @@
           "task": "変更の依頼に対して、どの成果物と試験を直すかを判断し、JSONに記入します。\n\n**起きていること**\n\n- 店舗の担当者から「受け取りの30分前まで取り消せるようにしたい」と依頼が来た\n- 今は60分前まで。要件、API設計の拒否条件、受入試験 `T-08` のどれにも「60分前」と書いてある\n- 画面設計には、取り消しの期限は書かれていない\n- コードだけを30分に変えたプルリクエストが届いた\n\n**決めること**（選択肢の英語を、そのまま書きます）\n\n| 欄 | 選択肢 |\n|---|---|\n| `decision` | `approve`（コードが変わっていれば承認する） / `return`（成果物と試験もそろえるように戻す） |\n| `documents` | `code-only`（届いたコードだけ） / `requirement-api-test`（要件、APIの拒否条件、受入試験） |\n| `evidence` | `happy-only`（1時間前に取り消せることを1件だけ確かめる） / `boundary-30`（30分の前、ちょうど、後を確かめる） |\n| `screen` | `update-screen`（画面設計も30分に直す） / `no-change`（画面設計には期限が無いので、直さない） |\n\n採点は、この事例に合う判断かどうかを確かめます。",
           "starterContent": "{\n  \"decision\": \"TODO\",\n  \"documents\": \"TODO\",\n  \"evidence\": \"TODO\",\n  \"screen\": \"TODO\"\n}\n",
           "solution": "{\n  \"decision\": \"return\",\n  \"documents\": \"requirement-api-test\",\n  \"evidence\": \"boundary-30\",\n  \"screen\": \"no-change\"\n}\n",
+          "solutionNote": "仕様変更（60分→30分）をコードだけ先に変えると、要件・API 設計・受入試験との食い違いが後から障害や手戻りを生みます。影響するドキュメントと境界値（30分）の試験を揃えてから取り込むために差し戻すのが変更管理の原則です。",
           "artifact": {
             "path": "review/decision.json",
             "format": "json",

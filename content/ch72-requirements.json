@@ -248,6 +248,7 @@
         "比べるのは、丸める前の `allowed` です。丸めてから比べると、ぎりぎりの所で結果が変わってしまいます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int failed = 0;\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            double target = Double.parseDouble(sc.next());\n            int stopped = sc.nextInt();\n\n            double allowed = 525600 * (100 - target) / 100;\n            String verdict = \"達成\";\n            if (stopped > allowed) {\n                verdict = \"未達\";\n                failed++;\n            }\n            System.out.printf(\"%s %.1f %d %s%n\", name, allowed, stopped, verdict);\n        }\n        System.out.println(\"未達 \" + failed);\n    }\n}\n",
+      "solutionNote": "稼働率 99.5% などの抽象的な数字も、1年（`525600` 分）に換算して許容停止時間（分）へ落とすと、運用チームが実際に守れるかどうかを具体的に判断できます。数値要件は測定単位と計算式まで合意することが大切です。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -289,7 +290,8 @@
             "切り上げは `(int) Math.ceil(n * 0.95)` です。`Math.ceil` は小数を返すので、`(int)` で整数にします。",
             "配列は0から数えるので、`rank` 番目は `values[rank - 1]` です。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int target = sc.nextInt();\n        int n = sc.nextInt();\n        int[] values = new int[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextInt();\n        }\n\n        int over = 0;\n        for (int value : values) {\n            if (value > target) {\n                over++;\n            }\n        }\n\n        Arrays.sort(values);\n        int rank = (int) Math.ceil(n * 0.95);\n        int p95 = values[rank - 1];\n\n        System.out.println(\"件数 \" + n);\n        System.out.println(\"p95 \" + p95);\n        System.out.println(\"超過 \" + over);\n        System.out.println(\"判定 \" + (p95 <= target ? \"達成\" : \"未達\"));\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int target = sc.nextInt();\n        int n = sc.nextInt();\n        int[] values = new int[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextInt();\n        }\n\n        int over = 0;\n        for (int value : values) {\n            if (value > target) {\n                over++;\n            }\n        }\n\n        Arrays.sort(values);\n        int rank = (int) Math.ceil(n * 0.95);\n        int p95 = values[rank - 1];\n\n        System.out.println(\"件数 \" + n);\n        System.out.println(\"p95 \" + p95);\n        System.out.println(\"超過 \" + over);\n        System.out.println(\"判定 \" + (p95 <= target ? \"達成\" : \"未達\"));\n    }\n}\n",
+          "solutionNote": "パーセンタイル計算ではまず配列を昇順ソートし、`int rank = (int) Math.ceil(n * 0.95)`（または整数演算 `(n * 95 + 99) / 100`）番目の値 `values[rank - 1]` を取ります。1始まり順位と0始まり添字のズレ（`- 1`）に注意してください。"
         }
       ],
       "quiz": [
@@ -444,6 +446,7 @@
         "文字列を比べるときは `!expected.equals(actual)` です。"
       ],
       "solution": "import java.util.*;\n\nrecord Range(int low, int high) {}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Range> ranges = new HashMap<>();\n        for (int i = 0; i < n; i++) {\n            ranges.put(sc.next(), new Range(sc.nextInt(), sc.nextInt()));\n        }\n\n        int m = sc.nextInt();\n        List<String> problems = new ArrayList<>();\n        for (int i = 0; i < m; i++) {\n            String name = sc.next();\n            int value = sc.nextInt();\n            String actual = sc.next();\n            Range range = ranges.get(name);\n\n            String expected = \"拒否\";\n            if (value >= range.low() && value <= range.high()) {\n                expected = \"受付\";\n            }\n            if (!expected.equals(actual)) {\n                problems.add(\"NG \" + name + \" \" + value + \" \" + actual);\n            }\n        }\n\n        System.out.println(problems.isEmpty() ? \"OK\" : \"NG\");\n        problems.forEach(System.out::println);\n        System.out.println(\"一致 \" + (m - problems.size()) + \"/\" + m);\n    }\n}\n",
+      "solutionNote": "要件で定めた境界（`low <= value && value <= high`）から導いた期待結果と実動作ログを機械的に突合すると、`<` と `<=` の境界バグ（オフバイワン）を素早く炙り出せます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -486,6 +489,7 @@
             "`,` でつなぐのは `String.join(\",\", missing)` です。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> required = List.of(\"正常\", \"異常\", \"権限\", \"上限\");\n        Map<String, List<String>> given = new TreeMap<>();   // 要件ID → 付いている観点\n        for (int i = 0; i < n; i++) {\n            given.put(sc.next(), List.of(sc.next().split(\",\")));\n        }\n\n        int complete = 0;\n        for (String id : given.keySet()) {\n            List<String> views = given.get(id);\n            List<String> missing = new ArrayList<>();\n            for (String view : required) {\n                if (!views.contains(view)) {\n                    missing.add(view);\n                }\n            }\n            if (missing.isEmpty()) {\n                complete++;\n            } else {\n                System.out.println(id + \" 不足 \" + String.join(\",\", missing));\n            }\n        }\n        System.out.println(\"そろっている \" + complete + \"/\" + n);\n    }\n}\n",
+          "solutionNote": "正常系だけでは仕様の穴が残るため、「正常・異常・権限・上限」の4観点をチェックリストとして全要件に対して突き合わせます。不足観点をリスト化して可視化すると、設計・試験の抜け漏れが防げます。",
           "required": false
         },
         {
@@ -498,6 +502,7 @@
           "task": "あいまいな要件「注文を簡単に取り消せる」を、試験できる条件に直し、JSONに記入します。業務の責任者の答えはこうです。\n\n- 取り消せるのは、自分の、まだお金を払っていない注文だけ\n- 理由は必ず書いてもらう。空白だけは困る。前後の空白を除いて100文字まで（コードポイントで数える）\n- 断るときは、注文に手を付けない\n- 通知は要らない。画面に結果が出れば十分\n\n今ある受入試験は、「本人の未払いの注文を取り消す」の1件だけです。\n\n| 欄 | 選択肢 |\n|---|---|\n| `owner`（誰が） | `any-user`（誰でも） / `self-only`（本人だけ） |\n| `state`（どの注文を） | `all`（どれでも） / `unpaid-only`（未払いだけ） |\n| `reason`（理由） | `any-text`（何でもよい） / `length-1-100`（空白も数える） / `trim-codepoints-1-100`（前後の空白を除いて数える） |\n| `rejected`（断ったとき） | `cancel-anyway`（それでも取り消す） / `unchanged`（注文を変えない） |\n| `missingTest`（足す試験） | `other-owner`（他人の注文を取り消そうとする） / `color-only`（ボタンの色だけ確かめる） |\n| `notify`（通知） | `email-required`（メールで知らせる） / `none`（条件に入れない） |\n\n\n採点は、この事例に合う判断かどうかを確かめます。",
           "starterContent": "{\n  \"owner\": \"TODO\",\n  \"state\": \"TODO\",\n  \"reason\": \"TODO\",\n  \"rejected\": \"TODO\",\n  \"missingTest\": \"TODO\",\n  \"notify\": \"TODO\"\n}\n",
           "solution": "{\n  \"owner\": \"self-only\",\n  \"state\": \"unpaid-only\",\n  \"reason\": \"trim-codepoints-1-100\",\n  \"rejected\": \"unchanged\",\n  \"missingTest\": \"other-owner\",\n  \"notify\": \"none\"\n}\n",
+          "solutionNote": "「簡単に取り消せる」のような曖昧な要望は、主体（本人のみ）・対象状態（未払いのみ）・入力制約（前後空白除去後 1〜100 コードポイント）・失敗時の不変性・通知要否に分解して初めて試験可能な受入条件になります。他人の注文を拒否する試験の欠落も見逃せません。",
           "artifact": {
             "path": "review/decision.json",
             "format": "json",
