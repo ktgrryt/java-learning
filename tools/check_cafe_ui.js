@@ -321,11 +321,11 @@ function connect(url) {
     };
     const inView = p => document.elementFromPoint(p.x, p.y) && slot.contains(document.elementFromPoint(p.x, p.y));
     const out = { gear: 0, shook: 0, people: 0, spoke: 0 };
-    for (const name of CafeScene.gear().map(g => g.name).filter(n => !CafeScene.staffed.includes(n))) {
-      const g = CafeScene.gear().find(x => x.name === name);
+    for (const name of CafeScene.gear().filter(g => !CafeScene.staffed.includes(g.name)).map(g => g.key)) {
+      const g = CafeScene.gear().find(x => x.key === name);
       if (!inView(g)) { continue; }
       out.gear++; press(g); await wait(60);
-      if (CafeScene.gear().find(x => x.name === name).shaking) { out.shook++; }
+      if (CafeScene.gear().find(x => x.key === name).shaking) { out.shook++; }
     }
     await wait(1000); out.settled = !CafeScene.gear().some(g => g.shaking);
     for (const key of CafeScene.folk().filter(p => /^f/.test(p.key)).map(p => p.key).slice(0, 4)) {
@@ -351,6 +351,18 @@ function connect(url) {
     delete slot.setPointerCapture;
     location.hash = '#menu'; await wait(500); out.home = say().length; location.hash = '#cafe'; await wait(500);
     for (let i = 0; i < 40 && document.querySelector('#cafeView [aria-pressed="true"]').dataset.view !== 'inside'; i++) { await wait(250); }
+    // 店先の左右の鉢などは1枚の絵なので、押していない側まで揺れないこと
+    document.querySelector('.cafe-view [data-view="outside"]').click();
+    for (let i = 0; i < 40 && CafeScene.depth() > 0; i++) { await wait(250); }
+    await wait(300); out.pairs = 0; out.alone = 0;
+    for (const g of CafeScene.gear().filter(g => g.key !== g.name)) {
+      if (CafeScene.at(g.x, g.y) !== g.name) { continue; }
+      out.pairs++; CafeScene.poke(g.x, g.y); await wait(60);
+      if (CafeScene.gear().filter(x => x.shaking).map(x => x.key).join() === g.key) { out.alone++; }
+      await wait(1000);
+    }
+    document.querySelector('.cafe-view [data-view="inside"]').click();
+    for (let i = 0; i < 40 && CafeScene.depth() < 1; i++) { await wait(250); }
     document.getElementById('cafeTabrecord').click(); await wait(300);
     return out;
   })()`);
@@ -421,6 +433,7 @@ function connect(url) {
   await send('Emulation.clearDeviceMetricsOverride');
   await sleep(300);
   check(touch.gear > 0 && touch.shook === touch.gear && touch.settled, '店の設備を押すと揺れ、すぐに収まる', touch);
+  check(touch.pairs > 0 && touch.alone === touch.pairs, '店先の左右に分かれた飾りは、押した側だけが揺れる', touch);
   check(touch.spots > 0 && touch.stirred === touch.spots && touch.calm, '店の絵に描き込まれた木などを押すと動き、すぐに収まる', touch);
   check(touch.people > 0 && touch.spoke === touch.people && touch.fits, '店の人やお客さんを押すと、必ず何か喋る', touch);
   check(touch.dragPokes === 0 && touch.home === 0, 'つかんで動かしたときは反応せず、カフェ画面を離れると吹き出しは消える', touch);

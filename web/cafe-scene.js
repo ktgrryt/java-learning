@@ -277,7 +277,7 @@
       // goods: 棚の品。room: 画面のうち札やボタンに隠れない範囲を返す関数。onShelf / onGood: 棚・棚の品を押されたとき
       shelf: false, near: { at: 0, v: 0 }, goods: [], room: null, onShelf: null, onGood: null,
       oldLevel: 0, fade: 1, visible: true, running: false,
-      // jolts: 押されて揺れている品 → 揺れ始めた時刻。says: 出ている吹き出し。talk: セリフを決める関数（カフェ画面だけが渡す）
+      // jolts: 押されて揺れている品 → 揺れ始めた時刻（左右に分かれた飾りは、押された側の「名前/番号」にも）。says: 出ている吹き出し。talk: セリフを決める関数（カフェ画面だけが渡す）
       jolts: {}, says: [], talk: null, nextTalk: 4,
       last: 0, clock: 0, nextCar: 0, nextFirework: 2, nextStar: 3, puff: 0
     };
@@ -1913,11 +1913,13 @@
       box.sx = box.sy = 0;
     }
     ctx.globalAlpha = veil;
-    if (jolting(s, name)) {
-      ctx.save();
-      jolt(ctx, s, name, box);
-      ctx.drawImage(img, box.sx, box.sy, box.w * k, box.h * k, x, y, box.w, box.h);
-      ctx.restore();
+    if (jolting(s, name)) {      // 左右に分かれた飾りは、押された側だけを揺らす
+      partsOf(s, name).forEach(function (p) {
+        ctx.save();
+        if (jolting(s, p.key)) { jolt(ctx, s, p, box); }
+        ctx.drawImage(img, box.sx + p.from * k, box.sy, (p.to - p.from) * k, box.h * k, x + p.from, y, p.to - p.from, box.h);
+        ctx.restore();
+      });
       ctx.globalAlpha = 1;
       return;
     }
@@ -2532,9 +2534,8 @@
   }
   function jolting(s, name) { return s.jolts[name] != null && s.clock - s.jolts[name] < JOLT; }
   /** 品の足元を軸に、左右へ傾けながら小さく跳ねさせる。背の高い品は、てっぺんが大きく振れすぎないよう角度を抑える。 */
-  function jolt(ctx, s, name, box) {
-    var b = bodyOf(name, s) || { x: box.w * 0.2, y: 0, w: box.w * 0.45, h: box.h };
-    sway(ctx, s, name, box.x + b.x + b.w / 2, box.y + b.y + b.h, 8, Math.min(0.07, 9 / b.h));
+  function jolt(ctx, s, b, box) {
+    sway(ctx, s, b.key, box.x + b.x + b.w / 2, box.y + b.y + b.h, 8, Math.min(0.07, 9 / b.h));
   }
   function sway(ctx, s, name, x, y, high, tilt) {
     var t = s.clock - s.jolts[name];
@@ -2559,21 +2560,64 @@
     var data = g.getImageData(0, 0, box.w, box.h).data;
     var solid = new Uint8Array(box.w * box.h);
     var left = box.w;
-    var top = box.h;
     var right = 0;
-    var bottom = 0;
     for (var i = 0; i < solid.length; i++) {
       if (relief ? !data[i * 4] : data[i * 4 + 3] < 200) { continue; }
       solid[i] = 1;
       var x = i % box.w;
-      var y = (i - x) / box.w;
       left = Math.min(left, x);
       right = Math.max(right, x);
-      top = Math.min(top, y);
-      bottom = Math.max(bottom, y);
     }
     if (right < left) { return null; }
-    return (bodies[key] = { x: left, y: top, w: right - left + 1, h: bottom - top + 1, solid: solid, wide: box.w, high: box.h });
+    return (bodies[key] = { solid: solid, wide: box.w, high: box.h, parts: split(name, solid, data, box.w, left, right) });
+  }
+
+  /* 左右の鉢のように、離れて立つ物が1枚の絵に入っている飾りがある。物の無い縦の帯がこの幅より広ければ、そこで別の物に分ける。 */
+  var APART = 40;
+  /** 1枚の絵の中の、離れて立つ物ごとの範囲。{ key（揺れの印）, from・to（絵を切る左右の端）, x・y・w・h（影を除いた体） }。 */
+  function split(name, solid, data, wide, left, right) {
+    var high = solid.length / wide;
+    var each = function (x, see) { for (var y = 0; y < high; y++) { see(y * wide + x, y); } };
+    var parts = [];
+    var part = null;
+    for (var x = left; x <= right; x++) {
+      var top = high;
+      var bottom = -1;
+      each(x, function (i, y) { if (solid[i]) { top = Math.min(top, y); bottom = y; } });
+      if (bottom < 0) { continue; }
+      if (!part || x - part.x - part.w > APART) {
+        part = { from: 0, to: wide, x: x, y: top, w: 0, h: 0, low: bottom };
+        parts.push(part);
+      }
+      part.w = x - part.x + 1;
+      part.y = Math.min(part.y, top);
+      part.low = Math.max(part.low, bottom);
+      part.h = part.low - part.y + 1;
+    }
+    parts.forEach(function (p, i) {
+      p.key = parts.length > 1 ? name + '/' + i : name;
+      if (!i) { return; }
+      var least = Infinity;      // 影をなるべく切らないよう、間のいちばん薄い所で切る
+      for (var x = parts[i - 1].x + parts[i - 1].w; x < p.x; x++) {
+        var ink = 0;
+        each(x, function (at) { ink += data[at * 4 + 3]; });
+        if (ink <= least) { least = ink; p.from = parts[i - 1].to = x; }
+      }
+    });
+    return parts;
+  }
+  /** 品を、離れて立つ物ごとに分けたもの。まだ形が分からなければ、全体で1つ。 */
+  function partsOf(s, name) {
+    var body = bodyOf(name, s);
+    if (body) { return body.parts; }
+    var box = placed(name, lightOf(s.view.level), s.view.level);
+    return [{ key: name, from: 0, to: box.w, x: box.w * 0.2, y: 0, w: box.w * 0.45, h: box.h }];
+  }
+  /** 絵の上の点にいちばん近い、離れて立つ物の印。 */
+  function partAt(s, name, at) {
+    var x = at.x - placed(name, lightOf(s.view.level), s.view.level).x;
+    var off = function (p) { return Math.max(p.x - x, x - p.x - p.w, 0); };
+    return partsOf(s, name).reduce(function (a, b) { return off(b) < off(a) ? b : a; }).key;
   }
   /** 絵の上の点 at が、品の体に当たっているか。小さな品も押せるよう、slack だけ外れていても当たりにする。 */
   function onProp(s, name, at, slack) {
@@ -2911,11 +2955,11 @@
       if (!(prop && prop.depth > stand) && !(person && person.depth > stand)) { return { shelf: true }; }
     }
     if (person && !(prop && prop.depth > person.depth)) { return { person: person }; }      // 品の陰にいる人より、手前の品が先
-    if (prop) { return { prop: prop.name }; }
+    if (prop) { return { prop: prop.name, part: partAt(s, prop.name, at) }; }
     var spot = spotAt(s, side, at, 0);       // 絵に描き込まれた木など。ぴったり当たっていれば、少し外れた品や車より先
     if (spot) { return { spot: spot }; }
     prop = foremost(near);
-    if (prop) { return { prop: prop.name }; }
+    if (prop) { return { prop: prop.name, part: partAt(s, prop.name, at) }; }
     var car = s.cars.filter(function (m) {
       if (!m.spot) { return false; }
       var dx = (at.x - m.spot[0] * e[0] - e[1]) / (105 * e[0]);
@@ -2947,7 +2991,7 @@
         say(s, { key: 'g' + hit.good }, about);
       }
     } else if (hit.prop) {
-      if (!reducedMotion() && !jolting(s, hit.prop)) { s.jolts[hit.prop] = s.clock; }
+      if (!reducedMotion() && !jolting(s, hit.part)) { s.jolts[hit.part] = s.jolts[hit.prop] = s.clock; }      // 分かれていない品では、どちらも同じ印
     } else if (hit.spot) {
       touched(s, hit.spot);
     } else if (hit.car) {
@@ -3364,20 +3408,21 @@
     },
     walkers: function () { return stage ? stage.crowd.people : []; },      // 動く人（folk の key は 'm' + id）
     cars: function () { return stage ? stage.cars.map(function (m) { return { way: m.dist, x: m.x, y: m.y }; }) : []; },       // 走っている車
-    gear: function () {        // いま並んでいる品と、押す所（画面の座標）、揺れているか
+    gear: function () {        // いま並んでいる品（左右に分かれた飾りは、1つずつ）と、押す所（画面の座標）、揺れているか
       var s = stage;
       if (!s || !s.view) { return []; }
       var box = s.canvas.getBoundingClientRect();
       var from = onCanvas(s, box.left, box.top);
-      return s.props.map(function (name) {
+      return [].concat.apply([], s.props.map(function (name) {
         var spot = placed(name, lightOf(s.view.level), s.view.level);
         var body = spot && bodyOf(name, s);
-        if (!body) { return null; }
-        var on = body.solid.indexOf(1, Math.round(body.y + body.h / 2) * body.wide);
-        while (body.solid[on + 1] && on % body.wide < body.x + body.w / 2) { on++; }
-        var at = toStage(s, spot.x + on % body.wide, spot.y + Math.floor(on / body.wide));
-        return { name: name, shaking: jolting(s, name), x: box.left + (at[0] - from.x) * from.k, y: box.top + (at[1] - from.y) * from.k };
-      }).filter(Boolean);
+        return !body ? [] : body.parts.map(function (p) {
+          var on = body.solid.indexOf(1, Math.round(p.y + p.h / 2) * body.wide + p.x);
+          while (body.solid[on + 1] && on % body.wide < p.x + p.w / 2) { on++; }
+          var at = toStage(s, spot.x + on % body.wide, spot.y + Math.floor(on / body.wide));
+          return { name: name, key: p.key, shaking: jolting(s, p.key), x: box.left + (at[0] - from.x) * from.k, y: box.top + (at[1] - from.y) * from.k };
+        });
+      }));
     },
     spots: function () {       // 絵に描き込まれた、押すと動く物と、押す所（画面の座標）、いま動いているか
       var s = stage;
