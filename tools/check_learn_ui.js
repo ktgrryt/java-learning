@@ -1234,6 +1234,14 @@ const HELPERS = `window.__t = {
     };
     const passed = { label: (btn() || {}).textContent || '', note: note(), status: status(), layout: layout(), ...(await state()) };
     if (!btn()) { return { passed: passed }; }
+    // 判を押し始めの大きさ（@keyframes press の 0%）で止めて、右の枠がスクロールし始めないかを見る。
+    // 動きの途中を測ると、測った瞬間しだいで通ったり落ちたりする
+    const stamp = document.querySelector('#result-${TASK} .pass-ring .stamp');
+    const work = stamp.closest('.task-work');
+    stamp.style.cssText = 'animation: none; transform: scale(1.55) rotate(4deg)';
+    const pressing = { bar: work.offsetWidth - work.clientWidth, over: work.scrollHeight - work.clientHeight,
+      stampBelow: Math.round(stamp.getBoundingClientRect().bottom - work.getBoundingClientRect().bottom) };
+    stamp.style.cssText = '';
     btn().click();
     await window.__t.until(() => btn() && btn().textContent.indexOf('戻す') >= 0, 40);
     const eased = { label: btn().textContent.trim(), note: note(), status: status(), layout: layout(), ...(await state()) };
@@ -1246,11 +1254,13 @@ const HELPERS = `window.__t = {
     location.hash = '#review/${LESSON}/${TASK}';
     await window.__t.until(() => !!document.querySelector('#task-${TASK}'), 40);
     await window.__t.sleep(300);
-    return { passed: passed, eased: eased, undone: undone, beforeSubmit: !!btn() };
+    return { passed: passed, pressing: pressing, eased: eased, undone: undone, beforeSubmit: !!btn() };
   })()`);
   check(easeTask.passed.label === 'もう理解した' && easeTask.passed.note.indexOf('押すと') === 0
       && easeTask.passed.note.indexOf('120日') >= 0 && !easeTask.passed.status,
     '合格の1枚に「もう理解した」と、押すとどうなるかが出る', easeTask.passed);
+  check(!!easeTask.pressing && easeTask.pressing.bar === 0 && easeTask.pressing.over <= 0,
+    '合格の判を押す演出で、右の枠にスクロールバーが出ない（中身が横へずれない）', easeTask.pressing);
   check(!!easeTask.eased && easeTask.eased.due === 120,
     '押すと期限が120日後へ飛ぶ', easeTask.eased);
   check(!!easeTask.eased && easeTask.eased.status === '120日後まで出しません'
