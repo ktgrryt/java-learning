@@ -389,6 +389,7 @@ def room(n, g, cut=None):
     interiors.GROUPS.clear()
     interiors.CAST.clear()
     interiors.FREE.clear()
+    told = len(kit.TOUCH)
     t = THEMES[n]
     BACK, SIDE = shell(n, g, t, cut)
     H = SHELL[n][0]
@@ -452,6 +453,7 @@ def room(n, g, cut=None):
     with group(*showcase.SPOT[n][:2]) as P:
         showcase.build(P, n, t, g)
     interiors.ROOMS[n](n, t, g, BACK, SIDE)
+    del kit.TOUCH[told:]        # 押すと動くのは街の物だけ。店内の植木や飾りは、別に切り出した家具（render.fronts）が上に重なる
 
 
 def pastry(D, n, t):

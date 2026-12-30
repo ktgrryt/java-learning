@@ -42,6 +42,7 @@ $P render.py relief 2                     # 店の絵の、画素ごとの高さ
 $P render.py casts day                    # 設備と飾りの、画素ごとの高さ・日の当たり方・床に落ちる影（同上。1つの光で10分ほど。--only で一部だけ）
 $P render.py paths 4                      # 席への道を引き直し、seats.json に書く（1〜16、省くと全部。1分ほど）
 $P render.py folk $(seq 1 16)             # 店の絵に描き込まれた、動かない人の位置を folk.json に書く（全部で1分ほど。絵は描かない）
+$P render.py touch $(seq 1 16)            # 店の絵に描き込まれた木・街灯などの形を touch-….webp に切り出す（1ランク20秒ほど。店の絵は描き直さない）
 $P render.py index                        # 最後に必ず。小物の位置と絵の版を web/cafe/art.js へ書く
 ```
 
@@ -61,6 +62,11 @@ $P render.py index                        # 最後に必ず。小物の位置と
 位置で決まるので、**店や間取りの人を動かしたら `folk` を実行してから `index`** してください。忘れると、人のいない所から声がします。
 誰のセリフを喋るかは服の色と髪型で決まる（`render.py` の `who`）ので、**`LOOKS`・`PEOPLE`・`SUITS` に人を足したら、
 `web/cafe-talk.js` の `CAST` にもその人を足してください。**
+
+**絵に描き込まれた木・茂み・街灯・消火栓・ゴミ箱・惑星・結晶・屋根のカップ**は、押すと動きます。`kit.touch('種類')` の中で作った物がそれで、
+`touch` が形だけを切り出し、画面が店の絵のその部分を写して揺らします（`web/cafe-scene.js` の `touched` と `drawTouched`）。
+**街や店の形・木の位置を変えたら、`touch` を実行してから `index`** してください。忘れると、木のない所が揺れます。
+押せる物の種類を足すときは、`kit.touch()` で包み、`cafe-scene.js` の `STIR` に動く秒数を足します。
 
 `props`・`decor`・`room` の `front` と `seats` は切り出し位置を `--work`（既定 `/tmp/cafe-art`）に置き、`index` がそれを読みます。
 今回描いていない光やランクの位置は、いまの `art.js` から引き継ぎます。

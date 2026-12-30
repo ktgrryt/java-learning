@@ -334,6 +334,16 @@ function connect(url) {
       out.people++; press(p); await wait(60);
       if (say().length && say().every(t => t.length > 1)) { out.spoke++; }
     }
+    // 窓の外の木など、店の絵に描き込まれた物。人や品の陰になっていない物だけを押す
+    out.spots = 0; out.stirred = 0; out.still = [];
+    for (let i = 0; i < 40 && !CafeScene.spots().length; i++) { await wait(250); }
+    for (const key of CafeScene.spots().map(o => o.key)) {
+      const o = CafeScene.spots().find(x => x.key === key);
+      if (!inView(o) || CafeScene.at(o.x, o.y) !== key) { continue; }
+      out.spots++; press(o); await wait(60);
+      if (CafeScene.spots().find(x => x.key === key).moving) { out.stirred++; } else { out.still.push(key); }
+    }
+    await wait(1700); out.calm = !CafeScene.spots().some(o => o.moving);
     const box = [...document.querySelectorAll('.cafe-say')].map(n => [n.scrollWidth - n.clientWidth, n.getBoundingClientRect().left - slot.getBoundingClientRect().left]);
     out.fits = box.every(b => b[0] <= 0 && b[1] >= 0);
     const real = CafeScene.poke; let pokes = 0; CafeScene.poke = () => { pokes++; };
@@ -411,6 +421,7 @@ function connect(url) {
   await send('Emulation.clearDeviceMetricsOverride');
   await sleep(300);
   check(touch.gear > 0 && touch.shook === touch.gear && touch.settled, '店の設備を押すと揺れ、すぐに収まる', touch);
+  check(touch.spots > 0 && touch.stirred === touch.spots && touch.calm, '店の絵に描き込まれた木などを押すと動き、すぐに収まる', touch);
   check(touch.people > 0 && touch.spoke === touch.people && touch.fits, '店の人やお客さんを押すと、必ず何か喋る', touch);
   check(touch.dragPokes === 0 && touch.home === 0, 'つかんで動かしたときは反応せず、カフェ画面を離れると吹き出しは消える', touch);
 

@@ -3,6 +3,7 @@
 座標は1単位がおよそ1m。カメラは (+x, -y) の角を正面に見る等角で、
 画面の左に見える壁が -y 面、右に見える壁が +x 面になる。
 """
+import contextlib
 import math
 import os
 import random
@@ -20,6 +21,8 @@ I = Matrix.Identity(4)
 _mats = {}
 _leafmesh = {}
 _col = None
+TOUCH = []      # 画面で押すと動く、店の絵に描き込まれた物 (種類, その物の部品)。render.touch() が読む
+_open = []
 
 
 def R(deg, axis='Z'):
@@ -35,6 +38,7 @@ def reset(seed=7):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     _mats.clear()
     _leafmesh.clear()
+    TOUCH.clear()
     _col = bpy.context.scene.collection
     random.seed(seed)
     np.random.seed(seed)
@@ -43,7 +47,17 @@ def reset(seed=7):
 def link(o, M=I):
     _col.objects.link(o)
     o.matrix_world = M
+    for parts in _open:
+        parts.append(o)
     return o
+
+
+@contextlib.contextmanager
+def touch(kind):
+    """この中で作った物を、画面で押すと動く1つの物として控える。何が起きるかは web/cafe-scene.js の touched() が種類ごとに決める。"""
+    _open.append([])
+    yield
+    TOUCH.append((kind, _open.pop()))
 
 
 # ------------------------------------------------------------------ 素材
@@ -426,6 +440,7 @@ VIOLET = ('#a98be0', '#c6aef2', '#8a68c8', '#e2d4ff')
 GOLD = ('#e8c35a', '#f5dc86', '#cfa03c', '#fff0b8')
 
 
+@touch('tree')
 def tree(M, s=1.0, palette=GREEN, trunk='#7c5a3e'):
     tr = wood(trunk, 'z', .85)
     N = M @ S(s) @ R(random.uniform(0, 360))
@@ -455,6 +470,7 @@ def pine(M, s=1.0, palette=DEEP):
     link(bpy.data.objects.new('lf', leaves(blobs, palette, .06, 230, ('pine', palette))), N)
 
 
+@touch('bush')
 def bush(M, r=.4, palette=GREEN, flower=None):
     N = M @ S(r / .4) @ R(random.uniform(0, 360))
     blobs = [((0, 0, .26), .3), ((.2, .06, .2), .23), ((-.18, .12, .2), .23), ((.02, -.2, .19), .22)]
@@ -665,6 +681,13 @@ def awning(M, x, z, w, out=.95, drop=.5, c1='#c9543c', c2='#fbeed6', stripe=.3, 
 
 
 def cup(M, s=1.0, body='#fbf4e6', coffee='#3d1e10', saucer=True, metal=0, latte=True, seg=36):
+    if s * M.to_scale()[0] > .85:       # 屋根や看板の大きなカップ。押すと湯気が立つ
+        with touch('cup'):
+            return _cup(M, s, body, coffee, saucer, metal, latte, seg)
+    return _cup(M, s, body, coffee, saucer, metal, latte, seg)
+
+
+def _cup(M, s, body, coffee, saucer, metal, latte, seg):
     N = M @ S(s)
     b = mat(body, .16 if not metal else .22, metal, var=.01, ao=.2, coat=.5)
     lathe(N, [(0, .07), (.26, .07), (.28, .05), (.32, .05), (.34, .1), (.46, .26), (.55, .5), (.59, .78), (.575, .8), (.55, .78), (.5, .5), (.42, .28), (.3, .14), (0, .13)], b, seg)
@@ -878,6 +901,7 @@ def bench(M, col='#9a683f'):
         tube([(s * .6, .22, .42), (s * .6, .26, 0)], .025, k, M)
 
 
+@touch('lamp')
 def streetlamp(M, glow=3, h=3.1, col='#2e3634'):
     k = mat(col, .45, .6)
     lathe(M, [(0, 0), (.17, 0), (.17, .1), (.1, .2), (.07, .5), (.045, .6), (.04, h), (0, h)], k, 16)

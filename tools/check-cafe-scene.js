@@ -480,6 +480,20 @@ ok('店の人が描かれた設備は、どれも揺らさない物に入って�
   });
   return drawn.sort().join() === scene.staffed.slice().sort().join();
 })());
+/* 店の絵に描き込まれた木や街灯は、形を切り抜いた絵（touch-…）が無いか、位置がずれていると、押しても応えないか関係ない所が揺れる。 */
+ok('絵に描き込まれた木や街灯の形が全部の外観にあり、切り抜きの絵にも舞台にも収まる', (function () {
+  for (var n = 1; n <= scene.maxLevel; n++) {
+    var rows = index.touch['shop-' + two(n)] || [];
+    if (!rows.some(function (r) { return r[0] === 'tree'; })) { return false; }
+  }
+  return Object.keys(index.touch).every(function (name) {
+    var s = size('touch-' + name);
+    return index.touch[name].every(function (r) {
+      return scene.stir[r[0]] > 0 && r[1] >= 0 && r[2] >= 0 && r[1] + r[5] <= s[0] && r[2] + r[6] <= s[1]
+        && r[3] >= 0 && r[4] >= 0 && r[3] + r[5] <= 1920 && r[4] + r[6] <= 1080;
+    });
+  });
+})());
 /* 絵に描き込まれた店の人や常連の位置は、画面では絵を見ても分からない。店内の絵がある店には、必ず注文台の店員がいる。 */
 ok('絵に描き込まれた人の位置が、店の人も含めて全部の店内にあり、絵の中に収まる', (function () {
   for (var n = 1; n <= scene.maxLevel; n++) {

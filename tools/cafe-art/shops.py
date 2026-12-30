@@ -826,9 +826,10 @@ def shop14(g):
         a, r = random.uniform(0, 6.28), random.uniform(2.6, 3.7)
         ball(RM @ T((r * math.cos(a), r * math.sin(a), random.uniform(-.1, .15))), random.uniform(.04, .1), mat(random.choice(['#8a5a34', '#ffe6b0', '#b79bff']), .5, emit=random.choice([0, 0, 2])), 2, (1.2, .8, .8))
     for p, hs in (((-6.9, -5.7), 2.0), ((-6.2, 5.6), 3.0), ((6.0, 7.0), 2.6), ((-6.7, .6), 1.8), ((1.8, 6.7), 2.0)):
-        for i in range(5):
-            a = i * 72
-            crystal(T((p[0] + .35 * math.cos(a) * (i > 0), p[1] + .35 * math.sin(a) * (i > 0), 0)) @ R(a) @ R(16 if i else 3, 'X'), hs * (1 if i == 0 else random.uniform(.35, .65)), .24 if i == 0 else .15, ('#8a6aff', '#5ad8ff', '#ff8ae0')[(i + int(hs * 10)) % 3])
+        with touch('crystal'):
+            for i in range(5):
+                a = i * 72
+                crystal(T((p[0] + .35 * math.cos(a) * (i > 0), p[1] + .35 * math.sin(a) * (i > 0), 0)) @ R(a) @ R(16 if i else 3, 'X'), hs * (1 if i == 0 else random.uniform(.35, .65)), .24 if i == 0 else .15, ('#8a6aff', '#5ad8ff', '#ff8ae0')[(i + int(hs * 10)) % 3])
     for p in ((-4.4, 6.0), (3.6, 7.0)):
         tree(T((*p, 0)), .9, VIOLET, '#5a4a78')
 

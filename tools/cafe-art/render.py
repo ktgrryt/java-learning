@@ -115,6 +115,8 @@ def one_shop(n, a):
         return relief('shop-%02d' % n, a)
     if a.what == 'folk':
         return folk('shop-%02d' % n)
+    if a.what == 'touch':
+        return touch('shop-%02d' % n, a)
     if a.what == 'seats':
         return covers(n, a, os.path.join(a.out, 'shop-%02d.webp' % n))
     if a.what == 'shelf':
@@ -330,6 +332,96 @@ def folk(name):
     people.DRAWN.clear()
 
 
+TOUCH = os.path.join(HERE, 'touch.json')        # touch が書き出す、押すと動く物の場所
+LEAST = 60                                      # 見えている所がこの画素数より狭い物は、押しにくいので入れない
+
+
+def touch(name, a):
+    """店の絵に描き込まれた木・街灯など（kit.TOUCH）の形を touch-….webp へ切り出し、場所を touch.json へ書く。押すと動くようにするため。
+
+    店の絵は描き直さない。赤は見えている所、緑はその物の形のうち、手前の物に隠れている所。画面は赤の所の絵を写して揺らし、
+    緑の所には描かない（葉が、手前にある屋根の上へはみ出さない）。"""
+    import numpy as np
+    from PIL import Image, ImageDraw
+    b = kit.bpy
+    sc = b.context.scene
+    grouped = {o for g in interiors.GROUPS for o in g[2]} if name == 'shop-01' else set()      # 切り出して重ねる家具の飾りは、店の絵を揺らしても隠れたまま
+    items = [(kind, parts) for kind, parts in kit.TOUCH if not grouped & set(parts)]
+    for o in sc.objects:
+        o.pass_index = 0
+        if clear(o):                # ガラスの向こうの木も押せる
+            o.hide_render = True
+    for i, (_kind, parts) in enumerate(items):
+        for o in parts:
+            o.pass_index = i + 1
+    sc.render.film_transparent = True
+    b.context.view_layer.update()
+
+    def number(t):
+        info, k, e = (t.nodes.new('ShaderNode' + n) for n in ('ObjectInfo', 'Math', 'Emission'))
+        k.operation, k.inputs[1].default_value = 'DIVIDE', 1000
+        t.links.new(info.outputs['Object Index'], k.inputs[0])
+        t.links.new(k.outputs[0], e.inputs[0])
+        return e.outputs[0]
+    v = shoot(os.path.join(a.work, 'touch-%s.png' % name), number, 1, .01)
+    ids = np.round(v[:, :, 0] * 1000 * (v[:, :, 3] > .5)).astype(int)
+    deps = b.context.evaluated_depsgraph_get()
+    flat = np.array([stage.project(*p) for p in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1))])      # 正投影なので、4点で決まる
+    cells = []
+    for i, (kind, parts) in enumerate(items):
+        ys, xs = np.nonzero(ids == i + 1)
+        if len(xs) < LEAST:
+            continue
+        x0, y0, x1, y1 = max(0, xs.min() - 12), max(0, ys.min() - 12), min(stage.W, xs.max() + 13), min(stage.H, ys.max() + 13)
+        whole = Image.new('L', (int(x1 - x0), int(y1 - y0)))
+        pen = ImageDraw.Draw(whole)
+        for o in parts:
+            e = o.evaluated_get(deps)
+            me = e.to_mesh()
+            at = np.empty(len(me.vertices) * 3)
+            me.vertices.foreach_get('co', at)
+            at = at.reshape(-1, 3) @ np.array(o.matrix_world)[:3, :3].T + np.array(o.matrix_world)[:3, 3]
+            at = flat[0] + at @ (flat[1:] - flat[0]) - (x0, y0)
+            for f in me.polygons:
+                pen.polygon([tuple(at[j]) for j in f.vertices], fill=255)
+            e.to_mesh_clear()
+        seen = ids[y0:y1, x0:x1] == i + 1
+        cell = np.zeros((*seen.shape, 3), np.uint8)
+        cell[:, :, 0], cell[:, :, 1] = seen * 255, (np.asarray(whole) > 0) * ~seen * 255
+        cells.append((kind, int(x0), int(y0), cell))
+    # 高い物から順に、棚へ並べるように詰める
+    x = y = tall = 0
+    spots = {}
+    for i in sorted(range(len(cells)), key=lambda i: -cells[i][3].shape[0]):
+        h, w = cells[i][3].shape[:2]
+        if x + w > 1024 and x:
+            x, y, tall = 0, y + tall, 0
+        spots[i], x, tall = (x, y), x + w, max(tall, h)
+    rows = [[kind, *spots[i], X, Y, c.shape[1], c.shape[0]] for i, (kind, X, Y, c) in enumerate(cells)]
+    dst = os.path.join(a.out, 'touch-%s.webp' % name)
+    if rows:
+        sheet = np.zeros((y + tall, max(r[1] + r[5] for r in rows), 3), np.uint8)
+        for r, (_k, _x, _y, c) in zip(rows, cells):
+            sheet[r[2]:r[2] + r[6], r[1]:r[1] + r[5]] = c
+        Image.fromarray(sheet).save(dst, lossless=True, quality=100, method=6)
+    elif os.path.exists(dst):
+        os.remove(dst)
+    with open(os.path.join(a.work, 'touch-%s.json' % name), 'w') as f:       # 何本か同時に動かしても、書き込みがぶつからない
+        json.dump(rows, f)
+    print('触れる物', name, len(rows), '/', len(items), flush=True)
+
+
+def touchable(a):
+    """押すと動く物の場所。今回切り出していない絵の分は touch.json から引き継ぐ。"""
+    out = json.load(open(TOUCH)) if os.path.exists(TOUCH) else {}
+    for f in os.listdir(a.work):
+        if re.match(r'touch-.*\.json$', f):
+            out[f[6:-5]] = json.load(open(os.path.join(a.work, f)))
+    with open(TOUCH, 'w') as f:
+        f.write('{\n%s\n}\n' % ',\n'.join('  "%s": %s' % (k, json.dumps(out[k])) for k in sorted(out) if out[k]))
+    return out
+
+
 def who(staff, shirt, style, rows):
     """見た目 → 人の印。b0・b1 は店の人、g0〜g7 は interiors.LOOKS の順の客。外観の窓に見える、どれでもない人は、まだいない番号にする。"""
     if staff:
@@ -345,8 +437,8 @@ def clear(o):
     return bool(ms) and all('glass' in m.name.lower() for m in ms)
 
 
-def folks(n, a):
-    """外観と店内に描き込まれた人。"""
+def both(n, a):
+    """外観と店内の両方。人（folk）と、押すと動く物（touch）を調べるとき。"""
     one_shop(n, a)
     if n > 1:
         one_room(n, a)
@@ -428,6 +520,8 @@ def one_room(n, a):
         return relief('room-%02d' % n, a)
     if a.what == 'folk':
         return folk('room-%02d' % n)
+    if a.what == 'touch':
+        return touch('room-%02d' % n, a)
     if a.what == 'seats':
         return covers(n, a, os.path.join(a.out, 'room-%02d.webp' % n))
     if a.what == 'shelf':
@@ -1325,6 +1419,7 @@ def index(a):
         shelves[n] = [*(round(v, 1) for v in foot(n)), round(stage.project(*showcase.SPOT[n][:2], 0)[1]), b[0], b[1], b[2] - b[0], b[3] - b[1]]
     lines = lambda d: ',\n'.join('    %d: %s' % (k, json.dumps(v)) for k, v in d.items())
     folk_ = ',\n'.join('    "%s": %s' % (k, json.dumps(v)) for k, v in json.load(open(FOLK)).items() if v)
+    touch_ = ',\n'.join('    "%s": %s' % (k, json.dumps(v)) for k, v in sorted(touchable(a).items()) if v)
     enter = ',\n'.join('    %d: %s' % (n, json.dumps(nearer(n))) for n in range(1, 17))
     doors = {}
     for n, (wide, tall, z, two) in DOORS.items():
@@ -1344,17 +1439,18 @@ def index(a):
                 ' * seats: ランク → 客が入れ替わる席 [seats-NN.webp 上の x, y, 舞台での x, y, 幅, 高さ, 家具の番号（fronts の何番目か）,\n'
                 ' *        座る場所の x, y（ここからは地面の座標）, 椅子の向き（45度単位）, 注文した所から椅子の横までの道, 椅子の横から帰りの列までの道, 席の高さの差, 立ち席なら 1]\n'
                 ' * folk: 背景の絵 → 絵に描き込まれていて動かない人 [頭の x, 頭の y, 足元の y, 誰か（web/cafe-talk.js の CAST。b は店の人、g は客）]\n'
+                ' * touch: 背景の絵 → 絵に描き込まれていて、押すと動く物 [種類, touch-….webp 上の x, y, 舞台での x, y, 幅, 高さ]\n'
                 ' * reliefs: 画素ごとの高さと日の当たり方の絵（relief-….webp）がある背景。人の影を物の形に沿って曲げるのに使う\n'
                 ' * shelves: ランク → コレクション棚 [足元の x, y, 奥行きの基準, 寄ったときの絵 shelf-NN.webp の x, y, 幅, 高さ（どれも舞台での値）]\n'
                 ' * goods: 光 → 棚に載る品 → [goods-光.webp 上の x, y, 棚の足元から測った x, y, 幅, 高さ]。絵は舞台の5倍の細かさ\n'
                 ' * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */\n'
-                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  doors: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  seats: {\n%s\n  },\n  folk: {\n%s\n  },\n  reliefs: %s,\n  shelves: {\n%s\n  },\n  goods: {\n%s\n  },\n  icons: %s,\n  decorIcons: %s\n};\n"
-                % (h.hexdigest()[:10], props_, decor_, enter, lines(doors), lines(shift), lines(fronts_), lines(seats_), folk_, json.dumps(reliefs), lines(shelves), rows('goods'), json.dumps(ICONS), json.dumps(list(decor.ITEMS))))
+                "window.CAFE_ART = {\n  v: '%s',\n  props: {\n%s\n  },\n  decor: {\n%s\n  },\n  enter: {\n%s\n  },\n  doors: {\n%s\n  },\n  spots: {\n%s\n  },\n  fronts: {\n%s\n  },\n  seats: {\n%s\n  },\n  folk: {\n%s\n  },\n  touch: {\n%s\n  },\n  reliefs: %s,\n  shelves: {\n%s\n  },\n  goods: {\n%s\n  },\n  icons: %s,\n  decorIcons: %s\n};\n"
+                % (h.hexdigest()[:10], props_, decor_, enter, lines(doors), lines(shift), lines(fronts_), lines(seats_), folk_, touch_, json.dumps(reliefs), lines(shelves), rows('goods'), json.dumps(ICONS), json.dumps(list(decor.ITEMS))))
 
 
 if __name__ == '__main__':
     q = argparse.ArgumentParser()
-    q.add_argument('what', choices=['shop', 'room', 'shelf', 'goods', 'seats', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index', 'paths', 'folk'])
+    q.add_argument('what', choices=['shop', 'room', 'shelf', 'goods', 'seats', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index', 'paths', 'folk', 'touch'])
     q.add_argument('ids', nargs='*', help='shop/room/shelf/thumb はランク、goods/props/decor/casts/actors は day dusk night space、icons は空か decor')
     q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
     q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
@@ -1380,4 +1476,4 @@ if __name__ == '__main__':
     if a.what == 'paths':
         paths([int(i) for i in a.ids] or range(1, 17), a)
     for i in a.ids if a.what not in ('icons', 'paths') else ():
-        dict(shop=one_shop, room=one_room, shelf=shelf, goods=goods, seats=seats, relief=reliefs, folk=folks, thumb=thumb, network=net, props=one_prop, decor=one_decor, casts=casts, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
+        dict(shop=one_shop, room=one_room, shelf=shelf, goods=goods, seats=seats, relief=reliefs, folk=both, touch=both, thumb=thumb, network=net, props=one_prop, decor=one_decor, casts=casts, actors=actors)[a.what](int(i) if i.isdigit() else i, a)

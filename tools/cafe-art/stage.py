@@ -232,14 +232,16 @@ def street_props(glow, trees=True):
         streetlamp(T((x, y, 0)), glow * 1.4)
     k = mat('#37504a', .5, .3)
     P = T((6.35, 6.5, 0))
-    cyl(P, .24, 0, .75, k, 20)
-    lathe(P, [(.26, .75), (.22, .9), (0, .94)], k, 20)
+    with touch('bin'):
+        cyl(P, .24, 0, .75, k, 20)
+        lathe(P, [(.26, .75), (.22, .9), (0, .94)], k, 20)
     P = T((-6.6, -6.4, 0))
     r = mat('#c9482f', .3, coat=.6)
-    cyl(P, .16, .0, .16, r, 18)
-    lathe(P, [(.12, .1), (.12, .5), (.15, .52), (.14, .62), (0, .72)], r, 18)
-    for a in (0, 180):
-        cyl(P @ T((0, 0, .38)) @ R(a) @ R(90, 'Y'), .05, .1, .19, r, 12)
+    with touch('hydrant'):
+        cyl(P, .16, .0, .16, r, 18)
+        lathe(P, [(.12, .1), (.12, .5), (.15, .52), (.14, .62), (0, .72)], r, 18)
+        for a in (0, 180):
+            cyl(P @ T((0, 0, .38)) @ R(a) @ R(90, 'Y'), .05, .1, .19, r, 12)
 
 
 # ------------------------------------------------------------------ 宇宙の足場
@@ -340,6 +342,7 @@ def space_back(seed, cols=('#0b1030', '#3b2a78', '#1f6f8f'), stars=900, w=W, h=H
     return Image.fromarray(np.clip(img + st + sb, 0, 255).astype(np.uint8))
 
 
+@touch('planet')
 def planet(p, r, kind='earth', tilt=20):
     """背景の惑星。並行投影なので奥へ置いても大きさは変わらない。p は画面上の (右, 上) の位置。"""
     e = math.radians(CAM['elev'])

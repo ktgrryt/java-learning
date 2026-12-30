@@ -1033,9 +1033,11 @@
 
     s.fx.forEach(function (p) {
       p.life += dt;
+      if (p.life < 0) { return; }      // 少し遅れて出てくる粒
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       if (p.kind === 'spark') { p.vx *= 1 - 1.7 * dt; p.vy = p.vy * (1 - 1.7 * dt) + (p.tiny ? 12 : 60) * dt; }
+      if (p.kind === 'drop') { p.vy += 620 * dt; }
       if (p.kind === 'petal') { p.x += Math.sin(p.life * 2 + p.spin) * 14 * dt; }
       if (p.grow) { p.size += p.grow * dt; }
     });
@@ -1715,9 +1717,9 @@
    * 店の扉。閉まっている間は店の絵のまま。開くときは、絵から扉の板だけを取って奥へ回し、
    * 空いた所に店内の明かりと、出入りする人を描く。扉は正面を向いているので、枠は長方形になる。
    */
-  function drawDoor(ctx, crowd, shop, light, level) {
+  function drawDoor(ctx, crowd, shop, light, level, open) {
     var d = (ART.doors || {})[level];
-    if (!d || crowd.door <= 0) { return; }
+    if (!d || open <= 0) { return; }
     var w = d[2] - d[0];
     var h = d[3] - d[1];
     var floor = Math.min(46, h * 0.36);
@@ -1741,7 +1743,7 @@
       drawPose(ctx, bodySheet(m, light), BODY, m, light, 0);
       if (seen[m.id]) { seen[m.id].edge = [d[0], w]; }      // 見えるのは扉の枠の中だけ
     });
-    var turn = ease(crowd.door) * 1.42;       // 開ききっても板の厚みが少し見える角度
+    var turn = ease(open) * 1.42;       // 開ききっても板の厚みが少し見える角度
     var leaf = w / d[4];
     for (var i = 0; i < d[4]; i++) {
       var hinge = i ? d[2] : d[0];
@@ -1750,7 +1752,7 @@
       // 蝶番の側を軸に、横は縮み、奥へ行くほど上へずれる
       ctx.transform(Math.cos(turn), -way * Math.sin(turn) * 0.5, 0, 1, hinge, d[1]);
       ctx.drawImage(shop.img, (i ? d[2] - leaf : d[0]) * shop.k, d[1] * shop.k, leaf * shop.k, h * shop.k, i ? -leaf : 0, 0, leaf, h);
-      ctx.fillStyle = 'rgba(30,14,6,' + 0.35 * crowd.door + ')';
+      ctx.fillStyle = 'rgba(30,14,6,' + 0.35 * open + ')';
       ctx.fillRect(i ? -leaf : 0, 0, leaf, h);
       ctx.restore();
     }
@@ -1823,6 +1825,7 @@
   }
 
   function drawFx(ctx, p) {
+    if (p.life < 0) { return; }
     var t = p.life / p.max;
     var far = p.tiny ? 1 : 1 - closeness(stage);      // 棚へ寄っている間は、手前の湯気や花びらを消す
     if (far <= 0) { return; }
@@ -1835,11 +1838,22 @@
       ctx.translate(p.x, p.y);
       ctx.rotate(p.spin + p.life * 1.4);
       ctx.scale(1, 0.45 + 0.4 * Math.abs(Math.sin(p.life * 2.2)));
-      ctx.fillStyle = '#f9b8cb';
+      ctx.fillStyle = p.color || '#f9b8cb';
       ctx.beginPath();
       ctx.arc(0, 0, p.size, 0, Math.PI * 1.55);
       ctx.fill();
       ctx.restore();
+    } else if (p.kind === 'drop') {
+      ctx.globalAlpha = Math.min(1, (1 - t) * 3) * far;
+      ctx.lineCap = 'round';
+      [['rgba(74,150,205,.75)', p.size * 1.6], ['rgba(232,247,255,.95)', p.size * 0.8]].forEach(function (c) {      // 明るい地面の上でも水に見えるよう、縁を濃くする
+        ctx.strokeStyle = c[0];
+        ctx.lineWidth = c[1];
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.vx * 0.022, p.y - p.vy * 0.022);
+        ctx.stroke();
+      });
     } else if (p.kind === 'meteor') {
       var g = ctx.createLinearGradient(p.x, p.y, p.x + 190, p.y - 80);
       g.addColorStop(0, 'rgba(255,255,255,.95)');
@@ -2101,6 +2115,7 @@
     }
     ctx.drawImage(shop.img, 0, 0, W, H);
     ctx.globalAlpha = 1;
+    if (s.fade >= 1) { drawTouched(ctx, s, inside, shop); }
     if (trim) { trim(); }     // 背景だけを整える。人や物はこのあと、薄くせずに描く
 
     var crowd = inside ? s.crowd : fromStreet(s.crowd);
@@ -2112,7 +2127,7 @@
     var names = open || inside === s.view.inside ? s.props
       : propsFor({ level: s.view.level, inside: inside, interior: s.view.interior, tiers: s.view.tiers, decor: s.view.decor, decorInside: s.view.decorInside });
     var land = groundOf(s, inside, names, light);
-    if (!inside) { drawDoor(ctx, crowd, shop, light, s.view.level); }
+    if (!inside) { drawDoor(ctx, crowd, shop, light, s.view.level, Math.max(crowd.door, knocked(s))); }
     var near = entry(s.view.level);
     var tone = toneOf(s.view.level, inside ? 'street' : 'outside');
     if (light !== 'space') { s.cars.forEach(function (m) { drawCarShade(ctx, m, light, land, inside ? near : [1, 0, 0], tone); }); }
@@ -2502,7 +2517,7 @@
 
   // ------------------------------------------------------- 押すと揺れる・喋る
 
-  /* 絵の中の物は押すと動き、人は喋る。設備と飾りはゴトゴト揺れ、車は小さく跳ねる。
+  /* 絵の中の物は押すと動き、人は喋る。設備と飾りはゴトゴト揺れ、車は小さく跳ねる。店の絵に描き込まれた木や街灯なども応える（touched）。
      人は動かさない。絵に描き込まれた人は動かせず、歩いている人だけが動くと不揃いになるため（店の人が描かれた設備 STAFFED も同じ）。
      押さなくても、たまに誰かが喋る。何を喋るかはここでは決めず、カフェ画面が渡した talk に聞く（web/cafe-talk.js）。 */
   var seen = {};                 // いま描いている側での、人の足元の位置と大きさ（人の番号 → { x, y, k, tall }）。押された人を選ぶため、
@@ -2652,7 +2667,206 @@
     return on && (!p.piece || inked(p.piece, x, y, GRACE));
   }
 
-  /** その点にある物か人。{ person } / { prop } / { car } / { shelf } / { good }（棚へ寄っている間は、棚の品だけ）。何も無ければ null。重なっていれば、手前に描いてあるものを選ぶ。 */
+  // ---- 店の絵に描き込まれた木・街灯など
+
+  /* 店の絵は1枚なので、押された物の所だけを切り抜き（形は touch-…。render.py の touch）、元の絵の上に少しずらして重ねる。
+     元の姿は下に残るので、動いても後ろに穴が開かない。葉のように輪郭の細かい物は、これで揺れて見える。
+     硬い物は二重に見えるので、大きくはずらさず、光や水や湯気で応える。 */
+  var STIR = { tree: 1.5, bush: 1.1, lamp: 1.6, hydrant: 1.5, bin: 0.7, planet: 1.8, crystal: 1.8, cup: 2.2, door: 1.7 };      // 動いている秒数
+  var spotted = {};       // 背景の絵 → その中の押せる物
+
+  /** 背景 name に描き込まれた、押すと動く物。形の絵がまだ届いていなければ空。 */
+  function spotsOf(s, side) {
+    var name = backdrop(s.view.level, !!side);
+    var rows = (ART.touch || {})[name] || [];
+    var img = pic('touch-' + name);
+    var out = spotted[name];
+    if (!out && (img || !rows.length)) {
+      Object.keys(spotted).forEach(function (old) { if (old.slice(-2) !== name.slice(-2)) { delete spotted[old]; cuts = {}; } });      // 前の店の切り抜きは、もう使わない
+      out = spotted[name] = rows.map(function (r, i) { return spot(img, name + '#' + i, r); });
+      var d = !side && (ART.doors || {})[s.view.level];
+      if (d) { out.push({ key: name + '#door', kind: 'door', x: d[0], y: d[1], w: d[2] - d[0], h: d[3] - d[1], core: function () { return [(d[0] + d[2]) / 2, (d[1] + d[3]) / 2]; } }); }
+    }
+    return out || [];
+  }
+  function spot(img, key, r) {
+    var o = { key: key, kind: r[0], x: r[3], y: r[4], w: r[5], h: r[6] };
+    var shape = null;
+    /** 見えている所（seen）と、手前の物に隠れている所（hidden）の形。使うときに初めて作る。 */
+    o.shape = function () {
+      if (shape) { return shape; }
+      var g = sheetOf(o.w, o.h);
+      g.drawImage(img, r[1], r[2], o.w, o.h, 0, 0, o.w, o.h);
+      var from = g.getImageData(0, 0, o.w, o.h).data;
+      shape = { on: [] };
+      ['seen', 'hidden'].forEach(function (part, c) {
+        var to = sheetOf(o.w, o.h);
+        var data = to.createImageData(o.w, o.h);
+        for (var i = 0; i < from.length; i += 4) {
+          if (from[i + c] > 127) {
+            data.data[i + 3] = 255;
+            if (!c) { shape.on.push(i / 4); }
+          }
+        }
+        to.putImageData(data, 0, 0);
+        shape[part] = to.canvas;
+      });
+      return shape;
+    };
+    /** 見えている所のうち、上から share（0〜1）の割合にある1点。 */
+    o.point = function (share) {
+      var on = o.shape().on;
+      var i = on[Math.min(on.length - 1, Math.floor(on.length * share))];
+      return [o.x + i % o.w, o.y + Math.floor(i / o.w)];
+    };
+    o.core = function () { return o.point(0.5); };
+    return o;
+  }
+  /** 絵の上の点にある、描き込まれた物。slack だけ外れた所まで見る。小さい物を先に選ぶ。 */
+  function spotAt(s, side, at, slack) {
+    var found = null;
+    spotsOf(s, side).forEach(function (o) {
+      if (at.x < o.x - slack || at.y < o.y - slack || at.x > o.x + o.w + slack || at.y > o.y + o.h + slack) { return; }
+      if (found && found.w * found.h <= o.w * o.h) { return; }
+      if (o.kind === 'door' || inked({ img: o.shape().seen, sx: 0, sy: 0, w: o.w, h: o.h, x: o.x, y: o.y, k: 1 }, at.x, at.y, Math.min(11, Math.max(1, slack)))) { found = o; }
+    });
+    return found;
+  }
+  function stirring(s, o) { return s.jolts[o.key] != null && s.clock - s.jolts[o.key] < STIR[o.kind]; }
+  /** いま、押されて扉がどれだけ開いているか（0〜1）。 */
+  function knocked(s) {
+    var at = s.jolts[backdrop(s.view.level, false) + '#door'];
+    var t = at == null ? 1 : (s.clock - at) / STIR.door;
+    return t < 1 ? clamp(Math.min(t * 5, (1 - t) * 4), 0, 1) : 0;
+  }
+
+  /** 描き込まれた物が押されたとき。葉・水・湯気などは、ここで1度に散らす。 */
+  function touched(s, o) {
+    if (stirring(s, o)) { return; }
+    s.jolts[o.key] = s.clock;
+    var i;
+    var p;
+    if (o.kind === 'tree' || o.kind === 'bush') {
+      var cut = cutOut(o, best(backdrop(s.view.level, !!sideOf(s))));
+      var n = o.kind === 'tree' ? clamp(Math.round(o.h / 14), 6, 18) : 4;
+      for (i = 0; i < n; i++) {
+        p = o.point(rnd(0.02, 0.6));
+        var c = cut.art.getContext('2d').getImageData((p[0] - o.x) * cut.k, (p[1] - o.y) * cut.k, 1, 1).data;      // 葉の色は、押された木の絵から取る（桜なら花びら、金の木なら金の葉）
+        var lift = function (v) { return Math.min(255, Math.round(v * 1.15 + 14)); };
+        s.fx.push({
+          kind: 'petal', x: p[0], y: p[1], vx: rnd(-26, 26), vy: rnd(18, 52), size: clamp(o.h / 45, 2, 5) * rnd(0.8, 1.2), spin: rnd(0, 6),
+          life: 0, max: o.kind === 'tree' ? rnd(1.6, 3.2) : rnd(0.8, 1.3), alpha: 1, color: 'rgb(' + lift(c[0]) + ',' + lift(c[1]) + ',' + lift(c[2]) + ')'
+        });
+      }
+    } else if (o.kind === 'hydrant') {
+      for (i = 0; i < 70; i++) {
+        s.fx.push({
+          kind: 'drop', x: o.x + o.w / 2 + rnd(-2, 2), y: o.y + 16, vx: rnd(-58, 58), vy: -rnd(230, 350), size: rnd(1.8, 3.4), life: -i * 0.012, max: rnd(0.8, 1.05), alpha: 1
+        });
+      }
+    } else if (o.kind === 'cup') {
+      for (i = 0; i < 9; i++) {
+        s.fx.push({
+          kind: 'puff', x: o.x + o.w * rnd(0.35, 0.65), y: o.y + o.h * 0.3, vx: rnd(-8, 12), vy: -rnd(26, 46), size: o.w * 0.12, grow: o.w * 0.12, life: -i * 0.09, max: rnd(1.5, 2.1), alpha: 0.95
+        });
+      }
+    } else if (o.kind === 'planet') {
+      for (i = 0; i < 3; i++) {
+        s.fx.push({ kind: 'meteor', x: clamp(o.x + o.w / 2 + rnd(150, 520), 300, W + 100), y: o.y + rnd(-90, 120), vx: -900, vy: 380, life: -i * 0.22, max: 0.9, alpha: 1 });
+      }
+    } else if (o.kind === 'crystal') {
+      for (i = 0; i < 8; i++) {
+        p = o.point(rnd(0, 1));
+        s.fx.push({ kind: 'glint', x: p[0], y: p[1], vx: 0, vy: 0, size: rnd(5, 11), life: -i * 0.13, max: rnd(0.5, 0.9), alpha: 0.9, color: '215,232,255' });
+      }
+    }
+  }
+
+  var cuts = {};        // 切り抜いた絵。{ key: { k, art, puffs } }。押された物の分だけ作り、動き終えたら捨てる
+  /** 押された物の切り抜き。木と茂みは、柔らかい縁のかたまり（puffs）にも分けておく。 */
+  function cutOut(o, shop) {
+    var cut = cuts[o.key];
+    if (cut && cut.k === shop.k) { return cut; }
+    var clipped = function (paint) {
+      var g = sheetOf(o.w * shop.k, o.h * shop.k);
+      paint(g);
+      return g.canvas;
+    };
+    var art = clipped(function (g) {
+      g.drawImage(shop.img, o.x * shop.k, o.y * shop.k, o.w * shop.k, o.h * shop.k, 0, 0, o.w * shop.k, o.h * shop.k);
+      g.globalCompositeOperation = 'destination-in';
+      g.drawImage(o.shape().seen, 0, 0, o.w * shop.k, o.h * shop.k);
+    });
+    cut = cuts[o.key] = { k: shop.k, art: art, puffs: [], layer: sheetOf(o.w * shop.k, o.h * shop.k) };
+    if (o.kind === 'tree' || o.kind === 'bush') {
+      var r = Math.max(12, Math.min(o.w, o.h) * 0.24);
+      for (var y = r * 0.7, row = 0; y < o.h * (o.kind === 'tree' ? 0.72 : 1); y += r * 0.95, row++) {      // 木の下のほうは幹なので、分けない
+        for (var x = r * (row % 2 ? 0.6 : 1.1); x < o.w; x += r * 1.1) {
+          cut.puffs.push({ x: x, y: y, r: r, turn: rnd(0, 6), pace: rnd(0.85, 1.2) });
+        }
+      }
+      cut.puffs.forEach(function (p) {
+        var g = sheetOf(p.r * 2 * shop.k, p.r * 2 * shop.k);
+        g.drawImage(art, (p.r - p.x) * shop.k, (p.r - p.y) * shop.k);
+        g.globalCompositeOperation = 'destination-in';
+        var soft = g.createRadialGradient(p.r * shop.k, p.r * shop.k, p.r * shop.k * 0.45, p.r * shop.k, p.r * shop.k, p.r * shop.k);
+        soft.addColorStop(0, 'rgba(0,0,0,1)');
+        soft.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = soft;
+        g.fillRect(0, 0, p.r * 2 * shop.k, p.r * 2 * shop.k);
+        p.img = g.canvas;
+      });
+    }
+    return cut;
+  }
+
+  /** 押されて動いている、描き込まれた物を、店の絵のすぐ上に重ねる。 */
+  function drawTouched(ctx, s, inside, shop) {
+    spotsOf(s, inside ? 1 : 0).forEach(function (o) {
+      if (o.kind === 'door' || s.jolts[o.key] == null) { return; }
+      var t = (s.clock - s.jolts[o.key]) / STIR[o.kind];
+      if (t >= 1) { delete cuts[o.key]; delete s.jolts[o.key]; return; }
+      if (o.kind === 'hydrant' || o.kind === 'cup') { return; }      // 水と湯気だけで応える
+      var cut = cutOut(o, shop);
+      if (o.kind === 'lamp' || o.kind === 'planet' || o.kind === 'crystal') {
+        // 光る物は、自分の絵を明るく重ねる。街灯は2度またたき、ほかはゆっくり明るくなって戻る
+        var glow = o.kind === 'lamp' ? Math.pow(Math.sin(Math.PI * t * 2), 2) * (1 - t * 0.4) : Math.sin(Math.PI * t);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = glow * ({ planet: 0.2, crystal: 0.32 }[o.kind] || 0.65);
+        if (o.kind !== 'lamp') {
+          ctx.drawImage(cut.art, o.x, o.y, o.w, o.h);
+        } else {
+          var top = o.point(0);
+          var wide = o.h * 0.42;
+          ctx.drawImage(dot('255,214,140'), top[0] - wide, top[1] + o.h * 0.09 - wide, wide * 2, wide * 2);
+          ctx.drawImage(dot('255,240,205'), top[0] - wide / 3, top[1] + o.h * 0.09 - wide / 3, wide / 1.5, wide / 1.5);
+        }
+        ctx.restore();
+        return;
+      }
+      var g = cut.layer;
+      var power = Math.pow(1 - t, 1.3) * Math.min(1, t * 12);
+      var clock = s.clock - s.jolts[o.key];
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'source-over';
+      g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+      // 根元を動かさず、上へ行くほど大きく傾ける
+      var lean = Math.sin(clock * (o.kind === 'bin' ? 44 : 17)) * power * (o.kind === 'bin' ? 0.05 : 0.026);
+      g.setTransform(1, 0, -lean, 1, lean * o.h * cut.k, 0);
+      g.drawImage(cut.art, 0, 0);
+      cut.puffs.forEach(function (p) {      // 葉のかたまりは、てんでに揺れる
+        var far = Math.min(7, p.r * 0.17) * power * cut.k;
+        g.drawImage(p.img, (p.x - p.r) * cut.k + Math.sin(clock * 27 * p.pace + p.turn) * far, (p.y - p.r) * cut.k + Math.cos(clock * 23 * p.pace + p.turn * 2) * far * 0.7);
+      });
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'destination-out';      // 手前の物に隠れている所へは、はみ出さない
+      g.drawImage(o.shape().hidden, 0, 0, g.canvas.width, g.canvas.height);
+      ctx.drawImage(g.canvas, o.x, o.y, o.w, o.h);
+    });
+  }
+
+  /** その点にある物か人。{ person } / { prop } / { car } / { shelf } / { spot }（絵に描き込まれた物）/ { good }（棚へ寄っている間は、棚の品だけ）。何も無ければ null。重なっていれば、手前に描いてあるものを選ぶ。 */
   function under(s, clientX, clientY, slack) {
     var at = fromStage(s, clientX, clientY);
     var near = (slack || 4) * at.reach;
@@ -2697,7 +2911,10 @@
       if (!(prop && prop.depth > stand) && !(person && person.depth > stand)) { return { shelf: true }; }
     }
     if (person && !(prop && prop.depth > person.depth)) { return { person: person }; }      // 品の陰にいる人より、手前の品が先
-    prop = prop || foremost(near);
+    if (prop) { return { prop: prop.name }; }
+    var spot = spotAt(s, side, at, 0);       // 絵に描き込まれた木など。ぴったり当たっていれば、少し外れた品や車より先
+    if (spot) { return { spot: spot }; }
+    prop = foremost(near);
     if (prop) { return { prop: prop.name }; }
     var car = s.cars.filter(function (m) {
       if (!m.spot) { return false; }
@@ -2705,11 +2922,13 @@
       var dy = (at.y - (m.spot[1] - 40) * e[0] - e[2]) / (78 * e[0]);
       return dx * dx + dy * dy < 1;
     }).pop();
-    return car ? { car: car } : null;
+    if (car) { return { car: car }; }
+    spot = spotAt(s, side, at, near);
+    return spot && { spot: spot };
   }
 
-  /** 押しても何も起きない所（何も無いか、店の人が描かれた設備）。 */
-  function silent(hit) { return !hit || STAFFED.indexOf(hit.prop) >= 0; }
+  /** 押しても何も起きない所（何も無いか、店の人が描かれた設備。動きを控える設定なら、動くだけの物も）。 */
+  function silent(hit) { return !hit || STAFFED.indexOf(hit.prop) >= 0 || !!hit.spot && reducedMotion(); }
   /** 押された所の物を動かす。人なら、動かさずに必ず喋らせる。何かあれば true。 */
   function poke(clientX, clientY, slack) {
     var s = stage;
@@ -2729,6 +2948,8 @@
       }
     } else if (hit.prop) {
       if (!reducedMotion() && !jolting(s, hit.prop)) { s.jolts[hit.prop] = s.clock; }
+    } else if (hit.spot) {
+      touched(s, hit.spot);
     } else if (hit.car) {
       hit.car.hop = s.clock;
     } else {
@@ -3031,6 +3252,7 @@
     if (s.onShelf) { load('shelf-' + two(s.view.level), wake); }      // 棚へ寄ったとき、待たせずに見せる
     [false, true].forEach(function (inside) {
       var name = backdrop(s.view.level, inside);
+      if ((ART.touch || {})[name]) { load('touch-' + name, wake); }
       if ((ART.reliefs || []).indexOf(name) >= 0) { load('relief-' + name, wake); }
     });
   }
@@ -3138,7 +3360,7 @@
     },
     at: function (x, y) {      // その点を押すと誰（何）が答えるか
       var hit = stage && stage.view ? under(stage, x, y) : null;
-      return !hit ? null : hit.person ? hit.person.key : hit.prop || hit.good || (hit.shelf ? 'shelf' : 'car');
+      return !hit ? null : hit.person ? hit.person.key : hit.prop || hit.good || (hit.spot ? hit.spot.key : hit.shelf ? 'shelf' : 'car');
     },
     walkers: function () { return stage ? stage.crowd.people : []; },      // 動く人（folk の key は 'm' + id）
     cars: function () { return stage ? stage.cars.map(function (m) { return { way: m.dist, x: m.x, y: m.y }; }) : []; },       // 走っている車
@@ -3157,9 +3379,20 @@
         return { name: name, shaking: jolting(s, name), x: box.left + (at[0] - from.x) * from.k, y: box.top + (at[1] - from.y) * from.k };
       }).filter(Boolean);
     },
+    spots: function () {       // 絵に描き込まれた、押すと動く物と、押す所（画面の座標）、いま動いているか
+      var s = stage;
+      if (!s || !s.view) { return []; }
+      var box = s.canvas.getBoundingClientRect();
+      var from = onCanvas(s, box.left, box.top);
+      return spotsOf(s, sideOf(s)).map(function (o) {
+        var p = o.core();
+        var at = p && toStage(s, p[0], p[1]);
+        return at && { key: o.key, kind: o.kind, moving: stirring(s, o), x: box.left + (at[0] - from.x) * from.k, y: box.top + (at[1] - from.y) * from.k };
+      }).filter(Boolean);
+    },
     castNames: castNames,
     gapOf: gapOf,
     tracks: TRACKS,
-    itemProps: ITEM_PROPS, interior: INTERIOR, staffed: STAFFED
+    itemProps: ITEM_PROPS, interior: INTERIOR, staffed: STAFFED, stir: STIR
   };
 })();
