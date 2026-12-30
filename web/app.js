@@ -3927,6 +3927,12 @@
     });
   }
 
+  /**
+   * 問題のブックマークを付け外しする。
+   *
+   * 成功しても通知は出さない（クイズのしおりも同じ）。押したボタンの塗りが変わるので
+   * 見れば分かる。失敗したときは見た目が変わらないだけなので、そちらは通知で知らせる。
+   */
   function toggleBookmark(lessonId, taskId, button) {
     if (button) { button.disabled = true; }
     api('bookmark', { lessonId: lessonId, taskId: taskId })
@@ -3944,9 +3950,6 @@
         } else if (button) {
           applyBookmarkButton(button, res.bookmarked);
         }
-        toast(res.bookmarked
-          ? '★ ブックマークに入れました'
-          : '☆ ブックマークを外しました');
       })
       .catch(toastError)
       .then(function () {
@@ -3985,9 +3988,6 @@
         } else if (button) {
           applyBookmarkButton(button, res.bookmarked);
         }
-        toast(res.bookmarked
-          ? 'クイズにしおりを付けました'
-          : '☆ クイズのしおりを外しました');
       })
       .catch(toastError)
       .then(function () {
@@ -8635,7 +8635,7 @@
     if (empty) {
       title = '解いた項目はありませんでした';
     } else if (perfect) {
-      title = '全' + numberText(totalItems) + '問クリア！おつかれさま';
+      title = '全' + numberText(totalItems) + '問クリア！';
     } else if (totalItems > 0) {
       title = numberText(solvedCount) + ' / ' + numberText(totalItems) + '問 解きました！';
     } else {

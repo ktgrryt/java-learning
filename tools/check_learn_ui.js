@@ -1305,9 +1305,12 @@ const HELPERS = `window.__t = {
       if (l.id === '${QUIZ_LESSON}') { lesson = l; }
     }));
     return { on: !!on, pressed: btn.getAttribute('aria-pressed'),
+             toast: (document.getElementById('toast') || {}).textContent || '',
              saved: (lesson && lesson.quizBookmarks) || [] };
   })()`);
   check(marked.on && marked.pressed === 'true', 'クイズにしおりを付けられる', marked);
+  check(!/しおり|ブックマーク/.test(marked.toast),
+    'しおりを付けても通知は出さない（ボタンを見れば分かる）', marked.toast);
   check(marked.saved[0] === true && marked.saved[1] === false,
     '付けた1問だけがサーバに残る（/api/state の quizBookmarks）', marked.saved);
 
