@@ -1277,7 +1277,7 @@
     here.forEach(function (o) {
       var work = null;
       land.todo.push(function (due) {
-        work = work || bendProp(land.data, o, light);
+        work = work || bendProp(land.data, base.data, o, light);
         if (!work.step(due)) { return true; }      // 大きな品は、続きを次のコマで
         land.props[o.name] = work.end();
       });
@@ -1300,7 +1300,7 @@
    * 物の形に沿わせた影（bent）を代わりに敷く。曲げなくてよい影も、背景の影と色が揃うように、絵から抜いて bent へ移す。
    * step(締め切り) で計算を進め、終われば true。end() が結果で、直す所が無ければ null。
    */
-  function bendProp(map, o, light) {
+  function bendProp(map, base, o, light) {
     var box = o.box;
     var bw = box.w;
     var bh = box.h;
@@ -1345,7 +1345,38 @@
         var was = shade(x, y);
         var now = 0;
         if (!was && (!rise || !lit)) { continue; }      // ほとんどの画素はここで済む
-        if (body(x, y)) { continue; }
+        if (body(x, y)) {
+          // 品がクリックで宙に浮いたとき、下の影に体の形の穴が見えないよう、
+          // 品に隠れた床の影も relief の青チャンネル（was）から bent へ描いておく。
+          // 品の絵（cut）は削らず、背景の高さ・日なたは品を載せる前の base を見る。
+          var bLit = base[q + 1];
+          var bRise = rises[base[q]];
+          var bNow = 0;
+          if (bRise && bLit) {
+            var bu = x + bRise * to.vx;
+            var bv = y + bRise * to.vy;
+            if (bu >= -1 && bv >= -1 && bu <= bw && bv <= bh) {
+              var bu0 = Math.floor(bu);
+              var bv0 = Math.floor(bv);
+              bu -= bu0;
+              bv -= bv0;
+              bNow = (shade(bu0, bv0) * (1 - bu) + shade(bu0 + 1, bv0) * bu) * (1 - bv)
+                + (shade(bu0, bv0 + 1) * (1 - bu) + shade(bu0 + 1, bv0 + 1) * bu) * bv;
+              bNow *= clamp((tall - bRise) / 0.5, 0, 1);
+              if (bNow > 1 && bRise > 0.1 && sunward(x, y, bRise)) { bNow = 0; }
+            }
+          } else if (bLit) {
+            bNow = was;
+          }
+          if (bNow > 1) {
+            var bp = (j * w + i) * 4;
+            bent.data[bp] = color[0];
+            bent.data[bp + 1] = color[1];
+            bent.data[bp + 2] = color[2];
+            bent.data[bp + 3] = bNow * bLit / 255 * DEEP;
+          }
+          continue;
+        }
         if (rise && lit) {
           var u = x + rise * to.vx;
           var v = y + rise * to.vy;
@@ -1402,14 +1433,31 @@
         if (rest < 1 || body(x, y)) { continue; }
         var off = Math.max(Math.abs(o.look[a] - DARK[light][0]), Math.abs(o.look[a + 1] - DARK[light][1]), Math.abs(o.look[a + 2] - DARK[light][2]));
         var part = clamp((44 - off) / 20, 0, 1);
-        if (!part) { continue; }
         var p = (row * w + x + box.x - left) * 4;
-        bent.data[p] = color[0];
-        bent.data[p + 1] = color[1];
-        bent.data[p + 2] = color[2];
-        bent.data[p + 3] += rest * part * DEEP;
-        cut.data[a + 3] += (255 - cut.data[a + 3]) * part;
-        any += rest * part;
+        if (part) {
+          bent.data[p] = color[0];
+          bent.data[p + 1] = color[1];
+          bent.data[p + 2] = color[2];
+          bent.data[p + 3] += rest * part * DEEP;
+          cut.data[a + 3] += (255 - cut.data[a + 3]) * part;
+          any += rest * part;
+        }
+        // 体のきわの半透明画素（葉や鉢の縁）は影色から外れて part が小さくなるため、
+        // 跳ねたときに縁取り状の隙間が出ないよう、床が日なたなら relief の影で下限を補う。
+        if (part < 1) {
+          var q = ((box.y + y) * W + box.x + x) * 4;
+          var bLit = base[q + 1];
+          var was = shade(x, y);
+          if (was > 1 && bLit && !rises[base[q]]) {
+            var fill = was * bLit / 255 * DEEP;
+            if (bent.data[p + 3] < fill) {
+              bent.data[p] = color[0];
+              bent.data[p + 1] = color[1];
+              bent.data[p + 2] = color[2];
+              bent.data[p + 3] = fill;
+            }
+          }
+        }
       }
     };
     var j = 0;
