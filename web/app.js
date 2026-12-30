@@ -7016,54 +7016,47 @@
         '<div class="sample-head">' +
         '  <span class="sample-caption">' + esc(sample.caption) + '</span>' +
         '  <div class="sample-actions">' +
-        '    <button class="ghost-btn small sample-edit-btn" type="button" aria-pressed="false">編集して試す</button>' +
         '    <button class="ghost-btn small sample-reset-btn" type="button" hidden>元に戻す</button>' +
         '    <button class="run-btn small sample-run-btn" type="button" data-i="' + index + '">実行する</button>' +
         '  </div>' +
         '</div>' +
-        '<pre class="code sample-view"><code>' + (isSql ? hlSql : hlJava)(sample.code) + '</code></pre>' +
-        '<div class="sample-edit-wrap" hidden>' +
-        '  <textarea class="sample-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="サンプルコードの編集"></textarea>' +
+        '<div class="sample-editor-host"></div>' +
         (hasStdin
-          ? '  <label class="sample-stdin-row"><span>入力（stdin）</span><textarea class="sample-stdin-input" rows="2" spellcheck="false"></textarea></label>'
+          ? '<label class="sample-stdin-row"><span>入力（stdin）</span><textarea class="sample-stdin-input" rows="2" spellcheck="false"></textarea></label>'
           : '') +
-        '  <p class="sample-edit-hint">数値を変えたり行を足したりして、動きの違いを確かめられます（Ctrl+Enter / ⌘+Enter でも実行）。</p>' +
-        '</div>' +
+        '<p class="sample-edit-hint">コードはそのまま書き換えて試せます（Ctrl+Enter / ⌘+Enter でも実行）。</p>' +
         '<div class="sample-out" hidden></div>';
 
-      var pre = box.querySelector('.sample-view');
-      var editWrap = box.querySelector('.sample-edit-wrap');
-      var editor = box.querySelector('.sample-editor');
+      var editorHost = box.querySelector('.sample-editor-host');
       var stdinInput = box.querySelector('.sample-stdin-input');
-      var editBtn = box.querySelector('.sample-edit-btn');
       var resetBtn = box.querySelector('.sample-reset-btn');
       var runBtn = box.querySelector('.sample-run-btn');
       var out = box.querySelector('.sample-out');
 
-      editor.value = sample.code;
-      editor.rows = Math.min(22, Math.max(5, sample.code.split('\n').length + 1));
-      if (stdinInput) { stdinInput.value = sample.stdin || ''; }
+      var editor = new window.JQEditor(editorHost, {
+        language: isSql ? 'sql' : 'java',
+        ariaLabel: sample.caption ? sample.caption + 'のサンプルコード' : 'サンプルコードの編集'
+      });
+      editor.setValue(sample.code);
+      var initialCode = editor.getValue();
 
-      var editing = false;
-      function syncReset() {
-        var dirty = editor.value !== sample.code
-          || (stdinInput && stdinInput.value !== (sample.stdin || ''));
-        resetBtn.hidden = !editing || !dirty;
+      var initialStdin = '';
+      if (stdinInput) {
+        stdinInput.value = sample.stdin || '';
+        stdinInput.rows = Math.min(6, Math.max(2, String(sample.stdin).split('\n').length));
+        initialStdin = stdinInput.value;
       }
 
-      function toggleEdit() {
-        editing = !editing;
-        pre.hidden = editing;
-        editWrap.hidden = !editing;
-        editBtn.setAttribute('aria-pressed', String(editing));
-        editBtn.textContent = editing ? '表示に戻す' : '編集して試す';
-        syncReset();
-        if (editing) { editor.focus(); }
+      function syncReset() {
+        var dirty = editor.getValue() !== initialCode
+          || (stdinInput && stdinInput.value !== initialStdin);
+        resetBtn.hidden = !dirty;
       }
 
       function runSample() {
-        var codeToRun = editing ? editor.value : sample.code;
-        var stdinToRun = (editing && stdinInput) ? stdinInput.value : (sample.stdin || '');
+        if (runBtn.disabled) { return; }
+        var codeToRun = editor.getValue();
+        var stdinToRun = stdinInput ? stdinInput.value : (sample.stdin || '');
         runBtn.disabled = true;
         runBtn.textContent = '実行中…';
         out.hidden = false;
@@ -7086,29 +7079,23 @@
           });
       }
 
-      editBtn.addEventListener('click', toggleEdit);
+      editor.onSubmit = runSample;
+      editor.input.addEventListener('input', syncReset);
+      editor.input.addEventListener('compositionend', syncReset);
+      if (stdinInput) {
+        stdinInput.addEventListener('input', syncReset);
+        stdinInput.addEventListener('keydown', function (e) {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            runSample();
+          }
+        });
+      }
       resetBtn.addEventListener('click', function () {
-        editor.value = sample.code;
+        editor.setValue(sample.code);
         if (stdinInput) { stdinInput.value = sample.stdin || ''; }
         syncReset();
         editor.focus();
-      });
-      editor.addEventListener('input', syncReset);
-      if (stdinInput) { stdinInput.addEventListener('input', syncReset); }
-      editor.addEventListener('keydown', function (e) {
-        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-          e.preventDefault();
-          runSample();
-          return;
-        }
-        if (e.key === 'Tab') {
-          e.preventDefault();
-          var start = editor.selectionStart;
-          var end = editor.selectionEnd;
-          editor.value = editor.value.slice(0, start) + '    ' + editor.value.slice(end);
-          editor.selectionStart = editor.selectionEnd = start + 4;
-          syncReset();
-        }
       });
       runBtn.addEventListener('click', runSample);
       host.appendChild(box);

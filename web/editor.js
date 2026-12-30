@@ -287,6 +287,7 @@
       var value = el.value;
       el.value = value.slice(0, el.selectionStart) + text + value.slice(el.selectionEnd);
       el.selectionStart = el.selectionEnd = start + text.length;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
     }
     if (selectStart !== undefined) {
       el.selectionStart = start + selectStart;

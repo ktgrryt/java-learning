@@ -858,6 +858,101 @@ const KEYS = {
       `プロジェクト型（${projectTask.lessonId}#${projectTask.taskId}）の編集欄は列の高さのまま`, pane);
   }
 
+  // 解説のサンプルコードはボタンを押さずにそのまま編集でき、変更が入ったときだけ
+  // 「元に戻す」ボタンが現れること。
+  await openLesson(LESSON);
+  const sampleInit = await ev(`(() => {
+    const box = document.querySelector('.card-sample');
+    if (!box) { return { missing: true }; }
+    const input = box.querySelector('.editor-input');
+    const hl = box.querySelector('.editor-highlight code');
+    return {
+      hasEditBtn: !!box.querySelector('.sample-edit-btn'),
+      resetHidden: box.querySelector('.sample-reset-btn').hidden,
+      hasTokens: hl.querySelectorAll('[class^="tok-"]').length > 0,
+      height: Math.round(input.getBoundingClientRect().height),
+      value: input.value
+    };
+  })()`);
+  check(!sampleInit.missing && !sampleInit.hasEditBtn && sampleInit.resetHidden
+    && sampleInit.hasTokens && sampleInit.height < 275,
+    '解説のサンプルは最初から色付きで直接編集でき、「元に戻す」は未変更時に隠れている', sampleInit);
+
+  const sampleFlow = await ev(`(async () => {
+    const box = document.querySelector('.card-sample');
+    const input = box.querySelector('.editor-input');
+    const reset = box.querySelector('.sample-reset-btn');
+    const out = box.querySelector('.sample-out');
+    const orig = input.value;
+    const marker = 'SAMPLE_DIRECT_EDIT_OK';
+    input.focus();
+    input.value = orig.replace(/"[^"]*"/, '"' + marker + '"');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const shownOnEdit = !reset.hidden;
+
+    // Ctrl+Enter で変更後のコードがそのまま実行される
+    input.dispatchEvent(new KeyboardEvent('keydown',
+      { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+    let outputText = '';
+    for (let i = 0; i < 40; i++) {
+      outputText = out.textContent || '';
+      if (outputText.indexOf(marker) >= 0) { break; }
+      await new Promise(r => setTimeout(r, 200));
+    }
+
+    // 「元に戻す」で元のコードへ戻り、ボタンも再び隠れる
+    reset.click();
+    const afterResetHidden = reset.hidden;
+    const afterResetRestored = input.value === orig;
+
+    // 手動で元へ戻したときもボタンが隠れる
+    input.value = orig + ' ';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const dirtyAgain = !reset.hidden;
+    input.value = orig;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const cleanAgain = reset.hidden;
+
+    return { shownOnEdit, ranModified: outputText.indexOf(marker) >= 0,
+             afterResetHidden, afterResetRestored, dirtyAgain, cleanAgain };
+  })()`);
+  check(sampleFlow.shownOnEdit && sampleFlow.ranModified
+    && sampleFlow.afterResetHidden && sampleFlow.afterResetRestored
+    && sampleFlow.dirtyAgain && sampleFlow.cleanAgain,
+    'サンプルを直接書き換えると「元に戻す」が出て実行でき、戻すとボタンが消える', sampleFlow);
+
+  // stdin付きサンプルでも入力欄が最初から出ており、変更で「元に戻す」が現れて復元できる
+  const stdinLesson = await ev(`(async () => {
+    const state = await (await fetch('/api/state')).json();
+    let found = null;
+    state.chapters.forEach(ch => ch.lessons.forEach(l => (l.samples || []).forEach(s => {
+      if (!found && s.language !== 'sql' && s.stdin != null && String(s.stdin) !== '') {
+        found = l.id;
+      }
+    })));
+    return found;
+  })()`);
+  if (stdinLesson) {
+    await openLesson(stdinLesson);
+    const stdinFlow = await ev(`(() => {
+      const box = Array.from(document.querySelectorAll('.card-sample'))
+        .find(b => b.querySelector('.sample-stdin-input'));
+      if (!box) { return { missing: true }; }
+      const st = box.querySelector('.sample-stdin-input');
+      const reset = box.querySelector('.sample-reset-btn');
+      const orig = st.value;
+      const before = reset.hidden;
+      st.value = orig + '\\n99';
+      st.dispatchEvent(new Event('input', { bubbles: true }));
+      const after = reset.hidden;
+      reset.click();
+      return { before, after, resetHidden: reset.hidden, restored: st.value === orig };
+    })()`);
+    check(!stdinFlow.missing && stdinFlow.before && !stdinFlow.after
+      && stdinFlow.resetHidden && stdinFlow.restored,
+      `stdin付きサンプル（${stdinLesson}）でも入力の変更で「元に戻す」が出て復元できる`, stdinFlow);
+  }
+
   const heightErrors = await ev(`window.__jqErrors || []`);
   check(heightErrors.length === 0, '高さを変えた画面でも例外が出ていない', heightErrors);
 
@@ -870,7 +965,7 @@ const KEYS = {
     + `テキストブロック・位置の追従・候補の移動（↑↓ と Ctrl+P/N）・定型の短縮（sysout）・`
     + `後置の \`[]\` を含む配列の宣言・型を辿れる範囲（new・複数宣言・case・自分のメソッド・キャスト・var）・`
     + `Tabの字下げ・行コメントの切り替え・解説の折りたたみ・${TIP_LESSON} の解説にある \`sysout\` の案内・`
-    + `編集欄の高さ（行数に追随・下限と上限・つまみを尊重）を確認しました${RESET}`);
+    + `編集欄の高さ（行数に追随・下限と上限・つまみを尊重）・解説サンプルの直接編集を確認しました${RESET}`);
 })().catch(e => {
   console.error(`${RED}検査を実行できませんでした: ${e.message}${RESET}`);
   process.exit(1);
