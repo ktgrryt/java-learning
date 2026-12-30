@@ -65,6 +65,7 @@
         "②は `MiniDi.container().bind(PriceRepository.class, InMemoryPriceRepository.class)` です。左が「必要と言われる型」、右が「実際に作るクラス」です。"
       ],
       "solution": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface PriceRepository {\n    Integer find(String name);\n}\n\nclass InMemoryPriceRepository implements PriceRepository {\n    private final Map<String, Integer> data = Map.of(\"book\", 1200, \"pen\", 150);\n\n    public Integer find(String n) {\n        return data.get(n);\n    }\n}\n\nclass PriceService {\n    private final PriceRepository repository;\n\n    @Inject\n    PriceService(PriceRepository repository) {\n        this.repository = repository;\n    }\n\n    String show(String name) {\n        Integer p = repository.find(name);\n        return p == null ? \"not found\" : \"price=\" + p;\n    }\n}\n\npublic class DiPrice {\n    public static void main(String[] args) {\n        String name = new Scanner(System.in).nextLine();\n        MiniDi di = MiniDi.container().bind(PriceRepository.class, InMemoryPriceRepository.class);\n        System.out.println(di.get(PriceService.class).show(name));\n    }\n}\n",
+      "solutionNote": "コンストラクタに `@Inject` を付けて依存を外部から受け取る「コンストラクタ注入」にすると、フィールドを `final` にでき、必要な依存が欠けた状態でインスタンス化されるのを防げます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -94,6 +95,7 @@
             "②は `MiniDi.container().bind(PriceRepository.class, StubPriceRepository.class)` です。`di.get(PriceService.class).price(n)` を出力します。"
           ],
           "solution": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface PriceRepository {\n    Integer find(String n);\n}\n\nclass RealPriceRepository implements PriceRepository {\n    public Integer find(String n) {\n        throw new IllegalStateException(\"DBへ接続してはいけません\");\n    }\n}\n\nclass StubPriceRepository implements PriceRepository {\n    public Integer find(String n) {\n        return 999;\n    }\n}\n\nclass PriceService {\n    private final PriceRepository r;\n\n    @Inject\n    PriceService(PriceRepository r) {\n        this.r = r;\n    }\n\n    int price(String n) {\n        return r.find(n);\n    }\n}\n\npublic class DiTest {\n    public static void main(String[] args) {\n        String n = new Scanner(System.in).nextLine();\n        MiniDi di = MiniDi.container().bind(PriceRepository.class, StubPriceRepository.class);\n        System.out.println(di.get(PriceService.class).price(n));\n    }\n}\n",
+          "solutionNote": "`PriceService` のコードを1行も変えずに、DI コンテナの登録先だけ `RealPriceRepository` から `StubPriceRepository` に差し替えられます。外部 DB なしで高速・決定的なテストが書けるのが DI の最大の恩恵です。",
           "sourceChecks": [
             {
               "pattern": "\\bbind\\s*\\(\\s*PriceRepository\\s*\\.\\s*class",
@@ -184,6 +186,7 @@
         }
       ],
       "solution": "import jakarta.inject.Inject;\nimport jakarta.enterprise.context.ApplicationScoped;\n\n@ApplicationScoped\nclass Sequence {\n    private int value;\n\n    int next() {\n        return ++value;\n    }\n}\n\nclass OrderService {\n    private final Sequence sequence;\n\n    @Inject\n    OrderService(Sequence s) {\n        this.sequence = s;\n    }\n\n    String create() {\n        return \"ORD-\" + sequence.next();\n    }\n}\n\npublic class DiScope {\n    public static void main(String[] args) {\n        MiniDi d = MiniDi.container();\n        OrderService x = d.get(OrderService.class), y = d.get(OrderService.class);\n        System.out.println(x.create());\n        System.out.println(y.create());\n    }\n}\n",
+      "solutionNote": "`@ApplicationScoped` を付けるとアプリ全体で1つのインスタンスが共有されるため、採番の `value` が引き継がれます。なお実アプリで複数スレッドから同時に `next()` を呼ぶ場合は `AtomicInteger` を使ってスレッドセーフにします。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -214,7 +217,8 @@
               "message": "この問題では `CurrentRequest` に `@ApplicationScoped` を付けません（共有されないことを確かめる問題です）。"
             }
           ],
-          "solution": "import jakarta.enterprise.context.ApplicationScoped;\n\nclass CurrentRequest {\n    String user;\n}\n\npublic class DiRequestScope {\n    public static void main(String[] args) {\n        MiniDi d = MiniDi.container();\n        CurrentRequest x = d.get(CurrentRequest.class), y = d.get(CurrentRequest.class);\n        x.user = \"alice\";\n        System.out.println(x == y ? \"same\" : \"separate\");\n    }\n}\n"
+          "solution": "import jakarta.enterprise.context.ApplicationScoped;\n\nclass CurrentRequest {\n    String user;\n}\n\npublic class DiRequestScope {\n    public static void main(String[] args) {\n        MiniDi d = MiniDi.container();\n        CurrentRequest x = d.get(CurrentRequest.class), y = d.get(CurrentRequest.class);\n        x.user = \"alice\";\n        System.out.println(x == y ? \"same\" : \"separate\");\n    }\n}\n",
+          "solutionNote": "スコープ注釈を付けない（既定の `@Dependent` 相当）クラスは取得のたびに別インスタンスが作られます。利用者ごとの情報を持つクラスに誤って `@ApplicationScoped` を付けると他人のデータと混ざる重大なバグになるため、状態の寿命とスコープを一致させるのが原則です。"
         }
       ],
       "quiz": [
@@ -265,6 +269,7 @@
         "②は `MiniDi d = MiniDi.container().bind(MessageSender.class, type);` のあと、`d.get(NotificationService.class).notify(\"hello\")` を出力します。"
       ],
       "solution": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface MessageSender {\n    String send(String body);\n}\n\nclass MailSender implements MessageSender {\n    public String send(String b) {\n        return \"mail:\" + b;\n    }\n}\n\nclass SmsSender implements MessageSender {\n    public String send(String b) {\n        return \"sms:\" + b;\n    }\n}\n\nclass NotificationService {\n    private final MessageSender sender;\n\n    @Inject\n    NotificationService(MessageSender s) {\n        sender = s;\n    }\n\n    String notify(String b) {\n        return \"送信: \" + sender.send(b);\n    }\n}\n\npublic class DiQualifier {\n    public static void main(String[] args) {\n        String mode = new Scanner(System.in).nextLine();\n        Class<? extends MessageSender> type = mode.equals(\"sms\")\n                ? SmsSender.class\n                : MailSender.class;\n        MiniDi d = MiniDi.container().bind(MessageSender.class, type);\n        System.out.println(d.get(NotificationService.class).notify(\"hello\"));\n    }\n}\n",
+      "solutionNote": "`NotificationService` は抽象（`MessageSender`）だけに依存し、具象クラス（`MailSender` / `SmsSender`）の選択はコンテナの構成側に寄せます。条件分岐が業務ロジックに散らばらず、新しい通知手段も追加しやすくなります。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -289,6 +294,7 @@
             "`for (Observer observer : observers) { observer.on(e); }` で、1人ずつ `on` を呼びます。"
           ],
           "solution": "import java.util.*;\n\nrecord OrderCreated(int id) { }\n\ninterface Observer {\n    void on(OrderCreated e);\n}\n\nclass MailObserver implements Observer {\n    public void on(OrderCreated e) {\n        System.out.println(\"mail order=\" + e.id());\n    }\n}\n\nclass AuditObserver implements Observer {\n    public void on(OrderCreated e) {\n        System.out.println(\"audit order=\" + e.id());\n    }\n}\n\nclass EventBus {\n    private final List<Observer> observers;\n\n    EventBus(List<Observer> o) {\n        observers = o;\n    }\n\n    void fire(OrderCreated e) {\n        for (Observer observer : observers) {\n            observer.on(e);\n        }\n    }\n}\n\npublic class DiEvent {\n    public static void main(String[] args) {\n        int id = new Scanner(System.in).nextInt();\n        EventBus bus = new EventBus(List.of(new MailObserver(), new AuditObserver()));\n        System.out.println(\"created=\" + id);\n        bus.fire(new OrderCreated(id));\n    }\n}\n",
+          "solutionNote": "イベント発行側（`EventBus`）は具体的な受け手クラスを知らず、`Observer` の一覧を順に呼ぶだけで複数処理を起動できます。メール送信と監査ログのように「後から処理を増やしたい副作用」を疎結合につなぐ定番パターンです。",
           "required": false
         },
         {
@@ -321,7 +327,8 @@
           "hints": [
             "`@Mail` は、クラスだけでなくメソッドにも付けられます。作る側（`@Produces` のメソッド）と、受け取る側の両方に同じ印を付けます。",
             "イベントは、注入された `events` の `fire` を呼びます。受け取る側を `new` する必要はありません。コンテナが探して呼びます。"
-          ]
+          ],
+          "solutionNote": "本物の CDI（Weld）では、同じ型 `Sender` の実装が複数あるときに `@Mail` のような Qualifier（名札）で注入先を一意に特定します。`@Produces` で生成方法を分離し、`Event.fire(...)` と `@Observes` で後続処理を疎結合に連携させる構成です。"
         }
       ],
       "quiz": [
@@ -417,6 +424,7 @@
         "②は `return repository.prefix() + \", \" + name;` です。"
       ],
       "solution": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface GreetingRepository {\n    String prefix();\n}\n\nclass JapaneseGreetingRepository implements GreetingRepository {\n    public String prefix() {\n        return \"こんにちは\";\n    }\n}\n\nclass GreetingService {\n    private final GreetingRepository repository;\n\n    @Inject\n    GreetingService(GreetingRepository repository) {\n        this.repository = repository;\n    }\n\n    String greet(String name) {\n        return repository.prefix() + \", \" + name;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        String name = new Scanner(System.in).next();\n        MiniDi di = MiniDi.container().bind(GreetingRepository.class, JapaneseGreetingRepository.class);\n        System.out.println(di.get(GreetingService.class).greet(name));\n    }\n}\n",
+      "solutionNote": "コンストラクタ注入で受け取った `GreetingRepository` を `final` フィールドに保持し、`greet` から呼び出すだけで疎結合な構造になります。将来、英語や多言語の Repository に差し替えても `GreetingService` は変更不要です。",
       "sourceChecks": [
         {
           "pattern": "repository\\s*\\.\\s*prefix\\s*\\(",
@@ -451,7 +459,8 @@
               "message": "`same=true values=1,2` を直接書かず、Sequenceに `@ApplicationScoped` を付けて共有させてください。"
             }
           ],
-          "solution": "import jakarta.enterprise.context.ApplicationScoped;\n\n@ApplicationScoped\nclass Sequence {\n    private int value;\n\n    int next() {\n        return ++value;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        MiniDi di = MiniDi.container();\n        Sequence a = di.get(Sequence.class), b = di.get(Sequence.class);\n        System.out.println(\"same=\" + (a == b) + \" values=\" + a.next() + \",\" + b.next());\n    }\n}\n"
+          "solution": "import jakarta.enterprise.context.ApplicationScoped;\n\n@ApplicationScoped\nclass Sequence {\n    private int value;\n\n    int next() {\n        return ++value;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        MiniDi di = MiniDi.container();\n        Sequence a = di.get(Sequence.class), b = di.get(Sequence.class);\n        System.out.println(\"same=\" + (a == b) + \" values=\" + a.next() + \",\" + b.next());\n    }\n}\n",
+          "solutionNote": "`@ApplicationScoped` を付けることで2回 `get` した参照が同一（`same=true`）になり、前置インクリメント `++value` によって1回目が `1`、2回目が `2` を返します。後置 `value++` だと `0, 1` になる点に注意しましょう。"
         },
         {
           "objectiveIds": [
@@ -484,6 +493,7 @@
             "②は、`mode.equals(\"test\")` なら `TestPayment.class`、それ以外なら `CardPayment.class` を選び、`.bind(Payment.class, type)` に渡します。"
           ],
           "solution": "import jakarta.inject.Inject;\nimport java.util.*;\n\ninterface Payment {\n    String pay(int amount);\n}\n\nclass CardPayment implements Payment {\n    public String pay(int amount) {\n        return \"card:\" + amount;\n    }\n}\n\nclass TestPayment implements Payment {\n    public String pay(int amount) {\n        return \"test:\" + amount;\n    }\n}\n\nclass PaymentService {\n    private final Payment payment;\n\n    @Inject\n    PaymentService(Payment payment) {\n        this.payment = payment;\n    }\n\n    String execute(int amount) {\n        return payment.pay(amount);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String mode = sc.next();\n        int amount = sc.nextInt();\n        Class<? extends Payment> type = mode.equals(\"test\") ? TestPayment.class : CardPayment.class;\n        MiniDi di = MiniDi.container().bind(Payment.class, type);\n        System.out.println(di.get(PaymentService.class).execute(amount));\n    }\n}\n",
+          "solutionNote": "決済のような外部連携をインターフェース `Payment` の後ろに隠し、テスト時は `TestPayment`、本番時は `CardPayment` を注入する構成は実務でも非常に多く使われます。切り替え判断を `PaymentService` の外に置くのが鍵です。",
           "sourceChecks": [
             {
               "pattern": "\\bbind\\s*\\(",

@@ -131,6 +131,7 @@
         "`<version>` は書きません。BOM（`quarkus-bom`）が版を決めているので、書くとそちらと食い違います。"
       ],
       "solution": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>cafe</groupId>\n  <artifactId>orders</artifactId>\n  <version>1.0.0</version>\n\n  <properties>\n    <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>\n    <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>\n    <quarkus.platform.version>3.33.3.1</quarkus.platform.version>\n  </properties>\n\n  <!-- BOMの取り込み。ここは変更しません。\n       これがあるので、下の各Extensionに <version> を書く必要がありません。 -->\n  <dependencyManagement>\n    <dependencies>\n      <dependency>\n        <groupId>${quarkus.platform.group-id}</groupId>\n        <artifactId>${quarkus.platform.artifact-id}</artifactId>\n        <version>${quarkus.platform.version}</version>\n        <type>pom</type>\n        <scope>import</scope>\n      </dependency>\n    </dependencies>\n  </dependencyManagement>\n\n  <dependencies>\n    <!-- REST + JSON -->\n    <dependency>\n      <groupId>io.quarkus</groupId>\n      <artifactId>quarkus-rest-jackson</artifactId>\n    </dependency>\n    <!-- 入力検証 -->\n    <dependency>\n      <groupId>io.quarkus</groupId>\n      <artifactId>quarkus-hibernate-validator</artifactId>\n    </dependency>\n    <!-- ヘルスチェック -->\n    <dependency>\n      <groupId>io.quarkus</groupId>\n      <artifactId>quarkus-smallrye-health</artifactId>\n    </dependency>\n    <!-- PostgreSQLへのJDBC接続 -->\n    <dependency>\n      <groupId>io.quarkus</groupId>\n      <artifactId>quarkus-jdbc-postgresql</artifactId>\n    </dependency>\n  </dependencies>\n</project>\n",
+      "solutionNote": "Quarkus は BOM（`quarkus-bom`）でバージョンを統一するため `<version>` を書かず、必要な Extension（REST Jackson・Hibernate Validator・SmallRye Health・PostgreSQL JDBC）だけを列挙します。ビルド時最適化の効果を最大化するため、不要な Extension は入れないのが基本です。",
       "kind": "practice",
       "extraTasks": [],
       "quiz": [
@@ -283,6 +284,7 @@
         "引数は `@QueryParam(\"name\") @NotBlank @Size(max = 20) String name` です。"
       ],
       "solution": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport org.eclipse.microprofile.config.inject.ConfigProperty;\nimport jakarta.validation.constraints.*;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\n\nrecord GreetingResponse(String message) { }\n\n@ApplicationScoped\nclass GreetingService {\n    @ConfigProperty(name = \"app.greeting.prefix\", defaultValue = \"Hello\")\n    String prefix;\n\n    String message(String name) {\n        return prefix + \", \" + name;\n    }\n}\n\n@Path(\"/api/greeting\")\n@Produces(MediaType.APPLICATION_JSON)\nclass GreetingResource {\n    @Inject\n    GreetingService service;\n\n    @GET\n    public GreetingResponse greet(@QueryParam(\"name\") @NotBlank @Size(max = 20) String name) {\n        return new GreetingResponse(service.message(name));\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+      "solutionNote": "Quarkus でも Jakarta REST・CDI・MicroProfile Config・Bean Validation という標準注釈がそのまま使えます。設定の既定値（`defaultValue = \"Hello\"`）と入力制約（`@NotBlank`・`@Size(max = 20)`）を宣言的に組み合わせる構成です。",
       "kind": "practice",
       "extraTasks": [
         {
@@ -333,7 +335,8 @@
           "rubric": [
             "implement",
             "test"
-          ]
+          ],
+          "solutionNote": "複数ファイル構成では `pom.xml` の Extension・`application.properties` の設定・CDI Service・REST Resource・Readiness HealthCheck が連動して動作します。標準 API ベースなので Open Liberty とほぼ同じ設計感覚で書けることも確認できます。"
         }
       ],
       "quiz": [
@@ -413,6 +416,7 @@
         "残りの2つは、`名前=値` の行を足します。"
       ],
       "solution": "# どのDBを使うか\nquarkus.datasource.db-kind=postgresql\n\n# 接続先は本番のときだけ。開発とテストでは、Dev Servicesが用意する\n%prod.quarkus.datasource.jdbc.url=${DB_URL}\n\n# Dev Servicesのイメージを、本番と同じ版にする\nquarkus.datasource.devservices.image-name=postgres:16-alpine\n\n# 継続テストを、はじめから動かす\nquarkus.test.continuous-testing=enabled\n",
+      "solutionNote": "`quarkus.datasource.jdbc.url` に `%prod.` プロファイル接頭辞を付けることで、本番では明示的な `${DB_URL}` を使いつつ、開発・テスト時は URL 未指定として Dev Services に PostgreSQL コンテナを自動起動させられます。イメージ版を本番と揃えることで環境差異も減らせます。",
       "extraTasks": [],
       "quiz": [
         {
@@ -628,9 +632,11 @@
           ],
           "rubric": [
             "implement"
-          ]
+          ],
+          "solutionNote": "Native Image はビルドに時間とメモリがかかる一方、起動時間と初期メモリ使用量を劇的に抑えられます。同じ Java コードと設定で JVM と Native の両方へビルドできる点、および用途に応じた使い分けを体感する発展演習です。"
         }
-      ]
+      ],
+      "solutionNote": "JVM モードでの実起動により、入力検証の `400` 応答と `/q/health/ready` の `UP` 応答が標準パスで動くことを検証します。Quarkus は運用エンドポイントが `/q/...` 配下にまとまっている点も覚えておくと実務で役立ちます。"
     },
     {
       "id": "62-6",
@@ -692,6 +698,7 @@
         "開発の接続先は「消す」のが答えです。コメントにするのではなく行を削除します（設定が存在すると Dev Services は動きません）。"
       ],
       "solution": "# 共通\nquarkus.datasource.db-kind=postgresql\n\n# 開発（dev）。接続先は書かない。Dev Servicesが用意する\n%dev.quarkus.log.level=DEBUG\n\n# 本番（prod）\n%prod.quarkus.datasource.jdbc.url=${DB_URL}\n%prod.quarkus.log.level=INFO\n",
+      "solutionNote": "Quarkus の `application.properties` では接頭辞なしが全環境共通、`%dev.` が開発専用、`%prod.` が本番専用になります。1ファイル内で環境ごとの差分を俯瞰でき、開発用の接続先が本番へ混入する事故も防げます。",
       "kind": "applied",
       "extraTasks": [
         {
@@ -728,6 +735,7 @@
             "③は `@Provider` を付け、`implements ExceptionMapper<TooManyException>` と書きます。"
           ],
           "solution": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport io.smallrye.config.*;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport jakarta.ws.rs.ext.*;\n\n@ConfigMapping(prefix = \"cafe.order\")\ninterface OrderConfig {\n    String message();\n\n    @WithDefault(\"10\")\n    int maxQuantity();\n}\n\nrecord ErrorBody(String message) { }\n\nrecord Order(String item, int quantity) { }\n\nclass TooManyException extends RuntimeException {\n    TooManyException(String message) {\n        super(message);\n    }\n}\n\n@ApplicationScoped\nclass OrderService {\n    @Inject\n    OrderConfig config;\n\n    /** 上限を超えたら、設定の文章を付けて TooManyException を投げる。 */\n    Order accept(String item, int quantity) {\n        if (quantity > config.maxQuantity()) {\n            throw new TooManyException(config.message());\n        }\n        return new Order(item, quantity);\n    }\n}\n\n@Provider\nclass TooManyMapper implements ExceptionMapper<TooManyException> {\n    @Override\n    public Response toResponse(TooManyException e) {\n        return Response.status(Response.Status.CONFLICT)\n                .entity(new ErrorBody(e.getMessage()))\n                .build();\n    }\n}\n\n@Path(\"/api/orders\")\n@Produces(MediaType.APPLICATION_JSON)\nclass OrderResource {\n    @Inject\n    OrderService service;\n\n    @GET\n    @Path(\"/preview\")\n    public Order preview(@QueryParam(\"item\") String item, @QueryParam(\"quantity\") int quantity) {\n        return service.accept(item, quantity);\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+          "solutionNote": "`@ConfigMapping(prefix = \"cafe.order\")` を使うと、関連する設定をインターフェースに型安全にグループ化できます。必須項目はそのまま宣言して未設定時に起動失敗させ、任意項目だけ `@WithDefault(\"10\")` を付けるのがクリーンな設計です。",
           "objectiveIds": [
             "ch62-o3"
           ]
@@ -761,6 +769,7 @@
             "`total = 0` と毎回戻すだけでは、同時に2人が使ったときに、まだ混ざります。"
           ],
           "solution": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord Receipt(String customer, int total) { }\n\n/** アプリで1つだけ作り、全員の要求で使い回す。 */\n@ApplicationScoped\nclass PriceService {\n    private final Map<String, Integer> prices = Map.of(\"coffee\", 400, \"tea\", 500, \"cake\", 600);\n\n    int sum(String items) {\n        int total = 0;\n        for (String item : items.split(\",\")) {\n            total += prices.get(item);\n        }\n        return total;\n    }\n}\n\n@Path(\"/api/receipts\")\n@Produces(MediaType.APPLICATION_JSON)\n@ApplicationScoped\nclass ReceiptResource {\n    @Inject\n    PriceService service;\n\n    @GET\n    public Receipt receipt(@QueryParam(\"customer\") String name, @QueryParam(\"items\") String items) {\n        return new Receipt(name, service.sum(items));\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+          "solutionNote": "`@ApplicationScoped` な Bean は全リクエストで1インスタンスが使い回されるため、リクエストごとのデータ（`total` や `customer`）をフィールドに持つと他人の計算結果が混ざります。メソッド内のローカル変数と引数・戻り値で完結させる（ステートレス設計）のが解決策です。",
           "sourceChecks": [
             {
               "pattern": "\\A(?!.*private\\s+(?:int|String)\\s+(?:total|customer)\\b)",

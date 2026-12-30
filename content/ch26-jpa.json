@@ -107,6 +107,7 @@
         "④は `em.persist(p);` です。保存すると `p.id` に番号が入ります。"
       ],
       "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\n@Table(name = \"products\")\nclass Product {\n    @Id\n    @GeneratedValue\n    Long id;\n    @Column(nullable = false, length = 80)\n    String name;\n    int price;\n\n    protected Product() { }\n\n    Product(String n, int p) {\n        name = n;\n        price = p;\n    }\n}\n\npublic class JpaEntity {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product p = new Product(sc.next(), sc.nextInt());\n        EntityManager em = MiniJpa.open();\n        em.persist(p);\n        System.out.println(\"id=\" + p.id + \" name=\" + p.name + \" price=\" + p.price);\n    }\n}\n",
+      "solutionNote": "`@Entity` と `@Table(name = \"products\")` でクラスとテーブルを対応付け、`@Id` と `@GeneratedValue` で主キー自動採番を宣言します。JPA がリフレクションで生成できるよう、引数なしコンストラクタ（`protected Product() {}`）を用意しておくのも必須ルールです。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -135,6 +136,7 @@
             "①は `record UserDto(Long id, String name) { }`、②の中身は `return new UserDto(u.id, u.name);` です。`passwordHash` は、recordにも入れません。"
           ],
           "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass User {\n    @Id\n    @GeneratedValue\n    Long id;\n    String name;\n    String passwordHash;\n\n    protected User() { }\n\n    User(String n, String h) {\n        name = n;\n        passwordHash = h;\n    }\n}\n\nrecord UserDto(Long id, String name) { }\n\npublic class JpaDto {\n    static UserDto toDto(User u) {\n        return new UserDto(u.id, u.name);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        User u = new User(sc.next(), sc.next());\n        EntityManager em = MiniJpa.open();\n        em.persist(u);\n        System.out.println(toDto(u));\n    }\n}\n",
+          "solutionNote": "JPA の Entity は永続化のためのモデルなので、そのまま API レスポンスへ返すと機密列の漏えいや遅延読み込み例外の原因になります。公開項目だけを持つ `record UserDto` へ変換する境界メソッドを用意しておくと安全です。",
           "sourceChecks": [
             {
               "pattern": "\\brecord\\s+UserDto\\s*\\(\\s*Long\\s+id\\s*,\\s*String\\s+name\\s*\\)",
@@ -229,6 +231,7 @@
         "②は `Task found = em.find(Task.class, id);` です。無ければ `null` なので、`not found` と分けます。"
       ],
       "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass Task {\n    @Id\n    @GeneratedValue\n    Long id;\n    String text;\n\n    protected Task() { }\n\n    Task(String t) {\n        text = t;\n    }\n}\n\npublic class JpaFind {\n    public static void main(String[] args) {\n        EntityManager em = MiniJpa.open();\n        for (String t : List.of(\"設計\", \"実装\", \"テスト\")) {\n            em.persist(new Task(t));\n        }\n        long id = new Scanner(System.in).nextLong();\n        Task found = em.find(Task.class, id);\n        System.out.println(found == null ? \"not found\" : found.id + \":\" + found.text);\n    }\n}\n",
+      "solutionNote": "`em.persist(new Task(t))` で永続化し、`em.find(Task.class, id)` で主キー検索します。`find` は該当行が無いと例外ではなく `null` を返すため、必ず `null` チェックをして `not found` を出し分けます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -259,6 +262,7 @@
             "③は `before.size()` と `after.size()` を出力します。"
           ],
           "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass Task {\n    @Id\n    @GeneratedValue\n    Long id;\n    String text;\n\n    protected Task() { }\n\n    Task(String t) {\n        text = t;\n    }\n}\n\npublic class JpaRemove {\n    public static void main(String[] args) {\n        EntityManager em = MiniJpa.open();\n        for (String t : List.of(\"a\", \"b\", \"c\")) {\n            em.persist(new Task(t));\n        }\n        long id = new Scanner(System.in).nextLong();\n        List<Task> before = em.createQuery(\"SELECT t FROM Task t\", Task.class).getResultList();\n        Task found = em.find(Task.class, id);\n        if (found != null) {\n            em.remove(found);\n        }\n\n        List<Task> after = em.createQuery(\"SELECT t FROM Task t\", Task.class).getResultList();\n        System.out.println(\"before=\" + before.size() + \" after=\" + after.size());\n    }\n}\n",
+          "solutionNote": "`em.remove(found)` を呼ぶ前に `em.find` で管理状態（Managed）の Entity を取得し、`found != null` のときだけ削除するのが基本です。存在しない ID で `remove(null)` を呼ぶと例外になるため、存在確認が欠かせません。",
           "sourceChecks": [
             {
               "pattern": "\\.remove\\s*\\(",
@@ -406,7 +410,8 @@
           "rubric": [
             "implement",
             "diagnose"
-          ]
+          ],
+          "solutionNote": "実環境（Hibernate + PostgreSQL）の N+1 問題は結果が正しく見えるためテストでは見逃しがちです。JPQL の `JOIN FETCH`（または `@EntityGraph`）で関連を1回の SQL にまとめ、トランザクション境界内で DTO へ詰め替えることで `LazyInitializationException` も同時に防げます。"
         }
       ],
       "quiz": [
@@ -491,6 +496,7 @@
         "同じときだけ `text = next;` と `version++;` をして、`return true;` です。本物のJPAでは、`@Version` を付けるだけでこれをしてくれます。"
       ],
       "solution": "import java.util.*;\n\nclass Document {\n    int version;\n    String text;\n\n    Document(int v, String t) {\n        version = v;\n        text = t;\n    }\n\n    boolean update(int expected, String next) {\n        if (version != expected) {\n            return false;\n        }\n        text = next;\n        version++;\n        return true;\n    }\n}\n\npublic class JpaVersion {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Document d = new Document(sc.nextInt(), \"old\");\n        int expected = sc.nextInt();\n        if (d.update(expected, \"new\")) System.out.println(\"更新 version=\" + d.version);\n        else System.out.println(\"競合: 再読込してください\");\n    }\n}\n",
+      "solutionNote": "楽観ロックは「読み取った時点の `version` と更新時点の `version` が一致したときだけ更新し、`version` を +1 する」仕組みです。実際の JPA では `@Version` フィールドを1つ置くだけで `UPDATE ... SET version = version + 1 WHERE id = ? AND version = ?` が自動発行されます。",
       "sourceChecks": [
         {
           "pattern": "version\\s*!=\\s*expected|expected\\s*!=\\s*version|version\\s*==\\s*expected|expected\\s*==\\s*version",
@@ -561,6 +567,7 @@
         "保存は `em.persist(book);` です。"
       ],
       "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass Book {\n    @Id\n    @GeneratedValue\n    Long id;\n    String title;\n    int price;\n\n    protected Book() { }\n\n    Book(String title, int price) {\n        this.title = title;\n        this.price = price;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Book book = new Book(sc.next(), sc.nextInt());\n        EntityManager em = MiniJpa.open();\n        em.persist(book);\n        System.out.println(\"id=\" + book.id + \" title=\" + book.title + \" price=\" + book.price);\n    }\n}\n",
+      "solutionNote": "`@Entity`・`@Id`・`@GeneratedValue` の3点が Entity 定義の最小構成です。`em.persist(book)` を呼ぶと主キー `id` が自動採番され、保存直後から `book.id` を参照できます。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -598,6 +605,7 @@
             "見つからないと `null` が返ります。`b == null` なら `not found`、そうでなければ `b.id + \":\" + b.title` を出力します。"
           ],
           "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass Book {\n    @Id\n    @GeneratedValue\n    Long id;\n    String title;\n\n    protected Book() { }\n\n    Book(String t) {\n        title = t;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        EntityManager em = MiniJpa.open();\n        for (String t : List.of(\"A\", \"B\", \"C\")) em.persist(new Book(t));\n        long id = new Scanner(System.in).nextLong();\n        Book b = em.find(Book.class, id);\n        System.out.println(b == null ? \"not found\" : b.id + \":\" + b.title);\n    }\n}\n",
+          "solutionNote": "`em.find(Book.class, id)` は永続化コンテキスト（1次キャッシュ）を先に探してから DB を参照します。戻り値が `null` のケースを常に想定して分岐するのが安全です。",
           "sourceChecks": [
             {
               "pattern": "\\.find\\s*\\(\\s*Book\\s*\\.\\s*class",
@@ -642,6 +650,7 @@
             "値は `.setParameter(\"name\", name)` で渡し、`.getResultList()` の `size()` が件数です。"
           ],
           "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass Customer {\n    @Id\n    @GeneratedValue\n    Long id;\n    String name;\n\n    protected Customer() { }\n\n    Customer(String n) {\n        name = n;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        EntityManager em = MiniJpa.open();\n        for (String n : List.of(\"Aki\", \"Ren\", \"Aki\")) em.persist(new Customer(n));\n        String name = new Scanner(System.in).next();\n        List<Customer> found = em\n                .createQuery(\"SELECT c FROM Customer c WHERE c.name = :name\", Customer.class)\n                .setParameter(\"name\", name)\n                .getResultList();\n        System.out.println(\"count=\" + found.size());\n    }\n}\n",
+          "solutionNote": "JPQL ではテーブル名や列名ではなく、Entity クラス名（`Customer`）とフィールド名（`c.name`）を書きます。条件値は文字列結合せず名前付きパラメータ `:name` と `setParameter(\"name\", target)` でバインドするのが基本です。",
           "sourceChecks": [
             {
               "pattern": "createQuery\\s*\\(",

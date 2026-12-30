@@ -112,6 +112,7 @@
         "`req.getRequestDispatcher(\"/user-view\").forward(req, res);` で引き継ぎます。"
       ],
       "solution": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\nimport java.util.*;\n\n@WebServlet(\"/user\")\npublic class UserServlet extends HttpServlet {\n    private final Map<Integer, String> users = Map.of(1, \"山田\", 2, \"佐藤\");\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {\n        String name = null;\n        try {\n            name = users.get(Integer.parseInt(req.getParameter(\"id\")));\n        } catch (NumberFormatException e) {\n            // 整数でないIDは「見つからない」と同じ扱いにする\n        }\n\n        if (name == null) {\n            res.sendError(HttpServletResponse.SC_NOT_FOUND, \"利用者が見つかりません\");\n            return;\n        }\n        req.setAttribute(\"userName\", name);\n        req.getRequestDispatcher(\"/user-view\").forward(req, res);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(UserServlet.class).register(UserView.class).serve();\n    }\n}\n\n@WebServlet(\"/user-view\")\nclass UserView extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        res.getWriter().println(\"利用者: \" + req.getAttribute(\"userName\"));\n    }\n}\n",
+      "solutionNote": "`forward` はサーバー内部で別のサーブレットへ処理を引き継ぐため、URL は変わらず `req.setAttribute` で詰めたデータをそのまま渡せます。対象が見つからない場合は `forward` せず `404` を返して終了します。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -147,6 +148,7 @@
             "正しいときは `res.sendRedirect(\"/orders/complete?item=\" + item);` です。"
           ],
           "solution": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/orders\")\npublic class OrderServlet extends HttpServlet {\n    protected void doPost(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String item = req.getParameter(\"item\");\n        if (item == null || item.isBlank()) {\n            res.sendError(HttpServletResponse.SC_BAD_REQUEST, \"itemは必須です\");\n            return;\n        }\n        res.sendRedirect(\"/orders/complete?item=\" + item);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(OrderServlet.class).serve();\n    }\n}\n",
+          "solutionNote": "`POST` 後の完了画面へ `sendRedirect`（`302`）で遷移させるのが PRG（Post-Redirect-Get）パターンです。ブラウザで再読み込みしても `POST` が二重送信されなくなる点が `forward` との大きな違いです。",
           "sourceChecks": [
             {
               "pattern": "\\bsendRedirect\\s*\\(",
@@ -234,6 +236,7 @@
         "②は `String add = req.getParameter(\"add\");` と受け取り、`null` でも空でもなければ `cart.add(add);` です。"
       ],
       "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\nimport java.util.*;\n\n@WebServlet(\"/cart\")\npublic class CartServlet extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        HttpSession session = req.getSession();\n        @SuppressWarnings(\"unchecked\")\n        List<String> cart = (List<String>) session.getAttribute(\"cart\");\n        if (cart == null) {\n            cart = new ArrayList<>();\n            session.setAttribute(\"cart\", cart);\n        }\n        String add = req.getParameter(\"add\");\n        if (add != null && !add.isBlank()) {\n            cart.add(add);\n        }\n\n        res.getWriter().println(\"カート(\" + cart.size() + \"件): \" + String.join(\", \", cart));\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(CartServlet.class).serve();\n    }\n}\n",
+      "solutionNote": "`req.getSession()` で利用者ごとのセッションを取得し、初回だけ空の `ArrayList` を作って `setAttribute` で保存します。セッションに置いたデータはブラウザ（セッションID）単位で隔離されるため、他人の買い物かごと混ざりません。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -269,6 +272,7 @@
             "③も `getSession(false)` で取り、`null` でなければ `session.invalidate();` です。"
           ],
           "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/account\")\npublic class AccountServlet extends HttpServlet {\n    private static void login(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String user = req.getParameter(\"user\");\n        if (user == null || user.isBlank()) {\n            res.sendError(400, \"userは必須です\");\n            return;\n        }\n\n        req.getSession().setAttribute(\"loginUser\", user);\n        res.getWriter().println(\"ログイン: \" + user);\n    }\n\n    private static void me(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        HttpSession session = req.getSession(false);\n        if (session == null || session.getAttribute(\"loginUser\") == null) {\n            res.sendError(401, \"ログインが必要です\");\n            return;\n        }\n        res.getWriter().println(\"利用者: \" + session.getAttribute(\"loginUser\"));\n    }\n\n    private static void logout(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        HttpSession session = req.getSession(false);\n        if (session != null) {\n            session.invalidate();\n        }\n        res.getWriter().println(\"ログアウトしました\");\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        me(req, res);\n    }\n\n    protected void doPost(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String op = req.getParameter(\"op\");\n        if (\"login\".equals(op)) {\n            login(req, res);\n        } else if (\"logout\".equals(op)) {\n            logout(req, res);\n        } else {\n            res.sendError(400, \"opが不正です\");\n        }\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(AccountServlet.class).serve();\n    }\n}\n",
+          "solutionNote": "ログイン状態の確認（`me`）では `req.getSession(false)` を使って不要なセッション生成を避け、`logout` では `session.invalidate()` でセッション自体を破棄します。値を消すだけより `invalidate()` のほうがセッション固定攻撃対策としても安全です。",
           "sourceChecks": [
             {
               "pattern": "getSession\\s*\\(\\s*false\\s*\\)",
@@ -383,6 +387,7 @@
             "Pathが違うと、別のCookieとして扱われて消えません。①と②で、同じ `/` にします。"
           ],
           "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/consent\")\npublic class ConsentServlet extends HttpServlet {\n    /** 名前が name の Cookie の値を返す。無ければ other を返す。 */\n    private static String cookie(HttpServletRequest req, String name, String other) {\n        Cookie[] cookies = req.getCookies();\n        if (cookies != null) {\n            for (Cookie c : cookies) {\n                if (c.getName().equals(name)) {\n                    return c.getValue();\n                }\n            }\n        }\n        return other;\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String value = cookie(req, \"consent\", \"none\");\n\n        if (\"yes\".equals(req.getParameter(\"accept\"))) {\n            Cookie c = new Cookie(\"consent\", \"yes\");\n            c.setPath(\"/\");\n            c.setHttpOnly(true);\n            res.addCookie(c);\n            value = \"yes\";\n        }\n\n        if (\"yes\".equals(req.getParameter(\"clear\"))) {\n            Cookie c = new Cookie(\"consent\", \"\");\n            c.setPath(\"/\");\n            c.setMaxAge(0);\n            res.addCookie(c);\n            value = \"none\";\n        }\n\n        res.getWriter().println(\"consent=\" + value);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(ConsentServlet.class).showCookies().serve();\n    }\n}\n",
+          "solutionNote": "Cookie に `setPath(\"/\")` と `setHttpOnly(true)` を付けておくと、サイト全体で参照できつつ JavaScript からの読み取りを防げます。Cookie を削除したいときは同じ名前・同じ Path で `setMaxAge(0)` を返すのがルールです。",
           "sourceChecks": [
             {
               "pattern": "\\bsetHttpOnly\\s*\\(\\s*true\\s*\\)",
@@ -457,6 +462,7 @@
         "`return` すれば `chain.doFilter` まで進まないので、その先のページは動きません。"
       ],
       "solution": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.*;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/admin/home\")\npublic class AdminServlet extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        res.getWriter().println(\"管理画面\");\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(AuthFilter.class).register(AdminServlet.class).register(LoginServlet.class).serve();\n    }\n}\n\n@WebServlet(\"/login\")\nclass LoginServlet extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        req.getSession().setAttribute(\"role\", req.getParameter(\"role\"));\n        res.getWriter().println(\"login\");\n    }\n}\n\n@WebFilter(\"/admin/*\")\nclass AuthFilter implements Filter {\n    public void doFilter(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {\n        HttpSession session = req.getSession(false);\n        if (session == null) {\n            res.sendError(401, \"ログインが必要です\");\n            return;\n        }\n        if (!\"admin\".equals(session.getAttribute(\"role\"))) {\n            res.sendError(403, \"権限がありません\");\n            return;\n        }\n        chain.doFilter(req, res);\n    }\n}\n",
+      "solutionNote": "未認証（セッションなし → `401`）と権限不足（`admin` 以外 → `403`）を `Filter` に集約すると、`/admin/*` 配下の全サーブレットを1か所で守れます。弾いたときは `chain.doFilter` を呼ばずに `return;` するのがポイントです。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -487,6 +493,7 @@
             "そのあとに `res.getStatus()` で番号を取り、出力します。"
           ],
           "solution": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.*;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/hello\")\npublic class HelloServlet extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        res.getWriter().println(\"Hello\");\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(LogFilter.class).register(HelloServlet.class).serve();\n    }\n}\n\n@WebFilter(\"/*\")\nclass LogFilter implements Filter {\n    public void doFilter(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {\n        System.out.println(\"[開始] \" + req.getMethod() + \" \" + req.getRequestURI());\n        chain.doFilter(req, res);\n        System.out.println(\"[終了] status=\" + res.getStatus());\n    }\n}\n",
+          "solutionNote": "`chain.doFilter(req, res)` の前が「リクエスト到着時」、後ろが「サーブレット処理完了後」になります。前後を1つの `Filter` で挟めるため、アクセスログや処理時間計測などの横断処理に最適です。",
           "sourceChecks": [
             {
               "pattern": "\\.doFilter\\s*\\(",
@@ -593,6 +600,7 @@
         "渡す値は `req.setAttribute(\"displayName\", name);` で入れ、`req.getRequestDispatcher(\"/profile-view\").forward(req, res);` で任せます。"
       ],
       "solution": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/profile\")\npublic class Main extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {\n        String name = req.getParameter(\"name\");\n        if (name == null || name.isBlank()) {\n            res.sendError(400, \"nameは必須です\");\n            return;\n        }\n        req.setAttribute(\"displayName\", name);\n        req.getRequestDispatcher(\"/profile-view\").forward(req, res);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).register(ProfileView.class).serve();\n    }\n}\n\n@WebServlet(\"/profile-view\")\nclass ProfileView extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        res.getWriter().println(\"利用者: \" + req.getAttribute(\"displayName\"));\n    }\n}\n",
+      "solutionNote": "入力検証で弾く処理（`400`）を先に済ませてから `req.setAttribute(\"displayName\", name)` と `RequestDispatcher.forward` を呼びます。役割を「検証・データ準備」と「表示」に分ける基本形です。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -625,6 +633,7 @@
             "`null` なら `1`、そうでなければ `count + 1` にして、`session.setAttribute(\"count\", count);` で入れ直します。"
           ],
           "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/visits\")\npublic class Main extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        HttpSession session = req.getSession();\n        Integer count = (Integer) session.getAttribute(\"count\");\n        count = count == null ? 1 : count + 1;\n        session.setAttribute(\"count\", count);\n        res.getWriter().println(\"visits=\" + count);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).serve();\n    }\n}\n",
+          "solutionNote": "`session.getAttribute(\"count\")` は初回 `null` を返すため、`Integer` で受けて `null` なら `0` としてから `+ 1` して保存し直します。プリミティブの `int` へ直接キャストすると初回に `NullPointerException` が起きるので注意が必要です。",
           "sourceChecks": [
             {
               "pattern": "\\bgetSession\\s*\\(\\s*(?:true\\s*)?\\)",
@@ -679,6 +688,7 @@
             "③は `theme = set;` のあと、`Cookie c = new Cookie(\"theme\", set);` に `setPath(\"/\")` を付けて `res.addCookie(c);` です。"
           ],
           "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/theme\")\npublic class Main extends HttpServlet {\n    /** 名前が name の Cookie の値を返す。無ければ other を返す。 */\n    private static String cookie(HttpServletRequest req, String name, String other) {\n        Cookie[] cookies = req.getCookies();\n        if (cookies != null) {\n            for (Cookie c : cookies) {\n                if (c.getName().equals(name)) {\n                    return c.getValue();\n                }\n            }\n        }\n        return other;\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String theme = cookie(req, \"theme\", \"light\");\n        String set = req.getParameter(\"set\");\n\n        if (set != null) {\n            if (!set.equals(\"light\") && !set.equals(\"dark\")) {\n                res.sendError(400, \"themeはlightまたはdarkです\");\n                return;\n            }\n            theme = set;\n            Cookie c = new Cookie(\"theme\", set);\n            c.setPath(\"/\");\n            res.addCookie(c);\n        }\n\n        res.getWriter().println(\"theme=\" + theme);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).showCookies().serve();\n    }\n}\n",
+          "solutionNote": "`req.getCookies()` は Cookie が1つも届いていないと `null` を返すため、拡張 `for` の前に必ず `null` チェックを入れます。また受け取った設定値はホワイトリスト（`light` / `dark`）で検証してから Cookie に保存するのが安全です。",
           "sourceChecks": [
             {
               "pattern": "\\bsetPath\\s*\\(",
@@ -758,7 +768,8 @@
           "rubric": [
             "implement",
             "diagnose"
-          ]
+          ],
+          "solutionNote": "実サーバーでは `CartServlet` のフィールドに買い物かごを置くと全利用者が共有してしまいます。セッションへ移したうえで、ログイン時に `req.changeSessionId()` でセッションIDを再発行し、ログアウト時に `invalidate()` することでセッション固定攻撃と状態残存を防げます。"
         }
       ],
       "sourceChecks": [

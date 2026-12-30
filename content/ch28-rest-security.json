@@ -99,6 +99,7 @@
         "メソッドには `@GET` と `@Path(\"/{id}\")`、引数には `find(@PathParam(\"id\") long id)` の形で付けます。"
       ],
       "solution": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord ProductDto(long id, String name, int price) { }\n\n@Path(\"/products\")\n@Produces(MediaType.APPLICATION_JSON)\nclass ProductResource {\n    private final Map<Long, ProductDto> data = Map.of(1L, new ProductDto(1, \"book\", 1200), 2L, new ProductDto(2, \"pen\", 150));\n\n    @GET\n    @Path(\"/{id}\")\n    ProductDto find(@PathParam(\"id\") long id) {\n        return data.get(id);\n    }\n}\n\npublic class RestResource {\n    public static void main(String[] args) {\n        long id = new Scanner(System.in).nextLong();\n        ProductDto p = new ProductResource().find(id);\n        System.out.println(p == null ? \"not found\" : p.id() + \":\" + p.name() + \":\" + p.price());\n    }\n}\n",
+      "solutionNote": "クラスに `@Path(\"/products\")` と `@Produces(MediaType.APPLICATION_JSON)`、メソッドに `@GET` と `@Path(\"/{id}\")`、引数に `@PathParam(\"id\")` を付けるのが Jakarta REST の基本形です。URL 構造と HTTP メソッドが注釈だけで宣言的に読めます。",
       "sourceChecks": [
         {
           "pattern": "@Path\\b",
@@ -150,6 +151,7 @@
             "②は `Response.status(201)` に `.header(…)`、`.entity(…)`、`.build()` をつなげます。本文は `new ProductDto(3, in.name(), in.price())` です。"
           ],
           "solution": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord CreateProduct(String name, int price) { }\n\nrecord ProductDto(long id, String name, int price) { }\n\n@Path(\"/products\")\nclass ProductResource {\n    @POST\n    @Consumes(MediaType.APPLICATION_JSON)\n    Response create(CreateProduct in) {\n        return Response.status(201)\n                .header(\"Location\", \"/products/3\")\n                .entity(new ProductDto(3, in.name(), in.price()))\n                .build();\n    }\n}\n\npublic class RestCreate {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Response r = new ProductResource().create(new CreateProduct(sc.next(), sc.nextInt()));\n        ProductDto p = (ProductDto) r.getEntity();\n        System.out.println(r.getStatus() + \" \" + r.getHeaderString(\"Location\") + \" \" + p.id() + \":\" + p.name() + \":\" + p.price());\n    }\n}\n",
+          "solutionNote": "新規作成 API は `@POST` と `@Consumes(MediaType.APPLICATION_JSON)` を付け、`Response.created(URI.create(\"/products/3\")).entity(created).build()` で `201 Created`・`Location` ヘッダー・作成結果の本文をセットで返すのが REST の標準作法です。",
           "sourceChecks": [
             {
               "pattern": "@POST",
@@ -227,6 +229,7 @@
         "それ以外は `Response.status(404)` に、`.entity(new ApiError(\"NOT_FOUND\", \"商品が見つかりません\"))` と `.build()` をつなげます。"
       ],
       "solution": "import jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord ProductDto(long id, String name) { }\n\nrecord ApiError(String code, String message) { }\n\nclass ProductApi {\n    Response find(long id) {\n        if (id == 1) {\n            return Response.ok(new ProductDto(1, \"book\")).build();\n        }\n        return Response.status(404)\n                .entity(new ApiError(\"NOT_FOUND\", \"商品が見つかりません\"))\n                .build();\n    }\n}\n\npublic class RestResponse {\n    public static void main(String[] args) {\n        long id = new Scanner(System.in).nextLong();\n        Response r = new ProductApi().find(id);\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n",
+      "solutionNote": "正常時は `Response.ok(dto).build()`、不在時は `Response.status(Response.Status.NOT_FOUND).entity(apiError).build()` のように、エラーでも機械が読みやすい構造化レスポンス（`code` + `message`）を返すとクライアント実装が安定します。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -271,7 +274,8 @@
             "②は、始まり `from` も終わり `to` も `Math.min(…, all.size())` で一覧の長さまでに抑え、`all.subList(from, to)` で取り出します。",
             "③は、`to` が一覧の長さより小さければ、続きがあります。"
           ],
-          "solution": "import java.util.*;\n\npublic class RestPaging {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int offset = sc.nextInt();\n        int limit = sc.nextInt();\n\n        List<Integer> all = List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);\n\n        offset = Math.max(0, offset);\n        limit = Math.max(1, Math.min(5, limit));\n\n        int from = Math.min(offset, all.size());\n        int to = Math.min(from + limit, all.size());\n        List<Integer> page = all.subList(from, to);\n\n        int next = to < all.size() ? to : -1;\n\n        System.out.println(\"items=\" + page + \" nextOffset=\" + next);\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class RestPaging {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int offset = sc.nextInt();\n        int limit = sc.nextInt();\n\n        List<Integer> all = List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);\n\n        offset = Math.max(0, offset);\n        limit = Math.max(1, Math.min(5, limit));\n\n        int from = Math.min(offset, all.size());\n        int to = Math.min(from + limit, all.size());\n        List<Integer> page = all.subList(from, to);\n\n        int next = to < all.size() ? to : -1;\n\n        System.out.println(\"items=\" + page + \" nextOffset=\" + next);\n    }\n}\n",
+          "solutionNote": "`offset` の下限（`0`）と `limit` の上限・下限（`1`〜`5`）を先にクランプし、`from = Math.min(offset, all.size())`・`to = Math.min(from + limit, all.size())` にすると、`subList` が `IndexOutOfBoundsException` を起こさず範囲外では安全に空リストになります。"
         }
       ],
       "quiz": [
@@ -408,6 +412,7 @@
         "`null` かもしれないほうを、`equals` のかっこの中に入れます。`sessionToken.equals(submitted)` なら、`submitted` が `null` でも `false` になるだけです。"
       ],
       "solution": "import java.util.*;\n\npublic class RestCsrf {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String sessionToken = sc.next();\n        String submitted = sc.next();\n        if (submitted.equals(\"-\")) {\n            submitted = null;\n        }\n\n        System.out.println(sessionToken.equals(submitted) ? \"200 Updated\" : \"403 CSRF\");\n    }\n}\n",
+      "solutionNote": "`sessionToken.equals(submitted)`（または `Objects.equals(sessionToken, submitted)`）のように `null` になり得ない側を左に置くことで、`submitted` が `null` でも `NullPointerException` を防げます。なお実運用ではタイミング攻撃対策として `MessageDigest.isEqual` による定時間比較を使います。",
       "sourceChecks": [
         {
           "pattern": "sessionToken\\s*\\.\\s*equals\\s*\\(",
@@ -474,6 +479,7 @@
         "見つかれば `Response.ok(book).build()`、無ければ `Response.status(404).entity(\"not found\").build()` を返します。"
       ],
       "solution": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport java.util.*;\n\n@Path(\"/books\")\nclass BookResource {\n    private final Map<Integer, String> books = Map.of(1, \"Java\", 2, \"API\");\n\n    @GET\n    @Path(\"/{id}\")\n    Response find(@PathParam(\"id\") int id) {\n        String book = books.get(id);\n        if (book == null) {\n            return Response.status(404).entity(\"not found\").build();\n        }\n        return Response.ok(book).build();\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Response r = new BookResource().find(new Scanner(System.in).nextInt());\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n",
+      "solutionNote": "マップから `books.get(id)` を取得し、`null` かどうかで `200` と `404` を分岐します。`Response.status(404).entity(\"not found\").build()` の代わりに `Response.Status.NOT_FOUND` 定数を使うと意図がさらに明確になります。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -515,7 +521,8 @@
             "①は、`page < 0 || size <= 0` なら `400 Bad Request` と出力して `return;` です。",
             "②の始まりは `Math.min(page * size, all.size())`、終わりは `Math.min(from + size, all.size())` です。一覧の長さを超えないので、`all.subList(from, to)` が例外になりません。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int page = sc.nextInt();\n        int size = sc.nextInt();\n        List<Integer> all = new ArrayList<>();\n        for (int i = 1; i <= 10; i++) {\n            all.add(i);\n        }\n\n        if (page < 0 || size <= 0) {\n            System.out.println(\"400 Bad Request\");\n            return;\n        }\n        int from = Math.min(page * size, all.size());\n        int to = Math.min(from + size, all.size());\n        System.out.println(all.subList(from, to));\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int page = sc.nextInt();\n        int size = sc.nextInt();\n        List<Integer> all = new ArrayList<>();\n        for (int i = 1; i <= 10; i++) {\n            all.add(i);\n        }\n\n        if (page < 0 || size <= 0) {\n            System.out.println(\"400 Bad Request\");\n            return;\n        }\n        int from = Math.min(page * size, all.size());\n        int to = Math.min(from + size, all.size());\n        System.out.println(all.subList(from, to));\n    }\n}\n",
+          "solutionNote": "ページ番号ベースのページングでは `from = page * size` がリスト長を超えるケースに注意が必要です。`from >= all.size()` なら空リスト `List.of()` を返し、範囲内なら `Math.min(from + size, all.size())` までを `subList` で切り出します。"
         },
         {
           "objectiveIds": [
@@ -553,6 +560,7 @@
             "次に、`role.equals(\"admin\") || caller.equals(owner)` なら `200 OK`、そうでなければ `403 Forbidden` です。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        String role = sc.next();\n        String owner = sc.next();\n        if (caller.equals(\"-\")) {\n            System.out.println(\"401 Unauthorized\");\n            return;\n        }\n        boolean allowed = role.equals(\"admin\") || caller.equals(owner);\n        System.out.println(allowed ? \"200 OK\" : \"403 Forbidden\");\n    }\n}\n",
+          "solutionNote": "認証（誰か：`401`）を認可（権限があるか：`403`）より先に判定する順序が重要です。認可では「管理者（`admin`）またはリソースの所有者本人（`caller.equals(owner)`）」のチェックにより、他人の注文IDを推測する IDOR 攻撃を防げます。",
           "sourceChecks": [
             {
               "pattern": "\\|\\|",
@@ -628,7 +636,8 @@
           "rubric": [
             "implement",
             "decide"
-          ]
+          ],
+          "solutionNote": "実サーバー（Open Liberty）のセキュリティでは、`@RolesAllowed` による宣言的な役割制御と、`SecurityContext` を使った「所有者本人かどうか」の業務認可を組み合わせます。ログイン必須（`401`）と権限不足（`403`）の境界をサーバーに正しく任せるのがポイントです。"
         }
       ]
     }

@@ -74,6 +74,7 @@
         "テスト用のStarterだけ `<scope>test</scope>` を付けます。`<version>` はどのStarterにも書きません（parentが決めた版が使われます）。"
       ],
       "solution": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n\n  <!-- parentが依存ライブラリの版をまとめて決めます。ここは変更しません。\n       これがあるので、下の各Starterに <version> を書く必要がありません。 -->\n  <parent>\n    <groupId>org.springframework.boot</groupId>\n    <artifactId>spring-boot-starter-parent</artifactId>\n    <version>4.1.0</version>\n    <relativePath/>\n  </parent>\n\n  <groupId>cafe</groupId>\n  <artifactId>orders</artifactId>\n  <version>1.0.0</version>\n\n  <properties>\n    <java.version>21</java.version>\n  </properties>\n\n  <dependencies>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-webmvc</artifactId>\n    </dependency>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-validation</artifactId>\n    </dependency>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-actuator</artifactId>\n    </dependency>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-test</artifactId>\n      <scope>test</scope>\n    </dependency>\n  </dependencies>\n\n  <build>\n    <plugins>\n      <plugin>\n        <groupId>org.springframework.boot</groupId>\n        <artifactId>spring-boot-maven-plugin</artifactId>\n      </plugin>\n    </plugins>\n  </build>\n</project>\n",
+      "solutionNote": "Spring Boot では `spring-boot-starter-parent` が互換性のあるバージョンを一括管理するため、各 Starter に `<version>` を書きません。テスト用の `spring-boot-starter-test` は本番成果物に混ざらないよう `<scope>test</scope>` を付けるのが定石です。",
       "kind": "practice",
       "extraTasks": [],
       "quiz": [
@@ -192,6 +193,7 @@
         "メソッドは `@GetMapping` を付けて `MenuItem find(@RequestParam String name)` です。値段は `service.priceOf(name)` で調べます。"
       ],
       "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\n\nrecord MenuItem(String name, int price) { }\n\n@Service\nclass MenuService {\n    int priceOf(String name) {\n        return name.equals(\"coffee\") ? 400 : 500;\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/menu\")\nclass MenuController {\n    private final MenuService service;\n\n    MenuController(MenuService service) {\n        this.service = service;\n    }\n\n    @GetMapping\n    MenuItem find(@RequestParam String name) {\n        return new MenuItem(name, service.priceOf(name));\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+      "solutionNote": "`@Service` を付けた `MenuService` を、`@RestController` の `MenuController` がコンストラクタで受け取ることで Spring が自動注入します（コンストラクタが1つなら `@Autowired` 省略可）。レコードをそのまま返すと Jackson が自動で JSON に変換してくれます。",
       "sourceChecks": [
         {
           "pattern": "MenuController\\s*\\(\\s*(?:final\\s+)?MenuService",
@@ -296,7 +298,8 @@
             "②のクラスには `@RestControllerAdvice`、メソッドには `@ExceptionHandler(MenuNotFoundException.class)` と `@ResponseStatus(HttpStatus.NOT_FOUND)` を付けます。",
             "②のメソッドは `ErrorBody notFound(MenuNotFoundException e)` です。`new ErrorBody(e.getMessage())` を返します。"
           ],
-          "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\nimport java.util.Map;\n\nrecord MenuItem(String name, int price) { }\n\nrecord ErrorBody(String message) { }\n\nclass MenuNotFoundException extends RuntimeException {\n    MenuNotFoundException(String name) {\n        super(name + \" はありません\");\n    }\n}\n\n@Service\nclass MenuService {\n    private final Map<String, Integer> prices = Map.of(\"coffee\", 400, \"tea\", 500);\n\n    MenuItem find(String name) {\n        Integer price = prices.get(name);\n        if (price == null) {\n            throw new MenuNotFoundException(name);\n        }\n        return new MenuItem(name, price);\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/menu\")\nclass MenuController {\n    private final MenuService service;\n\n    MenuController(MenuService service) {\n        this.service = service;\n    }\n\n    @GetMapping(\"/{name}\")\n    MenuItem find(@PathVariable String name) {\n        return service.find(name);\n    }\n}\n\n@RestControllerAdvice\nclass ErrorAdvice {\n    @ExceptionHandler(MenuNotFoundException.class)\n    @ResponseStatus(HttpStatus.NOT_FOUND)\n    ErrorBody notFound(MenuNotFoundException e) {\n        return new ErrorBody(e.getMessage());\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n"
+          "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\nimport java.util.Map;\n\nrecord MenuItem(String name, int price) { }\n\nrecord ErrorBody(String message) { }\n\nclass MenuNotFoundException extends RuntimeException {\n    MenuNotFoundException(String name) {\n        super(name + \" はありません\");\n    }\n}\n\n@Service\nclass MenuService {\n    private final Map<String, Integer> prices = Map.of(\"coffee\", 400, \"tea\", 500);\n\n    MenuItem find(String name) {\n        Integer price = prices.get(name);\n        if (price == null) {\n            throw new MenuNotFoundException(name);\n        }\n        return new MenuItem(name, price);\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/menu\")\nclass MenuController {\n    private final MenuService service;\n\n    MenuController(MenuService service) {\n        this.service = service;\n    }\n\n    @GetMapping(\"/{name}\")\n    MenuItem find(@PathVariable String name) {\n        return service.find(name);\n    }\n}\n\n@RestControllerAdvice\nclass ErrorAdvice {\n    @ExceptionHandler(MenuNotFoundException.class)\n    @ResponseStatus(HttpStatus.NOT_FOUND)\n    ErrorBody notFound(MenuNotFoundException e) {\n        return new ErrorBody(e.getMessage());\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+          "solutionNote": "Controller に `try-catch` を散らさず、`@RestControllerAdvice` と `@ExceptionHandler(MenuNotFoundException.class)` に例外変換を集約すると、どのエンドポイントから例外が飛んでも同じ `404` JSON 形式で応答できます。"
         }
       ],
       "quiz": [
@@ -361,6 +364,7 @@
         "②は、フィールドとコンストラクタを書き、`properties.maxQuantity()` と比べます。"
       ],
       "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.boot.context.properties.*;\nimport org.springframework.stereotype.Service;\nimport org.springframework.validation.annotation.Validated;\nimport org.springframework.web.bind.annotation.*;\nimport jakarta.validation.constraints.*;\n\nrecord Answer(String message) { }\n\n@Validated\n@ConfigurationProperties(\"cafe.order\")\nrecord OrderProperties(@NotBlank String message, @Min(1) int maxQuantity) { }\n\n@Service\nclass OrderService {\n    private final OrderProperties properties;\n\n    OrderService(OrderProperties properties) {\n        this.properties = properties;\n    }\n\n    String check(int quantity) {\n        return quantity <= properties.maxQuantity() ? \"OK\" : properties.message();\n    }\n}\n\n@RestController\nclass OrderController {\n    private final OrderService service;\n\n    OrderController(OrderService service) {\n        this.service = service;\n    }\n\n    @GetMapping(\"/api/orders/check\")\n    Answer check(@RequestParam int quantity) {\n        return new Answer(service.check(quantity));\n    }\n}\n\n@SpringBootApplication\n@ConfigurationPropertiesScan\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+      "solutionNote": "`@ConfigurationProperties(prefix = \"cafe.order\")` と `@Validated` を `record` に組み合わせると、設定値を型安全に受け取りつつ、起動時に不正な設定を即座に検知してフェイルファストできます。ケバブケース（`max-quantity`）は自動でキャメルケース（`maxQuantity`）へ紐づきます。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -395,7 +399,8 @@
             "②のクラスには `@Configuration`、メソッドには `@Bean` を付けます。",
             "条件は `@ConditionalOnProperty(name = \"cafe.sale\", havingValue = \"true\")` です。"
           ],
-          "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.boot.autoconfigure.AutoConfiguration;\nimport org.springframework.boot.autoconfigure.condition.*;\nimport org.springframework.context.annotation.*;\nimport org.springframework.web.bind.annotation.*;\n\n/** 値段の決め方。 */\ninterface PricePolicy {\n    int apply(int price);\n}\n\n/** 自動構成。何もしなければ、定価で売る。 */\n@AutoConfiguration\nclass PriceAutoConfiguration {\n    @Bean\n    @ConditionalOnMissingBean\n    PricePolicy regularPrice() {\n        return price -> price;\n    }\n}\n\n/** お店が用意する、値引きの部品。 */\n@Configuration\nclass SaleConfiguration {\n    @Bean\n    @ConditionalOnProperty(name = \"cafe.sale\", havingValue = \"true\")\n    PricePolicy salePrice() {\n        return price -> price / 2;\n    }\n}\n\nrecord Price(int price) { }\n\n@RestController\nclass PriceController {\n    private final PricePolicy policy;\n\n    PriceController(PricePolicy policy) {\n        this.policy = policy;\n    }\n\n    @GetMapping(\"/api/price\")\n    Price price(@RequestParam int base) {\n        return new Price(policy.apply(base));\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n"
+          "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.boot.autoconfigure.AutoConfiguration;\nimport org.springframework.boot.autoconfigure.condition.*;\nimport org.springframework.context.annotation.*;\nimport org.springframework.web.bind.annotation.*;\n\n/** 値段の決め方。 */\ninterface PricePolicy {\n    int apply(int price);\n}\n\n/** 自動構成。何もしなければ、定価で売る。 */\n@AutoConfiguration\nclass PriceAutoConfiguration {\n    @Bean\n    @ConditionalOnMissingBean\n    PricePolicy regularPrice() {\n        return price -> price;\n    }\n}\n\n/** お店が用意する、値引きの部品。 */\n@Configuration\nclass SaleConfiguration {\n    @Bean\n    @ConditionalOnProperty(name = \"cafe.sale\", havingValue = \"true\")\n    PricePolicy salePrice() {\n        return price -> price / 2;\n    }\n}\n\nrecord Price(int price) { }\n\n@RestController\nclass PriceController {\n    private final PricePolicy policy;\n\n    PriceController(PricePolicy policy) {\n        this.policy = policy;\n    }\n\n    @GetMapping(\"/api/price\")\n    Price price(@RequestParam int base) {\n        return new Price(policy.apply(base));\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+          "solutionNote": "`@ConditionalOnMissingBean(PricePolicy.class)` により「ユーザーが自前の Bean を登録していないときだけ既定値を使う」という Spring Boot 自動構成の仕組みが動きます。さらに `@ConditionalOnProperty` で設定フラグによる切り替えもコード変更なしに制御できます。"
         }
       ],
       "quiz": [
@@ -498,6 +503,7 @@
         "`spring-boot-starter-batch` は、`<dependency>` から `</dependency>` までの4行をまとめて消します。"
       ],
       "solution": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n\n  <!-- parentが依存ライブラリの版をまとめて決めます。ここは変更しません。\n       これがあるので、下の各Starterに <version> を書く必要がありません。 -->\n  <parent>\n    <groupId>org.springframework.boot</groupId>\n    <artifactId>spring-boot-starter-parent</artifactId>\n    <version>4.1.0</version>\n    <relativePath/>\n  </parent>\n\n  <groupId>cafe</groupId>\n  <artifactId>orders</artifactId>\n  <version>1.0.0</version>\n\n  <properties>\n    <java.version>21</java.version>\n  </properties>\n\n  <dependencies>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-webmvc</artifactId>\n    </dependency>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-data-jpa</artifactId>\n    </dependency>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-security</artifactId>\n    </dependency>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-test</artifactId>\n      <scope>test</scope>\n    </dependency>\n  </dependencies>\n\n  <build>\n    <plugins>\n      <plugin>\n        <groupId>org.springframework.boot</groupId>\n        <artifactId>spring-boot-maven-plugin</artifactId>\n      </plugin>\n    </plugins>\n  </build>\n</project>\n",
+      "solutionNote": "必要な機能に対応する Starter（`data-jpa`・`security`）だけを追加し、別アプリへ切り出した `batch` の Starter を外すことで、不要な自動構成やセキュリティ面・起動時間の肥大化を防げます。",
       "extraTasks": [],
       "quiz": [
         {
@@ -620,7 +626,8 @@
         "implement",
         "test"
       ],
-      "extraTasks": []
+      "extraTasks": [],
+      "solutionNote": "テスト範囲を「Service 単体（Spring 起動なし）」「Controller スライス（`@WebMvcTest`）」「結合（`@SpringBootTest`）」に使い分けると、実行速度と安心感のバランスが取れたテスト構成になります。"
     },
     {
       "id": "60-6",
@@ -636,6 +643,7 @@
         "プローブは `management.endpoint.health.probes.enabled`、詳細の見せ方は `management.endpoint.health.show-details` です。`endpoints`（複数形）と `endpoint`（単数形）で対象が違う点に注意します。"
       ],
       "solution": "# アプリの設定\napp.greeting.prefix=Hello\n\n# 管理エンドポイントの公開範囲。運用に必要な2つだけをHTTPへ出す\nmanagement.endpoints.web.exposure.include=health,info\n\n# Kubernetesのプローブに使う\nmanagement.endpoint.health.probes.enabled=true\n\n# 依存先の状態を含む詳細は外へ出さない\nmanagement.endpoint.health.show-details=never\n",
+      "solutionNote": "Actuator に `*` を指定すると環境変数やログレベル変更などの危険なエンドポイントまで露出します。本番では `health,info` など最小限だけ公開し、`show-details=never` で依存先内部情報の漏えいを防ぎつつ、Kubernetes 向けプローブ（`probes.enabled=true`）を有効にするのが基本です。",
       "kind": "applied",
       "extraTasks": [
         {
@@ -698,7 +706,8 @@
           ],
           "rubric": [
             "implement"
-          ]
+          ],
+          "solutionNote": "実起動ではテスト通過だけでなく、`/actuator/health/liveness`・`/actuator/health/readiness` と業務 API の異常系（`400`）が実際に HTTP 経由で期待どおり応答するかをまとめて確認します。設定ファイル1行のミスが運用監視に直結する点が学びどころです。"
         }
       ],
       "quiz": [
@@ -777,6 +786,7 @@
         "消す行は、コメントにするのではなく削除します。profile別ファイルには「本番でだけ変えたいこと」だけを残します。"
       ],
       "solution": "# 本番profile（prod）の設定\n\n# 接続先は環境から与える。未設定なら起動時に失敗させたいので既定値は書かない\nspring.datasource.url=${DB_URL}\n\n# 本番でスキーマを自動変更させない\nspring.jpa.hibernate.ddl-auto=validate\n\n# 公開するのはhealthだけ\nmanagement.endpoints.web.exposure.include=health\n\n# ログレベル\nlogging.level.root=INFO\n",
+      "solutionNote": "本番プロファイル `application-prod.properties` には秘密情報を直書きせず `${DB_URL}` のように既定値なしの環境変数参照にして、設定漏れを起動時エラーで確実に検知します。また `ddl-auto=validate` にして Hibernate が本番スキーマを勝手に書き換える事故を防ぎます。",
       "kind": "applied",
       "extraTasks": [
         {
@@ -808,6 +818,7 @@
             "③は、`@RestControllerAdvice` を付けたクラスに、`@ExceptionHandler(FullException.class)` と `@ResponseStatus(HttpStatus.CONFLICT)` を付けたメソッドを書きます。"
           ],
           "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.boot.context.properties.*;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.bind.annotation.*;\nimport jakarta.validation.Valid;\nimport jakarta.validation.constraints.*;\n\n@ConfigurationProperties(\"cafe.seats\")\nrecord SeatProperties(int total) { }\n\nrecord ReservationRequest(@NotBlank String name, @Min(1) @Max(6) int people) { }\n\nrecord Reservation(String name, int people, int left) { }\n\nrecord ErrorBody(String message) { }\n\nclass FullException extends RuntimeException {\n    FullException(int left) {\n        super(\"残りは\" + left + \"席です\");\n    }\n}\n\n/** 席の残りを持つ。残りより多ければ、FullExceptionを投げる。 */\n@Service\nclass ReservationService {\n    private int left;\n\n    ReservationService(SeatProperties properties) {\n        this.left = properties.total();\n    }\n\n    synchronized Reservation reserve(ReservationRequest request) {\n        if (request.people() > left) {\n            throw new FullException(left);\n        }\n        left -= request.people();\n        return new Reservation(request.name(), request.people(), left);\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/reservations\")\nclass ReservationController {\n    private final ReservationService service;\n\n    ReservationController(ReservationService service) {\n        this.service = service;\n    }\n\n    @PostMapping\n    @ResponseStatus(HttpStatus.CREATED)\n    Reservation reserve(@RequestBody @Valid ReservationRequest request) {\n        return service.reserve(request);\n    }\n}\n\n@RestControllerAdvice\nclass ErrorAdvice {\n    @ExceptionHandler(FullException.class)\n    @ResponseStatus(HttpStatus.CONFLICT)\n    ErrorBody full(FullException e) {\n        return new ErrorBody(e.getMessage());\n    }\n}\n\n@SpringBootApplication\n@ConfigurationPropertiesScan\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+          "solutionNote": "リクエスト DTO の Bean Validation（`@NotBlank`・`@Min`・`@Max`）、Controller の `@Valid` + `@ResponseStatus(HttpStatus.CREATED)`、`@RestControllerAdvice` での `FullException` → `409` 変換という、Spring Boot API の3点セットを組み合わせた実戦形です。",
           "objectiveIds": [
             "ch60-o2"
           ]
@@ -841,6 +852,7 @@
             "③は `repository.findAll().stream().map(MenuResponse::from).toList()` のように、1件ずつ直します。"
           ],
           "solution": "import org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.stereotype.Repository;\nimport org.springframework.web.bind.annotation.*;\nimport java.util.*;\n\n/** DBに保存する形。cost（原価）は、社外に出してはいけない。 */\nrecord MenuEntity(long id, String name, int price, int cost) { }\n\n@Repository\nclass MenuRepository {\n    private final Map<Long, MenuEntity> rows = new TreeMap<>(Map.of(\n            1L, new MenuEntity(1, \"coffee\", 400, 90),\n            2L, new MenuEntity(2, \"tea\", 500, 120)));\n\n    Optional<MenuEntity> findById(long id) {\n        return Optional.ofNullable(rows.get(id));\n    }\n\n    List<MenuEntity> findAll() {\n        return List.copyOf(rows.values());\n    }\n}\n\nrecord MenuResponse(long id, String name, int price) {\n    static MenuResponse from(MenuEntity entity) {\n        return new MenuResponse(entity.id(), entity.name(), entity.price());\n    }\n}\n\n@RestController\n@RequestMapping(\"/api/menu\")\nclass MenuController {\n    private final MenuRepository repository;\n\n    MenuController(MenuRepository repository) {\n        this.repository = repository;\n    }\n\n    @GetMapping(\"/{id}\")\n    ResponseEntity<MenuResponse> find(@PathVariable long id) {\n        Optional<MenuEntity> found = repository.findById(id);\n        if (found.isEmpty()) {\n            return ResponseEntity.notFound().build();\n        }\n        return ResponseEntity.ok(MenuResponse.from(found.get()));\n    }\n\n    @GetMapping\n    List<MenuResponse> list() {\n        return repository.findAll().stream().map(MenuResponse::from).toList();\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+          "solutionNote": "Entity をそのまま返すと `cost`（原価）のような内部項目が漏れるため、`MenuResponse` へ射影して返します。また `Optional` が空のときは `200` の空本文ではなく `ResponseEntity.notFound().build()` で明確に `404` を返すのが REST の基本です。",
           "objectiveIds": [
             "ch60-o2"
           ]

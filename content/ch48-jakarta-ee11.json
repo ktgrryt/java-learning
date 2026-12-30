@@ -185,6 +185,7 @@
         "読めないときは `DateTimeException` の仲間が投げられます。`try` で囲み、`catch (DateTimeException e)` で `INVALID` と出力します。"
       ],
       "solution": "import java.time.*;\nimport java.time.format.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String instant = sc.next();\n        String zone = sc.next();\n\n        try {\n            LocalDate date = Instant.parse(instant)\n                    .atZone(ZoneId.of(zone))\n                    .toLocalDate();\n            System.out.println(date);\n        } catch (DateTimeException e) {\n            System.out.println(\"INVALID\");\n        }\n    }\n}\n",
+      "solutionNote": "システム内部や API ではタイムゾーンに依存しない `Instant` で時刻を扱い、表示や日付切り出しの瞬間だけ `Instant.parse(instant).atZone(ZoneId.of(zone)).toLocalDate()` で地域の日付へ変換します。`DateTimeException` を捕まえれば時刻・タイムゾーンどちらの書式不正も一括で処理できます。",
       "quiz": [
         {
           "question": "複数のサーバーで、「いつ起きたか」を保存します。どうするとよいでしょう。",
@@ -249,6 +250,7 @@
         "`k.contains(\"password\")` のような確認を3つ、`||` でつなぎます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    static boolean sensitive(String key) {\n        String k = key.toLowerCase(Locale.ROOT);\n        return k.contains(\"password\")\n                || k.contains(\"token\")\n                || k.contains(\"secret\");\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            String value = sc.next();\n            System.out.println(key + \"=\" + (sensitive(key) ? \"[REDACTED]\" : value));\n        }\n    }\n}\n",
+      "solutionNote": "判定前に `key.toLowerCase(Locale.ROOT)` を使うのがポイントです。引数なしの `toLowerCase()` は実行環境のロケール（例: トルコ語の `I`）で挙動が変わることがあるため、識別子比較には必ず `Locale.ROOT` を指定します。",
       "quiz": [
         {
           "question": "パスワードの保存方法として、適切なのはどれでしょう。",
@@ -334,7 +336,8 @@
           "rubric": [
             "implement",
             "diagnose"
-          ]
+          ],
+          "solutionNote": "単純な SHA-256 1回計算は高速すぎて総当たり攻撃に弱いため、利用者ごとに異なる乱数ソルトと十分なストレッチング回数（10万回以上）を持つ `PBKDF2WithHmacSHA256` を使います。検証時はタイミング攻撃を避けるため `MessageDigest.isEqual` を使い、旧形式から段階的に再ハッシュへ移行するのが実務手法です。"
         }
       ]
     },
@@ -477,9 +480,11 @@
           },
           "rubric": [
             "implement"
-          ]
+          ],
+          "solutionNote": "Jakarta Data は `CrudRepository<Order, Long>` を継承したインターフェースに `@Find`・`@By`・`@OrderBy`・`@Query` を宣言するだけで、実装クラスをフレームワーク側が自動生成してくれます。定型的な DAO のボイラープレートを大幅に減らせる点が特徴です。"
         }
-      ]
+      ],
+      "solutionNote": "Jakarta EE 11 では Java `record` がそのまま JSON-B の入出力 DTO や Bean Validation の対象として使えます。前後の空白トリム・UTC `Instant` の保持・`201 Created` 応答を1つの実サーバー演習でつなぐのが狙いです。"
     }
   ]
 }

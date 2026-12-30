@@ -112,6 +112,7 @@
         "中では `if (rs.next())` で行があるかを調べ、`rs.getInt(\"id\")`、`rs.getString(\"name\")`、`rs.getInt(\"balance\")` で値を読みます。"
       ],
       "solution": "import java.sql.*;\nimport java.util.*;\n\npublic class JdbcFind {\n    public static void main(String[] args) throws Exception {\n        int id = new Scanner(System.in).nextInt();\n        String sql = \"SELECT id, name, balance FROM users WHERE id = ?\";\n        try (Connection con = MiniJdbc.open();\n             PreparedStatement ps = con.prepareStatement(sql)) {\n            ps.setInt(1, id);\n            try (ResultSet rs = ps.executeQuery()) {\n                if (rs.next()) {\n                    System.out.println(\"id=\" + rs.getInt(\"id\")\n                            + \" name=\" + rs.getString(\"name\")\n                            + \" balance=\" + rs.getInt(\"balance\"));\n                } else {\n                    System.out.println(\"該当なし\");\n                }\n            }\n        }\n    }\n}\n",
+      "solutionNote": "`Connection`・`PreparedStatement`・`ResultSet` をすべて `try-with-resources` で囲むと、例外が起きても逆順に確実に閉じられます。1件検索では `if (rs.next())` で存在有無を分岐し、列は名前（`rs.getString(\"name\")`）で読むと列順変更にも強くなります。",
       "sourceChecks": [
         {
           "pattern": "\\bexecuteQuery\\s*\\(",
@@ -154,6 +155,7 @@
             "1件でもあったかを `boolean found = false;` で覚えます。繰り返しの中で `true` にし、最後まで `false` なら `該当なし` です。"
           ],
           "solution": "import java.sql.*;\nimport java.util.*;\n\npublic class JdbcList {\n    public static void main(String[] args) throws Exception {\n        int min = new Scanner(System.in).nextInt();\n        String sql = \"SELECT id, name, balance FROM users WHERE balance >= ? ORDER BY id\";\n        try (Connection con = MiniJdbc.open();\n             PreparedStatement ps = con.prepareStatement(sql)) {\n            ps.setInt(1, min);\n            try (ResultSet rs = ps.executeQuery()) {\n                boolean found = false;\n                while (rs.next()) {\n                    found = true;\n                    System.out.println(rs.getInt(\"id\") + \":\" + rs.getString(\"name\")\n                            + \":\" + rs.getInt(\"balance\"));\n                }\n                if (!found) {\n                    System.out.println(\"該当なし\");\n                }\n            }\n        }\n    }\n}\n",
+          "solutionNote": "複数件の検索は `while (rs.next())` で1行ずつ読み込み、1件も見つからなかったかどうかを `boolean found` などのフラグで判定します。条件値は文字列結合せず `?` にバインドするのが鉄則です。",
           "sourceChecks": [
             {
               "pattern": "\\bprepareStatement\\s*\\(",
@@ -274,6 +276,7 @@
             "削除も `ps.executeUpdate()` で実行します。返ってきた件数で、出力を分けます。"
           ],
           "solution": "import java.sql.*;\nimport java.util.*;\n\npublic class JdbcDelete {\n    public static void main(String[] args) throws Exception {\n        int id = new Scanner(System.in).nextInt();\n        try (Connection con = MiniJdbc.open();\n             PreparedStatement ps = con.prepareStatement(\"DELETE FROM users WHERE id = ?\")) {\n            ps.setInt(1, id);\n            System.out.println(ps.executeUpdate() == 1 ? \"削除しました\" : \"対象なし\");\n        }\n    }\n}\n",
+          "solutionNote": "`executeUpdate()` は更新・削除された行数を返します。`0` 件でも例外は投げられないため、戻り値が `1` か `0` かを確認して「削除成功」と「対象なし」を出し分けるのが実務の定石です。",
           "sourceChecks": [
             {
               "pattern": "\\bsetInt\\s*\\(",
@@ -363,6 +366,7 @@
         "`catch` では `c.rollback();` のあと、`throw e;` で投げ直します。投げ直さないと、呼んだ側が成功したと思ってしまいます。"
       ],
       "solution": "import java.sql.*;\nimport java.util.*;\n\npublic class JdbcTransfer {\n    static Integer balance(Connection c, int id) throws SQLException {\n        try (PreparedStatement p = c.prepareStatement(\"SELECT id, name, balance FROM users WHERE id = ?\")) {\n            p.setInt(1, id);\n            try (ResultSet r = p.executeQuery()) {\n                return r.next() ? r.getInt(\"balance\") : null;\n            }\n        }\n    }\n\n    static void set(Connection c, int id, int value) throws SQLException {\n        try (PreparedStatement p = c.prepareStatement(\"UPDATE users SET balance = ? WHERE id = ?\")) {\n            p.setInt(1, value);\n            p.setInt(2, id);\n            p.executeUpdate();\n        }\n    }\n\n    /** 送金して確定する。途中で失敗したら、全部取り消す。 */\n    static void transfer(Connection c, int from, int fb, int to, int tb, int amount) throws SQLException {\n        try {\n            set(c, from, fb - amount);\n            set(c, to, tb + amount);\n            c.commit();\n        } catch (SQLException e) {\n            c.rollback();\n            throw e;\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int from = sc.nextInt();\n        int to = sc.nextInt();\n        int amount = sc.nextInt();\n\n        try (Connection c = MiniJdbc.open()) {\n            c.setAutoCommit(false);\n            Integer fb = balance(c, from);\n            Integer tb = balance(c, to);\n\n            if (from == to || fb == null || tb == null || amount <= 0 || fb < amount) {\n                c.rollback();\n                System.out.println(\"送金失敗\");\n                return;\n            }\n\n            transfer(c, from, fb, to, tb, amount);\n            System.out.println(\"from=\" + balance(c, from) + \" to=\" + balance(c, to));\n        }\n    }\n}\n",
+      "solutionNote": "送金のように複数回の更新をひとまとまりにしたいときは `con.setAutoCommit(false)` で自動確定を切り、すべて成功した最後だけ `commit()` します。途中で `SQLException` が起きたら `catch` で `rollback()` することで「片方だけ減る」不整合を防げます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -398,7 +402,8 @@
               "message": "まとめて取り消せるように、`setAutoCommit(false)` で自動コミットを切ってください。"
             }
           ],
-          "solution": "import java.sql.*;\n\npublic class JdbcRollback {\n    static int get(Connection c, int id) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"SELECT id, name, balance FROM users WHERE id = ?\")) {\n            p.setInt(1, id);\n            try (ResultSet r = p.executeQuery()) {\n                r.next();\n                return r.getInt(\"balance\");\n            }\n        }\n    }\n\n    static void add(Connection c, int id, int value) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"UPDATE users SET balance = balance + ? WHERE id = ?\")) {\n            p.setInt(1, value);\n            p.setInt(2, id);\n            p.executeUpdate();\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        try (Connection c = MiniJdbc.open()) {\n            c.setAutoCommit(false);\n            try {\n                add(c, 1, -100);\n                add(c, 2, 100);\n                throw new IllegalStateException();\n            } catch (Exception e) {\n                c.rollback();\n            }\n            System.out.println(\"rollback成功: \" + get(c, 1) + \",\" + get(c, 2));\n        }\n    }\n}\n"
+          "solution": "import java.sql.*;\n\npublic class JdbcRollback {\n    static int get(Connection c, int id) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"SELECT id, name, balance FROM users WHERE id = ?\")) {\n            p.setInt(1, id);\n            try (ResultSet r = p.executeQuery()) {\n                r.next();\n                return r.getInt(\"balance\");\n            }\n        }\n    }\n\n    static void add(Connection c, int id, int value) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"UPDATE users SET balance = balance + ? WHERE id = ?\")) {\n            p.setInt(1, value);\n            p.setInt(2, id);\n            p.executeUpdate();\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        try (Connection c = MiniJdbc.open()) {\n            c.setAutoCommit(false);\n            try {\n                add(c, 1, -100);\n                add(c, 2, 100);\n                throw new IllegalStateException();\n            } catch (Exception e) {\n                c.rollback();\n            }\n            System.out.println(\"rollback成功: \" + get(c, 1) + \",\" + get(c, 2));\n        }\n    }\n}\n",
+          "solutionNote": "自動コミットをオフにしておけば、2本の `UPDATE` を実行したあとで例外が発生しても `con.rollback()` で両方とも更新前の状態に巻き戻せます。実務では `finally` や `try-with-resources` で接続の返却も確実に行います。"
         }
       ],
       "quiz": [
@@ -506,6 +511,7 @@
         "`try (ResultSet r = p.executeQuery()) { … }` で検索し、`if (r.next())` が `true` なら `r.getString(\"name\")` と `r.getInt(\"balance\")` を読みます。`false` なら `not found` です。"
       ],
       "solution": "import java.sql.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        int id = new Scanner(System.in).nextInt();\n        try (Connection c = MiniJdbc.open(); PreparedStatement p = c.prepareStatement(\"SELECT id, name, balance FROM users WHERE id = ?\")) {\n            p.setInt(1, id);\n            try (ResultSet r = p.executeQuery()) {\n                if (r.next()) {\n                    System.out.println(r.getString(\"name\") + \" balance=\" + r.getInt(\"balance\"));\n                } else {\n                    System.out.println(\"not found\");\n                }\n            }\n        }\n    }\n}\n",
+      "solutionNote": "主キー検索では `p.setInt(1, id)` でパラメータを渡し、`try (ResultSet rs = p.executeQuery())` の中で `rs.next()` が `true` かどうかで表示を切り替えます。`ResultSet` も必ず閉じる習慣を付けましょう。",
       "sourceChecks": [
         {
           "pattern": "\\bsetInt\\s*\\(",
@@ -552,6 +558,7 @@
             "②は `try (ResultSet r = p.executeQuery())` の中で、`r.next();` のあとに `return r.getInt(\"balance\");` です。"
           ],
           "solution": "import java.sql.*;\nimport java.util.*;\n\npublic class Main {\n    /** 残高に amount を足し、変わった行の数を返す。 */\n    static int add(Connection c, int id, int amount) throws SQLException {\n        String sql = \"UPDATE users SET balance = balance + ? WHERE id = ?\";\n        try (PreparedStatement p = c.prepareStatement(sql)) {\n            p.setInt(1, amount);\n            p.setInt(2, id);\n            return p.executeUpdate();\n        }\n    }\n\n    /** 残高を読む。id は必ず登録されているものとする。 */\n    static int balance(Connection c, int id) throws SQLException {\n        String sql = \"SELECT id, name, balance FROM users WHERE id = ?\";\n        try (PreparedStatement p = c.prepareStatement(sql)) {\n            p.setInt(1, id);\n            try (ResultSet r = p.executeQuery()) {\n                r.next();\n                return r.getInt(\"balance\");\n            }\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int id = sc.nextInt();\n        int amount = sc.nextInt();\n\n        try (Connection c = MiniJdbc.open()) {\n            int updated = add(c, id, amount);\n            if (updated == 0) {\n                System.out.println(\"updated=0\");\n                return;\n            }\n            System.out.println(\"updated=\" + updated + \" balance=\" + balance(c, id));\n        }\n    }\n}\n",
+          "solutionNote": "`UPDATE users SET balance = balance + ? WHERE id = ?` のように SQL 側で相対更新すると、読み取りと書き込みの間のズレを抑えられます。`?` の番号は 1 始まり（1番目が `amount`、2番目が `id`）である点に注意してください。",
           "sourceChecks": [
             {
               "pattern": "\\bexecuteUpdate\\s*\\(",
@@ -611,6 +618,7 @@
             "失敗なら `c.rollback();`、出力、`return;` です。成功なら `add(c, from, -amount);` と `add(c, to, amount);` のあとに `c.commit();` です。"
           ],
           "solution": "import java.sql.*;\nimport java.util.*;\n\npublic class Main {\n    static Integer balance(Connection c, int id) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"SELECT id, name, balance FROM users WHERE id = ?\")) {\n            p.setInt(1, id);\n            try (ResultSet r = p.executeQuery()) {\n                return r.next() ? r.getInt(\"balance\") : null;\n            }\n        }\n    }\n\n    static void add(Connection c, int id, int amount) throws Exception {\n        try (PreparedStatement p = c.prepareStatement(\"UPDATE users SET balance = balance + ? WHERE id = ?\")) {\n            p.setInt(1, amount);\n            p.setInt(2, id);\n            p.executeUpdate();\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int from = sc.nextInt(), to = sc.nextInt(), amount = sc.nextInt();\n        try (Connection c = MiniJdbc.open()) {\n            c.setAutoCommit(false);\n            Integer a = balance(c, from);\n            Integer b = balance(c, to);\n\n            if (from == to || a == null || b == null || amount <= 0 || a < amount) {\n                c.rollback();\n                System.out.println(\"failed\");\n                return;\n            }\n            add(c, from, -amount);\n            add(c, to, amount);\n            c.commit();\n            System.out.println(\"from=\" + (a - amount) + \" to=\" + (b + amount));\n        }\n    }\n}\n",
+          "solutionNote": "業務チェック（口座の存在・金額が正・残高不足・同一口座への送金）をすべて通ったときだけ出金・入金・`commit()` を行い、途中で弾かれたら `rollback()` して終了します。チェック条件を先にまとめて弾くガード節にすると読みやすくなります。",
           "sourceChecks": [
             {
               "pattern": "\\.rollback\\s*\\(",
@@ -690,7 +698,8 @@
           "rubric": [
             "implement",
             "test"
-          ]
+          ],
+          "solutionNote": "本物の PostgreSQL では、文字列結合の SQL は SQL インジェクションで実際にテーブルが消える危険があり、`Connection` の閉じ忘れは接続プールを枯渇させます。すべて `PreparedStatement` の `?` と `try-with-resources` で統一するのが必須の防御策です。"
         }
       ]
     }

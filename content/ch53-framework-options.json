@@ -181,6 +181,7 @@
         "判断の順番は上からです。`_ 0` のように2つ当てはまるときは、先に調べた `EMPTY_ITEM` になります。"
       ],
       "solution": "import java.util.*;\n\n/** 業務の判断の結果。HTTPもCLIも知らない。 */\nenum OrderResult { OK, EMPTY_ITEM, INVALID_COUNT, OUT_OF_STOCK }\n\n/** 業務ルールだけを持つ。戻り値が OrderResult なので、HTTPのことは書けない。 */\nclass OrderDomain {\n    private final Map<String, Integer> stock = new HashMap<>(Map.of(\"book\", 3, \"pen\", 1));\n\n    OrderResult check(String item, int count) {\n        if (item.isEmpty()) {\n            return OrderResult.EMPTY_ITEM;\n        }\n        if (count < 1 || count > 10) {\n            return OrderResult.INVALID_COUNT;\n        }\n        Integer current = stock.get(item);\n        if (current == null || current < count) {\n            return OrderResult.OUT_OF_STOCK;\n        }\n        return OrderResult.OK;\n    }\n}\n\n/** 業務の判断をHTTPの応答へ翻訳する。ここに業務ルールは書かない。 */\nclass HttpAdapter {\n    String render(OrderResult result) {\n        return switch (result) {\n            case OK -> \"200 OK\";\n            case EMPTY_ITEM -> \"400 INVALID_ITEM\";\n            case INVALID_COUNT -> \"400 INVALID_COUNT\";\n            case OUT_OF_STOCK -> \"409 OUT_OF_STOCK\";\n        };\n    }\n}\n\n/** 同じ判断を、画面向けの文へ翻訳する。 */\nclass CliAdapter {\n    String render(OrderResult result) {\n        return switch (result) {\n            case OK -> \"注文を受け付けました\";\n            case EMPTY_ITEM -> \"商品を指定してください\";\n            case INVALID_COUNT -> \"個数は1〜10で指定してください\";\n            case OUT_OF_STOCK -> \"在庫が足りません\";\n        };\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String item = sc.next();\n        if (item.equals(\"_\")) {\n            item = \"\";\n        }\n        int count = sc.nextInt();\n        OrderResult result = new OrderDomain().check(item, count);\n        System.out.println(new HttpAdapter().render(result));\n        System.out.println(new CliAdapter().render(result));\n    }\n}\n",
+      "solutionNote": "`OrderDomain.check` が HTTP ステータスではなく純粋な業務列挙型 `OrderResult` を返すことで、`CliAdapter` と `HttpAdapter` の両方から同じルールを重複なく再利用できます。フレームワークを載せ替えてもドメイン層が生き残る設計の基本です。",
       "quiz": [
         {
           "question": "業務ルールのクラスを、フレームワークから切り離しておくと、何がよいのでしょう。",
@@ -548,6 +549,7 @@
             "できないときは `ResponseEntity.status(HttpStatus.CONFLICT).body(new Answer(\"OUT_OF_STOCK\"))`、できるときは `ResponseEntity.ok(new Answer(\"OK\"))` を返します。"
           ],
           "solution": "import jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.*;\nimport org.springframework.web.bind.annotation.*;\nimport java.util.Map;\n\nrecord Answer(String result) { }\n\n/** 業務のルール。どの製品の注釈も付けない。 */\nclass StockRule {\n    private static final Map<String, Integer> STOCK = Map.of(\"book\", 3, \"pen\", 1);\n\n    static boolean canOrder(String item, int count) {\n        return count >= 1 && count <= STOCK.getOrDefault(item, 0);\n    }\n}\n\n/** Jakarta EE の書き方（Open Liberty・Quarkus）。 */\n@Path(\"/orders/check\")\n@Produces(MediaType.APPLICATION_JSON)\nclass JakartaOrderResource {\n    @GET\n    public Response check(@QueryParam(\"item\") String item, @QueryParam(\"count\") int count) {\n        if (!StockRule.canOrder(item, count)) {\n            return Response.status(Response.Status.CONFLICT).entity(new Answer(\"OUT_OF_STOCK\")).build();\n        }\n        return Response.ok(new Answer(\"OK\")).build();\n    }\n}\n\n/** Spring Boot の書き方。 */\n@RestController\n@RequestMapping(\"/orders/check\")\nclass SpringOrderController {\n    @GetMapping\n    ResponseEntity<Answer> check(@RequestParam String item, @RequestParam int count) {\n        if (!StockRule.canOrder(item, count)) {\n            return ResponseEntity.status(HttpStatus.CONFLICT).body(new Answer(\"OUT_OF_STOCK\"));\n        }\n        return ResponseEntity.ok(new Answer(\"OK\"));\n    }\n}\n\n@SpringBootApplication\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"[Jakarta EE]\");\n        MiniJakarta.run(Main.class);\n        System.out.println(\"[Spring Boot]\");\n        SpringApplication.run(Main.class, args);\n    }\n}\n",
+          "solutionNote": "Jakarta REST（`@Path`・`@POST`・`Response`）と Spring MVC（`@RestController`・`@PostMapping`・`ResponseEntity`）では注釈や戻り値型が違いますが、中核の業務ルール `StockRule.canOrder` は1行も変えずに共有できます。薄いアダプタ層に徹する価値を体感する問題です。",
           "sourceChecks": [
             {
               "pattern": "(?s)@RestController.*StockRule\\s*\\.\\s*canOrder",
@@ -568,7 +570,8 @@
         "mini-app",
         "mini-jakarta",
         "mini-spring"
-      ]
+      ],
+      "solutionNote": "Spring Boot（Fat JAR にサーバー内蔵）、Open Liberty（アプリ WAR とサーバーランタイムを分離し `server.xml` で機能選択）、Quarkus（ビルド時最適化と Native Image 対応）の成果物と設定の違いを実ビルドで見比べることで、要件に応じた選定眼が養われます。"
     }
   ]
 }

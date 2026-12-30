@@ -140,6 +140,7 @@
             "`password` は `@Size(min = 8, max = 30, message = \"…\")` です。"
           ],
           "solution": "import jakarta.validation.constraints.*;\nimport java.util.*;\n\nrecord Signup(\n        @NotBlank(message = \"メールは必須です\")\n        @Email(message = \"メール形式が不正です\")\n        String email,\n\n        @Size(min = 8, max = 30, message = \"パスワードは8〜30文字です\")\n        String password\n) { }\n\npublic class ValidateSignup {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String e = sc.next(), p = sc.next();\n        if (e.equals(\"_\")) e = \"\";\n        if (p.equals(\"_\")) p = \"\";\n        List<String> errors = MiniValidator.validate(new Signup(e, p));\n        if (errors.isEmpty()) {\n            System.out.println(\"valid\");\n        } else {\n            errors.forEach(System.out::println);\n        }\n    }\n}\n",
+          "solutionNote": "単一項目の形式チェック（`@NotBlank`・`@Email`・`@Size`）を record のコンポーネントへ宣言しておくと、境界で一括検証でき、業務ロジックに `if` 文の羅列が漏れ出すのを防げます。エラー文言も `message` 属性で揃えられます。",
           "sourceChecks": [
             {
               "pattern": "@NotBlank",
@@ -245,6 +246,7 @@
         "`days > 31` なら断り、そうでなければ `\"valid days=\" + days` を返します。"
       ],
       "solution": "import java.time.*;\nimport java.time.temporal.ChronoUnit;\nimport java.util.*;\n\nrecord DateRange(LocalDate from, LocalDate to) {\n    String validate() {\n        if (from.isAfter(to)) {\n            return \"期間が逆です\";\n        }\n\n        long days = ChronoUnit.DAYS.between(from, to) + 1;\n        if (days > 31) {\n            return \"期間は31日以内です\";\n        }\n        return \"valid days=\" + days;\n    }\n}\n\npublic class ValidateRange {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new DateRange(LocalDate.parse(sc.next()), LocalDate.parse(sc.next())).validate());\n    }\n}\n",
+      "solutionNote": "`from.isAfter(to)` のように複数項目をまたぐ整合性チェックは、型自身のメソッド（またはクラスレベル制約）に閉じ込めると呼び出し忘れを防げます。両端を含む日数は `ChronoUnit.DAYS.between(from, to) + 1` で正確に求められます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -284,6 +286,7 @@
             "次に `stock < count`、最後に `return \"残り=\" + (stock - count);` です。"
           ],
           "solution": "import jakarta.transaction.Transactional;\nimport java.util.*;\n\nclass OrderService {\n    @Transactional\n    String order(int stock, int count) {\n        if (count <= 0) {\n            return \"数量不正\";\n        }\n        if (stock < count) {\n            return \"在庫不足\";\n        }\n        return \"残り=\" + (stock - count);\n    }\n}\n\npublic class ValidateBusiness {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new OrderService().order(sc.nextInt(), sc.nextInt()));\n    }\n}\n",
+          "solutionNote": "入力形式の検証（数量が正か）と違い、在庫のような時間とともに変化する状態の検証は DB を読む必要があるため、`@Transactional` の付いた Service 層で行います。検証の置き場所を「静的な形」と「動的な業務状態」で切り分けるのが設計の勘所です。",
           "sourceChecks": [
             {
               "pattern": "@Transactional",
@@ -346,6 +349,7 @@
         "`@Min` に `message` を付けるときは、数のほうも `@Min(value = 18, message = \"…\")` と書きます。"
       ],
       "solution": "import jakarta.validation.constraints.*;\nimport java.util.*;\n\nrecord Signup(\n        @NotBlank(message = \"nameは必須です\")\n        String name,\n\n        @Email(message = \"emailの形式が不正です\")\n        String email,\n\n        @Min(value = 18, message = \"ageは18以上です\")\n        int age\n) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next(), email = sc.next();\n        int age = sc.nextInt();\n        if (name.equals(\"_\")) name = \"\";\n        if (email.equals(\"_\")) email = \"\";\n        List<String> errors = MiniValidator.validate(new Signup(name, email, age));\n        if (errors.isEmpty()) {\n            System.out.println(\"valid\");\n        } else {\n            errors.forEach(System.out::println);\n        }\n    }\n}\n",
+      "solutionNote": "`@NotBlank`・`@Email`・`@Min(18)` を項目ごとに宣言すると、複数項目に違反があっても一度の検証ですべてのエラーをまとめて返せます。境界で不正データを弾くことで後段の処理を単純に保てます。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -383,6 +387,7 @@
             "泊まる日数は `ChronoUnit.DAYS.between(start, end)` です。同じ日なら `0` になります。"
           ],
           "solution": "import java.time.*;\nimport java.time.temporal.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        LocalDate start = LocalDate.parse(sc.next());\n        LocalDate end = LocalDate.parse(sc.next());\n\n        if (end.isBefore(start)) {\n            System.out.println(\"400 END_BEFORE_START\");\n            return;\n        }\n        System.out.println(\"200 nights=\" + ChronoUnit.DAYS.between(start, end));\n    }\n}\n",
+          "solutionNote": "`end.isBefore(start)` で逆転を弾き、泊数は `ChronoUnit.DAYS.between(start, end)` で計算します。日帰り（同じ日）は `0` 泊になるため、前問の「両端を含む日数（+1）」との違いを意識して仕様を確認しましょう。",
           "sourceChecks": [
             {
               "pattern": "\\.isBefore\\s*\\(|\\.isAfter\\s*\\(",
@@ -437,6 +442,7 @@
             "注文できるときは、残りを計算して `stock.put(in.item(), rest);` で書き換え、`in.item() + \" \" + in.count() + \" rest=\" + rest` を `body` にします。"
           ],
           "solution": "import java.util.*;\n\nrecord CreateOrder(String item, int count) { }\n\nrecord ApiResult(int status, String body) { }\n\nclass OrderService {\n    private final Map<String, Integer> stock = new HashMap<>(Map.of(\"book\", 3, \"pen\", 1));\n\n    ApiResult create(CreateOrder in) {\n        if (in.item().isBlank() || in.count() < 1) {\n            return new ApiResult(400, \"VALIDATION_ERROR\");\n        }\n\n        Integer current = stock.get(in.item());\n        if (current == null) {\n            return new ApiResult(404, \"NOT_FOUND\");\n        }\n        if (current < in.count()) {\n            return new ApiResult(409, \"OUT_OF_STOCK\");\n        }\n\n        int rest = current - in.count();\n        stock.put(in.item(), rest);\n        return new ApiResult(201, in.item() + \" \" + in.count() + \" rest=\" + rest);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String item = sc.next();\n        if (item.equals(\"_\")) item = \"\";\n        ApiResult r = new OrderService().create(new CreateOrder(item, sc.nextInt()));\n        System.out.println(r.status() + \" \" + r.body());\n    }\n}\n",
+          "solutionNote": "チェック順を「入力不正（`400`）→ 商品不在（`404`）→ 在庫不足（`409`）→ 正常作成（`201`）」に並べることで、HTTP ステータスが原因を正確に表します。`item == null || item.isBlank() || count < 1` のように空文字や空白のみも確実に弾くのが大切です。",
           "sourceChecks": [
             {
               "pattern": "\\b(400|404|409|201)\\b",
@@ -520,7 +526,8 @@
           "rubric": [
             "implement",
             "test"
-          ]
+          ],
+          "solutionNote": "実サーバー（Open Liberty）では、DTO に付けた Bean Validation 注釈を Resource の引数 `@Valid` で起動し、`ExceptionMapper` で `ConstraintViolationException` を統一形式の `400` JSON へ変換します。3ファイルを連携させて初めて安全な API 境界が完成します。"
         }
       ],
       "quiz": [

@@ -116,6 +116,7 @@
         "本文は `res.getWriter().println(\"Hello, Servlet!\");` で出します。`System.out.println` ではありません（それだとステータス行より先に出てしまいます）。"
       ],
       "solution": "import jakarta.servlet.ServletException;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.HttpServlet;\nimport jakarta.servlet.http.HttpServletRequest;\nimport jakarta.servlet.http.HttpServletResponse;\n\nimport java.io.IOException;\n\n@WebServlet(\"/hello\")\npublic class HelloServlet extends HttpServlet {\n\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse res)\n            throws ServletException, IOException {\n        res.getWriter().println(\"Hello, Servlet!\");\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(HelloServlet.class).serve();\n    }\n}\n",
+      "solutionNote": "`@WebServlet(\"/hello\")` で URL とクラスを結び付け、`doGet` 内で `res.getWriter().println(...)` に書き込むと HTTP レスポンス本文になります。コンソール出力の `System.out` とは出力先がまったく別である点に注意してください。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -151,6 +152,7 @@
             "`main` の `MiniWeb.app()` の連なりに `.register(ByeServlet.class)` を足します。`.serve()` は最後に来るようにしてください。"
           ],
           "solution": "import jakarta.servlet.ServletException;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.HttpServlet;\nimport jakarta.servlet.http.HttpServletRequest;\nimport jakarta.servlet.http.HttpServletResponse;\n\nimport java.io.IOException;\n\n@WebServlet(\"/hello\")\npublic class HelloServlet extends HttpServlet {\n\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse res)\n            throws ServletException, IOException {\n        res.getWriter().println(\"Hello!\");\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app()\n               .register(HelloServlet.class)\n               .register(ByeServlet.class)\n               .serve();\n    }\n}\n\n@WebServlet(\"/bye\")\nclass ByeServlet extends HttpServlet {\n\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse res)\n            throws ServletException, IOException {\n        res.getWriter().println(\"Goodbye!\");\n    }\n}\n",
+          "solutionNote": "URL パスごとにサーブレットを分けると1クラスの責務が小さく保てます。同じ `.java` ファイルに複数クラスを書くときは `public` を1つだけにする Java のルールもあわせて押さえておきましょう。",
           "sourceChecks": [
             {
               "pattern": "@WebServlet",
@@ -240,6 +242,7 @@
         "`Integer.parseInt` を `try` で囲み、`catch (NumberFormatException e)` では `age = -1;` とします。"
       ],
       "solution": "import jakarta.servlet.ServletException;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.HttpServlet;\nimport jakarta.servlet.http.HttpServletRequest;\nimport jakarta.servlet.http.HttpServletResponse;\n\nimport java.io.IOException;\n\n@WebServlet(\"/greet\")\npublic class GreetServlet extends HttpServlet {\n\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse res)\n            throws ServletException, IOException {\n        String name = req.getParameter(\"name\");\n        if (name == null || name.isEmpty()) {\n            name = \"ゲスト\";\n        }\n\n        int age = -1;\n        String rawAge = req.getParameter(\"age\");\n        if (rawAge != null) {\n            try {\n                age = Integer.parseInt(rawAge);\n            } catch (NumberFormatException e) {\n                age = -1;\n            }\n        }\n\n        String ageText = age >= 0 ? age + \"歳\" : \"年齢不明\";\n        res.getWriter().println(\"ようこそ、\" + name + \"さん (\" + ageText + \")\");\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(GreetServlet.class).serve();\n    }\n}\n",
+      "solutionNote": "HTTP のクエリパラメータは常に `String` または `null` で届くため、`name == null || name.isBlank()` で既定値にフォールバックし、数値は `NumberFormatException` を捕まえて安全に既定値（`-1`）へ落とすのが実務の基本です。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -285,6 +288,7 @@
             "`String.join(\", \", colors)` で `red, blue` の形になります。件数は `colors.length` です。0件のときだけ `選択なし` を出します。"
           ],
           "solution": "import jakarta.servlet.ServletException;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.HttpServlet;\nimport jakarta.servlet.http.HttpServletRequest;\nimport jakarta.servlet.http.HttpServletResponse;\n\nimport java.io.IOException;\n\n@WebServlet(\"/pick\")\npublic class PickServlet extends HttpServlet {\n\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse res)\n            throws ServletException, IOException {\n        String[] colors = req.getParameterValues(\"color\");\n        if (colors == null) {\n            // 無いときは null。空配列にしておくと、この後の処理を分けなくて済む\n            colors = new String[0];\n        }\n\n        if (colors.length == 0) {\n            res.getWriter().println(\"選択なし\");\n        } else {\n            res.getWriter().println(\"選んだ色: \" + String.join(\", \", colors)\n                    + \" (\" + colors.length + \"件)\");\n        }\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(PickServlet.class).serve();\n    }\n}\n",
+          "solutionNote": "`req.getParameterValues(\"color\")` は同名のパラメータを配列でまとめて受け取れますが、1件も無いときは空配列ではなく `null` を返します。先に `null` を空配列へ正規化してから `String.join(\", \", ...)` に渡すと後続処理がすっきりします。",
           "sourceChecks": [
             {
               "pattern": "\\bgetParameterValues\\s*\\(",
@@ -369,6 +373,7 @@
         "②は `ids.remove(id)` が、消せたら `true`、無ければ `false` を返すのを使います。成功なら `res.setStatus(204);` です。"
       ],
       "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\nimport java.util.*;\n\n@WebServlet(\"/items\")\npublic class ItemServlet extends HttpServlet {\n    private final Set<Integer> ids = new HashSet<>(Set.of(1, 2));\n\n    private Integer id(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        try {\n            return Integer.parseInt(req.getParameter(\"id\"));\n        } catch (RuntimeException e) {\n            res.sendError(400, \"idは整数です\");\n            return null;\n        }\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        Integer id = id(req, res);\n        if (id == null) {\n            return;\n        }\n        if (!ids.contains(id)) {\n            res.sendError(404, \"itemが見つかりません\");\n            return;\n        }\n        res.getWriter().println(\"item-\" + id);\n    }\n\n    protected void doDelete(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        Integer id = id(req, res);\n        if (id == null) {\n            return;\n        }\n        if (!ids.remove(id)) {\n            res.sendError(404, \"itemが見つかりません\");\n            return;\n        }\n        res.setStatus(204);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(ItemServlet.class).serve();\n    }\n}\n",
+      "solutionNote": "同じ `/items` でも `GET` は取得（無ければ `404`）、`DELETE` は削除（成功は本文なしの `204`）と HTTP メソッドで操作を分けます。ID 検証を共通メソッドに切り出しておくと、不正入力の `400` 応答を重複なく統一できます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -409,6 +414,7 @@
             "成功のときは `res.setStatus(201);` のあとに本文を書きます。"
           ],
           "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\nimport java.util.*;\n\n@WebServlet(\"/users\")\npublic class UserCreateServlet extends HttpServlet {\n    private final Set<String> names = new HashSet<>(Set.of(\"admin\"));\n\n    protected void doPost(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String name = req.getParameter(\"name\");\n        if (name == null || name.isBlank()) {\n            res.sendError(400, \"nameは必須です\");\n            return;\n        }\n        if (!names.add(name)) {\n            res.sendError(409, \"nameは使用済みです\");\n            return;\n        }\n        res.setStatus(201);\n        res.getWriter().println(\"作成: \" + name);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(UserCreateServlet.class).serve();\n    }\n}\n",
+          "solutionNote": "入力不備は `400`、既存データとの重複は `409 Conflict`、新規作成成功は `201 Created` と意味に合ったステータスコードを返します。`sendError` 後に `return;` で処理を打ち切るのを忘れると、後ろの登録処理まで走ってしまうので要注意です。",
           "sourceChecks": [
             {
               "pattern": "\\bsendError\\s*\\(",
@@ -508,6 +514,7 @@
             "中身は `appName = getServletContext().getInitParameter(\"appName\");` です。"
           ],
           "solution": "import jakarta.servlet.*;\nimport jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/info\")\npublic class InfoServlet extends HttpServlet {\n    private String appName;\n\n    public void init() throws ServletException {\n        appName = getServletContext().getInitParameter(\"appName\");\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        res.getWriter().println(\"app=\" + appName);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().initParameter(\"appName\", \"Shop\").register(InfoServlet.class).serve();\n    }\n}\n",
+          "solutionNote": "サーブレットは1つのインスタンスを複数リクエストで使い回すため、リクエストごとに変わる値をフィールドに置いてはいけません。一方、`init()` で1回だけ読み込んで以降変更しない設定値（`appName`）は安全に共有できます。",
           "sourceChecks": [
             {
               "pattern": "\\bgetInitParameter\\s*\\(",
@@ -591,6 +598,7 @@
         "②は `res.setContentType(\"text/html; charset=UTF-8\");` を先に呼び、そのあと `res.getWriter().println(\"検索: \" + escapeHtml(req.getParameter(\"q\")));` です。"
       ],
       "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/search\")\npublic class SearchServlet extends HttpServlet {\n    static String escapeHtml(String s) {\n        if (s == null) {\n            return \"\";\n        }\n        return s.replace(\"&\", \"&amp;\")\n                .replace(\"<\", \"&lt;\")\n                .replace(\">\", \"&gt;\")\n                .replace(\"\\\"\", \"&quot;\")\n                .replace(\"'\", \"&#39;\");\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        res.setContentType(\"text/html; charset=UTF-8\");\n        res.getWriter().println(\"検索: \" + escapeHtml(req.getParameter(\"q\")));\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(SearchServlet.class).showHeaders().serve();\n    }\n}\n",
+      "solutionNote": "HTML エスケープで `&` を最初に置換しないと、`<` を `&lt;` に変えたあとにその `&` まで `&amp;lt;` に二重変換されてしまいます。文字コード化けを防ぐため `setContentType(\"text/html; charset=UTF-8\")` も出力前に設定します。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -621,6 +629,7 @@
             "`sendError` のあとは `return;` します。どれでもなければ `ok` を出力します。"
           ],
           "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/work\")\npublic class WorkServlet extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String mode = req.getParameter(\"mode\");\n        if (\"missing\".equals(mode)) {\n            res.sendError(404, \"データが見つかりません\");\n            return;\n        }\n        if (\"fail\".equals(mode)) {\n            req.getServletContext().log(\"internal: database password=secret\");\n            res.sendError(500, \"処理に失敗しました\");\n            return;\n        }\n        res.getWriter().println(\"ok\");\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(WorkServlet.class).serve();\n    }\n}\n",
+          "solutionNote": "内部障害（`500`）ではパスワードやSQLなどの詳細をレスポンス本文に出さず、サーバー側のログ（`getServletContext().log` など）にだけ記録して、利用者には汎用メッセージを返すのがセキュリティの原則です。",
           "sourceChecks": [
             {
               "pattern": "\\bsendError\\s*\\(",
@@ -722,6 +731,7 @@
         "だめなときは `res.sendError(400, \"nameは必須です\");` のあとに `return;` を書きます。`return` が無いと、下の挨拶まで動きます。"
       ],
       "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/greet\")\npublic class Main extends HttpServlet {\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String name = req.getParameter(\"name\");\n        if (name == null || name.isBlank()) {\n            res.sendError(400, \"nameは必須です\");\n            return;\n        }\n        res.getWriter().println(\"Hello, \" + name + \"!\");\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).serve();\n    }\n}\n",
+      "solutionNote": "必須パラメータの欠落チェックは `name == null || name.isBlank()`（または `isEmpty()`）で行い、`400` を返したら必ず `return;` で終了します。正常系だけを後ろに真っすぐ書くと見通しがよくなります。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -759,6 +769,7 @@
             "作れたときは、本文を出す前に `res.setStatus(201);` を呼びます。"
           ],
           "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/notes\")\npublic class Main extends HttpServlet {\n    protected void doPost(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String text = req.getParameter(\"text\");\n        if (text == null || text.isBlank()) {\n            res.sendError(400, \"textは必須です\");\n            return;\n        }\n        res.setStatus(201);\n        res.getWriter().println(\"created: \" + text);\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).serve();\n    }\n}\n",
+          "solutionNote": "書き込み系の操作を `doPost` にだけ実装しておけば、`HttpServlet` の既定動作により `GET` など未対応メソッドには自動で `405 Method Not Allowed` が返ります。新規作成は `SC_CREATED`（`201`）を明示しましょう。",
           "sourceChecks": [
             {
               "pattern": "\\bdoGet\\s*\\(",
@@ -804,6 +815,7 @@
             "②は `res.setContentType(\"text/html; charset=UTF-8\");` を、本文を出す**前**に呼びます。"
           ],
           "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/search\")\npublic class Main extends HttpServlet {\n    static String escape(String s) {\n        if (s == null) {\n            return \"\";\n        }\n        return s.replace(\"&\", \"&amp;\")\n                .replace(\"<\", \"&lt;\")\n                .replace(\">\", \"&gt;\");\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        res.setContentType(\"text/html; charset=UTF-8\");\n        res.getWriter().println(\"検索: \" + escape(req.getParameter(\"q\")));\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).showHeaders().serve();\n    }\n}\n",
+          "solutionNote": "検索語のようにユーザー入力をそのまま HTML に埋め込む箇所は XSS の温床になるため、必ず `&` → `<` → `>` の順でエスケープしてから出力します。出力前に `Content-Type` と `UTF-8` を指定する順序も大切です。",
           "sourceChecks": [
             {
               "pattern": "\\bsetContentType\\s*\\(",
@@ -874,7 +886,8 @@
           "rubric": [
             "implement",
             "diagnose"
-          ]
+          ],
+          "solutionNote": "実サーバー（Open Liberty）では複数リクエストが同時並行で1つの `OrderServlet` に入ります。注文IDの採番には `AtomicInteger` や同期化、注文一覧にはスレッドセーフなコレクションを使い、リクエスト固有データをフィールドに持たない設計にすることで競合と情報漏えいを同時に防げます。"
         }
       ]
     }

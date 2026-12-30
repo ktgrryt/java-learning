@@ -181,6 +181,7 @@
             }
           ],
           "solution": "import jakarta.transaction.Transactional;\n\nclass AccountService {\n    int balance = 1000;\n\n    @Transactional\n    void withdraw(int amount) {\n        int before = balance;\n        try {\n            balance -= amount;\n            saveHistory();\n        } catch (RuntimeException e) {\n            balance = before;\n            throw e;\n        }\n    }\n\n    void saveHistory() {\n        throw new IllegalStateException(\"DB error\");\n    }\n}\n\npublic class TxException {\n    public static void main(String[] args) {\n        AccountService s = new AccountService();\n        try {\n            s.withdraw(100);\n        } catch (RuntimeException e) {\n            System.out.println(\"rollback balance=\" + s.balance);\n        }\n    }\n}\n",
+          "solutionNote": "`catch` で例外を握りつぶすと、コンテナ（`@Transactional`）はメソッドが正常終了したと誤認してコミットしてしまいます。状態を戻したうえで例外を再スロー（`throw e;`）することで、トランザクション境界へロールバックを確実に伝えられます。",
           "rubric": [
             "implement",
             "diagnose"
@@ -313,6 +314,7 @@
         "初めてなら `r = new Result(++sequence, item);` を作り、`done.put(key, r);` で入れます。どちらの場合も、出力には `r.order()` と `r.item()` を使います。"
       ],
       "solution": "import java.util.*;\n\nrecord Result(int order, String item) { }\n\npublic class TxIdempotency {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, Result> done = new LinkedHashMap<>();\n        int sequence = 0;\n        while (sc.hasNext()) {\n            String key = sc.next();\n            String item = sc.next();\n            Result r = done.get(key);\n            if (r == null) {\n                r = new Result(++sequence, item);\n                done.put(key, r);\n                System.out.println(\"created key=\" + key + \" order=\" + r.order() + \" item=\" + r.item());\n            } else {\n                System.out.println(\"replay key=\" + key + \" order=\" + r.order() + \" item=\" + r.item());\n            }\n        }\n    }\n}\n",
+      "solutionNote": "冪等性キー（Idempotency Key）をキーにして1回目の結果を保存しておくと、通信タイムアウトによるクライアントの再送が来ても二重注文を防げます。2回目は新しく処理せず、保存済みの1回目の結果をそのまま返すのがポイントです。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -342,6 +344,7 @@
             "売れるときだけ `stock -= count;` をして、`ok rest=…` と出力します。だめなときは、`stock` を変えずに `ng rest=…` です。"
           ],
           "solution": "import java.util.*;\n\npublic class TxStock {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int stock = 5;\n        while (sc.hasNextInt()) {\n            int count = sc.nextInt();\n            if (count > 0 && stock >= count) {\n                stock -= count;\n                System.out.println(\"ok rest=\" + stock);\n            } else {\n                System.out.println(\"ng rest=\" + stock);\n            }\n        }\n    }\n}\n",
+          "solutionNote": "数量が `0` 以下や在庫超過の注文を `count > 0 && stock >= count` の1条件で弾き、条件を満たしたときだけ在庫を減らします。実 DB ではこの判定と更新を1つの `UPDATE ... SET stock = stock - ? WHERE id = ? AND stock >= ?` で原子的に行うと同時実行でも破綻しません。",
           "sourceChecks": [
             {
               "pattern": "stock\\s*>=\\s*count|count\\s*<=\\s*stock",
@@ -416,7 +419,8 @@
           "rubric": [
             "implement",
             "diagnose"
-          ]
+          ],
+          "solutionNote": "実 DB の送金では、`UPDATE` の更新行数が `0` でも SQL 例外にならないため戻り値チェックが必須です。さらに同時実行のロストアップデートを防ぐために `SELECT ... FOR UPDATE` による悲観ロックや楽観ロック、デッドロック回避のための口座ID昇順ロックを組み合わせます。"
         }
       ],
       "quiz": [
@@ -525,6 +529,7 @@
         "`REQUIRED` なら、2つは同じトランザクションです。どちらか1つでも失敗すれば、2つとも `rollback` になります。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String auditPropagation = sc.next();\n        boolean orderFails = sc.nextInt() == 1;\n        boolean auditFails = sc.nextInt() == 1;\n\n        String order = \"commit\";\n        String audit = \"commit\";\n\n        if (auditPropagation.equals(\"REQUIRES_NEW\")) {\n            order = orderFails ? \"rollback\" : \"commit\";\n            audit = auditFails ? \"rollback\" : \"commit\";\n        } else {\n            String shared = orderFails || auditFails ? \"rollback\" : \"commit\";\n            order = shared;\n            audit = shared;\n        }\n        System.out.println(\"注文 \" + order);\n        System.out.println(\"監査 \" + audit);\n    }\n}\n",
+      "solutionNote": "`REQUIRED` は呼び出し元のトランザクションに参加するためどちらか一方の失敗で両方ロールバックされますが、`REQUIRES_NEW` は独立した別トランザクションになるため、注文が失敗しても監査ログだけは確定（`commit`）できます。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -562,6 +567,7 @@
             "できるときだけ `balance -= amount;` をして `commit` と出力します。だめなときは、残高を変えずに `rollback` と出力します。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), balance = 1000;\n        for (int i = 0; i < n; i++) {\n            int amount = sc.nextInt();\n            if (amount > 0 && amount <= balance) {\n                balance -= amount;\n                System.out.println(\"commit balance=\" + balance);\n            } else {\n                System.out.println(\"rollback balance=\" + balance);\n            }\n        }\n    }\n}\n",
+          "solutionNote": "ループの各反復を1トランザクションと見立て、不成立な取引では `balance` を一切変更せず `rollback` と記録することで、後続の妥当な取引に影響を残さずに処理を続けられます。",
           "sourceChecks": [
             {
               "pattern": "amount\\s*>\\s*0|amount\\s*<=\\s*0|amount\\s*<\\s*1|amount\\s*>=\\s*1",
@@ -612,6 +618,7 @@
             "2回目は、いま届いた `item` ではなく、前の `order.item()` を使って `replay` と出力します。"
           ],
           "solution": "import java.util.*;\n\nrecord Order(int number, String item) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), sequence = 0;\n        Map<String, Order> done = new LinkedHashMap<>();\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            String item = sc.next();\n            Order order = done.get(key);\n            if (order == null) {\n                order = new Order(++sequence, item);\n                done.put(key, order);\n                System.out.println(\"created key=\" + key + \" order=\" + order.number() + \" item=\" + order.item());\n            } else {\n                System.out.println(\"replay key=\" + key + \" order=\" + order.number() + \" item=\" + order.item());\n            }\n        }\n    }\n}\n",
+          "solutionNote": "`done.containsKey(key)`（または `done.get(key)` が `null` かどうか）で初回と再送を判定し、初回だけ `++sequence` して `done.put(key, order)` に記録します。再送時に2回目の `item` で上書きしない点が冪等性の要です。",
           "sourceChecks": [
             {
               "pattern": "\\.get\\s*\\(",
