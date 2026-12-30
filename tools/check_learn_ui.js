@@ -34,6 +34,8 @@ const CDP = process.argv[3];
  */
 const OWNED_PORT = process.argv[4];
 const CLEAR_PORT = process.argv[5];
+/** 期限が来たクイズがたまった進捗で立てた4台目のポート。無ければその節を省く。 */
+const SET_PORT = process.argv[6];
 const GREEN = '\x1b[32m', RED = '\x1b[31m', RESET = '\x1b[0m';
 
 /** 検査対象の問題。`1-1` は最初のレッスン（Hello, Java!）。 */
@@ -2948,6 +2950,62 @@ const HELPERS = `window.__t = {
     await open(`#${LESSON}`);
   }
 
+  // ── 1セットの空いた枠は、期限前の問題より先に期限が来たクイズで埋める（2026-12）────
+  //
+  // 期限が来たのがクイズばかりの日に「早めの復習 4問 ＋ クイズ 3問」と出て、期限が来た
+  // クイズが残っていた（利用者の指摘）。4台目は、期限が来た問題1問・期限前の問題4問・
+  // 期限が来たクイズ8問。クイズを答えて減らしながら、内訳と実際のセットの両方を見る。
+  if (SET_PORT) {
+    const reviewSet = async kind => {
+      await open('#review', SET_PORT);
+      return ev(`(async () => {
+        localStorage.removeItem('jq-review-run');
+        const select = document.getElementById('reviewKindSelect');
+        if (select.value !== '${kind}') {
+          select.value = '${kind}';
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          await window.__t.sleep(300);
+        }
+        const text = document.querySelector('.cta-target').textContent.trim();
+        document.getElementById('reviewStartBtn').click();
+        await window.__t.until(() => location.hash.indexOf('#review/') === 0, 40);
+        const items = JSON.parse(localStorage.getItem('jq-review-run')).set.items;
+        localStorage.removeItem('jq-review-run');
+        const quizzes = items.filter(i => i.kind === 'quiz');
+        return { text: text, tasks: items.length - quizzes.length,
+                 quizzes: quizzes.map(i => ({ lessonId: i.lessonId, index: i.index })) };
+      })()`);
+    };
+    const answerQuizzes = async list => {
+      await ev(`(async () => {
+        for (const q of ${JSON.stringify(list)}) {
+          await fetch('/api/quiz', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ lessonId: q.lessonId, index: q.index, choice: 0, review: true }) });
+        }
+      })()`);
+    };
+    const quizOnly = await reviewSet('quiz');
+    check(quizOnly.text === 'クイズ 7問' && quizOnly.tasks === 0 && quizOnly.quizzes.length === 7,
+      '期限が来た問題が無ければ、1セットの7項目を期限が来たクイズで埋める', quizOnly);
+    const taskOnly = await reviewSet('task');
+    check(taskOnly.text === '期限切れ 1問 ＋ 早めの復習 3問' && taskOnly.tasks === 4,
+      '「問題」に絞ったときは、これまでどおり期限前の問題で4問まで埋める', taskOnly);
+    const full = await reviewSet('all');
+    check(full.text === '期限切れ 1問 ＋ クイズ 6問' && full.tasks === 1 && full.quizzes.length === 6,
+      '期限が来た問題は残したまま、空いた枠を期限前の問題ではなくクイズで埋める', full);
+    await answerQuizzes(full.quizzes.slice(0, 3));     // 期限が来たクイズは残り5問
+    const partly = await reviewSet('all');
+    check(partly.text === '期限切れ 1問 ＋ 早めの復習 1問 ＋ クイズ 5問'
+        && partly.tasks === 2 && partly.quizzes.length === 5,
+      'クイズを入れても空く枠だけ、期限前の問題で埋める', partly);
+    await answerQuizzes(partly.quizzes.slice(0, 2));   // 残り3問
+    const usual = await reviewSet('all');
+    check(usual.text === '期限切れ 1問 ＋ 早めの復習 3問 ＋ クイズ 3問'
+        && usual.tasks === 4 && usual.quizzes.length === 3,
+      '期限が来たクイズが3問以下なら、これまでと同じ組み方になる', usual);
+    await open(`#${LESSON}`);
+  }
+
   // ── 全画面で解く（課題とコードを同時に見る）────────────────────
   //
   // 見たいのは3つ。①課題とコードと結果が**同時に窓の中にある**こと、②畳んだときに段の並び・
@@ -3170,7 +3228,7 @@ const HELPERS = `window.__t = {
     + `途中で抜けたセットの「続きから」・1つ前の項目へ戻る・問題と混在するクイズ・`
     + `復習の絞り込み（状態と種類の2軸・一覧と出題の両方に効くこと）・`
     + `一覧の並び替え（復習セットの順が既定・期限順で種類でまとめない・教材の順）・ページ送り・`
-    + `飛ばした項目を後回しにしないこと・`
+    + `飛ばした項目を後回しにしないこと・期限が来たクイズで1セットの空きを埋めること・`
     + `一覧の行の見え方（種類の札・右端の札の位置）・`
     + `クイズ項目のURL（戻る・直接開く・成り立たないURL）・`
     + `クイズのしおり・サイドバーの検索・試しに実行と入力欄・`

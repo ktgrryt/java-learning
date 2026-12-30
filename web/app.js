@@ -150,8 +150,10 @@
    * 保つほうが次のセットへ進みやすく、クイズは数秒で終わるぶん、1セットに詰めるより
    * 回数を重ねたほうが効くため。
    *
-   * ここに届くのは「期限が来たクイズ」だけなので、実際に出る数はこれより少ない日もある
-   * （→ {@link buildReviewQuizQueue}）。
+   * ここに届くのは「期限が来たクイズ」だけなので、実際に出る数はこれより少ない日もある。
+   * 逆に、期限が来た問題が {@link REVIEW_SESSION_SIZE} に足りない日は、空いた枠のぶんだけ
+   * 増える（→ {@link reviewQuizLimit}）。それでも1セットは2つの合計（7項目）を超えないので、
+   * 📣のしきい値（8問）には1セットで届かない。
    */
   var REVIEW_QUIZ_SESSION_SIZE = 3;
   var cafePanel = null;     // カフェで開いている画面: equipment / decor / look / network / items / record（閉じていれば null）
@@ -1982,7 +1984,8 @@
    * まとめて飛ばし（サーバの ProgressStore.updateReviewPlan）、ヒントを見ずに一発で
    * クリアした問題は最初の期限が翌日ではなく3日後になる。回数は詰まった問題に使う。
    *
-   * 期限が来たものが1セット分に足りない日は、期限が近い順で「早めの復習」として補う。
+   * 期限が来た問題が1セット分に足りない日は、まず期限が来たクイズで補い、
+   * それでも足りなければ期限が近い問題を「早めの復習」として補う。
    * 0問の画面を見せると復習の習慣が途切れるので、いつでも始められる形にしてある。
    *
    * 1回で全部出すのではなく<b>短いセットを重ねる</b>形にしてある。セットを終えるたびに
@@ -2257,7 +2260,8 @@
   }
 
   /**
-   * 今回のセットの出題を決める。期限が過ぎたものを先に、足りなければ期限が近い順で補う。
+   * 今回のセットの出題を決める。期限が過ぎたものを先に、足りなければ期限が近い順で補う
+   * （補う枠は、期限が来たクイズが先に使う → {@link nextReviewEntries}）。
    *
    * 1セットを {@code REVIEW_SESSION_SIZE} 問で切るのは、終わりが見えないと復習を
    * 始めにくいため。もっと解きたい人は復習ホームから次のセットを足す。
@@ -2298,9 +2302,27 @@
       .sort(compareReviewEntries);
   }
 
-  /** 次のセットで出る問題。復習ホームの「今回のセット」もこれを見て数える。 */
+  /**
+   * 次のセットで出る問題。復習ホームの「今回のセット」もこれを見て数える。
+   *
+   * <b>期限前の問題（早めの復習）で埋めるのは、期限が来たクイズを入れても空く枠だけ。</b>
+   * 以前は問題だけで4問まで埋めていたので、期限が来たのがクイズ8問だけの日でも
+   * 「早めの復習 4問 ＋ クイズ 3問」になり、期限が来たものが5問残った
+   * （2026-12・利用者の指摘）。
+   */
   function nextReviewEntries(filter, kind) {
-    return pendingReviewCandidates(filter, kind).slice(0, REVIEW_SESSION_SIZE);
+    // クイズが増えるのは期限が来た問題で埋まらない枠のぶんだけ（→ reviewQuizLimit）なので、
+    // ここで減らしても、先頭に並ぶ期限が来た問題は落ちない
+    var extraQuizzes = Math.max(0,
+      buildReviewQuizQueue(filter, kind).length - REVIEW_QUIZ_SESSION_SIZE);
+    return pendingReviewCandidates(filter, kind).slice(0, REVIEW_SESSION_SIZE - extraQuizzes);
+  }
+
+  /** このセットに入れてよいクイズの数。期限が来た問題で埋まらない枠を、クイズへ回す。 */
+  function reviewQuizLimit(filter, kind) {
+    var due = pendingReviewCandidates(filter, kind)
+      .filter(function (entry) { return entry.overdue; }).length;
+    return REVIEW_QUIZ_SESSION_SIZE + Math.max(0, REVIEW_SESSION_SIZE - due);
   }
 
   /**
@@ -2348,7 +2370,7 @@
         else { rest.push(entry); }
       });
     });
-    return spreadQuizLessons(wrong.concat(marked, rest));
+    return spreadQuizLessons(wrong.concat(marked, rest), reviewQuizLimit(filter, kind));
   }
 
   /** そのクイズの期限が来ているか。期限を持たない古い応答は「来ている」側に置く。 */
@@ -2360,20 +2382,20 @@
    * 1セットに同じレッスンのクイズを詰めない（他に出せるものが無ければ埋める）。
    *
    * 期限は日で動くので、同じ日に答えたクイズ＝同じレッスンのクイズが同じ日に並ぶ。
-   * 教材の順に上から取ると1レッスンから3問続けて出て、「同じような問題ばかり」に見える。
+   * 教材の順に上から取ると1レッスンから続けて出て、「同じような問題ばかり」に見える。
    * 1周目で1レッスン1問ずつ拾い、足りなければ2周目で残りから埋める。
    */
-  function spreadQuizLessons(entries) {
+  function spreadQuizLessons(entries, limit) {
     var picked = [];
     var usedLessons = {};
     var leftovers = [];
     entries.forEach(function (entry) {
-      if (picked.length >= REVIEW_QUIZ_SESSION_SIZE) { return; }
+      if (picked.length >= limit) { return; }
       if (usedLessons[entry.lessonId]) { leftovers.push(entry); return; }
       usedLessons[entry.lessonId] = true;
       picked.push(entry);
     });
-    return picked.concat(leftovers).slice(0, REVIEW_QUIZ_SESSION_SIZE);
+    return picked.concat(leftovers).slice(0, limit);
   }
 
   /**

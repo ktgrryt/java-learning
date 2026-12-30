@@ -65,23 +65,27 @@ CDP_PORT="${JQ_LEARN_CDP_PORT:-9353}"
 OWNED_PORT="$((APP_PORT + 1))"
 # 3台目（章クリアの一手前の進捗）。クイズで章が終わったときのカードを見る
 CLEAR_PORT="$((APP_PORT + 2))"
+# 4台目（期限が来たクイズがたまった進捗）。復習の1セットの組み方を見る
+SET_PORT="$((APP_PORT + 3))"
 
 cleanup() {
   if [[ "$KEEP_OPEN" == "1" ]]; then
     echo ""
     echo "残してあります: http://localhost:${APP_PORT}/#1-1 （進捗は ${WORK}/progress.json）"
     echo "📣を所持している側: http://localhost:${OWNED_PORT}/#review"
-    echo "止めるときは: kill ${APP_PID:-} ${OWNED_PID:-} ${CLEAR_PID:-} ${CHROME_PID:-}"
+    echo "止めるときは: kill ${APP_PID:-} ${OWNED_PID:-} ${CLEAR_PID:-} ${SET_PID:-} ${CHROME_PID:-}"
     return
   fi
   [[ -n "${APP_PID:-}" ]] && kill "$APP_PID" 2>/dev/null || true
   [[ -n "${OWNED_PID:-}" ]] && kill "$OWNED_PID" 2>/dev/null || true
   [[ -n "${CLEAR_PID:-}" ]] && kill "$CLEAR_PID" 2>/dev/null || true
+  [[ -n "${SET_PID:-}" ]] && kill "$SET_PID" 2>/dev/null || true
   [[ -n "${CHROME_PID:-}" ]] && kill "$CHROME_PID" 2>/dev/null || true
   # Chromeがプロファイルを掴んだまま消すと消し残るので、終わるのを待ってから片付ける
   wait "$APP_PID" 2>/dev/null || true
   wait "$OWNED_PID" 2>/dev/null || true
   wait "$CLEAR_PID" 2>/dev/null || true
+  wait "$SET_PID" 2>/dev/null || true
   wait "$CHROME_PID" 2>/dev/null || true
   rm -rf "$WORK"
 }
@@ -264,4 +268,65 @@ for lesson_id, index in quizzes[:-1] + ch02_prime:
 print(f'残した1問: {quizzes[-1][0]}#{quizzes[-1][1]}')
 PRIME
 
-node tools/check_learn_ui.js "$APP_PORT" "$CDP_PORT" "$OWNED_PORT" "$CLEAR_PORT"
+# ── 4台目（期限が来たクイズがたまった進捗）───────────────────────────────
+#
+# 期限が来た問題が1問・期限前の問題が4問・期限が来たクイズが8問。1セットの空いた枠を、
+# 期限前の問題より先に期限が来たクイズで埋めることを見る。
+mkdir -p "$WORK/set"
+ln -s "$ROOT/content" "$WORK/set/content"
+ln -s "$ROOT/web" "$WORK/set/web"
+ln -s "$ROOT/labs" "$WORK/set/labs"
+python3 - "$WORK/set" <<'SEED'
+import datetime, json, sys
+
+# 1日の区切りは午前4時（LearningDay）。今日クリアした問題は、期限が明日以降になる
+today = (datetime.datetime.now() - datetime.timedelta(hours=4)).date().isoformat()
+chapter = json.load(open('content/ch01-hello.json', encoding='utf-8'))
+keys = []
+for lesson in chapter['lessons']:
+    tasks = ([lesson] if lesson.get('task') is not None else []) + list(lesson.get('extraTasks') or [])
+    keys += [f"{lesson['id']}#{index}" for index, task in enumerate(tasks, start=1)
+             if task.get('required') is not False]
+if len(keys) < 5:
+    raise SystemExit('第1章の必須問題が5問未満です（検査の前提が崩れています）')
+cleared = {key: {'clearedAt': today if i else '2026-07-01', 'hintsUsed': 0, 'attempts': 1}
+           for i, key in enumerate(keys[:5])}
+json.dump({'onboardingCompleted': True, 'cafeGuideCompleted': True, 'cleared': cleared,
+           'clearDates': ['2026-07-01', today], 'cafe': {'economyVersion': 2, 'cash': 0}},
+          open(f'{sys.argv[1]}/progress.json', 'w'), ensure_ascii=False)
+SEED
+
+if curl -fsS -o /dev/null "http://localhost:${SET_PORT}/api/state" 2>/dev/null; then
+  echo "ポート ${SET_PORT} で既に何かが応答しています（復習のセットの検査に使います）。" >&2
+  echo "  止めるなら: lsof -ti:${SET_PORT} | xargs kill" >&2
+  exit 1
+fi
+(cd "$WORK/set" && exec "$JQ_JAVA" -Dfile.encoding=UTF-8 -cp "$ROOT/build/classes" \
+  jq.App --port "$SET_PORT" --exact-port > "$WORK/set-server.log" 2>&1) &
+SET_PID=$!
+for _ in $(seq 1 40); do
+  curl -fsS -o /dev/null "http://localhost:${SET_PORT}/api/state" 2>/dev/null && break
+  sleep 0.5
+done
+if ! curl -fsS -o /dev/null "http://localhost:${SET_PORT}/api/state" 2>/dev/null; then
+  echo "4台目のサーバを起動できませんでした。${WORK}/set-server.log を見てください。" >&2
+  cat "$WORK/set-server.log" >&2
+  exit 1
+fi
+
+# クイズは別々のレッスンから1問ずつ、合わせて8問答える（復習の予定が無いので今日が期限になる）
+python3 - "$SET_PORT" <<'PRIME'
+import json, sys, urllib.request
+
+port = sys.argv[1]
+state = json.load(urllib.request.urlopen(f'http://localhost:{port}/api/state'))
+lessons = [lesson['id'] for chapter in state['chapters'] for lesson in chapter['lessons']
+           if lesson.get('quizzes')][:8]
+for lesson_id in lessons:
+    body = json.dumps({'lessonId': lesson_id, 'index': 0, 'choice': 0}).encode()
+    urllib.request.urlopen(urllib.request.Request(
+        f'http://localhost:{port}/api/quiz', data=body,
+        headers={'Content-Type': 'application/json'})).read()
+PRIME
+
+node tools/check_learn_ui.js "$APP_PORT" "$CDP_PORT" "$OWNED_PORT" "$CLEAR_PORT" "$SET_PORT"
