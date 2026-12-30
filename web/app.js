@@ -8023,8 +8023,7 @@
           + '</div></div>'
           + '<div class="solution-code-area">' + solutionBody + '</div>'
           + solutionExplain
-          + '<p class="solution-note">写すだけでなく、1行ずつ「なぜそう書くのか」を'
-          + '声に出して説明できるか試してみましょう。</p></div>';
+          + '</div>';
         var card = row.querySelector('.card-solution');
         var codeArea = card.querySelector('.solution-code-area');
         var diffBtn = card.querySelector('[data-role="diff"]');
