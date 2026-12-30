@@ -74,6 +74,7 @@
             "平均は `(a + b + c) / 3` です。かっこを外して `a + b + c / 3` と書くと `c / 3` が先に計算され、`2 + 3 + 1` で `6` になってしまいます。"
           ],
           "solution": "public class Main {\n    public static void main(String[] args) {\n        int a = 2;\n        int b = 3;\n        int c = 4;\n\n        System.out.println(\"かっこなし: \" + (a + b * c));\n        System.out.println(\"かっこあり: \" + ((a + b) * c));\n        System.out.println(\"平均: \" + ((a + b + c) / 3));\n    }\n}\n",
+          "solutionNote": "`*` は `+` より先に評価されるため `a + b * c` は `2 + 12 = 14`、`(a + b) * c` は `5 * 4 = 20` になります。迷う式には明示的にかっこを付ける習慣が安全です。",
           "sourceChecks": [
             {
               "pattern": "a\\s*\\+\\s*b\\s*\\*\\s*c",
@@ -175,6 +176,7 @@
         "`\"3倍は\"` のようなラベルは付けません。数だけを出力してください。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        System.out.println(n * 3);\n    }\n}\n",
+      "solutionNote": "`Scanner` は `import java.util.Scanner;` を先頭に書き、`sc.nextInt()` で標準入力から整数を1つ読み取ります。入力を直接式の中で `n * 3` と計算できます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -215,6 +217,7 @@
             "2行目は `System.out.println(\"合計 \" + count * 100 + \" 円\");` です。`*` は `+` より先に計算されるので、かっこは無くても大丈夫です。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        String name = sc.next();\n        int count = sc.nextInt();\n\n        System.out.println(name + \" x \" + count);\n        System.out.println(\"合計 \" + count * 100 + \" 円\");\n    }\n}\n",
+          "solutionNote": "`sc.next()` は空白・改行区切りで1単語を読み、`sc.nextInt()` は次の整数を読みます。入力の順番と型に合わせて読み取りメソッドを並べるのが基本です。",
           "sourceChecks": [
             {
               "pattern": "\\.nextInt\\s*\\(\\s*\\)",
@@ -299,6 +302,7 @@
         "`(double) (n / 2)` と書くと切り捨てた後に変換されてしまい、`7` のとき `3.0` になってしまいます。かっこの位置に注意しましょう。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        System.out.println(n / 2);\n        System.out.println((double) n / 2);\n    }\n}\n",
+      "solutionNote": "整数どうしの `n / 2` は小数点以下が切り捨てられます。小数で割り算したいときは `(double) n / 2` または `n / 2.0` のように片方を `double` にします。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -342,6 +346,7 @@
             "3行目は `System.out.println(\"丸め \" + Math.round(d));` です。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        double d = sc.nextDouble();\n        System.out.println(\"入力 \" + d);\n        System.out.println(\"切捨て \" + (int) d);\n        System.out.println(\"丸め \" + Math.round(d));\n    }\n}\n",
+          "solutionNote": "`(int) d` は0方向への切り捨て、四捨五入したいときは `Math.round(d)` を使います。`Math.round(double)` の戻り値は `long` 型になる点も覚えておくと役立ちます。",
           "sourceChecks": [
             {
               "pattern": "\\(\\s*int\\s*\\)",
@@ -421,6 +426,7 @@
         "`printf` は自動で改行しないので、2行ともひな形の最後に `%n` を忘れないようにしましょう。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        int price = sc.nextInt();\n        double rating = sc.nextDouble();\n\n        System.out.printf(\"%s: %,d円%n\", name, price);\n        System.out.printf(\"評価 %.2f%n\", rating);\n    }\n}\n",
+      "solutionNote": "`printf` では `%s`（文字列）・`%d`（整数）・`%.1f`（小数1桁）・`%n`（改行）のように書式指定子を並べます。カンマ区切りや桁揃えも書式文字列1つで表現できます。",
       "sourceChecks": [
         {
           "pattern": "\\.printf\\s*\\(",
@@ -471,6 +477,7 @@
             "`String.format` を使っても `value` の中身は書き換わりません。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        double value = sc.nextDouble();\n\n        String line = String.format(\"表示 %.2f\", value);\n        System.out.println(line);\n        System.out.println(\"元の値 \" + value);\n    }\n}\n",
+          "solutionNote": "`String.format` は画面へ出さずに整形済み文字列を返すため、変数へ保存したりログやテストで比較したりするときに便利です。元の `double` 変数の値自体は変わりません。",
           "sourceChecks": [
             {
               "pattern": "String\\s*\\.\\s*format\\s*\\(",
@@ -545,6 +552,7 @@
         "最大は `Math.max(a, Math.max(b, c))` で3つを比べられます。`a` が最大でも、`b` が最大でも、これ1つで正しく動きます。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n        int c = sc.nextInt();\n\n        System.out.println(\"合計 \" + (a + b + c));\n        System.out.println(\"最大 \" + Math.max(a, Math.max(b, c)));\n    }\n}\n",
+      "solutionNote": "3つの最大値は `Math.max(a, Math.max(b, c))` のように入れ子で求められます。`int max = a; if (b > max) max = b;` と段階的に比べる別解もあります。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -585,6 +593,7 @@
             "べき乗は `Math.pow(a, b)` です。「`a` を `b` 回かける」という順番で、`a` と `b` を逆に渡すと別の答えになります。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        System.out.println(\"小さい方 \" + Math.min(a, b));\n        System.out.println(\"差 \" + Math.abs(a - b));\n        System.out.println(\"べき乗 \" + Math.pow(a, b));\n    }\n}\n",
+          "solutionNote": "`Math.min`・`Math.abs`・`Math.pow` は `java.lang.Math` のため `import` 不要で使えます。`Math.pow` は戻り値が `double` になる点に注意します。",
           "sourceChecks": [
             {
               "pattern": "Math\\.min\\s*\\(",
@@ -672,6 +681,7 @@
         "`a` と `b` は別々に `n` で初期化します。同じ変数を使い回すと値がずれます。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        int a = n;\n        System.out.println(a++);\n        System.out.println(a);\n\n        int b = n;\n        System.out.println(++b);\n        System.out.println(b);\n    }\n}\n",
+      "solutionNote": "後置 `a++` は「今の値を使ってから増やす」、前置 `++a` は「増やしてから使う」違いがあります。実務では誤読を避けるため、単独の文として `a++;` と書くのが基本です。",
       "sourceChecks": [
         {
           "pattern": "a\\s*\\+\\+",
@@ -724,6 +734,7 @@
             "文字列も `s += \"!\";` で後ろにつなげられます。2回書けば `Java!!` になります。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        int x = n;\n        x *= 3;\n        System.out.println(x);\n\n        x -= 4;\n        System.out.println(x);\n\n        x %= 7;\n        System.out.println(x);\n\n        String s = \"Java\";\n        s += \"!\";\n        s += \"!\";\n        System.out.println(s);\n    }\n}\n",
+          "solutionNote": "`x *= 3;` や `x -= 2;` は元の変数をその場で更新します。文字列の `s += ...` も末尾へつなぎ足す短縮記法として使えます（大量ループでは後で学ぶ `StringBuilder` を使います）。",
           "sourceChecks": [
             {
               "pattern": "\\*=",
@@ -814,6 +825,7 @@
         "1行目は `System.out.println(\"商=\" + a / b);` です。2行目は `/` を `%` に変えます。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n        System.out.println(\"商=\" + a / b);\n        System.out.println(\"余り=\" + a % b);\n    }\n}\n",
+      "solutionNote": "正の整数どうしの `/` は商、`%` は余りを返します。割り算の商と余りをペアで使う処理は、時間変換やページ計算など多くの場面で登場します。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -848,6 +860,7 @@
             "`int total = price + price * percent / 100;` と書き、`println` で `\"total=\" + total` を表示します。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int price = sc.nextInt();\n        int percent = sc.nextInt();\n        int total = price + price * percent / 100;\n        System.out.println(\"total=\" + total);\n    }\n}\n",
+          "solutionNote": "`price * (100 + percent) / 100` のように掛け算を先にすると整数演算のまま端数を切り捨てられます。`(int) (price * (1 + percent / 100.0))` だと浮動小数点誤差で1円ずれることがあるため整数演算が確実です。",
           "sourceChecks": [
             {
               "pattern": "\\bdouble\\b",
@@ -893,6 +906,7 @@
             "`String.format(\"average=%.1f\", average)` は表示せず、`average=20.0` という**文字列を返します**。それを `println` へ渡します。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n        int c = sc.nextInt();\n        double average = (a + b + c) / 3.0;\n        // printf は画面へ直接書く。String.format は文字列を返すので、あとから使える\n        String line = String.format(\"average=%.1f\", average);\n        System.out.println(line);\n    }\n}\n",
+          "solutionNote": "合計 `(a + b + c)` を `3.0` で割ることで `double` の平均になり、`printf(\"average=%.1f%n\", avg)` で小数第1位まで揃えて表示できます。`/ 3` にすると小数部が消える点に注意です。",
           "sourceChecks": [
             {
               "pattern": "String\\s*\\.\\s*format\\s*\\(",

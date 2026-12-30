@@ -81,6 +81,7 @@
         "2冊目は `Book b2 = new Book();` `b2.title = sc.next();` `b2.price = sc.nextInt();` の3行です。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Book {\n    String title;\n    int price;\n\n    void show() {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        Book b1 = new Book();\n        b1.title = sc.next();\n        b1.price = sc.nextInt();\n\n        Book b2 = new Book();\n        b2.title = sc.next();\n        b2.price = sc.nextInt();\n\n        b1.show();\n        b2.show();\n        System.out.println(\"合計 \" + (b1.price + b2.price) + \"円\");\n    }\n}\n",
+      "solutionNote": "クラスは設計図、`new Book()` で作る1つひとつが独立した実体（インスタンス）です。2冊目を `new` しても1冊目のフィールドには影響しません。",
       "quiz": [
         {
           "question": "1つの `.java` ファイルに次のように書くとどうなるでしょう。\n\n```java\npublic class Main { }\npublic class Book { }\n```",
@@ -212,7 +213,8 @@
           "answer": 1,
           "explanation": "インスタンスごとのフィールドを使うメソッドには `static` を付けず、`r1.area()` のように前にインスタンスを置いて呼びます。`static` を付けると特定のインスタンスのフィールドを直接使えないため `Rectangle.area()` でも `r1.area()` でも意図どおりに書けません。また、別の場所からインスタンスを置かずに `area()` だけ呼ぶこともできません。"
         }
-      ]
+      ],
+      "solutionNote": "フィールドに値を持たせつつ、計算や表示などの振る舞いをクラス自身のメソッドへ置くことで、呼び出し側は内部のフィールド操作を意識せずにオブジェクトを使えるようになります。"
     },
     {
       "id": "8-2",
@@ -269,6 +271,7 @@
         "`main` では `Book b = new Book(title, price);` で作り、`b.show();` で表示します。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Book {\n    String title;\n    int price;\n\n    Book(String title, int price) {\n        this.title = title;\n        this.price = price;\n    }\n\n    void show() {\n        System.out.println(title + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String title = sc.next();\n        int price = sc.nextInt();\n\n        Book b = new Book(title, price);\n        b.show();\n    }\n}\n",
+      "solutionNote": "コンストラクタはクラス名と同じ名前で戻り値型を書きません。フィールド名と引数名が同じときは `this.title = title;` と `this.` を付けてフィールド側を指します。",
       "quiz": [
         {
           "question": "次のうち **コンストラクタではない** のはどれでしょう（クラス名は `Book`）。",
@@ -355,6 +358,7 @@
         "`this(...)` は **コンストラクタの先頭** に書きます。`new Item(...)` と書くと別のインスタンスを作って捨てるだけになるので注意してください。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Item {\n    String name;\n    int price;\n    int count;\n\n    Item(String name, int price, int count) {\n        this.name = name;\n        this.price = price;\n        this.count = count;\n    }\n\n    Item(String name, int price) {\n        this(name, price, 1);\n    }\n\n    Item() {\n        this(\"なし\", 0);\n    }\n\n    void show() {\n        System.out.println(name + \" \" + price + \"円 x\" + count);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String n1 = sc.next();\n        int p1 = sc.nextInt();\n        int c1 = sc.nextInt();\n        String n2 = sc.next();\n        int p2 = sc.nextInt();\n\n        Item i1 = new Item(n1, p1, c1);\n        Item i2 = new Item(n2, p2);\n        Item i3 = new Item();\n\n        i1.show();\n        i2.show();\n        i3.show();\n    }\n}\n",
+      "solutionNote": "引数が少ないコンストラクタの先頭で `this(name, price, 1);` のように本体のコンストラクタへ委譲すると、初期化ロジックの重複をなくせます。`this(...)` は必ず1行目に書きます。",
       "quiz": [
         {
           "question": "次のコードはどうなるでしょう。\n\n```java\nclass Book {\n    Book(String title) { }\n}\n\n// 呼び出し側\nBook b = new Book();\n```",
@@ -435,6 +439,7 @@
         "②は `d.num = n;` と `d.name = s;` の2行です。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Data {\n    int num;\n    double rate;\n    boolean flag;\n    char letter;\n    String name;\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String s = sc.next();\n\n        Data d = new Data();\n\n        System.out.println(d.num);\n        System.out.println(d.rate);\n        System.out.println(d.flag);\n        System.out.println(d.name);\n        System.out.println((int) d.letter);\n\n        d.num = n;\n        d.name = s;\n        System.out.println(d.num + \" \" + d.name);\n    }\n}\n",
+      "solutionNote": "インスタンスのフィールドは `new` 時に自動で既定値（数値 `0` / `0.0`、`boolean` は `false`、`char` は `\\u0000`、参照型は `null`）で初期化されます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -485,6 +490,7 @@
             "`sign` の条件は `n >= 0` です。`0` は「0以上」なので `1` になります。"
           ],
           "solution": "import java.util.Arrays;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        int[] numbers = new int[3];\n        System.out.println(Arrays.toString(numbers));\n\n        String[] names = new String[2];\n        System.out.println(Arrays.toString(names));\n\n        boolean[] flags = new boolean[2];\n        System.out.println(Arrays.toString(flags));\n\n        int sign;\n        if (n >= 0) {\n            sign = 1;\n        } else {\n            sign = -1;\n        }\n        System.out.println(sign);\n    }\n}\n",
+          "solutionNote": "配列の要素もフィールドと同様に既定値で埋まりますが、メソッド内のローカル変数は自動初期化されず、代入前に読むとコンパイルエラーになります。",
           "sourceChecks": [
             {
               "pattern": "new\\s+String\\s*\\[",
@@ -650,6 +656,7 @@
             "そのあとに `System.out.println(\"x=\" + p.x + \" y=\" + p.y);` と書きます。"
           ],
           "solution": "import java.util.Scanner;\n\nclass Point {\n    int x;\n    int y;\n\n    Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n}\n\npublic class Main {\n\n    static void show(Point p) {\n        if (p == null) {\n            System.out.println(\"データなし\");\n            return;\n        }\n        System.out.println(\"x=\" + p.x + \" y=\" + p.y);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int x = sc.nextInt();\n        int y = sc.nextInt();\n\n        Point a = new Point(x, y);\n        Point b = new Point(x, y);\n        Point c = a;\n\n        show(a);\n        show(null);\n        System.out.println(\"a == b \" + (a == b));\n        System.out.println(\"a.equals(b) \" + a.equals(b));\n        System.out.println(\"a.equals(c) \" + a.equals(c));\n    }\n}\n",
+          "solutionNote": "`null` の可能性がある参照を受け取るメソッドでは、フィールドやメソッドへ触れる前に `if (p == null)` で分岐して `NullPointerException` を防ぎます。",
           "sourceChecks": [
             {
               "pattern": "static\\s+void\\s+show\\s*\\(",
@@ -744,6 +751,7 @@
         "`total` に `static` を付け忘れると、`Counter.total` のところでコンパイルエラーになります。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Counter {\n    static int total;\n    int count;\n\n    void add() {\n        total++;\n        count++;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        Counter c1 = new Counter();\n        Counter c2 = new Counter();\n\n        for (int i = 0; i < a; i++) {\n            c1.add();\n        }\n        for (int i = 0; i < b; i++) {\n            c2.add();\n        }\n\n        System.out.println(\"c1 \" + c1.count);\n        System.out.println(\"c2 \" + c2.count);\n        System.out.println(\"合計 \" + Counter.total);\n    }\n}\n",
+      "solutionNote": "`static` フィールド `total` はクラス全体で1つだけ共有され、非 `static` フィールド `count` はインスタンスごとに別々に保持されます。",
       "quiz": [
         {
           "question": "`static int count;` を持つクラスを3つ `new` して、どのコンストラクタでも `count++` すると、`count` はいくつになるでしょう。",
@@ -820,6 +828,7 @@
         "続けて `return (double) totalPrice / created;` です。`(double)` を忘れると整数の割り算になります。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Item {\n    static int created;\n    static int totalPrice;\n    int price;\n\n    Item(int price) {\n        this.price = price;\n        created++;\n        totalPrice += price;\n    }\n\n    static double average() {\n        if (created == 0) {\n            return 0.0;\n        }\n        return (double) totalPrice / created;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        for (int i = 0; i < n; i++) {\n            new Item(sc.nextInt());\n        }\n\n        System.out.println(\"作った数 \" + Item.created);\n        System.out.println(\"合計 \" + Item.totalPrice);\n        System.out.println(\"平均 \" + Item.average());\n    }\n}\n",
+      "solutionNote": "`static` メソッドはインスタンスを作らなくても `Item.summary()` のようにクラス名で呼べます。その代わり特定のインスタンスを指す `this` や非 `static` フィールドは直接参照できません。",
       "quiz": [
         {
           "question": "`static` について **誤っている** のはどれでしょう。",
@@ -881,6 +890,7 @@
         "`total` は、自分のフィールドの `price` に、受け取った `count` を掛けて返します。`return price * count;` です。"
       ],
       "solution": "import java.util.*;\n\nclass Product {\n    String name;\n    int price;\n\n    Product(String name, int price) {\n        this.name = name;\n        this.price = price;\n    }\n\n    int total(int count) {\n        return price * count;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product p = new Product(sc.next(), sc.nextInt());\n        System.out.println(p.name + \"=\" + p.total(sc.nextInt()));\n    }\n}\n",
+      "solutionNote": "コンストラクタで全フィールドを初期化し、表示や整形をクラス自身のメソッドへまとめると、データと振る舞いが1か所にそろいます。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -914,7 +924,8 @@
             "フィールドの `width` と `height` は、メソッドの中でそのまま使えます。面積は `return width * height;` です。",
             "周の長さは `(width + height) * 2` です。かっこが無いと、掛け算が先に計算されます。"
           ],
-          "solution": "import java.util.*;\n\nclass Rectangle {\n    int width;\n    int height;\n\n    Rectangle(int width, int height) {\n        this.width = width;\n        this.height = height;\n    }\n\n    int area() {\n        return width * height;\n    }\n\n    int perimeter() {\n        return (width + height) * 2;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Rectangle r = new Rectangle(sc.nextInt(), sc.nextInt());\n        System.out.println(\"area=\" + r.area() + \" perimeter=\" + r.perimeter());\n    }\n}\n"
+          "solution": "import java.util.*;\n\nclass Rectangle {\n    int width;\n    int height;\n\n    Rectangle(int width, int height) {\n        this.width = width;\n        this.height = height;\n    }\n\n    int area() {\n        return width * height;\n    }\n\n    int perimeter() {\n        return (width + height) * 2;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Rectangle r = new Rectangle(sc.nextInt(), sc.nextInt());\n        System.out.println(\"area=\" + r.area() + \" perimeter=\" + r.perimeter());\n    }\n}\n",
+          "solutionNote": "面積や周囲長のように自分のフィールドから計算できる値はフィールドとして二重持ちせず、メソッドで都度計算するほうが矛盾が起きにくくなります。"
         },
         {
           "kind": "applied",
@@ -949,6 +960,7 @@
             "`number = next++;` と書くと、いまの番号を入れてから、`next` が1つ進みます。"
           ],
           "solution": "import java.util.*;\n\nclass Ticket {\n    static int next = 1;\n    int number;\n\n    Ticket() {\n        number = next++;\n    }\n\n    String label() {\n        return \"T\" + number;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        int n = new Scanner(System.in).nextInt();\n        for (int i = 0; i < n; i++) System.out.println(new Ticket().label());\n    }\n}\n",
+          "solutionNote": "採番カウンタを `static int next = 1;` にしてコンストラクタで `number = next++;` とすると、インスタンスを作るたびに重複しない連番を自動付与できます。",
           "sourceChecks": [
             {
               "pattern": "next\\s*(\\+\\+|\\+=)|\\+\\+\\s*next|next\\s*=\\s*next\\s*\\+",

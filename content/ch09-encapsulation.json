@@ -132,6 +132,7 @@
             "2つのメソッドが書けたら、`main` の中の `/* ... ここまで */` のコメント行を消して実行してください。比較と出力の3行はあらかじめ書いてあります。"
           ],
           "solution": "import java.util.Scanner;\n\nclass Person {\n    private String name;\n    private int age;\n\n    Person(String name, int age) {\n        this.name = name;\n        this.age = age;\n    }\n\n    String getName() {\n        return name;\n    }\n\n    boolean olderThan(Person other) {\n        return this.age > other.age;\n    }\n\n    int diff(Person other) {\n        return Math.abs(this.age - other.age);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name1 = sc.next();\n        int age1 = sc.nextInt();\n        String name2 = sc.next();\n        int age2 = sc.nextInt();\n\n        Person p1 = new Person(name1, age1);\n        Person p2 = new Person(name2, age2);\n\n        System.out.println(\"1人目が年上 \" + p1.olderThan(p2));\n        System.out.println(\"2人目が年上 \" + p2.olderThan(p1));\n        System.out.println(\"差 \" + p1.diff(p2));\n    }\n}\n",
+          "solutionNote": "`private` のアクセス制限は「インスタンス単位」ではなく「クラス単位」です。同じ `Person` クラス内のメソッドであれば、引数で受け取った別インスタンスの `other.age` にもアクセスできます。",
           "sourceChecks": [
             {
               "pattern": "other\\s*\\.\\s*age",
@@ -226,6 +227,7 @@
         "`amount += n;` と書くと、`final` なのでコンパイルエラーになります。`new Money(...)` で新しく作って返してください。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Money {\n    private final int amount;\n\n    Money(int amount) {\n        this.amount = amount;\n    }\n\n    int getAmount() {\n        return amount;\n    }\n\n    Money plus(int n) {\n        return new Money(amount + n);\n    }\n\n    Money minus(int n) {\n        return new Money(amount - n);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        Money m = new Money(a);\n\n        System.out.println(m.getAmount());\n        System.out.println(m.plus(b).getAmount());\n        System.out.println(m.getAmount());\n        System.out.println(m.minus(b).getAmount());\n    }\n}\n",
+      "solutionNote": "フィールドを `private final` にしてセッターを持たず、加算などの操作は新しい `new Money(...)` を返す設計（不変オブジェクト）にすると、意図せぬ書き換わりによるバグを防げます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -271,6 +273,7 @@
             "④は `System.out.println(t);` と `System.out.println(t.toUpperCase());` の2行です。"
           ],
           "solution": "import java.util.Arrays;\nimport java.util.Scanner;\n\npublic class Main {\n\n    static void bump(int[] arr) {\n        arr[1] += 10;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String s = sc.next();\n\n        final int[] a = {n, n, n};\n        a[0] += 1;\n        System.out.println(Arrays.toString(a));\n\n        bump(a);\n        System.out.println(Arrays.toString(a));\n\n        final String t = s;\n        t.toUpperCase();\n        System.out.println(t);\n        System.out.println(t.toUpperCase());\n    }\n}\n",
+          "solutionNote": "`final int[] arr` が禁止するのは `arr = ...` という参照の差し替えだけで、配列の要素 `arr[1] += 10` の書き換えは防げません。配列を不変に保ちたいときは防御的コピーが必要です。",
           "sourceChecks": [
             {
               "pattern": "final\\s+int\\s*\\[\\s*\\]",
@@ -366,6 +369,7 @@
         "`price` は `private` なので、`main` から `item.price` とは書けません。`item.getPrice()` を使います。"
       ],
       "solution": "import java.util.*;\n\nclass Item {\n    private int price;\n    String name;\n    public int stock;\n\n    public Item(String name, int price, int stock) {\n        this.name = name;\n        this.price = price;\n        this.stock = stock;\n    }\n\n    public int total() {\n        return price * stock;\n    }\n\n    public int getPrice() {\n        return price;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        int price = sc.nextInt();\n        int stock = sc.nextInt();\n\n        Item item = new Item(name, price, stock);\n        System.out.println(\"名前 \" + item.name);\n        System.out.println(\"在庫 \" + item.stock);\n        System.out.println(\"合計 \" + item.total());\n        System.out.println(\"価格 \" + item.getPrice());\n    }\n}\n",
+      "solutionNote": "まず `private` を既定にし、同じパッケージ内だけで共有したいものだけ修飾子なし、外部公開が必要な入口だけ `public` にする「最小公開の原則」が保守性を高めます。",
       "quiz": [
         {
           "question": "アクセス修飾子を **狭い順** に並べたのはどれでしょう。",
@@ -475,6 +479,7 @@
         "`Scanner` を短い名前で書くと「シンボルが見つかりません」と言われます。`java.util.Scanner` と完全修飾名で書いてください。"
       ],
       "solution": "public class Main {\n    public static void main(String[] args) {\n        java.util.Scanner sc = new java.util.Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        System.out.println(Math.abs(a) + Math.abs(b));\n        System.out.println(Math.max(a, b));\n    }\n}\n",
+      "solutionNote": "`import` を書かない場合でも `java.util.Scanner` のように完全修飾名を書けば利用できます。`import` はこの長いパッケージ名を省略するための仕組みです。",
       "sourceChecks": [
         {
           "pattern": "\\bimport\\b",
@@ -522,7 +527,8 @@
             "フィールドは `private`。同じパッケージの仲間にも見せません（`probe-field` がそれを確かめています）。",
             "「同じパッケージの中だけ」は**修飾子を書かない**状態です（パッケージプライベート）。4段階の表をもう一度見て、広い順に並べてみてください。",
             "`note()` は `season + \"の \" + label()` です。`label()` を `protected` にすれば、別パッケージのサブクラスから呼べます。"
-          ]
+          ],
+          "solutionNote": "別パッケージへクラスを分けると、`private`・修飾子なし（同一パッケージ限定）・`protected`（継承先も可）・`public` の4段階の境界がコンパイラによって実際に強制されることを確認できます。"
         }
       ],
       "quiz": [
@@ -604,6 +610,7 @@
         "`withdraw` の条件は `amount <= 0 || amount > balance` です。`>=` にすると、残高ちょうどの出金が失敗してしまいます。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Account {\n    private final String owner;\n    private int balance;\n\n    Account(String owner, int initial) {\n        this.owner = owner;\n        this.balance = initial < 0 ? 0 : initial;\n    }\n\n    String getOwner() {\n        return owner;\n    }\n\n    int getBalance() {\n        return balance;\n    }\n\n    boolean deposit(int amount) {\n        if (amount <= 0) {\n            return false;\n        }\n        balance += amount;\n        return true;\n    }\n\n    boolean withdraw(int amount) {\n        if (amount <= 0 || amount > balance) {\n            return false;\n        }\n        balance -= amount;\n        return true;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String owner = sc.next();\n        int initial = sc.nextInt();\n        int k = sc.nextInt();\n\n        Account account = new Account(owner, initial);\n\n        for (int i = 0; i < k; i++) {\n            String command = sc.next();\n            int amount = sc.nextInt();\n\n            boolean ok;\n            if (command.equals(\"D\")) {\n                ok = account.deposit(amount);\n            } else {\n                ok = account.withdraw(amount);\n            }\n\n            System.out.println((ok ? \"\" : \"失敗 \") + \"残高 \" + account.getBalance());\n        }\n\n        System.out.println(account.getOwner() + \" \" + account.getBalance());\n    }\n}\n",
+      "solutionNote": "入出金のルール（0以下や残高不足の拒否）を `Account` のメソッド内へ閉じ込めることで、どこから呼ばれても残高が負にならない不変条件を守れます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -654,6 +661,7 @@
             "先に相手へ入金してしまうと、引き出しに失敗したときにお金が増えてしまいます。順番に気をつけてください。"
           ],
           "solution": "import java.util.Scanner;\n\nclass Account {\n    private final String owner;\n    private int balance;\n\n    Account(String owner, int balance) {\n        this.owner = owner;\n        this.balance = balance;\n    }\n\n    String getOwner() {\n        return owner;\n    }\n\n    int getBalance() {\n        return balance;\n    }\n\n    boolean deposit(int amount) {\n        if (amount <= 0) {\n            return false;\n        }\n        balance += amount;\n        return true;\n    }\n\n    boolean withdraw(int amount) {\n        if (amount <= 0 || amount > balance) {\n            return false;\n        }\n        balance -= amount;\n        return true;\n    }\n\n    boolean transferTo(Account other, int amount) {\n        if (!this.withdraw(amount)) {\n            return false;\n        }\n        other.deposit(amount);\n        return true;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Account a = new Account(sc.next(), sc.nextInt());\n        Account b = new Account(sc.next(), sc.nextInt());\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            int amount = sc.nextInt();\n            boolean ok = a.transferTo(b, amount);\n            System.out.println((ok ? \"成功\" : \"失敗\") + \" \" + a.getBalance() + \" \" + b.getBalance());\n        }\n\n        System.out.println(a.getOwner() + \" \" + a.getBalance() + \" \" + b.getOwner() + \" \" + b.getBalance());\n    }\n}\n",
+          "solutionNote": "`if (!withdraw(amount)) return false;` のように出金の成否を先に確かめてから `to.deposit(amount)` を呼ぶことで、残高不足のときに相手口座だけ増えてしまう不整合を防げます。",
           "sourceChecks": [
             {
               "pattern": "transferTo",
@@ -727,6 +735,7 @@
         "断らなかったときだけ `balance -= amount;` をして、`return true;` します。"
       ],
       "solution": "import java.util.*;\n\nclass Account {\n    private int balance;\n\n    Account(int balance) {\n        this.balance = balance;\n    }\n\n    boolean withdraw(int amount) {\n        if (amount <= 0 || amount > balance) {\n            return false;\n        }\n        balance -= amount;\n        return true;\n    }\n\n    int getBalance() {\n        return balance;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Account a = new Account(sc.nextInt());\n        boolean ok = a.withdraw(sc.nextInt());\n        System.out.println(\"success=\" + ok + \" balance=\" + a.getBalance());\n    }\n}\n",
+      "solutionNote": "`balance` を `private` にして `withdraw` メソッド経由でのみ減算することで、不正な金額や残高超過を確実に弾けます。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -760,7 +769,8 @@
             "`if` で書くなら、`value < 0` なら `0` に、`value > 100` なら `100` にしてから、`this.value = value;` です。",
             "1行で書くなら `this.value = Math.max(0, Math.min(100, value));` です。"
           ],
-          "solution": "import java.util.*;\n\nclass Score {\n    private int value;\n\n    void setValue(int value) {\n        this.value = Math.max(0, Math.min(100, value));\n    }\n\n    int getValue() {\n        return value;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Score s = new Score();\n        s.setValue(new Scanner(System.in).nextInt());\n        System.out.println(\"score=\" + s.getValue());\n    }\n}\n"
+          "solution": "import java.util.*;\n\nclass Score {\n    private int value;\n\n    void setValue(int value) {\n        this.value = Math.max(0, Math.min(100, value));\n    }\n\n    int getValue() {\n        return value;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Score s = new Score();\n        s.setValue(new Scanner(System.in).nextInt());\n        System.out.println(\"score=\" + s.getValue());\n    }\n}\n",
+          "solutionNote": "セッター内で `Math.max(0, Math.min(100, value))`（または `if` 分岐）で範囲内へ丸めることで、どの呼び出し方でも `Score` が常に `0..100` に収まります。"
         },
         {
           "kind": "applied",
@@ -795,6 +805,7 @@
             "`return new Money(amount + other.amount);` です。同じクラスの中なので、`other` の `private` なフィールドも読めます。"
           ],
           "solution": "import java.util.*;\n\nclass Money {\n    private final int amount;\n\n    Money(int amount) {\n        this.amount = amount;\n    }\n\n    Money add(Money other) {\n        return new Money(amount + other.amount);\n    }\n\n    int amount() {\n        return amount;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Money original = new Money(sc.nextInt());\n        Money added = original.add(new Money(sc.nextInt()));\n        System.out.println(\"original=\" + original.amount() + \" added=\" + added.amount());\n    }\n}\n",
+          "solutionNote": "不変クラス `Money` の `add` は自分自身の `amount` を変えず `new Money(this.amount + other.amount)` を返します。元の金額オブジェクトを安全に使い回せます。",
           "sourceChecks": [
             {
               "pattern": "new\\s+Money\\s*\\(",

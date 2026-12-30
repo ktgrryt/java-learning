@@ -63,6 +63,7 @@
         }
       ],
       "solution": "public class Main {\n    public static void main(String[] args) {\n        int[] scores = {80, 95, 60, 72, 88};\n\n        System.out.println(\"1番目: \" + scores[0]);\n        System.out.println(\"最後: \" + scores[scores.length - 1]);\n        System.out.println(\"個数: \" + scores.length);\n    }\n}\n",
+      "solutionNote": "配列の添字は `0` 始まりで、末尾の要素は `scores[scores.length - 1]` です。要素数を直接 `3` と書かず `.length` を使うとサイズ変更に強くなります。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -108,6 +109,7 @@
             "代入は `nums[i] = v;` です。最後の要素は `nums[nums.length - 1]`、個数は `nums.length` です。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        int i = sc.nextInt();\n        int v = sc.nextInt();\n\n        int[] nums = new int[n];\n\n        System.out.println(\"初期値 \" + nums[i]);\n\n        nums[i] = v;\n\n        System.out.println(\"変更後 \" + nums[i]);\n        System.out.println(\"最後 \" + nums[nums.length - 1]);\n        System.out.println(\"個数 \" + nums.length);\n    }\n}\n",
+          "solutionNote": "`new int[4]` で確保した直後の要素はすべて `0` で初期化されています。必要な位置だけ代入して書き換えることができます。",
           "sourceChecks": [
             {
               "pattern": "new\\s+int\\s*\\[",
@@ -204,6 +206,7 @@
         "`i--` は「1減らす」です。`i++` のままだと `i` が増えて `nums.length` を超え、`ArrayIndexOutOfBoundsException` で落ちてしまいます。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n\n        for (int i = 0; i < n; i++) {\n            nums[i] = sc.nextInt();\n        }\n\n        for (int i = nums.length - 1; i >= 0; i--) {\n            System.out.println(nums[i]);\n        }\n    }\n}\n",
+      "solutionNote": "配列の全要素を走査する基本形は `for (int i = 0; i < a.length; i++)` です。`<=` にすると末尾の1つ先を読んで `ArrayIndexOutOfBoundsException` になります。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -249,6 +252,7 @@
             "条件は `i < nums.length` のままで大丈夫です。`i += 2` で飛び越しても、`length` を超えた時点で止まります。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            nums[i] = sc.nextInt();\n        }\n\n        for (int i = 0; i < nums.length; i += 2) {\n            System.out.println(i + \":\" + nums[i]);\n        }\n    }\n}\n",
+          "solutionNote": "`i += 2` で偶数番目だけを拾ったり、逆順ループ `i = a.length - 1; i >= 0; i--` を使ったり、添字操作が自在にできるのが通常の `for` ループの利点です。",
           "sourceChecks": [
             {
               "pattern": "\\+=\\s*2|=\\s*\\w+\\s*\\+\\s*2",
@@ -334,6 +338,7 @@
         "出力は `System.out.println(\"合計 \" + sum);` と `System.out.println(\"平均 \" + (double) sum / nums.length);` です。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            nums[i] = sc.nextInt();\n        }\n\n        int sum = 0;\n        for (int num : nums) {\n            sum += num;\n        }\n\n        System.out.println(\"合計 \" + sum);\n        System.out.println(\"平均 \" + (double) sum / nums.length);\n    }\n}\n",
+      "solutionNote": "添字が不要で全要素を読むだけなら拡張 `for`（`for (int x : a)`）が簡潔で範囲外ミスも起きません。平均を小数で出すときは `(double) sum / a.length` にします。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -379,6 +384,7 @@
             "`total` の宣言（`int total = 0;`）はループの **外** です。中に書くと毎回 `0` に戻ってしまいます。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        String[] words = new String[n];\n        for (int i = 0; i < n; i++) {\n            words[i] = sc.next();\n        }\n\n        int total = 0;\n        for (String w : words) {\n            System.out.println(\"- \" + w);\n            total += w.length();\n        }\n\n        System.out.println(\"文字数の合計 \" + total);\n    }\n}\n",
+          "solutionNote": "文字列配列でも拡張 `for` で `for (String w : words)` と1語ずつ取り出せます。文字列の長さは `w.length()`（かっこ付き）で、配列の `words.length`（かっこなし）と区別します。",
           "sourceChecks": [
             {
               "pattern": "for\\s*\\(\\s*String\\s+\\w+\\s*:",
@@ -465,6 +471,7 @@
         "出力は `System.out.println(\"最大 \" + max);` と `System.out.println(\"最小 \" + min);` です。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            nums[i] = sc.nextInt();\n        }\n\n        int max = nums[0];\n        int min = nums[0];\n        for (int num : nums) {\n            if (num > max) {\n                max = num;\n            }\n            if (num < min) {\n                min = num;\n            }\n        }\n\n        System.out.println(\"最大 \" + max);\n        System.out.println(\"最小 \" + min);\n    }\n}\n",
+      "solutionNote": "最大値・最小値の初期値は `0` ではなく先頭要素 `a[0]` にします。そうすれば全要素が負の数や大きな正の数でも確実に正しい値を見つけられます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -515,6 +522,7 @@
             "出力の位置は `pos + 1` です。`pos` は添字（0から）なので、そのまま出すと1つ小さくなります。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            nums[i] = sc.nextInt();\n        }\n\n        int max = nums[0];\n        int pos = 0;\n\n        for (int i = 0; i < nums.length; i++) {\n            if (nums[i] > max) {\n                max = nums[i];\n                pos = i;\n            }\n        }\n\n        System.out.println(\"最大 \" + max);\n        System.out.println(\"位置 \" + (pos + 1));\n    }\n}\n",
+          "solutionNote": "値と位置の両方を追うときは `maxIndex = 0` を持ち歩き、`a[i] > a[maxIndex]` のときだけ更新します。`>`（厳密に大きい）にすることで同率最大は最初の位置が残ります。",
           "sourceChecks": [
             {
               "pattern": "\\bfor\\s*\\(",
@@ -584,6 +592,7 @@
         }
       ],
       "solution": "public class Main {\n    public static void main(String[] args) {\n        int[][] table = {{1, 2, 3}, {4, 5}, {6}};\n        System.out.println(\"行数 \" + table.length);\n\n        int total = 0;\n        for (int i = 0; i < table.length; i++) {\n            int rowSum = 0;\n            for (int j = 0; j < table[i].length; j++) {\n                rowSum += table[i][j];\n            }\n            System.out.println(\"行\" + (i + 1) + \" 個数 \" + table[i].length + \" 合計 \" + rowSum);\n            total += rowSum;\n        }\n\n        System.out.println(\"全体 \" + total);\n    }\n}\n",
+      "solutionNote": "ジャグ配列（行ごとに長さが違う2次元配列）では、内側ループの上限を `table[i].length` にします。固定値にすると行の長さが変わった瞬間に範囲外エラーになります。",
       "quiz": [
         {
           "question": "`int[][] t = {{1, 2, 3}, {4, 5}};` のとき `t.length` と `t[1].length` はそれぞれいくつでしょう。",
@@ -653,6 +662,7 @@
         "`Arrays.sort` は結果を返しません（`nums = Arrays.sort(nums);` はコンパイルエラー）。呼ぶだけで `nums` の中身が並べ替わります。"
       ],
       "solution": "import java.util.Arrays;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            nums[i] = sc.nextInt();\n        }\n\n        System.out.println(\"前 \" + Arrays.toString(nums));\n\n        Arrays.sort(nums);\n        System.out.println(\"後 \" + Arrays.toString(nums));\n\n        Arrays.fill(nums, 0);\n        System.out.println(\"埋め \" + Arrays.toString(nums));\n    }\n}\n",
+      "solutionNote": "`Arrays.sort(a)` は元の配列を昇順に並べ替え、`Arrays.toString(a)` は `[1, 2, 3]` 形式の文字列へ整形します。コピーを残したいときは先に `Arrays.copyOf` を使います。",
       "sourceChecks": [
         {
           "pattern": "Arrays\\.toString\\s*\\(",
@@ -736,6 +746,7 @@
         "`for (int v : values)` の中で、`if (v > 0)`、`else if (v == 0)`、`else` に分けて、それぞれの変数を `++` します。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] values = new int[n];\n        for (int i = 0; i < n; i++) {\n            values[i] = sc.nextInt();\n        }\n        int positive = 0;\n        int zero = 0;\n        int negative = 0;\n        for (int v : values) {\n            if (v > 0) {\n                positive++;\n            } else if (v == 0) {\n                zero++;\n            } else {\n                negative++;\n            }\n        }\n        System.out.println(\"positive=\" + positive + \" zero=\" + zero + \" negative=\" + negative);\n    }\n}\n",
+      "solutionNote": "正・0・負の3カウンタを `if / else if / else` で振り分けると、どの要素も必ずちょうど1つの分類に数えられます。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -769,7 +780,8 @@
             "いちばん後ろの番号は `n - 1` です。`for (int i = n - 1; i >= 0; i--)` で、後ろから回します。",
             "最初に出す1つ（`i` が `n - 1` のとき）以外は、数の前に `System.out.print(\", \");` を出します。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] a = new int[n];\n        for (int i = 0; i < n; i++) {\n            a[i] = sc.nextInt();\n        }\n        for (int i = n - 1; i >= 0; i--) {\n            if (i < n - 1) {\n                System.out.print(\", \");\n            }\n            System.out.print(a[i]);\n        }\n        System.out.println();\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] a = new int[n];\n        for (int i = 0; i < n; i++) {\n            a[i] = sc.nextInt();\n        }\n        for (int i = n - 1; i >= 0; i--) {\n            if (i < n - 1) {\n                System.out.print(\", \");\n            }\n            System.out.print(a[i]);\n        }\n        System.out.println();\n    }\n}\n",
+          "solutionNote": "逆順出力は `i = a.length - 1` から `i >= 0` まで `i--` で回します。先頭要素以外（`i < a.length - 1`）の前にスペースを入れると行末空白を避けられます。"
         },
         {
           "kind": "applied",
@@ -815,6 +827,7 @@
             "行の合計を出したら、それを全体の合計に足し込んでいきます。最後に `合計` の行を出力します。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int r = sc.nextInt();\n        int[][] table = new int[r][];\n\n        for (int i = 0; i < r; i++) {\n            int k = sc.nextInt();\n            table[i] = new int[k];\n            for (int j = 0; j < k; j++) {\n                table[i][j] = sc.nextInt();\n            }\n        }\n\n        int total = 0;\n        for (int i = 0; i < table.length; i++) {\n            int rowSum = 0;\n            for (int j = 0; j < table[i].length; j++) {\n                rowSum += table[i][j];\n            }\n            System.out.println(\"行\" + (i + 1) + \" \" + rowSum);\n            total += rowSum;\n        }\n        System.out.println(\"合計 \" + total);\n    }\n}\n",
+          "solutionNote": "行数が決まったら先に `int[][] grid = new int[rows][];` と外側だけ確保し、各行の要素数 `cols` を読んでから `grid[i] = new int[cols];` を作ります。",
           "sourceChecks": [
             {
               "pattern": "new\\s+int\\s*\\[",

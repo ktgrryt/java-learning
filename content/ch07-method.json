@@ -85,6 +85,7 @@
         "`System.out.println(\"最大 \" + max2(a, b));` のように、戻ってきた値を文字列につなげて出力します。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static int sum2(int x, int y) {\n        return x + y;\n    }\n\n    static int max2(int x, int y) {\n        if (x > y) {\n            return x;\n        }\n        return y;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        System.out.println(\"最大 \" + max2(a, b));\n        System.out.println(\"和 \" + sum2(a, b));\n    }\n}\n",
+      "solutionNote": "計算処理を `static int ...` として切り出すと、`main` の見通しが良くなり同じロジックを再利用できます。戻り値型と `return` する値の型を一致させるのが基本です。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -130,6 +131,7 @@
             "3行目は `(twice(a) + twice(b))` です。文字列に `+` でつなぐときはかっこで囲まないと、足し算ではなく文字の連結になってしまいます。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static int twice(int n) {\n        return n * 2;\n    }\n\n    static int max2(int x, int y) {\n        if (x > y) {\n            return x;\n        }\n        return y;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n        int c = sc.nextInt();\n\n        int m = max2(max2(a, b), c);\n\n        System.out.println(\"最大 \" + m);\n        System.out.println(\"最大の2倍 \" + twice(m));\n        System.out.println(\"2倍の和 \" + (twice(a) + twice(b)));\n    }\n}\n",
+          "solutionNote": "あるメソッドの戻り値をそのまま別メソッドの引数へ渡すことで、小さな部品を組み合わせて複雑な計算を分かりやすく表現できます。",
           "sourceChecks": [
             {
               "pattern": "static\\s+int\\s+twice\\s*\\(",
@@ -259,6 +261,7 @@
         "呼び出しは `printScore(score);` だけです。`void` なので、`int x = printScore(score);` とは書けません。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static void printScore(int score) {\n        if (score < 0 || score > 100) {\n            System.out.println(\"範囲外\");\n            return;\n        }\n        System.out.println(\"点数 \" + score);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int score = sc.nextInt();\n        printScore(score);\n    }\n}\n",
+      "solutionNote": "結果を返さず表示などを行うメソッドは戻り値型を `void` にします。異常な値のときに先頭で `if (...) { ... return; }` と早期リターンすると、深い `if-else` ネストを避けられます。",
       "sourceChecks": [
         {
           "pattern": "static\\s+void\\s+printScore\\s*\\(",
@@ -326,6 +329,7 @@
             "`main` 側のループでは、読み込んだ `name` を使って `greet(name);` と呼びます。`greet` は `void` なので `int x = greet(name);` とは書けません。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static void greet(String name) {\n        if (name.equals(\"-\")) {\n            System.out.println(\"スキップ\");\n            return;\n        }\n        if (name.length() >= 7) {\n            System.out.println(\"長い名前: \" + name);\n            return;\n        }\n        System.out.println(\"こんにちは、\" + name + \"さん\");\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            greet(name);\n        }\n    }\n}\n",
+          "solutionNote": "ループの中からメソッドを呼ぶだけで同じ挨拶処理を何度でも使い回せます。挨拶の文言を変えたくなっても `greet` の1か所だけ直せば済みます。",
           "sourceChecks": [
             {
               "pattern": "\\breturn\\s*;",
@@ -424,6 +428,7 @@
         "4行目は `char` を受け取る `describe` が無いので、`int` を受け取るほうが選ばれます。`'A'` の文字コードが `65` です。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static void describe(int n) {\n        System.out.println(\"整数 \" + n);\n    }\n\n    static void describe(double d) {\n        System.out.println(\"小数 \" + d);\n    }\n\n    static void describe(String s) {\n        System.out.println(\"文字列 \" + s);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String s = sc.next();\n\n        describe(n);\n        describe(n / 2.0);\n        describe(s);\n        describe('A');\n    }\n}\n",
+      "solutionNote": "メソッド名が同じでも引数の型が違えば別メソッドとして共存できます（オーバーロード）。呼び出し時に渡した値の型に応じてコンパイラが自動で呼び分けます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -469,6 +474,7 @@
             "2つのメソッドが書けたら、`main` の中の `/* ... ここまで */` のコメント行を消して実行してください。呼び出しと出力の4行はあらかじめ書いてあります。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static int add(int x, int y) {\n        return x + y;\n    }\n\n    static int add(int x, int y, int z) {\n        return x + y + z;\n    }\n\n    static void tag(String s, int n) {\n        System.out.println(\"文字列先 \" + s + \":\" + n);\n    }\n\n    static void tag(int n, String s) {\n        System.out.println(\"整数先 \" + n + \":\" + s);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n        int c = sc.nextInt();\n        String s = sc.next();\n\n        System.out.println(\"和2 \" + add(a, b));\n        System.out.println(\"和3 \" + add(a, b, c));\n        tag(s, a);\n        tag(a, s);\n    }\n}\n",
+          "solutionNote": "引数の数や型の並び順が違えばオーバーロード可能です。なお、戻り値の型だけを変えた同名・同引数のメソッドはコンパイルエラーになります。",
           "sourceChecks": [
             {
               "pattern": "static\\s+int\\s+add\\s*\\(",
@@ -625,6 +631,7 @@
             "配列では参照のコピーが渡るので、`pair` の中身を書き換えると呼び出し元の配列にも伝わります。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static void swap(int x, int y) {\n        int tmp = x;\n        x = y;\n        y = tmp;\n    }\n\n    static void swap(int[] pair) {\n        int tmp = pair[0];\n        pair[0] = pair[1];\n        pair[1] = tmp;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n\n        int p = a;\n        int q = b;\n        swap(p, q);\n        System.out.println(\"基本型 \" + p + \" \" + q);\n\n        int[] pair = {a, b};\n        swap(pair);\n        System.out.println(\"配列 \" + pair[0] + \" \" + pair[1]);\n    }\n}\n",
+          "solutionNote": "`int` 2つのスワップはコピーを入れ替えるだけで呼び出し元には届きません。配列 `a[0]` と `a[1]` を入れ替えれば同じ配列本体を書き換えるため、呼び出し元にも反映されます。",
           "sourceChecks": [
             {
               "pattern": "static\\s+void\\s+swap\\s*\\(\\s*int\\s*\\[\\s*\\]",
@@ -741,6 +748,7 @@
         "2行目は `sum()` と引数なしで呼びます。`nums.length` が `0` になるので合計は `0` です。"
       ],
       "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static int sum(int... nums) {\n        int total = 0;\n        for (int n : nums) {\n            total += n;\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        int[] nums = new int[k];\n        for (int i = 0; i < k; i++) {\n            nums[i] = sc.nextInt();\n        }\n\n        System.out.println(\"合計 \" + sum(nums));\n        System.out.println(\"引数なし \" + sum());\n    }\n}\n",
+      "solutionNote": "可変長引数 `int... nums` はメソッド内部では普通の `int[]` として扱えます。呼び出し側はカンマ区切りの複数引数でも、既存の `int[]` 配列でも、0個でも渡せます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -786,6 +794,7 @@
             "出力は `System.out.println(label + \" 個数\" + nums.length + \" 合計\" + total);` です。個数と合計の前に半角スペース、数字との間にはスペースを入れません。"
           ],
           "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static void report(String label, int... nums) {\n        int total = 0;\n        for (int n : nums) {\n            total += n;\n        }\n        System.out.println(label + \" 個数\" + nums.length + \" 合計\" + total);\n    }\n\n    static void which(int a, int b) {\n        System.out.println(\"固定2つ\");\n    }\n\n    static void which(int... a) {\n        System.out.println(\"可変長\" + a.length + \"個\");\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String label = sc.next();\n        int k = sc.nextInt();\n        int[] nums = new int[k];\n        for (int i = 0; i < k; i++) {\n            nums[i] = sc.nextInt();\n        }\n\n        report(label, nums);\n        report(label);\n        which(1, 2);\n        which(1, 2, 3);\n    }\n}\n",
+          "solutionNote": "通常引数と組み合わせるとき、可変長引数は必ず**最後の引数**に1つだけ置きます。先頭や途中に書くとコンパイルエラーになります。",
           "sourceChecks": [
             {
               "pattern": "int\\s*\\.\\.\\.",
@@ -883,6 +892,7 @@
         "1行で書くなら `return Math.max(min, Math.min(value, max));` です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    static int clamp(int value, int min, int max) {\n        return Math.max(min, Math.min(value, max));\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(clamp(sc.nextInt(), sc.nextInt(), sc.nextInt()));\n    }\n}\n",
+      "solutionNote": "範囲に収める（クランプ）処理は `if (v < min) return min; if (v > max) return max; return v;` または `Math.max(min, Math.min(max, v))` で簡潔に書けます。",
       "extraTasks": [
         {
           "objectiveIds": [
@@ -924,7 +934,8 @@
             "`for` の中で `n % i == 0` になったら、その場で `return \"composite\";` します。`for` を抜けたら、割り切れる数は無かったということです。",
             "条件は `i < n` で十分です。`i * i <= n` と書くと、調べる回数を減らせます（割り切れる組の小さいほうは、必ずこの範囲にあります）。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    static String classify(int n) {\n        for (int i = 2; i * i <= n; i++) {\n            if (n % i == 0) {\n                return \"composite\";\n            }\n        }\n        return \"prime\";\n    }\n\n    public static void main(String[] args) {\n        System.out.println(classify(new Scanner(System.in).nextInt()));\n    }\n}\n"
+          "solution": "import java.util.*;\n\npublic class Main {\n    static String classify(int n) {\n        for (int i = 2; i * i <= n; i++) {\n            if (n % i == 0) {\n                return \"composite\";\n            }\n        }\n        return \"prime\";\n    }\n\n    public static void main(String[] args) {\n        System.out.println(classify(new Scanner(System.in).nextInt()));\n    }\n}\n",
+          "solutionNote": "素数判定は `n < 2` を最初に `false` で弾き、`i * i <= n` の範囲で割り切れる数が見つかった瞬間に `return false;` すると高速かつ正確に判定できます。"
         },
         {
           "kind": "applied",
@@ -959,6 +970,7 @@
             "くり返しの前に `int total = 0;` を用意し、`total += v;` で足して、最後に `return total;` です。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    static int sum(int... values) {\n        int total = 0;\n        for (int v : values) {\n            total += v;\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] a = new int[n];\n        for (int i = 0; i < n; i++) a[i] = sc.nextInt();\n        System.out.println(sum(a));\n    }\n}\n",
+          "solutionNote": "可変長引数 `int... values` にして拡張 `for` で合計すれば、引数が0個のときも自然に `0` が返る安全な集計メソッドになります。",
           "sourceChecks": [
             {
               "pattern": "\\bfor\\s*\\(|\\bwhile\\s*\\(",

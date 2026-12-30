@@ -81,6 +81,7 @@
         "`Cat` は、`Dog` の名前と鳴き声を変えるだけです。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Animal {\n    String name;\n\n    void intro() {\n        System.out.println(\"私は\" + name + \"です\");\n    }\n}\n\nclass Dog extends Animal {\n    void cry() {\n        System.out.println(name + \"「ワン」\");\n    }\n}\n\nclass Cat extends Animal {\n    void cry() {\n        System.out.println(name + \"「ニャー」\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name1 = sc.next();\n        String name2 = sc.next();\n\n        Dog d = new Dog();\n        d.name = name1;\n        d.intro();\n        d.cry();\n\n        Cat c = new Cat();\n        c.name = name2;\n        c.intro();\n        c.cry();\n    }\n}\n",
+      "solutionNote": "`extends Animal` を書くだけで `name` フィールドと `intro()` メソッドを引き継げます。子クラスには固有の振る舞いだけを書き足せば済みます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -126,6 +127,7 @@
             "2行目は `getHidden()` を使います。`hidden` は `private` なので、受け継いだクラスからも見えません。"
           ],
           "solution": "import java.util.Scanner;\n\nclass Base {\n    protected String open;\n    private String hidden;\n\n    void setHidden(String h) {\n        hidden = h;\n    }\n\n    String getHidden() {\n        return hidden;\n    }\n}\n\nclass Child extends Base {\n    String own;\n\n    void show() {\n        System.out.println(\"直接見える \" + open);\n        System.out.println(\"メソッド経由 \" + getHidden());\n        System.out.println(\"子のもの \" + own);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String a = sc.next();\n        String b = sc.next();\n        String c = sc.next();\n\n        Child ch = new Child();\n        ch.open = a;\n        ch.setHidden(b);\n        ch.own = c;\n        ch.show();\n    }\n}\n",
+          "solutionNote": "継承しても親の `private` フィールドへは直接触れられません。子クラスから直接読ませたいものは `protected`、厳密に守りたいものは `private`＋メソッド経由にします。",
           "sourceChecks": [
             {
               "pattern": "getHidden\\s*\\(",
@@ -220,6 +222,7 @@
         "`@Override` を付けてエラーになったら、メソッドの名前や引数が親と違っていないか確かめてください。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Animal {\n    String name;\n\n    void cry() {\n        System.out.println(name + \"「…」\");\n    }\n}\n\nclass Dog extends Animal {\n    @Override\n    void cry() {\n        System.out.println(name + \"「ワン」\");\n    }\n}\n\nclass Cat extends Animal {\n    @Override\n    void cry() {\n        System.out.println(name + \"「ニャー」\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name1 = sc.next();\n        String name2 = sc.next();\n        String name3 = sc.next();\n\n        Dog d = new Dog();\n        d.name = name1;\n        d.cry();\n\n        Cat c = new Cat();\n        c.name = name2;\n        c.cry();\n\n        Animal a = new Animal();\n        a.name = name3;\n        a.cry();\n    }\n}\n",
+      "solutionNote": "親と同じシグネチャのメソッドを子で書き直すと上書き（オーバーライド）になります。`@Override` を付けておくとメソッド名のつづりミスをコンパイル時に検出できます。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -265,6 +268,7 @@
             "3番目は `for (int i = 0; i < times; i++)` で `times` 行出します。`times` が `0` ならループが1度も回らず、何も出力されません。"
           ],
           "solution": "import java.util.Scanner;\n\nclass Animal {\n    protected String name;\n\n    protected void cry() {\n        System.out.println(name + \"「…」\");\n    }\n}\n\nclass Dog extends Animal {\n    @Override\n    public void cry() {\n        System.out.println(name + \"「ワン」\");\n    }\n}\n\nclass Parrot extends Animal {\n    void cry(int times) {\n        for (int i = 0; i < times; i++) {\n            System.out.println(name + \"「ピー」\");\n        }\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String dogName = sc.next();\n        String birdName = sc.next();\n        int times = sc.nextInt();\n\n        Dog d = new Dog();\n        d.name = dogName;\n        d.cry();\n\n        Parrot p = new Parrot();\n        p.name = birdName;\n        p.cry();\n        p.cry(times);\n    }\n}\n",
+          "solutionNote": "引数の数や型を変えると親メソッドの上書きではなく新しい別メソッド（オーバーロード）になります。意図せず引数を変えたミスも `@Override` があればすぐ気づけます。",
           "sourceChecks": [
             {
               "pattern": "public\\s+void\\s+cry\\s*\\(\\s*\\)",
@@ -369,6 +373,7 @@
         "続けて `System.out.println(\"Dog\");` と `this.trick = trick;` を書きます。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Animal {\n    protected String name;\n\n    Animal(String name) {\n        System.out.println(\"Animal\");\n        this.name = name;\n    }\n\n    void intro() {\n        System.out.println(\"私は\" + name + \"です\");\n    }\n}\n\nclass Dog extends Animal {\n    String trick;\n\n    Dog(String name, String trick) {\n        super(name);\n        System.out.println(\"Dog\");\n        this.trick = trick;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        String trick = sc.next();\n\n        Dog d = new Dog(name, trick);\n        d.intro();\n        System.out.println(\"得意技は\" + d.trick + \"です\");\n    }\n}\n",
+      "solutionNote": "親クラスに引数付きコンストラクタしかない場合、子コンストラクタの1行目で `super(name);` を明示的に呼び出します。親の初期化が先に完了してから子の処理が走ります。",
       "extraTasks": [
         {
           "kind": "applied",
@@ -414,6 +419,7 @@
             "`super.` を付けずに `intro();` と書くと、自分自身を呼び続けて `StackOverflowError` になります。"
           ],
           "solution": "import java.util.Scanner;\n\nclass Animal {\n    protected String name;\n\n    Animal(String name) {\n        this.name = name;\n    }\n\n    void intro() {\n        System.out.println(\"私は\" + name + \"です\");\n    }\n}\n\nclass Dog extends Animal {\n    private String trick;\n\n    Dog(String name, String trick) {\n        super(name);\n        this.trick = trick;\n    }\n\n    @Override\n    void intro() {\n        super.intro();\n        System.out.println(\"得意技は\" + trick + \"です\");\n    }\n}\n\nclass Cat extends Animal {\n    private String place;\n\n    Cat(String name, String place) {\n        super(name);\n        this.place = place;\n    }\n\n    @Override\n    void intro() {\n        super.intro();\n        System.out.println(\"好きな場所は\" + place + \"です\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Dog d = new Dog(sc.next(), sc.next());\n        Cat c = new Cat(sc.next(), sc.next());\n\n        d.intro();\n        c.intro();\n    }\n}\n",
+          "solutionNote": "オーバーライドしたメソッドの中から `super.intro();` を呼ぶと、親の共通処理を丸ごと書き直さずに前後の追加処理だけを重ねられます。",
           "sourceChecks": [
             {
               "pattern": "super\\s*\\.\\s*intro\\s*\\(",
@@ -509,6 +515,7 @@
         "②は `System.out.println(p1);`、③は `System.out.println(\"2つ目は \" + p2);` です。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Point {\n    private int x;\n    private int y;\n\n    Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    @Override\n    public String toString() {\n        return \"(\" + x + \", \" + y + \")\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int x1 = sc.nextInt();\n        int y1 = sc.nextInt();\n        int x2 = sc.nextInt();\n        int y2 = sc.nextInt();\n\n        Point p1 = new Point(x1, y1);\n        Point p2 = new Point(x2, y2);\n\n        System.out.println(p1);\n        System.out.println(\"2つ目は \" + p2);\n        System.out.println(\"等しいか \" + p1.equals(p2));\n    }\n}\n",
+      "solutionNote": "`Object#toString()` を `@Override` しておくと、`System.out.println(p)` やログ出力で `Point@1b6d...` ではなく人間が読める座標表現が自動で表示されます。",
       "quiz": [
         {
           "question": "`toString()` を上書きしていないクラスのインスタンスを `println` するとどうなるでしょう。",
@@ -595,6 +602,7 @@
         "②も `@Override` を付けて `public int hashCode() { return title.hashCode() * 31 + year; }` です。`equals` で使った2つのフィールドから作ります。"
       ],
       "solution": "import java.util.Scanner;\n\nclass Book {\n    private String title;\n    private int year;\n\n    Book(String title, int year) {\n        this.title = title;\n        this.year = year;\n    }\n\n    @Override\n    public String toString() {\n        return title + \"(\" + year + \")\";\n    }\n\n    @Override\n    public boolean equals(Object o) {\n        if (!(o instanceof Book)) {\n            return false;\n        }\n        Book other = (Book) o;\n        return this.title.equals(other.title) && this.year == other.year;\n    }\n\n    @Override\n    public int hashCode() {\n        return title.hashCode() * 31 + year;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String title1 = sc.next();\n        int year1 = sc.nextInt();\n        String title2 = sc.next();\n        int year2 = sc.nextInt();\n\n        Book b1 = new Book(title1, year1);\n        Book b2 = new Book(title2, year2);\n        Book b3 = new Book(title1, year1);\n\n        System.out.println(b1);\n        System.out.println(\"equals \" + b1.equals(b2));\n        System.out.println(\"コピーと \" + b1.equals(b3));\n        System.out.println(\"hash一致 \" + (b1.hashCode() == b3.hashCode()));\n        System.out.println(\"null \" + b1.equals(null));\n    }\n}\n",
+      "solutionNote": "`equals` を上書きしたら必ず同じ項目を使って `hashCode` も上書きします（`Objects.hash(title, year)`）。片方だけ変えると `HashSet` や `HashMap` で正しく検索できなくなります。",
       "quiz": [
         {
           "question": "`equals` を上書きするときの正しいシグネチャはどれでしょう。",
@@ -658,6 +666,7 @@
         }
       ],
       "solution": "class Vehicle {\n    String run() {\n        return \"移動\";\n    }\n}\n\nclass Bicycle extends Vehicle {\n    @Override\n    String run() {\n        return \"自転車で移動\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(new Bicycle().run());\n    }\n}\n",
+      "solutionNote": "`@Override` を付けて `run()` を上書きすることで、`Vehicle` 共通の契約を保ったまま `Bicycle` 独自の動きへ差し替えられます。",
       "extraTasks": [
         {
           "kind": "drill",
@@ -687,6 +696,7 @@
             "`name` は親から受け継いだフィールドなので、そのまま使えます。`return name + \"(\" + grade + \"年)\";` です。"
           ],
           "solution": "import java.util.*;\n\nclass Person {\n    protected String name;\n\n    Person(String name) {\n        this.name = name;\n    }\n}\n\nclass Student extends Person {\n    private int grade;\n\n    Student(String name, int grade) {\n        super(name);\n        this.grade = grade;\n    }\n\n    String profile() {\n        return name + \"(\" + grade + \"年)\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(new Student(sc.next(), sc.nextInt()).profile());\n    }\n}\n",
+          "solutionNote": "`Student` コンストラクタの先頭で `super(name)` を呼び、親の `name` 初期化を任せたうえで子固有の `grade` を設定するのが継承の基本パターンです。",
           "sourceChecks": [
             {
               "pattern": "super\\s*\\(\\s*name\\s*\\)",
@@ -723,6 +733,7 @@
             "`x` と `y` は親から受け継いだフィールドなので、そのまま使えます。`\"(\" + x + \",\" + y + \",\" + z + \")\"` を返します。"
           ],
           "solution": "import java.util.*;\n\nclass Point {\n    protected int x, y;\n\n    Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n}\n\nclass Point3D extends Point {\n    private int z;\n\n    Point3D(int x, int y, int z) {\n        super(x, y);\n        this.z = z;\n    }\n\n    @Override\n    public String toString() {\n        return \"(\" + x + \",\" + y + \",\" + z + \")\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Point p = new Point3D(sc.nextInt(), sc.nextInt(), sc.nextInt());\n        System.out.println(p);\n    }\n}\n",
+          "solutionNote": "2次元の `Point` を継承して `z` を追加するとき、`super(x, y)` で親の初期化を再利用しつつ、`toString()` や距離計算を3次元向けに拡張できます。",
           "sourceChecks": [
             {
               "pattern": "@Override",
