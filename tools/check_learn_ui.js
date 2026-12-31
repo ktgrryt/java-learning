@@ -951,17 +951,17 @@ const HELPERS = `window.__t = {
       shown: !!card,
       text: (card ? card.textContent : '').replace(/\\s+/g, ' ').trim().slice(0, 120),
       resumeBtn: !!document.getElementById('reviewResumeBtn'),
-      restartBtn: !!document.getElementById('reviewResumeRestartBtn'),
+      cardButtons: card ? card.querySelectorAll('button').length : 0,
       startBtn: ((document.getElementById('reviewStartBtn') || {}).textContent || '')
         .replace(/\\s+/g, ' ').trim()
     };
   })()`);
-  check(leave.shown && leave.resumeBtn && leave.restartBtn,
-    '「復習を終える」で抜けても、復習ホームに続きのカードが出る', leave);
+  check(leave.shown && leave.resumeBtn && leave.cardButtons === 1,
+    '「復習を終える」で抜けても、復習ホームに続きのカードが出る（ボタンは「続きから」だけ）', leave);
   check(leave.text.indexOf('1セット目の途中です') >= 0 && leave.text.indexOf('1 / 1項目目') >= 0,
     '何問目まで進んでいたかを先に出す', leave.text);
-  check(leave.startBtn.indexOf('はじめから') >= 0,
-    '続きがあるあいだは、ヒーローのボタンが「はじめから」の顔になる', leave.startBtn);
+  check(leave.startBtn === '新しいセットを始める',
+    '続きがあるあいだは、ヒーローのボタンが「新しいセットを始める」になる', leave.startBtn);
 
   const resumed = await ev(`(async () => {
     document.getElementById('reviewResumeBtn').click();
@@ -3300,6 +3300,92 @@ const HELPERS = `window.__t = {
   check((await savedCodes())[pair[1]] === '// つながらない間の下書き',
     'つながらない間に書いた下書きも、あとから保存される');
 
+  // ── 目的別ルート。進捗を消して最初の案内から始めるので、必ず最後に見る ──────────
+  await ev(`fetch('/api/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    .then(() => localStorage.removeItem('jq-last-lesson'))`);
+  await open('#menu');
+  const tourRoute = await ev(`(async () => {
+    const next = () => document.getElementById('onboardingNext');
+    const target = () => document.getElementById('continueBtn').dataset.target;
+    next().click();
+    await window.__t.sleep(200);
+    const got = { choices: document.querySelectorAll('#onboardingTourRoutes [data-route]').length,
+      picked: document.querySelectorAll('#onboardingTourRoutes .active').length, locked: next().disabled, before: target() };
+    document.querySelector('#onboardingTourRoutes [data-route="modern-jvm"]').click();
+    await window.__t.sleep(400);
+    got.open = !next().disabled;
+    got.after = target();
+    for (let i = 0; document.getElementById('onboardingTour') && i < 9; i++) { next().click(); await window.__t.sleep(300); }
+    got.saved = (await (await fetch('/api/state')).json()).progress.learningRoute;
+    got.kept = target();
+    return got;
+  })()`);
+  check(tourRoute.choices === 5 && tourRoute.picked === 0 && tourRoute.locked && tourRoute.open,
+    '最初の案内でルートを選ぶまでは、先へ進めない', tourRoute);
+  check(tourRoute.before === '1-1' && tourRoute.after === '40-1' && tourRoute.kept === '40-1' && tourRoute.saved === 'modern-jvm',
+    '選んだルートの入口が「はじめる」の行き先になり、保存される', tourRoute);
+
+  await open('#menu');
+  const route = await ev(`(async () => {
+    const name = () => document.querySelector('#routeBtn strong').textContent;
+    const menu = () => document.getElementById('routeMenu');
+    const press = id => document.querySelector('#routeMenu [data-route="' + id + '"]').click();
+    const got = { name: name(), closed: menu().hidden };
+    document.getElementById('routeBtn').click();
+    got.opened = !menu().hidden && menu().querySelectorAll('.active').length === 1;
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    got.escaped = menu().hidden && document.activeElement.id === 'routeBtn';
+    const real = window.fetch;
+    window.fetch = (input, init) => String(input).indexOf('/api/route') >= 0
+      ? Promise.reject(new TypeError('Failed to fetch')) : real(input, init);
+    press('basics');
+    await window.__t.sleep(300);
+    window.fetch = real;
+    got.failed = name();
+    press('web-starter');
+    await window.__t.sleep(400);
+    got.changed = name();
+    got.target = document.getElementById('continueBtn').dataset.target;
+    got.part = document.querySelector('.part-tab.active .part-tab-title').textContent;
+    const tabs = id => document.querySelectorAll('#' + id + ' .part-tab').length;
+    const more = () => document.getElementById('otherPartsBtn');
+    got.folded = [tabs('partTabs'), tabs('otherPartTabs'), more().querySelector('small').textContent];
+    more().click();
+    got.unfolded = [tabs('partTabs'), tabs('otherPartTabs')];
+    document.querySelector('#otherPartTabs .part-tab').click();
+    got.other = !!document.querySelector('#otherPartTabs .part-tab.active');
+    more().click();
+    got.refolded = [tabs('otherPartTabs'), document.querySelectorAll('#partTabs .part-tab.active').length];
+    const state = await (await fetch('/api/state')).json();
+    got.saved = state.progress.learningRoute;
+    const lastOf = id => {
+      const ids = state.parts.find(p => p.id === id).chapterIds;
+      return state.chapters.find(c => c.id === ids[ids.length - 1]).lessons.slice(-1)[0].id;
+    };
+    got.edge = lastOf('advanced-java');
+    got.end = lastOf('professional-java');
+    return got;
+  })()`);
+  check(route.name === '経験者のモダンJava・JVM強化' && route.closed && route.opened && route.escaped,
+    'ホームには今のルートだけが出て、押すと選択肢が開き、Escで閉じる', route);
+  check(route.failed === route.name, 'ルートを保存できなかったら、元のルートへ戻す', route);
+  check(route.changed === '未経験→Web業務アプリ最短' && route.target === '1-1' && route.part === 'Java基礎編'
+    && route.saved === 'web-starter', 'ルートを変えると、続きの行き先と開いている編も変わる', route);
+  check(route.folded[0] === 4 && route.folded[1] === 0 && /^4編 \d+章$/.test(route.folded[2]) && route.unfolded.join() === '4,4'
+    && route.other && route.refolded.join() === '0,1',
+    'ルートに入っていない編は数だけを出してたたみ、開けば選べ、たたむとルートの編へ戻る', route);
+  const nextOf = async id => {
+    await open('#' + id);
+    return ev(`document.querySelector('#lessonNext b').textContent`);
+  };
+  const titles = await ev(`fetch('/api/state').then(r => r.json()).then(s => {
+    const at = id => s.chapters.find(c => c.id === s.parts.find(p => p.id === id).chapterIds[0]).lessons[0].title;
+    return { edge: at('jakarta-ee'), end: at('production-java') };
+  })`);
+  const crossed = { edge: await nextOf(route.edge), end: await nextOf(route.end) };
+  check(crossed.edge.endsWith(titles.edge) && crossed.end.endsWith(titles.end),
+    '編の終わりでは、ルートに入っていない編を飛ばして進む（ルートの終わりでは教材の順に戻る）', { crossed, titles });
+
   close();
   if (failures > 0) {
     console.log(`\n${RED}学習画面の検査に失敗しました（${failures}件）${RESET}`);
@@ -3319,6 +3405,7 @@ const HELPERS = `window.__t = {
     + `クイズで章が終わった回のお祝いのカードと「次の章へ進む」・`
     + `目次（押した段へスクロール・読んでいる段の印）・`
     + `全画面で解く表示（同時に見えること・元へ戻ること・復習への引き継ぎ）・`
+    + `目的別ルート（最初の案内で選ぶ・ホームで変える・行き先が変わる）・`
     + `📣を所持したあとの表示を確認しました${RESET}`);
 })().catch(e => {
   console.error(`${RED}検査を実行できませんでした: ${e.message}${RESET}`);

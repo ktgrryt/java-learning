@@ -1627,6 +1627,20 @@ body.view-onboarding .content { margin-right: 0; }
 .onboarding-tour-card h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.4; letter-spacing: -0.01em; }
 .onboarding-tour-card p { margin: 0; color: var(--text-dim); font-size: 14px; line-height: 1.75; }
 .onboarding-tour-body p + p { margin-top: 10px; }
+.onboarding-tour-routes { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.onboarding-tour-routes:empty { display: none; }
+/* 選択肢で背が高くなるので、低い画面でも「次へ」が下に残るようにする */
+.onboarding-tour.picking .onboarding-tour-note { display: none; }
+.onboarding-tour.picking .onboarding-tour-card { padding-bottom: 0; }
+.onboarding-tour.picking .onboarding-tour-actions {
+  position: sticky;
+  bottom: 0;
+  margin-top: 0;
+  padding: 10px 0 18px;
+  background: var(--bg-elev);
+}
+.onboarding-tour-routes .route-choice { padding: 10px 14px; box-shadow: inset 0 0 0 1px var(--border); }
+.onboarding-tour-routes .route-choice.active { box-shadow: inset 0 0 0 2px var(--accent); }
 .onboarding-tour-card .onboarding-tour-note {
   margin-top: 12px;
   padding-top: 11px;
@@ -1801,49 +1815,93 @@ body.view-onboarding .content { margin-right: 0; }
 .next-cafe-tag strong { margin-right: 1em; }
 .next-cafe:focus-visible { outline-offset: -4px; }
 
-/* 8編の全体像。スクロールせずに全部が見えることが役目なので、折り返して並べる */
-.route-guide { margin: 10px 0 12px; }
-.route-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-.route-bar-label { color: var(--text-dim); font-size: 13px; font-weight: 600; }
-.route-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.route-chip {
-  padding: 5px 12px;
-  border: 1px solid var(--edge);
-  border-radius: 999px;
-  background: var(--bg-elev);
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.route-chip:hover { border-color: var(--accent); }
-.route-chip.active { background: var(--pick); color: var(--on-pick); border-color: var(--pick); font-weight: 600; }
-.route-detail {
-  display: flex;
-  flex-wrap: wrap;
+/* 現在のルート。押すと同じ枠が下へ伸び、選択肢が並ぶ（浮かせて編の枠に重ねない） */
+.route-guide { overflow: hidden; border-radius: var(--radius-panel); background: var(--bg-elev); }
+.route-now {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px 18px;
-  margin-top: 10px;
-  padding: 12px 16px;
-  border: 1px solid var(--edge-soft);
-  border-left: 3px solid var(--accent);
-  border-radius: 10px;
-  background: var(--bg-elev);
-}
-.route-detail-copy { flex: 1 1 320px; min-width: 0; }
-.route-detail-desc { margin: 0; color: var(--text); font-size: 14px; line-height: 1.6; }
-.route-detail-parts { margin: 6px 0 0; color: var(--text-dim); font-size: 13px; line-height: 1.7; }
-.route-part-badge {
-  display: inline-block;
-  padding: 1px 8px;
-  border-radius: 6px;
-  background: var(--bg-elev-2);
+  gap: 8px 28px;
+  width: 100%;
+  padding: 16px 20px 18px 24px;
+  border: 0;
+  background: transparent;
   color: var(--text);
-  font-weight: 600;
+  text-align: left;
 }
-.route-start-btn { flex: none; }
-.part-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.route-now-copy { display: flex; flex-direction: column; min-width: 0; }
+.route-now-copy small { color: var(--text-dim); font-size: 13px; }
+.route-now-copy strong { font-size: 19px; font-weight: 900; line-height: 1.5; }
+.route-now-copy > span { color: var(--text-dim); font-size: 14px; line-height: 1.6; text-wrap: balance; }
+.route-now-change {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 96px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--on-soft);
+  font-size: 14px;
+  font-weight: 700;
+}
+.route-now:hover .route-now-change { filter: brightness(0.96); }
+.route-now:focus-visible,
+.route-guide .route-choice:focus-visible { outline-offset: -3px; }
+.route-guide .route-now:focus-visible { border-radius: var(--radius-panel); }
+.chevron-icon { flex: none; width: 15px; height: 15px; transition: transform 0.15s; }
+[aria-expanded="true"] .chevron-icon { transform: rotate(180deg); }
+.route-scope { color: var(--text-dim); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.route-menu { padding: 8px; border-top: 1px solid var(--border-soft); }
+.route-menu[hidden] { display: none; }
+/* ルートの選択肢。ホームの一覧と、最初の案内で同じ物を使う */
+.route-choice {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.route-choice:hover { background: var(--bg-elev-2); }
+.route-choice-mark { width: 20px; height: 20px; border: 2px solid var(--outline); border-radius: 50%; }
+.route-choice-copy { display: flex; flex-direction: column; min-width: 0; }
+.route-choice-copy strong { font-size: 15px; line-height: 1.5; }
+.route-choice-copy span { color: var(--text-dim); font-size: 13px; line-height: 1.55; }
+.route-choice.active { background: var(--now); color: var(--on-now); }
+.route-choice.active .route-choice-mark { border: 6px solid var(--accent); }
+.route-choice.active .route-choice-copy span,
+.route-choice.active .route-scope { color: inherit; }
+
+/* 編の枠。スクロールせずに全部が見えることが役目なので、折り返して並べる */
+.part-grid { display: grid; grid-template-columns: repeat(var(--part-cols, 4), minmax(0, 1fr)); gap: 10px; }
+.part-grid[hidden] { display: none; }
+.part-grid.solo .part-tab { min-height: 0; }
+.other-parts {
+  display: flex;
+  align-items: center;
+  gap: 4px 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px dashed var(--outline);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+}
+.other-parts[hidden] { display: none; }
+.other-parts:hover { border-style: solid; }
+.other-parts small { color: var(--text-dim); font-size: 13px; }
+.other-parts span { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--text-dim); font-size: 13px; }
 .part-tab {
   display: flex;
   flex-direction: column;
@@ -1875,8 +1933,6 @@ body.view-onboarding .content { margin-right: 0; }
 .part-tab.active { background: var(--pick); color: var(--on-pick); }
 .part-tab.active .part-tab-sub,
 .part-tab.active .part-tab-progress { color: var(--pick-dim); }
-.part-tab.is-route-match:not(.active) { box-shadow: inset 0 0 0 2px var(--accent); }
-.part-tab.is-route-other:not(.active) { opacity: 0.62; }
 
 /* 選んだ編。左で章を選び、右にその章のレッスンが並ぶ。
    枠の中でスクロールさせない ―― 章の列とレッスンの列が別々に動くと、いま何章を
