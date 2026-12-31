@@ -2492,7 +2492,7 @@
    * とき・結果を出さずに復習ホームを開いたときに捨てる（{@link renderReview} の先頭）。
    *
    * <b>新しい回を始めるときは、途中のセットの控えも差し替える。</b>ここへ来たのは
-   * 「はじめから」を選んだときなので、前の続きを残すと復習ホームに続きのカードが
+   * 「新しいセットを始める」を選んだときなので、前の続きを残すと復習ホームに続きのカードが
    * 出たままになる（→ {@link saveReviewRun}）。
    */
   function startReviewRun() {
@@ -2643,29 +2643,6 @@
     reviewSession = {
       items: mixReviewItems(queue, quizQueue), position: 0,
       queue: queue, cleared: 0, clearedKeys: {}, answers: {},
-      quizQueue: quizQueue, quizAnswers: {},
-      earnedCash: 0
-    };
-    saveReviewRun();
-    openCurrentReviewItem();
-  }
-
-  /**
-   * クイズだけを解き直すセット。問題の復習候補が無い日の入口。
-   *
-   * 問題のキューを空にするだけで、進み方と戻り方は通常の混在セットと同じ。
-   */
-  function startReviewQuizSession(continued) {
-    if (!continued || !reviewRun) { startReviewRun(); }
-    var quizQueue = buildReviewQuizQueue(reviewFilter, reviewKind);
-    if (!quizQueue.length) {
-      toast(continued ? '続けて出せるクイズは出し切りました' : '解き直せるクイズがありません');
-      return;
-    }
-    reviewJustFinished = false;
-    reviewSession = {
-      items: mixReviewItems([], quizQueue), position: 0,
-      queue: [], cleared: 0, clearedKeys: {}, answers: {},
       quizQueue: quizQueue, quizAnswers: {},
       earnedCash: 0
     };
@@ -3068,8 +3045,9 @@
    * <b>何項目目まで進んでいたかを先に出す。</b>「続きから」だけでは、押した先が
    * 前のセットの続きなのか新しいセットなのかが読めない。
    *
-   * 隣に「はじめから」も置く ―― 続きを見て「これは今やらない」と決めた人が、
-   * 続きを終わらせるためにわざわざ1問開く必要がないように。
+   * 隣に「はじめから」は置かない。すぐ下のヒーローの「新しいセットを始める」と同じ働きで、
+   * 2つ並ぶと違いを探させてしまう（利用者の判断）。続きをやらないと決めた人は
+   * そちらを押せばよく、続きを終わらせるために1問開く必要もない。
    */
   function reviewResumeHtml(resume) {
     if (!resume) { return ''; }
@@ -3092,31 +3070,15 @@
         + where + '）</strong>' +
       // 期限と苦手度がもう動いていること・日付が変わると1セット目に戻ることは書かない
       // （2026-08-24。どちらも読んでも操作が変わらない仕組みの説明で、
-      // 「▶ 続きから」と「はじめから」の2つのボタンはそれ無しでも選べる）
+      // 「続きから」と「新しいセットを始める」はそれ無しでも選べる）
       '<p>' + (detail.length ? detail.join(' · ') + '。' : '') + '</p></div>' +
-      '<div class="review-resume-actions">' +
       '<button class="primary-btn" id="reviewResumeBtn">続きから</button>' +
-      '<button class="ghost-btn" id="reviewResumeRestartBtn">はじめから</button>' +
-      '</div>' +
       '</section>';
   }
 
   function bindReviewResume() {
     var go = document.getElementById('reviewResumeBtn');
     if (go) { go.addEventListener('click', resumeReviewRun); }
-    var restart = document.getElementById('reviewResumeRestartBtn');
-    // 出せる問題が無ければクイズだけで始める（通常の開始と同じ出し分け）。
-    // 控えを捨てるのは始められたときだけ ―― 先に捨てると、何も始まらなかったときに
-    // 続きまで失うことになる（捨てるのは startReviewRun）
-    if (restart) {
-      restart.addEventListener('click', function () {
-        if (buildReviewQueue(reviewFilter, reviewKind).length) {
-          startReviewSession(reviewFilter, reviewKind, false);
-          return;
-        }
-        startReviewQuizSession(false);
-      });
-    }
   }
 
   /**

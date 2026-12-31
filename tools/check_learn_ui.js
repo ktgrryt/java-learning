@@ -951,13 +951,13 @@ const HELPERS = `window.__t = {
       shown: !!card,
       text: (card ? card.textContent : '').replace(/\\s+/g, ' ').trim().slice(0, 120),
       resumeBtn: !!document.getElementById('reviewResumeBtn'),
-      restartBtn: !!document.getElementById('reviewResumeRestartBtn'),
+      cardButtons: card ? card.querySelectorAll('button').length : 0,
       startBtn: ((document.getElementById('reviewStartBtn') || {}).textContent || '')
         .replace(/\\s+/g, ' ').trim()
     };
   })()`);
-  check(leave.shown && leave.resumeBtn && leave.restartBtn,
-    '「復習を終える」で抜けても、復習ホームに続きのカードが出る', leave);
+  check(leave.shown && leave.resumeBtn && leave.cardButtons === 1,
+    '「復習を終える」で抜けても、復習ホームに続きのカードが出る（ボタンは「続きから」だけ）', leave);
   check(leave.text.indexOf('1セット目の途中です') >= 0 && leave.text.indexOf('1 / 1項目目') >= 0,
     '何問目まで進んでいたかを先に出す', leave.text);
   check(leave.startBtn === '新しいセットを始める',
