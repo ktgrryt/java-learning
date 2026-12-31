@@ -4697,7 +4697,7 @@
       '</div>' + renderCafeInvestment() + '</section>';
   }
 
-  /** ★595以降、15問ごとに解放される終盤大型プロジェクト（完了ごとに全報酬+15%）。 */
+  /** ★595以降、15問ごとに解放される終盤大型プロジェクト（全報酬の上乗せは6段目まで+15%、7段目から+3%）。 */
   function renderCafeInvestment() {
     var cafe = cafeState();
     var investment = cafe.endgameInvestment;

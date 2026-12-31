@@ -59,7 +59,7 @@ final class CafeEconomy {
         this.saver = saver;
     }
 
-    private static final int CAFE_ECONOMY_VERSION = 42;
+    private static final int CAFE_ECONOMY_VERSION = 43;
     /**
      * コーヒー1杯の値段。お客さん1人が買うのも、問題1問で売れるのも、同じこの1杯で数える。
      * 値段を最小の1コインにし、問題1問では500杯単位でまとめて売れることにしてある。
@@ -75,6 +75,12 @@ final class CafeEconomy {
     /** 復習1問あたりのブランド伸び率（復習ノート×4でも初回クリアを下回る）。 */
     private static final double REVIEW_BRAND_COMPOUND_RATE = 1.00055;
     private static final long REVIEW_BRAND_LINEAR_BP = 18L;
+    /**
+     * 複利で伸びるのは、この問題数まで。それより先は基礎の伸びだけにする。
+     * 672は、この上限を入れる前に全問クリアしていた人の問題数（その人の倍率を下げないため）。
+     * 複利のままだと、教材を足すほど全員の金額が膨らみ、long の上限へ張り付く。
+     */
+    private static final int BRAND_COMPOUND_MAX_TASKS = 672;
 
     /** 復習で戻せる自動売上の枠の上限（問題数ぶん）。 */
     private static final int MAX_REVIEW_PASSIVE_CREDITS = 5;
@@ -123,17 +129,24 @@ final class CafeEconomy {
     /** 絵の中の会計は、早くても3秒近く空く。それより速い連絡には払わない。 */
     private static final long MIN_GUEST_INTERVAL_NANOS = 2_000_000_000L;
 
-    /** 終盤の大型プロジェクト。★595から15問ごとに解放し、完了ごとに全報酬+15%。 */
+    /**
+     * 終盤の大型プロジェクト。★595から15問ごとに解放する。6段目までは完了ごとに全報酬+15%。
+     *
+     * <p>7段目からは+3%で、価格も6段目と同じにする。教材が増えるほど段数も増えるので、同じ伸びのままだと、
+     * 報酬は long の上限へ、価格は払えない額へ向かっていく。6段目までの値は、すでに買った人のために変えない。</p>
+     */
     private static final int ENDGAME_INVESTMENT_START_STARS = 580;
     private static final int ENDGAME_INVESTMENT_STAR_INTERVAL = 15;
     private static final long ENDGAME_INVESTMENT_BASE_COST = 8_000_000_000_000_000L;
     private static final long ENDGAME_INVESTMENT_STEP_NUMERATOR = 16L;
     private static final long ENDGAME_INVESTMENT_STEP_DENOMINATOR = 10L;
     private static final int ENDGAME_INVESTMENT_BONUS_PERCENT_PER_LEVEL = 15;
+    private static final int ENDGAME_INVESTMENT_FULL_LEVELS = 6;
+    private static final int ENDGAME_INVESTMENT_LATE_BONUS_PERCENT_PER_LEVEL = 3;
 
-    /** ★の進行に応じて段階的に広がる店舗上限（全8編672★の最後まで伸び続ける）。 */
+    /** ★の進行に応じて段階的に広がる店舗上限（全8編の終わり近くまで伸び続ける）。 */
     private static final int[] STORE_UNLOCK_STARS =
-            {4, 18, 40, 75, 115, 160, 210, 265, 320, 375, 430, 485, 535, 580, 620, 650};
+            {4, 18, 40, 75, 115, 160, 210, 265, 320, 375, 430, 485, 535, 590, 645, 695};
     private static final int[] STORE_LIMITS =
             {2, 4, 8, 14, 24, 40, 68, 115, 190, 310, 500, 800, 1_280, 1_600, 1_850, MAX_CAFE_STORES};
 
@@ -616,7 +629,7 @@ final class CafeEconomy {
         cafe.put("reviewBoostReady",
                 cafeReviewBoostReady && ownedItemWithEffect("review_next_boost") != null);
         cafe.put("luckyChancePercent", effectiveLuckyChancePercent());
-        cafe.put("investmentBonusPercent", cafeInvestmentLevel * ENDGAME_INVESTMENT_BONUS_PERCENT_PER_LEVEL);
+        cafe.put("investmentBonusPercent", cafeInvestmentBonusPercent(cafeInvestmentLevel));
 
         cafe.put("quizStreakGoal", QUIZ_STREAK_ITEM_RUN);
         cafe.put("quizFirstStreak", cafeQuizFirstStreak);
@@ -1462,10 +1475,10 @@ final class CafeEconomy {
                     + "で全報酬+" + totalBonus + "%（" + cafeItems.size() + "個所持）");
         }
 
-        // 14. 終盤大型プロジェクトの記念ボーナス（完了1段階につき+15%）
+        // 14. 終盤大型プロジェクトの記念ボーナス
         if (cafeInvestmentLevel > 0) {
-            long invBonus = (long) cafeInvestmentLevel * ENDGAME_INVESTMENT_BONUS_PERCENT_PER_LEVEL;
-            rewardedCash = applyPercent(rewardedCash, 100L + invBonus);
+            rewardedCash = applyPercent(rewardedCash,
+                    100L + cafeInvestmentBonusPercent(cafeInvestmentLevel));
         }
 
         long lifetimeBefore = cafeLifetimeCash;
@@ -1774,7 +1787,8 @@ final class CafeEconomy {
      */
     private long cafeBrandMultiplierBasisPoints(CafeLearningProgress learning) {
         int tasks = Math.max(0, learning.masteredChapterTasks());
-        long compound = Math.round(10_000.0 * (Math.pow(FIRST_CLEAR_BRAND_COMPOUND_RATE, tasks) - 1.0));
+        long compound = Math.round(10_000.0 * (Math.pow(FIRST_CLEAR_BRAND_COMPOUND_RATE,
+                Math.min(tasks, BRAND_COMPOUND_MAX_TASKS)) - 1.0));
         long linear = saturatedMultiply(tasks, FIRST_CLEAR_BRAND_LINEAR_BP);
         long firstClear = saturatedAdd(10_000L, saturatedAdd(compound, linear));
         return saturatedAdd(firstClear, cafeReviewBrandBasisPoints());
@@ -1789,7 +1803,8 @@ final class CafeEconomy {
         CafeItem note = ownedItemWithEffect("review_brand_multiplier");
         int mult = note == null ? 1 : note.effectValue("review_brand_multiplier");
         long effective = saturatedMultiply(tasks, mult);
-        long compound = Math.round(10_000.0 * (Math.pow(REVIEW_BRAND_COMPOUND_RATE, effective) - 1.0));
+        long compound = Math.round(10_000.0 * (Math.pow(REVIEW_BRAND_COMPOUND_RATE,
+                saturatedMultiply(Math.min(tasks, BRAND_COMPOUND_MAX_TASKS), mult)) - 1.0));
         long linear = saturatedMultiply(effective, REVIEW_BRAND_LINEAR_BP);
         return saturatedAdd(compound, linear);
     }
@@ -1831,11 +1846,25 @@ final class CafeEconomy {
 
     private static long cafeInvestmentCost(int level) {
         long cost = ENDGAME_INVESTMENT_BASE_COST;
-        for (int i = 1; i < level; i++) {
+        for (int i = 1; i < Math.min(level, ENDGAME_INVESTMENT_FULL_LEVELS); i++) {
             cost = saturatedMultiply(cost, ENDGAME_INVESTMENT_STEP_NUMERATOR)
                     / ENDGAME_INVESTMENT_STEP_DENOMINATOR;
         }
         return cost;
+    }
+
+    /** その段を完了したときに増える、全報酬の割合。 */
+    private static int cafeInvestmentLevelBonusPercent(int level) {
+        return level <= ENDGAME_INVESTMENT_FULL_LEVELS
+                ? ENDGAME_INVESTMENT_BONUS_PERCENT_PER_LEVEL
+                : ENDGAME_INVESTMENT_LATE_BONUS_PERCENT_PER_LEVEL;
+    }
+
+    /** その段まで完了したときの、全報酬の割合の合計。 */
+    private static int cafeInvestmentBonusPercent(int level) {
+        int full = Math.min(level, ENDGAME_INVESTMENT_FULL_LEVELS);
+        return full * ENDGAME_INVESTMENT_BONUS_PERCENT_PER_LEVEL
+                + (level - full) * ENDGAME_INVESTMENT_LATE_BONUS_PERCENT_PER_LEVEL;
     }
 
     private static String cafeInvestmentName(int level) {
@@ -1867,7 +1896,7 @@ final class CafeEconomy {
     }
 
     private static String cafeInvestmentDescription(int level) {
-        String bonus = "（完了ごとにすべての報酬が +" + ENDGAME_INVESTMENT_BONUS_PERCENT_PER_LEVEL + "%）";
+        String bonus = "（完了するとすべての報酬が +" + cafeInvestmentLevelBonusPercent(level) + "%）";
         return switch (level) {
             case 1 -> "本番運用の学びを結集したフラッグシップ拠点を開設します。" + bonus;
             case 2 -> "世界中の店舗をリアルタイムで見守る管制タワーを建てます。" + bonus;
@@ -1891,7 +1920,7 @@ final class CafeEconomy {
         value.put("completedLevel", cafeInvestmentLevel);
         value.put("availableLevel", currentCafeInvestmentAvailableLevel());
         value.put("rewardEffect", true);
-        value.put("bonusPercentPerLevel", ENDGAME_INVESTMENT_BONUS_PERCENT_PER_LEVEL);
+        value.put("bonusPercentPerLevel", cafeInvestmentLevelBonusPercent(investment.level()));
         return value;
     }
 
