@@ -1900,16 +1900,9 @@
     return parts.reduce(function (sum, part) { return sum + part.chapterIds.length; }, 0);
   }
 
-  /**
-   * そのルートが教材のどこを通るかを示す帯。編ごとに区切り、幅は章の数に合わせる。
-   * 数字だけでは「4編 51章」が全体のどれくらいなのか分からないため。
-   */
   function routeScopeHtml(route) {
     var parts = routeParts(route);
-    return '<span class="route-scope"><span class="route-scope-bar" aria-hidden="true">' +
-      curriculumParts().map(function (part) {
-        return '<i' + (parts.indexOf(part) >= 0 ? ' class="on"' : '') + ' style="flex-grow:' + part.chapterIds.length + '"></i>';
-      }).join('') + '</span><small>' + parts.length + '編 ' + chapterTotal(parts) + '章</small></span>';
+    return '<small class="route-scope">' + parts.length + '編 ' + chapterTotal(parts) + '章</small>';
   }
 
   /** ルートの選択肢。最初の案内とホームで同じ物を出す。 */
