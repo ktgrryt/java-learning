@@ -59,6 +59,7 @@ public final class ProgressLoadCheck {
             rewrittenQuizzesForgetTheOldAnswer(dir);
             exportAndImportRoundTripAndBackup(dir);
             invalidImportLeavesStateUntouched(dir);
+            largeIntegersAndNegativeSeedSurviveRoundTrip(dir);
             System.out.println();
             System.out.println("PROGRESS LOAD OK: 読めないファイルの退避（控えを上書きしない）・"
                     + "形の違う1件で全体を捨てないこと・リセット前の控え・"
@@ -66,7 +67,8 @@ public final class ProgressLoadCheck {
                     + "並べ替えた課題の進捗を同じ課題へ移すこと・"
                     + "選択肢を並べ替えたクイズの回答の読み替え（1度だけ）・"
                     + "問いを差し替えたクイズの記録の破棄（1度だけ）・"
-                    + "エクスポートとインポート（控えの保全・不正データの拒否）を確認しました");
+                    + "エクスポートとインポート（控えの保全・不正データの拒否）・"
+                    + "64bit整数と負のシードの往復保全を確認しました");
         } finally {
             deleteTree(dir);
         }
@@ -454,6 +456,39 @@ public final class ProgressLoadCheck {
         ok("断ったあともディスクのファイルは変わらない", beforeDisk.equals(read(file)));
         ok("失敗時に不要な控えファイルを作らない",
                 !Files.exists(dir.resolve("import-invalid.json.before-import")));
+    }
+
+    /** 2^53 を超えるコイン残高や負の64bit乱数シードが、保存→再読込で丸められたり0に潰れたりしない。 */
+    private static void largeIntegersAndNegativeSeedSurviveRoundTrip(Path dir) throws Exception {
+        long bigCash = 110_000_000_000_000_123L;          // 11京超（double精度2^53を超える）
+        long boundaryLifetime = 9_007_199_254_740_993L;   // 2^53 + 1（doubleだと1丸められる境目）
+        long negativeSeed = -4_234_567_890_123_456_789L;  // 負の64bit乱数シード
+
+        Path file = dir.resolve("large-long.json");
+        write(file, "{\"onboardingCompleted\":true,\"cafe\":{"
+                + "\"economyVersion\":42,"
+                + "\"cash\":" + bigCash + ","
+                + "\"lifetimeCash\":" + boundaryLifetime + ","
+                + "\"luckyCoinUnlockSeed\":" + negativeSeed
+                + "}}");
+
+        ProgressStore store = new ProgressStore(file);
+        ok("11京超のコイン残高が丸められずに読める", cash(store) == bigCash);
+
+        // 別の変更で再保存させ、ディスクへ書き戻した値も一致することを確かめる
+        store.saveCode("1-1#1", "// roundtrip");
+        store.flushNow();
+
+        Map<String, Object> saved = MiniJson.parseObject(read(file));
+        Map<String, Object> cafe = MiniJson.obj(saved, "cafe");
+        ok("再保存後も11京超の cash が1コインもずれない",
+                ((Number) cafe.get("cash")).longValue() == bigCash);
+        ok("再保存後も 2^53+1 の lifetimeCash が丸められない",
+                ((Number) cafe.get("lifetimeCash")).longValue() == boundaryLifetime);
+        ok("再保存後も負の64bit luckyCoinUnlockSeed が0に潰れず保持される",
+                ((Number) cafe.get("luckyCoinUnlockSeed")).longValue() == negativeSeed);
+        ok("Long.MAX_VALUE 超の double を書き出しても Long.MAX_VALUE に飽和しない",
+                !MiniJson.write(1e20).equals(String.valueOf(Long.MAX_VALUE)));
     }
 
     private static long cash(ProgressStore store) {

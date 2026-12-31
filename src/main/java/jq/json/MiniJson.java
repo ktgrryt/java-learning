@@ -8,7 +8,7 @@ import java.util.Map;
 /**
  * 外部ライブラリを使わない最小限のJSONパーサ/ライタ。
  *
- * パース結果は Map<String,Object> / List<Object> / String / Double / Boolean / null に写す。
+ * パース結果は Map<String,Object> / List<Object> / String / Long / Double / Boolean / null に写す。
  * このアプリが必要とする範囲（コンテンツファイルとAPIのやり取り）だけを扱う。
  */
 public final class MiniJson {
@@ -215,20 +215,33 @@ public final class MiniJson {
             }
         }
 
-        Double readNumber() {
+        Number readNumber() {
             int start = pos;
+            boolean isFloat = false;
             if (peek() == '-' || peek() == '+') {
                 pos++;
             }
             while (pos < src.length()) {
                 char c = src.charAt(pos);
-                if ((c >= '0' && c <= '9') || c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-') {
+                if (c >= '0' && c <= '9') {
+                    pos++;
+                } else if (c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-') {
+                    isFloat = true;
                     pos++;
                 } else {
                     break;
                 }
             }
             String token = src.substring(start, pos);
+            if (!isFloat) {
+                // 整数は Long で読む。Double に通すと 2^53（約9,007兆）超のコイン残高や
+                // 64bit乱数シードの下位桁が保存→再起動のたびに丸められる。
+                try {
+                    return Long.valueOf(token);
+                } catch (NumberFormatException ignored) {
+                    // Long の範囲を超える整数や不正な並びは下の Double 判定へ落とす
+                }
+            }
             try {
                 return Double.valueOf(token);
             } catch (NumberFormatException e) {
@@ -291,7 +304,7 @@ public final class MiniJson {
             if (Double.isNaN(d) || Double.isInfinite(d)) {
                 System.err.println("JSONにできない数値なので null にしました: " + d);
                 sb.append("null");
-            } else if (d == Math.rint(d)) {
+            } else if (d == Math.rint(d) && d >= -0x1p63 && d < 0x1p63) {
                 sb.append((long) d);
             } else {
                 sb.append(d);

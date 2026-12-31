@@ -60,7 +60,11 @@ public final class JdkCapability {
     private static boolean commandWorks(List<String> command) {
         Process process;
         try {
-            process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            // 出力内容を使わない確認なので DISCARD へ捨てる（未読のパイプが詰まるのを防ぐ）。
+            process = new ProcessBuilder(command)
+                    .redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start();
         } catch (IOException e) {
             return false;
         }
@@ -69,10 +73,7 @@ public final class JdkCapability {
                 process.destroyForcibly();
                 return false;
             }
-            process.getInputStream().readAllBytes();
             return process.exitValue() == 0;
-        } catch (IOException e) {
-            return false;
         } catch (InterruptedException e) {
             process.destroyForcibly();
             Thread.currentThread().interrupt();

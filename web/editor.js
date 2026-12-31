@@ -24,6 +24,30 @@
   // 勝手に2個入るほうが煩わしいため
   var QUOTES = { '"': true };
   var liveEditors = [];
+  var pruneScheduled = false;
+
+  /**
+   * 画面から外れたエディタを liveEditors から外す。
+   * 文字サイズ変更時だけ間引くと、サイズを変えずにレッスンを往復し続けた場合に
+   * 破棄済みのDOMと補完インスタンスへの強参照が溜まり続ける。
+   */
+  function pruneLiveEditors() {
+    pruneScheduled = false;
+    liveEditors = liveEditors.filter(function (ed) {
+      return ed.host && document.body && document.body.contains(ed.host);
+    });
+  }
+
+  /**
+   * 新規エディタは document へ挿す前に組み立てられる（ProjectEditor など）ため、
+   * 同期的に間引くと同じ描画ターンで作ったばかりのエディタまで落としてしまう。
+   * 現在の描画ターンが終わった直後に1回だけ間引く。
+   */
+  function schedulePruneLiveEditors() {
+    if (pruneScheduled) { return; }
+    pruneScheduled = true;
+    global.setTimeout(pruneLiveEditors, 0);
+  }
 
   /**
    * その位置は文字列（`"..."`）かテキストブロック（`"""..."""`）の中か。
@@ -88,6 +112,7 @@
     // inline の height はその指定に勝ってしまうので、ここでは高さに触らない。
     this._noAutoHeight = !!(this.host.closest && this.host.closest('.project-file-pane'));
     liveEditors.push(this);
+    schedulePruneLiveEditors();
 
     // コード補完。complete.js が読み込まれていなければ、無しで動く
     this.complete = this.language === 'java' && global.JQComplete
@@ -552,9 +577,7 @@
 
   if (global.JQTheme && global.JQTheme.onCodeSizeChange) {
     global.JQTheme.onCodeSizeChange(function () {
-      liveEditors = liveEditors.filter(function (ed) {
-        return ed.host && document.body && document.body.contains(ed.host);
-      });
+      pruneLiveEditors();
       for (var i = 0; i < liveEditors.length; i++) {
         liveEditors[i].refreshMetrics();
       }

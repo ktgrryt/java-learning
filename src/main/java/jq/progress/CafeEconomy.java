@@ -283,6 +283,12 @@ final class CafeEconomy {
         return value instanceof Number n ? Math.max(0L, n.longValue()) : fallback;
     }
 
+    /** 負の値も取りうる64bit整数（乱数シードなど）をそのまま読む。 */
+    private static long signedLongOf(Map<String, Object> map, String key, long fallback) {
+        Object value = map.get(key);
+        return value instanceof Number n ? n.longValue() : fallback;
+    }
+
     void loadFrom(Map<String, Object> root, UnaryOperator<String> taskKeyMigration) {
         Map<String, Object> cafe = MiniJson.obj(root, "cafe");
         cafeCash = longOf(cafe, "cash", 0);
@@ -294,7 +300,7 @@ final class CafeEconomy {
                 ? longOf(cafe, "lifetimeCash", cafeCash)
                 : Math.max(cafeCash, saturatedMultiply(cafeCups, CUP_PRICE));
         cafeRewardSequence = longOf(cafe, "rewardSequence", 0);
-        cafeLuckyCoinUnlockSeed = longOf(
+        cafeLuckyCoinUnlockSeed = signedLongOf(
                 cafe, "luckyCoinUnlockSeed", cafeLuckyCoinUnlockSeed);
         cafeLuckyCoinUnlockDrawCount = Math.max(
                 0L, longOf(cafe, "luckyCoinUnlockDrawCount", 0));

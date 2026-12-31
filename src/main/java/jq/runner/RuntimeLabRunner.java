@@ -97,7 +97,6 @@ public final class RuntimeLabRunner {
                 // javapは--versionでも版を表示するが終了コードは0にならない。
                 case "javap" -> List.of(jdkTool(tool), "-help");
                 case "jcmd" -> List.of(jdkTool(tool), "-h");
-                case "jfr" -> List.of(jdkTool(tool), "help");
                 case "mvn", "gradle" -> List.of(tool, "--version");
                 case "docker" -> List.of("docker", "version", "--format", "{{.Server.Version}}");
                 default -> throw new IllegalArgumentException("未許可のruntime toolです: " + tool);
@@ -146,12 +145,24 @@ public final class RuntimeLabRunner {
         return new RequirementCheck(List.of(), environment);
     }
 
+    /**
+     * コンテナ実行環境の応答を確かめるコマンド。
+     *
+     * <p>事前確認（{@link PreflightRunner}）と runtime-lab の両方から同じコマンドを呼ぶ。
+     * rootless Podman では {@code version --format {{.Server.Version}}} が空や失敗になるため、
+     * {@code podman info} を使う。</p>
+     */
+    static List<String> containerRuntimeCommand(String runtime) {
+        return switch (runtime) {
+            case "docker" -> List.of("docker", "version", "--format", "{{.Server.Version}}");
+            case "podman" -> List.of("podman", "info", "--format", "{{.Host.OS}}");
+            default -> throw new IllegalArgumentException("未許可のcontainer runtimeです: " + runtime);
+        };
+    }
+
     private static boolean containerRuntimeWorks(String runtime) {
         return switch (runtime) {
-            case "docker" -> commandWorks(
-                    List.of("docker", "version", "--format", "{{.Server.Version}}"));
-            case "podman" -> commandWorks(
-                    List.of("podman", "info", "--format", "{{.Host.OS}}"));
+            case "docker", "podman" -> commandWorks(containerRuntimeCommand(runtime));
             default -> false;
         };
     }
@@ -254,7 +265,12 @@ public final class RuntimeLabRunner {
     private static boolean commandWorks(List<String> command, int timeoutSeconds) {
         Process process;
         try {
-            process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            // 出力内容を使わない確認コマンドは DISCARD へ捨てる。読まずに waitFor すると
+            // OSのパイプバッファを超えたときに子プロセスが詰まってタイムアウト誤判定になる。
+            process = new ProcessBuilder(command)
+                    .redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start();
         } catch (IOException e) {
             return false;
         }
