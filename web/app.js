@@ -2966,9 +2966,11 @@
    * 出し直す</b>ボタンにする。クリア済みが2〜3問しか無い人は1セットで出し切ってしまい、
    * 押せないボタンだけが残ると、その日はもう復習できないように見えるため。
    *
-   * <b>途中のセットが残っているあいだは「はじめから」の顔にする</b>（@param resuming）。
-   * 上の続きのカードに「▶ 続きから」があるので、同じ見た目の太いボタンが2つ並ぶと
+   * <b>途中のセットが残っているあいだは「新しいセットを始める」にする</b>（@param resuming）。
+   * 上の続きのカードに「続きから」があるので、同じ見た目の太いボタンが2つ並ぶと
    * どちらが続きなのか読めなくなる。押せば控えは差し替わる（→ startReviewRun）。
+   * 「途中のセットは終わりにする」の添え書きは外した ―― 「新しい」で足りるうえ、
+   * 2行だと字が多くて読みにくい（利用者の指摘）。
    */
   function reviewStartButtonHtml(sessionSize, sessionOverdue, resuming, restartable) {
     if (!sessionSize) {
@@ -2980,9 +2982,8 @@
         + '<small>解いた項目も含める</small></button>';
     }
     if (resuming) {
-      return '      <button class="ghost-btn big stacked-cta" id="reviewStartBtn"'
-        + ' data-mode="restart">はじめから1セット復習する'
-        + '<small>途中のセットは終わりにする</small></button>';
+      return '      <button class="ghost-btn big" id="reviewStartBtn"'
+        + ' data-mode="restart">新しいセットを始める</button>';
     }
     // 期限が来ていない日は、押さないことも選べると分かる見た目にする（薄いボタン）。
     // 太いボタンに「やるべきこと」の顔をさせると、期限前の問題まで宿題に見えてしまう

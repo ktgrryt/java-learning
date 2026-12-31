@@ -960,8 +960,8 @@ const HELPERS = `window.__t = {
     '「復習を終える」で抜けても、復習ホームに続きのカードが出る', leave);
   check(leave.text.indexOf('1セット目の途中です') >= 0 && leave.text.indexOf('1 / 1項目目') >= 0,
     '何問目まで進んでいたかを先に出す', leave.text);
-  check(leave.startBtn.indexOf('はじめから') >= 0,
-    '続きがあるあいだは、ヒーローのボタンが「はじめから」の顔になる', leave.startBtn);
+  check(leave.startBtn === '新しいセットを始める',
+    '続きがあるあいだは、ヒーローのボタンが「新しいセットを始める」になる', leave.startBtn);
 
   const resumed = await ev(`(async () => {
     document.getElementById('reviewResumeBtn').click();
