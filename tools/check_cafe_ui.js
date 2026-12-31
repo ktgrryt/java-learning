@@ -138,7 +138,9 @@ function connect(url) {
       let count = 0;
       while (tour() && count < 9) {
         count++;
-        document.getElementById('onboardingNext').click();
+        // ルートを選ぶ最後の1枚は、選ばずに「あとで選ぶ」で終える
+        const later = document.getElementById('onboardingLater');
+        (later.hidden ? document.getElementById('onboardingNext') : later).click();
         await wait(250);
       }
       return count;

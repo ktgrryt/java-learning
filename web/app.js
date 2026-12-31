@@ -449,6 +449,16 @@
   }
 
   /**
+   * まだやることが残っているレッスンか。
+   * 事前確認は★の対象外で「クリア済み」にならないので、章に手を付けていないときだけ残りとみなす
+   * （そうしないと、先の章へ進んだあとも「続ける」がずっと事前確認を指す）。
+   */
+  function lessonPending(lesson) {
+    if (lesson.type !== 'preflight') { return !lesson.cleared; }
+    return !chapterOf(lesson.id).clearedCount && !preflightRecentlyReady(lesson.id);
+  }
+
+  /**
    * ルートの中で、次にやるレッスン。ルートを終えていれば null。
    * 途中の章から入るルートでは、飛ばした手前の章は入口から先を終えたあとに回す。
    */
@@ -457,7 +467,7 @@
     var lessons = routeLessons(route);
     var start = Math.max(0, lessons.findIndex(function (lesson) { return lesson.id === route.startLesson; }));
     return lessons.slice(start).concat(lessons.slice(0, start))
-      .find(function (lesson) { return !lesson.cleared; }) || null;
+      .find(lessonPending) || null;
   }
 
   /** 次にやるレッスン。ルートを終えていれば教材全体で未クリアの先頭、全部終わっていれば最後のレッスン。 */
@@ -466,7 +476,7 @@
     if (todo) { return todo.id; }
     var lessons = allLessons();
     for (var i = 0; i < lessons.length; i++) {
-      if (!lessons[i].cleared) { return lessons[i].id; }
+      if (lessonPending(lessons[i])) { return lessons[i].id; }
     }
     return lessons.length ? lessons[lessons.length - 1].id : null;
   }
@@ -1454,11 +1464,6 @@
         ]
       },
       {
-        routes: true,
-        title: 'どのように学びますか？',
-        body: '選んだルートに合わせて、最初のレッスンと進む順番が決まります。あとからいつでも変えられます。'
-      },
-      {
         selector: '#continueBtn',
         title: 'ここから学習を始めます',
         body: fresh
@@ -1484,6 +1489,12 @@
         selector: '#cafeBtn',
         title: '問題を解いて、あなただけのカフェを育てます',
         body: '問題を解くとコインがもらえます。「カフェ」をクリックすると自分のお店に入れるので、コインで設備を買い、小さな屋台から大きくしていきましょう。'
+      },
+      {
+        // 編や章が何かを見てからでないと選べないので、最後に置く
+        routes: true,
+        title: 'どのように学びますか？',
+        body: '選んだルートに合わせて、最初のレッスンと進む順番が決まります。あとからいつでも変えられます。'
       }
     ] };
   }
@@ -1557,6 +1568,7 @@
 
   var onboardingInertNodes = [];
 
+  /** 案内やお祝いを出しているあいだ、後ろの画面を操作できなくする。 */
   function setOnboardingBackgroundInert(active) {
     if (active) {
       onboardingInertNodes = [];
@@ -1601,6 +1613,7 @@
       (tour.note ? '    <p class="onboarding-tour-note">' + tour.note + '</p>' : '') +
       '    <p class="onboarding-tour-error" id="onboardingTourError" role="alert"></p>' +
       '    <footer class="onboarding-tour-actions">' +
+      '      <button class="onboarding-tour-later" id="onboardingLater" type="button" hidden>あとで選ぶ<small>すべての編を表示します</small></button>' +
       '      <button class="ghost-btn" id="onboardingBack" type="button">← 戻る</button>' +
       '      <button class="primary-btn" id="onboardingNext" type="button"></button>' +
       '    </footer>' +
@@ -1623,6 +1636,7 @@
       }
     });
     document.getElementById('onboardingSkip').addEventListener('click', completeOnboarding);
+    document.getElementById('onboardingLater').addEventListener('click', completeOnboarding);
     document.getElementById('onboardingTourRoutes').addEventListener('click', function (e) {
       var choice = e.target.closest('[data-route]');
       if (choice) { pickTourRoute(choice.dataset.route); }
@@ -1647,7 +1661,8 @@
     document.getElementById('onboardingTourError').textContent = '';
     document.getElementById('onboardingBack').hidden = onboardingTourStep === 0;
     document.getElementById('onboardingNext').textContent =
-      onboardingTourStep + 1 === steps.length ? '案内を終える' : '次へ →';
+      onboardingTourStep + 1 < steps.length ? '次へ →'
+        : (step.routes && state.progress.onboardingRequired ? 'このルートに決める' : '案内を終える');
     document.getElementById('onboardingTourDots').innerHTML = steps.map(function (_, index) {
       return '<i class="' + (index === onboardingTourStep ? 'active' : '') + '"></i>';
     }).join('');
@@ -1671,13 +1686,15 @@
   }
 
   /**
-   * ルートを選ぶ段の選択肢。初めての人には何も選ばずに出し、選ぶまで「次へ」を押せなくする
-   * （読まずに進むと、全編を選んだのか選び忘れたのかが分からないため。急ぐ人には「スキップ」がある）。
+   * ルートを選ぶ段の選択肢。まだ選んでいない人には何も選ばずに出し、選ぶまで「決める」を押せなくする
+   * （読まずに進むと、全編を選んだのか選び忘れたのかが分からないため）。
+   * 決めきれない人には「あとで選ぶ」がある。選ばないまま終わり、ホームにその旨が出る（→ renderRouteBar）。
    */
   function renderTourRoutes(step) {
-    var chosen = state.progress.learningRoute || !state.progress.onboardingRequired;
+    var chosen = chosenRoute();
     document.getElementById('onboardingTourRoutes').innerHTML =
-      step.routes ? routeChoicesHtml(chosen ? activeRoute().id : null) : '';
+      step.routes ? routeChoicesHtml(chosen && chosen.id) : '';
+    document.getElementById('onboardingLater').hidden = !step.routes || !!chosen;
     document.getElementById('onboardingNext').disabled = !!step.routes && !chosen;
   }
 
@@ -1787,9 +1804,11 @@
     var root = document.getElementById('onboardingTour');
     var button = document.getElementById('onboardingNext');
     var error = document.getElementById('onboardingTourError');
-    if (!button || button.disabled) { return; }
     var tour = onboardingTour;
+    // 「決める」が押せない段でも、スキップと「あとで選ぶ」では終えられる。止めるのは保存中の二度押しだけ
+    if (!button || tour.saving) { return; }
     if (!state.progress[tour.flag]) { tour.done(); return; }   // 見直しただけなら、保存し直すものは無い
+    tour.saving = true;
     var buttons = root ? root.querySelectorAll('button') : [];
     Array.prototype.forEach.call(buttons, function (item) { item.disabled = true; });
     var previousLabel = button.textContent;
@@ -1802,8 +1821,10 @@
         if (onboardingTour === tour) { tour.done(); }
       })
       .catch(function (e) {
+        tour.saving = false;
         Array.prototype.forEach.call(buttons, function (item) { item.disabled = false; });
         button.textContent = previousLabel;
+        renderTourRoutes(tour.steps[onboardingTourStep]);
         error.textContent = '保存できませんでした: ' + e.message;
       });
   }
@@ -1817,6 +1838,7 @@
    * （→ firstTodo / nextLesson）。
    *
    * 対象は編の単位で選ぶ（parts）。編ごと足すと目的がぼやけるときは、必要な章だけを chapters に書く。
+   * 1章だけを抜き出すと浮いて見えるので、前提になる章とまとめて入れ、何を学ぶ章なのかを chaptersNote に書く。
    * 並びは教材の順のまま。変えたら docs/guide.md の「目的別ルート」の表も直す（check-guide-numbers.sh が見る）。
    */
   var ALL_ROUTE = {
@@ -1837,7 +1859,7 @@
     {
       id: 'web-starter',
       label: '未経験→Web業務アプリ最短',
-      desc: 'Java基礎から、実務で頻出のStream・設計・SQL・HTTP、Web基礎、Spring Bootまでを一気につなぎます。業務フレームワーク編の実践章は、3つのうち1つで十分です。',
+      desc: 'Java基礎から、実務で頻出のStream・設計・SQL・HTTP、Web基礎、Spring Bootまでを一気につなぎます。',
       parts: ['java-se', 'advanced-java', 'jakarta-ee', 'professional-java'],
       startLesson: '1-1'
     },
@@ -1851,18 +1873,46 @@
     {
       id: 'design-ops',
       label: '設計・上流工程・障害調査',
-      desc: 'クラスの分け方、3層設計とAPI境界から、要件・設計・試験・移行の工程、既存改修と本番ログの障害調査までを学びます。',
+      desc: 'テスト・設計・SQLの土台から、3層設計、要件定義から移行までの工程、本番の障害調査までを学びます。',
       parts: ['jakarta-ee', 'sdlc', 'business-capstone'],
-      chapters: ['ch76'],   // 設計の基本。3層に分ける前に、クラスの分け方を学ぶ
-      startLesson: '76-1'
+      chapters: ['ch45', 'ch76', 'ch46', 'ch47', 'ch52', 'ch68'],   // Web・Jakarta EE編が前提にする、実践編の後半
+      chaptersNote: 'テスト・設計・SQL・HTTPから品質管理まで、このルートの土台になる章を学ぶ',
+      startLesson: '45-1'
     },
     ALL_ROUTE
   ];
 
-  /** いまのルート。まだ選んでいない人と、知らないIDが残っている人は、すべての編を対象にする。 */
-  function activeRoute() {
+  /** 本人が選んだルート。まだ選んでいない人と、知らないIDが残っている人は null。 */
+  function chosenRoute() {
     var id = state.progress.learningRoute;
-    return LEARNING_ROUTES.find(function (r) { return r.id === id; }) || ALL_ROUTE;
+    return LEARNING_ROUTES.find(function (r) { return r.id === id; }) || null;
+  }
+
+  /** いまのルート。選んでいない人は、すべての編を対象にする。 */
+  function activeRoute() { return chosenRoute() || ALL_ROUTE; }
+
+  function allCleared(chapters) { return chapters.every(function (ch) { return ch.cleared; }); }
+
+  /** ルートの章を全部終えているか。 */
+  function routeDone(route) {
+    return routeParts(route).every(function (part) { return allCleared(chaptersOfPart(part)); });
+  }
+
+  /**
+   * この回の章クリアで、選んだルートを走り終えたか。終えたならそのルートを返す。
+   * 「すべてを網羅的に」は、全問制覇のお祝いが同じ役目を持つので対象にしない。
+   */
+  function routeJustDone(res, lessonId) {
+    var route = chosenRoute();
+    var lesson = findLesson(lessonId);
+    return res.chapterCleared && route && route !== ALL_ROUTE && routeLessons(route).indexOf(lesson) >= 0 && routeDone(route)
+      ? route : null;
+  }
+
+  /** この回の章クリアで編も終わったなら、その編の名前。 */
+  function partJustDone(res, lessonId) {
+    var part = res.chapterCleared && partOfChapter(chapterOf(lessonId));
+    return part && allCleared(chaptersOfPart(part)) ? part.title : '';
   }
 
   /**
@@ -1880,9 +1930,7 @@
       if (ids.length === part.chapterIds.length) { return part; }
       return Object.assign({}, part, {
         id: part.id + (inside ? ':in' : ':out'),
-        subtitle: inside
-          ? chaptersOfPart({ chapterIds: ids }).map(function (ch) { return '「' + ch.title + '」'; }).join('') + 'の章だけを学ぶ'
-          : 'このルートで学ぶ章を除いた残り',
+        subtitle: inside ? route.chaptersNote : 'このルートで学ぶ章を除いた残り',
         prerequisite: '',
         chapterIds: ids
       });
@@ -1938,7 +1986,8 @@
 
   function routeScopeHtml(route) {
     var parts = routeParts(route);
-    return '<small class="route-scope">' + parts.length + '編 ' + chapterTotal(parts) + '章</small>';
+    return '<small class="route-scope">' + parts.length + '編 ' + chapterTotal(parts) + '章'
+      + (routeDone(route) ? '<b>完走</b>' : '') + '</small>';
   }
 
   /** ルートの選択肢。最初の案内とホームで同じ物を出す。 */
@@ -1954,20 +2003,25 @@
     }).join('');
   }
 
-  /** いまのルートだけを出す。押すと、同じ枠が下へ伸びて選択肢が並ぶ。 */
+  /**
+   * いまのルートだけを出す。押すと、同じ枠が下へ伸びて選択肢が並ぶ。
+   * まだ選んでいない人には「すべてを網羅的に」とは書かず、選んでいないことを出す
+   * （中身は同じでも、全部やると決めた人と決めていない人は違うので）。
+   */
   function renderRouteBar() {
     var host = document.getElementById('routeGuide');
+    var chosen = chosenRoute();
     var route = activeRoute();
     host.innerHTML =
       '<button type="button" class="route-now" id="routeBtn" aria-expanded="false" aria-controls="routeMenu">' +
       '  <span class="route-now-copy"><small>現在のルート</small>' +
-      '  <strong>' + esc(route.label) + '</strong>' +
-      '  <span>' + esc(route.desc) + '</span></span>' +
+      '  <strong>' + esc(chosen ? chosen.label : 'まだ選んでいません') + '</strong>' +
+      '  <span>' + esc(chosen ? chosen.desc : 'いまは、すべての編を表示しています。目的に合うルートを選ぶと、進む順番が決まります。') + '</span></span>' +
          routeScopeHtml(route) +
-      '  <span class="route-now-change"><span>変更</span>' + CHEVRON_ICON + '</span>' +
+      '  <span class="route-now-change"><span>' + routeChangeLabel(false) + '</span>' + CHEVRON_ICON + '</span>' +
       '</button>' +
       '<div class="route-menu" id="routeMenu" role="group" aria-label="ルートを選ぶ" hidden>' +
-        routeChoicesHtml(route.id) + '</div>';
+        routeChoicesHtml(chosen && chosen.id) + '</div>';
 
     var btn = document.getElementById('routeBtn');
     var menu = document.getElementById('routeMenu');
@@ -1980,7 +2034,7 @@
     menu.addEventListener('click', function (e) {
       var choice = e.target.closest('[data-route]');
       if (!choice) { return; }
-      if (choice.dataset.route === route.id) { toggleRouteMenu(false); return; }
+      if (chosen && choice.dataset.route === chosen.id) { toggleRouteMenu(false); return; }
       var saving = chooseRoute(choice.dataset.route);
       redrawHome();
       document.getElementById('routeBtn').focus({ preventScroll: true });
@@ -1991,13 +2045,15 @@
     });
   }
 
+  function routeChangeLabel(open) { return open ? '閉じる' : (chosenRoute() ? '変更' : '選ぶ'); }
+
   function toggleRouteMenu(open) {
     var btn = document.getElementById('routeBtn');
     var menu = document.getElementById('routeMenu');
     menu.hidden = !open;
     btn.setAttribute('aria-expanded', String(open));
-    btn.querySelector('.route-now-change span').textContent = open ? '閉じる' : '変更';
-    (open ? menu.querySelector('.active') : btn).focus({ preventScroll: true });
+    btn.querySelector('.route-now-change span').textContent = routeChangeLabel(open);
+    (open ? menu.querySelector('.active') || menu.querySelector('button') : btn).focus({ preventScroll: true });
     if (open) { menu.scrollIntoView({ block: 'nearest' }); }
   }
 
@@ -7147,7 +7203,7 @@
         // 報酬・章クリア・次への導線は右上の通知1枚にまとめて出す。
         if (res.newStar) {
           notifyConceptReward(res, lesson, cafeBefore, unlocked);
-          celebrate(res);
+          celebrate(res, lessonId);
           if (lessonId === currentId) { markLessonCleared(lesson); }
           return;
         }
@@ -7165,9 +7221,10 @@
         // クイズを答え切って「クリア済み」がそろった瞬間に知らせる。報酬は問題側で払い終えて
         // いるので、金額は出さない（コインの通知と二重にならないよう短い知らせにする）。
         if (res.chapterCleared) {
-          dropConfetti();
+          celebrate(res, lessonId);
           showChapterClearNotification({
-            number: res.chapterNumber, title: res.chapterTitle, next: res.next
+            number: res.chapterNumber, title: res.chapterTitle,
+            partTitle: partJustDone(res, lessonId), next: routeJustDone(res, lessonId) ? null : res.next
           });
         } else if (res.lessonCleared) {
           if (lesson && lessonId === currentId) { markLessonCleared(lesson); }
@@ -7196,7 +7253,8 @@
       chapterBonusCash: res.chapterBonusCash,
       brandBefore: cafeBefore && cafeBefore.brandBasisPoints,
       brandAfter: cafeAfter.brandBasisPoints,
-      next: res.next,
+      partTitle: lesson ? partJustDone(res, lesson.id) : '',
+      next: lesson && routeJustDone(res, lesson.id) ? null : res.next,
       unlockedItems: unlockedItems || [],
       levelUp: cafeBefore && cafeAfter.level > cafeBefore.level
         ? { before: cafeBefore, after: cafeAfter }
@@ -7671,7 +7729,7 @@
             onReviewCleared(wasCurrent, taskId, res, submittedSession);
           } else {
             notifyTaskReward(res, wasCurrent, taskId, cafeBefore, unlocked);
-            celebrate(res);
+            celebrate(res, wasCurrent);
           }
         } else if (unlocked.length) {
           showUnlockedItemsNotification(unlocked);
@@ -8420,7 +8478,8 @@
       chapterBonusCash: res.chapterBonusCash,
       brandBefore: cafeBefore && cafeBefore.brandBasisPoints,
       brandAfter: cafeAfter.brandBasisPoints,
-      next: res.next,
+      partTitle: partJustDone(res, lessonId),
+      next: routeJustDone(res, lessonId) ? null : res.next,
       levelUp: levelUp,
       unlockedItems: unlockedItems
     });
@@ -8496,6 +8555,7 @@
       ? {
         number: options.chapterNumber,
         title: options.chapterTitle || '',
+        partTitle: options.partTitle || '',
         bonusCash: Number(options.chapterBonusCash || 0),
         brandBefore: Number(options.brandBefore || 0),
         brandAfter: Number(options.brandAfter || 0),
@@ -8539,6 +8599,7 @@
         showChapterClearNotification({
           number: chapter.number,
           title: chapter.title,
+          partTitle: chapter.partTitle,
           brandBefore: chapter.brandBefore,
           brandAfter: chapter.brandAfter,
           next: chapter.next
@@ -8659,6 +8720,7 @@
       chapter: {
         number: options.number,
         title: options.title || '',
+        partTitle: options.partTitle || '',
         brandBefore: Number(options.brandBefore || 0),
         brandAfter: Number(options.brandAfter || 0),
         next: options.next || null
@@ -8834,7 +8896,12 @@
       + ' → ×' + multiplierText(chapter.brandAfter) + '</small></div>';
   }
 
-  /** 「次の章へ進む」。最後の章では行き先が無いので出さない。 */
+  /** 章クリアで編も終わったときの1行。 */
+  function partDoneHtml(chapter) {
+    return chapter.partTitle ? '<p class="toast-part-done">' + esc(chapter.partTitle) + 'を制覇！</p>' : '';
+  }
+
+  /** 「次の章へ進む」。最後の章では行き先が無いので出さない。ルートを走り終えた回も、行き先はお祝いの画面が持つ。 */
   function chapterNextHtml(chapter) {
     return chapter && chapter.next
       ? '<div class="toast-actions"><button class="primary-btn toast-action" type="button"'
@@ -8877,7 +8944,7 @@
       var chapter = notification.chapter;
       var chapterHtml = chapter
         ? '<div class="toast-chapter"><strong>第' + numberText(chapter.number) + '章クリア！</strong>'
-          + '<span>' + esc(chapter.title) + '</span>'
+          + '<span>' + esc(chapter.title) + '</span>' + partDoneHtml(chapter)
           + (chapter.bonusCash > 0
             ? '<span>うち章制覇ボーナス <b>+' + cafeNumberText(chapter.bonusCash) + 'コイン</b></span>' : '')
           + chapterGainHtml(chapter) + '</div>'
@@ -8950,6 +9017,7 @@
       el.innerHTML = '<div class="toast-head"><div class="toast-title"><strong>第'
         + numberText(notification.chapter.number) + '章クリア！</strong><span>'
         + esc(notification.chapter.title) + '</span></div>' + toastCloseButtonHtml() + '</div>'
+        + partDoneHtml(notification.chapter)
         + chapterGainHtml(notification.chapter)
         + chapterNextHtml(notification.chapter);
     } else if (notification.type === 'review-summary') {
@@ -9318,37 +9386,82 @@
 
   /**
    * 章クリアのお祝いは報酬通知（showCafeRewardNotification）へ移した。画面を塞ぐのは
-   * 学習の最後の1回、全問制覇だけにする。クリア直後は模範解答を読み返したり、その問題に
+   * 大きな区切りの2つ、選んだルートの完走と全問制覇だけにする。クリア直後は模範解答を読み返したり、その問題に
    * 残って考え直したりしたいので、進むかどうかを通知の中から選べればそれで足りる。
    *
    * 紙吹雪は章クリアでも降らせる。操作を邪魔しない層（.confetti）に置いてあるので、
    * 降っている間もそのまま画面を触れる。
    */
-  function celebrate(res) {
+  function celebrate(res, lessonId) {
+    var route = routeJustDone(res, lessonId);
     // 全問制覇は、最後の1問を初めてクリアした瞬間だけ祝う（クリア後の再提出では出さない）
     if (res.allChaptersCleared && res.newStar) {
       // 章数・問題数はカリキュラムから取る（章を足しても文言が古びないように）
       showOverlay('🏆', '全問制覇！',
         '全' + state.chapters.length + '章 ' + state.totalTasks + '問、すべてクリアです。'
         + 'ここまで自分の手で書いてきたことが、そのまま力になっています。');
+    } else if (route) {
+      showRouteDone(route);
     } else if (res.chapterCleared) {
       dropConfetti();
     }
   }
 
-  /** 全画面のお祝い。行き先は用意しない（章クリアの「次の章へ進む」は通知側へ移した）。 */
-  function showOverlay(emoji, title, body) {
+  /**
+   * ルートを走り終えたお祝い。自分で選んだ目標の終わりなので、学んだ量を見せ、次の目標を選べるようにする。
+   * コインは付けない（ルートは何度でも変えられるので、付けると切り替えるだけで稼げてしまう）。
+   */
+  function showRouteDone(route) {
+    var parts = routeParts(route);
+    var tasks = parts.reduce(function (sum, part) {
+      return sum + chaptersOfPart(part).reduce(function (count, ch) { return count + ch.taskCount; }, 0);
+    }, 0);
+    showOverlay('🏁', 'ルート完走！',
+      '「' + route.label + '」の' + chapterTotal(parts) + '章 ' + numberText(tasks) + '問を、すべて終えました。'
+      + '自分で決めた目標まで、最後までやり切りました。',
+      [
+        { label: '次のルートを選ぶ', run: function () {
+          goHome();
+          toggleRouteMenu(true);
+        } },
+        { label: 'カフェへ行く', run: goCafe },
+        { label: '閉じる', run: function () { /* いまの画面に残る */ } }
+      ]);
+  }
+
+  /** 全画面のお祝い。choices は押せる行き先（先頭が主役）。渡さなければ「閉じる」だけ。 */
+  function showOverlay(emoji, title, body, choices) {
     var overlay = document.getElementById('overlay');
+    choices = choices || [{ label: '閉じる', run: function () { /* いまの画面に残る */ } }];
     document.getElementById('overlayEmoji').textContent = emoji;
     document.getElementById('overlayTitle').textContent = title;
     document.getElementById('overlayBody').textContent = body;
 
-    var btn = document.getElementById('overlayBtn');
-    btn.textContent = '閉じる';
+    var close = function (choice) {
+      overlay.hidden = true;
+      setOnboardingBackgroundInert(false);
+      choice.run();
+    };
+    var host = document.getElementById('overlayActions');
+    host.innerHTML = '';
+    choices.forEach(function (choice, index) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = index ? 'ghost-btn' : 'primary-btn';
+      btn.textContent = choice.label;
+      btn.addEventListener('click', function () { close(choice); });
+      host.appendChild(btn);
+    });
+    // Esc は、最後に置いた「閉じる」と同じ
+    overlay.onkeydown = function (e) {
+      if (e.key !== 'Escape') { return; }
+      e.preventDefault();
+      close(choices[choices.length - 1]);
+    };
+    setOnboardingBackgroundInert(true);
     overlay.hidden = false;
+    host.firstChild.focus();
     dropConfetti();
-
-    btn.onclick = function () { overlay.hidden = true; };
   }
 
   function dropConfetti() {

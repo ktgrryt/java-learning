@@ -3304,26 +3304,64 @@ const HELPERS = `window.__t = {
   await ev(`fetch('/api/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
     .then(() => localStorage.removeItem('jq-last-lesson'))`);
   await open('#menu');
+  const reset = `fetch('/api/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })`;
+  // 案内を最後の1枚（ルートを選ぶ段）まで進める。途中に選択肢が出ていないことも数える
+  const toRoutes = `(async () => {
+    const routes = () => document.querySelectorAll('#onboardingTourRoutes [data-route]').length;
+    let steps = 1;
+    for (; !routes() && steps < 9; steps++) { document.getElementById('onboardingNext').click(); await window.__t.sleep(300); }
+    return steps;
+  })()`;
+  const later = await ev(`(async () => {
+    const steps = await ${toRoutes};
+    const got = { count: document.getElementById('onboardingTourCount').textContent, steps,
+      choices: document.querySelectorAll('#onboardingTourRoutes [data-route]').length,
+      picked: document.querySelectorAll('#onboardingTourRoutes .active').length, locked: document.getElementById('onboardingNext').disabled };
+    document.getElementById('onboardingLater').click();
+    await window.__t.until(() => !document.getElementById('onboardingTour'));
+    const progress = (await (await fetch('/api/state')).json()).progress;
+    got.closed = !document.getElementById('onboardingTour') && !progress.onboardingRequired && !progress.learningRoute;
+    got.name = document.querySelector('#routeBtn strong').textContent;
+    got.change = document.querySelector('.route-now-change span').textContent;
+    got.target = document.getElementById('continueBtn').dataset.target;
+    got.others = document.getElementById('otherPartsBtn').hidden;
+    document.getElementById('routeBtn').click();
+    got.menu = [document.getElementById('routeMenu').hidden, document.querySelectorAll('#routeMenu .active').length];
+    return got;
+  })()`);
+  check(later.steps === 6 && /6 \/ 6$/.test(later.count) && later.choices === 5 && later.picked === 0 && later.locked,
+    'ルートは最初の案内の最後に選び、選ぶまでは決められない', later);
+  check(later.closed && later.name === 'まだ選んでいません' && later.change === '選ぶ' && later.target === '1-1' && later.others
+    && later.menu.join() === 'false,0', '「あとで選ぶ」なら全部の編を出し、ホームから選べることを示す', later);
+
+  await ev(reset);
+  await open('#menu');
+  const skipped = await ev(`(async () => {
+    await ${toRoutes};
+    document.getElementById('onboardingSkip').click();
+    await window.__t.until(() => !document.getElementById('onboardingTour'));
+    return !document.getElementById('onboardingTour');
+  })()`);
+  check(skipped, 'ルートを選ぶ段でも、スキップで案内を終えられる', skipped);
+
+  await ev(reset);
+  await open('#menu');
   const tourRoute = await ev(`(async () => {
-    const next = () => document.getElementById('onboardingNext');
     const target = () => document.getElementById('continueBtn').dataset.target;
-    next().click();
-    await window.__t.sleep(200);
-    const got = { choices: document.querySelectorAll('#onboardingTourRoutes [data-route]').length,
-      picked: document.querySelectorAll('#onboardingTourRoutes .active').length, locked: next().disabled, before: target() };
+    await ${toRoutes};
+    const got = { before: target() };
     document.querySelector('#onboardingTourRoutes [data-route="modern-jvm"]').click();
     await window.__t.sleep(400);
-    got.open = !next().disabled;
+    got.open = !document.getElementById('onboardingNext').disabled && document.getElementById('onboardingLater').hidden;
     got.after = target();
-    for (let i = 0; document.getElementById('onboardingTour') && i < 9; i++) { next().click(); await window.__t.sleep(300); }
+    document.getElementById('onboardingNext').click();
+    await window.__t.until(() => !document.getElementById('onboardingTour'));
     got.saved = (await (await fetch('/api/state')).json()).progress.learningRoute;
     got.kept = target();
     return got;
   })()`);
-  check(tourRoute.choices === 5 && tourRoute.picked === 0 && tourRoute.locked && tourRoute.open,
-    '最初の案内でルートを選ぶまでは、先へ進めない', tourRoute);
-  check(tourRoute.before === '1-1' && tourRoute.after === '40-1' && tourRoute.kept === '40-1' && tourRoute.saved === 'modern-jvm',
-    '選んだルートの入口が「はじめる」の行き先になり、保存される', tourRoute);
+  check(tourRoute.open && tourRoute.before === '1-1' && tourRoute.after === '40-1' && tourRoute.kept === '40-1'
+    && tourRoute.saved === 'modern-jvm', '選んだルートの入口が「はじめる」の行き先になり、保存される', tourRoute);
 
   await open('#menu');
   const route = await ev(`(async () => {
@@ -3386,14 +3424,14 @@ const HELPERS = `window.__t = {
   check(crossed.edge.endsWith(titles.edge) && crossed.end.endsWith(titles.end),
     '編の終わりでは、ルートに入っていない編を飛ばして進む（ルートの終わりでは教材の順に戻る）', { crossed, titles });
 
-  // 編の一部の章だけが入るルート。その章はルートの側に1章だけで出て、残りはルート以外の側に出る
+  // 編の一部の章だけが入るルート。その章だけがルートの側に出て、残りはルート以外の側に出る
   await open('#menu');
   const slice = await ev(`(async () => {
     document.getElementById('routeBtn').click();
     document.querySelector('#routeMenu [data-route="design-ops"]').click();
     await window.__t.sleep(400);
     const state = await (await fetch('/api/state')).json();
-    const chapter = state.chapters.find(c => c.id === 'ch76');
+    const chapter = state.chapters.find(c => c.id === 'ch68');
     const tabs = id => Array.from(document.querySelectorAll('#' + id + ' .part-tab'));
     const count = list => list.reduce((sum, tab) => sum + parseInt(tab.querySelector('.part-tab-progress').textContent, 10), 0);
     const got = { target: document.getElementById('continueBtn').dataset.target,
@@ -3408,9 +3446,9 @@ const HELPERS = `window.__t = {
     got.nextTitle = state.chapters.find(c => c.id === state.parts.find(p => p.id === 'jakarta-ee').chapterIds[0]).lessons[0].title;
     return got;
   })()`);
-  check(slice.target === '76-1' && slice.listed.join() === 'ch76' && slice.scope === slice.own[0] + '編 ' + slice.own[1] + '章',
+  check(slice.target === '45-1' && slice.listed.join() === 'ch45,ch76,ch46,ch47,ch52,ch68' && slice.scope === slice.own[0] + '編 ' + slice.own[1] + '章',
     '章だけを足したルートでは、その章から始まり、編の枠にもその章だけが出る', slice);
-  check(slice.own[1] + slice.other[1] === slice.whole && slice.rest.length > 1 && slice.rest.indexOf('ch76') < 0,
+  check(slice.own[1] + slice.other[1] === slice.whole && slice.rest.length > 1 && slice.listed.every(id => slice.rest.indexOf(id) < 0),
     'ルートに足した章は、ルート以外の側には重ねて出さない', slice);
   const sliceNext = await nextOf(slice.last);
   const sliceBack = await ev(`(async () => {
@@ -3419,8 +3457,75 @@ const HELPERS = `window.__t = {
     return { tab: document.querySelectorAll('#partTabs .part-tab.active').length,
       chapter: (document.querySelector('#chGrid .chapter-list-item.active') || { dataset: {} }).dataset.chapter };
   })()`);
-  check(sliceNext.endsWith(slice.nextTitle) && sliceBack.tab === 1 && sliceBack.chapter === 'ch76',
+  check(sliceNext.endsWith(slice.nextTitle) && sliceBack.tab === 1 && sliceBack.chapter === 'ch68',
     '足した章を終えるとルートの次の編へ進み、ホームへ戻るとルートの側の枠が開いている', { sliceNext, sliceBack, slice });
+
+  // ── ルートを走り終えたお祝い。全章を解く代わりに、/api/state と最後のクイズの応答を差し替える ──
+  const finish = async (routeId, hash) => {
+    const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+      const real = window.fetch;
+      const reply = body => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+      window.fetch = (input, init) => {
+        const url = String(input && input.url || input);
+        if (url.indexOf('/api/quiz') >= 0) {
+          return Promise.resolve(reply({ lessonId: '1-3', index: 0, choice: 0, correct: true, answer: 0, explanation: '',
+            cafeAward: { cash: 0 }, lessonCleared: true, chapterCleared: true, chapterNumber: 1, chapterTitle: '最後の章',
+            next: { lessonId: '50-1', taskId: '1' }, delta: { lessonId: '1-3', quizResults: [{ choice: 0, correct: true }],
+              chapters: [{ id: 'ch01', cleared: true, clearedCount: 1 }] } }));
+        }
+        return real(input, init).then(res => url.indexOf('/api/state') < 0 ? res : res.json().then(state => {
+          const own = state.parts.find(part => part.id === 'java-se').chapterIds;
+          state.chapters.forEach(chapter => {
+            const done = own.indexOf(chapter.id) >= 0 || chapter.id === 'ch50';
+            chapter.cleared = done && chapter.id !== 'ch01';
+            chapter.clearedCount = done ? chapter.taskCount : chapter.id === 'ch51' ? 1 : 0;
+            chapter.lessons.forEach(lesson => { lesson.cleared = done || lesson.id === '51-1'; });
+          });
+          return reply(state);
+        }));
+      };
+    })()` });
+    // ルートは本物に選んでおく（ここも差し替えると、自動売上の応答に入る本物の進捗で元へ戻る）
+    await ev(`fetch('/api/route', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ route: ${JSON.stringify(routeId)} }) }).then(() => localStorage.removeItem('jq-last-lesson'))`);
+    await open(hash);
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+  };
+  const lastQuiz = `(async () => {
+    window.__t.step('quiz');
+    document.querySelector('.quiz-item .quiz-choice').click();
+    await window.__t.until(() => document.querySelector('#toast.show'));
+    await window.__t.sleep(400);
+    const overlay = document.getElementById('overlay');
+    return { shown: !overlay.hidden, title: document.getElementById('overlayTitle').textContent,
+      body: document.getElementById('overlayBody').textContent,
+      choices: Array.from(overlay.querySelectorAll('button')).map(b => b.textContent),
+      focused: overlay.contains(document.activeElement), inert: document.querySelector('.layout').inert,
+      part: (document.querySelector('#toast .toast-part-done') || {}).textContent, next: !!document.querySelector('#toast [data-role="next"]') };
+  })()`;
+  await finish('basics', '#1-3');
+  const routeEnd = await ev(lastQuiz);
+  check(routeEnd.shown && routeEnd.title === 'ルート完走！' && /「まずは基礎から」の22章 \d+問/.test(routeEnd.body)
+    && routeEnd.choices.join() === '次のルートを選ぶ,カフェへ行く,閉じる' && routeEnd.focused && routeEnd.inert,
+    'ルートの最後の章を終えると、学んだ量と次の行き先を全画面で祝う', routeEnd);
+  check(routeEnd.part === 'Java基礎編を制覇！' && !routeEnd.next,
+    '編も終わった回は章クリアの通知に1行足し、行き先はお祝いの画面だけが持つ', routeEnd);
+  const nextRoute = await ev(`(async () => {
+    document.querySelector('#overlayActions button').click();
+    await window.__t.sleep(400);
+    return { hash: location.hash, closed: document.getElementById('overlay').hidden, inert: document.querySelector('.layout').inert,
+      open: !document.getElementById('routeMenu').hidden,
+      done: Array.from(document.querySelectorAll('#routeMenu .route-choice')).filter(b => b.querySelector('.route-scope b')).map(b => b.dataset.route) };
+  })()`);
+  check(nextRoute.hash === '#menu' && nextRoute.closed && !nextRoute.inert && nextRoute.open && nextRoute.done.join() === 'basics',
+    '「次のルートを選ぶ」でホームの選択肢が開き、終えたルートに「完走」と付く', nextRoute);
+  await finish('web-starter', '#1-3');
+  const halfway = await ev(lastQuiz);
+  check(!halfway.shown && halfway.part === 'Java基礎編を制覇！' && halfway.next,
+    'ルートの途中で編が終わった回は、全画面では祝わず次の章へ進める', halfway);
+  await finish('all', '#menu');
+  const todo = await ev(`document.getElementById('continueBtn').dataset.target`);
+  check(todo === '51-2', '手を付けた章の事前確認は飛ばして、続きのレッスンを指す', todo);
 
   close();
   if (failures > 0) {
@@ -3441,7 +3546,7 @@ const HELPERS = `window.__t = {
     + `クイズで章が終わった回のお祝いのカードと「次の章へ進む」・`
     + `目次（押した段へスクロール・読んでいる段の印）・`
     + `全画面で解く表示（同時に見えること・元へ戻ること・復習への引き継ぎ）・`
-    + `目的別ルート（最初の案内で選ぶ・ホームで変える・行き先が変わる）・`
+    + `目的別ルート（案内の最後で選ぶ・あとで選ぶ・ホームで変える・行き先が変わる・完走のお祝い）・`
     + `📣を所持したあとの表示を確認しました${RESET}`);
 })().catch(e => {
   console.error(`${RED}検査を実行できませんでした: ${e.message}${RESET}`);

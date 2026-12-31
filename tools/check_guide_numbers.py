@@ -255,7 +255,7 @@ def route_rows():
     except ValueError:
         raise SystemExit(f"{RED}{APP_JS} のルートを読み取れません（書き方が変わっています）{RESET}")
     routes = re.findall(r"id: '([^']+)',\s*label: '([^']+)',\s*desc: '[^']*',\s*parts: \[([^\]]*)\],[^\n]*"
-                        r"(?:\s*chapters: \[([^\]]*)\],[^\n]*)?\s*startLesson: (?:'([^']+)'|null)", block)
+                        r"(?:\s*chapters: \[([^\]]*)\],[^\n]*)?(?:\s*chaptersNote: '[^']*',)?\s*startLesson: (?:'([^']+)'|null)", block)
     if len(routes) != block.count("label: '"):
         raise SystemExit(f"{RED}{APP_JS} のルートを読み取れません（書き方が変わっています）{RESET}")
 
