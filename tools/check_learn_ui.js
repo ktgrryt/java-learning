@@ -3333,11 +3333,8 @@ const HELPERS = `window.__t = {
     const got = { name: name(), closed: menu().hidden };
     document.getElementById('routeBtn').click();
     got.opened = !menu().hidden && menu().querySelectorAll('.active').length === 1;
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     got.escaped = menu().hidden && document.activeElement.id === 'routeBtn';
-    document.getElementById('routeBtn').click();
-    document.querySelector('.home-heading').click();
-    got.outside = menu().hidden;
     const real = window.fetch;
     window.fetch = (input, init) => String(input).indexOf('/api/route') >= 0
       ? Promise.reject(new TypeError('Failed to fetch')) : real(input, init);
@@ -3350,6 +3347,15 @@ const HELPERS = `window.__t = {
     got.changed = name();
     got.target = document.getElementById('continueBtn').dataset.target;
     got.part = document.querySelector('.part-tab.active .part-tab-title').textContent;
+    const tabs = id => document.querySelectorAll('#' + id + ' .part-tab').length;
+    const more = () => document.getElementById('otherPartsBtn');
+    got.folded = [tabs('partTabs'), tabs('otherPartTabs'), more().querySelector('small').textContent];
+    more().click();
+    got.unfolded = [tabs('partTabs'), tabs('otherPartTabs')];
+    document.querySelector('#otherPartTabs .part-tab').click();
+    got.other = !!document.querySelector('#otherPartTabs .part-tab.active');
+    more().click();
+    got.refolded = [tabs('otherPartTabs'), document.querySelectorAll('#partTabs .part-tab.active').length];
     const state = await (await fetch('/api/state')).json();
     got.saved = state.progress.learningRoute;
     const lastOf = id => {
@@ -3360,11 +3366,14 @@ const HELPERS = `window.__t = {
     got.end = lastOf('professional-java');
     return got;
   })()`);
-  check(route.name === '経験者のモダンJava・JVM強化' && route.closed && route.opened && route.escaped && route.outside,
-    'ホームには今のルートだけが出て、押すと選択肢が開き、Escと外側のクリックで閉じる', route);
+  check(route.name === '経験者のモダンJava・JVM強化' && route.closed && route.opened && route.escaped,
+    'ホームには今のルートだけが出て、押すと選択肢が開き、Escで閉じる', route);
   check(route.failed === route.name, 'ルートを保存できなかったら、元のルートへ戻す', route);
   check(route.changed === '未経験→Web業務アプリ最短' && route.target === '1-1' && route.part === 'Java基礎編'
     && route.saved === 'web-starter', 'ルートを変えると、続きの行き先と開いている編も変わる', route);
+  check(route.folded[0] === 4 && route.folded[1] === 0 && /^4編 \d+章$/.test(route.folded[2]) && route.unfolded.join() === '4,4'
+    && route.other && route.refolded.join() === '0,1',
+    'ルートに入っていない編は数だけを出してたたみ、開けば選べ、たたむとルートの編へ戻る', route);
   const nextOf = async id => {
     await open('#' + id);
     return ev(`document.querySelector('#lessonNext b').textContent`);

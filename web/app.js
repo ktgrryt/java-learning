@@ -62,6 +62,7 @@
   var searchIndex = null;  // 検索用の索引。setState で捨て、最初の検索で作る
   var SIDE_HIT_LIMIT = 40; // 検索結果に並べる上限。残りは件数だけ知らせる
   var activePartId = null; // メニューで表示中の大区分（Java基礎編 / Web・Jakarta EE編など）
+  var otherPartsOpen = false; // ホームで、ルートに入っていない編を開いているか
   var selectedChapterByPart = {}; // ホームの編ごとに、最後に見ていた章を覚える
   var onboardingTour = null;  // 画面に重ねている案内（最初の案内かカフェの案内）。出していなければ null
   var onboardingTourStep = 0; // その案内の現在位置
@@ -1467,7 +1468,11 @@
       {
         selector: '.part-tab.active',
         title: '学びたい編を切り替えます',
-        body: '編の枠をクリックすると、Java基礎編やWeb・Jakarta EE編など、学びたい分野の章へ切り替わります。'
+        // 選んだルートで出ている物が変わるので、文はこの段を開いたときに決める
+        body: function () {
+          return '編の枠をクリックすると、その編の章へ切り替わります。' + (document.getElementById('otherPartsBtn').hidden ? ''
+            : 'ルートに入っていない編も、「このルート以外の教材」からいつでも開けます。');
+        }
       },
       {
         selector: '#chapterStartBtn, .chapter-lesson-row',
@@ -1592,7 +1597,7 @@
       '    <div class="onboarding-tour-picture" id="onboardingTourPicture" aria-hidden="true"></div>' +
       '    <h2 id="onboardingTourTitle"></h2>' +
       '    <div class="onboarding-tour-body" id="onboardingTourBody"></div>' +
-      '    <div class="onboarding-tour-routes" id="onboardingTourRoutes" role="group" aria-label="目的別ルート"></div>' +
+      '    <div class="onboarding-tour-routes" id="onboardingTourRoutes" role="group" aria-label="ルートを選ぶ"></div>' +
       (tour.note ? '    <p class="onboarding-tour-note">' + tour.note + '</p>' : '') +
       '    <p class="onboarding-tour-error" id="onboardingTourError" role="alert"></p>' +
       '    <footer class="onboarding-tour-actions">' +
@@ -1635,7 +1640,7 @@
     document.getElementById('onboardingTourCount').textContent =
       onboardingTour.label + '  ' + (onboardingTourStep + 1) + ' / ' + steps.length;
     document.getElementById('onboardingTourTitle').textContent = step.title;
-    document.getElementById('onboardingTourBody').innerHTML = [].concat(step.body).map(function (text) {
+    document.getElementById('onboardingTourBody').innerHTML = [].concat(typeof step.body === 'function' ? step.body() : step.body).map(function (text) {
       return '<p>' + esc(text) + '</p>';
     }).join('');
     document.getElementById('onboardingTourPicture').innerHTML = step.picture || '';
@@ -1804,7 +1809,7 @@
   }
 
   /**
-   * 目的別ルート。最初の案内で1つ選び、あとは学習ホームの「目的別ルート」から変える。
+   * 目的別ルート。最初の案内で1つ選び、あとは学習ホームの「現在のルート」から変える。
    *
    * 選んだIDは進捗ファイルに入る（{@code learningRoute}）。端末ごとの localStorage に
    * しないのは、書き出し・取り込みで一緒に移り、リセットで選び直しになってほしいため。
@@ -1858,8 +1863,8 @@
 
   function routeParts(route) {
     var parts = curriculumParts();
-    return route.parts.length
-      ? parts.filter(function (part) { return route.parts.indexOf(part.id) >= 0; }) : parts;
+    var own = parts.filter(function (part) { return route.parts.indexOf(part.id) >= 0; });
+    return own.length ? own : parts;
   }
 
   /** ルートに入っているレッスンを、教材の順に。 */
@@ -1881,6 +1886,7 @@
     var apply = function (next) {
       state.progress.learningRoute = next;
       activePartId = null;            // 次の描画で、新しいルートの続きがある編を開く
+      otherPartsOpen = false;
       selectedChapterByPart = {};
     };
     apply(id);
@@ -1890,47 +1896,62 @@
     });
   }
 
+  function chapterTotal(parts) {
+    return parts.reduce(function (sum, part) { return sum + part.chapterIds.length; }, 0);
+  }
+
+  /**
+   * そのルートが教材のどこを通るかを示す帯。編ごとに区切り、幅は章の数に合わせる。
+   * 数字だけでは「4編 51章」が全体のどれくらいなのか分からないため。
+   */
+  function routeScopeHtml(route) {
+    var parts = routeParts(route);
+    return '<span class="route-scope"><span class="route-scope-bar" aria-hidden="true">' +
+      curriculumParts().map(function (part) {
+        return '<i' + (parts.indexOf(part) >= 0 ? ' class="on"' : '') + ' style="flex-grow:' + part.chapterIds.length + '"></i>';
+      }).join('') + '</span><small>' + parts.length + '編 ' + chapterTotal(parts) + '章</small></span>';
+  }
+
   /** ルートの選択肢。最初の案内とホームで同じ物を出す。 */
   function routeChoicesHtml(selectedId) {
     return LEARNING_ROUTES.map(function (route) {
       var on = route.id === selectedId;
-      var parts = routeParts(route);
-      var chapters = parts.reduce(function (sum, part) { return sum + part.chapterIds.length; }, 0);
       return '<button type="button" class="route-choice' + (on ? ' active' : '') + '" data-route="' + route.id
         + '" aria-pressed="' + on + '">' +
-        '<span class="route-choice-head"><strong>' + esc(route.label) + '</strong>' +
-        '<small>' + parts.length + '編 ' + chapters + '章</small></span>' +
-        '<span class="route-choice-desc">' + esc(route.desc) + '</span></button>';
+        '<span class="route-choice-mark" aria-hidden="true"></span>' +
+        '<span class="route-choice-copy"><strong>' + esc(route.label) + '</strong>' +
+        '<span>' + esc(route.desc) + '</span></span>' +
+        routeScopeHtml(route) + '</button>';
     }).join('');
   }
 
-  /** いまのルートだけを出す。押すと選択肢が開く。 */
+  /** いまのルートだけを出す。押すと、同じ枠が下へ伸びて選択肢が並ぶ。 */
   function renderRouteBar() {
     var host = document.getElementById('routeGuide');
     var route = activeRoute();
     host.innerHTML =
       '<button type="button" class="route-now" id="routeBtn" aria-expanded="false" aria-controls="routeMenu">' +
-      '  <span class="route-now-label">目的別ルート</span>' +
+      '  <span class="route-now-copy"><small>現在のルート</small>' +
       '  <strong>' + esc(route.label) + '</strong>' +
-      '  <span class="route-now-change">変更' + CHEVRON_ICON + '</span>' +
+      '  <span>' + esc(route.desc) + '</span></span>' +
+         routeScopeHtml(route) +
+      '  <span class="route-now-change"><span>変更</span>' + CHEVRON_ICON + '</span>' +
       '</button>' +
-      '<p class="route-now-desc">' + esc(route.desc) + '</p>' +
-      '<div class="route-menu" id="routeMenu" role="group" aria-label="目的別ルートを選ぶ" hidden>' +
+      '<div class="route-menu" id="routeMenu" role="group" aria-label="ルートを選ぶ" hidden>' +
         routeChoicesHtml(route.id) + '</div>';
 
     var btn = document.getElementById('routeBtn');
     var menu = document.getElementById('routeMenu');
-    btn.addEventListener('click', function () {
-      if (!menu.hidden) { closeRouteMenu(false); return; }
-      menu.hidden = false;
-      btn.setAttribute('aria-expanded', 'true');
-      menu.querySelector('.active').focus({ preventScroll: true });
-      menu.scrollIntoView({ block: 'nearest' });
+    btn.addEventListener('click', function () { toggleRouteMenu(menu.hidden); });
+    host.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || menu.hidden) { return; }
+      e.preventDefault();
+      toggleRouteMenu(false);
     });
     menu.addEventListener('click', function (e) {
       var choice = e.target.closest('[data-route]');
       if (!choice) { return; }
-      if (choice.dataset.route === route.id) { closeRouteMenu(true); return; }
+      if (choice.dataset.route === route.id) { toggleRouteMenu(false); return; }
       var saving = chooseRoute(choice.dataset.route);
       redrawHome();
       document.getElementById('routeBtn').focus({ preventScroll: true });
@@ -1941,27 +1962,14 @@
     });
   }
 
-  function closeRouteMenu(focus) {
-    var menu = document.getElementById('routeMenu');
-    if (!menu || menu.hidden) { return; }
+  function toggleRouteMenu(open) {
     var btn = document.getElementById('routeBtn');
-    menu.hidden = true;
-    btn.setAttribute('aria-expanded', 'false');
-    if (focus) { btn.focus({ preventScroll: true }); }
-  }
-
-  /** ルートの選択肢を、外側のクリックと Esc で閉じる。ホームは描き直すたびに作り直すので、ここで1度だけ付ける。 */
-  function setupRouteMenu() {
-    document.addEventListener('click', function (e) {
-      var host = document.getElementById('routeGuide');
-      if (host && !host.contains(e.target)) { closeRouteMenu(false); }
-    });
-    document.addEventListener('keydown', function (e) {
-      var menu = document.getElementById('routeMenu');
-      if (e.key !== 'Escape' || !menu || menu.hidden) { return; }
-      e.preventDefault();
-      closeRouteMenu(true);
-    });
+    var menu = document.getElementById('routeMenu');
+    menu.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    btn.querySelector('.route-now-change span').textContent = open ? '閉じる' : '変更';
+    (open ? menu.querySelector('.active') : btn).focus({ preventScroll: true });
+    if (open) { menu.scrollIntoView({ block: 'nearest' }); }
   }
 
   /** 見ている位置を変えずに、ホームを描き直す。 */
@@ -1996,6 +2004,8 @@
       '    </header>' +
       '    <div class="route-guide" id="routeGuide"></div>' +
       '    <div class="part-grid" id="partTabs" role="tablist" aria-label="カリキュラムの編"></div>' +
+      '    <button type="button" class="other-parts" id="otherPartsBtn" aria-controls="otherPartTabs"></button>' +
+      '    <div class="part-grid" id="otherPartTabs" role="tablist" aria-label="このルート以外の編"></div>' +
       '  </section>' +
       '  <section class="home-section" id="partPanel" role="tabpanel" aria-label="選んだ編の章">' +
       '    <header id="partHead"></header>' +
@@ -2008,6 +2018,7 @@
 
     renderRouteBar();
     renderChapterCards();
+    document.getElementById('otherPartsBtn').addEventListener('click', toggleOtherParts);
 
     var goBtn = document.getElementById('continueBtn');
     if (goBtn) {
@@ -5777,29 +5788,18 @@
   }
 
   /** 編を選び、左で章を選び、右でレッスンへ進む。開閉の操作は無い。 */
-  function renderChapterCards() {
-    var listHost = document.getElementById('chGrid');
-    var detailHost = document.getElementById('chapterDetail');
-    var tabs = document.getElementById('partTabs');
-    var todoChapter = chapterOf(firstTodo());
-    var parts = curriculumParts();
-    var todoPart = todoChapter && partOfChapter(todoChapter);
-
-    if (!activePartId || !parts.some(function (part) { return part.id === activePartId; })) {
-      activePartId = todoPart ? todoPart.id : parts[0].id;
-    }
-
-    tabs.innerHTML = '';
-    var route = activeRoute();
+  /** 編の枠を並べる。枠の数が4つに満たないときは、列を減らして横幅を使い切る。 */
+  function fillPartGrid(host, parts) {
+    host.innerHTML = '';
+    host.hidden = !parts.length;
+    host.style.setProperty('--part-cols', Math.min(4, parts.length));
+    host.classList.toggle('solo', parts.length === 1);
     parts.forEach(function (part) {
       var progress = partProgress(part);
       var active = part.id === activePartId;
-      var inRoute = route.parts.length > 0 && route.parts.indexOf(part.id) >= 0;
-      var dimRoute = route.parts.length > 0 && !inRoute;
       var button = document.createElement('button');
       button.type = 'button';
-      button.className = 'part-tab' + (active ? ' active' : '')
-        + (inRoute ? ' is-route-match' : '') + (dimRoute ? ' is-route-other' : '');
+      button.className = 'part-tab' + (active ? ' active' : '');
       button.setAttribute('role', 'tab');
       button.setAttribute('aria-selected', active ? 'true' : 'false');
       button.setAttribute('aria-controls', 'partPanel');
@@ -5812,11 +5812,48 @@
       button.addEventListener('click', function () {
         activePartId = part.id;
         renderChapterCards();
-        var activeTab = tabs.querySelector('.part-tab.active');
+        var activeTab = document.querySelector('.part-tab.active');
         if (activeTab) { activeTab.focus(); }
       });
-      tabs.appendChild(button);
+      host.appendChild(button);
     });
+  }
+
+  /** ルートに入っていない編を開閉する。そこの編を見ているときにたたんだら、ルートの中の編へ戻す。 */
+  function toggleOtherParts() {
+    otherPartsOpen = !otherPartsOpen;
+    if (!otherPartsOpen && !routeParts(activeRoute()).some(function (part) { return part.id === activePartId; })) {
+      activePartId = null;
+    }
+    renderChapterCards();
+  }
+
+  function renderChapterCards() {
+    var listHost = document.getElementById('chGrid');
+    var detailHost = document.getElementById('chapterDetail');
+    var tabs = document.getElementById('partTabs');
+    var todoChapter = chapterOf(firstTodo());
+    var parts = curriculumParts();
+    var todoPart = todoChapter && partOfChapter(todoChapter);
+
+    if (!activePartId || !parts.some(function (part) { return part.id === activePartId; })) {
+      // ルートを終えた人の続きはルートの外にあるが、ホームではルートの編を開いておく
+      var home = routeParts(activeRoute());
+      activePartId = (home.indexOf(todoPart) >= 0 ? todoPart : home[0]).id;
+    }
+
+    // ルートに入っていない編はたたみ、数だけを出しておく。開いている編がそこにあるときは、
+    // どれを見ているのか分からなくなるので、たたまずに見せる
+    var inRoute = routeParts(activeRoute());
+    var others = parts.filter(function (part) { return inRoute.indexOf(part) < 0; });
+    if (others.some(function (part) { return part.id === activePartId; })) { otherPartsOpen = true; }
+    fillPartGrid(tabs, inRoute);
+    fillPartGrid(document.getElementById('otherPartTabs'), otherPartsOpen ? others : []);
+    var otherBtn = document.getElementById('otherPartsBtn');
+    otherBtn.hidden = !others.length;
+    otherBtn.setAttribute('aria-expanded', String(otherPartsOpen));
+    otherBtn.innerHTML = '<strong>このルート以外の教材</strong><small>' + others.length + '編 ' + chapterTotal(others) + '章</small>' +
+      '<span>' + (otherPartsOpen ? 'たたむ' : '表示する') + CHEVRON_ICON + '</span>';
 
     var activePart = parts.find(function (part) { return part.id === activePartId; }) || parts[0];
     var activeChapters = chaptersOfPart(activePart);
@@ -10312,7 +10349,6 @@
   setupSettings();
   setupGlossary();
   setupCoinLog();
-  setupRouteMenu();
 
   var progressTransferBusy = false;
   var MAX_IMPORT_FILE_BYTES = 16 * 1024 * 1024;
