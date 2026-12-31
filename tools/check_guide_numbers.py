@@ -2,6 +2,7 @@
 """
 docs/guide.md に書いた集計を、content/ から数え直した値と突き合わせる。
 カフェのアイテムの表と主な数字は、サーバのソースに書いてある値と突き合わせる。
+目的別ルートの表は、画面（web/app.js）の LEARNING_ROUTES と突き合わせる。
 
 check-guide-numbers.sh から呼ばれる。`--list` で全項目の実測値を出す。
 
@@ -19,6 +20,7 @@ GREEN, RED, YELLOW, DIM, RESET = "\033[32m", "\033[31m", "\033[33m", "\033[2m", 
 GUIDE = "docs/guide.md"
 CATALOG = "src/main/java/jq/progress/CafeCatalog.java"
 ECONOMY = "src/main/java/jq/progress/CafeEconomy.java"
+APP_JS = "web/app.js"
 
 
 def task_type(task):
@@ -71,6 +73,7 @@ def measure():
         "objectives": 0, "source_checks": 0, "rubric_tasks": 0,
         "cases": 0, "hidden_cases": 0,
     }
+    m["parts"] = len(json.load(open("content/manifest.json", encoding="utf-8"))["parts"])
     labels = {}
     types = {}
     rubric_types = {}
@@ -185,6 +188,9 @@ def checks(m):
          r"`runtime-lab` (\d+)・`artifact` (\d+)・\n`project` (\d+)）",
          [m["required"], m["rubric_tasks"], r.get("single-file", 0),
           r.get("runtime-lab", 0), r.get("artifact", 0), r.get("project", 0)]),
+        ("ホームの絵の章数",
+         r"すべてを網羅的に\s+(\d+)編 (\d+)章\s+変更",
+         [m["parts"], m["chapters"]]),
         ("章末演習を置いた章数",
          r"\*\*章末演習は全(\d+)章に、通常レッスンとは別に収録しています\*\*",
          [m["chapters"]]),
@@ -235,6 +241,56 @@ def cafe_rows():
     return [f"| {emoji} {name} | {effect} | "
             + (notes[key] if key else f"★{stars} + 累計{coins(int(lifetime))}コイン") + " |"
             for name, emoji, effect, stars, lifetime, key in items]
+
+
+def route_rows():
+    """目的別ルートの表にあるべき行と、ルートの定義そのものの誤り。
+
+    章の数まで表に書かせるのは、章を足したときに必ずここで止まり、どのルートに入れるかを
+    見直してもらうため（編に入れただけでは、その編を対象にしないルートには出ない）。
+    """
+    source = open(APP_JS, encoding="utf-8").read()
+    try:
+        block = source[source.index("var ALL_ROUTE = {"):source.index("/** いまのルート。")]
+    except ValueError:
+        raise SystemExit(f"{RED}{APP_JS} のルートを読み取れません（書き方が変わっています）{RESET}")
+    routes = re.findall(r"id: '([^']+)',\s*label: '([^']+)',\s*desc: '[^']*',\s*parts: \[([^\]]*)\],[^\n]*"
+                        r"(?:\s*chapters: \[([^\]]*)\],[^\n]*)?\s*startLesson: (?:'([^']+)'|null)", block)
+    if len(routes) != block.count("label: '"):
+        raise SystemExit(f"{RED}{APP_JS} のルートを読み取れません（書き方が変わっています）{RESET}")
+
+    parts = {}
+    titles = {}
+    lessons = {}
+    for part in json.load(open("content/manifest.json", encoding="utf-8"))["parts"]:
+        ids = []
+        for name in part["chapters"]:
+            chapter = json.load(open(f"content/{name}", encoding="utf-8"))
+            ids.append(chapter["id"])
+            titles[chapter["id"]] = chapter["title"]
+            lessons[chapter["id"]] = [lesson["id"] for lesson in chapter["lessons"]]
+        parts[part["id"]] = (part["title"], ids)
+
+    rows, errors = [], []
+    for route_id, label, part_text, chapter_text, start in routes:
+        chosen = re.findall(r"'([^']+)'", part_text)
+        extra = re.findall(r"'([^']+)'", chapter_text)
+        unknown = [p for p in chosen if p not in parts] + [c for c in extra if c not in titles]
+        if unknown:
+            errors.append(f"ルート {route_id}: 教材に無い編・章です → {', '.join(unknown)}")
+            continue
+        own = [c for p in (chosen or parts) for c in parts[p][1]]
+        doubled = [c for c in extra if c in own]
+        if doubled:
+            errors.append(f"ルート {route_id}: 編ごと入っている章を chapters にも書いています → {', '.join(doubled)}")
+        chapters = set(own) | set(extra)
+        if start and not any(start in lessons[c] for c in chapters):
+            errors.append(f"ルート {route_id}: 入口 {start} がルートの中にありません")
+        scope = " / ".join(parts[p][0] for p in chosen) if chosen else "全編"
+        if extra:
+            scope += " + " + " / ".join(f"{titles[c]}（{c}）" for c in extra)
+        rows.append(f"| {label} | {scope} | {len(chapters)}章 | {start or '1-1'} |")
+    return rows, errors
 
 
 def cafe_checks(m):
@@ -310,14 +366,22 @@ def main():
         if row not in guide:
             failures.append(f"アイテムの表: {CATALOG} と同じ行がありません → {row}")
 
-    print(f"docs/guide.md の数字を{checked}件、content/ とカフェのソースに突き合わせました。")
+    rows, errors = route_rows()
+    failures += errors
+    for row in rows:
+        checked += 1
+        if row not in guide:
+            failures.append(f"目的別ルートの表: {APP_JS} と教材から作った行がありません → {row}\n"
+                            f"    （章を足したなら、どのルートに入れるかを見直してから、表を直してください）")
+
+    print(f"docs/guide.md の数字を{checked}件、content/・カフェのソース・目的別ルートに突き合わせました。")
     if failures:
         print(f"{RED}食い違い {len(failures)}件{RESET}")
         for f in failures:
             print(f"  {RED}· {f}{RESET}")
         print(f"\n{DIM}実測値の一覧は --list で出せます。{RESET}")
         return 1
-    print(f"  {GREEN}ガイドの数字は教材・カフェと一致しています。{RESET}")
+    print(f"  {GREEN}ガイドの数字は教材・カフェ・ルートと一致しています。{RESET}")
     return 0
 
 

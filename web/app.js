@@ -1815,6 +1815,9 @@
    * しないのは、書き出し・取り込みで一緒に移り、リセットで選び直しになってほしいため。
    * 「はじめる・続ける」と「次のレッスン」の行き先もルートに合わせて変わる
    * （→ firstTodo / nextLesson）。
+   *
+   * 対象は編の単位で選ぶ（parts）。編ごと足すと目的がぼやけるときは、必要な章だけを chapters に書く。
+   * 並びは教材の順のまま。変えたら docs/guide.md の「目的別ルート」の表も直す（check-guide-numbers.sh が見る）。
    */
   var ALL_ROUTE = {
     id: 'all',
@@ -1834,7 +1837,7 @@
     {
       id: 'web-starter',
       label: '未経験→Web業務アプリ最短',
-        desc: 'Java基礎から、実務で頻出のStream・設計・SQL・HTTP、Web基礎、Spring Bootまでを一気につなぎます。業務フレームワーク編の実践章は、3つのうち1つで十分です。',
+      desc: 'Java基礎から、実務で頻出のStream・設計・SQL・HTTP、Web基礎、Spring Bootまでを一気につなぎます。業務フレームワーク編の実践章は、3つのうち1つで十分です。',
       parts: ['java-se', 'advanced-java', 'jakarta-ee', 'professional-java'],
       startLesson: '1-1'
     },
@@ -1848,9 +1851,10 @@
     {
       id: 'design-ops',
       label: '設計・上流工程・障害調査',
-      desc: '3層設計とAPI境界から、要件・設計・試験・移行の工程、既存改修と本番ログの障害調査までを学びます。',
+      desc: 'クラスの分け方、3層設計とAPI境界から、要件・設計・試験・移行の工程、既存改修と本番ログの障害調査までを学びます。',
       parts: ['jakarta-ee', 'sdlc', 'business-capstone'],
-      startLesson: '21-1'
+      chapters: ['ch76'],   // 設計の基本。3層に分ける前に、クラスの分け方を学ぶ
+      startLesson: '76-1'
     },
     ALL_ROUTE
   ];
@@ -1861,10 +1865,42 @@
     return LEARNING_ROUTES.find(function (r) { return r.id === id; }) || ALL_ROUTE;
   }
 
-  function routeParts(route) {
+  /**
+   * 編を、ルートに入る側（inside）か入らない側の章だけにして返す。1章も無い編は出さない。
+   * 一部の章だけが入る編は、両方の側に章を分けて出す。同じ名前で並ぶので、ID と添え書きを変えておく。
+   */
+  function splitParts(route, inside) {
     var parts = curriculumParts();
-    var own = parts.filter(function (part) { return route.parts.indexOf(part.id) >= 0; });
-    return own.length ? own : parts;
+    // すべての編が対象のルートと、編の分かれていない古い state では、全部をルートの中とみなす
+    if (!parts.some(function (part) { return route.parts.indexOf(part.id) >= 0; })) { return inside ? parts : []; }
+    var extra = route.chapters || [];
+    return parts.map(function (part) {
+      var whole = route.parts.indexOf(part.id) >= 0;
+      var ids = part.chapterIds.filter(function (id) { return (whole || extra.indexOf(id) >= 0) === inside; });
+      if (ids.length === part.chapterIds.length) { return part; }
+      return Object.assign({}, part, {
+        id: part.id + (inside ? ':in' : ':out'),
+        subtitle: inside
+          ? chaptersOfPart({ chapterIds: ids }).map(function (ch) { return '「' + ch.title + '」'; }).join('') + 'の章だけを学ぶ'
+          : 'このルートで学ぶ章を除いた残り',
+        prerequisite: '',
+        chapterIds: ids
+      });
+    }).filter(function (part) { return part.chapterIds.length; });
+  }
+
+  /** ルートに入っている編。 */
+  function routeParts(route) { return splitParts(route, true); }
+
+  /** ルートに入っていない編。 */
+  function otherParts(route) { return splitParts(route, false); }
+
+  /** ホームの編の枠のうち、その章が出ているもの。 */
+  function homePartOf(chapter) {
+    var route = activeRoute();
+    return routeParts(route).concat(otherParts(route)).find(function (part) {
+      return part.chapterIds.indexOf(chapter.id) >= 0;
+    }) || null;
   }
 
   /** ルートに入っているレッスンを、教材の順に。 */
@@ -5789,19 +5825,19 @@
     var detailHost = document.getElementById('chapterDetail');
     var tabs = document.getElementById('partTabs');
     var todoChapter = chapterOf(firstTodo());
-    var parts = curriculumParts();
-    var todoPart = todoChapter && partOfChapter(todoChapter);
+    var inRoute = routeParts(activeRoute());
+    var others = otherParts(activeRoute());
+    var parts = inRoute.concat(others);
+    var todoPart = todoChapter && homePartOf(todoChapter);
 
     if (!activePartId || !parts.some(function (part) { return part.id === activePartId; })) {
       // ルートを終えた人の続きはルートの外にあるが、ホームではルートの編を開いておく
-      var home = routeParts(activeRoute());
-      activePartId = (home.indexOf(todoPart) >= 0 ? todoPart : home[0]).id;
+      var todoInRoute = todoPart && inRoute.some(function (part) { return part.id === todoPart.id; });
+      activePartId = (todoInRoute ? todoPart : inRoute[0]).id;
     }
 
     // ルートに入っていない編はたたみ、数だけを出しておく。開いている編がそこにあるときは、
     // どれを見ているのか分からなくなるので、たたまずに見せる
-    var inRoute = routeParts(activeRoute());
-    var others = parts.filter(function (part) { return inRoute.indexOf(part) < 0; });
     if (others.some(function (part) { return part.id === activePartId; })) { otherPartsOpen = true; }
     fillPartGrid(tabs, inRoute);
     fillPartGrid(document.getElementById('otherPartTabs'), otherPartsOpen ? others : []);
@@ -6156,7 +6192,7 @@
   function leaveLesson() {
     if (isReviewing()) { endReviewSession(); return; }
     var chapter = currentId && chapterOf(currentId);
-    var part = chapter && partOfChapter(chapter);
+    var part = chapter && homePartOf(chapter);
     if (part) {
       activePartId = part.id;
       selectedChapterByPart[part.id] = chapter.id;

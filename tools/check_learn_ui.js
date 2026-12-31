@@ -3386,6 +3386,42 @@ const HELPERS = `window.__t = {
   check(crossed.edge.endsWith(titles.edge) && crossed.end.endsWith(titles.end),
     '編の終わりでは、ルートに入っていない編を飛ばして進む（ルートの終わりでは教材の順に戻る）', { crossed, titles });
 
+  // 編の一部の章だけが入るルート。その章はルートの側に1章だけで出て、残りはルート以外の側に出る
+  await open('#menu');
+  const slice = await ev(`(async () => {
+    document.getElementById('routeBtn').click();
+    document.querySelector('#routeMenu [data-route="design-ops"]').click();
+    await window.__t.sleep(400);
+    const state = await (await fetch('/api/state')).json();
+    const chapter = state.chapters.find(c => c.id === 'ch76');
+    const tabs = id => Array.from(document.querySelectorAll('#' + id + ' .part-tab'));
+    const count = list => list.reduce((sum, tab) => sum + parseInt(tab.querySelector('.part-tab-progress').textContent, 10), 0);
+    const got = { target: document.getElementById('continueBtn').dataset.target,
+      listed: Array.from(document.querySelectorAll('#chGrid .chapter-list-item')).map(b => b.dataset.chapter),
+      scope: document.querySelector('#routeBtn .route-scope').textContent, own: [tabs('partTabs').length, count(tabs('partTabs'))] };
+    document.getElementById('otherPartsBtn').click();
+    got.other = [tabs('otherPartTabs').length, count(tabs('otherPartTabs'))];
+    tabs('otherPartTabs').find(tab => tab.textContent.indexOf('Java実践・開発基盤編') >= 0).click();
+    got.rest = Array.from(document.querySelectorAll('#chGrid .chapter-list-item')).map(b => b.dataset.chapter);
+    got.whole = state.chapters.length;
+    got.last = chapter.lessons[chapter.lessons.length - 1].id;
+    got.nextTitle = state.chapters.find(c => c.id === state.parts.find(p => p.id === 'jakarta-ee').chapterIds[0]).lessons[0].title;
+    return got;
+  })()`);
+  check(slice.target === '76-1' && slice.listed.join() === 'ch76' && slice.scope === slice.own[0] + '編 ' + slice.own[1] + '章',
+    '章だけを足したルートでは、その章から始まり、編の枠にもその章だけが出る', slice);
+  check(slice.own[1] + slice.other[1] === slice.whole && slice.rest.length > 1 && slice.rest.indexOf('ch76') < 0,
+    'ルートに足した章は、ルート以外の側には重ねて出さない', slice);
+  const sliceNext = await nextOf(slice.last);
+  const sliceBack = await ev(`(async () => {
+    document.querySelector('#lessonBack').click();
+    await window.__t.sleep(400);
+    return { tab: document.querySelectorAll('#partTabs .part-tab.active').length,
+      chapter: (document.querySelector('#chGrid .chapter-list-item.active') || { dataset: {} }).dataset.chapter };
+  })()`);
+  check(sliceNext.endsWith(slice.nextTitle) && sliceBack.tab === 1 && sliceBack.chapter === 'ch76',
+    '足した章を終えるとルートの次の編へ進み、ホームへ戻るとルートの側の枠が開いている', { sliceNext, sliceBack, slice });
+
   close();
   if (failures > 0) {
     console.log(`\n${RED}学習画面の検査に失敗しました（${failures}件）${RESET}`);
