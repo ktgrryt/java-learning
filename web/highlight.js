@@ -12,9 +12,10 @@
     'abstract', 'assert', 'break', 'case', 'catch', 'class', 'const', 'continue',
     'default', 'do', 'else', 'enum', 'extends', 'final', 'finally', 'for', 'goto',
     'if', 'implements', 'import', 'instanceof', 'interface', 'native', 'new',
-    'package', 'private', 'protected', 'public', 'record', 'return', 'sealed',
-    'static', 'strictfp', 'super', 'switch', 'synchronized', 'this', 'throw',
-    'throws', 'transient', 'try', 'var', 'volatile', 'while', 'yield'
+    'non-sealed', 'package', 'permits', 'private', 'protected', 'public', 'record',
+    'return', 'sealed', 'static', 'strictfp', 'super', 'switch', 'synchronized',
+    'this', 'throw', 'throws', 'transient', 'try', 'var', 'volatile', 'when',
+    'while', 'yield'
   ];
 
   // 基本型と、初心者がよく触る標準クラス
@@ -29,11 +30,11 @@
 
   var word = function (list) { return '\\b(?:' + list.join('|') + ')\\b'; };
 
-  // 先に書いたものが優先される。コメントと文字列を最初に食わせるのが肝心
+  // 先に書いたものが優先される。コメントと文字列（テキストブロックを含む）を最初に食わせるのが肝心
   var TOKEN = new RegExp([
     '(\\/\\*[\\s\\S]*?(?:\\*\\/|$))',        // 1: ブロックコメント（閉じてなくてもOK）
     '(\\/\\/[^\\n]*)',                       // 2: 行コメント
-    '("(?:\\\\.|[^"\\\\\\n])*(?:"|$))',      // 3: 文字列（閉じてなくてもOK）
+    '("""(?:\\\\[\\s\\S]|(?!""")[^\\\\])*(?:"""|$)|"(?:\\\\.|[^"\\\\\\n])*(?:"|$))', // 3: テキストブロック・文字列（閉じてなくてもOK）
     "('(?:\\\\.|[^'\\\\\\n])*(?:'|$))",      // 4: 文字リテラル
     '(@\\w+)',                               // 5: アノテーション
     '(' + word(LITERALS) + ')',              // 6: true / false / null

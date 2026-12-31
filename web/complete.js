@@ -86,6 +86,35 @@
         }
         continue;
       }
+      if (c === '"' && text.charAt(i + 1) === '"' && text.charAt(i + 2) === '"') {
+        // テキストブロック（"""..."""）は行をまたぐ。開始・終了の引用符は残し、
+        // `"""...""".formatted(...)` の受け側を文字列として認識できるようにする。
+        kind[i] = kind[i + 1] = kind[i + 2] = 's';
+        i += 3;
+        while (i < n) {
+          var td = text.charAt(i);
+          if (td === '\\') {
+            kind[i] = 's';
+            chars[i] = ' ';
+            i++;
+            if (i < n) {
+              kind[i] = 's';
+              if (text.charAt(i) !== '\n') { chars[i] = ' '; }
+              i++;
+            }
+            continue;
+          }
+          if (td === '"' && text.charAt(i + 1) === '"' && text.charAt(i + 2) === '"') {
+            kind[i] = kind[i + 1] = kind[i + 2] = 's';
+            i += 3;
+            break;
+          }
+          kind[i] = 's';
+          if (td !== '\n') { chars[i] = ' '; }
+          i++;
+        }
+        continue;
+      }
       if (c === '"' || c === '\'') {
         kind[i] = 's';
         i++;                                  // 開き記号は残す

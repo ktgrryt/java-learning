@@ -176,8 +176,23 @@ public final class RuntimeLabRunner {
         return Files.isExecutable(candidate) ? candidate.toString() : name;
     }
 
-    /** 最小のimageを実際に作り、この配布物のjlinkが使えるかを確かめる。 */
+    /** 同一JVM稼働中は配布物の jlink / jpackage 能力が変わらないため、実測結果を保持する。 */
+    private static volatile Boolean cachedRuntimeImage;
+    private static volatile Boolean cachedAppImage;
+
+    /** 最小のimageを実際に作り、この配布物のjlinkが使えるかを確かめる（結果はキャッシュする）。 */
     private static boolean canBuildRuntimeImage() {
+        Boolean cached = cachedRuntimeImage;
+        if (cached != null) return cached;
+        synchronized (RuntimeLabRunner.class) {
+            if (cachedRuntimeImage != null) return cachedRuntimeImage;
+            boolean result = probeRuntimeImage();
+            cachedRuntimeImage = result;
+            return result;
+        }
+    }
+
+    private static boolean probeRuntimeImage() {
         Path probe;
         try {
             probe = Files.createTempDirectory("jq-jlink-probe-");
@@ -195,12 +210,23 @@ public final class RuntimeLabRunner {
     }
 
     /**
-     * 最小のapp-imageを実際に作り、この環境で{@code jpackage}が使えるかを確かめる。
+     * 最小のapp-imageを実際に作り、この環境で{@code jpackage}が使えるかを確かめる（結果はキャッシュする）。
      *
      * <p>{@code jpackage}はプラットフォーム側の道具に依存するので、コマンドが在るだけでは
-     * 判断できない。作れない環境ではlabが必ず落ちるため、要件確認の段で分離する。
+     * 判断できない。作れない環境ではlabが必ず落ちるため、要件確認の段で分離する。</p>
      */
     private static boolean canBuildAppImage() {
+        Boolean cached = cachedAppImage;
+        if (cached != null) return cached;
+        synchronized (RuntimeLabRunner.class) {
+            if (cachedAppImage != null) return cachedAppImage;
+            boolean result = probeAppImage();
+            cachedAppImage = result;
+            return result;
+        }
+    }
+
+    private static boolean probeAppImage() {
         Path probe;
         try {
             probe = Files.createTempDirectory("jq-jpackage-probe-");

@@ -6,6 +6,7 @@ Javaを手を動かしながら学べる、ローカル実行の学習アプリ�
 
 ## 必要なもの
 
+- macOS または Linux（Windows の場合は WSL2 上の Linux 環境を利用してください）
 - JDK 21以降（JREではなくJDK。最新security updateを推奨）
 - Webブラウザ
 
@@ -23,10 +24,10 @@ javac -version
 
 ## ダウンロード
 
-Gitを使う場合は、次のコマンドで取得します。
+Gitを使う場合は、次のコマンドで取得します（`--depth 1` を付けると初回ダウンロードが軽くなります）。
 
 ```bash
-git clone https://github.com/ktgrryt/java-learning.git
+git clone --depth 1 https://github.com/ktgrryt/java-learning.git
 cd java-learning
 ```
 

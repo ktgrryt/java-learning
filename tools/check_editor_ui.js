@@ -345,6 +345,32 @@ const KEYS = {
   check(await read() === 'String m = """\n  25"|\n  """;',
     'テキストブロックの中では `"` を1つだけ入れる', await read());
 
+  // テキストブロックの中身は複数行でも文字列として色付けされ、中の語は補完へ漏れない
+  await preset('String m = """\n  public String fakeInBlock = "x";\n  """;\n|');
+  const tbCheck = await ev(`(() => {
+    const code = document.querySelector('#task-${TASK} .editor-highlight code');
+    const strings = Array.from(code.querySelectorAll('.tok-string')).map(el => el.textContent);
+    const hasKeywordInside = Array.from(code.querySelectorAll('.tok-keyword')).some(el => el.textContent === 'public');
+    const leaked = window.JQComplete.suggest(
+      'class M { void f() { String m = """\\nString fakeInBlock = "x";\\n"""; fake } }',
+      'class M { void f() { String m = """\\nString fakeInBlock = "x";\\n"""; fake'.length
+    );
+    const hasLeaked = !!(leaked && leaked.items && leaked.items.some(i => String(i.label || i.insert).includes('fakeInBlock')));
+    const mdNested = window.JQMarkdown.inline('\`a**\` と \`**b\`');
+    const mdBoldCode = window.JQMarkdown.inline('**\`*\`**');
+    return {
+      isSingleString: strings.some(t => t.indexOf('fakeInBlock') >= 0),
+      hasKeywordInside,
+      hasLeaked,
+      mdNestedOk: mdNested === '<code class="inline-code">a**</code> と <code class="inline-code">**b</code>',
+      mdBoldCodeOk: mdBoldCode === '<strong><code class="inline-code">*</code></strong>'
+    };
+  })()`);
+  check(tbCheck.isSingleString && !tbCheck.hasKeywordInside && !tbCheck.hasLeaked,
+    'テキストブロックは複数行まとめて文字列色になり、中の宣言が補完へ漏れない', tbCheck);
+  check(tbCheck.mdNestedOk && tbCheck.mdBoldCodeOk,
+    'Markdownのインラインコード内にある `**` が太字と衝突しない', tbCheck);
+
   await clear();
   await key('"');
   await backspace();
