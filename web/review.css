@@ -1,0 +1,395 @@
+/* 確認クイズと復習モードのスタイル（style.css から分離）。 */
+
+/* ── 確認クイズ（4択） ─────────────────────────────────────────────── */
+
+.quiz-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.quiz-head .card-h { margin: 0; font-size: 24px; font-weight: 900; }
+.quiz-score { color: var(--text-dim); font-size: 14px; font-variant-numeric: tabular-nums; }
+.quiz-note { margin: 4px 0 24px; color: var(--text-dim); font-size: 14px; }
+.quiz-note:empty { display: none; }
+
+.quiz-item { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--border-soft); }
+.quiz-item:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+/* 復習ホームのしおりから飛んできた問い。どこへ着いたのかが分かるよう、少しの間だけ光らせる */
+.quiz-item.is-target {
+  border-radius: 10px;
+  box-shadow: 0 0 0 10px var(--now);
+  transition: box-shadow 0.4s;
+}
+
+/* 問い文としおりボタンを横並びに。問い文だけが伸びる */
+.quiz-item-head { display: flex; align-items: flex-start; gap: 10px; }
+.quiz-item-head .quiz-q { flex: 1 1 auto; min-width: 0; }
+.quiz-q { display: block; font-size: 17px; font-weight: 700; }
+.quiz-q .code-block { font-weight: 400; }
+.quiz-q > .md-p:first-child { display: inline; }
+.quiz-q .md-p { margin-bottom: 10px; }
+.quiz-no { margin-right: 10px; color: var(--text-dim); font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.quiz-choices { display: flex; flex-direction: column; gap: 10px; margin: 16px 0 0; }
+.quiz-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 18px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 15.5px;
+  line-height: 1.6;
+  text-align: left;
+  transition: border-color 0.12s, background 0.12s;
+}
+.quiz-choice:hover { border-color: var(--text-dim); background: var(--bg-elev-2); }
+/* 復習で答えたあとの選択肢は押せなくする。**薄くはしない** ―― 選んだ答え（is-picked-ok /
+   is-picked-ng）と正解（is-answer）の色は、答え合わせそのものなので読めないと困る。 */
+.quiz-choice:disabled { cursor: default; opacity: 1; }
+.quiz-choice:disabled:hover { border-color: var(--outline); background: transparent; }
+
+.quiz-mark { flex: 0 0 auto; width: 22px; color: var(--text-dim); font-size: 15px; font-weight: 700; text-align: center; }
+.quiz-choice-text { flex: 1 1 auto; min-width: 0; }
+.quiz-choice-text .md-p { margin: 0; }
+.quiz-choice-text .code-block { margin: 6px 0 0; }
+
+/* 答え合わせ。塗りつぶし（--pick）は「選んでいる」の意味なので使わず、
+   正解は抹茶、外したものはレンガの枠と薄い地で示す。右端の印（quiz-icon）も同じ色になる */
+.quiz-choice.is-picked-ok,
+.quiz-choice.is-picked-ok:hover,
+.quiz-choice.is-answer,
+.quiz-choice.is-answer:hover { --verdict: var(--quiz-ok); border-color: var(--verdict); background: var(--quiz-ok-bg); }
+.quiz-choice.is-picked-ng,
+.quiz-choice.is-picked-ng:hover { --verdict: var(--quiz-ng); border-color: var(--verdict); background: var(--quiz-ng-bg); }
+.quiz-choice:is(.is-picked-ok, .is-picked-ng, .is-answer) { box-shadow: inset 0 0 0 1px var(--verdict); }
+.quiz-choice:is(.is-picked-ok, .is-picked-ng, .is-answer) .quiz-mark { color: var(--verdict); }
+.quiz-choice:is(.is-picked-ok, .is-picked-ng, .is-answer) .inline-code { background: color-mix(in srgb, var(--verdict) 14%, transparent); color: inherit; }
+/* 選ばなかった残り。薄さ（opacity）ではなく字の色で退かせて、読める濃さは保つ */
+.quiz-choice.is-rest,
+.quiz-choice.is-rest .inline-code { color: var(--text-dim); }
+
+.quiz-icon { flex: none; width: 24px; height: 24px; }
+.quiz-icon circle { fill: var(--verdict); }
+.quiz-icon path { stroke: var(--on-quiz); }
+.quiz-answer-tag { flex: none; color: var(--verdict); font-size: 14px; font-weight: 700; }
+
+.quiz-feedback { margin-top: 14px; padding: 16px 18px; border-left: 5px solid var(--verdict); border-radius: 8px; background: var(--bg-code); }
+.quiz-feedback.is-ok { --verdict: var(--quiz-ok); }
+.quiz-feedback.is-ng { --verdict: var(--quiz-ng); }
+.quiz-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--verdict); font-size: 20px; font-weight: 900; line-height: 1.4; }
+.quiz-verdict-answer { color: var(--text); font-size: 16px; font-weight: 700; }
+.quiz-explain { margin-top: 6px; font-size: 15px; }
+.quiz-explain .md-p:last-child { margin-bottom: 0; }
+
+/* ── 復習モード ─────────────────────────────────────────────────────
+   .card や .lesson-next の見た目を上書きするところがあるので、
+   それらより後ろに置いてある（同じ強さのセレクタは後ろが勝つため）。 */
+
+/* ── 復習ホーム ──────────────────────────────────────────────────── */
+
+/* 一覧の上の1列 ―― 並び順・状態・種類・件数（→ reviewToolbarHtml）。
+   札を並べるのをやめて選択にした（2026-09-02の刷新）。3つが1行に収まり、件数は
+   選択肢の中に入る。見出しは意味を持つ字なので --text-faint は使わない ―― あの色は
+   添え書き専用で、明るい配色では 2.88:1 しかない（→ check_contrast.py） */
+.review-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 0 0 12px;
+}
+.review-select { display: flex; min-width: 0; align-items: center; gap: 7px; }
+.review-select-label { flex: none; color: var(--text-dim); font-size: 14px; }
+/* 選択そのものはブラウザのものを使う（自作の一覧より、キーボードでも触りやすい）。
+   見た目だけ他の枠に合わせる */
+.review-select select {
+  max-width: 100%;
+  padding: 6px 9px;
+  min-height: 40px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+.review-select select:hover { border-color: var(--text-faint); }
+.review-select select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* 表示件数は右端へ。絞り込みを変えたときに動く数字なので、選択のとなりに置く */
+.review-toolbar-count { margin-left: auto; color: var(--text-dim); font-size: 14px; }
+
+/* ページ送り。番号は並べない（20ページを超えると帯が一覧より長くなる） */
+.review-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.review-pager-at { color: var(--text-dim); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+.review-resume,
+.review-empty {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 22px;
+  border-radius: 12px;
+  background: var(--bg-elev);
+}
+.review-resume strong,
+.review-empty strong { font-size: 14px; }
+.review-resume p,
+.review-empty p { margin: 4px 0 0; color: var(--text-dim); font-size: 14px; }
+/* 途中のセットへ戻る道。「続きから」と「はじめから」を横に並べる。 */
+.review-resume-actions { display: flex; flex: none; gap: 8px; margin-left: auto; }
+.review-resume-actions .primary-btn,
+.review-resume-actions .ghost-btn { flex: none; white-space: nowrap; }
+.review-empty .primary-btn { flex: none; margin-left: auto; }
+/* 添え書きのあるボタンは2行に積む（「はじめから」「早めに1セット」）。
+   ひとことだけのボタン（1セット復習する）は1行のままにする */
+.stacked-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.stacked-cta small { font-size: 13px; opacity: 0.75; }
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0 0;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--bg-elev);
+  list-style: none;
+}
+.review-list:empty { display: none; }
+.review-row { display: flex; align-items: center; gap: 6px; }
+.review-row + .review-row { border-top: 1px solid var(--border-soft); }
+.review-row-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.review-row-main:hover { background: var(--bg-elev-2); }
+.review-row-id {
+  flex: none;
+  min-width: 42px;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+/* 行の種類（問題 / クイズ）。混ざった一覧でどちらなのかを言葉で出す。
+   色は分けない ―― 右の札が期限と苦手度で色を使っているので、ここまで色を足すと
+   どの色が何の意味なのか読めなくなる。幅を決めてあるのは題名の始まりを揃えるため。 */
+.review-row-kind {
+  flex: none;
+  min-width: 3.4em;   /* 「クイズ」が入る幅。題名の始まりを揃える */
+  color: var(--text-dim);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.review-row-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.review-row-copy strong {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-row-copy small { color: var(--text-dim); font-size: 13px; }
+/* 行の右端の枠。**寄せ方を決めるのはここだけ**にする。
+   以前は札それぞれに margin-left:auto が付いていて、札が2つ並ぶクイズの行では
+   余白が半分ずつ配られ、期限の札が行の真ん中あたりへ浮いていた
+   （問題の行では右へ寄っていたので、行の種類で位置が変わっていた → reviewRowTailHtml）。 */
+.review-row-tail {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+/* 次に確認したい日。期限を過ぎたものだけ色を変える（色だけに頼らず言葉も入れる）。 */
+.review-due {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+/* 回答済みクイズの答え合わせの状態。同じ形のピルで、こちらは期限ではなく正誤を出す */
+.quiz-bookmark-state {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+/* 一覧の中だけ、2つの札の幅を決めて縦の列にする。右端が揃っているだけでは、
+   期限の札の長さ（「12日 過ぎている」〜「あと3日」）のぶん左端が行ごとにずれて、
+   100行を超える一覧では期限を目で追えない。幅は em で持つので、
+   下の「読みやすい文字寸法」で字を大きくしても札の比率は変わらない。 */
+.review-row .review-due { min-width: 10.6em; text-align: center; }
+.review-row .review-weight,
+.review-row .quiz-bookmark-state { min-width: 9.2em; text-align: center; }
+.quiz-bookmark-state.is-ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.quiz-bookmark-state.is-ng {
+  background: var(--ng-bg);
+  color: var(--ng);
+}
+
+.review-due.overdue {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* 苦手度。色だけで示すと分からない人がいるので、必ず言葉も入れる。 */
+.review-weight {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.review-weight[data-level="0"] { color: var(--text-dim); }
+/* 間隔を飛ばしている問題。合格の色（--ok）を使う ―― 苦手度のキャラメル色と別の意味だと分かるように */
+.review-weight.review-fast {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.review-weight[data-level="1"] {
+  background: var(--bg-elev-2);
+  color: var(--text);
+}
+.review-weight[data-level="2"] {
+  background: var(--now);
+  color: var(--text);
+}
+.review-weight[data-level="3"] {
+  background: var(--now-strong);
+  color: var(--on-now);
+  font-weight: 700;
+}
+
+/* ── ブックマーク ────────────────────────────────────────────────── */
+
+.bookmark-btn {
+  position: relative;   /* 読み上げ用ラベルの位置の基準。下の .bookmark-label を参照 */
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim);
+  transition: color 0.15s, background 0.15s;
+}
+.bookmark-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+.bookmark-btn.on { color: var(--accent); }
+/* しおりは現在の文字色で描くSVG（.bookmark-btn.on ならアクセント色になる） */
+.bookmark-mark { display: flex; align-items: center; line-height: 1; }
+.bookmark-icon { display: block; }
+.bookmark-label { font-size: 13px; }
+/* 問題の見出しと一覧の行は幅が足りないので、印だけにして文字は読み上げ用に残す。
+   位置の基準はボタン自身（.bookmark-btn の position:relative）。基準が無いと画面全体が
+   基準になり、この1pxが .content のはみ出し切り取りから逃げて、ページの終わりより先へ
+   何も無いままスクロールできてしまう。 */
+.task-block-head .bookmark-label,
+.quiz-item-head .bookmark-label,
+.review-row .bookmark-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.review-row .bookmark-btn { padding: 0 13px; }
+
+/* ── 復習で1問を解く画面 ────────────────────────────────────────────
+   形は学習の問題の段と同じで、高さも同じ所で決まる（--task-h）。見出しの行の右端に、
+   セットの前後へ移るボタンだけが増える。問題の上下に行を足すとページがスクロールするので足さない。 */
+
+.review-nav { display: flex; flex: none; gap: 8px; }
+.review-nav:empty { display: none; }
+.review-nav button { min-height: 40px; padding: 0 16px; font-size: 14px; white-space: nowrap; }
+
+.review-ease { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; min-width: 248px; min-height: 70px; }
+.review-ease:empty { display: none; }
+.review-ease small { color: var(--text-dim); font-size: 13px; }
+/* 押したあとの状態。ボタンと見間違えないよう、枠を付けない */
+.review-ease-done { display: inline-flex; align-items: center; gap: 7px; color: var(--ok); font-size: 15px; }
+/* 合格の紙は配色によらず明るいので、字も紙に合わせる */
+.pass-panel .review-ease small { color: var(--paper-dim); }
+.pass-panel .review-ease-done { color: var(--paper-text); font-size: 13.5px; }
+.quiz-item > .review-ease { margin-top: 14px; }
+
+.review-quiz-view > * { max-width: var(--read-w); margin-right: auto; margin-left: auto; }
+.review-quiz-view .quiz-note { flex: none; margin: 0; }
+
+/* 章末演習の「解説」の段で、元の単元の解説を畳んで並べる（→ reviewExplainHtml） */
+.review-sources { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--border-soft); }
+.review-explain-source { border-top: 1px solid var(--border-soft); }
+.review-explain-source > summary { padding: 12px 2px; cursor: pointer; }
+.review-explain-source > summary:hover { background: var(--bg-elev-2); }
+.review-explain-source-body { padding: 0 2px 12px; }
+
+/* 答えの解説が長くて送ったときも、「次へ」が見えているようにする。
+   ヘッダの真下に、窓の幅いっぱいで付ける ―― 上の余白を .content に持たせたままだと、そのぶん
+   ヘッダから離れて止まり、カードの途中に帯が浮いて見える（2026-12・利用者の指摘）。
+   なので余白は見出し自身に持たせる。左右へは影で塗り広げる（幅を変えると中身の位置がずれる）。 */
+@media (min-width: 1001px) {
+  body .content:has(> .review-quiz-view) { padding-top: 0; scroll-padding-top: 76px; }
+  .review-quiz-view > .task-block-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin-bottom: 0;
+    padding: 16px 4px 8px;
+    background: var(--bg);
+    box-shadow: 0 0 0 100vmax var(--bg);
+    clip-path: inset(0 -100vmax);
+  }
+}
+/* 1列の窓ではページごとスクロールするので、画面の下端に貼り付けて、いつでも押せるようにする */
+@media (max-width: 1000px) {
+  .review-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    justify-content: flex-end;
+    padding: 8px 16px;
+    border-top: 1px solid var(--border-soft);
+    background: var(--bg);
+  }
+  .review-nav button { min-height: 44px; }
+  .review-view:has(.review-nav:not(:empty)),
+  .task-focus:has(.review-nav:not(:empty)) { padding-bottom: 61px; }
+}
+
