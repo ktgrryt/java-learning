@@ -173,8 +173,8 @@
   var cafeItemsFreshOpen = false;
   var cafeSynergyCelebrated = null;   // セットボーナス達成直後のバナー演出用（{ rank, before, after }）
   var CAFE_PASSIVE_INTERVAL_MS = 2500;
-  // コインは上の間隔で入るが、入るたびに見せると出っぱなしでうるさい。ためておいて、この間隔でまとめて見せる
-  var CAFE_GAIN_SHOW_MS = 45000;
+  // コインは上の間隔で入るが、入るたびに見せると出っぱなしでうるさい。ためておいて、1分ごとにまとめて見せる
+  var CAFE_GAIN_SHOW_MS = 60000;
   var cafeGainPending = 0;     // カフェを見ている間に入った自動売上のうち、まだ見せていないぶん
   var cafeGainShownAt = 0;
   var cafeLastGuestAt = 0;
