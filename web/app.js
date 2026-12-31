@@ -426,18 +426,43 @@
     return found;
   }
 
+  /**
+   * 次のレッスン。ルートの中にいるあいだは、ルートに入っていない編を飛ばす。
+   * ルートの最後まで来た人と、ルートの外のレッスンを開いている人は、教材の順に進む。
+   */
   function nextLesson(id) {
-    var lessons = allLessons();
-    for (var i = 0; i < lessons.length; i++) {
-      if (lessons[i].id === id) {
-        return i + 1 < lessons.length ? lessons[i + 1] : null;
-      }
-    }
-    return null;
+    var after = function (lessons) {
+      var at = lessons.findIndex(function (lesson) { return lesson.id === id; });
+      return at < 0 ? null : lessons[at + 1] || null;
+    };
+    return after(routeLessons(activeRoute())) || after(allLessons());
   }
 
-  /** まだクリアしていない先頭のレッスン。全部終わっていれば最後のレッスン。 */
+  /**
+   * ルートの中のレッスンから、ルートの外のレッスンへ出てしまうか。
+   * サーバが返す「次の章」は教材の順だけで決まり、ルートを知らないので、進む前に確かめる。
+   */
+  function leavesRoute(fromId, toId) {
+    var lessons = routeLessons(activeRoute());
+    return lessons.indexOf(findLesson(fromId)) >= 0 && lessons.indexOf(findLesson(toId)) < 0;
+  }
+
+  /**
+   * ルートの中で、次にやるレッスン。ルートを終えていれば null。
+   * 途中の章から入るルートでは、飛ばした手前の章は入口から先を終えたあとに回す。
+   */
+  function routeTodo() {
+    var route = activeRoute();
+    var lessons = routeLessons(route);
+    var start = Math.max(0, lessons.findIndex(function (lesson) { return lesson.id === route.startLesson; }));
+    return lessons.slice(start).concat(lessons.slice(0, start))
+      .find(function (lesson) { return !lesson.cleared; }) || null;
+  }
+
+  /** 次にやるレッスン。ルートを終えていれば教材全体で未クリアの先頭、全部終わっていれば最後のレッスン。 */
   function firstTodo() {
+    var todo = routeTodo();
+    if (todo) { return todo.id; }
     var lessons = allLessons();
     for (var i = 0; i < lessons.length; i++) {
       if (!lessons[i].cleared) { return lessons[i].id; }
@@ -448,13 +473,14 @@
   /**
    * 「続ける」で開くレッスン。
    * 前回いた場所がまだ未クリアならそこへ戻す（中断したところから再開できるように）。
-   * すでにクリア済みなら、次にやるべきレッスンへ進める。
+   * すでにクリア済みか、いまのルートに入っていないなら、次にやるべきレッスンへ進める
+   * （ルートを変えたのに前のルートの続きを勧めないため）。
    */
   function resumeTarget() {
     var saved = null;
     try { saved = localStorage.getItem('jq-last-lesson'); } catch (e) { /* 使えなくても困らない */ }
     var lesson = saved && findLesson(saved);
-    if (lesson && !lesson.cleared) { return saved; }
+    if (lesson && !lesson.cleared && routeLessons(activeRoute()).indexOf(lesson) >= 0) { return saved; }
     return firstTodo();
   }
 
@@ -1427,6 +1453,11 @@
         ]
       },
       {
+        routes: true,
+        title: 'どのように学びますか？',
+        body: '選んだルートに合わせて、最初のレッスンと進む順番が決まります。あとからいつでも変えられます。'
+      },
+      {
         selector: '#continueBtn',
         title: 'ここから学習を始めます',
         body: fresh
@@ -1561,6 +1592,7 @@
       '    <div class="onboarding-tour-picture" id="onboardingTourPicture" aria-hidden="true"></div>' +
       '    <h2 id="onboardingTourTitle"></h2>' +
       '    <div class="onboarding-tour-body" id="onboardingTourBody"></div>' +
+      '    <div class="onboarding-tour-routes" id="onboardingTourRoutes" role="group" aria-label="目的別ルート"></div>' +
       (tour.note ? '    <p class="onboarding-tour-note">' + tour.note + '</p>' : '') +
       '    <p class="onboarding-tour-error" id="onboardingTourError" role="alert"></p>' +
       '    <footer class="onboarding-tour-actions">' +
@@ -1586,6 +1618,10 @@
       }
     });
     document.getElementById('onboardingSkip').addEventListener('click', completeOnboarding);
+    document.getElementById('onboardingTourRoutes').addEventListener('click', function (e) {
+      var choice = e.target.closest('[data-route]');
+      if (choice) { pickTourRoute(choice.dataset.route); }
+    });
     root.addEventListener('keydown', trapOnboardingTourFocus);
     showOnboardingTourStep();
   }
@@ -1611,8 +1647,11 @@
       return '<i class="' + (index === onboardingTourStep ? 'active' : '') + '"></i>';
     }).join('');
 
+    renderTourRoutes(step);
+
     // 指す相手の無い段は、画面全体を暗くして札を中央に大きく出す
     root.classList.toggle('intro', !step.selector);
+    root.classList.toggle('picking', !!step.routes);
     var target = onboardingTourTarget();
     if (target && target.closest('#content')) {
       target.scrollIntoView({ block: 'center', inline: 'nearest' });
@@ -1620,8 +1659,39 @@
     requestAnimationFrame(function () {
       if (onboardingTour && onboardingTour.steps[onboardingTourStep] === step) {
         repositionOnboardingTour();
-        document.getElementById('onboardingNext').focus();
+        var next = document.getElementById('onboardingNext');
+        (next.disabled ? document.querySelector('#onboardingTourRoutes button') : next).focus();
       }
+    });
+  }
+
+  /**
+   * ルートを選ぶ段の選択肢。初めての人には何も選ばずに出し、選ぶまで「次へ」を押せなくする
+   * （読まずに進むと、全編を選んだのか選び忘れたのかが分からないため。急ぐ人には「スキップ」がある）。
+   */
+  function renderTourRoutes(step) {
+    var chosen = state.progress.learningRoute || !state.progress.onboardingRequired;
+    document.getElementById('onboardingTourRoutes').innerHTML =
+      step.routes ? routeChoicesHtml(chosen ? activeRoute().id : null) : '';
+    document.getElementById('onboardingNext').disabled = !!step.routes && !chosen;
+  }
+
+  /** 案内の中でルートを選ぶ。後ろのホームも描き直し、次の段が新しい入口を指すようにする。 */
+  function pickTourRoute(id) {
+    var tour = onboardingTour;
+    var step = tour.steps[onboardingTourStep];
+    var redraw = function () {
+      redrawHome();
+      if (onboardingTour === tour && tour.steps[onboardingTourStep] === step) { renderTourRoutes(step); }
+    };
+    document.getElementById('onboardingTourError').textContent = '';
+    var saving = chooseRoute(id);
+    redraw();
+    document.querySelector('#onboardingTourRoutes .active').focus();
+    saving.catch(function (e) {
+      if (onboardingTour !== tour) { return; }
+      redraw();
+      document.getElementById('onboardingTourError').textContent = 'ルートを保存できませんでした: ' + e.message;
     });
   }
 
@@ -1734,103 +1804,181 @@
   }
 
   /**
-   * 学習ホーム。上から「次にやること」「8編の全体像」「選んだ編の章とレッスン」の3段だけ。
+   * 目的別ルート。最初の案内で1つ選び、あとは学習ホームの「目的別ルート」から変える。
    *
-   * 数字の記録（連続日数・通過したテストなど）はここには並べない。次の行動に使わない数字が
-   * 続きの入口と同じ強さで並ぶと、どこを見ればよいのか分からなくなるためで、
-   * 設定の「学習の記録」へ移してある（→ learningRecordHtml）。
+   * 選んだIDは進捗ファイルに入る（{@code learningRoute}）。端末ごとの localStorage に
+   * しないのは、書き出し・取り込みで一緒に移り、リセットで選び直しになってほしいため。
+   * 「はじめる・続ける」と「次のレッスン」の行き先もルートに合わせて変わる
+   * （→ firstTodo / nextLesson）。
    */
+  var ALL_ROUTE = {
+    id: 'all',
+    label: 'すべてを網羅的に',
+    desc: '基礎から業務アプリの総合演習まで、すべての編を順番に学びます。',
+    parts: [],            // 空はすべての編
+    startLesson: null
+  };
   var LEARNING_ROUTES = [
     {
-      id: 'all',
-      label: 'すべて（全8編）',
-      desc: '',
-      parts: [],
-      startLesson: null
+      id: 'basics',
+      label: 'まずは基礎から',
+      desc: 'Javaが初めての方向けに、文法・オブジェクト指向・基本ライブラリを順番に身につけます。',
+      parts: ['java-se'],
+      startLesson: '1-1'
     },
     {
       id: 'web-starter',
       label: '未経験→Web業務アプリ最短',
-      desc: 'Java基礎から、実務で頻出のStream・SQL・HTTP、Web基礎、Spring Bootまでを一気につなぐ標準ルートです。',
+      desc: 'Java基礎から、実務で頻出のStream・SQL・HTTP、Web基礎、Spring Bootまでを一気につなぎます。',
       parts: ['java-se', 'advanced-java', 'jakarta-ee', 'professional-java'],
       startLesson: '1-1'
     },
     {
       id: 'modern-jvm',
       label: '経験者のモダンJava・JVM強化',
-      desc: 'Java経験者向けに、Java 21のモダン記法・Stream/ジェネリクス・JVMメモリ・並行処理・本番運用へ直行するルートです。',
+      desc: 'Java経験者向けに、Java 21のモダン記法・Stream/ジェネリクス・JVMメモリ・並行処理・本番運用へ直行します。',
       parts: ['advanced-java', 'practical-java', 'production-java'],
       startLesson: '40-1'
     },
     {
       id: 'design-ops',
       label: '設計・上流工程・障害調査',
-      desc: '3層設計とAPI境界から、要件・設計・試験・移行のSDLC工程、既存改修と本番ログ障害調査までを集中して学びます。',
+      desc: '3層設計とAPI境界から、要件・設計・試験・移行の工程、既存改修と本番ログの障害調査までを学びます。',
       parts: ['jakarta-ee', 'sdlc', 'business-capstone'],
       startLesson: '21-1'
-    }
+    },
+    ALL_ROUTE
   ];
-  var activeRouteId = 'all';
 
+  /** いまのルート。まだ選んでいない人と、知らないIDが残っている人は、すべての編を対象にする。 */
   function activeRoute() {
-    return LEARNING_ROUTES.find(function (r) { return r.id === activeRouteId; }) || LEARNING_ROUTES[0];
+    var id = state.progress.learningRoute;
+    return LEARNING_ROUTES.find(function (r) { return r.id === id; }) || ALL_ROUTE;
   }
 
+  function routeParts(route) {
+    var parts = curriculumParts();
+    return route.parts.length
+      ? parts.filter(function (part) { return route.parts.indexOf(part.id) >= 0; }) : parts;
+  }
+
+  /** ルートに入っているレッスンを、教材の順に。 */
+  function routeLessons(route) {
+    if (!route.parts.length) { return allLessons(); }
+    var chapters = {};
+    routeParts(route).forEach(function (part) {
+      part.chapterIds.forEach(function (id) { chapters[id] = true; });
+    });
+    return allLessons().filter(function (lesson) { return chapters[chapterOf(lesson.id).id]; });
+  }
+
+  /**
+   * ルートを選ぶ。画面は先に切り替え、保存できなかったら元へ戻す。
+   * 描き直すのは呼び出し側（案内の最中とホームとで、描き直す範囲が違うため）。
+   */
+  function chooseRoute(id) {
+    var before = state.progress.learningRoute;
+    var apply = function (next) {
+      state.progress.learningRoute = next;
+      activePartId = null;            // 次の描画で、新しいルートの続きがある編を開く
+      selectedChapterByPart = {};
+    };
+    apply(id);
+    return api('route', { route: id }).catch(function (e) {
+      if (state.progress.learningRoute === id) { apply(before); }
+      throw e;
+    });
+  }
+
+  /** ルートの選択肢。最初の案内とホームで同じ物を出す。 */
+  function routeChoicesHtml(selectedId) {
+    return LEARNING_ROUTES.map(function (route) {
+      var on = route.id === selectedId;
+      var parts = routeParts(route);
+      var chapters = parts.reduce(function (sum, part) { return sum + part.chapterIds.length; }, 0);
+      return '<button type="button" class="route-choice' + (on ? ' active' : '') + '" data-route="' + route.id
+        + '" aria-pressed="' + on + '">' +
+        '<span class="route-choice-head"><strong>' + esc(route.label) + '</strong>' +
+        '<small>' + parts.length + '編 ' + chapters + '章</small></span>' +
+        '<span class="route-choice-desc">' + esc(route.desc) + '</span></button>';
+    }).join('');
+  }
+
+  /** いまのルートだけを出す。押すと選択肢が開く。 */
   function renderRouteBar() {
     var host = document.getElementById('routeGuide');
-    if (!host) { return; }
     var route = activeRoute();
-    var chips = LEARNING_ROUTES.map(function (r) {
-      var on = r.id === activeRouteId;
-      return '<button type="button" class="route-chip' + (on ? ' active' : '') + '"'
-        + ' data-route="' + r.id + '" aria-pressed="' + on + '">' + esc(r.label) + '</button>';
-    }).join('');
-    var detail = '';
-    if (route.id !== 'all') {
-      var startLessonObj = route.startLesson && findLesson(route.startLesson);
-      var partNames = route.parts.map(function (pid) {
-        var p = curriculumParts().find(function (item) { return item.id === pid; });
-        return p ? p.title : pid;
-      });
-      detail =
-        '<div class="route-detail">' +
-        '  <div class="route-detail-copy">' +
-        '    <p class="route-detail-desc">' + esc(route.desc) + '</p>' +
-        '    <p class="route-detail-parts">対象の編: ' + partNames.map(function (n) {
-               return '<span class="route-part-badge">' + esc(n) + '</span>';
-             }).join(' → ') + '</p>' +
-        '  </div>' +
-        (startLessonObj
-          ? '  <button type="button" class="soft-btn route-start-btn" data-lesson="' + esc(route.startLesson) + '">'
-              + '入口から見る（' + esc(displayLessonId(startLessonObj)) + '）→</button>'
-          : '') +
-        '</div>';
-    }
     host.innerHTML =
-      '<div class="route-bar" role="group" aria-label="目的別ルート案内">' +
-      '  <span class="route-bar-label">目的別ルート:</span>' +
-      '  <div class="route-chips">' + chips + '</div>' +
-      '</div>' + detail;
+      '<button type="button" class="route-now" id="routeBtn" aria-expanded="false" aria-controls="routeMenu">' +
+      '  <span class="route-now-label">目的別ルート</span>' +
+      '  <strong>' + esc(route.label) + '</strong>' +
+      '  <span class="route-now-change">変更' + CHEVRON_ICON + '</span>' +
+      '</button>' +
+      '<p class="route-now-desc">' + esc(route.desc) + '</p>' +
+      '<div class="route-menu" id="routeMenu" role="group" aria-label="目的別ルートを選ぶ" hidden>' +
+        routeChoicesHtml(route.id) + '</div>';
 
-    [].forEach.call(host.querySelectorAll('[data-route]'), function (btn) {
-      btn.addEventListener('click', function () {
-        activeRouteId = btn.dataset.route || 'all';
-        var r = activeRoute();
-        if (r.parts.length && r.parts.indexOf(activePartId) < 0) {
-          activePartId = r.parts[0];
-        }
-        renderRouteBar();
-        renderChapterCards();
+    var btn = document.getElementById('routeBtn');
+    var menu = document.getElementById('routeMenu');
+    btn.addEventListener('click', function () {
+      if (!menu.hidden) { closeRouteMenu(false); return; }
+      menu.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      menu.querySelector('.active').focus({ preventScroll: true });
+      menu.scrollIntoView({ block: 'nearest' });
+    });
+    menu.addEventListener('click', function (e) {
+      var choice = e.target.closest('[data-route]');
+      if (!choice) { return; }
+      if (choice.dataset.route === route.id) { closeRouteMenu(true); return; }
+      var saving = chooseRoute(choice.dataset.route);
+      redrawHome();
+      document.getElementById('routeBtn').focus({ preventScroll: true });
+      saving.catch(function (err) {
+        if (currentView === 'menu') { redrawHome(); }
+        toast('ルートを保存できませんでした: ' + err.message);
       });
     });
-    var startBtn = host.querySelector('.route-start-btn');
-    if (startBtn) {
-      startBtn.addEventListener('click', function () {
-        selectLesson(startBtn.dataset.lesson);
-      });
-    }
   }
 
+  function closeRouteMenu(focus) {
+    var menu = document.getElementById('routeMenu');
+    if (!menu || menu.hidden) { return; }
+    var btn = document.getElementById('routeBtn');
+    menu.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    if (focus) { btn.focus({ preventScroll: true }); }
+  }
+
+  /** ルートの選択肢を、外側のクリックと Esc で閉じる。ホームは描き直すたびに作り直すので、ここで1度だけ付ける。 */
+  function setupRouteMenu() {
+    document.addEventListener('click', function (e) {
+      var host = document.getElementById('routeGuide');
+      if (host && !host.contains(e.target)) { closeRouteMenu(false); }
+    });
+    document.addEventListener('keydown', function (e) {
+      var menu = document.getElementById('routeMenu');
+      if (e.key !== 'Escape' || !menu || menu.hidden) { return; }
+      e.preventDefault();
+      closeRouteMenu(true);
+    });
+  }
+
+  /** 見ている位置を変えずに、ホームを描き直す。 */
+  function redrawHome() {
+    var main = document.getElementById('content');
+    var top = main.scrollTop;
+    renderMenu();
+    main.scrollTop = top;
+  }
+
+  /**
+   * 学習ホーム。上から「次にやること」「8編の全体像」「選んだ編の章とレッスン」の3段だけ。
+   *
+   * 数字の記録（連続日数・通過したテストなど）はここには並べない。次の行動に使わない数字が
+   * 続きの入口と同じ強さで並ぶと、どこを見ればよいのか分からなくなるためで、
+   * 設定の「学習の記録」へ移してある（→ learningRecordHtml）。
+   */
   function renderMenu() {
     var stars = state.progress.starCount;
     var done = stars === state.totalTasks;
@@ -1919,6 +2067,9 @@
   var ARROW_ICON = '<svg class="arrow-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor"'
     + ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
     + '<path d="M4 10h12M11 5l5 5-5 5"/></svg>';
+  var CHEVRON_ICON = '<svg class="chevron-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor"'
+    + ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<path d="M5 8l5 5 5-5"/></svg>';
   var CHECK_ICON = '<svg class="check-icon" role="img" aria-label="完了" viewBox="0 0 20 20" fill="none"'
     + ' stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'
     + '<path d="M4 10.5l4 4 8-9"/></svg>';
@@ -8833,8 +8984,10 @@
       // 行き先は描いた通知から取る（閉じたあとに activeNotification は消えている）
       var target = notification.chapter ? notification.chapter.next : null;
       next.addEventListener('click', function () {
+        var chapter = chapterOf(currentId);
+        var detour = target && chapter && leavesRoute(currentId, target.lessonId);
         dismissNotification();
-        goToTask(target);
+        if (detour) { goAfterLesson(chapter.lessons[chapter.lessons.length - 1].id); } else { goToTask(target); }
       });
     }
     // mouseenter だと、指で触れたあとに離れた扱いにならず、止まったまま消えなくなる
@@ -10159,6 +10312,7 @@
   setupSettings();
   setupGlossary();
   setupCoinLog();
+  setupRouteMenu();
 
   var progressTransferBusy = false;
   var MAX_IMPORT_FILE_BYTES = 16 * 1024 * 1024;

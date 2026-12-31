@@ -57,6 +57,7 @@ import java.util.function.Supplier;
  *   <li>{@code POST /api/bookmark} … 問題のブックマーク、または確認クイズのしおりを付け外し
  *       （{@code quizIndex} を入れるとクイズ側。問題は復習モードで絞り込み、クイズは一覧に出す）</li>
  *   <li>{@code POST /api/onboarding/complete} … 初回案内の完了を保存</li>
+ *   <li>{@code POST /api/route}    … 選んだ目的別ルートを保存</li>
  *   <li>{@code POST /api/cafe/guide/complete} … カフェの案内の完了を保存</li>
  *   <li>{@code POST /api/cafe/purchase} … カフェ設備を購入</li>
  *   <li>{@code POST /api/cafe/automation/purchase} … 自動営業設備を購入</li>
@@ -218,6 +219,7 @@ public final class ApiHandler implements HttpHandler {
                 case "/api/review/ease" -> sendJson(exchange, 200, doReviewEase(body));
                 case "/api/onboarding/complete" ->
                         sendJson(exchange, 200, guideDone(progress::completeOnboarding));
+                case "/api/route" -> sendJson(exchange, 200, doRoute(body));
                 case "/api/cafe/guide/complete" ->
                         sendJson(exchange, 200, guideDone(progress::completeCafeGuide));
                 // カフェの経営はまとめて CafeApi が受ける（採点の入口と混ぜない）
@@ -607,6 +609,17 @@ public final class ApiHandler implements HttpHandler {
         Set<String> cleared = progress.clearedIds();
         return Map.of("delta", Map.of(
                 "progress", progress.toClientJson(CafeApi.learningProgress(c, cleared))));
+    }
+
+    /** 目的別ルートの選択。どのルートがあるかは画面が持つので、ここでは形だけを確かめる。 */
+    private Object doRoute(Map<String, Object> body) {
+        String route = requireString(body, "route");
+        if (!ProgressStore.isRouteId(route)) {
+            throw new BadRequest("ルートのIDではありません");
+        }
+        progress.chooseLearningRoute(route);
+        progress.flushNow();
+        return Map.of("learningRoute", route);
     }
 
     /**

@@ -32,6 +32,7 @@ import java.util.concurrent.TimeUnit;
  *
  * 保持するもの:
  *  - 初回オンボーディングを完了したか
+ *  - 選んだ目的別ルート
  *  - クリア済みの問題（クリア日、使ったヒント数、提出回数）
  *  - 問題ごとに最後に書いたコード（再訪時に復元する）
  *  - 確認クイズで選んだ選択肢（正解かどうかは保存せず、出題側と突き合わせて毎回求める）
@@ -211,7 +212,7 @@ public final class ProgressStore {
             "clearDates", "bookmarks", "quizBookmarks",
             "appliedTaskMoves", "appliedQuizMoves", "appliedQuizSwaps", "appliedQuizResets");
     private static final Set<String> KNOWN_PROGRESS_KEYS = Set.of(
-            "onboardingCompleted", "cafeGuideCompleted", "cleared", "codes", "hintsRevealed", "attempts", "bestPassed",
+            "onboardingCompleted", "learningRoute", "cafeGuideCompleted", "cleared", "codes", "hintsRevealed", "attempts", "bestPassed",
             "quizChoices", "layerCompletions", "clearDates", "reviewWeightScale", "reviewWeight",
             "reviewPlans", "quizPlans", "bookmarks", "quizBookmarks", "cafe",
             "appliedTaskMoves", "appliedQuizMoves", "appliedQuizSwaps", "appliedQuizResets");
@@ -251,6 +252,9 @@ public final class ProgressStore {
 
     /** 初回オンボーディングを最後まで完了したか。 */
     private boolean onboardingCompleted;
+
+    /** 選んだ目的別ルートのID。まだ選んでいなければ null（画面は全編を対象にする）。 */
+    private String learningRoute;
 
     /** カフェに初めて入ったときの案内を見終えたか。 */
     private boolean cafeGuideCompleted;
@@ -831,6 +835,7 @@ public final class ProgressStore {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("onboardingRequired", isOnboardingRequired());
         m.put("onboardingCompleted", onboardingCompleted);
+        m.put("learningRoute", learningRoute);
         m.put("cafeGuideRequired", !cafeGuideCompleted);
         m.put("saveFailed", saveFailed);
         m.put("starCount", cleared.size());
@@ -1553,6 +1558,11 @@ public final class ProgressStore {
                         "進捗ファイルの形が正しくありません（\"" + key + "\" が真偽値ではありません）。");
             }
         }
+        Object route = root.get("learningRoute");
+        if (route != null && !isRouteId(route)) {
+            throw new IllegalArgumentException(
+                    "進捗ファイルの形が正しくありません（\"learningRoute\" がルートのIDではありません）。");
+        }
         Object weightScale = root.get("reviewWeightScale");
         if (weightScale != null && !(weightScale instanceof Number)) {
             throw new IllegalArgumentException(
@@ -1593,6 +1603,29 @@ public final class ProgressStore {
         saveSoon();
     }
 
+    /**
+     * ルートのIDとして保存してよい形か。
+     *
+     * <p>どんなルートがあるかは画面（{@code web/app.js} の {@code LEARNING_ROUTES}）だけが持つ。
+     * ここへ同じ一覧を写すと片方だけ増えて選べなくなるので、形だけを確かめる。
+     * 知らないIDが残っていても、画面は全編のルートとして扱う。</p>
+     */
+    public static boolean isRouteId(Object value) {
+        return value instanceof String id && id.matches("[a-z][a-z0-9-]{0,39}");
+    }
+
+    /** 目的別ルートの選択を記録する。 */
+    public synchronized void chooseLearningRoute(String routeId) {
+        if (!isRouteId(routeId)) {
+            throw new IllegalArgumentException("ルートのIDではありません: " + routeId);
+        }
+        if (routeId.equals(learningRoute)) {
+            return;
+        }
+        learningRoute = routeId;
+        saveSoon();
+    }
+
     /** カフェの案内を見終えたことを記録する。何度呼ばれても状態は変わらない。 */
     public synchronized void completeCafeGuide() {
         if (cafeGuideCompleted) {
@@ -1615,6 +1648,7 @@ public final class ProgressStore {
      */
     private void clearAllState() {
         onboardingCompleted = false;
+        learningRoute = null;
         cafeGuideCompleted = false;
         cleared.clear();
         codes.clear();
@@ -1784,6 +1818,7 @@ public final class ProgressStore {
         boolean hasCafeState = root.get("cafe") instanceof Map;
         onboardingCompleted = root.get("onboardingCompleted") instanceof Boolean completed
                 && completed;
+        learningRoute = isRouteId(root.get("learningRoute")) ? (String) root.get("learningRoute") : null;
         cafeGuideCompleted = Boolean.TRUE.equals(root.get("cafeGuideCompleted"));
 
         readCleared(root);
@@ -2120,6 +2155,9 @@ public final class ProgressStore {
     private Object toJsonRaw() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("onboardingCompleted", onboardingCompleted);
+        if (learningRoute != null) {
+            m.put("learningRoute", learningRoute);
+        }
         m.put("cafeGuideCompleted", cafeGuideCompleted);
         Map<String, Object> clearedJson = new LinkedHashMap<>();
         cleared.forEach((id, c) -> {

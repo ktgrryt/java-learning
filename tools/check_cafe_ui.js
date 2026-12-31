@@ -155,7 +155,7 @@ function connect(url) {
   })()`);
   check(replay.inCafe.title === guide.intro.title && replay.inCafe.count === 4 && !replay.inCafe.settings,
     '設定から、カフェの案内を最初の説明から見直せる', replay);
-  check(replay.home.view === '#menu' && replay.home.title.includes('Java Café') && replay.home.count === 5
+  check(replay.home.view === '#menu' && replay.home.title.includes('Java Café') && replay.home.count === 6
     && replay.home.after === '#menu' && replay.home.sidebarBack,
     '設定から、はじめての案内をホームで見直せる', replay);
   check(replay.fromHome.title === guide.intro.title && replay.fromHome.count === 4 && replay.view === '#cafe' && !replay.inert,

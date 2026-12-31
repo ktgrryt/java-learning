@@ -1627,6 +1627,20 @@ body.view-onboarding .content { margin-right: 0; }
 .onboarding-tour-card h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.4; letter-spacing: -0.01em; }
 .onboarding-tour-card p { margin: 0; color: var(--text-dim); font-size: 14px; line-height: 1.75; }
 .onboarding-tour-body p + p { margin-top: 10px; }
+.onboarding-tour-routes { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.onboarding-tour-routes:empty { display: none; }
+/* 選択肢で背が高くなるので、低い画面でも「次へ」が下に残るようにする */
+.onboarding-tour.picking .onboarding-tour-note { display: none; }
+.onboarding-tour.picking .onboarding-tour-card { padding-bottom: 0; }
+.onboarding-tour.picking .onboarding-tour-actions {
+  position: sticky;
+  bottom: 0;
+  margin-top: 0;
+  padding: 10px 0 18px;
+  background: var(--bg-elev);
+}
+.onboarding-tour-routes .route-choice { border-color: var(--outline); }
+.onboarding-tour-routes .route-choice.active { border-color: var(--pick); }
 .onboarding-tour-card .onboarding-tour-note {
   margin-top: 12px;
   padding-top: 11px;
@@ -1802,47 +1816,63 @@ body.view-onboarding .content { margin-right: 0; }
 .next-cafe:focus-visible { outline-offset: -4px; }
 
 /* 8編の全体像。スクロールせずに全部が見えることが役目なので、折り返して並べる */
-.route-guide { margin: 10px 0 12px; }
-.route-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-.route-bar-label { color: var(--text-dim); font-size: 13px; font-weight: 600; }
-.route-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.route-chip {
-  padding: 5px 12px;
-  border: 1px solid var(--edge);
-  border-radius: 999px;
-  background: var(--bg-elev);
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.route-chip:hover { border-color: var(--accent); }
-.route-chip.active { background: var(--pick); color: var(--on-pick); border-color: var(--pick); font-weight: 600; }
-.route-detail {
-  display: flex;
+.route-guide { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.route-now {
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px 18px;
-  margin-top: 10px;
-  padding: 12px 16px;
-  border: 1px solid var(--edge-soft);
-  border-left: 3px solid var(--accent);
+  gap: 2px 12px;
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 1px solid var(--outline);
   border-radius: 10px;
   background: var(--bg-elev);
-}
-.route-detail-copy { flex: 1 1 320px; min-width: 0; }
-.route-detail-desc { margin: 0; color: var(--text); font-size: 14px; line-height: 1.6; }
-.route-detail-parts { margin: 6px 0 0; color: var(--text-dim); font-size: 13px; line-height: 1.7; }
-.route-part-badge {
-  display: inline-block;
-  padding: 1px 8px;
-  border-radius: 6px;
-  background: var(--bg-elev-2);
   color: var(--text);
-  font-weight: 600;
+  text-align: left;
 }
-.route-start-btn { flex: none; }
+.route-now:hover,
+.route-now[aria-expanded="true"] { border-color: var(--accent); }
+.route-now-label { color: var(--text-dim); font-size: 13px; }
+.route-now-change { display: inline-flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: 13px; }
+.chevron-icon { flex: none; width: 15px; height: 15px; transition: transform 0.15s; }
+.route-now[aria-expanded="true"] .chevron-icon { transform: rotate(180deg); }
+.route-now-desc { flex: 1 1 320px; min-width: 0; margin: 0; color: var(--text-dim); font-size: 14px; line-height: 1.6; }
+.route-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(560px, 100%);
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--bg-elev);
+  box-shadow: 0 0 0 1px var(--edge), 0 14px 36px rgba(30, 16, 8, 0.28);
+}
+.route-menu[hidden] { display: none; }
+/* ルートの選択肢。ホームの一覧と、最初の案内で同じ物を使う */
+.route-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.route-choice:hover { background: var(--bg-elev-2); }
+.route-choice-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.route-choice-head strong { font-size: 15px; line-height: 1.5; }
+.route-choice-head small { flex: none; color: var(--text-dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+.route-choice-desc { color: var(--text-dim); font-size: 13px; line-height: 1.55; }
+.route-choice.active { background: var(--pick); color: var(--on-pick); }
+.route-choice.active .route-choice-head small,
+.route-choice.active .route-choice-desc { color: var(--pick-dim); }
 .part-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .part-tab {
   display: flex;
