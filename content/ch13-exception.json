@@ -366,7 +366,7 @@
       "objectiveIds": [
         "ch13-o3"
       ],
-      "explanation": "この回でできるようになること … **処理が成功しても途中でエラーになっても、最後に必ず後片付けが実行される安心な流れを作れるようになる**。\n\n## 例外が起きても、起きなくても必ず通る\n\n`try` には **`finally`** ブロックを付けられます。ここに書いた処理は、**例外が起きても起きなくても、`try` や `catch` を抜ける直前に必ず実行されます**。\n\n```java\ntry {\n    System.out.println(\"処理をする\");\n} catch (Exception e) {\n    System.out.println(\"例外を受け止めた\");\n} finally {\n    System.out.println(\"必ず後片付け\");\n}\n```\n\n```svg 例外が起きても起きなくても、`finally` を通ってから次へ進む\n<svg viewBox=\"0 0 720 318\">\n  <text class=\"fig-t fig-title\" x=\"170\" y=\"22\" text-anchor=\"middle\">① 例外が起きなかったとき</text>\n  <text class=\"fig-t fig-title\" x=\"530\" y=\"22\" text-anchor=\"middle\">② try の途中で例外が起きたとき</text>\n\n  <rect class=\"fig-box\" x=\"70\" y=\"40\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"170\" y=\"60\" text-anchor=\"middle\">try { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"170\" y=\"80\" text-anchor=\"middle\">最後まで実行される</text>\n  <line class=\"fig-line\" x1=\"170\" y1=\"96\" x2=\"170\" y2=\"174\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"182\" y=\"134\">catch は飛ばす</text>\n\n  <rect class=\"fig-box\" x=\"430\" y=\"40\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"530\" y=\"60\" text-anchor=\"middle\">try { ... }</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"530\" y=\"80\" text-anchor=\"middle\">例外が発生 — 残りは実行されない</text>\n  <line class=\"fig-line-ng\" x1=\"530\" y1=\"96\" x2=\"530\" y2=\"110\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box\" x=\"430\" y=\"114\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"530\" y=\"131\" text-anchor=\"middle\">catch { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"530\" y=\"149\" text-anchor=\"middle\">最初に一致した1つだけ</text>\n  <line class=\"fig-line\" x1=\"530\" y1=\"160\" x2=\"530\" y2=\"174\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box-accent\" x=\"70\" y=\"178\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"170\" y=\"195\" text-anchor=\"middle\">finally { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"170\" y=\"213\" text-anchor=\"middle\">どちらの道でも通る</text>\n  <rect class=\"fig-box-accent\" x=\"430\" y=\"178\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"530\" y=\"195\" text-anchor=\"middle\">finally { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"530\" y=\"213\" text-anchor=\"middle\">どちらの道でも通る</text>\n\n  <line class=\"fig-line\" x1=\"170\" y1=\"224\" x2=\"170\" y2=\"240\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"530\" y1=\"224\" x2=\"530\" y2=\"240\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-dim\" x=\"70\" y=\"244\" width=\"200\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim\" x=\"170\" y=\"264\" text-anchor=\"middle\">次の処理へ</text>\n  <rect class=\"fig-box-dim\" x=\"430\" y=\"244\" width=\"200\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim\" x=\"530\" y=\"264\" text-anchor=\"middle\">次の処理へ</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"306\" text-anchor=\"middle\">一致する catch が無いときも、finally を実行してから呼び出し元へ例外が伝わる</text>\n</svg>\n```\n\n部屋を使ったら「うまくいっても失敗しても電気を消して帰る」ような後片付けを書く場所です。`catch` を省いた `try Ellipsis finally Ellipsis` だけでも書けます（例外は呼び出し元へ飛びますが、飛ぶ直前に `finally` が走ります）。\n\n※ファイルなどの `AutoCloseable` は、現在は `try-with-resources`（`13-5`）で閉じるのが基本です。\n\n## `return` しても `finally` は先に走る\n\n`try` の中で `return` しても、呼び出し元へ戻る直前に `finally` が差し込まれます。\n\n```java\nstatic String f() {\n    try {\n        return \"A\";\n    } finally {\n        System.out.println(\"B\");   // \"A\" が返る前に必ず出力される\n    }\n}\n```\n\n`System.out.println(f());` と呼ぶと、先に `B`、あとから戻り値の `A` が出力されます。\n\n> ⚠️ 間違えやすい点 … `finally` の中に `return` を書くと、`try` や `catch` の戻り値や例外を上書きして消してしまいます。`finally` には `return` を書かず、後片付けだけにとどめます。\n\n:::more `finally` が動かない例外的な場面\n`System.exit(...)` や `Runtime.halt(...)` でJVMを終了した場合、プロセスが強制終了・クラッシュした場合、\nまたは処理が `try` から永久に抜けない場合など、`finally` が実行されない状況もあります。\nしたがって「どんな状況でも必ず」ではなく、**JVMが通常どおり制御を移す際に実行される**と理解してください。\n:::\n\n:::more 豆知識：`finally` の英語イメージ\n英語の **`finally`** は「最後に・結局は」という意味です。成功しても例外で中断しても、このブロックを出る「最後に必ず済ませる後片付け」を書く場所です。\n:::",
+      "explanation": "この回でできるようになること … **処理が成功しても途中でエラーになっても、最後に必ず後片付けが実行される安心な流れを作れるようになる**。\n\n## 例外が起きても、起きなくても必ず通る\n\n`try` には **`finally`** ブロックを付けられます。ここに書いた処理は、**例外が起きても起きなくても、`try` や `catch` を抜ける直前に必ず実行されます**。\n\n```java\ntry {\n    System.out.println(\"処理をする\");\n} catch (Exception e) {\n    System.out.println(\"例外を受け止めた\");\n} finally {\n    System.out.println(\"必ず後片付け\");\n}\n```\n\n```svg 例外が起きても起きなくても、`finally` を通ってから次へ進む\n<svg viewBox=\"0 0 720 318\">\n  <text class=\"fig-t fig-title\" x=\"170\" y=\"22\" text-anchor=\"middle\">① 例外が起きなかったとき</text>\n  <text class=\"fig-t fig-title\" x=\"530\" y=\"22\" text-anchor=\"middle\">② try の途中で例外が起きたとき</text>\n\n  <rect class=\"fig-box\" x=\"70\" y=\"40\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"170\" y=\"60\" text-anchor=\"middle\">try { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"170\" y=\"80\" text-anchor=\"middle\">最後まで実行される</text>\n  <line class=\"fig-line\" x1=\"170\" y1=\"96\" x2=\"170\" y2=\"174\" marker-end=\"arrow\"/>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"182\" y=\"134\">catch は飛ばす</text>\n\n  <rect class=\"fig-box\" x=\"430\" y=\"40\" width=\"200\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"530\" y=\"60\" text-anchor=\"middle\">try { ... }</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"530\" y=\"80\" text-anchor=\"middle\">例外が発生 — 残りは実行されない</text>\n  <line class=\"fig-line-ng\" x1=\"530\" y1=\"96\" x2=\"530\" y2=\"110\" marker-end=\"arrow-ng\"/>\n  <rect class=\"fig-box\" x=\"430\" y=\"114\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono\" x=\"530\" y=\"131\" text-anchor=\"middle\">catch { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"530\" y=\"149\" text-anchor=\"middle\">最初に一致した1つだけ</text>\n  <line class=\"fig-line\" x1=\"530\" y1=\"160\" x2=\"530\" y2=\"174\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-box-accent\" x=\"70\" y=\"178\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"170\" y=\"195\" text-anchor=\"middle\">finally { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"170\" y=\"213\" text-anchor=\"middle\">どちらの道でも通る</text>\n  <rect class=\"fig-box-accent\" x=\"430\" y=\"178\" width=\"200\" height=\"46\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-t-accent\" x=\"530\" y=\"195\" text-anchor=\"middle\">finally { ... }</text>\n  <text class=\"fig-t fig-t-dim fig-small\" x=\"530\" y=\"213\" text-anchor=\"middle\">どちらの道でも通る</text>\n\n  <line class=\"fig-line\" x1=\"170\" y1=\"224\" x2=\"170\" y2=\"240\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"530\" y1=\"224\" x2=\"530\" y2=\"240\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-dim\" x=\"70\" y=\"244\" width=\"200\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim\" x=\"170\" y=\"264\" text-anchor=\"middle\">次の処理へ</text>\n  <rect class=\"fig-box-dim\" x=\"430\" y=\"244\" width=\"200\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-t-dim\" x=\"530\" y=\"264\" text-anchor=\"middle\">次の処理へ</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"306\" text-anchor=\"middle\">一致する catch が無いときも、finally を実行してから呼び出し元へ例外が伝わる</text>\n</svg>\n```\n\n部屋を使ったら「うまくいっても失敗しても電気を消して帰る」ような後片付けを書く場所です。`catch` を省いた `try { … } finally { … }` だけでも書けます（例外は呼び出し元へ飛びますが、飛ぶ直前に `finally` が走ります）。\n\n※ファイルなどの `AutoCloseable` は、現在は `try-with-resources`（`13-5`）で閉じるのが基本です。\n\n## `return` しても `finally` は先に走る\n\n`try` の中で `return` しても、呼び出し元へ戻る直前に `finally` が差し込まれます。\n\n```java\nstatic String f() {\n    try {\n        return \"A\";\n    } finally {\n        System.out.println(\"B\");   // \"A\" が返る前に必ず出力される\n    }\n}\n```\n\n`System.out.println(f());` と呼ぶと、先に `B`、あとから戻り値の `A` が出力されます。\n\n> ⚠️ 間違えやすい点 … `finally` の中に `return` を書くと、`try` や `catch` の戻り値や例外を上書きして消してしまいます。`finally` には `return` を書かず、後片付けだけにとどめます。\n\n:::more `finally` が動かない例外的な場面\n`System.exit(...)` や `Runtime.halt(...)` でJVMを終了した場合、プロセスが強制終了・クラッシュした場合、\nまたは処理が `try` から永久に抜けない場合など、`finally` が実行されない状況もあります。\nしたがって「どんな状況でも必ず」ではなく、**JVMが通常どおり制御を移す際に実行される**と理解してください。\n:::\n\n:::more 豆知識：`finally` の英語イメージ\n英語の **`finally`** は「最後に・結局は」という意味です。成功しても例外で中断しても、このブロックを出る「最後に必ず済ませる後片付け」を書く場所です。\n:::",
       "samples": [
         {
           "caption": "return しても finally が先に走る",
@@ -537,6 +537,56 @@
           ],
           "answer": 3,
           "explanation": "`throw` が実行された瞬間にその下の `return \"正常\";` は飛ばされ、対応する `catch` へ処理が移ります。`catch` を飛ばしてすぐ抜けることはなく、`catch` の `return \"異常\";` で戻る直前にも `finally` は必ず1回実行されます。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "required": false,
+          "task": "実際の開発では、**見つけた側は投げるだけ**、受け止めるのは呼び出した側、と分けることが多いです。その形で書きます。\n\n1個120円の商品の金額を返す `price(int quantity)` を書いてください。おかしな個数のときは、**理由を付けて** `IllegalArgumentException` を投げます。\n\n| 個数 | すること |\n|---|---|\n| `1` より小さい | `個数は1以上にしてください` という理由で投げる |\n| `99` より大きい | `一度に買えるのは99個までです` という理由で投げる |\n| それ以外 | 金額（個数 × `120`）を返す |\n\n受け止めて理由を出力する側は、ひな形にあります。`price` の中に `try` は書きません。\n\n入力は、1行目に件数 `n`（1以上）、2行目に `n` 個の個数です。`3` / `2 0 100` なら、出力はこうです。\n\n```\n240円\nエラー: 個数は1以上にしてください\nエラー: 一度に買えるのは99個までです\n```",
+          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n\n    static int price(int quantity) {\n        // TODO: 1〜99 でなければ例外を投げ、そうでなければ金額を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            int quantity = sc.nextInt();\n            try {\n                System.out.println(price(quantity) + \"円\");\n            } catch (IllegalArgumentException e) {\n                System.out.println(\"エラー: \" + e.getMessage());\n            }\n        }\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "ふつう・0・100",
+              "stdin": "3\n2 0 100",
+              "expected": "240円\nエラー: 個数は1以上にしてください\nエラー: 一度に買えるのは99個までです"
+            },
+            {
+              "label": "1件だけ",
+              "stdin": "1\n10",
+              "expected": "1200円"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "境目の1と99",
+              "stdin": "2\n1 99",
+              "expected": "120円\n11880円"
+            },
+            {
+              "label": "マイナス",
+              "stdin": "1\n-5",
+              "expected": "エラー: 個数は1以上にしてください"
+            },
+            {
+              "label": "エラーのあとも続く",
+              "stdin": "3\n0 3 500",
+              "expected": "エラー: 個数は1以上にしてください\n360円\nエラー: 一度に買えるのは99個までです"
+            }
+          ],
+          "hints": [
+            "`if (quantity < 1) { throw new IllegalArgumentException(\"…\"); }` の形で、理由の文をそのまま渡します。",
+            "`throw` でメソッドを抜けるので、`else` は要りません。2つの `if` のあとに `return quantity * 120;` と書きます。"
+          ],
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static int price(int quantity) {\n        if (quantity < 1) {\n            throw new IllegalArgumentException(\"個数は1以上にしてください\");\n        }\n        if (quantity > 99) {\n            throw new IllegalArgumentException(\"一度に買えるのは99個までです\");\n        }\n        return quantity * 120;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            int quantity = sc.nextInt();\n            try {\n                System.out.println(price(quantity) + \"円\");\n            } catch (IllegalArgumentException e) {\n                System.out.println(\"エラー: \" + e.getMessage());\n            }\n        }\n    }\n}\n",
+          "solutionNote": "`price` は「おかしい」と知らせるだけで、画面にどう出すかは決めません。呼び出す側は、画面なら文を出し、別の場面では処理をやめる、と選べます。先におかしい場合を投げておくと、最後の行は正しい個数だけを考えて書けます。",
+          "sourceChecks": [
+            {
+              "pattern": "throw\\s+new\\s+IllegalArgumentException",
+              "minimum": 2,
+              "message": "おかしな個数のときは、2つの場合とも `throw new IllegalArgumentException(...)` で投げてください。"
+            }
+          ]
         }
       ]
     },

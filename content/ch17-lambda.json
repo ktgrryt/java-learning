@@ -18,7 +18,11 @@
     },
     {
       "id": "ch17-o4",
-      "text": "`Comparator` を組み立てて、複数のキーで並べ替えられる"
+      "text": "`Comparator` と `Comparable` を使い分けて、複数のキーで並べ替えられる"
+    },
+    {
+      "id": "ch17-o5",
+      "text": "`merge` と `computeIfAbsent` にラムダを渡して、Mapで集計とグループ分けを書ける"
     }
   ],
   "lessons": [
@@ -206,7 +210,7 @@
       "objectiveIds": [
         "ch17-o2"
       ],
-      "explanation": "この回でできるようになること … **「偶数だけ」といった条件を部品として自由に組み合わせ、一覧の絞り込みや削除をすっきり書けるようになる**。\n\n## 標準の関数型インターフェース\n\n自分で `Calc` を作ったように、よく使う形は **`java.util.function`** に用意されています。\n自分で宣言しなくても使えます。\n\nまずは **`Predicate<T>`** です。「条件を判定する」ためのもので、\nメソッドは `test` の1つだけ、戻り値は `boolean` です。\n\n```java\nimport java.util.function.Predicate;\n\nPredicate<Integer> isEven = n -> n % 2 == 0;\n\nSystem.out.println(isEven.test(4));      // true\nSystem.out.println(isEven.test(5));      // false\n```\n\n「条件」を変数に入れて持ち回せるようになります。\n\n## 組み合わせる\n\n`Predicate` には `default` メソッド（第12章）が用意されていて、条件をつなげられます。\n\n| メソッド | 意味 |\n|---|---|\n| `and(other)` | 両方が真 |\n| `or(other)` | どちらかが真 |\n| `negate()` | 反転する |\n\n```java\nPredicate<Integer> isEven = n -> n % 2 == 0;\nPredicate<Integer> isPositive = n -> n > 0;\n\nPredicate<Integer> bothOk = isEven.and(isPositive);\nPredicate<Integer> isOdd = isEven.negate();\n```\n\n## removeIf — 条件に合うものを消す\n\n`List` には `Predicate` を渡せるメソッドがあります。**`removeIf`** です。\n\n```java\nList<Integer> list = new ArrayList<>(List.of(1, 2, 3, 4, 5));\nlist.removeIf(n -> n % 2 == 0);        // 偶数を削除\nSystem.out.println(list);              // [1, 3, 5]\n```\n\n第16章で見た「ループの中で削除すると添字がずれる」問題を、これが解決します。\n`removeIf` は内部で安全に要素をたどりながら削除してくれる仕組み（`Iterator`）を使っているため、\n取りこぼしも `ConcurrentModificationException` も起きません。\n\n`while (list.contains(v))` でくり返す必要もありません。**1行で全部消えます**。\n\n```java\nlist.removeIf(n -> n == v);            // 値 v をすべて削除\n```\n\n> ⚠️ 間違えやすい点 … `removeIf` は不変リストには使えません。`List.of(...)` に対して呼ぶと `UnsupportedOperationException` です（第16章）。\n\n## マイナスの余りに注意\n\n「偶数か」を `n % 2 == 0` と書くのは正しいですが、\n「奇数か」を **`n % 2 == 1` と書くと間違い** です。\n\n```java\nSystem.out.println(-3 % 2);        // -1（1 ではない）\n```\n\nJavaの `%` は **左側の符号** を引き継ぎます。そのため負の奇数では `-1` になり、\n`== 1` の判定をすり抜けてしまいます。\n\n```java\nn % 2 == 1        // ❌ 負の奇数を見落とす\nn % 2 != 0        // ✅ どんな数でも正しい\n```\n\n> 💡 `0` は偶数です。`0 % 2` は `0` なので、`n % 2 == 0` で正しく判定されます。\n\n:::more 豆知識：`Predicate`（述語）の名前の由来\n英語の **`predicate`** は論理学で「〜である／〜を満たす」と真偽を判定する「述語」を意味します。「偶数である」「空でない」のように、値を受け取って `true` か `false` を返す条件式そのものを表す名前です。\n:::",
+      "explanation": "この回でできるようになること … **「偶数だけ」といった条件を部品として自由に組み合わせ、一覧の絞り込みや削除をすっきり書けるようになる**。\n\n## 標準の関数型インターフェース\n\n自分で `Calc` を作ったように、よく使う形は **`java.util.function`** に用意されています。\n自分で宣言しなくても使えます。\n\nまずは **`Predicate<T>`** です。「条件を判定する」ためのもので、\nメソッドは `test` の1つだけ、戻り値は `boolean` です。\n\n```java\nimport java.util.function.Predicate;\n\nPredicate<Integer> isEven = n -> n % 2 == 0;\n\nSystem.out.println(isEven.test(4));      // true\nSystem.out.println(isEven.test(5));      // false\n```\n\n「条件」を変数に入れて持ち回せるようになります。\n\n## 組み合わせる\n\n`Predicate` には `default` メソッド（第12章）が用意されていて、条件をつなげられます。\n\n| メソッド | 意味 |\n|---|---|\n| `and(other)` | 両方が真 |\n| `or(other)` | どちらかが真 |\n| `negate()` | 反転する |\n\n```java\nPredicate<Integer> isEven = n -> n % 2 == 0;\nPredicate<Integer> isPositive = n -> n > 0;\n\nPredicate<Integer> bothOk = isEven.and(isPositive);\nPredicate<Integer> isOdd = isEven.negate();\n```\n\n## removeIf — 条件に合うものを消す\n\n`List` には `Predicate` を渡せるメソッドがあります。**`removeIf`** です。\n\n```java\nList<Integer> list = new ArrayList<>(List.of(1, 2, 3, 4, 5));\nlist.removeIf(n -> n % 2 == 0);        // 偶数を削除\nSystem.out.println(list);              // [1, 3, 5]\n```\n\n第16章で見た「ループの中で削除すると添字がずれる」問題を、これが解決します。\nどれを消すかを先に全部調べてから、残りをまとめて詰め直してくれるので、\n取りこぼしも `ConcurrentModificationException` も起きません。\n\n`while (list.contains(v))` でくり返す必要もありません。**1行で全部消えます**。\n\n```java\nlist.removeIf(n -> n == v);            // 値 v をすべて削除\n```\n\n> ⚠️ 間違えやすい点 … `removeIf` は不変リストには使えません。`List.of(...)` に対して呼ぶと `UnsupportedOperationException` です（第16章）。\n\n## マイナスの余りに注意\n\n「偶数か」を `n % 2 == 0` と書くのは正しいですが、\n「奇数か」を **`n % 2 == 1` と書くと間違い** です。\n\n```java\nSystem.out.println(-3 % 2);        // -1（1 ではない）\n```\n\nJavaの `%` は **左側の符号** を引き継ぎます。そのため負の奇数では `-1` になり、\n`== 1` の判定をすり抜けてしまいます。\n\n```java\nn % 2 == 1        // ❌ 負の奇数を見落とす\nn % 2 != 0        // ✅ どんな数でも正しい\n```\n\n> 💡 `0` は偶数です。`0 % 2` は `0` なので、`n % 2 == 0` で正しく判定されます。\n\n:::more 豆知識：`Predicate`（述語）の名前の由来\n英語の **`predicate`** は論理学で「〜である／〜を満たす」と真偽を判定する「述語」を意味します。「偶数である」「空でない」のように、値を受け取って `true` か `false` を返す条件式そのものを表す名前です。\n:::",
       "samples": [
         {
           "caption": "Predicate を作って組み合わせる",
@@ -459,6 +463,61 @@
           "answer": 0,
           "explanation": "`Consumer` は「受け取って終わり」で戻り値がありません。値を返すのは `Function`（`apply`）、引数なしで返すのは `Supplier`（`get`）、`boolean` を返すのは `Predicate`（`test`）です。"
         }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "required": false,
+          "task": "今度は、部品を **受け取る側** のメソッドを書きます。「どう変えるか」と「無いときに何を返すか」を、呼び出す側が決められるようにします。\n\n`static String convert(String text, Function<String, String> change, Supplier<String> whenEmpty)` を作ってください。\n\n- `text` が `none` なら、`whenEmpty` が作る値を返す\n- それ以外なら、`text` を `change` で変えた値を返す\n\n入力は、空白を含まない1語です。違う部品を渡して2回呼ぶ行は、ひな形にあります。`tea` なら、出力はこうです。\n\n```\nTEA\nteatea\n```\n\n`none` なら、出力はこうです。\n\n```\nからです\n-\n```",
+          "starterCode": "import java.util.Scanner;\nimport java.util.function.Function;\nimport java.util.function.Supplier;\n\npublic class Main {\n\n    // convert(String text, Function<String, String> change, Supplier<String> whenEmpty) を作る\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String text = sc.next();\n\n        /* 書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(convert(text, s -> s.toUpperCase(), () -> \"からです\"));\n        System.out.println(convert(text, s -> s + s, () -> \"-\"));\n        ここまで */\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "ふつうの語",
+              "stdin": "tea",
+              "expected": "TEA\nteatea"
+            },
+            {
+              "label": "none",
+              "stdin": "none",
+              "expected": "からです\n-"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "1文字",
+              "stdin": "x",
+              "expected": "X\nxx"
+            },
+            {
+              "label": "noneで始まる別の語",
+              "stdin": "nonesuch",
+              "expected": "NONESUCH\nnonesuchnonesuch"
+            },
+            {
+              "label": "大文字のNONE",
+              "stdin": "NONE",
+              "expected": "NONE\nNONENONE"
+            }
+          ],
+          "hints": [
+            "`Function` は `change.apply(text)`、`Supplier` は `whenEmpty.get()` で動かします。",
+            "`if (text.equals(\"none\")) { return whenEmpty.get(); }` のあとに、`return change.apply(text);` と書きます。"
+          ],
+          "solution": "import java.util.Scanner;\nimport java.util.function.Function;\nimport java.util.function.Supplier;\n\npublic class Main {\n\n    static String convert(String text, Function<String, String> change, Supplier<String> whenEmpty) {\n        if (text.equals(\"none\")) {\n            return whenEmpty.get();\n        }\n        return change.apply(text);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String text = sc.next();\n\n        System.out.println(convert(text, s -> s.toUpperCase(), () -> \"からです\"));\n        System.out.println(convert(text, s -> s + s, () -> \"-\"));\n    }\n}\n",
+          "solutionNote": "ラムダを渡しただけでは、まだ何も動いていません。`apply` や `get` を呼んだときに初めて動きます。だから `whenEmpty` の中身は、値が無いときだけ作られます。",
+          "sourceChecks": [
+            {
+              "pattern": "\\.\\s*apply\\s*\\(",
+              "minimum": 1,
+              "message": "変換は `change.apply(text)` で行ってください。"
+            },
+            {
+              "pattern": "\\.\\s*get\\s*\\(",
+              "minimum": 1,
+              "message": "無いときの値は `whenEmpty.get()` で受け取ってください。"
+            }
+          ]
+        }
       ]
     },
     {
@@ -564,7 +623,7 @@
       "objectiveIds": [
         "ch17-o4"
       ],
-      "explanation": "この回でできるようになること … **一覧のデータを長さ順や辞書順など好きなルールで自在に並べ替え、同順位の扱いまで細かく整えられるようになる**。\n\n## 並べ替えの規則を渡す\n\n`List.sort` には並べ方を表す **`Comparator`** を渡します。\n\n```java\nList<String> words = new ArrayList<>(List.of(\"banana\", \"apple\", \"fig\"));\nwords.sort(Comparator.naturalOrder());\n```\n\n`compare(a, b)` は、`a` が前なら負、同じ扱いなら `0`、後なら正を返します。\n必要なのは符号であり、差そのものではありません。整数値を単純に `a - b` とするとオーバーフローして\n符号が逆転することがあるため、**`Integer.compare(a, b)` を使います**。\n\n```java\nwords.sort((s1, s2) -> Integer.compare(s1.length(), s2.length()));\n```\n\nこの例の文字列長では実際にオーバーフローしませんが、比較の定型として `compare` を使う習慣を付けます。\n\n## 用意されている Comparator\n\n| 書き方 | 意味 |\n|---|---|\n| `Comparator.naturalOrder()` | 自然順 |\n| `Comparator.reverseOrder()` | 自然順の逆 |\n| `Comparator.comparing(f)` | `f` で取り出した値で比較 |\n| `Comparator.comparingInt(f)` | `int` のキーで比較 |\n| `.reversed()` | 並び順を逆にする |\n| `.thenComparing(other)` | 同じ扱いのときの次の基準 |\n\n```java\nwords.sort(Comparator.comparingInt(String::length));\nwords.sort(Comparator.comparingInt(String::length).reversed());\n```\n\n## 同じだったときの決め方\n\n```java\nwords.sort(Comparator.comparingInt(String::length)\n        .thenComparing(Comparator.naturalOrder()));\n```\n\nラムダで同じ規則を書く場合も、差ではなく `Integer.compare` を使います。\n\n```java\nwords.sort((s1, s2) -> {\n    int byLength = Integer.compare(s1.length(), s2.length());\n    return byLength != 0 ? byLength : s1.compareTo(s2);\n});\n```\n\n`List.sort` は安定ソートなので、比較結果が `0` の要素どうしは元の相対順序が保たれます。\nまた、リスト自身を変更するため、元を残すなら `new ArrayList<>(元のリスト)` でコピーします。\n`List.of(...)` のような変更不可リストは並べ替えられず、`UnsupportedOperationException` になります。\n\n:::more クラス自身に順序を持たせる — `Comparable`（この回の問題では使いません）\n`Comparator` は「並べ替えの規則を **外から渡す**」やり方でした。\n一方、クラス自身が「自分たちの自然な順序」を持つこともできます。それが `Comparable` です。\n\n```java\nclass Item implements Comparable<Item> {\n    String name;\n    int price;\n\n    @Override\n    public int compareTo(Item other) {\n        return Integer.compare(this.price, other.price);\n    }\n}\n```\n\n`compareTo` の戻り値の決まりは、14-3 で見た `String` の `compareTo` と同じです。\n\n| 戻り値 | 意味 |\n|---|---|\n| 負 | 自分が前 |\n| `0` | 順序は同じ |\n| 正 | 自分が後 |\n\n規則を実装しておけば、渡さずに並べ替えられます。\n\n```java\nitems.sort(Comparator.naturalOrder());   // Comparable の順序で並ぶ\n```\n\n第16章の `TreeSet` や `TreeMap` がキーを勝手に並べてくれたのも、`Integer` や `String` が\n`Comparable` を実装しているからです。自分のクラスを `TreeSet` へ入れたいときは、\n`Comparable` を実装するか、`Comparator` を渡す必要があります。\n\n### どちらを使うか\n\n| 場面 | 向いているほう |\n|---|---|\n| そのクラスに「これが自然」と言える順序が1つある | `Comparable` |\n| 場面ごとに違う順序で並べたい | `Comparator` |\n\n> ⚠️ 間違えやすい点 … `compareTo` が `0` を返す2つは「同じ順序」ですが、`equals` が\n> `true` を返すとは限りません。`TreeSet` は **`compareTo` の結果で重複を判断する** ので、\n> `equals` と食い違うと「`equals` では別物なのに `TreeSet` へ入らない」ことが起きます。\n> 順序と等価は、そろえておくのが安全です（10-4）。\n:::",
+      "explanation": "この回でできるようになること … **一覧のデータを長さ順や辞書順など好きなルールで自在に並べ替え、同順位の扱いまで細かく整えられるようになる**。\n\n## 並べ替えの規則を渡す\n\n`List.sort` には並べ方を表す **`Comparator`** を渡します。\n\n```java\nList<String> words = new ArrayList<>(List.of(\"banana\", \"apple\", \"fig\"));\nwords.sort(Comparator.naturalOrder());\n```\n\n`compare(a, b)` は、`a` が前なら負、同じ扱いなら `0`、後なら正を返します。\n必要なのは符号であり、差そのものではありません。整数値を単純に `a - b` とするとオーバーフローして\n符号が逆転することがあるため、**`Integer.compare(a, b)` を使います**。\n\n```java\nwords.sort((s1, s2) -> Integer.compare(s1.length(), s2.length()));\n```\n\nこの例の文字列長では実際にオーバーフローしませんが、比較の定型として `compare` を使う習慣を付けます。\n\n## 用意されている Comparator\n\n| 書き方 | 意味 |\n|---|---|\n| `Comparator.naturalOrder()` | 自然順 |\n| `Comparator.reverseOrder()` | 自然順の逆 |\n| `Comparator.comparing(f)` | `f` で取り出した値で比較 |\n| `Comparator.comparingInt(f)` | `int` のキーで比較 |\n| `.reversed()` | 並び順を逆にする |\n| `.thenComparing(other)` | 同じ扱いのときの次の基準 |\n\n```java\nwords.sort(Comparator.comparingInt(String::length));\nwords.sort(Comparator.comparingInt(String::length).reversed());\n```\n\n## 同じだったときの決め方\n\n```java\nwords.sort(Comparator.comparingInt(String::length)\n        .thenComparing(Comparator.naturalOrder()));\n```\n\nラムダで同じ規則を書く場合も、差ではなく `Integer.compare` を使います。\n\n```java\nwords.sort((s1, s2) -> {\n    int byLength = Integer.compare(s1.length(), s2.length());\n    return byLength != 0 ? byLength : s1.compareTo(s2);\n});\n```\n\n`List.sort` は安定ソートなので、比較結果が `0` の要素どうしは元の相対順序が保たれます。\nまた、リスト自身を変更するため、元を残すなら `new ArrayList<>(元のリスト)` でコピーします。\n`List.of(...)` のような変更不可リストは並べ替えられず、`UnsupportedOperationException` になります。\n\n> 💡 並べ方をクラス自身に持たせて、`Comparator` を渡さずに並べる方法もあります。次の回で扱います。",
       "samples": [
         {
           "caption": "いろいろな順で並べ替える",
@@ -725,6 +784,280 @@
           ],
           "answer": 1,
           "explanation": "`.reversed()` は、**そこまでに組み立てた並び順の全体**を逆にします。長い順になるのと同時に、同じ文字数の並びも辞書順の逆になります。文字数だけを逆にしたいときは `comparingInt(String::length).reversed().thenComparing(Comparator.naturalOrder())` と、文字数のすぐうしろに付けます。書く場所はどこでもよく、コンパイルは通ります。元の順が残るのは、2つ目の基準が無いときです。"
+        }
+      ]
+    },
+    {
+      "id": "17-7",
+      "title": "Comparable — クラスに自然な並び順を持たせる",
+      "objectiveIds": [
+        "ch17-o4"
+      ],
+      "explanation": "この回でできるようになること … **自分で作ったクラスに「自然な並び順」を持たせ、並べ替えや自動で並ぶ入れ物でそのまま使えるようになる**。\n\n## 自作のクラスは、そのままでは並べられない\n\n`Integer` や `String` のリストは、何も教えなくても並べ替えられます。「小さい順」「辞書順」と、クラス自身が並び順を知っているからです。\n\n自分で作った `Item`（商品）は、値段の順か名前の順か、Javaには分かりません。そこで、クラスに **自然な並び順** を1つ持たせます。`Comparable` インターフェースを実装し、`compareTo` を書きます。\n\n```java\nclass Item implements Comparable<Item> {\n    String name;\n    int price;\n\n    Item(String name, int price) {\n        this.name = name;\n        this.price = price;\n    }\n\n    @Override\n    public int compareTo(Item other) {\n        return Integer.compare(this.price, other.price);   // 値段の安い順\n    }\n}\n```\n\n`compareTo` は、**自分（`this`）と相手（`other`）** を比べて答えます。\n\n| 戻り値 | 意味 |\n|---|---|\n| 負 | 自分が前 |\n| `0` | 順序は同じ |\n| 正 | 自分が後 |\n\n`Integer.compare(this.price, other.price)` は小さい順です。大きい順にしたいときは、`Integer.compare(other.price, this.price)` と **入れ替えます**。\n\n## 並び順を渡さずに使える\n\n```java\nCollections.sort(items);              // compareTo の順に並べ替える\nItem cheapest = Collections.min(items);\n```\n\n`Collections`（`java.util`）は、リストを扱う便利なメソッドを集めたクラスです。`sort` のほかに、`min` `max` `reverse` などがあります。\n\n`TreeSet` や `TreeMap`（第16章）に入れたときも、この順に並びます。\n\n## 2つ目の基準\n\n値段が同じなら名前の順、のように続けるときは、1つ目が `0` のときだけ次を比べます。\n\n```java\n@Override\npublic int compareTo(Item other) {\n    int byPrice = Integer.compare(this.price, other.price);\n    return byPrice != 0 ? byPrice : this.name.compareTo(other.name);\n}\n```\n\n> ⚠️ 間違えやすい点 … `TreeSet` は、`compareTo` が `0` なら **同じものとみなして入れません**。値段だけで比べる `Item` を `TreeSet` に入れると、名前が違っても、同じ値段の2つ目は消えてしまいます。区別したい項目は、全部 `compareTo` で比べます。\n\n## Comparator との使い分け\n\n| 場面 | 向いているほう |\n|---|---|\n| 「これが自然」と言える順序が1つある（日付、番号、版） | `Comparable` |\n| 画面ごとに、違う順で並べたい | `Comparator`（前の回） |\n\n両方あってもかまいません。いつもは `compareTo` の順で並べ、この画面だけ `items.sort(Comparator.comparing(…))` とする、という使い方ができます。\n\n:::more 豆知識：`Comparable` と `Comparator` の見分け方\n`-able` は「〜できる」なので、**`Comparable`** は「比べられる」もの、つまり並べられる側のクラスです。`-or` は「〜する人」なので、**`Comparator`** は「比べる係」、つまり外から渡す審判です。\n:::",
+      "samples": [
+        {
+          "caption": "並び順を渡さずに並べ替える",
+          "code": "import java.util.ArrayList;\nimport java.util.Collections;\nimport java.util.List;\n\nclass Item implements Comparable<Item> {\n    String name;\n    int price;\n\n    Item(String name, int price) {\n        this.name = name;\n        this.price = price;\n    }\n\n    @Override\n    public int compareTo(Item other) {\n        return Integer.compare(this.price, other.price);   // 安い順\n    }\n\n    @Override\n    public String toString() {\n        return name + \"(\" + price + \")\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Item> items = new ArrayList<>();\n        items.add(new Item(\"コーヒー\", 400));\n        items.add(new Item(\"水\", 150));\n        items.add(new Item(\"紅茶\", 350));\n\n        Collections.sort(items);\n        System.out.println(items);\n        System.out.println(\"いちばん安い \" + Collections.min(items));\n    }\n}\n"
+        },
+        {
+          "caption": "compareTo が 0 だと、TreeSet に入らない",
+          "code": "import java.util.TreeSet;\n\nclass Item implements Comparable<Item> {\n    String name;\n    int price;\n\n    Item(String name, int price) {\n        this.name = name;\n        this.price = price;\n    }\n\n    @Override\n    public int compareTo(Item other) {\n        return Integer.compare(this.price, other.price);   // 値段しか見ていない\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        TreeSet<Item> set = new TreeSet<>();\n        System.out.println(set.add(new Item(\"コーヒー\", 400)));\n        System.out.println(set.add(new Item(\"ココア\", 400)));   // 同じ値段なので入らない\n        System.out.println(\"入った数 \" + set.size());\n    }\n}\n"
+        }
+      ],
+      "task": "`Student`（生徒）に、**得点の高い順、同じ得点なら名前の辞書順** という自然な並び順を持たせてください。\n\n1. `Student` に `Comparable<Student>` を実装する\n2. `compareTo` を書く\n3. `main` で、`Collections.sort` を使って `students` を並べ替える\n\n入力は、1行目に人数 `n`（`0` もあります）、続けて `n` 行の「名前 得点」です。出力はひな形にあります。`3` / `sato 80` / `abe 95` / `ito 80` なら、出力はこうです。\n\n```\nabe 95\nito 80\nsato 80\n```",
+      "starterCode": "import java.util.ArrayList;\nimport java.util.Collections;\nimport java.util.List;\nimport java.util.Scanner;\n\n// ① Comparable を実装する\nclass Student {\n    String name;\n    int score;\n\n    Student(String name, int score) {\n        this.name = name;\n        this.score = score;\n    }\n\n    // ② compareTo を書く\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Student> students = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            students.add(new Student(sc.next(), sc.nextInt()));\n        }\n\n        // ③ 並べ替える\n\n        for (Student s : students) {\n            System.out.println(s.name + \" \" + s.score);\n        }\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "同じ得点が2人",
+          "stdin": "3\nsato 80\nabe 95\nito 80",
+          "expected": "abe 95\nito 80\nsato 80"
+        },
+        {
+          "label": "得点がすべて違う",
+          "stdin": "3\na 10\nb 30\nc 20",
+          "expected": "b 30\nc 20\na 10"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "0人",
+          "stdin": "0",
+          "expected": ""
+        },
+        {
+          "label": "1人",
+          "stdin": "1\nkato 60",
+          "expected": "kato 60"
+        },
+        {
+          "label": "全員が同じ得点",
+          "stdin": "3\nc 50\na 50\nb 50",
+          "expected": "a 50\nb 50\nc 50"
+        },
+        {
+          "label": "0点が混ざる",
+          "stdin": "3\nx 0\ny 100\nz 0",
+          "expected": "y 100\nx 0\nz 0"
+        }
+      ],
+      "hints": [
+        "クラスの宣言は `class Student implements Comparable<Student> {`、メソッドは `public int compareTo(Student other)` です。`@Override` も付けます。",
+        "得点は高い順なので、`Integer.compare(other.score, this.score)` と、相手を先に書きます。",
+        "得点の比較を変数に入れ、`0` でなければそれを返します。`0` なら `this.name.compareTo(other.name)` を返します。"
+      ],
+      "solution": "import java.util.ArrayList;\nimport java.util.Collections;\nimport java.util.List;\nimport java.util.Scanner;\n\nclass Student implements Comparable<Student> {\n    String name;\n    int score;\n\n    Student(String name, int score) {\n        this.name = name;\n        this.score = score;\n    }\n\n    @Override\n    public int compareTo(Student other) {\n        int byScore = Integer.compare(other.score, this.score);\n        return byScore != 0 ? byScore : this.name.compareTo(other.name);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Student> students = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            students.add(new Student(sc.next(), sc.nextInt()));\n        }\n\n        Collections.sort(students);\n\n        for (Student s : students) {\n            System.out.println(s.name + \" \" + s.score);\n        }\n    }\n}\n",
+      "solutionNote": "高い順にするには、`this` と `other` を入れ替えます。`-Integer.compare(…)` と符号を変えても動きますが、入れ替えのほうが、どちら向きなのかを読み取りやすくなります。",
+      "sourceChecks": [
+        {
+          "pattern": "implements\\s+Comparable\\s*<\\s*Student\\s*>",
+          "minimum": 1,
+          "message": "`Student` に `Comparable<Student>` を実装してください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "アプリの版（バージョン）を並べます。`1.9` の次は `1.10` です。文字列のまま辞書順で比べると `1.10` が先に来てしまうので、数として比べます。\n\n`Version` の `compareTo` を、**`major` の小さい順、同じなら `minor` の小さい順** になるように書いてください。`main` は、読み込んだ版を `TreeSet` に入れて、並べて出力します。\n\n入力は、1行目に個数 `n`（1以上）、続けて `n` 行の「`major` `minor`」です。同じ版が2回来ることもあります。`4` / `1 10` / `1 9` / `2 0` / `1 9` なら、出力はこうです。\n\n```\n[1.9, 1.10, 2.0]\n最新 2.0\n```",
+          "starterCode": "import java.util.Scanner;\nimport java.util.TreeSet;\n\nclass Version implements Comparable<Version> {\n    int major;\n    int minor;\n\n    Version(int major, int minor) {\n        this.major = major;\n        this.minor = minor;\n    }\n\n    @Override\n    public int compareTo(Version other) {\n        // TODO: major、同じなら minor の小さい順\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    @Override\n    public String toString() {\n        return major + \".\" + minor;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        TreeSet<Version> versions = new TreeSet<>();\n        for (int i = 0; i < n; i++) {\n            versions.add(new Version(sc.nextInt(), sc.nextInt()));\n        }\n        System.out.println(versions);\n        System.out.println(\"最新 \" + versions.last());\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "同じ版が2回",
+              "stdin": "4\n1 10\n1 9\n2 0\n1 9",
+              "expected": "[1.9, 1.10, 2.0]\n最新 2.0"
+            },
+            {
+              "label": "majorだけ違う",
+              "stdin": "2\n3 0\n1 0",
+              "expected": "[1.0, 3.0]\n最新 3.0"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "1個",
+              "stdin": "1\n0 1",
+              "expected": "[0.1]\n最新 0.1"
+            },
+            {
+              "label": "minorだけ違う",
+              "stdin": "3\n1 2\n1 0\n1 1",
+              "expected": "[1.0, 1.1, 1.2]\n最新 1.2"
+            },
+            {
+              "label": "majorが大きく、minorが小さい",
+              "stdin": "2\n2 0\n1 99",
+              "expected": "[1.99, 2.0]\n最新 2.0"
+            }
+          ],
+          "hints": [
+            "`Integer.compare(this.major, other.major)` を変数に入れ、`0` でなければそれを返します。",
+            "`0` のときは `Integer.compare(this.minor, other.minor)` を返します。`major` しか比べないと、`1.9` と `1.10` が「同じもの」とみなされて、片方が消えます。"
+          ],
+          "solution": "import java.util.Scanner;\nimport java.util.TreeSet;\n\nclass Version implements Comparable<Version> {\n    int major;\n    int minor;\n\n    Version(int major, int minor) {\n        this.major = major;\n        this.minor = minor;\n    }\n\n    @Override\n    public int compareTo(Version other) {\n        int byMajor = Integer.compare(this.major, other.major);\n        return byMajor != 0 ? byMajor : Integer.compare(this.minor, other.minor);\n    }\n\n    @Override\n    public String toString() {\n        return major + \".\" + minor;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        TreeSet<Version> versions = new TreeSet<>();\n        for (int i = 0; i < n; i++) {\n            versions.add(new Version(sc.nextInt(), sc.nextInt()));\n        }\n        System.out.println(versions);\n        System.out.println(\"最新 \" + versions.last());\n    }\n}\n",
+          "solutionNote": "`TreeSet` は `compareTo` の結果だけで「同じか」を決めます。`major` と `minor` の両方を比べたので、`1.9` の2回目だけが重複として除かれ、`1.10` は残ります。"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "値段だけを比べる `compareTo` を持つ `Item` を、`TreeSet` に入れます。値段が同じで名前が違う2つを `add` すると、どうなるでしょう。",
+          "choices": [
+            "2つとも入り、名前の順に並ぶ",
+            "1つ目だけが入り、2つ目は入らない",
+            "2つとも入り、入れた順に並ぶ",
+            "2つ目の `add` で例外になる"
+          ],
+          "answer": 1,
+          "explanation": "`TreeSet` は、`compareTo` が `0` を返した相手を **同じもの** とみなします。例外にはならず、`add` が `false` を返すだけなので、消えたことに気づきにくい間違いです。名前の順に並べたいなら、`compareTo` の中で名前も比べます。入れた順を覚えるのは `LinkedHashSet` です。"
+        },
+        {
+          "question": "社員のクラスを、画面Aでは入社日の順、画面Bでは名前の順、画面Cでは部署の順に並べます。どうするのがよいでしょう。",
+          "choices": [
+            "`compareTo` を3つ書いて、画面ごとに呼び分ける",
+            "画面ごとに `compareTo` の中身を書き換える",
+            "並べ方ごとに `Comparator` を作って渡す",
+            "社員のクラスを、画面の数だけ作る"
+          ],
+          "answer": 2,
+          "explanation": "`compareTo` は1つのクラスに1つだけで、呼び分けはできません。画面のたびに書き換えたり、クラスを増やしたりすると、直す場所が増えます。場面ごとに違う順序は、外から渡せる `Comparator` の仕事です。"
+        }
+      ]
+    },
+    {
+      "id": "17-8",
+      "title": "Map とラムダ（merge・computeIfAbsent・forEach）",
+      "objectiveIds": [
+        "ch17-o5"
+      ],
+      "explanation": "この回でできるようになること … **「無ければ作る、あれば足す」という定番の処理を1行で書き、件数の集計やグループ分けをすっきり書けるようになる**。\n\n## 「無ければ〜、あれば〜」を任せる\n\n第16章では、単語の数をこう数えました。\n\n```java\ncounts.put(word, counts.getOrDefault(word, 0) + 1);\n```\n\n取り出して、足して、入れ直しています。`Map` には、この流れを1回で済ませるメソッドがあります。どれも、**何をするかをラムダで渡します**。\n\n| メソッド | キーが無いとき | キーがあるとき |\n|---|---|---|\n| `merge(キー, 値, 合わせ方)` | 値をそのまま入れる | 今の値と渡した値を「合わせ方」で1つにする |\n| `computeIfAbsent(キー, 作り方)` | 「作り方」で作って入れる | 何もしない |\n\n`computeIfAbsent` は、最後に **キーに入っている値を返します**。\n\n## merge … 数える・合計する\n\n```java\nMap<String, Integer> counts = new TreeMap<>();\nfor (String word : List.of(\"tea\", \"coffee\", \"tea\")) {\n    counts.merge(word, 1, (now, add) -> now + add);\n}\nSystem.out.println(counts);   // {coffee=1, tea=2}\n```\n\n「`word` が無ければ `1` を入れる。あれば、今の値に `1` を足す」と読みます。\n\n足し算の `(now, add) -> now + add` は、メソッド参照で `Integer::sum` とも書けます。\n\n2つ目の引数は `1` でなくてもかまいません。`sales.merge(item, amount, Integer::sum)` と書けば、商品ごとの **合計** になります。\n\n## computeIfAbsent … グループに分ける\n\nグループ分けでは、値がリストになります。最初の1件のときだけ、空のリストを作る必要があります。\n\n```java\n// これまでの書き方\nList<String> group = groups.get(key);\nif (group == null) {\n    group = new ArrayList<>();\n    groups.put(key, group);\n}\ngroup.add(word);\n```\n\n`computeIfAbsent` なら、1行です。\n\n```java\ngroups.computeIfAbsent(key, k -> new ArrayList<>()).add(word);\n```\n\n「`key` が無ければ、空のリストを作って入れる。そのリストを受け取って、`word` を足す」と読みます。`k` には、キーが渡されます。\n\n> ⚠️ 間違えやすい点 … `putIfAbsent(key, new ArrayList<>())` は似ていますが、初めてのときに `null` を返します。続けて `.add(word)` と書くと、`NullPointerException` になります。\n\n## forEach … 1組ずつ取り出す\n\nキーと値を1組ずつ使うだけなら、`entrySet()` を回す代わりに `forEach` が使えます。\n\n```java\ncounts.forEach((word, count) -> System.out.println(word + \"=\" + count));\n```\n\n> 💡 出力の順番を決めたいときは、`HashMap` ではなく `TreeMap`（キーの順）か `LinkedHashMap`（入れた順）を使います（第16章）。\n\n:::more `merge` で「大きいほうを残す」（確認クイズに1問出ます）\n「合わせ方」は足し算だけではありません。`best.merge(name, score, Math::max)` と書けば、今の値と新しい値の **大きいほう** が残り、人ごとの最高点になります。\n\n「合わせ方」が `null` を返すと、そのキーは `Map` から消えます。\n:::",
+      "samples": [
+        {
+          "caption": "merge で数える",
+          "code": "import java.util.List;\nimport java.util.Map;\nimport java.util.TreeMap;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> words = List.of(\"tea\", \"coffee\", \"tea\");\n\n        Map<String, Integer> counts = new TreeMap<>();\n        for (String word : words) {\n            counts.merge(word, 1, Integer::sum);\n            System.out.println(word + \" のあと \" + counts);\n        }\n\n        counts.forEach((word, count) -> System.out.println(word + \"=\" + count));\n    }\n}\n"
+        },
+        {
+          "caption": "computeIfAbsent で分ける",
+          "code": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.TreeMap;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> words = List.of(\"fig\", \"apple\", \"kiwi\", \"date\", \"plum\");\n\n        Map<Integer, List<String>> byLength = new TreeMap<>();\n        for (String word : words) {\n            // 長さをキーにして分ける\n            byLength.computeIfAbsent(word.length(), k -> new ArrayList<>()).add(word);\n        }\n\n        byLength.forEach((length, group) -> System.out.println(length + \"文字 \" + group));\n    }\n}\n"
+        }
+      ],
+      "task": "売上の記録から、**商品ごとの合計** を出してください。\n\n1. くり返しの中で、`merge` を使って `totals` に金額を足していく\n2. `forEach` で、1組ずつ `商品=合計` の形で出力する\n\n入力は、1行目に件数 `n`（`0` もあります）、続けて `n` 行の「商品 金額」です。金額は0以上の整数です。`3` / `tea 350` / `coffee 400` / `tea 350` なら、出力はこうです（商品の辞書順。`TreeMap` なので自動で並びます）。\n\n```\ncoffee=400\ntea=700\n```",
+      "starterCode": "import java.util.Map;\nimport java.util.Scanner;\nimport java.util.TreeMap;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Integer> totals = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String item = sc.next();\n            int amount = sc.nextInt();\n            // ① totals に、商品ごとの合計を入れる\n        }\n        // ② 1組ずつ「商品=合計」の形で出力する\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "同じ商品が2回",
+          "stdin": "3\ntea 350\ncoffee 400\ntea 350",
+          "expected": "coffee=400\ntea=700"
+        },
+        {
+          "label": "すべて違う商品",
+          "stdin": "2\nb 10\na 20",
+          "expected": "a=20\nb=10"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "0件",
+          "stdin": "0",
+          "expected": ""
+        },
+        {
+          "label": "同じ商品だけ",
+          "stdin": "4\nx 1\nx 2\nx 3\nx 4",
+          "expected": "x=10"
+        },
+        {
+          "label": "金額が0の記録",
+          "stdin": "3\na 0\nb 5\na 0",
+          "expected": "a=0\nb=5"
+        }
+      ],
+      "hints": [
+        "`totals.merge(item, amount, Integer::sum);` で、無ければ金額をそのまま入れ、あれば足します。",
+        "出力は `totals.forEach((item, total) -> …);` です。変数の名前は、くり返しの外なので `item` をもう一度使えます。"
+      ],
+      "solution": "import java.util.Map;\nimport java.util.Scanner;\nimport java.util.TreeMap;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Integer> totals = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String item = sc.next();\n            int amount = sc.nextInt();\n            totals.merge(item, amount, Integer::sum);\n        }\n        totals.forEach((item, total) -> System.out.println(item + \"=\" + total));\n    }\n}\n",
+      "solutionNote": "`merge` の2つ目の引数は、「初めてのときに入れる値」と「あとから足す値」を兼ねています。件数なら `1`、合計なら金額を渡します。",
+      "sourceChecks": [
+        {
+          "pattern": "\\.\\s*merge\\s*\\(",
+          "minimum": 1,
+          "message": "合計は `merge` を使って書いてください。"
+        },
+        {
+          "pattern": "\\.\\s*forEach\\s*\\(",
+          "minimum": 1,
+          "message": "出力は `forEach` を使って書いてください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "名前とチームの一覧から、**チームごとのメンバー** をまとめてください。`computeIfAbsent` を使って、`members` にチームごとのリストを作ります。出力はひな形にあります。\n\n入力は、1行目に人数 `n`（`0` もあります）、続けて `n` 行の「名前 チーム」です。`3` / `sato red` / `abe blue` / `ito red` なら、出力はこうです（チームは辞書順、名前は入力順）。\n\n```\nblue 1人 [abe]\nred 2人 [sato, ito]\n```",
+          "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.Scanner;\nimport java.util.TreeMap;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, List<String>> members = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            String team = sc.next();\n            // team ごとのリストに、name を足す\n        }\n        members.forEach((team, names) ->\n                System.out.println(team + \" \" + names.size() + \"人 \" + names));\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "2チーム",
+              "stdin": "3\nsato red\nabe blue\nito red",
+              "expected": "blue 1人 [abe]\nred 2人 [sato, ito]"
+            },
+            {
+              "label": "1人だけ",
+              "stdin": "1\nkato green",
+              "expected": "green 1人 [kato]"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "0人",
+              "stdin": "0",
+              "expected": ""
+            },
+            {
+              "label": "全員が同じチーム",
+              "stdin": "3\nc x\na x\nb x",
+              "expected": "x 3人 [c, a, b]"
+            },
+            {
+              "label": "同じ名前の人がいる",
+              "stdin": "3\nito red\nito blue\nito red",
+              "expected": "blue 1人 [ito]\nred 2人 [ito, ito]"
+            }
+          ],
+          "hints": [
+            "`members.computeIfAbsent(team, k -> new ArrayList<>())` は、そのチームのリストを返します。",
+            "返ってきたリストに、続けて `.add(name)` と書きます。"
+          ],
+          "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.Scanner;\nimport java.util.TreeMap;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, List<String>> members = new TreeMap<>();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            String team = sc.next();\n            members.computeIfAbsent(team, k -> new ArrayList<>()).add(name);\n        }\n        members.forEach((team, names) ->\n                System.out.println(team + \" \" + names.size() + \"人 \" + names));\n    }\n}\n",
+          "solutionNote": "`computeIfAbsent` は、作ったときも、すでにあったときも、入っているリストを返します。だから、初めてかどうかを気にせずに `.add` を続けられます。",
+          "sourceChecks": [
+            {
+              "pattern": "computeIfAbsent\\s*\\(",
+              "minimum": 1,
+              "message": "グループ分けは `computeIfAbsent` を使って書いてください。"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`best` に人ごとの最高点を残します。同じ人の点が何度来ても正しく残るのはどれでしょう。",
+          "choices": [
+            "`best.merge(name, score, Integer::sum);`",
+            "`best.putIfAbsent(name, score);`",
+            "`best.put(name, score);`",
+            "`best.merge(name, score, Math::max);`"
+          ],
+          "answer": 3,
+          "explanation": "`Integer::sum` では、最高点ではなく合計になります。`putIfAbsent` は、最初の点だけが残ります。`put` は、最後に来た点で上書きします。`merge` に `Math::max` を渡すと、今の値と新しい値の大きいほうが残ります。"
+        },
+        {
+          "question": "`groups.computeIfAbsent(key, k -> new ArrayList<>()).add(word);` で、`key` がもう入っているとき、`new ArrayList<>()` はどうなるでしょう。",
+          "choices": [
+            "作られず、今あるリストに `word` が足される",
+            "作られて、今あるリストと入れ替わる",
+            "作られて、今あるリストのうしろにつながる",
+            "同じキーなので、例外になる"
+          ],
+          "answer": 0,
+          "explanation": "`IfAbsent` は「無ければ」という意味です。キーがあるときはラムダが動かず、今あるリストがそのまま返ってきます。入れ替わったり、つながったりはしないので、これまでに足したものは残ります。例外にもなりません。"
         }
       ]
     },

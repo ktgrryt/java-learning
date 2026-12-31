@@ -19,6 +19,10 @@
     {
       "id": "ch40-o4",
       "text": "`IntStream` と `mapToLong` で桁あふれを避け、並列処理を避けるべき場面を選べる"
+    },
+    {
+      "id": "ch40-o5",
+      "text": "`anyMatch` `allMatch` `limit` `flatMap` を、判定・件数の制限・入れ子を平らにする場面で使い分けられる"
     }
   ],
   "lessons": [
@@ -420,6 +424,146 @@
           "pattern": "groupingBy\\s*\\(",
           "minimum": 1,
           "message": "単語ごとの件数は `Collectors.groupingBy` で数えてください。"
+        }
+      ]
+    },
+    {
+      "id": "40-6",
+      "title": "判定・件数の制限・平らにする（anyMatch・limit・flatMap・reduce）",
+      "objectiveIds": [
+        "ch40-o5"
+      ],
+      "explanation": "この回でできるようになること … **条件に合うかの判定、上位だけの取り出し、入れ子のリストのまとめ直しを、ループを書かずに言葉どおりの1行で書けるようになる**。\n\n## 「1つでもあるか」「全部そうか」\n\n`for` と `boolean` の変数で書いていた判定は、終端操作1つで書けます。答えは `boolean` です。\n\n| 書き方 | 意味 | 0件のとき |\n|---|---|---|\n| `anyMatch(条件)` | 1つでも当てはまるか | `false` |\n| `allMatch(条件)` | 全部が当てはまるか | `true` |\n| `noneMatch(条件)` | 1つも当てはまらないか | `true` |\n\n```java\nList<Integer> stocks = List.of(5, 0, 3);\n\nSystem.out.println(stocks.stream().anyMatch(s -> s == 0));   // true  … 在庫切れがある\nSystem.out.println(stocks.stream().allMatch(s -> s > 0));    // false … 全部はそろっていない\n```\n\n答えが決まった時点で、残りは調べません。上の `anyMatch` は、`0` を見つけたところで終わります。\n\n> ⚠️ 間違えやすい点 … **0件の `allMatch` は `true`** です。「当てはまらないものが1つも無い」からです。「注文の品が全部そろっているか」を調べるとき、品が0件でも `true` になります。0件を別に扱うなら、先に `isEmpty()` を確かめます。\n\n## 上位だけを取る … sorted と limit\n\n```java\nList<Integer> top2 = List.of(70, 95, 80).stream()\n        .sorted(Comparator.reverseOrder())   // 大きい順に並べる\n        .limit(2)                            // 先頭の2件だけ通す\n        .toList();                           // [95, 80]\n```\n\n`skip(n)` は反対に、先頭の `n` 件を飛ばします。`skip(20).limit(10)` なら、21件目から10件です。一覧画面の「3ページ目」がこれです。\n\n件数より大きい数を渡しても、例外にはなりません。あるだけ通ります。\n\n> 💡 順番に意味があります。`limit` を `sorted` より先に書くと、「入力の先頭2件を並べ替えたもの」になり、上位2件にはなりません。\n\n## 入れ子を平らにする … flatMap\n\n注文ごとに商品のリストがあるとき、`map` では「リストのリスト」になってしまいます。`flatMap` は、要素ごとに作ったStreamを **1本につなぎます**。\n\n```java\nList<List<String>> orders = List.of(List.of(\"tea\", \"cake\"), List.of(\"tea\"));\n\nList<String> items = orders.stream()\n        .flatMap(order -> order.stream())   // 注文ごとの流れを、1本につなぐ\n        .toList();                          // [tea, cake, tea]\n```\n\n| 書き方 | 1つの要素が | 結果の件数 |\n|---|---|---|\n| `map` | 1つの値に変わる | 同じ |\n| `flatMap` | 0個以上の値に広がる | 増えたり減ったりする |\n\n## 自分でまとめる … reduce\n\n`reduce(はじめの値, まとめ方)` は、先頭から順に2つを1つにまとめていきます。\n\n```java\nint product = List.of(2, 3, 4).stream()\n        .reduce(1, (now, next) -> now * next);   // 1*2=2 → 2*3=6 → 6*4=24\n```\n\nはじめの値には、**混ぜても結果が変わらない値** を渡します。足し算なら `0`、掛け算なら `1` です。0件のときは、この値がそのまま答えになります。\n\n合計・件数・最大には、`sum` `count` `max` という専用の名前があります。読む人に伝わりやすいので、そちらを先に考え、名前の無いまとめ方のときに `reduce` を使います。\n\n:::more 豆知識：`flatMap` と `reduce` の語感\n**`flat`** は「平らな」。段差のある入れ子を、平らな1本にのばします。**`reduce`** は「減らす・煮詰める」。たくさんの値を、1つになるまで煮詰めていきます。\n:::",
+      "samples": [
+        {
+          "caption": "map と flatMap の違い、2つの判定",
+          "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<List<String>> orders = List.of(\n                List.of(\"tea\", \"cake\"),\n                List.of(\"coffee\"),\n                List.of(\"tea\"));\n\n        System.out.println(\"map     \" + orders.stream().map(o -> o.size()).toList());\n        System.out.println(\"flatMap \" + orders.stream().flatMap(o -> o.stream()).toList());\n\n        System.out.println(\"ケーキを含む注文がある: \"\n                + orders.stream().anyMatch(o -> o.contains(\"cake\")));\n        System.out.println(\"すべての注文が2品以上: \"\n                + orders.stream().allMatch(o -> o.size() >= 2));\n    }\n}\n"
+        },
+        {
+          "caption": "limit を書く場所で結果が変わる",
+          "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> scores = List.of(70, 95, 80, 60);\n\n        System.out.println(\"並べてから2件: \"\n                + scores.stream().sorted(Comparator.reverseOrder()).limit(2).toList());\n        System.out.println(\"2件取ってから並べる: \"\n                + scores.stream().limit(2).sorted(Comparator.reverseOrder()).toList());\n    }\n}\n"
+        }
+      ],
+      "task": "テストの点数から、3つのことを調べてください。どれもStreamで書きます。出力はひな形にあります。\n\n1. `top` … 点数の大きい順に、上位3件（3件より少なければ、あるだけ）\n2. `perfect` … `100` 点が1人でもいるか\n3. `allPassed` … 全員が `60` 点以上か。0人のときは `true` でよい\n\n入力は、人数 `n`（`0` もあります）、続けて `n` 個の点数（0〜100）です。`4 70 100 55 80` なら、出力はこうです。\n\n```\n上位 [100, 80, 70]\n満点あり true\n全員合格 false\n```",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> scores = new ArrayList<>();\n        for (int i = 0; i < n; i++) scores.add(sc.nextInt());\n\n        // TODO 大きい順の上位3件を top に入れる\n        List<Integer> top = List.of();\n        // TODO 100点が1人でもいるかを perfect に入れる\n        boolean perfect = false;\n        // TODO 全員が60点以上かを allPassed に入れる\n        boolean allPassed = false;\n\n        System.out.println(\"上位 \" + top);\n        System.out.println(\"満点あり \" + perfect);\n        System.out.println(\"全員合格 \" + allPassed);\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "満点がいて、不合格もいる",
+          "stdin": "4 70 100 55 80",
+          "expected": "上位 [100, 80, 70]\n満点あり true\n全員合格 false"
+        },
+        {
+          "label": "全員が合格",
+          "stdin": "3 60 99 75",
+          "expected": "上位 [99, 75, 60]\n満点あり false\n全員合格 true"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "0人",
+          "stdin": "0",
+          "expected": "上位 []\n満点あり false\n全員合格 true"
+        },
+        {
+          "label": "3人より少ない",
+          "stdin": "2 59 100",
+          "expected": "上位 [100, 59]\n満点あり true\n全員合格 false"
+        },
+        {
+          "label": "同じ点が並ぶ",
+          "stdin": "5 80 80 80 80 90",
+          "expected": "上位 [90, 80, 80]\n満点あり false\n全員合格 true"
+        }
+      ],
+      "hints": [
+        "`top` は `sorted(Comparator.reverseOrder())` → `limit(3)` → `toList()` の順です。`limit` を先に書くと、入力の先頭3件になってしまいます。",
+        "`perfect` は `scores.stream().anyMatch(s -> s == 100)`、`allPassed` は `allMatch` に「60以上」の条件を渡します。"
+      ],
+      "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> scores = new ArrayList<>();\n        for (int i = 0; i < n; i++) scores.add(sc.nextInt());\n\n        List<Integer> top = scores.stream()\n                .sorted(Comparator.reverseOrder())\n                .limit(3)\n                .toList();\n        boolean perfect = scores.stream().anyMatch(s -> s == 100);\n        boolean allPassed = scores.stream().allMatch(s -> s >= 60);\n\n        System.out.println(\"上位 \" + top);\n        System.out.println(\"満点あり \" + perfect);\n        System.out.println(\"全員合格 \" + allPassed);\n    }\n}\n",
+      "solutionNote": "0人の `allMatch` が `true` になるのは、約束どおりの動きです。画面で「全員合格」と出したくないなら、`!scores.isEmpty() && …` と、0人でないことも条件に入れます。",
+      "sourceChecks": [
+        {
+          "pattern": "\\.\\s*limit\\s*\\(",
+          "minimum": 1,
+          "message": "上位3件は `limit` で取り出してください。"
+        },
+        {
+          "pattern": "\\.\\s*(any|all|none)Match\\s*\\(",
+          "minimum": 2,
+          "message": "2つの判定は `anyMatch` と `allMatch` で書いてください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "注文の一覧から、**注文に出てきた商品** を、重複なしで辞書順に並べてください。`flatMap` で1本の流れにしてから、`distinct` と `sorted` をつなぎます。\n\n入力は、注文の数 `n`（`0` もあります）、続けて注文ごとに「商品の数 `k`（`0` もあります）と、`k` 個の商品」です。読み込みと出力はひな形にあります。`3` / `2 tea cake` / `1 coffee` / `1 tea` なら、出力はこうです。\n\n```\n[cake, coffee, tea]\n```",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<List<String>> orders = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            int k = sc.nextInt();\n            List<String> items = new ArrayList<>();\n            for (int j = 0; j < k; j++) items.add(sc.next());\n            orders.add(items);\n        }\n\n        // TODO 注文に出てきた商品を、重複なし・辞書順で menu に入れる\n        List<String> menu = List.of();\n        System.out.println(menu);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "同じ商品が2つの注文にある",
+              "stdin": "3\n2 tea cake\n1 coffee\n1 tea",
+              "expected": "[cake, coffee, tea]"
+            },
+            {
+              "label": "注文が1つ",
+              "stdin": "1\n2 b a",
+              "expected": "[a, b]"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "注文が無い",
+              "stdin": "0",
+              "expected": "[]"
+            },
+            {
+              "label": "商品が0個の注文が混ざる",
+              "stdin": "3\n0\n1 tea\n0",
+              "expected": "[tea]"
+            },
+            {
+              "label": "1つの注文に同じ商品",
+              "stdin": "1\n3 x x a",
+              "expected": "[a, x]"
+            }
+          ],
+          "hints": [
+            "`orders.stream().flatMap(items -> items.stream())` で、全部の商品が1本に流れます。",
+            "続けて `.distinct()`、`.sorted()`、`.toList()` とつなぎます。`sorted()` は、何も渡さなければ辞書順です。"
+          ],
+          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<List<String>> orders = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            int k = sc.nextInt();\n            List<String> items = new ArrayList<>();\n            for (int j = 0; j < k; j++) items.add(sc.next());\n            orders.add(items);\n        }\n\n        List<String> menu = orders.stream()\n                .flatMap(items -> items.stream())\n                .distinct()\n                .sorted()\n                .toList();\n        System.out.println(menu);\n    }\n}\n",
+          "solutionNote": "商品が0個の注文は、空の流れになって消えます。`flatMap` なら、空の注文を `if` で除く必要はありません。",
+          "sourceChecks": [
+            {
+              "pattern": "\\.\\s*flatMap\\s*\\(",
+              "minimum": 1,
+              "message": "注文ごとのリストは `flatMap` で1本につないでください。"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "空のリスト `items` で `items.stream().allMatch(i -> i.inStock())` を呼ぶと、結果はどうなるでしょう。",
+          "choices": [
+            "`false` になる",
+            "例外になる",
+            "`true` になる",
+            "空の `Optional` になる"
+          ],
+          "answer": 2,
+          "explanation": "`allMatch` は「当てはまらないものが1つも無い」ときに `true` です。空なら、当てはまらないものも無いので `true` になり、例外は出ません。結果の型はいつも `boolean` で、`Optional` ではありません。空のとき `false` になるのは `anyMatch` です。"
+        },
+        {
+          "question": "生徒ごとに、受けている科目のリストがあります。全員ぶんの科目を1つのリストにまとめるには、どう書くでしょう。",
+          "choices": [
+            "`students.stream().map(s -> s.subjects()).toList()`",
+            "`students.stream().flatMap(s -> s.subjects().stream()).toList()`",
+            "`students.stream().filter(s -> s.subjects()).toList()`",
+            "`students.stream().limit(s -> s.subjects()).toList()`"
+          ],
+          "answer": 1,
+          "explanation": "`map` では、科目のリストが生徒の数だけ並ぶ「リストのリスト」になります。`filter` に渡すのは残すかどうかの条件、`limit` に渡すのは件数なので、この2つはコンパイルエラーです。`flatMap` に `Stream` を返すラムダを渡すと、生徒ごとの流れが1本につながります。"
         }
       ]
     },

@@ -301,6 +301,62 @@
           "minimum": 1,
           "message": "`main` で `new Book(title, price)` のように引数を2つ渡して作ってください。"
         }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "required": false,
+          "task": "今度は、クラスを **まるごと** 書きます。会員を表す `Member` を作ってください。\n\n| メンバー | 内容 |\n|---|---|\n| `String name` / `int age` | 名前と年齢 |\n| コンストラクタ | 名前、年齢の順に受け取って、フィールドに入れる |\n| `void show()` | 名前と、`18` 歳以上なら `大人`、それより下なら `子ども` を出力する |\n\n`main` では、読み込んだ値で `Member` を作り、`show()` を呼びます。\n\n入力は、1行目に人数 `n`（`0` もあります）、続けて `n` 行の「名前 年齢」です（年齢は0以上）。`2` / `sato 20` / `abe 9` なら、出力はこうです。\n\n```\nsato 大人\nabe 子ども\n```",
+          "starterCode": "import java.util.Scanner;\n\n// Member クラスを書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int age = sc.nextInt();\n            // Member を作って show() を呼ぶ\n        }\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "大人と子ども",
+              "stdin": "2\nsato 20\nabe 9",
+              "expected": "sato 大人\nabe 子ども"
+            },
+            {
+              "label": "1人",
+              "stdin": "1\nito 40",
+              "expected": "ito 大人"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "ちょうど18歳",
+              "stdin": "1\nkato 18",
+              "expected": "kato 大人"
+            },
+            {
+              "label": "17歳",
+              "stdin": "1\nmori 17",
+              "expected": "mori 子ども"
+            },
+            {
+              "label": "0人",
+              "stdin": "0",
+              "expected": ""
+            },
+            {
+              "label": "0歳がいる",
+              "stdin": "3\na 0\nb 99\nc 18",
+              "expected": "a 子ども\nb 大人\nc 大人"
+            }
+          ],
+          "hints": [
+            "`class Member { … }` は `Main` の外に書きます。`public` は付けません。",
+            "コンストラクタは `Member(String name, int age)` です。中で `this.name = name;` と `this.age = age;` を書きます。",
+            "`main` では `Member m = new Member(name, age);` のあとに `m.show();` です。大人かどうかは、`show()` の中で自分の `age` を見て決めます。"
+          ],
+          "solution": "import java.util.Scanner;\n\nclass Member {\n    String name;\n    int age;\n\n    Member(String name, int age) {\n        this.name = name;\n        this.age = age;\n    }\n\n    void show() {\n        System.out.println(name + \" \" + (age >= 18 ? \"大人\" : \"子ども\"));\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int age = sc.nextInt();\n            Member m = new Member(name, age);\n            m.show();\n        }\n    }\n}\n",
+          "solutionNote": "「大人かどうか」を決める材料の `age` は `Member` が持っています。だから、判断も `Member` の中に書きます。`main` は「作って、頼む」だけになり、基準が変わっても直すのは1か所です。",
+          "sourceChecks": [
+            {
+              "pattern": "\\bMember\\s*\\(\\s*String\\b",
+              "minimum": 1,
+              "message": "コンストラクタ `Member(String name, int age)` を書いてください。"
+            }
+          ]
+        }
       ]
     },
     {

@@ -19,6 +19,10 @@
     {
       "id": "ch46-o4",
       "text": "トランザクションとロックで同時の更新から守り、表の変更を段階に分けて進められる"
+    },
+    {
+      "id": "ch46-o5",
+      "text": "あいまい検索・上位の取り出し・サブクエリを使って、画面で求められる条件をSQLで書ける"
     }
   ],
   "lessons": [
@@ -578,6 +582,147 @@
       ]
     },
     {
+      "id": "46-10",
+      "title": "あいまい検索・上位N件・サブクエリ",
+      "objectiveIds": [
+        "ch46-o5"
+      ],
+      "explanation": "この回でできるようになること … **名前の一部での検索、上位だけの表示、別の問い合わせの結果を使った絞り込みまで、画面でよく頼まれる条件をSQLで書けるようになる**。\n\n## 名前の一部で探す … LIKE\n\n検索欄に「ペン」と入れて、名前に「ペン」を含む商品を探します。\n\n```sql\nSELECT id, name\nFROM products\nWHERE name LIKE '%ペン%';\n```\n\n`%` は「何文字でもよい（0文字でもよい）」という印です。\n\n| 書き方 | 当てはまるもの |\n|---|---|\n| `LIKE 'ペン%'` | 「ペン」で始まる |\n| `LIKE '%ペン'` | 「ペン」で終わる |\n| `LIKE '%ペン%'` | どこかに「ペン」を含む |\n\n`_` は「ちょうど1文字」です。`=` で比べると、`%` はただの文字として扱われるので、当てはまりません。\n\n> 💡 `LIKE '%ペン%'` のように **先頭が決まっていない** 検索では、ふつうのインデックスが使えません（46-3）。件数の多い表では遅くなるので、全文検索など別の仕組みを考えます。\n\n## 上位だけ取る … ORDER BY と LIMIT\n\n```sql\nSELECT id, total\nFROM orders\nORDER BY total DESC, id\nLIMIT 2;\n```\n\n並べたあとの、先頭の2行だけが返ります。`LIMIT 10 OFFSET 20` と書くと、20行を飛ばして、21行目から10行です。\n\n`LIMIT` は必ず `ORDER BY` と一緒に使います。並び順を決めないと、**どの2行が返るか決まりません**。同じ金額の行があるときに備えて、`id` も並べる基準に入れます。\n\n> 💡 標準のSQLでは `FETCH FIRST 2 ROWS ONLY` と書きます。`LIMIT` はPostgreSQLやMySQLの書き方で、使えない製品（Oracleなど）もあります。\n\n## 問い合わせの中に、問い合わせを書く … サブクエリ\n\n「**平均より高い** 注文」を出すには、先に平均を求めます。かっこの中に、もう1つの `SELECT` を書けます。\n\n```sql\nSELECT id, total\nFROM orders\nWHERE total > (SELECT AVG(total) FROM orders);\n```\n\nかっこの中が先に1つの値になり、外側はその値と比べます。`WHERE total > AVG(total)` とは書けません。`WHERE` は、まとめる前の1行ずつを見るところだからです（46-7）。\n\n## あるか、ないかで絞る … EXISTS\n\n「注文したことのある顧客」は、相手の行が **あるかどうか** だけを知りたい問いです。\n\n```sql\nSELECT c.name\nFROM customers c\nWHERE EXISTS (\n    SELECT 1 FROM orders o WHERE o.customer_id = c.id\n);\n```\n\n「この顧客（`c.id`）の注文が、1行でもあれば残す」と読みます。`SELECT 1` の `1` に意味はありません。行があるかどうかだけを見ます。\n\n`JOIN` で書くと、注文が3件ある顧客は3行に増えます。`EXISTS` なら1行のままです。**注文が無い顧客** は `NOT EXISTS` で出せます。\n\n:::more `NOT IN` と NULL の落とし穴（確認クイズに1問出ます）\n`WHERE id NOT IN (SELECT customer_id FROM …)` も「無いもの」を探す書き方です。ただし、かっこの中に `NULL` が1つでも混ざると、**1行も返らなくなります**。`NULL` との比較は「分からない」になり、「含まれない」と言い切れないためです。`NOT EXISTS` なら、この心配がありません。\n:::",
+      "samples": [
+        {
+          "caption": "平均より高い注文を、金額の大きい順に2件",
+          "language": "sql",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');\n",
+          "code": "SELECT id, total\nFROM orders\nWHERE total > (SELECT AVG(total) FROM orders)\nORDER BY total DESC, id\nLIMIT 2;\n",
+          "expected": "id | total\n1 | 1200\n5 | 900"
+        },
+        {
+          "caption": "NEW の注文がある顧客",
+          "language": "sql",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');\n",
+          "code": "SELECT c.name\nFROM customers c\nWHERE EXISTS (\n    SELECT 1 FROM orders o\n    WHERE o.customer_id = c.id AND o.status = 'NEW'\n)\nORDER BY c.id;\n",
+          "expected": "name\n山田"
+        }
+      ],
+      "kind": "practice",
+      "type": "sql",
+      "task": "`products`（商品）\n\n| id | name | price |\n|---|---|---|\n| 1 | 赤いペン | 100 |\n| 2 | ペン立て | 800 |\n| 3 | ノート | 200 |\n| 4 | 青いペン | 120 |\n| 5 | 高級ペン | 3000 |\n\n名前に **「ペン」を含む** 商品のうち、**安いほうから3件** を出してください。\n\n- 列は `name` と `price` の順\n- 値段の安い順。同じ値段なら、商品の番号の小さい順",
+      "setup": "CREATE TABLE products (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  price INTEGER NOT NULL\n);\nINSERT INTO products (id, name, price) VALUES\n  (1, '赤いペン', 100),\n  (2, 'ペン立て', 800),\n  (3, 'ノート', 200),\n  (4, '青いペン', 120),\n  (5, '高級ペン', 3000);",
+      "starterCode": "-- ここに SELECT を書く\n",
+      "solution": "SELECT name, price\nFROM products\nWHERE name LIKE '%ペン%'\nORDER BY price, id\nLIMIT 3;\n",
+      "solutionNote": "処理は `WHERE` → `ORDER BY` → `LIMIT` の順です。絞って、並べて、最後に先頭の3件を取ります。`SELECT` に出していない `id` も、並べる基準には使えます。",
+      "visibleCases": [
+        {
+          "label": "用意してある商品",
+          "expected": "name | price\n赤いペン | 100\n青いペン | 120\nペン立て | 800"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "同じ値段の商品がある",
+          "data": "INSERT INTO products (id, name, price) VALUES (6, '黒いペン', 100), (7, '消しゴム', 50);",
+          "expected": "name | price\n赤いペン | 100\n黒いペン | 100\n青いペン | 120"
+        },
+        {
+          "label": "3件に満たない",
+          "data": "DELETE FROM products WHERE id IN (2, 5);",
+          "expected": "name | price\n赤いペン | 100\n青いペン | 120"
+        }
+      ],
+      "hints": [
+        "「含む」なので、両側に `%` を付けて `WHERE name LIKE '%ペン%'` と書きます。",
+        "続けて `ORDER BY price, id`、最後に `LIMIT 3` です。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`customers`（顧客）\n\n| id | name | phone |\n|---|---|---|\n| 1 | 山田 | 090-1111-1111 |\n| 2 | 佐藤 | NULL |\n| 3 | 鈴木 | 090-3333-3333 |\n\n`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n注文の金額が、**全部の注文の平均より高い** 注文を出してください。\n\n- 列は `id` と `total` の順\n- 注文の番号の小さい順\n- 注文が増えても正しく動くように、平均の値は書き込まず、SQLで求める",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+          "starterCode": "-- ここに SELECT を書く\n",
+          "solution": "SELECT id, total\nFROM orders\nWHERE total > (SELECT AVG(total) FROM orders)\nORDER BY id;\n",
+          "solutionNote": "かっこの中の `SELECT` は1つの値を返します。2行以上返る問い合わせを `>` で比べると、エラーになります。",
+          "visibleCases": [
+            {
+              "label": "用意してある注文",
+              "expected": "id | total\n1 | 1200\n2 | 800\n5 | 900"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "高い注文が増えて、平均が上がる",
+              "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 3, 'NEW', 5000, '2026-04-20');",
+              "expected": "id | total\n6 | 5000"
+            },
+            {
+              "label": "平均とちょうど同じ注文は出さない",
+              "data": "DELETE FROM orders WHERE id IN (1, 2, 4);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 3, 'NEW', 700, '2026-04-20');",
+              "expected": "id | total\n5 | 900"
+            }
+          ],
+          "hints": [
+            "平均を求める問い合わせは `SELECT AVG(total) FROM orders` です。",
+            "それをかっこで囲んで、`WHERE total > (…)` の中に入れます。"
+          ]
+        },
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`customers`（顧客）\n\n| id | name | phone |\n|---|---|---|\n| 1 | 山田 | 090-1111-1111 |\n| 2 | 佐藤 | NULL |\n| 3 | 鈴木 | 090-3333-3333 |\n\n`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n`PAID` の注文が **1件も無い** 顧客を出してください。注文そのものが無い顧客も含みます。\n\n- 列は `name` だけ\n- 顧客の番号の小さい順",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+          "starterCode": "-- ここに SELECT を書く\n",
+          "solution": "SELECT c.name\nFROM customers c\nWHERE NOT EXISTS (\n    SELECT 1\n    FROM orders o\n    WHERE o.customer_id = c.id AND o.status = 'PAID'\n)\nORDER BY c.id;\n",
+          "solutionNote": "`PAID` の条件は、かっこの **中** に書きます。外側で `o.status <> 'PAID'` の行を探すと、`PAID` と `NEW` の両方を持つ山田さんまで出てしまいます。",
+          "visibleCases": [
+            {
+              "label": "用意してある注文",
+              "expected": "name\n鈴木"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "取り消しだけの顧客",
+              "data": "INSERT INTO customers (id, name, phone) VALUES (4, '高橋', NULL);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 4, 'CANCELLED', 100, '2026-04-20');",
+              "expected": "name\n鈴木\n高橋"
+            },
+            {
+              "label": "NEW と PAID の両方がある顧客",
+              "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 3, 'NEW', 100, '2026-04-20'), (7, 3, 'PAID', 100, '2026-04-21');\nINSERT INTO customers (id, name, phone) VALUES (4, '高橋', NULL);",
+              "expected": "name\n高橋"
+            }
+          ],
+          "hints": [
+            "「無い」ことを調べるので、`WHERE NOT EXISTS (…)` です。",
+            "かっこの中は、「この顧客の `PAID` の注文」を探す問い合わせです。`o.customer_id = c.id` と `o.status = 'PAID'` を `AND` でつなぎます。"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "注文の一覧画面で「金額の大きい順に10件」を出します。`SELECT … FROM orders LIMIT 10` とだけ書いたSQLの問題はどれでしょう。",
+          "choices": [
+            "`LIMIT` は `WHERE` と一緒でないとエラーになる",
+            "10件を超える表では使えない",
+            "返ってくる列の順番が毎回変わる",
+            "どの10件が返るか決まっていない"
+          ],
+          "answer": 3,
+          "explanation": "`WHERE` が無くても `LIMIT` は使えますし、行が何件ある表でも使えます。列の順番は `SELECT` に書いた順です。決まっていないのは **行の並び順** で、たまたま返った10件が出てしまいます。`ORDER BY total DESC, id` を付けて、初めて「大きい順の10件」になります。"
+        },
+        {
+          "question": "`WHERE id NOT IN (SELECT customer_id FROM orders)` で、かっこの中に `NULL` が1つ混ざっていました。どうなるでしょう。",
+          "choices": [
+            "1行も返らない",
+            "`NULL` は無視され、正しい結果が返る",
+            "`NULL` の行だけが返る",
+            "全部の行が返る"
+          ],
+          "answer": 0,
+          "explanation": "`NULL` との比較は「等しい」でも「等しくない」でもなく、「分からない」です。`NOT IN` は、全部と等しくないと言い切れたときだけ行を残すので、無視はされず、どの行も残りません。エラーも出ないので気づきにくい失敗です。`NOT EXISTS` で書けば避けられます。"
+        }
+      ]
+    },
+    {
       "id": "46-8",
       "title": "データを変えて、まとめて確定する",
       "objectiveIds": [
@@ -1048,8 +1193,8 @@
           "type": "sql",
           "task": "【組み合わせ】\n\n`products`（商品）\n\n| id | name | price | stock |\n|---|---|---|---|\n| 1 | ノート | 200 | 10 |\n| 2 | ペン | 100 | 50 |\n| 3 | はさみ | 600 | 3 |\n\n`orders`（注文）\n\n| id | status |\n|---|---|\n| 1 | PAID |\n| 2 | NEW |\n| 3 | CANCELLED |\n\n`order_items`（注文の明細）\n\n| id | order_id | product_id | quantity |\n|---|---|---|---|\n| 1 | 1 | 1 | 3 |\n| 2 | 1 | 2 | 5 |\n| 3 | 2 | 1 | 1 |\n| 4 | 3 | 3 | 1 |\n\n商品ごとに、**`PAID` の注文で売れた個数と売上** を出してください。1つも売れていない商品も `0` で残します。\n\n- 列は、商品の `name`、個数の合計 `sold`、売上 `amount`（単価 × 個数の合計）\n- 売上の大きい順に並べる。同じ売上なら、商品の番号の小さい順\n\n表を3つつなぎます。先に明細と注文をつないだ形を、ひな形の `paid` に用意してあります。`paid` は表と同じように使えて、列は `product_id` と `quantity` です。",
           "setup": "CREATE TABLE products (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  price INTEGER NOT NULL,\n  stock INTEGER NOT NULL CHECK (stock >= 0)\n);\nINSERT INTO products (id, name, price, stock) VALUES\n  (1, 'ノート', 200, 10),\n  (2, 'ペン',   100, 50),\n  (3, 'はさみ', 600,  3);\nCREATE TABLE orders (\n  id     BIGINT PRIMARY KEY,\n  status VARCHAR(20) NOT NULL\n);\nINSERT INTO orders (id, status) VALUES (1, 'PAID'), (2, 'NEW'), (3, 'CANCELLED');\nCREATE TABLE order_items (\n  id         BIGINT PRIMARY KEY,\n  order_id   BIGINT NOT NULL REFERENCES orders(id),\n  product_id BIGINT NOT NULL REFERENCES products(id),\n  quantity   INTEGER NOT NULL CHECK (quantity > 0)\n);\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES\n  (1, 1, 1, 3),\n  (2, 1, 2, 5),\n  (3, 2, 1, 1),\n  (4, 3, 3, 1);",
-          "starterCode": "--PAID の注文の明細だけを取り出したものに、 paid という名前を付ける WITH paid AS(SELECT i.product_id, i.quantity FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.status = 'PAID')-- ここに、 products と paid をつなぐ SELECT を書く\n",
-          "solution": "--PAID の注文の明細だけを取り出したものに、 paid という名前を付ける WITH paid AS(SELECT i.product_id, i.quantity FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.status = 'PAID') SELECT p.name, COALESCE(SUM(s.quantity), 0) AS sold, COALESCE(SUM(p.price * s.quantity), 0) AS amount FROM products p LEFT JOIN paid s ON s.product_id = p.id GROUP BY p.id, p.name ORDER BY amount DESC, p.id;\n",
+          "starterCode": "-- PAID の注文の明細だけを取り出したものに、paid という名前を付ける\nWITH paid AS (\n    SELECT i.product_id, i.quantity\n    FROM order_items i\n    JOIN orders o ON o.id = i.order_id\n    WHERE o.status = 'PAID'\n)\n-- ここに、products と paid をつなぐ SELECT を書く\n",
+          "solution": "-- PAID の注文の明細だけを取り出したものに、paid という名前を付ける\nWITH paid AS (\n    SELECT i.product_id, i.quantity\n    FROM order_items i\n    JOIN orders o ON o.id = i.order_id\n    WHERE o.status = 'PAID'\n)\nSELECT p.name,\n       COALESCE(SUM(s.quantity), 0) AS sold,\n       COALESCE(SUM(p.price * s.quantity), 0) AS amount\nFROM products p\nLEFT JOIN paid s ON s.product_id = p.id\nGROUP BY p.id, p.name\nORDER BY amount DESC, p.id;\n",
           "solutionNote": "結合・絞り込み・集約・ソートを組み合わせるときは、`WHERE`（行の絞り込み）→ `GROUP BY`（集約）→ `HAVING`（集約後の絞り込み）→ `ORDER BY` の実行順を意識すると迷いません。",
           "visibleCases": [
             {

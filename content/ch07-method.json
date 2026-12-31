@@ -14,7 +14,7 @@
     },
     {
       "id": "ch07-o3",
-      "text": "同じ名前のメソッドを型・数・並び順で使い分けられる"
+      "text": "同じ名前のメソッドを型・数・並び順で使い分け、可変長引数のメソッドへ配列をそのまま渡せる"
     },
     {
       "id": "ch07-o4",
@@ -22,7 +22,7 @@
     },
     {
       "id": "ch07-o5",
-      "text": "可変長引数のメソッドを書き、配列をそのまま渡せる"
+      "text": "止まる条件と「小さくして呼ぶ」形をそろえて、再帰のメソッドを書ける"
     }
   ],
   "lessons": [
@@ -188,7 +188,7 @@
       "objectiveIds": [
         "ch07-o2"
       ],
-      "explanation": "この回でできるようになること … **表示だけして終わる部品を作り、おかしな値が来たときは途中で安全に処理を切り上げられるようになる**。\n\n## 値を返さないメソッド — void\n\n「計算した値を返す」のではなく「画面に出力するだけ」のメソッドもあります。\nその場合、戻り値の型に **`void`（ボイド）** と書きます。「空っぽ」という意味です。\n\n```java\nstatic void hello(String name) {\n    System.out.println(\"こんにちは、\" + name + \"さん\");\n}\n\npublic static void main(String[] args) {\n    hello(\"田中\");        // 呼ぶだけ。戻り値はない\n}\n```\n\n`void` のメソッドは値を返さないので、**変数に代入できません**。\n\n```java\nint x = hello(\"田中\");   // ❌ コンパイルエラー：void を int に入れられない\n```\n\n## return; で途中から抜ける\n\n`void` のメソッドでも `return;` は書けます。値を書かずにセミコロンだけです。\n意味は「ここで終わり」。**入力が変だったらすぐ抜ける**という書き方によく使います。\n\n```java\nstatic void printGrade(int score) {\n    if (score < 0 || score > 100) {\n        System.out.println(\"範囲外\");\n        return;                       // ここで終わり。以下は実行されない\n    }\n    if (score >= 80) {\n        System.out.println(\"A\");\n        return;\n    }\n    System.out.println(\"B以下\");\n}\n```\n\nこのように「おかしい場合を先に片付けて、後は本筋だけを書く」やり方は、\n`else` の入れ子が深くならないので読みやすくなります。\n\n> 💡 `void` の中の `return;` は「早めに帰る」ためのもの。`return 値;` とは別物です。\n\n:::more `return` と戻り値の型が合わないと、どうなるか（確認クイズに1問出ます）\n> ⚠️ 間違えやすい点 … `void` メソッドで `return 値;` と書くとコンパイルエラー、値を返すメソッドで `return;` と書いてもコンパイルエラーです。\n\n```java\nstatic void a() { return 1; }    // ❌ void なのに値を返している\nstatic int  b() { return; }      // ❌ int を返すのに値がない\nstatic void c() { return; }      // ✅ OK\nstatic void d() { }              // ✅ OK（return は省略できる）\n```\n:::\n\n:::more 自分自身を呼ぶ — 再帰（あとで読んでも進めます。確認クイズに1問出ます）\nメソッドは **自分自身を呼べます**。これを **再帰** といいます。\n\n```java\nstatic int factorial(int n) {\n    if (n <= 1) {\n        return 1;                    // ここで止まる\n    }\n    return n * factorial(n - 1);     // 自分を呼ぶ\n}\n```\n\n`factorial(4)` は次のようにたどられます。\n\n```\nfactorial(4) = 4 * factorial(3)\n             = 4 * 3 * factorial(2)\n             = 4 * 3 * 2 * factorial(1)\n             = 4 * 3 * 2 * 1\n             = 24\n```\n\n再帰には必ず2つが要ります。\n\n1. **止まる条件** … 上の `n <= 1` です。これが無いと永久に呼び続けます\n2. **小さくして呼ぶ** … 上の `n - 1` です。呼ぶたびに止まる条件へ近づくこと\n\n`return` で値を返して抜ける形が、そのまま「1段ぶん戻る」ことになります。\n\n> ⚠️ 間違えやすい点 … 止まる条件を書き忘れる、または小さくならない引数で呼ぶと、\n> 呼び出しが積み上がって `StackOverflowError` になります。\n> 5-2 の階乗のように **ループで書ける処理は、たいていループのほうが速くて安全** です。\n> 再帰が向くのは、枝分かれする構造をたどるような、ループでは書きにくい形です。\n:::\n\n:::more 豆知識：なぜ戻り値なしを `void` と書くの？\n英語の **`void`** は「空っぽの・何もない・無効な」という意味です。「このメソッドは処理を実行するだけで、呼び出し元へ返す値は空っぽですよ」ということを型のかわりに宣言しています。\n:::",
+      "explanation": "この回でできるようになること … **表示だけして終わる部品を作り、おかしな値が来たときは途中で安全に処理を切り上げられるようになる**。\n\n## 値を返さないメソッド — void\n\n「計算した値を返す」のではなく「画面に出力するだけ」のメソッドもあります。\nその場合、戻り値の型に **`void`（ボイド）** と書きます。「空っぽ」という意味です。\n\n```java\nstatic void hello(String name) {\n    System.out.println(\"こんにちは、\" + name + \"さん\");\n}\n\npublic static void main(String[] args) {\n    hello(\"田中\");        // 呼ぶだけ。戻り値はない\n}\n```\n\n`void` のメソッドは値を返さないので、**変数に代入できません**。\n\n```java\nint x = hello(\"田中\");   // ❌ コンパイルエラー：void を int に入れられない\n```\n\n## return; で途中から抜ける\n\n`void` のメソッドでも `return;` は書けます。値を書かずにセミコロンだけです。\n意味は「ここで終わり」。**入力が変だったらすぐ抜ける**という書き方によく使います。\n\n```java\nstatic void printGrade(int score) {\n    if (score < 0 || score > 100) {\n        System.out.println(\"範囲外\");\n        return;                       // ここで終わり。以下は実行されない\n    }\n    if (score >= 80) {\n        System.out.println(\"A\");\n        return;\n    }\n    System.out.println(\"B以下\");\n}\n```\n\nこのように「おかしい場合を先に片付けて、後は本筋だけを書く」やり方は、\n`else` の入れ子が深くならないので読みやすくなります。\n\n> 💡 `void` の中の `return;` は「早めに帰る」ためのもの。`return 値;` とは別物です。\n\n:::more `return` と戻り値の型が合わないと、どうなるか（確認クイズに1問出ます）\n> ⚠️ 間違えやすい点 … `void` メソッドで `return 値;` と書くとコンパイルエラー、値を返すメソッドで `return;` と書いてもコンパイルエラーです。\n\n```java\nstatic void a() { return 1; }    // ❌ void なのに値を返している\nstatic int  b() { return; }      // ❌ int を返すのに値がない\nstatic void c() { return; }      // ✅ OK\nstatic void d() { }              // ✅ OK（return は省略できる）\n```\n:::\n\n:::more 豆知識：なぜ戻り値なしを `void` と書くの？\n英語の **`void`** は「空っぽの・何もない・無効な」という意味です。「このメソッドは処理を実行するだけで、呼び出し元へ返す値は空っぽですよ」ということを型のかわりに宣言しています。\n:::",
       "samples": [
         {
           "caption": "void と return; の組み合わせ",
@@ -346,15 +346,15 @@
       ],
       "quiz": [
         {
-          "question": "**再帰** で書いたメソッドが `StackOverflowError` で止まるのは、どんな書き方をしたときでしょう。",
+          "question": "解説の `printGrade` を `printGrade(-5)` と呼ぶと、画面には何が出るでしょう。",
           "choices": [
-            "終わりの条件が無い、または引数が小さくならない",
-            "引数の型を `int` から `long` へ変えた",
-            "メソッドの中で自分を1回しか呼んでいない",
-            "戻り値を使わずに捨てている"
+            "`範囲外` だけ",
+            "`範囲外` と `B以下`",
+            "`B以下` だけ",
+            "何も出ない"
           ],
           "answer": 0,
-          "explanation": "型を変えても呼び出しの深さは変わりません。自分を1回だけ呼ぶのは正しい **再帰** の形です（このレッスンの `factorial` がその形）。戻り値を捨てても呼び出し自体は終わります。積み上がるのは、**終わりの条件へ届かない**ときです ―― 条件を書き忘れる、または引数が小さくならないと、戻れないまま呼び出しが重なります。"
+          "explanation": "`score < 0` に当てはまるので `範囲外` を出し、すぐ下の `return;` でメソッドが終わります。`return;` が無ければ、下まで進んで `B以下` も出てしまいます。`範囲外` を出す行は `return;` より前にあるので、何も出ないことはありません。"
         },
         {
           "question": "`void` を戻り値の型にしたメソッドについて、**正しい**のはどれでしょう。",
@@ -693,7 +693,7 @@
       "id": "7-5",
       "title": "可変長引数（int...）",
       "objectiveIds": [
-        "ch07-o5"
+        "ch07-o3"
       ],
       "explanation": "この回でできるようになること … **渡される値の個数が毎回変わってもそのまま受け取れるようにして、柔軟で呼び出しやすい部品を作れるようになる**。\n\n## 個数が決まらない引数\n\n「いくつ渡されるか分からない」ときのために、引数の型のあとに `...` を付けられます。\nこれを **可変長引数（varargs）** といいます。\n\n```java\nstatic int sum(int... nums) {\n    int total = 0;\n    for (int n : nums) {\n        total += n;\n    }\n    return total;\n}\n```\n\n呼ぶときは、好きな個数を並べるだけです。**0個でも呼べます**。\n\n```java\nSystem.out.println(sum(1, 2, 3));      // 6\nSystem.out.println(sum(10));           // 10\nSystem.out.println(sum());             // 0 ← 引数なしでもOK\n```\n\n### 中身は配列\n\n`nums` の正体は **配列** です。そのため `nums.length` が使えて、拡張for で回せます。\n引数を1つも渡さなかったときは `length` が `0` の配列が渡ってきます（`null` ではありません）。\n\n```java\nstatic void show(int... nums) {\n    System.out.println(\"個数 \" + nums.length);\n}\n```\n\n配列をそのまま渡すこともできます。\n\n```java\nint[] a = {1, 2, 3};\nSystem.out.println(sum(a));            // 6\n```\n\n### 使うときの決まり\n\n- 可変長引数は **引数リストの最後** に置く\n- 1つのメソッドに **1つだけ**\n\nどちらも「どこまでが可変長引数で、どこからが次の引数か」を区別できなくなるのを防ぐための決まりです。\n\n```java\nstatic void f(String label, int... nums) { }   // ✅ 最後に置いている\nstatic void g(int... nums, String label) { }   // ❌ コンパイルエラー\n```\n\n:::more 固定の引数で呼べるメソッドもあるときは、そちらが優先される（確認クイズに1問出ます）\n> ⚠️ 間違えやすい点 … 固定の引数で呼べるメソッドがあるときは、**可変長引数より固定引数が優先** されます。\n\n```java\nstatic void f(int a, int b) { System.out.println(\"固定2つ\"); }\nstatic void f(int... a)     { System.out.println(\"可変長\"); }\n\nf(1, 2);      // 固定2つ  ← 可変長は最後の手段\nf(1, 2, 3);   // 可変長\n```\n\n可変長引数が選ばれるのは「ほかに合うものがないとき」だけです。\n:::\n\n:::more 豆知識：`varargs`（可変長引数）は何の略？\n`varargs` は **`variable-length arguments`**（長さが変わる引数）を縮めた呼び方です。`...`（ドット3つ）は英語の省略記号（`ellipsis`）で、「この型の値がいくつも続く」という見た目をそのまま文法にしています。\n:::",
       "samples": [
@@ -853,11 +853,163 @@
       ]
     },
     {
+      "id": "7-7",
+      "title": "再帰 — 自分自身を呼ぶメソッド",
+      "objectiveIds": [
+        "ch07-o5"
+      ],
+      "explanation": "この回でできるようになること … **大きな問題を「ひとつ小さい同じ問題」に分けて、自分自身を呼ぶメソッドを書けるようになる**。\n\n## 自分自身を呼ぶ — 再帰\n\n`4` の階乗は `4 × 3 × 2 × 1` です。よく見ると、うしろの `3 × 2 × 1` は `3` の階乗です。つまり、こう言い換えられます。\n\n- `4` の階乗 ＝ `4` × （`3` の階乗）\n\n「ひとつ小さい、同じ問題」が中に入っています。こういうときは、メソッドの中から **自分自身を呼べます**。これを **再帰** といいます。\n\n```java\nstatic int factorial(int n) {\n    if (n <= 1) {\n        return 1;                    // ① ここで止まる\n    }\n    return n * factorial(n - 1);     // ② ひとつ小さくして、自分を呼ぶ\n}\n```\n\n`factorial(4)` は `factorial(3)` の答えを待ち、`factorial(3)` は `factorial(2)` の答えを待ちます。いちばん下まで着くと、答えが順に戻ってきます。\n\n```svg 呼ぶたびに1段降り、止まる条件に着いたら、答えを持って1段ずつ戻る\n<svg viewBox=\"0 0 720 232\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"150\" y=\"22\" text-anchor=\"middle\">呼ぶ（下へ）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"560\" y=\"22\" text-anchor=\"middle\">戻る（上へ）</text>\n  <rect class=\"fig-box\" x=\"30\" y=\"36\" width=\"240\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"150\" y=\"53\" text-anchor=\"middle\">factorial(4)</text>\n  <rect class=\"fig-box\" x=\"30\" y=\"84\" width=\"240\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"150\" y=\"101\" text-anchor=\"middle\">factorial(3)</text>\n  <rect class=\"fig-box\" x=\"30\" y=\"132\" width=\"240\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"150\" y=\"149\" text-anchor=\"middle\">factorial(2)</text>\n  <rect class=\"fig-box-accent\" x=\"30\" y=\"180\" width=\"240\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"150\" y=\"197\" text-anchor=\"middle\">factorial(1) … 止まる</text>\n  <line class=\"fig-line\" x1=\"150\" y1=\"71\" x2=\"150\" y2=\"82\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"150\" y1=\"119\" x2=\"150\" y2=\"130\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"150\" y1=\"167\" x2=\"150\" y2=\"178\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-ok\" x=\"440\" y=\"36\" width=\"240\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"560\" y=\"53\" text-anchor=\"middle\">4 * 6 = 24</text>\n  <rect class=\"fig-box-ok\" x=\"440\" y=\"84\" width=\"240\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"560\" y=\"101\" text-anchor=\"middle\">3 * 2 = 6</text>\n  <rect class=\"fig-box-ok\" x=\"440\" y=\"132\" width=\"240\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"560\" y=\"149\" text-anchor=\"middle\">2 * 1 = 2</text>\n  <rect class=\"fig-box-ok\" x=\"440\" y=\"180\" width=\"240\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"560\" y=\"197\" text-anchor=\"middle\">1</text>\n  <line class=\"fig-line\" x1=\"560\" y1=\"179\" x2=\"560\" y2=\"168\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"560\" y1=\"131\" x2=\"560\" y2=\"120\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"560\" y1=\"83\" x2=\"560\" y2=\"72\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"272\" y1=\"197\" x2=\"438\" y2=\"197\" marker-end=\"arrow\"/>\n</svg>\n```\n\n## 必ず要る2つ\n\n1. **止まる条件** … 上の `n <= 1`。いちばん小さい問題の答えを、そのまま返す\n2. **小さくして呼ぶ** … 上の `n - 1`。呼ぶたびに、止まる条件へ近づける\n\n> ⚠️ 間違えやすい点 … どちらかが欠けると、いつまでも呼び続けます。待っている呼び出しが積み上がり、`StackOverflowError` で止まります。\n\n## 1段ぶんだけ考える\n\n全部の段を頭の中で追うと、混乱します。「`factorial(n - 1)` は、もう正しい答えを返してくれる」と信じて、**それを使って1段ぶんをどう作るか** だけを考えます。\n\n小さくする方法は、引き算だけではありません。整数なら `n / 10` で最後の桁を落とせます。最後の桁そのものは `n % 10` です（`472` なら `47` と `2`）。\n\n## 2つに枝分かれする形\n\n自分を2回呼ぶこともできます。次の数は、前の2つを足した数です（フィボナッチ数）。\n\n```java\nstatic int fib(int n) {\n    if (n <= 2) {\n        return 1;\n    }\n    return fib(n - 1) + fib(n - 2);\n}\n```\n\n階乗のように一本道の処理は、`for` で書くほうが簡単で、深く呼びすぎる心配もありません。再帰が役に立つのは、このように **枝分かれしていく** 問題です。フォルダの中のフォルダを順に調べる処理が、代表的な例です。\n\n:::more 豆知識：なぜ「再帰（さいき）」と呼ぶの？\n「再び帰ってくる」と書くとおり、自分のところへ戻ってくるという意味です。英語では **`recursion`** といい、`re-`（ふたたび）と「走る」を表す語からできています。\n:::",
+      "samples": [
+        {
+          "caption": "降りていく順番と、戻ってくる順番を見る",
+          "code": "public class Main {\n    static int factorial(int n) {\n        System.out.println(\"factorial(\" + n + \") を呼んだ\");\n        if (n <= 1) {\n            return 1;\n        }\n        int result = n * factorial(n - 1);\n        System.out.println(\"factorial(\" + n + \") は \" + result + \" を返す\");\n        return result;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(\"答え \" + factorial(4));\n    }\n}\n"
+        },
+        {
+          "caption": "枝分かれする再帰",
+          "code": "public class Main {\n    static int fib(int n) {\n        if (n <= 2) {\n            return 1;\n        }\n        return fib(n - 1) + fib(n - 2);\n    }\n\n    public static void main(String[] args) {\n        for (int i = 1; i <= 10; i++) {\n            System.out.print(fib(i) + \" \");\n        }\n        System.out.println();\n    }\n}\n"
+        }
+      ],
+      "task": "整数の **各桁を足した数** を返す `digitSum` を、**再帰で** 書いてください（`for` や `while` は使いません）。たとえば `472` なら `4 + 7 + 2` で `13` です。\n\n- 1桁の数（`10` 未満）なら、その数がそのまま答え\n- 2桁以上なら、最後の桁を落とした数の `digitSum` に、最後の桁を足す\n\n入力は、0以上の整数1つです。読み込みと出力はひな形にあります。`472` なら、出力はこうです。\n\n```\n各桁の合計 13\n```",
+      "starterCode": "import java.util.Scanner;\n\npublic class Main {\n\n    static int digitSum(int n) {\n        // TODO: 止まる条件と、小さくして呼ぶ形を書く\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        System.out.println(\"各桁の合計 \" + digitSum(n));\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "3桁",
+          "stdin": "472",
+          "expected": "各桁の合計 13"
+        },
+        {
+          "label": "1桁",
+          "stdin": "7",
+          "expected": "各桁の合計 7"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "0",
+          "stdin": "0",
+          "expected": "各桁の合計 0"
+        },
+        {
+          "label": "ちょうど10",
+          "stdin": "10",
+          "expected": "各桁の合計 1"
+        },
+        {
+          "label": "途中に0がある",
+          "stdin": "1005",
+          "expected": "各桁の合計 6"
+        },
+        {
+          "label": "intの最大の値",
+          "stdin": "2147483647",
+          "expected": "各桁の合計 46"
+        }
+      ],
+      "hints": [
+        "先に止まる条件を書きます。`if (n < 10)` なら、`n` をそのまま返します。",
+        "最後の桁は `n % 10`、最後の桁を落とした数は `n / 10` です。`472` なら `2` と `47` になります。",
+        "2桁以上のときは `return digitSum(n / 10) + n % 10;` です。"
+      ],
+      "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static int digitSum(int n) {\n        if (n < 10) {\n            return n;\n        }\n        return digitSum(n / 10) + n % 10;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        System.out.println(\"各桁の合計 \" + digitSum(n));\n    }\n}\n",
+      "solutionNote": "`digitSum(47)` は `11` を返してくれる、と信じれば、あとは最後の桁 `2` を足すだけです。`n / 10` で桁が1つずつ減るので、必ず1桁に着いて止まります。",
+      "sourceChecks": [
+        {
+          "pattern": "digitSum\\s*\\(",
+          "minimum": 3,
+          "message": "`digitSum` の中から、`digitSum` 自身を呼んでください。"
+        },
+        {
+          "pattern": "\\b(for|while)\\b",
+          "minimum": 0,
+          "maximum": 0,
+          "message": "`for` や `while` は使わず、再帰で書いてください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "階段を、**1段ずつ** か **2段ずつ** 上ります。`n` 段の階段の上り方が何通りあるかを返す `stairs` を、再帰で書いてください。\n\nたとえば3段なら、`1+1+1`・`1+2`・`2+1` の3通りです。\n\n**最後の一歩** で分けて考えます。最後が1段なら、その前に `n - 1` 段を上っています。最後が2段なら、`n - 2` 段を上っています。この2つを足すと答えです。1段は1通り、2段は2通りで、ここが止まる条件です。\n\n入力は、段の数 `n`（1〜30）です。読み込みと出力はひな形にあります。`3` なら、出力はこうです。\n\n```\n3段の上り方 3通り\n```",
+          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n\n    static int stairs(int n) {\n        // TODO: 止まる条件と、小さくして呼ぶ形を書く\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        System.out.println(n + \"段の上り方 \" + stairs(n) + \"通り\");\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "3段",
+              "stdin": "3",
+              "expected": "3段の上り方 3通り"
+            },
+            {
+              "label": "5段",
+              "stdin": "5",
+              "expected": "5段の上り方 8通り"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "1段",
+              "stdin": "1",
+              "expected": "1段の上り方 1通り"
+            },
+            {
+              "label": "2段",
+              "stdin": "2",
+              "expected": "2段の上り方 2通り"
+            },
+            {
+              "label": "4段",
+              "stdin": "4",
+              "expected": "4段の上り方 5通り"
+            },
+            {
+              "label": "30段",
+              "stdin": "30",
+              "expected": "30段の上り方 1346269通り"
+            }
+          ],
+          "hints": [
+            "止まる条件は1段と2段です。どちらも答えが段の数と同じなので、`if (n <= 2) { return n; }` とまとめられます。",
+            "それより多いときは、`stairs(n - 1)` と `stairs(n - 2)` を足して返します。"
+          ],
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n\n    static int stairs(int n) {\n        if (n <= 2) {\n            return n;\n        }\n        return stairs(n - 1) + stairs(n - 2);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        System.out.println(n + \"段の上り方 \" + stairs(n) + \"通り\");\n    }\n}\n",
+          "solutionNote": "最後の一歩で場合を分けると、小さい段数の答えだけで組み立てられます。止まる条件を `n <= 1` だけにすると、2段のときに `stairs(0)` を呼び、答えがずれます。自分を2回呼ぶ再帰では、止まる条件も2つぶん要ります。",
+          "sourceChecks": [
+            {
+              "pattern": "stairs\\s*\\(",
+              "minimum": 4,
+              "message": "`stairs` の中から、`stairs` 自身を2回呼んでください。"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "**再帰** で書いたメソッドが `StackOverflowError` で止まるのは、どんな書き方をしたときでしょう。",
+          "choices": [
+            "終わりの条件が無い、または引数が小さくならない",
+            "引数の型を `int` から `long` へ変えた",
+            "メソッドの中で自分を1回しか呼んでいない",
+            "戻り値を使わずに捨てている"
+          ],
+          "answer": 0,
+          "explanation": "型を変えても呼び出しの深さは変わりません。自分を1回だけ呼ぶのは正しい **再帰** の形です（このレッスンの `factorial` がその形）。戻り値を捨てても呼び出し自体は終わります。積み上がるのは、**終わりの条件へ届かない**ときです ―― 条件を書き忘れる、または引数が小さくならないと、戻れないまま呼び出しが重なります。"
+        },
+        {
+          "question": "次のメソッドで `f(3)` を呼ぶと、画面にはどの順で出るでしょう。\n\n```java\nstatic void f(int n) {\n    if (n == 0) {\n        return;\n    }\n    f(n - 1);\n    System.out.println(n);\n}\n```",
+          "choices": [
+            "`3` `2` `1`",
+            "`3` だけ",
+            "`1` `2` `3`",
+            "`0` `1` `2` `3`"
+          ],
+          "answer": 2,
+          "explanation": "出力の行は、`f(n - 1)` が **終わったあと** に動きます。`f(3)` は `f(2)` を、`f(2)` は `f(1)` を先に終わらせるので、いちばん奥の `1` から出ます。`3` `2` `1` になるのは、出力を `f(n - 1)` より先に書いたときです。`n` が `0` のときは何も出さずに戻るので、`0` は出ません。"
+        }
+      ]
+    },
+    {
       "id": "7-6",
       "title": "章末演習：メソッド",
       "objectiveIds": [
         "ch07-o1",
-        "ch07-o5"
+        "ch07-o3"
       ],
       "explanation": "この回でできるようになること … **いろいろな形の部品を自分で設計して組み合わせ、読みやすく再利用しやすいプログラムに仕上げられるようになる**。\n\n## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 値を返すメソッドを作る | `static int add(int a, int b) { return a + b; }` |\n| 値を返さないメソッドを作る | `static void hello(String name) { … }` |\n| 呼んで、結果を受け取る | `int r = add(3, 4);` |\n| 途中で終わる | `return 値;`（`void` なら `return;`） |\n| 同じ名前で、引数の違うものを足す | `static int add(int a, int b, int c) { … }` |\n| 個数を決めずに受け取る | `static int sum(int... values) { … }`（中では配列） |\n\n### 間違えやすいところ\n\n- 戻り値の型を書いたら、**どの道を通っても** `return` が要る。`if` の中だけに書くとコンパイルエラーになる\n- `return` した時点でメソッドは終わる。くり返しの中で「見つかったら `return`」と書ける\n- メソッドの中で引数の変数を書き換えても、呼び出し元の変数は変わらない（配列の**中身**は変わる）",
       "samples": [],
