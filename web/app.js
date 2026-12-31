@@ -168,6 +168,9 @@
   var cafePassiveSessionId = null;
   var cafePassiveBusy = false;
   var cafeItemsSeenBusy = false;
+  var cafeNewItemIds = {};     // アイテム画面を開いたときに未読だった品。開いている間は再描画でも NEW を残す
+  var cafeItemsFreshOpen = false;
+  var cafeSynergyCelebrated = null;   // セットボーナス達成直後のバナー演出用（{ rank, before, after }）
   var CAFE_PASSIVE_INTERVAL_MS = 2500;
   // コインは上の間隔で入るが、入るたびに見せると出っぱなしでうるさい。ためておいて、この間隔でまとめて見せる
   var CAFE_GAIN_SHOW_MS = 45000;
@@ -482,8 +485,26 @@
    * サーバが送る範囲を絞っても、ここは書き換えなくてよいようにしてある。
    */
   function applyDelta(delta) {
-    if (!delta) { return; }
-    if (delta.progress) { state.progress = delta.progress; renderSaveAlert(); }
+    if (!delta) { return []; }
+    var unlockedItems = [];
+    if (delta.progress) {
+      var prevCafe = state && state.progress && state.progress.cafe;
+      var prevIds = null;
+      if (prevCafe && delta.progress.cafe) {
+        prevIds = {};
+        (prevCafe.items || []).forEach(function (item) { prevIds[item.id] = true; });
+      }
+      state.progress = delta.progress;
+      renderSaveAlert();
+      if (prevIds) {
+        (cafeState().items || []).forEach(function (item) {
+          if (!prevIds[item.id] && !item.owned) {
+            unlockedItems.push(item);
+            if (cafePanel === 'items') { cafeNewItemIds[item.id] = true; }
+          }
+        });
+      }
+    }
     if (typeof delta.quizCorrect === 'number') { state.quizCorrect = delta.quizCorrect; }
 
     var chapterUpdates = {};
@@ -538,6 +559,7 @@
       var target = findLesson(delta.lessonId);
       if (target && delta.quizResults) { target.quizResults = delta.quizResults; }
     }
+    return unlockedItems;
   }
 
   function sumValues(obj) {
@@ -3556,11 +3578,12 @@
       lessonId: entry.lessonId, index: entry.index, choice: choice, review: true
     })
       .then(function (res) {
-        applyDelta(res.delta);
+        var unlocked = applyDelta(res.delta);
         renderHeader();
         // 答えた＝この回で手を付けた。画面を離れていても記録は残っているので、
         // 下の打ち切りより先に印を付ける
         noteReviewServedQuiz(entry.lessonId, entry.index);
+        if (unlocked.length) { showUnlockedItemsNotification(unlocked); }
         // 応答を待つ間に復習を終えた場合は、閉じたセットを画面へ戻さない。
         if (reviewSession !== session) { return; }
         var answered = {
@@ -3577,9 +3600,7 @@
         } else {
           openCurrentReviewItem();
         }
-        // 通知は出さない。足せるのは連続正解の数だけで、それは📣ひらめきメガホンの
-        // 解放条件（＝まだ手に入れていないアイテムの話）なので画面に出さない。
-        // 正誤と解説はクイズの札にそのまま出ている
+        // 正誤と解説はクイズの札にそのまま出ている。アイテムが解放されたときだけ上で知らせる
       })
       .catch(function (error) {
         if (reviewSession === session) { renderReviewQuiz(); }
@@ -4010,6 +4031,8 @@
       cafePanel = null;
       cafeInside = true;
       cafeWalkingIn = true;
+      cafeNewItemIds = {};
+      cafeSynergyCelebrated = null;
       document.getElementById('content').innerHTML =
         '<div class="cafe-page cafe-stage" id="cafeStage">' +
         '  <div class="cafe-scene-slot" id="cafeSceneSlot"></div>' +
@@ -4037,6 +4060,17 @@
     if (entering) { reportAwaySales(); }
   }
 
+  /** 開いているパネル内の要素まで滑らかに移動し、一瞬だけ光らせる。 */
+  function scrollCafePanelTo(selector) {
+    var target = document.querySelector('#cafePanelBody ' + selector);
+    if (!target) { return; }
+    var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' });
+    target.classList.remove('cafe-jump-focus');
+    void target.offsetWidth;
+    target.classList.add('cafe-jump-focus');
+  }
+
   function onCafeClick(event) {
     var button = event.target.closest('button');
     if (!button || button.disabled) { return; }
@@ -4047,9 +4081,14 @@
     } else if (button.dataset.shelf) {
       if (button.dataset.shelf !== cafePanel) {
         cafePanel = button.dataset.shelf;
+        if (cafePanel !== 'equipment') { cafeSynergyCelebrated = null; }
         paintCafe();
         document.getElementById('cafePanelBody').scrollTop = 0;
       }
+    } else if (button.dataset.jumpItem) {
+      scrollCafePanelTo('[data-item="' + CSS.escape(button.dataset.jumpItem) + '"]');
+    } else if (button.dataset.jumpTrack) {
+      scrollCafePanelTo('.equipment-path.effect-' + CSS.escape(button.dataset.jumpTrack));
     } else if (button.dataset.view) {
       if (cafePanel === 'items') { openCafePanel(null); }      // 棚から離れて、選んだ側の全体を見せる
       CafeScene.widen();
@@ -4106,7 +4145,19 @@
   function openCafePanel(section) {
     var from = cafePanel;
     cafePanel = section;
+    if (section === 'items' && from !== 'items') {
+      // 開いた時点の未読IDを控えておく。既読API後の自動売上再描画でも、閉じられるまで NEW を残す
+      cafeNewItemIds = {};
+      (cafeState().items || []).forEach(function (item) {
+        if (item.unseen && !item.owned) { cafeNewItemIds[item.id] = true; }
+      });
+      cafeItemsFreshOpen = Object.keys(cafeNewItemIds).length > 0;
+    } else if (section !== 'items') {
+      cafeNewItemIds = {};
+    }
+    if (section !== 'equipment') { cafeSynergyCelebrated = null; }
     paintCafe();
+    cafeItemsFreshOpen = false;
     if (section) {
       document.getElementById('cafePanelBody').scrollTop = 0;
       document.getElementById('cafePanel').focus({ preventScroll: true });
@@ -4570,7 +4621,7 @@
       (networkUnlocked ? cell('営業中', numberText(cafe.storeCount || 1) + '店舗')
         + cell('ブランド倍率', '×' + multiplierText(cafe.brandMultiplierBasisPoints), '問題を解いたり復習したりするたびに上がり、もらえるコイン全体に掛かります') : '') +
       ((cafe.synergyMultiplierBasisPoints || 10000) > 10000
-        ? cell('そろえボーナス', '+' + numberText(synergyPercent(cafe.synergyMultiplierBasisPoints)) + '%', '5つの設備のLvをそろえると、すべての売上が増えます') : '') +
+        ? cell('セットボーナス', '+' + numberText(synergyPercent(cafe.synergyMultiplierBasisPoints)) + '%', '5つの設備のLvをそろえると、すべての売上が増えます') : '') +
       ((cafe.comfortPercent || 0) > 0 ? cell('居心地', '+' + numberText(cafe.comfortPercent) + '%', '飾りをそろえるほど、入るコインが増えます') : '') +
       ((cafe.investmentLevel || 0) > 0
         ? cell('終盤プロジェクト', 'Lv.' + numberText(cafe.investmentLevel)) : '') +
@@ -4797,19 +4848,27 @@
     var ordered = items.filter(function (item) { return !item.owned; })
       .sort(function (a, b) { return a.cost - b.cost; })
       .concat(items.filter(function (item) { return item.owned; }));
+    var newlyDiscovered = ordered.filter(function (item) {
+      return !item.owned && (!!item.unseen || !!cafeNewItemIds[item.id]);
+    });
     var discoveredCards = ordered.map(function (item) {
+      var isNew = !item.owned && (!!item.unseen || !!cafeNewItemIds[item.id]);
       var affordable = !item.owned && cafe.cash >= item.cost;
       var buttonText = item.owned ? '所持中'
         : cafeNumberText(item.cost) + 'コインで獲得';
       var shortage = !item.owned && !affordable
         ? '<small class="cafe-item-shortage">あと ' + cafeNumberText(item.cost - cafe.cash) + 'コイン</small>'
         : '';
+      var statusBadge = item.owned
+        ? '<span>効果発動中</span>'
+        : (isNew ? '<span class="cafe-item-badge-new">NEW · 新発見</span>' : '<span>発見済み</span>');
 
       return '<article class="cafe-item-card' + (item.owned ? ' owned' : '')
-        + (item.unseen ? ' newly-discovered' : '') + '" data-item="' + esc(item.id) + '">' +
+        + (isNew ? ' newly-discovered' + (cafeItemsFreshOpen ? ' fresh-new' : '') : '')
+        + '" data-item="' + esc(item.id) + '">' +
         '<div class="cafe-item-icon">' + cafeIconHtml('item', item) + '</div>' +
-        '<div class="cafe-item-body"><span>' + (item.owned ? '効果発動中' : (item.unseen ? '新発見' : '発見済み'))
-          + '</span><h3>' + esc(item.name) + '</h3><p>' + esc(item.description) + '</p>'
+        '<div class="cafe-item-body">' + statusBadge
+          + '<h3>' + esc(item.name) + '</h3><p>' + esc(item.description) + '</p>'
           + (item.unlockNote
             ? '<p class="cafe-item-unlock">達成：' + esc(item.unlockNote) + '</p>' : '')
           + '</div>' +
@@ -4832,6 +4891,10 @@
 
     return '<section class="cafe-section cafe-item-shop" id="cafePanelitems">' +
       '<header class="cafe-section-heading"><div class="cafe-item-summary">' +
+      (newlyDiscovered.length
+        ? '<button type="button" class="cafe-item-new-jump" data-jump-item="' + esc(newlyDiscovered[0].id) + '">'
+          + '✨ 新発見 ' + numberText(newlyDiscovered.length) + '件を見る</button>'
+        : '') +
       '<span>発見 ' + numberText(items.length) + '個</span>' +
       '<span>所持 ' + numberText(ownedCount) + '個</span>' +
       '<span title="正確な累計 ' + numberText(cafe.lifetimeCash) + 'コイン">累計獲得 '
@@ -4943,36 +5006,83 @@
       '<div class="equipment-action">' + button + shortage + '</div></article>';
   }
 
-  /** そろえボーナスの対象になる設備。並びは設備の画面と同じ（自動売上は入らない）。 */
+  /** セットボーナスの対象になる設備。並びは設備の画面と同じ（自動売上は入らない）。 */
   var SYNERGY_TRACKS = ['sales', 'cups', 'chapter', 'tips', 'review'];
 
-  /** そろえボーナスで売上が何%増えるか。設備の効果と同じ「+15%」の形で見せるために、倍率から直す。 */
+  /** セットボーナスで売上が何%増えるか。設備の効果と同じ「+15%」の形で見せるために、倍率から直す。 */
   function synergyPercent(basisPoints) {
     return Math.round((Number(basisPoints || 10000) - 10000) / 100);
   }
 
   /**
-   * 5種類の設備をそろえると掛かるボーナス。何をすれば何が増えるかを1文で言い、
-   * どれが足りないかは、設備の名前と今のLvを並べて見せる（2026-12・利用者の指摘「説明がわかりにくい」。
-   * 以前は「×1.00」「自動売上を除く5種類」「あと5種類」とだけ出て、どの設備のことか分からなかった）。
+   * 5種類の設備をそろえると掛かる「セットボーナス」。
+   * 現在のボーナス値・次の目標までの達成度・5系統それぞれのLvと進捗バーをひと目で見せ、
+   * 設備を押せば下の該当カードへ移動できるようにする。
    */
   function renderCafeSynergyBanner(cafe) {
     var now = synergyPercent(cafe.synergyMultiplierBasisPoints);
+    var reachedRank = now > 0 ? Math.floor(Number(cafe.minEquipmentRank || 0) / 2) * 2 : 0;
     var goal = cafe.nextSynergyRank;
     var next = '+' + numberText(synergyPercent(cafe.nextSynergyMultiplierBasisPoints)) + '%';
-    return '<div class="cafe-synergy-banner' + (now > 0 ? ' active' : '') + '">' +
-      '<div class="cafe-synergy-head"><b>そろえボーナス</b>' +
-      (now > 0 ? '<span>いま すべての売上 <b>+' + numberText(now) + '%</b></span>' : '') + '</div>' +
+    var celebrated = cafeSynergyCelebrated;
+    var tracks = SYNERGY_TRACKS.map(function (track) {
+      var tier = (cafeOwnedGear(track)[0] || { tier: 0 }).tier;
+      var done = !goal || tier >= goal;
+      var pct = goal ? Math.min(100, Math.round(tier / goal * 100)) : 100;
+      return { track: track, tier: tier, done: done, pct: pct };
+    });
+    var doneCount = tracks.filter(function (each) { return each.done; }).length;
+    var subtitle = !goal
+      ? '全5設備が最高レベルに到達'
+      : (reachedRank > 0 ? '全5設備 Lv.' + numberText(reachedRank) + ' 達成中' : '5つの設備をバランスよく育てよう');
+    var celebratedHtml = celebrated
+      ? '<div class="cafe-synergy-achieved" role="status">'
+        + '<span>🎉 全5設備 Lv.' + numberText(celebrated.rank) + ' 達成！</span>'
+        + '<b>' + (celebrated.before > 0
+          ? 'すべての売上 +' + numberText(celebrated.before) + '% → +' + numberText(celebrated.after) + '%'
+          : 'すべての売上 +' + numberText(celebrated.after) + '% が発動しました')
+        + '</b></div>'
+      : '';
+    var meterHtml = goal
+      ? '<div class="cafe-synergy-meter" aria-hidden="true">' + tracks.map(function (each) {
+        return '<i' + (each.done ? ' class="done"' : '') + '></i>';
+      }).join('') + '</div>'
+      : '';
+    var slotsHtml = goal
+      ? '<ul class="cafe-synergy-slots">' + tracks.map(function (each) {
+        return '<li' + (each.done ? ' class="done"' : '') + '>'
+          + '<button type="button" class="cafe-synergy-slot" data-jump-track="' + esc(each.track) + '"'
+          + ' title="' + esc(EQUIPMENT_LABEL[each.track]) + 'の設備へ移動">'
+          + '<span class="cafe-synergy-slot-head">'
+          + (each.done
+            ? '<i class="done-mark" role="img" aria-label="達成">✓</i>'
+            : '<i class="todo-mark" aria-hidden="true"></i>')
+          + '<span class="cafe-synergy-slot-name">' + esc(EQUIPMENT_LABEL[each.track]) + '</span></span>'
+          + '<span class="cafe-synergy-slot-lv"><b>Lv.' + numberText(each.tier) + '</b><em>/' + numberText(goal) + '</em></span>'
+          + '<span class="cafe-synergy-slot-bar" aria-hidden="true"><i style="width:' + each.pct + '%"></i></span>'
+          + '</button></li>';
+      }).join('') + '</ul>'
+      : '';
+
+    return '<div class="cafe-synergy-banner' + (now > 0 ? ' active' : '')
+      + (celebrated ? ' just-achieved' : '') + '">' +
+      '<div class="cafe-synergy-head">' +
+      '  <div class="cafe-synergy-title">' +
+      '    <span class="cafe-synergy-emblem" aria-hidden="true">✦</span>' +
+      '    <div><b>セットボーナス</b><small>' + esc(subtitle) + '</small></div>' +
+      '  </div>' +
+      '  <div class="cafe-synergy-bonus' + (now > 0 ? '' : ' is-off') + '">' +
+      '    <small>すべての売上</small>' +
+      '    <strong>' + (now > 0 ? '+' + numberText(now) + '%' : '未発動') + '</strong>' +
+      '  </div>' +
+      '</div>' +
+      celebratedHtml +
       (goal
-        ? '<p>次の5つをすべて <b>Lv.' + numberText(goal) + '</b> にすると、'
-          + (now > 0 ? '<b>' + next + '</b> に上がります' : 'すべての売上が <b>' + next + '</b>') + '</p>' +
-          '<ul>' + SYNERGY_TRACKS.map(function (track) {
-            var tier = (cafeOwnedGear(track)[0] || { tier: 0 }).tier;
-            var done = tier >= goal;
-            return '<li' + (done ? ' class="done"' : '') + '>' + (done ? '<i role="img" aria-label="達成">✓</i>' : '')
-              + esc(EQUIPMENT_LABEL[track]) + ' <b>Lv.' + numberText(tier) + '</b></li>';
-          }).join('') + '</ul>'
-        : '<p>5つの設備がすべて最高レベルです</p>') +
+        ? '<div class="cafe-synergy-goal"><p>5つの設備をすべて <b>Lv.' + numberText(goal) + '</b> にすると、'
+          + (now > 0 ? '<b>' + next + '</b> に上がります' : 'すべての売上が <b>' + next + '</b>') + '</p>'
+          + '<span class="cafe-synergy-ratio" aria-label="達成数 ' + doneCount + ' / 5">'
+          + '<b>' + numberText(doneCount) + '</b> / 5</span></div>' + meterHtml + slotsHtml
+        : '<p class="cafe-synergy-max">5つの設備がすべて最高レベルです</p>') +
       '</div>';
   }
 
@@ -4990,6 +5100,15 @@
       if (type === 'review') { return '復習報酬 +' + numberText(value) + '%'; }
       return '注文売上 +' + numberText(value) + '%';
     }
+
+    var synergyGoal = cafe.nextSynergyRank;
+    var synergyNextPct = synergyPercent(cafe.nextSynergyMultiplierBasisPoints);
+    var missingSynergyTracks = synergyGoal
+      ? SYNERGY_TRACKS.filter(function (track) {
+        return (cafeOwnedGear(track)[0] || { tier: 0 }).tier < synergyGoal;
+      })
+      : [];
+    var lastSynergyTrack = missingSynergyTracks.length === 1 ? missingSynergyTracks[0] : '';
 
     var baseOrderCash = Number(cafe.nextOrderCash || 0);
     return '<section class="cafe-section cafe-shop" id="cafePanelequipment">' +
@@ -5011,6 +5130,7 @@
           if (!next && u.tier === currentTier + 1) { next = u; }
         });
         var affordable = next && cafe.cash >= next.cost;
+        var completesSynergy = !!(lastSynergyTrack === type && next && next.tier === synergyGoal);
         var currentHtml = current
           ? '<span class="equipment-item-icon">' + cafeIconHtml(type, current) + '</span><div><small>いま · Lv.'
             + current.tier + '</small><b>' + esc(current.name) + '</b><em>'
@@ -5030,6 +5150,10 @@
             + cafeNumberText(baseOrderCash) + ' → <b>' + cafeNumberText(next.projectedNextOrderCash)
             + 'コイン</b> <em>(+' + numberText(pctGain) + '%)</em></div>';
         }
+        var synergyHintHtml = completesSynergy
+          ? '<div class="equipment-synergy-hint">✦ これを買うとセットボーナス Lv.' + numberText(synergyGoal)
+            + ' 達成（全売上 +' + numberText(synergyNextPct) + '%）！</div>'
+          : '';
         var button = next
           ? '<button class="cafe-buy equipment-upgrade-btn" data-id="' + esc(next.id) + '"'
             + (!affordable ? ' disabled' : '') + '>Lv.' + next.tier + 'にする · '
@@ -5040,12 +5164,14 @@
           ? '<small class="equipment-shortage">あと ' + cafeNumberText(next.cost - cafe.cash) + 'コイン</small>'
           : '';
 
-        return '<article class="equipment-path effect-' + esc(type) + '">' +
+        return '<article class="equipment-path effect-' + esc(type)
+          + (completesSynergy ? ' synergy-last' : '') + '">' +
           equipmentHeadHtml(type, EQUIPMENT_LABEL[type], currentTier) +
           '<div class="equipment-swap"><div class="equipment-current">' + currentHtml + '</div>' +
           '<span class="equipment-arrow" aria-hidden="true">→</span>' +
           '<div class="equipment-next">' + nextHtml + '</div></div>' +
           impactHtml +
+          synergyHintHtml +
           '<div class="equipment-action">' + button + shortage + '</div>' +
           '</article>';
       }).join('') + renderCafeAutomation() + '</div></section>';
@@ -5116,15 +5242,20 @@
       : api('cafe/decor/purchase', { id: id }))
       .then(function (res) {
         var was = cafeState();
-        applyDelta(res.delta);
+        var unlocked = applyDelta(res.delta);
         renderHeader();
-        if (currentView !== 'cafe') { return; }
+        if (currentView !== 'cafe') {
+          if (unlocked.length) { showUnlockedItemsNotification(unlocked); }
+          return;
+        }
         cafeInside = !!item.inside;
         renderCafe();
         if (!item.owned) { showCafeDecorRevealed(before); }
-        if (item.placed) { return; }
-        CafeScene.spotlight(id);
-        if (!item.owned) { shopToast(res.decor.emoji + ' 「' + res.decor.name + '」を' + (item.inside ? cafeInsideName() : cafeOutsideName()) + 'に置きました', was); }
+        if (!item.placed) {
+          CafeScene.spotlight(id);
+          if (!item.owned) { shopToast(res.decor.emoji + ' 「' + res.decor.name + '」を' + (item.inside ? cafeInsideName() : cafeOutsideName()) + 'に置きました', was); }
+        }
+        if (unlocked.length) { showUnlockedItemsNotification(unlocked); }
       })
       .catch(toastError)
       .finally(function () { cafeDecorBusy = false; });
@@ -5134,13 +5265,29 @@
     api('cafe/purchase', { id: id })
       .then(function (res) {
         var was = cafeState();
-        applyDelta(res.delta);
+        var wasSynergy = synergyPercent(was.synergyMultiplierBasisPoints);
+        var unlocked = applyDelta(res.delta);
+        var now = cafeState();
+        var nowSynergy = synergyPercent(now.synergyMultiplierBasisPoints);
+        var synergyReached = nowSynergy > wasSynergy;
+        if (synergyReached) {
+          var reachedRank = Math.max(Number(was.nextSynergyRank || 0),
+            Math.floor(Number(now.minEquipmentRank || 0) / 2) * 2);
+          cafeSynergyCelebrated = { rank: reachedRank, before: wasSynergy, after: nowSynergy };
+        } else {
+          cafeSynergyCelebrated = null;
+        }
         renderHeader();
         cafeInside = true;   // 設備は店内に並ぶので、外を見ていたら中へ移して見せる
         renderCafe();
-        showCafePurchase(null, cafeState().upgrades, id);
+        showCafePurchase(null, now.upgrades, id);
         // 前の設備が店に残ることもあるので「〜から〜へ」とは言わない
-        shopToast(res.upgrade.emoji + ' 「' + res.upgrade.name + '」を導入しました', was);
+        if (synergyReached) {
+          showSynergyAchievedNotification(res.upgrade, was, cafeSynergyCelebrated);
+        } else {
+          shopToast(res.upgrade.emoji + ' 「' + res.upgrade.name + '」を導入しました', was);
+        }
+        if (unlocked.length) { showUnlockedItemsNotification(unlocked); }
       })
       .catch(toastError);
   }
@@ -5149,13 +5296,14 @@
     api('cafe/automation/purchase', { id: id })
       .then(function (res) {
         var was = cafeState();
-        applyDelta(res.delta);
+        var unlocked = applyDelta(res.delta);
         renderHeader();
         cafeInside = true;   // 設備は店内に並ぶので、外を見ていたら中へ移して見せる
         renderCafe();
         showCafePurchase('auto', cafeState().automation, id);
         syncCafePassiveMode();
         shopToast(res.automation.emoji + ' 「' + res.automation.name + '」が自動営業を始めました', was);
+        if (unlocked.length) { showUnlockedItemsNotification(unlocked); }
       })
       .catch(toastError);
   }
@@ -5164,12 +5312,14 @@
     api('cafe/item/purchase', { id: id })
       .then(function (res) {
         var was = cafeState();
-        applyDelta(res.delta);
+        delete cafeNewItemIds[id];
+        var unlocked = applyDelta(res.delta);
         renderHeader();
         renderCafe();
         showCafeCollected(id);
         shopToast(res.item.emoji + ' 「' + res.item.name + '」を獲得しました', was,
           ((cafeState().items || []).filter(function (each) { return each.id === id; })[0] || {}).description);
+        if (unlocked.length) { showUnlockedItemsNotification(unlocked); }
       })
       .catch(toastError);
   }
@@ -5178,10 +5328,11 @@
     api('cafe/expand', {})
       .then(function (res) {
         var was = cafeState();
-        applyDelta(res.delta);
+        var unlocked = applyDelta(res.delta);
         renderHeader();
         renderCafe();
         shopToast('+' + numberText(res.expansion.addedStores) + '店舗オープン！', was);
+        if (unlocked.length) { showUnlockedItemsNotification(unlocked); }
       })
       .catch(toastError);
   }
@@ -5190,10 +5341,11 @@
     api('cafe/investment/purchase', {})
       .then(function (res) {
         var was = cafeState();
-        applyDelta(res.delta);
+        var unlocked = applyDelta(res.delta);
         renderHeader();
         renderCafe();
         shopToast(res.investment.emoji + ' 「' + res.investment.name + '」へ投資しました', was);
+        if (unlocked.length) { showUnlockedItemsNotification(unlocked); }
       })
       .catch(toastError);
   }
@@ -5243,12 +5395,13 @@
           closeCafePassiveMode(false);
           return;
         }
-        applyDelta(res.delta);
+        var unlocked = applyDelta(res.delta);
         renderHeader();
         // 収入が出たときだけ描き直せば足りる。枠を使い切るのは必ず「最後の1コインを
         // 受け取った回」なので、その回の描き直しで「上限に達しました」に変わる。
         if (res.passive.cash > 0 && currentView === 'cafe') { renderCafe(); }
         showCafeGain(res.passive.cash);
+        if (unlocked.length) { showUnlockedItemsNotification(unlocked); }
       })
       .catch(function () { /* 次の定期連絡で再試行する */ })
       .finally(function () {
@@ -5292,11 +5445,15 @@
     api('cafe/passive/guest', { sessionId: sessionId })
       .then(function (res) {
         if (!(res.passive.cash > 0)) { return; }     // 次の★までの枠を使い切っている
-        applyDelta(res.delta);
+        var unlocked = applyDelta(res.delta);
         renderHeader();
-        if (currentView !== 'cafe') { return; }
+        if (currentView !== 'cafe') {
+          if (unlocked.length) { showUnlockedItemsNotification(unlocked); }
+          return;
+        }
         renderCafe();
         CafeScene.earn('+' + cafeNumberText(res.passive.cash), spot);
+        if (unlocked.length) { showUnlockedItemsNotification(unlocked); }
       })
       .catch(function () { /* 1人ぶんの会計なので、取りこぼしても追いかけない */ });
   }
@@ -5307,19 +5464,21 @@
     if (state.progress.cafeGuideRequired || cafeTourWanted) { return; }
     api('cafe/passive/away', { sessionId: cafePassiveSessionId || newCafePassiveSessionId() })
       .then(function (res) {
-        applyDelta(res.delta);
+        var unlocked = applyDelta(res.delta);
         renderHeader();
         var away = res.away;
-        if (!(away.guests > 0) || !rewardToastOn || currentView !== 'cafe') { return; }
-        // 残高はヘッダに、杯数は人数と同じなので出さない。入った所にマウスが重なりやすいので、乗っていても消す
-        enqueueNotification({
-          type: 'sales',
-          kicker: '問題を解いている間の売上',
-          title: '+' + cafeNumberText(away.guestCash + away.autoCash) + 'コイン',
-          label: 'お客さん' + cafeNumberText(away.guests) + '人' + (away.autoCash > 0 ? 'と自動売上' : ''),
-          duration: 5000,
-          keepsTime: true
-        });
+        if (away.guests > 0 && rewardToastOn && currentView === 'cafe') {
+          // 残高はヘッダに、杯数は人数と同じなので出さない。入った所にマウスが重なりやすいので、乗っていても消す
+          enqueueNotification({
+            type: 'sales',
+            kicker: '問題を解いている間の売上',
+            title: '+' + cafeNumberText(away.guestCash + away.autoCash) + 'コイン',
+            label: 'お客さん' + cafeNumberText(away.guests) + '人' + (away.autoCash > 0 ? 'と自動売上' : ''),
+            duration: 5000,
+            keepsTime: true
+          });
+        }
+        if (unlocked.length) { showUnlockedItemsNotification(unlocked); }
       })
       .catch(function () { /* 数えたぶんはサーバに残っているので、次に入ったときに出る */ });
   }
@@ -6998,7 +7157,7 @@
     var cafeBefore = cafeLevelSnapshot();
     api('quiz', { lessonId: lessonId, index: index, choice: choice })
       .then(function (res) {
-        applyDelta(res.delta);
+        var unlocked = applyDelta(res.delta);
         renderHeader();
         var lesson = findLesson(lessonId);
         if (lesson && lessonId === currentId) {
@@ -7010,7 +7169,7 @@
         // 概念レッスンは、この回で全問そろうと★が付く。採点結果の1枚が無いので、
         // 報酬・章クリア・次への導線は右上の通知1枚にまとめて出す。
         if (res.newStar) {
-          notifyConceptReward(res, lesson, cafeBefore);
+          notifyConceptReward(res, lesson, cafeBefore, unlocked);
           celebrate(res);
           if (lessonId === currentId) { markLessonCleared(lesson); }
           return;
@@ -7020,8 +7179,11 @@
             kicker: '確認クイズ正解',
             title: 'チップを獲得しました',
             label: lesson ? lesson.title : '',
-            balance: cafeState().cash
+            balance: cafeState().cash,
+            unlockedItems: unlocked
           });
+        } else if (unlocked.length) {
+          showUnlockedItemsNotification(unlocked);
         }
         // クイズを答え切って「クリア済み」がそろった瞬間に知らせる。報酬は問題側で払い終えて
         // いるので、金額は出さない（コインの通知と二重にならないよう短い知らせにする）。
@@ -7039,8 +7201,11 @@
   }
 
   /** 概念レッスンの★と報酬を、右上の通知で知らせる。 */
-  function notifyConceptReward(res, lesson, cafeBefore) {
-    if (!res.cafeAward || !(res.cafeAward.cash > 0 || res.cafeAward.cups > 0)) { return; }
+  function notifyConceptReward(res, lesson, cafeBefore, unlockedItems) {
+    if (!res.cafeAward || !(res.cafeAward.cash > 0 || res.cafeAward.cups > 0)) {
+      if (unlockedItems && unlockedItems.length) { showUnlockedItemsNotification(unlockedItems); }
+      return;
+    }
     var cafeAfter = cafeLevelSnapshot();
     showCafeRewardNotification(res.cafeAward, {
       kicker: 'クイズ全問正解',
@@ -7055,6 +7220,7 @@
       brandBefore: cafeBefore && cafeBefore.brandBasisPoints,
       brandAfter: cafeAfter.brandBasisPoints,
       next: res.next,
+      unlockedItems: unlockedItems || [],
       levelUp: cafeBefore && cafeAfter.level > cafeBefore.level
         ? { before: cafeBefore, after: cafeAfter }
         : null
@@ -7511,7 +7677,7 @@
       .then(function (res) {
         var wasCurrent = currentId;
         var cafeBefore = cafeLevelSnapshot();
-        applyDelta(res.delta);
+        var unlocked = applyDelta(res.delta);
         renderHeader();
         renderSidebar();
         refreshClearedBadge(wasCurrent);
@@ -7524,12 +7690,14 @@
           maybeShowSolutionButton(wasCurrent, taskId);
           if (review) {
             rememberReviewAnswer(wasCurrent, taskId, payload, res);
-            notifyReviewReward(res, wasCurrent, taskId);
+            notifyReviewReward(res, wasCurrent, taskId, unlocked);
             onReviewCleared(wasCurrent, taskId, res, submittedSession);
           } else {
-            notifyTaskReward(res, wasCurrent, taskId, cafeBefore);
+            notifyTaskReward(res, wasCurrent, taskId, cafeBefore, unlocked);
             celebrate(res);
           }
+        } else if (unlocked.length) {
+          showUnlockedItemsNotification(unlocked);
         }
       })
       .catch(function (e) { showError(e, taskId); })
@@ -8383,9 +8551,15 @@
   }
 
   /** 初回クリアの報酬と、その瞬間に起きた店構えの変化を、採点結果の1枚へまとめる。 */
-  function notifyTaskReward(res, lessonId, taskId, cafeBefore) {
+  function notifyTaskReward(res, lessonId, taskId, cafeBefore, unlockedItems) {
+    unlockedItems = unlockedItems || [];
     if (!res.newStar || !res.cafeAward
-        || !(res.cafeAward.cash > 0 || res.cafeAward.cups > 0)) { return; }
+        || !(res.cafeAward.cash > 0 || res.cafeAward.cups > 0)) {
+      if (unlockedItems.length && !showUnlockedItemsInPanel(taskId, unlockedItems)) {
+        showUnlockedItemsNotification(unlockedItems);
+      }
+      return;
+    }
     var lesson = findLesson(lessonId);
     var task = lesson && findTask(lesson, taskId);
     var label = lesson ? lesson.title : '';
@@ -8409,7 +8583,8 @@
       brandBefore: cafeBefore && cafeBefore.brandBasisPoints,
       brandAfter: cafeAfter.brandBasisPoints,
       next: res.next,
-      levelUp: levelUp
+      levelUp: levelUp,
+      unlockedItems: unlockedItems
     });
   }
 
@@ -8422,8 +8597,14 @@
    * 0の回に額を出すと「もらえる」という約束と食い違うが、逆に入った回を黙ると
    * 復習の実入りが画面のどこにも出ない。
    */
-  function notifyReviewReward(res, lessonId, taskId) {
-    if (!res.cafeAward || !(res.cafeAward.cash > 0)) { return; }
+  function notifyReviewReward(res, lessonId, taskId, unlockedItems) {
+    unlockedItems = unlockedItems || [];
+    if (!res.cafeAward || !(res.cafeAward.cash > 0)) {
+      if (unlockedItems.length && !showUnlockedItemsInPanel(taskId, unlockedItems)) {
+        showUnlockedItemsNotification(unlockedItems);
+      }
+      return;
+    }
     var lesson = findLesson(lessonId);
     var task = lesson && findTask(lesson, taskId);
     var label = lesson ? lesson.title : '';
@@ -8433,7 +8614,8 @@
       kicker: '復習の注文',
       title: '思い出せました',
       label: label,
-      balance: cafeState().cash
+      balance: cafeState().cash,
+      unlockedItems: unlockedItems
     });
   }
 
@@ -8470,7 +8652,8 @@
    */
   function showCafeRewardNotification(award, options) {
     options = options || {};
-    var events = award.itemEvents || [];
+    var unlockedItems = options.unlockedItems || [];
+    var events = (award.itemEvents || []).slice();
     var chapter = options.chapterCleared
       ? {
         number: options.chapterNumber,
@@ -8493,15 +8676,26 @@
       newStar: !!options.newStar,
       chapter: chapter,
       levelUp: options.levelUp || null,
+      unlockedItems: unlockedItems,
       events: events,
       // 章クリアは節目なので自動では消さない（0=時間で消さない）。それ以外は基本4.5秒、
       // 補足が多い通知は最大7.5秒まで延ばす。読みたいときはホバーで止まる。
       duration: chapter
         ? 0
-        : Math.min(7500, 4500 + events.length * 550 + (options.levelUp ? 900 : 0))
+        : Math.min(7500, 4500 + (events.length + unlockedItems.length) * 550 + (options.levelUp ? 900 : 0))
     };
     // 消えたあとに読み返せるよう、出すのと同じ場所で控えも取る（→ コインの獲得履歴）
-    recordCoinLog(notification);
+    recordCoinLog({
+      kicker: notification.kicker,
+      label: notification.label,
+      cash: notification.cash,
+      cups: notification.cups,
+      newStar: notification.newStar,
+      chapter: notification.chapter,
+      events: events.concat(unlockedItems.map(function (item) {
+        return '✨ アイテム解放：' + item.name;
+      }))
+    });
     if (options.panelTaskId && showRewardInPanel(options.panelTaskId, notification)) {
       if (chapter) {
         showChapterClearNotification({
@@ -8516,8 +8710,16 @@
     }
     // 設定で切れるのは「その場に出す通知」だけ。控えは必ず残す（消しても 📒 で読み返せる）。
     // 章クリアはこの1枚にしか「次の章へ進む」導線が無いので、切っていても出す。
-    if (!rewardToastOn && !chapter) { return; }
+    if (!rewardToastOn && !chapter) {
+      if (unlockedItems.length) { showUnlockedItemsNotification(unlockedItems); }
+      return;
+    }
     enqueueNotification(notification);
+  }
+
+  /** 新しく解放されたスペシャルアイテムを知らせる1行。 */
+  function unlockedItemText(item) {
+    return '✨ スペシャルアイテム「' + item.name + '」が解放されました（カフェ → アイテム）';
   }
 
   /**
@@ -8539,18 +8741,47 @@
     }
     var lines = [];
     var ratio = rewardRatio(notification);
-    if (ratio >= 1.15) { lines.push('基本 ' + cafeNumberText(notification.baseCash) + ' × 総合 ' + ratioText(ratio)); }
+    if (ratio >= 1.15) { lines.push({ text: '基本 ' + cafeNumberText(notification.baseCash) + ' × 総合 ' + ratioText(ratio) }); }
     if (notification.chapter && notification.chapter.bonusCash > 0) {
-      lines.push('うち章制覇ボーナス +' + cafeNumberText(notification.chapter.bonusCash) + 'コイン');
+      lines.push({ text: 'うち章制覇ボーナス +' + cafeNumberText(notification.chapter.bonusCash) + 'コイン' });
     }
-    lines = lines.concat(notification.events);
-    if (notification.levelUp) { lines.push('店構えが成長しました　' + levelUpText(notification.levelUp)); }
+    notification.events.forEach(function (ev) { lines.push({ text: ev }); });
+    if (notification.levelUp) { lines.push({ text: '店構えが成長しました　' + levelUpText(notification.levelUp) }); }
+    (notification.unlockedItems || []).forEach(function (item) {
+      lines.push({ text: unlockedItemText(item), unlock: true });
+    });
     copy.insertAdjacentHTML('beforeend',
       '<div class="pass-reward">' + amounts.join('') + '</div>'
       + (lines.length ? '<ul class="pass-reward-notes">' + lines.map(function (line) {
-        return '<li>' + esc(line) + '</li>';
+        return '<li' + (line.unlock ? ' class="pass-reward-unlock"' : '') + '>' + esc(line.text) + '</li>';
       }).join('') + '</ul>' : ''));
     return true;
+  }
+
+  /** 報酬コインが0の回でも、新しく解放されたアイテムがあれば合格の1枚へ書き足す。 */
+  function showUnlockedItemsInPanel(taskId, items) {
+    var copy = document.querySelector('#result-' + taskId + ' .pass-panel .pass-copy');
+    if (!copy || !items || !items.length) { return false; }
+    copy.insertAdjacentHTML('beforeend',
+      '<ul class="pass-reward-notes">' + items.map(function (item) {
+        return '<li class="pass-reward-unlock">' + esc(unlockedItemText(item)) + '</li>';
+      }).join('') + '</ul>');
+    return true;
+  }
+
+  /**
+   * 新しく解放されたスペシャルアイテムを知らせる通知。
+   * 学習の流れを邪魔しないよう文字の案内だけにし、連続の買い物通知では上書きされない。
+   */
+  function showUnlockedItemsNotification(items) {
+    if (!items || !items.length) { return; }
+    enqueueNotification({
+      type: 'unlock',
+      items: items.map(function (item) {
+        return { name: item.name, emoji: item.emoji || '✨', unlockNote: item.unlockNote || '' };
+      }),
+      duration: Math.min(7500, 5200 + items.length * 700)
+    });
   }
 
   /** 基本の額に対して、実際に受け取った額が何倍か（増えていなければ1）。 */
@@ -8678,6 +8909,26 @@
     if (last) { dismissNotification(); }
   }
 
+  /**
+   * セットボーナスを達成したとき専用のお祝い通知。
+   * 連続購入の shopToast とは別枠（shop: false）にするので、続けて別の設備を買っても上書きされない。
+   */
+  function showSynergyAchievedNotification(upgrade, was, achieved) {
+    var gains = cafeGains(was, cafeState());
+    notificationQueue = notificationQueue.filter(function (each) { return !each.shop; });
+    var lastShop = activeNotification && activeNotification.shop;
+    enqueueNotification({
+      type: 'synergy',
+      rank: achieved.rank,
+      before: achieved.before,
+      after: achieved.after,
+      message: upgrade.emoji + ' 「' + upgrade.name + '」を導入しました',
+      gains: gains,
+      duration: 6500
+    });
+    if (lastShop) { dismissNotification(); }
+  }
+
   /** 買う前と買ったあとを比べて、上がった効果だけを返す（{ label, before, after, percent }）。 */
   function cafeGains(was, now) {
     function plusPercent(value) { return '+' + numberText(value) + '%'; }
@@ -8702,7 +8953,7 @@
     add('章ボーナス', was.chapterBonusPercent, now.chapterBonusPercent, plusPercent);
     add('正解チップ', was.quizTipPercent, now.quizTipPercent, plusPercent);
     add('復習報酬', was.reviewBonusPercent, now.reviewBonusPercent, plusPercent);
-    add('そろえボーナス', synergyPercent(was.synergyMultiplierBasisPoints), synergyPercent(now.synergyMultiplierBasisPoints), plusPercent);
+    add('セットボーナス', synergyPercent(was.synergyMultiplierBasisPoints), synergyPercent(now.synergyMultiplierBasisPoints), plusPercent);
     add('居心地', was.comfortPercent, now.comfortPercent, plusPercent);
     add('店舗数', was.storeCount, now.storeCount, function (value) { return numberText(value) + '店舗'; });
     add('投資の上乗せ', was.investmentBonusPercent, now.investmentBonusPercent, plusPercent);
@@ -8753,6 +9004,15 @@
       : '';
   }
 
+  /** 買い物や達成で上がった効果の「前 → 後」一覧。 */
+  function toastGainsHtml(gains) {
+    if (!gains || !gains.length) { return ''; }
+    return '<dl class="toast-gains">' + gains.map(function (gain) {
+      return '<div><dt>' + esc(gain.label) + '</dt><dd>' + esc(gain.before) + ' → <b>' + esc(gain.after) + '</b>'
+        + (gain.percent ? '<em>' + esc(gain.percent) + '</em>' : '') + '</dd></div>';
+    }).join('') + '</dl>';
+  }
+
   function renderNotification(notification) {
     var el = document.getElementById('toast');
     var ratio = rewardRatio(notification);
@@ -8788,6 +9048,14 @@
         ? '<div class="toast-level-up"><span>店構えが成長しました</span><b>'
           + esc(levelUpText(notification.levelUp)) + '</b></div>'
         : '';
+      var unlockedList = notification.unlockedItems || [];
+      var unlockedHtml = unlockedList.length
+        ? '<div class="toast-unlocked-items"><span>✨ スペシャルアイテム解放</span>'
+          + unlockedList.map(function (item) {
+            return '<b>' + esc((item.emoji || '✨') + ' 「' + item.name + '」') + '</b>';
+          }).join('')
+          + '<small>カフェの「アイテム」から獲得できます</small></div>'
+        : '';
       var eventsHtml = notification.events.length
         ? '<div class="toast-events">' + notification.events.map(function (event) {
           return '<span>' + esc(event) + '</span>';
@@ -8810,9 +9078,36 @@
         + toastCloseButtonHtml() + '</div>'
         + (notification.label ? '<p class="toast-label">' + esc(notification.label) + '</p>' : '')
         + moneyHtml
-        + chapterHtml + levelHtml + eventsHtml
+        + chapterHtml + levelHtml + unlockedHtml + eventsHtml
         + balanceHtml
         + chapterNextHtml(chapter);
+    } else if (notification.type === 'unlock') {
+      var list = notification.items || [];
+      var single = list.length === 1 ? list[0] : null;
+      el.innerHTML = '<div class="toast-head"><div class="toast-title">'
+        + '<small>✨ スペシャルアイテム解放</small>'
+        + '<strong>' + (single
+          ? esc(single.emoji + ' 「' + single.name + '」')
+          : '新しいアイテムが' + numberText(list.length) + '個解放されました') + '</strong>'
+        + '</div>' + toastCloseButtonHtml() + '</div>'
+        + (single && single.unlockNote
+          ? '<p class="toast-unlock-note">達成：' + esc(single.unlockNote) + '</p>' : '')
+        + (!single
+          ? '<ul class="toast-unlock-list">' + list.map(function (item) {
+            return '<li>' + esc(item.emoji) + ' <b>' + esc(item.name) + '</b></li>';
+          }).join('') + '</ul>' : '')
+        + '<p class="toast-unlock-guide">カフェの「アイテム」から獲得できます</p>';
+    } else if (notification.type === 'synergy') {
+      el.innerHTML = '<div class="toast-head"><div class="toast-title">'
+        + '<small>✦ セットボーナス達成！</small>'
+        + '<strong>全5設備が Lv.' + numberText(notification.rank) + ' にそろいました</strong>'
+        + '</div>' + toastCloseButtonHtml() + '</div>'
+        + '<div class="toast-synergy-gain"><span>すべての売上</span><b>+' + numberText(notification.after) + '%</b>'
+        + '<small>' + (notification.before > 0
+          ? '+' + numberText(notification.before) + '% → +' + numberText(notification.after) + '% にアップ'
+          : 'これから入るすべての売上に掛かります') + '</small></div>'
+        + (notification.message ? '<p class="toast-label">' + esc(notification.message) + '</p>' : '')
+        + toastGainsHtml(notification.gains);
     } else if (notification.type === 'clear') {
       el.innerHTML = '<div class="toast-head"><div class="toast-title"><strong>第'
         + numberText(notification.chapter.number) + '章クリア！</strong><span>'
@@ -8863,12 +9158,7 @@
       el.innerHTML = '<div class="toast-message-body"><span>' + esc(notification.message) + '</span>'
         + toastCloseButtonHtml() + '</div>'
         + (notification.effect ? '<p class="toast-effect">' + esc(notification.effect) + '</p>' : '')
-        + ((notification.gains || []).length
-          ? '<dl class="toast-gains">' + notification.gains.map(function (gain) {
-            return '<div><dt>' + esc(gain.label) + '</dt><dd>' + esc(gain.before) + ' → <b>' + esc(gain.after) + '</b>'
-              + (gain.percent ? '<em>' + esc(gain.percent) + '</em>' : '') + '</dd></div>';
-          }).join('') + '</dl>'
-          : '');
+        + toastGainsHtml(notification.gains);
     }
     bindNotificationEvents(el, notification);
   }

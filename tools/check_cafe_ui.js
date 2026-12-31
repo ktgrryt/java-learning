@@ -853,7 +853,7 @@ function connect(url) {
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
   check(!away.again, '知らせた売上は、すぐ入り直しても繰り返さない', away);
 
-  // ── そろえボーナスは、対象の5つと今のLvが見て分かる ────────────────
+  // ── セットボーナスは、対象の5つと今のLvが見て分かる ────────────────
   //
   // 以前は「自動売上を除く5種類」「あと5種類」とだけ出て、どの設備のことか分からなかった。
   await ev(`document.getElementById('cafePanelequipment') || (document.getElementById('cafeTabgear') || document.getElementById('cafeTabequipment')).click()`);
@@ -867,13 +867,14 @@ function connect(url) {
       return 'Lv.' + (gear ? gear.tier : 0);
     });
     const rows = [...banner.querySelectorAll('li')];
-    return { text: banner.querySelector('p').textContent, goal: cafe.nextSynergyRank, want: want,
+    return { title: (banner.querySelector('.cafe-synergy-title b') || {}).textContent || '',
+      text: banner.querySelector('p').textContent, goal: cafe.nextSynergyRank, want: want,
       names: rows.map(li => li.textContent), levels: rows.map(li => li.querySelector('b').textContent),
       left: rows.filter(li => !li.classList.contains('done')).length, missing: cafe.nextSynergyMissingTracks,
       fits: banner.scrollWidth <= banner.clientWidth };
   })()`);
-  check(!synergy.error && synergy.text.indexOf('Lv.' + synergy.goal) >= 0 && /\+\d+%/.test(synergy.text),
-    'そろえボーナスに、そろえるLvと増える割合が出る', synergy);
+  check(!synergy.error && synergy.title === 'セットボーナス' && synergy.text.indexOf('Lv.' + synergy.goal) >= 0 && /\+\d+%/.test(synergy.text),
+    'セットボーナスに、そろえるLvと増える割合が出る', synergy);
   check(!synergy.error && synergy.names.length === 5 && synergy.levels.join() === synergy.want.join()
     && synergy.left === synergy.missing && synergy.fits, '対象の5つと今のLvが並び、足りない物が見て分かる', synergy);
 
