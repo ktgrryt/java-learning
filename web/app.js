@@ -2647,7 +2647,7 @@
    * とき・結果を出さずに復習ホームを開いたときに捨てる（{@link renderReview} の先頭）。
    *
    * <b>新しい回を始めるときは、途中のセットの控えも差し替える。</b>ここへ来たのは
-   * 「はじめから」を選んだときなので、前の続きを残すと復習ホームに続きのカードが
+   * 「新しいセットを始める」を選んだときなので、前の続きを残すと復習ホームに続きのカードが
    * 出たままになる（→ {@link saveReviewRun}）。
    */
   function startReviewRun() {
@@ -2798,29 +2798,6 @@
     reviewSession = {
       items: mixReviewItems(queue, quizQueue), position: 0,
       queue: queue, cleared: 0, clearedKeys: {}, answers: {},
-      quizQueue: quizQueue, quizAnswers: {},
-      earnedCash: 0
-    };
-    saveReviewRun();
-    openCurrentReviewItem();
-  }
-
-  /**
-   * クイズだけを解き直すセット。問題の復習候補が無い日の入口。
-   *
-   * 問題のキューを空にするだけで、進み方と戻り方は通常の混在セットと同じ。
-   */
-  function startReviewQuizSession(continued) {
-    if (!continued || !reviewRun) { startReviewRun(); }
-    var quizQueue = buildReviewQuizQueue(reviewFilter, reviewKind);
-    if (!quizQueue.length) {
-      toast(continued ? '続けて出せるクイズは出し切りました' : '解き直せるクイズがありません');
-      return;
-    }
-    reviewJustFinished = false;
-    reviewSession = {
-      items: mixReviewItems([], quizQueue), position: 0,
-      queue: [], cleared: 0, clearedKeys: {}, answers: {},
       quizQueue: quizQueue, quizAnswers: {},
       earnedCash: 0
     };
@@ -3121,9 +3098,11 @@
    * 出し直す</b>ボタンにする。クリア済みが2〜3問しか無い人は1セットで出し切ってしまい、
    * 押せないボタンだけが残ると、その日はもう復習できないように見えるため。
    *
-   * <b>途中のセットが残っているあいだは「はじめから」の顔にする</b>（@param resuming）。
-   * 上の続きのカードに「▶ 続きから」があるので、同じ見た目の太いボタンが2つ並ぶと
+   * <b>途中のセットが残っているあいだは「新しいセットを始める」にする</b>（@param resuming）。
+   * 上の続きのカードに「続きから」があるので、同じ見た目の太いボタンが2つ並ぶと
    * どちらが続きなのか読めなくなる。押せば控えは差し替わる（→ startReviewRun）。
+   * 「途中のセットは終わりにする」の添え書きは外した ―― 「新しい」で足りるうえ、
+   * 2行だと字が多くて読みにくい（利用者の指摘）。
    */
   function reviewStartButtonHtml(sessionSize, sessionOverdue, resuming, restartable) {
     if (!sessionSize) {
@@ -3135,9 +3114,8 @@
         + '<small>解いた項目も含める</small></button>';
     }
     if (resuming) {
-      return '      <button class="ghost-btn big stacked-cta" id="reviewStartBtn"'
-        + ' data-mode="restart">はじめから1セット復習する'
-        + '<small>途中のセットは終わりにする</small></button>';
+      return '      <button class="ghost-btn big" id="reviewStartBtn"'
+        + ' data-mode="restart">新しいセットを始める</button>';
     }
     // 期限が来ていない日は、押さないことも選べると分かる見た目にする（薄いボタン）。
     // 太いボタンに「やるべきこと」の顔をさせると、期限前の問題まで宿題に見えてしまう
@@ -3222,8 +3200,9 @@
    * <b>何項目目まで進んでいたかを先に出す。</b>「続きから」だけでは、押した先が
    * 前のセットの続きなのか新しいセットなのかが読めない。
    *
-   * 隣に「はじめから」も置く ―― 続きを見て「これは今やらない」と決めた人が、
-   * 続きを終わらせるためにわざわざ1問開く必要がないように。
+   * 隣に「はじめから」は置かない。すぐ下のヒーローの「新しいセットを始める」と同じ働きで、
+   * 2つ並ぶと違いを探させてしまう（利用者の判断）。続きをやらないと決めた人は
+   * そちらを押せばよく、続きを終わらせるために1問開く必要もない。
    */
   function reviewResumeHtml(resume) {
     if (!resume) { return ''; }
@@ -3246,31 +3225,15 @@
         + where + '）</strong>' +
       // 期限と苦手度がもう動いていること・日付が変わると1セット目に戻ることは書かない
       // （2026-08-24。どちらも読んでも操作が変わらない仕組みの説明で、
-      // 「▶ 続きから」と「はじめから」の2つのボタンはそれ無しでも選べる）
+      // 「続きから」と「新しいセットを始める」はそれ無しでも選べる）
       '<p>' + (detail.length ? detail.join(' · ') + '。' : '') + '</p></div>' +
-      '<div class="review-resume-actions">' +
       '<button class="primary-btn" id="reviewResumeBtn">続きから</button>' +
-      '<button class="ghost-btn" id="reviewResumeRestartBtn">はじめから</button>' +
-      '</div>' +
       '</section>';
   }
 
   function bindReviewResume() {
     var go = document.getElementById('reviewResumeBtn');
     if (go) { go.addEventListener('click', resumeReviewRun); }
-    var restart = document.getElementById('reviewResumeRestartBtn');
-    // 出せる問題が無ければクイズだけで始める（通常の開始と同じ出し分け）。
-    // 控えを捨てるのは始められたときだけ ―― 先に捨てると、何も始まらなかったときに
-    // 続きまで失うことになる（捨てるのは startReviewRun）
-    if (restart) {
-      restart.addEventListener('click', function () {
-        if (buildReviewQueue(reviewFilter, reviewKind).length) {
-          startReviewSession(reviewFilter, reviewKind, false);
-          return;
-        }
-        startReviewQuizSession(false);
-      });
-    }
   }
 
   /**
