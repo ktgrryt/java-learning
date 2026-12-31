@@ -135,9 +135,10 @@
 
 ## 検証
 
-- 教材の検査27本、`simulate-cafe.sh`、`check-review-economy.sh`、`check-achievements.sh`、`check-progress-load.sh`、`check-layer-completion.sh` は合格
+- `tools/check-all.sh` を通しで実行し、48本すべて合格（カフェ経済の試算と、画面の検査を含む）
+- `tools/verify-solutions.sh` を3つに分けて全395レッスンに実行し、必須684問・任意27問の模範解答は、下の8問を除いてすべて合格
+- DockerかPodmanが要る次の8問は、検証した環境に無いため実行していない: `24-4#4` `26-3#2` `27-3#3` `46-5#4` `54-1#2` `54-2#1` `55-5#4` `62-5#2`
 - 画面で `76-2` `20-7` `52-8` の表示を確認
-- 全395レッスンの採点（`verify-solutions.sh`）と、`check-all.sh` の通し実行は、まだ終わっていない
 
 ## 付録：IDと画面の番号の対応
 
