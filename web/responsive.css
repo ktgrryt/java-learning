@@ -1,0 +1,393 @@
+/* 文字寸法・レスポンシブ・面の縁・ハイコントラストの上書き（必ず最後に読み込む）。 */
+
+/* ── 読みやすい文字寸法 ──────────────────────────────────────────────────
+   情報量の多い画面でも、学習に必要な文字は12px未満にしない。
+   狭い画面の上書き（@media）より前に置き、モバイル向けの調整を打ち消さないようにする。 */
+
+.side-part-title { font-size: 14px; }
+.side-part-count,
+.ch-count,
+.lesson-frac { font-size: 12px; }
+.ch-title { font-size: 14px; }
+.ch-sub { font-size: 12.5px; }
+.ch-caret { font-size: 10px; }
+.lesson { font-size: 14px; }
+.lesson-mark,
+.lesson-id { font-size: 12.5px; }
+
+/* 検索。打った語と、どのレッスンかを読む文字なので一覧と同じ寸法にそろえる。 */
+.side-search-input,
+.side-hit-head { font-size: 14px; }
+.side-search-count,
+.side-hit-where,
+.side-hit-snippet,
+.side-hits-hint,
+.side-hits-more { font-size: 12px; }
+.side-hits-empty { font-size: 13px; }
+
+/* 復習モード。苦手度と件数は判断に使う文字なので、飾りより大きめに保つ。 */
+.review-row-copy small { font-size: 13px; }
+.review-row-copy strong,
+.review-resume strong,
+.review-empty strong { font-size: 15px; }
+.review-weight,
+.review-due,
+/* 期限と同じ列に並ぶ札なので、同じ寸法にする（外すと列の高さと幅が食い違う） */
+.quiz-bookmark-state,
+.review-row-kind,
+.review-row-id { font-size: 13px; }
+.review-resume p,
+.review-empty p { font-size: 14px; }
+
+/* カフェの飾り文字は縮尺を保ち、操作と説明の文字だけを大きくする。 */
+.cafe-meta-row small,
+.cafe-expansion-stats small,
+.cafe-item-shortage,
+.equipment-next small,
+.equipment-next em,
+.equipment-shortage,
+.upgrade-tier-head small,
+.upgrade-body small { font-size: 12px; }
+.cafe-item-body p,
+.cafe-section-heading p,
+.equipment-help-body { font-size: 13px; }
+.cafe-item-body b,
+.equipment-path > header b,
+.upgrade-tier-head b,
+.upgrade-body b,
+.equipment-help-title { font-size: 14px; }
+
+.md-h1,
+.md-h2 { font-size: 21px; }
+.md-h3 { font-size: 18px; }
+.md-h4 { font-size: 16px; }
+.md-quote { font-size: 15px; }
+.md-table { font-size: 15px; }
+.md-table th { font-size: 13.5px; }
+.md-figure-caption { font-size: 13.5px; }
+.sample-caption { font-size: 14.5px; }
+.editor-gutter { font-size: 13.5px; }
+.toast { font-size: 13px; }
+.overlay-body { font-size: 15.5px; }
+
+/* ── レスポンシブ（狭い画面の上書き） ──────────────────────────────────── */
+
+@media (max-width: 900px) {
+  :root { --sidebar-w: 0px; }
+  .chapter-browser { grid-template-columns: 240px minmax(0, 1fr); }
+  .chapter-detail { padding: 24px 16px 20px; }
+  .next-copy { padding: 26px 28px; }
+  .sidebar {
+    position: static;
+    width: 100%;
+    height: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    max-height: 40vh;
+  }
+  .layout { flex-direction: column; }
+  .content { margin-left: 0; height: auto; padding: 16px 16px 24px; }
+  .topbar { gap: 24px; }
+}
+
+@media (max-width: 700px) {
+  .topbar { gap: 16px; padding: 0 6px 0 56px; }
+  body.view-cafe .topbar,
+  body.view-onboarding .topbar { padding-left: 12px; }
+  .bar-menu { left: 6px; }
+  .top-nav { gap: 18px; }
+  /* レッスンの中は2段にする。1段目に戻る道と道具、2段目に「レッスンの流れ」。
+     高さは変数を変えるだけで、本文の始まり・一覧・通知の位置がそろって下がる */
+  body.view-lesson { --topbar-h: 100px; }
+  body.view-lesson .bar-menu { top: 4px; }
+  body.view-lesson .topbar { flex-wrap: wrap; gap: 0 8px; align-content: stretch; }
+  body.view-lesson .lesson-back { height: 52px; }
+  body.view-lesson .bar-end { flex: none; height: 52px; }
+  body.view-lesson .lesson-steps { order: 3; flex: 1 0 100%; height: 48px; margin: 0 -6px 0 -56px; padding: 0 4px; max-width: calc(100% + 62px); }
+  .lesson-step { padding: 0 14px; font-size: 15px; }
+  .review-progress { padding-left: 14px; padding-right: 8px; }
+  .onboarding-tour-card {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+    padding: 20px 20px 18px;
+  }
+  .home-page { gap: 32px; }
+  .next-card { grid-template-columns: minmax(0, 1fr); }
+  .next-copy { order: 2; padding: 22px 20px 24px; }
+  .next-cafe { min-height: 0; aspect-ratio: 16 / 7; }
+  .next-title { font-size: 23px; }
+  .next-actions > * { flex: 1 1 auto; }
+  .part-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .part-tab { min-height: 0; }
+  /* 章は横に並べ、選んだ章のレッスンがすぐ下に見えるようにする */
+  .chapter-browser { display: block; }
+  .chapter-list {
+    flex-direction: row;
+    gap: 4px;
+    padding: 10px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+  .chapter-list-item { flex: 0 0 220px; scroll-snap-align: start; }
+  .chapter-detail { padding: 20px 8px 12px; }
+  .chapter-sheet { position: static; }
+  .task-lesson { display: none; }
+  /* 復習はどのレッスンの問題か分からずに始まるので、題名は次の行に残す */
+  .review-view .task-block-head { flex-wrap: wrap; row-gap: 0; }
+  .review-view .task-lesson { display: block; order: 1; flex: 1 0 100%; }
+  .review-view .task-focus .task-lesson { display: none; }
+  .review-nav button { flex: 1 1 0; padding: 0 8px; }
+  .task-read > .card-task { padding: 22px 20px 0; }
+  .task-read > .hints { padding: 18px 20px 0; }
+  .task-read > .hint-row { padding: 18px 20px 22px; }
+  .task-read > .solution-area { padding: 0 20px 22px; }
+  .actions { padding: 14px 16px; }
+  .shortcut-note { display: none; }
+  .actions .outline-btn,
+  .actions .primary-btn { flex: 1 1 130px; min-width: 0; }
+  .task-work .result > .card { padding: 18px 16px 20px; }
+  .task-work .result > .card-try:not([open]) { padding: 0 16px; }
+  .code-head { padding-left: 16px; }
+  .step-read,
+  .lesson-view > .quiz:not(:empty) { padding: 26px 20px; }
+  /* この幅から札の幅を列に揃えない。揃えたままだと題名に残るのが12文字ぶんしかない
+     （実測：700pxで168px）。右端は .review-row-tail が揃えるので、
+     期限の位置が行の種類で変わることはこの幅でも起きない */
+  .review-row .review-due,
+  .review-row .review-weight,
+  .review-row .quiz-bookmark-state { min-width: 0; }
+}
+
+@media (max-width: 560px) {
+  .onboarding-tour-card h2 { font-size: 18px; }
+  .onboarding-tour-card p { font-size: 13px; line-height: 1.65; }
+  .onboarding-tour.intro .onboarding-tour-card { padding: 18px 20px 16px; }
+  .onboarding-tour.intro .onboarding-tour-card h2 { font-size: 20px; }
+  .onboarding-tour-picture { gap: 6px; }
+  .onboarding-tour-picture img { height: 90px; }
+  .onboarding-tour-picture .scene { height: 140px; }
+  .onboarding-tour-card .onboarding-tour-note { margin-top: 9px; padding-top: 8px; font-size: 11.5px; }
+  .onboarding-tour-dots { margin: 7px 0 11px; }
+  .onboarding-tour-actions { margin-top: 6px; }
+  .onboarding-tour-actions button { min-width: 96px; }
+  .cmp-popup { min-width: 0; max-width: calc(100vw - 20px); }
+  .cmp-list { max-height: 180px; }
+  .brand-logo { height: 25px; }
+  .topbar { gap: 12px; }
+  .top-nav { gap: 14px; }
+  .top-nav-btn { font-size: 15px; }
+  /* 題名に1行を使い、期限と苦手度は次の行へ回す */
+  .review-row-main { flex-wrap: wrap; }
+  .review-row-copy { flex: 1 1 calc(100% - 116px); }
+  .review-row-tail { flex: 1 0 100%; margin-left: 0; }
+  /* 期限を行の頭に。苦手度の札はあるときだけ、その後ろに付く */
+  .review-row .review-due { order: -1; padding-left: 0; }
+  .review-row .review-weight:empty { display: none; }
+  body.view-cafe .stats { display: none; }   /* コインは店の絵の上の札（.cafe-balance）で読める */
+  .cafe-balance { display: block; }
+  .learning-hero { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .hero-milestone { padding: 0; border: 0; }
+  .hero-body { min-width: 0; }
+  .menu-hero { padding: 22px 20px; }
+  .hero-action { align-items: stretch; flex-direction: column; gap: 12px; }
+  .primary-btn.big { width: 100%; }
+  /* 選択は縦に積んで横幅いっぱいにする（横に並べたままだと選択肢の字が読めない） */
+  .review-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
+  .review-select-label { min-width: 3em; }
+  .review-select select { flex: 1 1 auto; min-width: 0; }
+  .review-toolbar-count { margin-left: 0; }
+  .review-resume,
+  .review-empty { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .review-empty .primary-btn { width: 100%; margin-left: 0; }
+  .review-resume-actions { width: 100%; margin-left: 0; }
+  .review-resume-actions .primary-btn,
+  .review-resume-actions .ghost-btn { flex: 1 1 auto; }
+  .review-row-main { gap: 8px; padding: 9px 11px; }
+  .pass-panel { padding: 12px 16px; }
+  .pass-review-actions { margin-left: 0; justify-items: start; }
+  .pass-review-actions:has(.pass-solution) { grid-template-columns: auto 1fr; }
+  .pass-review-actions #reviewEaseNote { justify-self: start; text-align: left; }
+  .review-row-id { min-width: 0; }
+  /* 種類の言葉は残す。消すと問題とクイズが見分けられない */
+  .review-row-kind { min-width: 0; }
+  .part-tab-sub { display: none; }
+  .screen-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .cafe-view { top: 10px; left: 10px; }
+  .cafe-hud-name { padding: 8px 12px 10px; }
+  .cafe-hud .hero-title { font-size: 16px; }
+  .cafe-hud-side { top: 10px; right: 10px; gap: 6px; }
+  .cafe-hud-side .cafe-hud:not(.cafe-hud-name) { padding: 5px 10px 6px; }
+  /* 札が縦に伸びて店を隠さないよう、自動売上は入る限り1行に収める */
+  .cafe-passive-metric { flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; }
+  .cafe-buff { padding: 3px 9px; font-size: 12px; }
+  .cafe-opening { padding: 10px 24px 12px; }
+  .cafe-opening b { font-size: 18px; }
+  .cafe-expand-btn { width: 100%; min-width: 0; }
+  .cafe-endgame-investment { grid-template-columns: 44px minmax(0, 1fr); padding: 14px; }
+  .cafe-investment-icon { width: 42px; height: 42px; font-size: 22px; }
+  .cafe-item-grid { grid-template-columns: 1fr; }
+  .cafe-item-action { align-items: stretch; flex-direction: column; }
+  .cafe-item-buy { width: 100%; }
+  /* 買える品が最初の画面に入るよう、棚は低くする */
+  .equipment-paths { grid-template-columns: 1fr; }
+  .equipment-swap { grid-template-columns: 1fr; }
+  .equipment-arrow { transform: rotate(90deg); }
+  .equipment-action { align-items: stretch; flex-direction: column; }
+  .equipment-upgrade-btn, .cafe-automation-buy { width: 100%; min-width: 0; }
+  .upgrade-grid { grid-template-columns: 1fr; }
+  .upgrade-card { grid-template-columns: 38px 1fr; }
+  .upgrade-icon { width: 38px; height: 38px; }
+  .cafe-buy { grid-column: 1 / -1; width: 100%; }
+  .lesson-next { align-items: stretch; flex-direction: column; }
+  .lesson-next-btn { width: 100%; }
+}
+
+/* 縦長の画面のカフェ。店の全体が入る高さで絵を置き、上下は同じ絵をぼかして埋める。
+   設備などの画面は下から出し、店は上に残す。 */
+/* 右端の道具が2つ（用語辞典と設定）あるので、電話の幅ではロゴと段の間を詰めて収める */
+@media (max-width: 410px) {
+  .topbar { gap: 8px; }
+  .top-nav { gap: 10px; }
+  .top-nav-btn { font-size: 14px; }
+  .brand-logo { height: 20px; }
+  .bar-end { gap: 0; }
+}
+@media (max-width: 374px) {
+  .topbar { gap: 6px; }
+  .top-nav { gap: 8px; }
+  .brand-logo { height: 17px; }
+  .glossary-seg { gap: 0; }
+  .glossary-seg-btn { font-size: 11px; }
+}
+
+@media (max-width: 760px) and (orientation: portrait) {
+  .cafe-stage { --cafe-low: 0px; }
+  .cafe-stage.panel-open { --cafe-side: 0px; --cafe-low: 62%; }
+  .cafe-stage.shelf-open { --cafe-low: 52%; }     /* 棚が大きく見えるよう、店の絵を広めに残す */
+  .cafe-scene-slot::before {
+    position: absolute;
+    inset: -40px;
+    background: var(--cafe-around) center / cover;
+    filter: blur(22px) brightness(0.86);
+    content: '';
+  }
+  .cafe-scene {
+    top: 50%;
+    bottom: auto;
+    height: min(100%, 92vw);
+    transform: translateY(-50%);
+    -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent);
+    mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent);
+  }
+  .cafe-controls { bottom: 12px; flex-direction: column; align-items: center; padding: 0 8px; }
+  .cafe-dock { width: 100%; max-width: 460px; }
+  .cafe-dock-btn { flex: 1 1 0; width: auto; min-width: 0; }
+  .cafe-dock-btn strong { font-size: 12px; white-space: nowrap; }
+  .cafe-stage.panel-open .cafe-controls { display: none; }
+  .cafe-stage.panel-open .cafe-hud-name { display: none; }
+  .cafe-stage.panel-open .cafe-active-buffs { display: none; }
+  /* 右に積み続けると店に重なる。切り替えボタンの下の空きへ出す */
+  .cafe-active-buffs { position: absolute; top: 62px; right: calc(100% + 10px); width: 160px; align-items: flex-start; }
+  .cafe-panel {
+    top: auto;
+    left: 0;
+    width: auto;
+    height: var(--cafe-low);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -12px 36px rgba(20, 10, 4, 0.34);
+    animation-name: cafe-panel-up;
+  }
+  .cafe-decor-grid { gap: 7px; }
+  .cafe-decor-card { padding: 7px 5px 9px; }
+  .cafe-decor-pic { height: 84px; }
+  .cafe-decor-pic .cafe-icon { width: 82px; height: 82px; }
+  .cafe-panel-head { padding: 8px 8px 6px 18px; }
+  .cafe-panel-body { padding: 0 14px 24px; }
+}
+@keyframes cafe-panel-up { from { transform: translateY(100%); } }
+
+/* ── 面の縁 ───────────────────────────────────────────────────────────
+   枠を持たない面（カード・パネル・コード・引用など）の縁を、ここでまとめて引く。
+   暗い画面では面の明るさの差だけだと境目が見えないため。明るい配色では --edge が透明なので
+   何も出ない。border ではなく box-shadow なのは、配色を切り替えても寸法を動かさないため。
+   自前の box-shadow を持つ箱（設定・通知など）は、それぞれの場所で先頭に縁を足してある。
+   新しく枠のない面を作ったら、ここにも足すこと。 */
+.menu-hero,
+.next-card,
+.next-cafe,
+.next-cafe-enter,
+.next-cafe-tag,
+.part-tab,
+.chapter-browser,
+.chapter-list,
+.step-read,
+.lesson-view > .quiz:not(:empty),
+.lesson-next,
+.task-read,
+.task-work,
+.review-resume,
+.review-empty,
+.review-list { box-shadow: 0 0 0 1px var(--edge); }
+
+/* カードの中に置く面は、外側の縁より弱くして入れ子の順が分かるようにする */
+.ch-current,
+.md-quote,
+pre.code,
+.out-pre,
+.hint-box,
+.hints > .card,
+.card-hint,
+.diag,
+.quiz-feedback,
+.glossary-example,
+.equipment-impact,
+.task-clear-chip { box-shadow: 0 0 0 1px var(--edge-soft); }
+
+/* 隣とくっついている帯は、境目の1辺だけに引く */
+.topbar { box-shadow: 0 1px var(--edge); }
+.code-head,
+.project-head,
+.runtime-lab-head { box-shadow: inset 0 -1px var(--edge-soft); }
+.card-code > .actions { box-shadow: inset 0 1px var(--edge-soft); }
+
+/* ── ハイコントラストの手当て ─────────────────────────────────────────
+   色を変数で持っていない所と、薄さで差を付けている所だけをここで直す。 */
+/* :where で強さを足さない（答え合わせの選択肢は薄くしない → .quiz-choice:disabled） */
+:where([data-theme="contrast"]) button:disabled { opacity: 0.65; }
+[data-theme="contrast"] :is(.bar-icon, .bar-menu) { color: var(--bar-text); }
+[data-theme="contrast"] :is(.lesson-id, .stacked-cta small, .cafe-buy s) { opacity: 1; }
+[data-theme="contrast"] .upgrade-card.locked { opacity: 0.85; }
+[data-theme="contrast"] :is(button, a, summary, select, input, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+[data-theme="contrast"] .topbar button:focus-visible { outline-offset: -4px; }
+/* 検索欄は、中の入力欄ではなく枠ごと囲む（入力欄だけだと虫めがねに重なる） */
+[data-theme="contrast"] .side-search-input:focus-visible { outline: 0; }
+[data-theme="contrast"] .side-search-field:has(.side-search-input:focus-visible) { outline: 3px solid var(--accent); }
+/* 文中のコード片は、字の色だけでなく枠でも見分けられるようにする */
+[data-theme="contrast"] .inline-code { box-shadow: inset 0 0 0 1px var(--edge-soft); }
+[data-theme="contrast"] .soft-btn { border-color: var(--outline); }
+[data-theme="contrast"] .md-goal { border-color: var(--accent); }
+/* 店の絵に重ねる札。透けると、絵の明るい所で字が読みにくくなる */
+[data-theme="contrast"] :is(.cafe-hud, .cafe-ask, .cafe-view, .cafe-dock, .cafe-buff:not(.hot)) {
+  border: 1px solid #ffffff;
+  background: #000000;
+  color: #ffffff;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-theme="contrast"] :is(.cafe-view button:not([aria-pressed="true"]), .cafe-dock-btn:not(.active)) { color: #ffffff; }
+[data-theme="contrast"] .cafe-level-progress { background: #595959; }
+[data-theme="contrast"] .cafe-synergy-banner { background: var(--bg-elev); border-color: var(--edge); }
+[data-theme="contrast"] .cafe-synergy-banner.active { border-color: var(--accent); }
+[data-theme="contrast"] .cafe-synergy-slot { border-color: var(--border); }
+[data-theme="contrast"] .cafe-synergy-slots li.done .cafe-synergy-slot { border-color: var(--ok); }
+[data-theme="contrast"] .pass-reward-notes li.pass-reward-unlock {
+  border-left-color: #000000;
+  background: #fff3b0;
+  color: #000000;
+}
+[data-theme="contrast"] .overlay { background: rgba(0, 0, 0, 0.88); }

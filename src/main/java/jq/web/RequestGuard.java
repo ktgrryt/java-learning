@@ -126,10 +126,17 @@ final class RequestGuard {
 
     /** {@code Host} ヘッダ（{@code localhost:8123} や {@code [::1]:8123} の形）を分解する。 */
     private static Authority parseHostHeader(String hostHeader) {
-        if (hostHeader == null || hostHeader.isBlank()) {
+        return parseAuthority(hostHeader, 80);
+    }
+
+    private static Authority parseAuthority(String raw, int defaultPort) {
+        if (raw == null || raw.isBlank()) {
             return null;
         }
-        String host = hostHeader.trim();
+        String host = raw.trim();
+        if (host.indexOf('@') >= 0) {
+            return null;
+        }
         String name;
         String port;
         if (host.startsWith("[")) {           // IPv6リテラルは [::1]:8123 の形で来る
@@ -139,13 +146,16 @@ final class RequestGuard {
             }
             name = host.substring(1, close);
             String rest = host.substring(close + 1);
+            if (!rest.isEmpty() && !rest.startsWith(":")) {
+                return null;
+            }
             port = rest.startsWith(":") ? rest.substring(1) : "";
         } else {
             int colon = host.indexOf(':');
             name = colon >= 0 ? host.substring(0, colon) : host;
             port = colon >= 0 ? host.substring(colon + 1) : "";
         }
-        return authority(name, port.isEmpty() ? 80 : parsePort(port));
+        return authority(name, port.isEmpty() ? defaultPort : parsePort(port));
     }
 
     /** {@code Origin} ヘッダ（{@code http://localhost:8123} の形）を分解する。 */
@@ -170,7 +180,15 @@ final class RequestGuard {
         }
         String name = uri.getHost();
         if (name == null) {
-            return null;
+            // java.net.URI は 127.1 のような短縮IPv4表記で getHost() が null になるため、
+            // パスやユーザー情報の無い純粋な authority のみ Host と同じ規則で分解する。
+            if (uri.getRawUserInfo() != null
+                    || (uri.getRawPath() != null && !uri.getRawPath().isEmpty())
+                    || uri.getRawQuery() != null
+                    || uri.getRawFragment() != null) {
+                return null;
+            }
+            return parseAuthority(uri.getRawAuthority(), defaultPort);
         }
         if (name.startsWith("[") && name.endsWith("]")) {   // URI#getHost は括弧付きで返す
             name = name.substring(1, name.length() - 1);

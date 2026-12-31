@@ -24,11 +24,29 @@ public final class JdkCapability {
     /** 記録の実測はJVMを1つ起動するので、コマンドの有無より長く待つ。 */
     private static final int PROBE_TIMEOUT_SECONDS = 20;
 
+    /** 同一JVMプロセス中は配布物の能力が変わらないため、実測結果を1回だけ求める。 */
+    private static volatile Boolean cachedFlight;
+
     private JdkCapability() {
     }
 
-    /** 短い記録を実際に作り、この配布物のJVMでJFRが使えるかを確かめる。 */
+    /** 短い記録を実際に作り、この配布物のJVMでJFRが使えるかを確かめる（結果はキャッシュする）。 */
     public static boolean canRecordFlight() {
+        Boolean cached = cachedFlight;
+        if (cached != null) {
+            return cached;
+        }
+        synchronized (JdkCapability.class) {
+            if (cachedFlight != null) {
+                return cachedFlight;
+            }
+            boolean result = probeFlight();
+            cachedFlight = result;
+            return result;
+        }
+    }
+
+    private static boolean probeFlight() {
         Path probe;
         try {
             probe = Files.createTempDirectory("jq-jfr-probe-");
@@ -60,7 +78,11 @@ public final class JdkCapability {
     private static boolean commandWorks(List<String> command) {
         Process process;
         try {
-            process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            // 出力内容を使わない確認なので DISCARD へ捨てる（未読のパイプが詰まるのを防ぐ）。
+            process = new ProcessBuilder(command)
+                    .redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start();
         } catch (IOException e) {
             return false;
         }
@@ -69,10 +91,7 @@ public final class JdkCapability {
                 process.destroyForcibly();
                 return false;
             }
-            process.getInputStream().readAllBytes();
             return process.exitValue() == 0;
-        } catch (IOException e) {
-            return false;
         } catch (InterruptedException e) {
             process.destroyForcibly();
             Thread.currentThread().interrupt();

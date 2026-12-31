@@ -97,7 +97,6 @@ public final class RuntimeLabRunner {
                 // javapは--versionでも版を表示するが終了コードは0にならない。
                 case "javap" -> List.of(jdkTool(tool), "-help");
                 case "jcmd" -> List.of(jdkTool(tool), "-h");
-                case "jfr" -> List.of(jdkTool(tool), "help");
                 case "mvn", "gradle" -> List.of(tool, "--version");
                 case "docker" -> List.of("docker", "version", "--format", "{{.Server.Version}}");
                 default -> throw new IllegalArgumentException("未許可のruntime toolです: " + tool);
@@ -146,12 +145,24 @@ public final class RuntimeLabRunner {
         return new RequirementCheck(List.of(), environment);
     }
 
+    /**
+     * コンテナ実行環境の応答を確かめるコマンド。
+     *
+     * <p>事前確認（{@link PreflightRunner}）と runtime-lab の両方から同じコマンドを呼ぶ。
+     * rootless Podman では {@code version --format {{.Server.Version}}} が空や失敗になるため、
+     * {@code podman info} を使う。</p>
+     */
+    static List<String> containerRuntimeCommand(String runtime) {
+        return switch (runtime) {
+            case "docker" -> List.of("docker", "version", "--format", "{{.Server.Version}}");
+            case "podman" -> List.of("podman", "info", "--format", "{{.Host.OS}}");
+            default -> throw new IllegalArgumentException("未許可のcontainer runtimeです: " + runtime);
+        };
+    }
+
     private static boolean containerRuntimeWorks(String runtime) {
         return switch (runtime) {
-            case "docker" -> commandWorks(
-                    List.of("docker", "version", "--format", "{{.Server.Version}}"));
-            case "podman" -> commandWorks(
-                    List.of("podman", "info", "--format", "{{.Host.OS}}"));
+            case "docker", "podman" -> commandWorks(containerRuntimeCommand(runtime));
             default -> false;
         };
     }
@@ -165,8 +176,23 @@ public final class RuntimeLabRunner {
         return Files.isExecutable(candidate) ? candidate.toString() : name;
     }
 
-    /** 最小のimageを実際に作り、この配布物のjlinkが使えるかを確かめる。 */
+    /** 同一JVM稼働中は配布物の jlink / jpackage 能力が変わらないため、実測結果を保持する。 */
+    private static volatile Boolean cachedRuntimeImage;
+    private static volatile Boolean cachedAppImage;
+
+    /** 最小のimageを実際に作り、この配布物のjlinkが使えるかを確かめる（結果はキャッシュする）。 */
     private static boolean canBuildRuntimeImage() {
+        Boolean cached = cachedRuntimeImage;
+        if (cached != null) return cached;
+        synchronized (RuntimeLabRunner.class) {
+            if (cachedRuntimeImage != null) return cachedRuntimeImage;
+            boolean result = probeRuntimeImage();
+            cachedRuntimeImage = result;
+            return result;
+        }
+    }
+
+    private static boolean probeRuntimeImage() {
         Path probe;
         try {
             probe = Files.createTempDirectory("jq-jlink-probe-");
@@ -184,12 +210,23 @@ public final class RuntimeLabRunner {
     }
 
     /**
-     * 最小のapp-imageを実際に作り、この環境で{@code jpackage}が使えるかを確かめる。
+     * 最小のapp-imageを実際に作り、この環境で{@code jpackage}が使えるかを確かめる（結果はキャッシュする）。
      *
      * <p>{@code jpackage}はプラットフォーム側の道具に依存するので、コマンドが在るだけでは
-     * 判断できない。作れない環境ではlabが必ず落ちるため、要件確認の段で分離する。
+     * 判断できない。作れない環境ではlabが必ず落ちるため、要件確認の段で分離する。</p>
      */
     private static boolean canBuildAppImage() {
+        Boolean cached = cachedAppImage;
+        if (cached != null) return cached;
+        synchronized (RuntimeLabRunner.class) {
+            if (cachedAppImage != null) return cachedAppImage;
+            boolean result = probeAppImage();
+            cachedAppImage = result;
+            return result;
+        }
+    }
+
+    private static boolean probeAppImage() {
         Path probe;
         try {
             probe = Files.createTempDirectory("jq-jpackage-probe-");
@@ -254,7 +291,12 @@ public final class RuntimeLabRunner {
     private static boolean commandWorks(List<String> command, int timeoutSeconds) {
         Process process;
         try {
-            process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            // 出力内容を使わない確認コマンドは DISCARD へ捨てる。読まずに waitFor すると
+            // OSのパイプバッファを超えたときに子プロセスが詰まってタイムアウト誤判定になる。
+            process = new ProcessBuilder(command)
+                    .redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start();
         } catch (IOException e) {
             return false;
         }

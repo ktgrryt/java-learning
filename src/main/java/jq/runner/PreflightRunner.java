@@ -3,7 +3,9 @@ package jq.runner;
 import jq.content.PreflightCheck;
 import jq.content.PreflightSpec;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -82,8 +84,7 @@ public final class PreflightRunner {
     private static CheckResult checkContainerRuntime(PreflightCheck check) {
         List<String> failures = new ArrayList<>();
         for (String runtime : List.of("docker", "podman")) {
-            CheckResult attempt = runTool(check,
-                    List.of(runtime, "version", "--format", "{{.Server.Version}}"));
+            CheckResult attempt = runTool(check, RuntimeLabRunner.containerRuntimeCommand(runtime));
             if (attempt.pass()) {
                 return passed(check, runtime + "を利用できます（" + attempt.detail() + "）",
                         runtime + "が応答しました。もう一方は入っていなくてかまいません。");
@@ -93,7 +94,7 @@ public final class PreflightRunner {
         return failed(check, "DockerもPodmanも利用できません", String.join(" / ", failures));
     }
 
-    private static CheckResult runTool(PreflightCheck check, List<String> command) {
+    static CheckResult runTool(PreflightCheck check, List<String> command) {
         Process process;
         try {
             process = new ProcessBuilder(command).redirectErrorStream(true).start();
@@ -101,13 +102,22 @@ public final class PreflightRunner {
             return failed(check, "見つかりません", command.get(0) + " を起動できませんでした。");
         }
 
+        // waitFor の前に出力を並行で吸い出す。読まずに待つと、OSのパイプバッファを超える
+        // 大量出力で子プロセスがブロックし、タイムアウトと誤判定される。
+        OutputDrain drain = new OutputDrain(process.getInputStream());
+        drain.start();
         try {
             if (!process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 process.destroyForcibly();
+                closeQuietly(process.getInputStream());
+                drain.finish();
                 return failed(check, "応答がありません", TIMEOUT_SECONDS + "秒で確認を停止しました。");
             }
-            byte[] bytes = process.getInputStream().readNBytes(OUTPUT_LIMIT_BYTES);
-            String output = new String(bytes, StandardCharsets.UTF_8).strip();
+            drain.finish();
+            if (drain.error() != null) {
+                return failed(check, "出力を読めません", drain.error().getMessage());
+            }
+            String output = drain.text().strip();
             if (process.exitValue() != 0) {
                 return failed(check, "利用できません", firstLines(output));
             }
@@ -119,12 +129,64 @@ public final class PreflightRunner {
             }
             String summary = version.isEmpty() ? "利用できます" : "利用できます（" + version + "）";
             return passed(check, summary, firstLines(output));
-        } catch (IOException e) {
-            return failed(check, "出力を読めません", e.getMessage());
         } catch (InterruptedException e) {
             process.destroyForcibly();
+            closeQuietly(process.getInputStream());
+            drain.finish();
             Thread.currentThread().interrupt();
             return failed(check, "確認を中断しました", "もう一度実行してください。");
+        }
+    }
+
+    private static void closeQuietly(InputStream stream) {
+        try {
+            stream.close();
+        } catch (IOException ignored) {
+        }
+    }
+
+    /** 上限まで取り込みつつ残りは読み捨て、子プロセスの標準出力パイプが詰まらないようにする。 */
+    private static final class OutputDrain extends Thread {
+        private final InputStream input;
+        private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        private volatile IOException error;
+
+        OutputDrain(InputStream input) {
+            super("jq-preflight-output");
+            this.input = input;
+            setDaemon(true);
+        }
+
+        @Override
+        public void run() {
+            byte[] chunk = new byte[4096];
+            try {
+                int count;
+                while ((count = input.read(chunk)) != -1) {
+                    int room = OUTPUT_LIMIT_BYTES - buffer.size();
+                    if (room > 0) {
+                        buffer.write(chunk, 0, Math.min(count, room));
+                    }
+                }
+            } catch (IOException e) {
+                error = e;
+            }
+        }
+
+        void finish() {
+            try {
+                join(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        String text() {
+            return buffer.toString(StandardCharsets.UTF_8);
+        }
+
+        IOException error() {
+            return error;
         }
     }
 

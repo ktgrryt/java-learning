@@ -18,13 +18,21 @@
 
   /** 行内の記法（太字・インラインコード）を適用する。入力はエスケープ済みであること。 */
   function inline(escaped) {
-    return escaped
-      // `code` を先に処理する。そうしないと `**` のようなコード内の記号が太字と誤解される
-      .replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>')
-      // 中身に `**` を含まない、という条件で囲みを探す。
-      // これで **`*`**（中身が単独のアスタリスク）も拾えて、
-      // かつ **あ** と **い** が1つにつながってしまうこともない
-      .replace(/\*\*((?:(?!\*\*)[\s\S])+)\*\*/g, '<strong>$1</strong>');
+    // インラインコードをいったん退避してから太字を処理する。
+    // そのまま続けて置換すると `**foo**` や `a**` と `**b` のようなコード内の `**` が
+    // 太字として解釈され、<code> と <strong> の入れ子が壊れる。
+    // 一方で **`*`** のようにコード片を太字で囲む記法はそのまま活きる。
+    var codes = [];
+    var protectedText = escaped.replace(/`([^`]+)`/g, function (_, body) {
+      var id = codes.length;
+      codes.push('<code class="inline-code">' + body + '</code>');
+      return '\u0000CODE' + id + '\u0000';
+    });
+    var bolded = protectedText.replace(/\*\*((?:(?!\*\*)[\s\S])+)\*\*/g, '<strong>$1</strong>');
+    if (!codes.length) { return bolded; }
+    return bolded.replace(/\u0000CODE(\d+)\u0000/g, function (_, id) {
+      return codes[Number(id)];
+    });
   }
 
   /**
