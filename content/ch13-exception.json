@@ -451,6 +451,56 @@
           "answer": 3,
           "explanation": "`return` で戻り値は決まりますが、呼び出し元へ戻る **直前に `finally` が実行されます**。そのため `B` が先に出力され、そのあと `A` が出力されます。"
         }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "会議室を借りて、使って、返します。**失敗しても必ず返す** ように、`finally` を使ってください。\n\n`static int read(String text)` を書きます。`rooms` は、いま借りている部屋の数です。\n\n1. はじめに `rooms` を1増やす（借りる）\n2. `try` … `text` を整数にして返す\n3. `catch` … 整数にできなければ（`NumberFormatException`）、`-1` を返す\n4. `finally` … `rooms` を1減らす（返す）\n\n入力は、1行目に個数 `n`（1以上）、2行目に `n` 個の語です。`main` はひな形にあります。`2` / `12 abc` なら、出力はこうです。\n\n```\n12 借りている部屋 0\n-1 借りている部屋 0\n```",
+          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    static int rooms = 0;\n\n    static int read(String text) {\n        // TODO: 借りる → try / catch / finally で変換して返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            int value = read(sc.next());\n            System.out.println(value + \" 借りている部屋 \" + rooms);\n        }\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "成功と失敗",
+              "stdin": "2\n12 abc",
+              "expected": "12 借りている部屋 0\n-1 借りている部屋 0"
+            },
+            {
+              "label": "成功だけ",
+              "stdin": "1\n5",
+              "expected": "5 借りている部屋 0"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "失敗が続く",
+              "stdin": "3\nx y z",
+              "expected": "-1 借りている部屋 0\n-1 借りている部屋 0\n-1 借りている部屋 0"
+            },
+            {
+              "label": "小数は整数にできない",
+              "stdin": "2\n1.5 3",
+              "expected": "-1 借りている部屋 0\n3 借りている部屋 0"
+            },
+            {
+              "label": "マイナスの数",
+              "stdin": "1\n-8",
+              "expected": "-8 借りている部屋 0"
+            }
+          ],
+          "hints": [
+            "`rooms++;` は `try` の前に書きます。",
+            "`return Integer.parseInt(text);` のように、`try` と `catch` の中から直接返せます。返す直前に `finally` が動きます。",
+            "`rooms--;` を `return` の前に2回書いても動きますが、出口が増えるたびに書き忘れます。`finally` に1回だけ書きます。"
+          ],
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n    static int rooms = 0;\n\n    static int read(String text) {\n        rooms++;\n        try {\n            return Integer.parseInt(text);\n        } catch (NumberFormatException e) {\n            return -1;\n        } finally {\n            rooms--;\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            int value = read(sc.next());\n            System.out.println(value + \" 借りている部屋 \" + rooms);\n        }\n    }\n}\n",
+          "solutionNote": "出口は `try` の `return` と `catch` の `return` の2つありますが、`finally` はどちらでも通ります。「借りたら必ず返す」を1か所に書けるので、あとから出口が増えても返し忘れません。",
+          "sourceChecks": [
+            {
+              "pattern": "\\bfinally\\b",
+              "minimum": 1,
+              "message": "`rooms` を減らす行は、`finally` の中に書いてください。"
+            }
+          ]
+        }
       ]
     },
     {
@@ -542,7 +592,6 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "required": false,
           "task": "実際の開発では、**見つけた側は投げるだけ**、受け止めるのは呼び出した側、と分けることが多いです。その形で書きます。\n\n1個120円の商品の金額を返す `price(int quantity)` を書いてください。おかしな個数のときは、**理由を付けて** `IllegalArgumentException` を投げます。\n\n| 個数 | すること |\n|---|---|\n| `1` より小さい | `個数は1以上にしてください` という理由で投げる |\n| `99` より大きい | `一度に買えるのは99個までです` という理由で投げる |\n| それ以外 | 金額（個数 × `120`）を返す |\n\n受け止めて理由を出力する側は、ひな形にあります。`price` の中に `try` は書きません。\n\n入力は、1行目に件数 `n`（1以上）、2行目に `n` 個の個数です。`3` / `2 0 100` なら、出力はこうです。\n\n```\n240円\nエラー: 個数は1以上にしてください\nエラー: 一度に買えるのは99個までです\n```",
           "starterCode": "import java.util.Scanner;\n\npublic class Main {\n\n    static int price(int quantity) {\n        // TODO: 1〜99 でなければ例外を投げ、そうでなければ金額を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            int quantity = sc.nextInt();\n            try {\n                System.out.println(price(quantity) + \"円\");\n            } catch (IllegalArgumentException e) {\n                System.out.println(\"エラー: \" + e.getMessage());\n            }\n        }\n    }\n}\n",
           "visibleCases": [

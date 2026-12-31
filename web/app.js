@@ -1751,7 +1751,7 @@
     {
       id: 'web-starter',
       label: '未経験→Web業務アプリ最短',
-      desc: 'Java基礎から、実務で頻出のStream・SQL・HTTP、Web基礎、Spring Bootまでを一気につなぐ標準ルートです。',
+      desc: 'Java基礎から、実務で頻出のStream・設計・SQL・HTTP、Web基礎、Spring Bootまでを一気につなぐ標準ルートです。業務フレームワーク編の3つの実践章は、どれか1つを終えれば十分です。',
       parts: ['java-se', 'advanced-java', 'jakarta-ee', 'professional-java'],
       startLesson: '1-1'
     },

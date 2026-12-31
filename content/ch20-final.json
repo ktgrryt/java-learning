@@ -19,6 +19,10 @@
     {
       "id": "ch20-o4",
       "text": "検査例外・分岐・集計を1つのプログラムへ組み合わせられる"
+    },
+    {
+      "id": "ch20-o5",
+      "text": "自分のPCで `.java` ファイルを作り、コンパイルして動かせる"
     }
   ],
   "lessons": [
@@ -264,6 +268,72 @@
         }
       ],
       "solutionNote": "`module-info.java` に `exports` と `requires` を宣言することで、公開パッケージ以外の内部実装を別モジュールから参照できないようコンパイル時・実行時の両方で守れます。"
+    },
+    {
+      "id": "20-7",
+      "title": "自分のPCでJavaを動かす",
+      "objectiveIds": [
+        "ch20-o5"
+      ],
+      "explanation": "この回でできるようになること … **この教材の外でも、自分で作ったファイルをコンパイルして動かし、好きなプログラムを作り始められるようになる**。\n\nここまでは、書いたコードをこのアプリが動かしてくれました。同じことを、自分の手でやってみましょう。必要なのは **JDK**（Javaの開発道具一式）だけです。このアプリも、あなたのPCのJDKで動いています。\n\n## 4つの手順で動かす\n\nターミナル（文字で命令を出す画面）を開いて、次の順に進めます。\n\n**① フォルダを作って、中へ移る**\n\n```bash\nmkdir hello\ncd hello\n```\n\n**② `Main.java` を作る**\n\nメモ帳のようなテキストエディタで次の内容を書き、①のフォルダに `Main.java` という名前で保存します。\n\n```java\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.print(\"名前は？ \");\n        String name = new Scanner(System.in).nextLine();\n        System.out.println(name + \"さん、こんにちは\");\n    }\n}\n```\n\n**③ コンパイルする**\n\n```bash\njavac Main.java\n```\n\n何も表示されなければ成功です。フォルダに `Main.class` ができます。これが、JVMの読めるファイルです。\n\n**④ 動かす**\n\n```bash\njava Main\n```\n\n`java` に渡すのは **クラスの名前** です。`.java` も `.class` も付けません。コードを直したら、③からもう一度行います。\n\n> 💡 ファイルが1つだけなら、`java Main.java` でも動きます。コンパイルと実行を続けてしてくれるので、小さく試すときに便利です。このとき `.class` は残りません。\n\n## 動かないときに見るところ\n\n| 表示 | 原因と直し方 |\n|---|---|\n| `command not found: javac` | JDKが入っていないか、場所が登録されていない。`javac -version` で確かめる |\n| `ファイルが見つかりません: Main.java`（`file not found`） | 別のフォルダにいる。`ls` で、`Main.java` が見えるか確かめる |\n| `メイン・クラスMainを検出およびロードできませんでした`（`Could not find or load main class`） | コンパイルを忘れたか、名前が違う。`java Main.class` や `java main` もこれになる |\n| `クラス Helloはpublicであり、…`（`should be declared in a file named Hello.java`） | `public` なクラスの名前と、ファイルの名前が違う |\n\nかっこの中は、英語で出たときの一部です。\n\n## IDEを使う\n\n**IDE**（統合開発環境）は、書く・動かす・調べるを1つにまとめた道具です。Javaでは IntelliJ IDEA、Eclipse、Visual Studio Code（Javaの拡張機能を入れて使う）がよく使われます。\n\n- 書いている途中で、間違いに赤い線を引く\n- `import` を自動で足し、名前の続きを候補から選べる\n- 止めたい行に印を付け、**変数の中身を見ながら1行ずつ動かせる**（デバッガ）\n\n:::more IDEで動かなくなったとき（確認クイズに1問出ます）\n中でしていることは、③と④と同じです。手で `javac` と `java` を試せると、コードの問題なのか、IDEの設定の問題なのかを分けられます。\n\nIDEは、プロジェクトごとに「どのJDKを使うか」を設定に持っています。ターミナルの `java -version` と違う版で動いていることがあるので、おかしいと思ったら両方を見ます。\n:::\n\n## 次に作ってみるもの\n\n学んだことだけで作れます。小さく動かしてから、少しずつ足すのがこつです。\n\n- **数当て** … `Math.random()` で決めた数を、`while` で当たるまで聞く\n- **家計簿** … 「品名 金額」を読んで `Map` で集計し、第57章の `Files` で保存する\n- **単語帳** … ファイルから問題を読み、間違えたものだけをもう一度出す",
+      "lessonType": "concept",
+      "quiz": [
+        {
+          "question": "`Main.java` をコンパイルできました。動かす命令はどれでしょう。",
+          "choices": [
+            "`java Main.class`",
+            "`java Main`",
+            "`javac Main`",
+            "`run Main.java`"
+          ],
+          "answer": 1,
+          "explanation": "`java` に渡すのはクラスの名前なので、`java Main` です。`java Main.class` は、`Main.class` という名前のクラスを探して失敗します。`javac` は動かすのではなく、コンパイルする命令です。`run` という命令は、JDKにはありません。"
+        },
+        {
+          "question": "`Main.java` の文字を直して保存し、`java Main` を実行しましたが、前と同じ表示のままです。原因はどれでしょう。",
+          "choices": [
+            "`java` は1日に1回しか、結果を更新しない",
+            "`Main.java` の保存先は、いつも別のフォルダになる",
+            "直したあとに、`javac` でコンパイルし直していない",
+            "`System.out.println` は、2回目から省略される"
+          ],
+          "answer": 2,
+          "explanation": "`java Main` が読むのは `Main.class` で、`Main.java` ではありません。コンパイルし直さない限り、古い `Main.class` が動きます。`java` の更新の回数や、2回目から省略される決まりはありません。保存先も、自分で選んだ場所のままです。"
+        },
+        {
+          "question": "`Could not find or load main class Main` と表示されました。はじめに確かめることはどれでしょう。",
+          "choices": [
+            "`Main` の中の計算が間違っていないか",
+            "PCを再起動したか",
+            "`Scanner` を `import` しているか",
+            "今いるフォルダに `Main.class` があるか"
+          ],
+          "answer": 3,
+          "explanation": "これは「`Main` というクラスのファイルが見つからない」という知らせです。計算の間違いなら動いてから結果が違い、`import` の忘れなら `javac` の時点で止まります。再起動しても、ファイルの場所は変わりません。`ls` で `Main.class` があるかを見ます。"
+        },
+        {
+          "question": "ファイル `Main.java` の中に、`public class Hello { … }` と書きました。`javac Main.java` はどうなるでしょう。",
+          "choices": [
+            "ファイル名と違うので、コンパイルエラーになる",
+            "`Hello.class` ができ、`java Hello` で動く",
+            "`Main.class` ができ、`java Main` で動く",
+            "警告だけが出て、どちらの名前でも動く"
+          ],
+          "answer": 0,
+          "explanation": "`public` なクラスは、同じ名前のファイルに置く決まりです。違っていると、警告では済まず、`.class` は1つもできません。ファイル名を `Hello.java` に変えるか、クラス名を `Main` に変えます。`.class` の名前は、ファイル名ではなくクラス名から決まります。"
+        },
+        {
+          "question": "IDEでは動かないのに、ターミナルの `javac` と `java` では動きました。次に疑うところはどれでしょう。",
+          "choices": [
+            "Javaの文法が、IDEとターミナルで違う",
+            "IDEの設定で、別の版のJDKを使っている",
+            "ターミナルのほうが、間違いを見逃している",
+            "コードの中の計算の順番が間違っている"
+          ],
+          "answer": 1,
+          "explanation": "同じJDKなら、IDEでもターミナルでも同じ文法で調べられ、見逃しやすさにも差はありません。計算の順番の間違いなら、ターミナルでも同じ結果になります。コードが同じで動く・動かないが分かれるなら、IDEが使うJDKの版や、プロジェクトの設定の違いを疑います。"
+        }
+      ]
     },
     {
       "id": "20-2",

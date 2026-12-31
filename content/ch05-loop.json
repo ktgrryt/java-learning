@@ -767,6 +767,53 @@
           "answer": 2,
           "explanation": "ふつうの `break;` はコンパイルエラーにはならず、**いちばん内側のループだけ** を抜けます。両方のループをまとめて抜けるのでも、外側だけ抜けて内側が続くのでもありません。外側ごと止めたいときはフラグ変数やラベル付き `break` を使います。"
         }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "面積が `area` になる、縦と横の組を探します。\n\n縦 `i` を `1` から、横 `j` を `i` から、どちらも `max` まで順に調べてください。`i * j` が `area` と同じになったら、`i` と `j` を `×` でつないで出力し、**両方のループを終わります**。最後まで無ければ `なし` と出力します。\n\n答えになる組がいくつもあるときは、最初に見つかった1つだけを出します。\n\n入力は、`max` `area` の順です（どちらも1以上の整数）。`10 24` なら、`3×8` と `4×6` のどちらも24ですが、先に見つかるのはこちらです。\n\n```\n3×8\n```",
+          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int max = sc.nextInt();\n        int area = sc.nextInt();\n\n        // 二重ループで探し、見つかったら出力して、両方のループを終わる\n\n        // 見つからなかったら「なし」と出力する\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "2組ある",
+              "stdin": "10 24",
+              "expected": "3×8"
+            },
+            {
+              "label": "見つからない",
+              "stdin": "5 7",
+              "expected": "なし"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "最初の1組目で見つかる",
+              "stdin": "9 1",
+              "expected": "1×1"
+            },
+            {
+              "label": "縦と横が同じ",
+              "stdin": "6 36",
+              "expected": "6×6"
+            },
+            {
+              "label": "maxが足りない",
+              "stdin": "4 30",
+              "expected": "なし"
+            },
+            {
+              "label": "1からでよい",
+              "stdin": "12 12",
+              "expected": "1×12"
+            }
+          ],
+          "hints": [
+            "目印の `boolean found = false;` を用意すると、外側の条件にも、最後の「なし」にも使えます。",
+            "外側は `for (int i = 1; i <= max && !found; i++)`、内側は `for (int j = i; j <= max; j++)` です。見つけたら出力して、`found = true;` と `break;` を書きます。"
+          ],
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int max = sc.nextInt();\n        int area = sc.nextInt();\n\n        boolean found = false;\n        for (int i = 1; i <= max && !found; i++) {\n            for (int j = i; j <= max; j++) {\n                if (i * j == area) {\n                    System.out.println(i + \"×\" + j);\n                    found = true;\n                    break;\n                }\n            }\n        }\n\n        if (!found) {\n            System.out.println(\"なし\");\n        }\n    }\n}\n",
+          "solutionNote": "`found` は、外側のループを止める役と、「見つからなかった」を最後に判断する役の、2つを兼ねています。抜けたあとに結果で分けたいときは、ラベル付き `break` より目印の変数のほうが向いています。"
+        }
       ]
     },
     {

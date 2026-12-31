@@ -1,0 +1,909 @@
+{
+  "id": "ch76",
+  "title": "設計の基本",
+  "subtitle": "変更しやすい形に分け、差し替え、直していく",
+  "emoji": "🧩",
+  "objectives": [
+    {
+      "id": "ch76-o1",
+      "text": "変更の理由を手がかりに、計算と表示などの仕事を別々のクラスへ分けられる"
+    },
+    {
+      "id": "ch76-o2",
+      "text": "処理のやり方をインターフェースにし、使う側を変えずに差し替えられる"
+    },
+    {
+      "id": "ch76-o3",
+      "text": "オブジェクトを作る場所を1か所にまとめ、種類の名前から実装を選べる"
+    },
+    {
+      "id": "ch76-o4",
+      "text": "同じ型で包んで機能を足す形と、出来事を登録先へ知らせる形を書ける"
+    },
+    {
+      "id": "ch76-o5",
+      "text": "動きを変えずに、ガード節・定数・メソッドの切り出しで読みやすく直せる"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "76-1",
+      "title": "1つのクラスに、1つの仕事",
+      "objectiveIds": [
+        "ch76-o1"
+      ],
+      "explanation": "この回でできるようになること … **「どんなときに直すか」を手がかりにクラスを分け、1か所の変更がほかへ広がらない形を作れるようになる**。\n\n## 動くコードと、変えやすいコードは別\n\n次のクラスは正しく動きます。でも、仕事が2つ混ざっています。\n\n```java\nclass Receipt {\n    static String print(List<Integer> prices) {\n        int total = 0;\n        for (int price : prices) {\n            total += price;\n        }\n        int tax = total / 10;                                  // 計算\n        return \"** お会計 **\\n合計 \" + (total + tax) + \"円\";    // 見た目\n    }\n}\n```\n\n- 税率が変わったら、このクラスを直す\n- レシートの見た目が変わっても、このクラスを直す\n\n見た目だけを直すつもりで、計算を壊すかもしれません。合計だけを別の画面で使いたくても、文字に混ざっているので取り出せません。\n\n## 分ける手がかりは「直す理由」\n\n```svg 直す理由が2つあるなら、クラスも2つに分ける\n<svg viewBox=\"0 0 700 190\" role=\"img\" aria-label=\"税率の変更と見た目の変更が1つのクラスに集まる形と、別々のクラスへ分かれる形の比較\">\n  <text class=\"fig-t\" x=\"175\" y=\"18\" text-anchor=\"middle\">分ける前</text>\n  <text class=\"fig-t\" x=\"525\" y=\"18\" text-anchor=\"middle\">分けた後</text>\n  <rect class=\"fig-box\" x=\"20\" y=\"40\" width=\"130\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"85\" y=\"58\" text-anchor=\"middle\">税率が変わる</text>\n  <rect class=\"fig-box\" x=\"200\" y=\"40\" width=\"130\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"265\" y=\"58\" text-anchor=\"middle\">見た目が変わる</text>\n  <rect class=\"fig-box-accent\" x=\"70\" y=\"126\" width=\"210\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-accent\" x=\"175\" y=\"146\" text-anchor=\"middle\">Receipt（計算も見た目も）</text>\n  <line class=\"fig-line\" x1=\"95\" y1=\"78\" x2=\"140\" y2=\"122\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"255\" y1=\"78\" x2=\"210\" y2=\"122\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"370\" y=\"40\" width=\"130\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"435\" y=\"58\" text-anchor=\"middle\">税率が変わる</text>\n  <rect class=\"fig-box\" x=\"550\" y=\"40\" width=\"130\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"615\" y=\"58\" text-anchor=\"middle\">見た目が変わる</text>\n  <rect class=\"fig-box-ok\" x=\"370\" y=\"126\" width=\"130\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"435\" y=\"146\" text-anchor=\"middle\">Bill（計算）</text>\n  <rect class=\"fig-box-ok\" x=\"550\" y=\"126\" width=\"130\" height=\"40\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"615\" y=\"146\" text-anchor=\"middle\">BillText（文字）</text>\n  <line class=\"fig-line\" x1=\"435\" y1=\"78\" x2=\"435\" y2=\"122\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"615\" y1=\"78\" x2=\"615\" y2=\"122\" marker-end=\"arrow\"/>\n</svg>\n```\n\nクラスを直す理由を1つだけにする考え方を、**単一責任の原則** といいます。\n\n```java\nrecord Bill(int total, int tax) {                // 計算だけ。文字は知らない\n    static Bill of(List<Integer> prices) {\n        int total = 0;\n        for (int price : prices) {\n            total += price;\n        }\n        return new Bill(total, total / 10);\n    }\n}\n\nclass BillText {                                 // 文字だけ。税率は知らない\n    static String format(Bill bill) {\n        return \"** お会計 **\\n合計 \" + (bill.total() + bill.tax()) + \"円\";\n    }\n}\n```\n\n計算の結果を `record` で渡すのがこつです。文字にする側は、値を受け取って並べるだけになります。CSVの形もほしくなったら、`BillCsv` を **足す** だけで、`Bill` には触りません。\n\n第21章の3つの層（受け取る・決める・しまう）も、同じ考えを大きな単位で使ったものです。\n\n## データの近くに、判断を置く\n\nもう1つ、よく効く分け方があります。**あるデータだけで決まる判断は、そのデータを持つクラスに置く** ことです。\n\n```java\n// 使う側が中身を取り出して判断している\nif (item.stock() > 0 && !item.stopped()) { … }\n\n// 判断をデータのそばに置いた\nif (item.canSell()) { … }\n```\n\n上の形だと、同じ条件が画面・集計・注文のあちこちに散らばります。「販売停止なら売れない」という決まりが変わったとき、1つ直し忘れるだけで不具合になります。\n\n> ⚠️ 間違えやすい点 … 細かく分けるほど良いわけではありません。いつも一緒に直すものを別々のクラスにすると、かえって行き来が増えます。「直す理由が違うか」で決めます。",
+      "samples": [
+        {
+          "caption": "計算は1つ、見た目は2つ",
+          "code": "import java.util.List;\n\nrecord Bill(int total, int tax) {\n    static Bill of(List<Integer> prices) {\n        int total = 0;\n        for (int price : prices) {\n            total += price;\n        }\n        return new Bill(total, total / 10);\n    }\n}\n\nclass BillText {\n    static String format(Bill bill) {\n        return \"合計 \" + (bill.total() + bill.tax()) + \"円（税 \" + bill.tax() + \"円）\";\n    }\n}\n\nclass BillCsv {\n    static String format(Bill bill) {\n        return bill.total() + \",\" + bill.tax();\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Bill bill = Bill.of(List.of(300, 200, 500));\n        System.out.println(BillText.format(bill));\n        System.out.println(BillCsv.format(bill));\n    }\n}\n"
+        }
+      ],
+      "task": "売上のまとめを、**計算** と **文字の組み立て** に分けて書きます。\n\n1. `Summary.of(sales)` … 件数・合計・最高額を持つ `Summary` を返す。文字は作らない\n2. `SummaryText.format(summary)` … `3件 合計1700円 最高900円` の形の文字列を返す\n3. `SummaryCsv.format(summary)` … `3,1700,900` の形の文字列を返す\n\n`main` はひな形にあります。入力は、1行目に件数 `n`（1以上）、2行目に金額（`0` 以上の整数）が `n` 個です。`3` / `500 900 300` なら、出力はこうです。\n\n```\n3件 合計1700円 最高900円\n3,1700,900\n```",
+      "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\nrecord Summary(int count, int total, int max) {\n    static Summary of(List<Integer> sales) {\n        // TODO: 件数・合計・最高額を求めて返す\n        return new Summary(0, 0, 0);   // 仮の値。書けたら消す\n    }\n}\n\n// ② SummaryText を書く\n\n// ③ SummaryCsv を書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> sales = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            sales.add(sc.nextInt());\n        }\n\n        Summary summary = Summary.of(sales);\n        /* ②と③が書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(SummaryText.format(summary));\n        System.out.println(SummaryCsv.format(summary));\n        ここまで */\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "3件",
+          "stdin": "3\n500 900 300",
+          "expected": "3件 合計1700円 最高900円\n3,1700,900"
+        },
+        {
+          "label": "1件だけ",
+          "stdin": "1\n250",
+          "expected": "1件 合計250円 最高250円\n1,250,250"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "0円だけ",
+          "stdin": "2\n0 0",
+          "expected": "2件 合計0円 最高0円\n2,0,0"
+        },
+        {
+          "label": "最高額が先頭",
+          "stdin": "3\n800 100 200",
+          "expected": "3件 合計1100円 最高800円\n3,1100,800"
+        },
+        {
+          "label": "同じ金額",
+          "stdin": "2\n400 400",
+          "expected": "2件 合計800円 最高400円\n2,800,400"
+        }
+      ],
+      "hints": [
+        "`Summary.of` では、`total` と `max` を `0` から始め、金額を1つずつ足したり比べたりします。大きいほうは `Math.max(max, sale)` です。",
+        "件数は `sales.size()` です。最後に `return new Summary(sales.size(), total, max);` とします。",
+        "`SummaryText` と `SummaryCsv` は、`static String format(Summary summary)` を1つ持つクラスです。値は `summary.count()` のように読みます。"
+      ],
+      "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\nrecord Summary(int count, int total, int max) {\n    static Summary of(List<Integer> sales) {\n        int total = 0;\n        int max = 0;\n        for (int sale : sales) {\n            total += sale;\n            max = Math.max(max, sale);\n        }\n        return new Summary(sales.size(), total, max);\n    }\n}\n\nclass SummaryText {\n    static String format(Summary summary) {\n        return summary.count() + \"件 合計\" + summary.total() + \"円 最高\" + summary.max() + \"円\";\n    }\n}\n\nclass SummaryCsv {\n    static String format(Summary summary) {\n        return summary.count() + \",\" + summary.total() + \",\" + summary.max();\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> sales = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            sales.add(sc.nextInt());\n        }\n\n        Summary summary = Summary.of(sales);\n        System.out.println(SummaryText.format(summary));\n        System.out.println(SummaryCsv.format(summary));\n    }\n}\n",
+      "solutionNote": "合計の求め方は `Summary.of` にしかありません。表示の形をもう1つ増やすときは、`format` を持つクラスを足すだけで、計算には触らずに済みます。計算だけを確かめるテストも、文字を切り取らずに `summary.total()` で書けます。",
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "**データの近くに、判断を置きます**。ひな形の `main` には、クーポンが使えるかの条件が直接書いてあります。\n\n1. `Coupon` に `boolean usable(int total, int today)` を書く。「まだ使っていない」「期限の日まで（当日も使える）」「合計が最低金額以上」の **3つすべて** なら `true`\n2. `Coupon` に `int apply(int total, int today)` を書く。使えるなら値引き後の金額（`0` より小さくしない）、使えないなら `total` をそのまま返す\n3. `main` の長い `if` を消し、`coupon.apply(total, today)` の結果を出力する\n\n入力は、クーポンの `used` `limitDay` `minimum` `discount`、続けて `total` `today` です。日は `20260301` の形の整数で、金額は `0` 以上です。`false 20260331 1000 300 1500 20260310` なら、出力はこうです。\n\n```\n1200\n```",
+          "starterCode": "import java.util.Scanner;\n\nrecord Coupon(boolean used, int limitDay, int minimum, int discount) {\n    // ① usable を書く\n\n    // ② apply を書く\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Coupon coupon = new Coupon(sc.nextBoolean(), sc.nextInt(), sc.nextInt(), sc.nextInt());\n        int total = sc.nextInt();\n        int today = sc.nextInt();\n\n        // ③ この if を消して、coupon に任せる\n        if (coupon.used() == false && today < coupon.limitDay() && total > coupon.minimum()) {\n            total = total - coupon.discount();\n        }\n        System.out.println(total);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "使える",
+              "stdin": "false 20260331 1000 300 1500 20260310",
+              "expected": "1200"
+            },
+            {
+              "label": "使用済み",
+              "stdin": "true 20260331 1000 300 1500 20260310",
+              "expected": "1500"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "期限の当日",
+              "stdin": "false 20260331 1000 300 1500 20260331",
+              "expected": "1200"
+            },
+            {
+              "label": "期限の翌日",
+              "stdin": "false 20260331 1000 300 1500 20260401",
+              "expected": "1500"
+            },
+            {
+              "label": "最低金額ちょうど",
+              "stdin": "false 20260331 1000 300 1000 20260310",
+              "expected": "700"
+            },
+            {
+              "label": "値引きのほうが大きい",
+              "stdin": "false 20260331 0 500 300 20260310",
+              "expected": "0"
+            }
+          ],
+          "hints": [
+            "`usable` の中では、`used` や `limitDay` をそのまま使えます。`return !used && today <= limitDay && total >= minimum;` です。",
+            "`apply` は、`if (!usable(total, today)) { return total; }` で使えない場合を先に終わらせます。",
+            "`0` より小さくしないには、`Math.max(0, total - discount)` を使います。"
+          ],
+          "solution": "import java.util.Scanner;\n\nrecord Coupon(boolean used, int limitDay, int minimum, int discount) {\n    boolean usable(int total, int today) {\n        return !used && today <= limitDay && total >= minimum;\n    }\n\n    int apply(int total, int today) {\n        if (!usable(total, today)) {\n            return total;\n        }\n        return Math.max(0, total - discount);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Coupon coupon = new Coupon(sc.nextBoolean(), sc.nextInt(), sc.nextInt(), sc.nextInt());\n        int total = sc.nextInt();\n        int today = sc.nextInt();\n\n        System.out.println(coupon.apply(total, today));\n    }\n}\n",
+          "solutionNote": "元の `if` は、期限の当日と、最低金額ちょうどを使えないことにしていました。判断が `Coupon` に1つだけあれば、直す場所も、テストする場所も1つで済みます。使う側は「使えるか」の中身を知らなくてよくなりました。",
+          "sourceChecks": [
+            {
+              "pattern": "\\bapply\\s*\\(\\s*total\\s*,\\s*today\\s*\\)",
+              "minimum": 1,
+              "message": "`main` では、`coupon.apply(total, today)` に任せてください。"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "次の4つの変更のうち、`Bill`（金額の計算）と `BillText`（文字の組み立て）に分けたとき、`Bill` だけを直せば済むのはどれでしょう。",
+          "choices": [
+            "金額を `1,000円` のように、カンマで区切って表示する",
+            "見出しを「お会計」から「ご精算」に変える",
+            "税率を、10％から8％に変える",
+            "1行に収まるように、改行をなくす"
+          ],
+          "answer": 2,
+          "explanation": "カンマ区切り・見出し・改行は、どれも文字の並べ方なので `BillText` を直します。税率は金額の計算の決まりなので、`Bill` だけを直します。このように、直す理由ごとに直す場所が1つに決まるのが、分けた効果です。"
+        },
+        {
+          "question": "クラスの分け方として、いちばん良い判断はどれでしょう。",
+          "choices": [
+            "いつも同時に直す2つの値を、別々のクラスに置く",
+            "メソッドが3つを超えたら、必ずクラスを分ける",
+            "行数がそろうように、上半分と下半分で分ける",
+            "直す理由が違う処理を、別々のクラスに置く"
+          ],
+          "answer": 3,
+          "explanation": "いつも同時に直すものを離すと、1つの変更で2か所を行き来することになります。メソッドの数や行数は、多すぎることに気付くきっかけにはなりますが、どこで切るかは教えてくれません。直す理由が違うところで切ると、変更が1つのクラスに収まります。"
+        }
+      ]
+    },
+    {
+      "id": "76-2",
+      "title": "やり方を差し替える — Strategy",
+      "objectiveIds": [
+        "ch76-o2"
+      ],
+      "explanation": "この回でできるようになること … **増え続ける `if` の並びを「差し替えられる部品」に置き換え、動いているコードに触らずに新しいやり方を足せるようになる**。\n\n## 種類が増えるたびに、同じ `if` を直していないか\n\n```java\nstatic int price(String plan, int total) {\n    if (plan.equals(\"member\")) {\n        return total * 90 / 100;\n    } else if (plan.equals(\"sale\")) {\n        return total - 200;\n    }\n    return total;                       // 新しい割引が増えるたびに、ここを直す\n}\n```\n\n割引が増えるたびに、動いているメソッドを開いて書き足します。1つ足すつもりで、ほかの割引を壊すこともあります。\n\n## 「やり方」をインターフェースにする\n\n変わるところ（割引の計算）だけを、約束として抜き出します。\n\n```java\ninterface Discount {\n    int apply(int total);\n}\n\nclass Checkout {\n    private final Discount discount;        // どの割引かは知らない\n\n    Checkout(Discount discount) {\n        this.discount = discount;           // 外から受け取る\n    }\n\n    int pay(int total) {\n        return discount.apply(total);\n    }\n}\n```\n\n`Discount` のメソッドは1つだけなので、ラムダで用意できます。\n\n```java\nnew Checkout(total -> total * 90 / 100).pay(1000);    // 900\nnew Checkout(total -> total - 200).pay(1000);         // 800\nnew Checkout(total -> total).pay(1000);               // 1000（割引なし）\n```\n\n新しい割引を足しても、`Checkout` は1文字も変わりません。このように、**やり方を部品にして外から渡す** 形を **Strategy（ストラテジー）パターン** と呼びます。**パターン** とは、よく出てくる設計の悩みへの、名前の付いた解き方のことです。\n\n`List.sort` に渡す `Comparator` も同じ形です。並べ替えの手順はそのままで、「どちらを先にするか」だけを差し替えています。\n\n## 複数のやり方を、並べて使う\n\n部品になっていれば、`List` に入れて順に試せます。\n\n```java\nList<Discount> discounts = List.of(\n        total -> total * 90 / 100,\n        total -> total - 200);\n\nint best = total;\nfor (Discount discount : discounts) {\n    best = Math.min(best, discount.apply(total));    // いちばん安い金額を残す\n}\n```\n\n`if` の並びのままでは、「全部試して、いちばん安いものを選ぶ」は書きにくいままです。\n\n> ⚠️ 間違えやすい点 … `if` が2つあるだけで部品に分けると、読む場所が増えるだけです。種類が増えていくところ、または呼ぶ側ごとに変えたいところで使います。\n\n:::more 「足すのは自由、直すのは最小」という考え方（確認クイズに1問出ます）\n新しい機能は **足す** ことで作り、動いているコードはできるだけ **直さない**。この考え方を **開放閉鎖の原則** といいます。\n\nただし、すべてを差し替えられるようにはできません。`Discount` の引数は合計金額だけなので、「会員の年数で決まる割引」が来たら、約束のほうを直すことになります。先回りしすぎず、変わると分かった所に使います。\n:::",
+      "samples": [
+        {
+          "caption": "同じレジに、違う割引を渡す",
+          "code": "interface Discount {\n    int apply(int total);\n}\n\nclass Checkout {\n    private final Discount discount;\n\n    Checkout(Discount discount) {\n        this.discount = discount;\n    }\n\n    int pay(int total) {\n        return discount.apply(total);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"会員 \" + new Checkout(total -> total * 90 / 100).pay(1000));\n        System.out.println(\"セール \" + new Checkout(total -> total - 200).pay(1000));\n        System.out.println(\"通常 \" + new Checkout(total -> total).pay(1000));\n    }\n}\n"
+        }
+      ],
+      "task": "配達料の決め方を、差し替えられる形にします。\n\n1. `ShippingFee` … `int calculate(int distance)` を持つインターフェース\n2. `FlatFee` … いつも `500`\n3. `DistanceFee` … `300 + distance * 20`\n4. `Delivery` … コンストラクタで `ShippingFee` を受け取り、`int total(int price, int distance)` で「商品の値段＋配達料」を返す\n\n**`Delivery` の中には `if` を書きません。** どちらを使うかは `main` が選びます。\n\n入力は、決め方（`flat` か `distance`）、商品の値段、距離（km）です。数はどれも `0` 以上の整数です。`distance 1000 15` なら、出力はこうです。\n\n```\n1600\n```",
+      "starterCode": "import java.util.Scanner;\n\n// ① ShippingFee\n\n// ② FlatFee\n\n// ③ DistanceFee\n\n// ④ Delivery\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next();\n        int price = sc.nextInt();\n        int distance = sc.nextInt();\n\n        /* ①〜④が書けたら、この行と、下の「ここまで」の行を消す\n        ShippingFee fee = kind.equals(\"flat\") ? new FlatFee() : new DistanceFee();\n        System.out.println(new Delivery(fee).total(price, distance));\n        ここまで */\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "距離で決まる",
+          "stdin": "distance 1000 15",
+          "expected": "1600"
+        },
+        {
+          "label": "いつも同じ",
+          "stdin": "flat 1000 15",
+          "expected": "1500"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "距離が0",
+          "stdin": "distance 1000 0",
+          "expected": "1300"
+        },
+        {
+          "label": "商品が0円",
+          "stdin": "flat 0 100",
+          "expected": "500"
+        },
+        {
+          "label": "遠い",
+          "stdin": "distance 200 120",
+          "expected": "2900"
+        }
+      ],
+      "hints": [
+        "`ShippingFee` は `interface ShippingFee { int calculate(int distance); }` です。実装する側のメソッドには `public` を付けます。",
+        "`Delivery` は `private final ShippingFee fee;` を持ち、コンストラクタで受け取ります。",
+        "`total` の中身は `return price + fee.calculate(distance);` の1行です。"
+      ],
+      "solution": "import java.util.Scanner;\n\ninterface ShippingFee {\n    int calculate(int distance);\n}\n\nclass FlatFee implements ShippingFee {\n    public int calculate(int distance) { return 500; }\n}\n\nclass DistanceFee implements ShippingFee {\n    public int calculate(int distance) { return 300 + distance * 20; }\n}\n\nclass Delivery {\n    private final ShippingFee fee;\n\n    Delivery(ShippingFee fee) { this.fee = fee; }\n\n    int total(int price, int distance) {\n        return price + fee.calculate(distance);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next();\n        int price = sc.nextInt();\n        int distance = sc.nextInt();\n\n        ShippingFee fee = kind.equals(\"flat\") ? new FlatFee() : new DistanceFee();\n        System.out.println(new Delivery(fee).total(price, distance));\n    }\n}\n",
+      "solutionNote": "`Delivery` は、配達料がどう決まるかを知りません。「重さで決まる」方式が増えても、`ShippingFee` を実装したクラスを1つ足し、`main` の選ぶところに書くだけです。",
+      "sourceChecks": [
+        {
+          "pattern": "implements\\s+ShippingFee\\b",
+          "minimum": 2,
+          "message": "`FlatFee` と `DistanceFee` は、`ShippingFee` を実装してください。"
+        },
+        {
+          "pattern": "\\bif\\s*\\(",
+          "minimum": 0,
+          "maximum": 0,
+          "message": "`if` は使わず、渡された `ShippingFee` に計算を任せてください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "使える割引を **全部試して、いちばん安くなるもの** を選びます。割引は `Rule`（名前と計算）で表します。\n\n1. `rules` に、次の3つを **この順で** 入れる（計算はラムダで書く）\n2. `best` … `rules` を順に試し、支払う金額が **いちばん小さい** `Rule` を返す。同じ金額なら、先にあるほうを選ぶ\n\n| 名前 | 支払う金額 |\n|---|---|\n| `none` | 合計のまま |\n| `member` | 合計の10％引き（`total * 90 / 100`） |\n| `coupon` | 合計が `1000` 以上なら200円引き、それ以外は合計のまま |\n\n入力は、合計金額（`0` 以上の整数）1つです。`1500` なら、出力はこうです。\n\n```\ncoupon 1300円\n```",
+          "starterCode": "import java.util.List;\nimport java.util.Scanner;\nimport java.util.function.IntUnaryOperator;\n\npublic class Main {\n    // price.applyAsInt(合計) で、支払う金額が返る\n    record Rule(String name, IntUnaryOperator price) {}\n\n    static Rule best(List<Rule> rules, int total) {\n        // TODO: いちばん安くなる Rule を探す\n        return rules.get(0);   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        int total = new Scanner(System.in).nextInt();\n\n        // TODO: member と coupon を足す\n        List<Rule> rules = List.of(\n                new Rule(\"none\", t -> t));\n\n        Rule rule = best(rules, total);\n        System.out.println(rule.name() + \" \" + rule.price().applyAsInt(total) + \"円\");\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "クーポンが安い",
+              "stdin": "1500",
+              "expected": "coupon 1300円"
+            },
+            {
+              "label": "会員が安い",
+              "stdin": "3000",
+              "expected": "member 2700円"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "クーポンが使えない",
+              "stdin": "999",
+              "expected": "member 899円"
+            },
+            {
+              "label": "どちらも同じ金額",
+              "stdin": "2000",
+              "expected": "member 1800円"
+            },
+            {
+              "label": "0円",
+              "stdin": "0",
+              "expected": "none 0円"
+            },
+            {
+              "label": "クーポンの境目",
+              "stdin": "1000",
+              "expected": "coupon 800円"
+            }
+          ],
+          "hints": [
+            "`coupon` の計算は `t -> t >= 1000 ? t - 200 : t` です。",
+            "`best` は、はじめに `rules.get(0)` を入れておき、もっと安いものが見つかったら入れ替えます。金額は `rule.price().applyAsInt(total)` で求めます。",
+            "同じ金額なら先を選ぶので、比べるときは `<=` ではなく `<` です。"
+          ],
+          "solution": "import java.util.List;\nimport java.util.Scanner;\nimport java.util.function.IntUnaryOperator;\n\npublic class Main {\n    // price.applyAsInt(合計) で、支払う金額が返る\n    record Rule(String name, IntUnaryOperator price) {}\n\n    static Rule best(List<Rule> rules, int total) {\n        Rule best = rules.get(0);\n        for (Rule rule : rules) {\n            if (rule.price().applyAsInt(total) < best.price().applyAsInt(total)) {\n                best = rule;\n            }\n        }\n        return best;\n    }\n\n    public static void main(String[] args) {\n        int total = new Scanner(System.in).nextInt();\n\n        List<Rule> rules = List.of(\n                new Rule(\"none\", t -> t),\n                new Rule(\"member\", t -> t * 90 / 100),\n                new Rule(\"coupon\", t -> t >= 1000 ? t - 200 : t));\n\n        Rule rule = best(rules, total);\n        System.out.println(rule.name() + \" \" + rule.price().applyAsInt(total) + \"円\");\n    }\n}\n",
+          "solutionNote": "`best` は、割引がいくつあるかも、中身も知りません。4つ目の割引は、`rules` に1行足せば選ばれるようになります。`IntUnaryOperator` は、`int` を1つ受け取って `int` を返す、Javaに用意されたインターフェースです。",
+          "sourceChecks": [
+            {
+              "pattern": "->",
+              "minimum": 3,
+              "message": "3つの割引を、ラムダで書いて `rules` に入れてください。"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`Checkout` に `Discount` を外から渡す形にしました。「雨の日割引」を足すとき、直さなくてよいのはどれでしょう。",
+          "choices": [
+            "`Checkout` の `pay` メソッド",
+            "割引を選んで渡している場所",
+            "雨の日割引の計算を書いた部品",
+            "雨の日割引を確かめるテスト"
+          ],
+          "answer": 0,
+          "explanation": "雨の日割引の計算とそのテストは、新しく書くものです。どの割引を使うかを選ぶ場所にも、1行足します。`Checkout` は渡された `Discount` を呼ぶだけなので、割引が増えても `pay` はそのままです。"
+        },
+        {
+          "question": "差し替えられる部品（Strategy）に分ける効果が、いちばん大きいのはどれでしょう。",
+          "choices": [
+            "今後も変わらない、`true` か `false` かの2択",
+            "1か所で1回だけ使う、足し算の処理",
+            "会社ごとに違い、増えていく送料の計算",
+            "入力を読み込んで、変数に入れる処理"
+          ],
+          "answer": 2,
+          "explanation": "変わらない2択なら、`if` のほうが短く読めます。1回だけの足し算や入力の読み込みは、差し替える相手がいません。会社ごとに違って増えていく計算は、足すたびに既存のメソッドを直すことになるので、部品に分ける効果が大きくなります。"
+        },
+        {
+          "question": "**開放閉鎖の原則** に沿っているのはどれでしょう。",
+          "choices": [
+            "新しい種類は、既存の `if` に枝を足して対応する",
+            "どんな変更にも備えて、すべてのクラスに約束を作る",
+            "一度書いたクラスは、不具合があっても直さない",
+            "新しい種類は部品を足し、動いているコードは直さない"
+          ],
+          "answer": 3,
+          "explanation": "`if` に枝を足すと、動いているコードを毎回直すことになります。すべてに約束（インターフェース）を作ると、使わない部品で読みにくくなります。不具合はもちろん直します。種類が増える所だけを部品にして、足すことで対応するのがこの原則です。"
+        }
+      ]
+    },
+    {
+      "id": "76-3",
+      "title": "作る場所を1か所にまとめる — Factory",
+      "objectiveIds": [
+        "ch76-o3"
+      ],
+      "explanation": "この回でできるようになること … **どの部品を使うかを選ぶ場所を1つに集め、種類が増えても `new` を探し回らずに済む形を作れるようになる**。\n\n## 差し替えられても、選ぶ場所が散らばると困る\n\n前のレッスンで、やり方を部品にしました。残るのは「どの部品を作るか」です。注文画面・見積もり・夜の集計がそれぞれ次の行を持っていたら、種類が増えるたびに全部を探して直すことになります。\n\n```java\nShippingFee fee = kind.equals(\"flat\") ? new FlatFee() : new DistanceFee();\n```\n\n## 作る仕事だけを持つメソッド\n\n選んで作る仕事を、1つのメソッドに集めます。\n\n```java\nclass ShippingFees {\n    static ShippingFee of(String kind) {\n        return switch (kind) {\n            case \"flat\" -> new FlatFee();\n            case \"distance\" -> new DistanceFee();\n            default -> throw new IllegalArgumentException(\"知らない種類: \" + kind);\n        };\n    }\n}\n```\n\n使う側は `ShippingFees.of(kind)` と書くだけで、クラスの名前を知らずに済みます。作る仕事を引き受けるものを **Factory（ファクトリー）** と呼びます。「工場」という意味です。\n\n> ⚠️ 間違えやすい点 … `default` で「とりあえず `FlatFee`」を返すと、`\"distanse\"` のような書き間違いに誰も気付きません。知らない種類は、その場で例外にします。\n\n## `new` の代わりに、名前の付いた作り方を用意する\n\nコンストラクタには名前を付けられません。`new Temperature(50)` では、摂氏か華氏か分からないままです。そこで、コンストラクタを `private` にして、名前の付いた `static` メソッドから作ります。\n\n```java\nclass Temperature {\n    private final double celsius;\n\n    private Temperature(double celsius) { this.celsius = celsius; }\n\n    static Temperature ofCelsius(double value) { return new Temperature(value); }\n\n    static Temperature ofFahrenheit(double value) {\n        return new Temperature((value - 32) * 5 / 9);\n    }\n\n    double celsius() { return celsius; }\n}\n```\n\n`Temperature.ofFahrenheit(50)` なら、読めば分かります。これまで使ってきた `List.of(…)`、`LocalDate.of(…)`、`Optional.empty()` も、この形です。\n\n## 組み立ては、入口に集める\n\n部品を作ってつなぐ仕事は、できるだけ **プログラムの入口**（`main` など）に集めます。\n\n```java\npublic static void main(String[] args) {\n    ShippingFee fee = ShippingFees.of(args[0]);   // 選んで作る\n    Delivery delivery = new Delivery(fee);        // つなぐ\n    System.out.println(delivery.total(1000, 15)); // 使う\n}\n```\n\n`Delivery` の中で `ShippingFees.of(…)` を呼ばないのがこつです。中で作ると、テストで偽物を渡せなくなります（`21-2`）。部品が何十個にもなると、この組み立てが大仕事になります。それを代わりにしてくれるのが、第25章の CDI や、第60章の Spring です。",
+      "samples": [
+        {
+          "caption": "名前の付いた作り方",
+          "code": "class Temperature {\n    private final double celsius;\n\n    private Temperature(double celsius) { this.celsius = celsius; }\n\n    static Temperature ofCelsius(double value) { return new Temperature(value); }\n\n    static Temperature ofFahrenheit(double value) {\n        return new Temperature((value - 32) * 5 / 9);\n    }\n\n    double celsius() { return celsius; }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(Temperature.ofCelsius(25).celsius());\n        System.out.println(Temperature.ofFahrenheit(50).celsius());\n    }\n}\n"
+        }
+      ],
+      "task": "お知らせの送り方を選んで作る `Notifiers.of(kind)` を書いてください。\n\n| `kind` | 作るもの |\n|---|---|\n| `mail` | `MailNotifier` |\n| `sms` | `SmsNotifier` |\n| `log` | `LogNotifier` |\n| それ以外 | 作らず、`IllegalArgumentException` を投げる。メッセージは `知らない種類: ` に `kind` を続けたもの |\n\n入力は、1行目に件数 `n`（1以上）、続く `n` 行に「種類 文」（どちらも空白を含まない）です。知らない種類が来たら、`main` がそのメッセージを表示して次へ進みます。`3` / `mail hello` / `fax hello` / `sms bye` なら、出力はこうです。\n\n```\n[メール] hello\n知らない種類: fax\n[SMS] bye\n```",
+      "starterCode": "import java.util.Scanner;\n\ninterface Notifier {\n    String send(String message);\n}\n\nclass MailNotifier implements Notifier {\n    public String send(String message) { return \"[メール] \" + message; }\n}\n\nclass SmsNotifier implements Notifier {\n    public String send(String message) { return \"[SMS] \" + message; }\n}\n\nclass LogNotifier implements Notifier {\n    public String send(String message) { return \"[記録] \" + message; }\n}\n\nclass Notifiers {\n    static Notifier of(String kind) {\n        // TODO: kind に合うものを作って返す\n        return new LogNotifier();   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String kind = sc.next();\n            String message = sc.next();\n            try {\n                System.out.println(Notifiers.of(kind).send(message));\n            } catch (IllegalArgumentException e) {\n                System.out.println(e.getMessage());\n            }\n        }\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "知らない種類が混ざる",
+          "stdin": "3\nmail hello\nfax hello\nsms bye",
+          "expected": "[メール] hello\n知らない種類: fax\n[SMS] bye"
+        },
+        {
+          "label": "記録だけ",
+          "stdin": "1\nlog start",
+          "expected": "[記録] start"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "大文字は別の種類",
+          "stdin": "2\nMAIL a\nmail a",
+          "expected": "知らない種類: MAIL\n[メール] a"
+        },
+        {
+          "label": "全部の種類",
+          "stdin": "3\nlog a\nsms b\nmail c",
+          "expected": "[記録] a\n[SMS] b\n[メール] c"
+        }
+      ],
+      "hints": [
+        "`switch` を式として使い、`return switch (kind) { … };` と返します。",
+        "1つの枝は `case \"mail\" -> new MailNotifier();` です。",
+        "それ以外は `default -> throw new IllegalArgumentException(\"知らない種類: \" + kind);` です。"
+      ],
+      "solution": "import java.util.Scanner;\n\ninterface Notifier {\n    String send(String message);\n}\n\nclass MailNotifier implements Notifier {\n    public String send(String message) { return \"[メール] \" + message; }\n}\n\nclass SmsNotifier implements Notifier {\n    public String send(String message) { return \"[SMS] \" + message; }\n}\n\nclass LogNotifier implements Notifier {\n    public String send(String message) { return \"[記録] \" + message; }\n}\n\nclass Notifiers {\n    static Notifier of(String kind) {\n        return switch (kind) {\n            case \"mail\" -> new MailNotifier();\n            case \"sms\" -> new SmsNotifier();\n            case \"log\" -> new LogNotifier();\n            default -> throw new IllegalArgumentException(\"知らない種類: \" + kind);\n        };\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String kind = sc.next();\n            String message = sc.next();\n            try {\n                System.out.println(Notifiers.of(kind).send(message));\n            } catch (IllegalArgumentException e) {\n                System.out.println(e.getMessage());\n            }\n        }\n    }\n}\n",
+      "solutionNote": "`main` は、`MailNotifier` などのクラスの名前を1つも知りません。種類を足すときに直すのは `Notifiers.of` だけです。黙って代わりを返さず例外にしたので、`fax` を頼まれたことにも気付けます。",
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "お金を表す `Money` を、**名前の付いた作り方** からしか作れないようにします。値はセント（1ドル＝100セント）の `long` で持ちます。\n\n1. コンストラクタを `private` にし、負の数なら `IllegalArgumentException` を投げる\n2. `static Money ofDollars(long dollars)` … ドルから作る\n3. `static Money ofCents(long cents)` … セントから作る\n4. `Money plus(Money other)` … 足した新しい `Money` を返す\n\n`toString` は、ひな形にあります。入力は、ドルとセントの2つの整数です。両方を `Money` にして足します。どちらかが負なら `作れません` と表示します。`3 250` なら、出力はこうです。\n\n```\n$5.50\n```",
+          "starterCode": "import java.util.Scanner;\n\nclass Money {\n    private final long cents;\n\n    // ① 外から new できないコンストラクタ\n    Money(long cents) {\n        this.cents = cents;\n    }\n\n    // ② ofDollars\n\n    // ③ ofCents\n\n    // ④ plus\n\n    @Override\n    public String toString() {\n        return \"$\" + cents / 100 + \".\" + \"%02d\".formatted(cents % 100);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long dollars = sc.nextLong();\n        long cents = sc.nextLong();\n        try {\n            // TODO: 2つの Money を作り、足して出力する\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"作れません\");\n        }\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "ふつうの値",
+              "stdin": "3 250",
+              "expected": "$5.50"
+            },
+            {
+              "label": "セントが負",
+              "stdin": "3 -1",
+              "expected": "作れません"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "両方0",
+              "stdin": "0 0",
+              "expected": "$0.00"
+            },
+            {
+              "label": "セントが1桁",
+              "stdin": "1 5",
+              "expected": "$1.05"
+            },
+            {
+              "label": "ドルが負でも、足すと正",
+              "stdin": "-1 500",
+              "expected": "作れません"
+            }
+          ],
+          "hints": [
+            "コンストラクタの前に `private` を付け、はじめに `if (cents < 0)` で例外を投げます。",
+            "`ofDollars` は、`new Money(dollars * 100)` を返します。`ofCents` は、そのままの値で作ります。",
+            "出力は `System.out.println(Money.ofDollars(dollars).plus(Money.ofCents(cents)));` です。"
+          ],
+          "solution": "import java.util.Scanner;\n\nclass Money {\n    private final long cents;\n\n    private Money(long cents) {\n        if (cents < 0) {\n            throw new IllegalArgumentException();\n        }\n        this.cents = cents;\n    }\n\n    static Money ofDollars(long dollars) { return new Money(dollars * 100); }\n\n    static Money ofCents(long cents) { return new Money(cents); }\n\n    Money plus(Money other) { return new Money(cents + other.cents); }\n\n    @Override\n    public String toString() {\n        return \"$\" + cents / 100 + \".\" + \"%02d\".formatted(cents % 100);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long dollars = sc.nextLong();\n        long cents = sc.nextLong();\n        try {\n            System.out.println(Money.ofDollars(dollars).plus(Money.ofCents(cents)));\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"作れません\");\n        }\n    }\n}\n",
+          "solutionNote": "`new Money(3)` では、3ドルか3セントか分かりません。作り方に名前を付け、`new` を外から使えなくしたので、取り違えも、検査をすり抜けた負の金額も起きません。",
+          "sourceChecks": [
+            {
+              "pattern": "private\\s+Money\\s*\\(",
+              "minimum": 1,
+              "message": "コンストラクタを `private` にしてください。"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`ShippingFees.of(kind)` に、知らない種類の `\"distanse\"`（書き間違い）が渡されました。いちばん良い動きはどれでしょう。",
+          "choices": [
+            "`null` を返して、使う側に調べてもらう",
+            "種類の名前を添えて、例外を投げる",
+            "よく使われる `FlatFee` を作って返す",
+            "画面に警告を出し、`FlatFee` を返す"
+          ],
+          "answer": 1,
+          "explanation": "`null` を返すと、離れた場所で `NullPointerException` になり、原因が分かりにくくなります。`FlatFee` を返すと、間違った送料のまま処理が進みます。警告を出しても、請求は間違ったままです。名前を添えて例外にすれば、間違えたその場で気付けます。"
+        },
+        {
+          "question": "`Delivery` が、配達料の部品を手に入れる方法です。テストで偽物に差し替えられるのはどれでしょう。",
+          "choices": [
+            "`Delivery` の中で `new FlatFee()` する",
+            "`Delivery` の中で `ShippingFees.of(\"flat\")` を呼ぶ",
+            "`Delivery` の `static` フィールドに `FlatFee` を入れておく",
+            "`Delivery` のコンストラクタで受け取る"
+          ],
+          "answer": 3,
+          "explanation": "中で `new` しても、中で Factory を呼んでも、`static` に入れておいても、どの部品を使うかは `Delivery` が決めてしまいます。コンストラクタで受け取れば、本番では本物を、テストでは偽物を、外から渡せます。Factory を呼ぶのは、組み立てをする入口の仕事です。"
+        }
+      ]
+    },
+    {
+      "id": "76-4",
+      "title": "かぶせて足す・知らせる — Decorator と Observer",
+      "objectiveIds": [
+        "ch76-o4"
+      ],
+      "explanation": "この回でできるようになること … **元のクラスを書き換えずに、外側から機能をかぶせたり、出来事をほかの部品へ知らせたりできるようになる**。\n\n## 同じ約束のまま、外側からかぶせる\n\n値段を調べる部品があります。調べた回数を記録したくなりました。でも、本物のクラスは書き換えたくありません。\n\nそこで、**同じインターフェースを実装し、中に元の部品を持つ** クラスを作ります。\n\n```java\ninterface PriceSource {\n    int price(String item);\n}\n\nclass CountingSource implements PriceSource {      // ① 同じ約束を実装する\n    private final PriceSource inner;               // ② 元の部品を中に持つ\n    int count = 0;\n\n    CountingSource(PriceSource inner) { this.inner = inner; }\n\n    public int price(String item) {\n        count++;                                   // ③ 自分の仕事を足す\n        return inner.price(item);                  // ④ 残りは中に任せる\n    }\n}\n```\n\n使う側から見ると、どちらも `PriceSource` です。だから、かぶせたことに気付きません。この形を **Decorator（デコレーター）** と呼びます。「飾り付けるもの」という意味です。\n\n```svg どの層も同じ `PriceSource` なので、好きな順に重ねられる\n<svg viewBox=\"0 0 700 120\" role=\"img\" aria-label=\"使う側の呼び出しが、回数を数える層、覚えておく層、本物の順に届く図\">\n  <rect class=\"fig-box\" x=\"10\" y=\"40\" width=\"120\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"70\" y=\"62\" text-anchor=\"middle\">使う側</text>\n  <rect class=\"fig-box-accent\" x=\"190\" y=\"40\" width=\"140\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-accent\" x=\"260\" y=\"62\" text-anchor=\"middle\">回数を数える</text>\n  <rect class=\"fig-box-accent\" x=\"380\" y=\"40\" width=\"140\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-accent\" x=\"450\" y=\"62\" text-anchor=\"middle\">答えを覚えておく</text>\n  <rect class=\"fig-box-ok\" x=\"570\" y=\"40\" width=\"120\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"630\" y=\"62\" text-anchor=\"middle\">本物</text>\n  <line class=\"fig-line\" x1=\"132\" y1=\"62\" x2=\"186\" y2=\"62\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"332\" y1=\"62\" x2=\"376\" y2=\"62\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"522\" y1=\"62\" x2=\"566\" y2=\"62\" marker-end=\"arrow\"/>\n</svg>\n```\n\nJavaの標準にある `new BufferedReader(new FileReader(…))` も同じ形です。文字を読む部品に、「まとめて読む」機能をかぶせています。\n\n## 出来事を、登録した相手に知らせる\n\n注文が入ったら、メールを送り、在庫を減らし、記録も残す。これを注文のクラスに全部書くと、することが増えるたびに注文のクラスを直すことになります。\n\nそこで、**知らせてほしい相手を登録しておき**、出来事が起きたら順に呼びます。\n\n```java\nclass OrderService {\n    private final List<Consumer<String>> listeners = new ArrayList<>();\n\n    void onOrdered(Consumer<String> listener) {    // 登録する\n        listeners.add(listener);\n    }\n\n    void order(String item) {\n        for (Consumer<String> listener : listeners) {\n            listener.accept(item);                 // 順に知らせる\n        }\n    }\n}\n```\n\n注文のクラスは、誰が何をするのかを知りません。知らせる側と受け取る側を分けるこの形を **Observer（オブザーバー）** と呼びます。「見張る人」という意味です。\n\n> ⚠️ 間違えやすい点 … 途中の相手が例外を投げると、`for` が止まり、残りの相手に知らせが届きません。1人の失敗でほかを止めたくないなら、1件ずつ `try` で囲みます。\n\n:::more これまでの章で使ってきたパターン\n名前を知らずに、もう使っているものがあります。\n\n| パターン | どんな形か | 出てきた場所 |\n|---|---|---|\n| Template Method | 手順は親が決め、一部だけ子が書く | 抽象クラス（`11-3`） |\n| Iterator | 中身の持ち方を隠して、順に取り出す | 拡張 `for` 文（`6-3`、`41-4`） |\n| Strategy | やり方を部品にして渡す | `Comparator`（`16-5`） |\n| Factory | 作る仕事を引き受ける | `List.of`、`LocalDate.of` |\n\n名前は、チームで話すときの近道です。**名前を使うために形を合わせるのではなく**、困っていることが同じときに使います。\n:::",
+      "samples": [
+        {
+          "caption": "回数を数える機能をかぶせる",
+          "code": "interface PriceSource {\n    int price(String item);\n}\n\nclass CountingSource implements PriceSource {\n    private final PriceSource inner;\n    int count = 0;\n\n    CountingSource(PriceSource inner) { this.inner = inner; }\n\n    public int price(String item) {\n        count++;\n        return inner.price(item);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        PriceSource real = item -> item.length() * 100;\n        CountingSource counting = new CountingSource(real);\n\n        System.out.println(counting.price(\"tea\"));\n        System.out.println(counting.price(\"coffee\"));\n        System.out.println(\"調べた回数 \" + counting.count);\n    }\n}\n"
+        },
+        {
+          "caption": "登録した相手に、順に知らせる",
+          "code": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.function.Consumer;\n\nclass OrderService {\n    private final List<Consumer<String>> listeners = new ArrayList<>();\n\n    void onOrdered(Consumer<String> listener) {\n        listeners.add(listener);\n    }\n\n    void order(String item) {\n        for (Consumer<String> listener : listeners) {\n            listener.accept(item);\n        }\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        OrderService service = new OrderService();\n        service.onOrdered(item -> System.out.println(\"メール: \" + item + \"を受け付けました\"));\n        service.onOrdered(item -> System.out.println(\"在庫: \" + item + \"を1つ減らす\"));\n\n        service.order(\"コーヒー豆\");\n    }\n}\n"
+        }
+      ],
+      "task": "一度調べた値段を **覚えておく** `CachedSource` を、かぶせる形で書いてください。\n\n- `PriceSource` を実装し、コンストラクタで元の `PriceSource` を受け取る\n- 初めての商品なら元の部品で調べ、結果を `Map` に覚えてから返す\n- 2回目からは、元の部品を呼ばずに、覚えた値を返す\n\n本物の `SlowSource` は、呼ばれるたびに `調べた 商品名` と出力します。値段は「名前の文字数×100」です。書き換えてはいけません。\n\n入力は、商品の数 `n`（1以上）と、英字の商品名が `n` 個です。`3` / `tea milk tea` なら、出力はこうです。2回目の `tea` では、`調べた` が出ません。\n\n```\n調べた tea\n300\n調べた milk\n400\n300\n```",
+      "starterCode": "import java.util.HashMap;\nimport java.util.Map;\nimport java.util.Scanner;\n\ninterface PriceSource {\n    int price(String item);\n}\n\nclass SlowSource implements PriceSource {\n    public int price(String item) {\n        System.out.println(\"調べた \" + item);\n        return item.length() * 100;\n    }\n}\n\n// ここに CachedSource を書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        PriceSource source = new SlowSource();   // TODO: CachedSource をかぶせる\n        for (int i = 0; i < n; i++) {\n            System.out.println(source.price(sc.next()));\n        }\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "2回目は調べない",
+          "stdin": "3\ntea milk tea",
+          "expected": "調べた tea\n300\n調べた milk\n400\n300"
+        },
+        {
+          "label": "1回だけ",
+          "stdin": "1\nsoda",
+          "expected": "調べた soda\n400"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "ずっと同じ商品",
+          "stdin": "4\nham ham ham ham",
+          "expected": "調べた ham\n300\n300\n300\n300"
+        },
+        {
+          "label": "同じ長さの別の商品",
+          "stdin": "2\ntea ham",
+          "expected": "調べた tea\n300\n調べた ham\n300"
+        },
+        {
+          "label": "大文字と小文字は別",
+          "stdin": "2\nTea tea",
+          "expected": "調べた Tea\n300\n調べた tea\n300"
+        }
+      ],
+      "hints": [
+        "`private final PriceSource inner;` と `private final Map<String, Integer> cache = new HashMap<>();` の2つを持ちます。",
+        "`if (!cache.containsKey(item))` のときだけ、`cache.put(item, inner.price(item));` とします。",
+        "`main` は `new CachedSource(new SlowSource())` と、元の部品を中に渡します。"
+      ],
+      "solution": "import java.util.HashMap;\nimport java.util.Map;\nimport java.util.Scanner;\n\ninterface PriceSource {\n    int price(String item);\n}\n\nclass SlowSource implements PriceSource {\n    public int price(String item) {\n        System.out.println(\"調べた \" + item);\n        return item.length() * 100;\n    }\n}\n\nclass CachedSource implements PriceSource {\n    private final PriceSource inner;\n    private final Map<String, Integer> cache = new HashMap<>();\n\n    CachedSource(PriceSource inner) { this.inner = inner; }\n\n    public int price(String item) {\n        if (!cache.containsKey(item)) {\n            cache.put(item, inner.price(item));\n        }\n        return cache.get(item);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        PriceSource source = new CachedSource(new SlowSource());\n        for (int i = 0; i < n; i++) {\n            System.out.println(source.price(sc.next()));\n        }\n    }\n}\n",
+      "solutionNote": "`main` の `for` も `SlowSource` も変えずに、覚える機能だけを足せました。本物を直接使うか、かぶせて使うかは、組み立てる1行で決まります。実際のアプリでは、値段が変わったときに覚えた値を捨てる決まりも要ります（`54-3`）。",
+      "sourceChecks": [
+        {
+          "pattern": "class\\s+CachedSource\\s+implements\\s+PriceSource",
+          "minimum": 1,
+          "message": "`CachedSource` は `PriceSource` を実装してください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "在庫が減ったことを、登録した相手に知らせる `Stock` を書いてください。\n\n- `onChanged(listener)` … 相手を登録する\n- `take(n)` … 在庫から `n` を引き、登録した相手 **全員** に、残りの数を登録した順に知らせる。`n` が在庫より多いときは、何も変えず、誰にも知らせない\n\n**途中の相手が例外を投げても、残りの相手には知らせます。** その相手のところでは `通知に失敗` と出力してください。\n\n`main` は3つの相手を登録します。2つ目は、残りが `0` のとき例外を投げます。入力は、はじめの在庫、取り出す回数 `m`（1以上）、続けて取り出す数が `m` 個です（在庫は `0` 以上、取り出す数は1以上）。`5` / `2` / `3 2` なら、出力はこうです。\n\n```\n画面 残り2\n検査 OK\n記録 2\n画面 残り0\n通知に失敗\n記録 0\n```",
+          "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.function.IntConsumer;\n\nclass Stock {\n    private int count;\n    private final List<IntConsumer> listeners = new ArrayList<>();\n\n    Stock(int count) { this.count = count; }\n\n    void onChanged(IntConsumer listener) {\n        // TODO: 登録する\n    }\n\n    void take(int n) {\n        // TODO: 在庫を減らし、全員に知らせる\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Stock stock = new Stock(sc.nextInt());\n\n        stock.onChanged(rest -> System.out.println(\"画面 残り\" + rest));\n        stock.onChanged(rest -> {\n            if (rest == 0) {\n                throw new IllegalStateException(\"在庫切れ\");\n            }\n            System.out.println(\"検査 OK\");\n        });\n        stock.onChanged(rest -> System.out.println(\"記録 \" + rest));\n\n        int m = sc.nextInt();\n        for (int i = 0; i < m; i++) {\n            stock.take(sc.nextInt());\n        }\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "2回目で在庫切れ",
+              "stdin": "5\n2\n3 2",
+              "expected": "画面 残り2\n検査 OK\n記録 2\n画面 残り0\n通知に失敗\n記録 0"
+            },
+            {
+              "label": "1回だけ",
+              "stdin": "4\n1\n1",
+              "expected": "画面 残り3\n検査 OK\n記録 3"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "足りないときは知らせない",
+              "stdin": "3\n2\n5 1",
+              "expected": "画面 残り2\n検査 OK\n記録 2"
+            },
+            {
+              "label": "1回で全部",
+              "stdin": "2\n1\n2",
+              "expected": "画面 残り0\n通知に失敗\n記録 0"
+            },
+            {
+              "label": "在庫切れのあとも頼まれる",
+              "stdin": "1\n2\n1 1",
+              "expected": "画面 残り0\n通知に失敗\n記録 0"
+            }
+          ],
+          "hints": [
+            "`IntConsumer` は、`int` を1つ受け取る部品です。`listener.accept(count)` で知らせます。",
+            "先に `if (n > count) { return; }` で終わらせると、残りは「引いて、全員に知らせる」だけになります。",
+            "`try` は `for` の **中** に書きます。外に書くと、1人の失敗で繰り返しごと終わります。"
+          ],
+          "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.function.IntConsumer;\n\nclass Stock {\n    private int count;\n    private final List<IntConsumer> listeners = new ArrayList<>();\n\n    Stock(int count) { this.count = count; }\n\n    void onChanged(IntConsumer listener) {\n        listeners.add(listener);\n    }\n\n    void take(int n) {\n        if (n > count) {\n            return;\n        }\n        count -= n;\n        for (IntConsumer listener : listeners) {\n            try {\n                listener.accept(count);\n            } catch (RuntimeException e) {\n                System.out.println(\"通知に失敗\");\n            }\n        }\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Stock stock = new Stock(sc.nextInt());\n\n        stock.onChanged(rest -> System.out.println(\"画面 残り\" + rest));\n        stock.onChanged(rest -> {\n            if (rest == 0) {\n                throw new IllegalStateException(\"在庫切れ\");\n            }\n            System.out.println(\"検査 OK\");\n        });\n        stock.onChanged(rest -> System.out.println(\"記録 \" + rest));\n\n        int m = sc.nextInt();\n        for (int i = 0; i < m; i++) {\n            stock.take(sc.nextInt());\n        }\n    }\n}\n",
+          "solutionNote": "`Stock` は、画面も記録も知りません。相手が増えても、`main` に登録を1行足すだけです。`try` を `for` の中に置いたので、2つ目の失敗が、3つ目の記録を止めずに済みました。"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`CountingSource` が、元の部品と **同じインターフェース** を実装しているのはなぜでしょう。",
+          "choices": [
+            "元のクラスのフィールドを、直接読めるようにするため",
+            "使う側を変えずに、元の部品の代わりに渡せるようにするため",
+            "元の部品を作らずに済ませて、メモリを節約するため",
+            "元のクラスのメソッドを、自動でコピーしてもらうため"
+          ],
+          "answer": 1,
+          "explanation": "インターフェースを実装しても、元のクラスのフィールドは読めず、メソッドの中身がコピーされることもありません。元の部品は中に持っているので、作らずに済むわけでもありません。同じ `PriceSource` だから、使う側のコードを変えずに、元の部品と入れ替えて渡せます。"
+        },
+        {
+          "question": "注文のクラスに「登録した相手へ知らせる」形を使いました。良くなる点はどれでしょう。",
+          "choices": [
+            "注文のクラスを直さずに、注文後の処理を足せる",
+            "知らせる順番を気にしなくても、必ず同時に動く",
+            "相手の処理が失敗しても、自動でやり直される",
+            "相手が1人もいないとき、注文が自動で取り消される"
+          ],
+          "answer": 0,
+          "explanation": "知らせは `for` で1人ずつ順に呼ばれるので、同時には動きません。失敗したときのやり直しも、自分で書かなければ行われません。相手が1人もいなければ、`for` が1回も回らないだけで、注文はそのまま終わります。良くなるのは、注文のクラスに触らずに、登録を1行足して処理を増やせることです。"
+        }
+      ]
+    },
+    {
+      "id": "76-5",
+      "title": "動きを変えずに、形を直す — リファクタリング",
+      "objectiveIds": [
+        "ch76-o5"
+      ],
+      "explanation": "この回でできるようになること … **動いているコードを壊さずに、小さな手順で読みやすい形へ直していけるようになる**。\n\n## 「直す」と「足す」を混ぜない\n\n**リファクタリング** とは、**外から見た動きを変えずに**、コードの形だけを直すことです。機能の追加や、不具合の修正は含みません。\n\n同時にやると、結果が変わったときに「わざと変えた」のか「壊した」のかが分からなくなります。順番に分けます。\n\n1. 今の動きを、テストで固定する（第45章）\n2. **1つだけ** 直す\n3. テストを動かす。通ったら記録（コミット）する\n4. 2へ戻る\n\n壊れたら、直前の1つを戻すだけで済みます。\n\n## よく使う4つの直し方\n\n### ① 深い `if` を、早く抜ける形にする\n\n```java\n// 直す前：本当にやりたいことが、いちばん奥にある\nif (user != null) {\n    if (user.active()) {\n        send(user);\n    }\n}\n\n// 直した後：できない場合を、先に終わらせる\nif (user == null || !user.active()) {\n    return;\n}\nsend(user);\n```\n\n先に `return` する `if` を **ガード節** と呼びます。残りを読むときに、もう条件を覚えておく必要がありません。\n\n### ② 数字に、名前を付ける\n\n```java\nif (total >= 3000) { … }                        // 3000 は何？\n\nstatic final int FREE_SHIPPING_TOTAL = 3000;\nif (total >= FREE_SHIPPING_TOTAL) { … }         // 送料が無料になる合計\n```\n\n### ③ 同じ処理を、メソッドに切り出す\n\n2か所に同じ計算があると、片方だけ直す間違いが起きます。違う部分だけを引数にして、1つのメソッドにします。\n\n### ④ 名前を、中身に合わせる\n\n`calc` や `data2` では、中を読むまで分かりません。`taxIncluded` のように、**何が返るか** が分かる名前にします。IDEの名前変更の機能を使えば、使っている場所もまとめて直せます。\n\n## 似ているだけなら、まとめない\n\n> ⚠️ 間違えやすい点 … 今たまたま同じ式でも、**直す理由が違う** ものはまとめません。「会員の10％引き」と「消費税の10％」を同じ定数にすると、税率が変わった日に割引まで変わります。\n\n:::more どこから直すか、迷ったとき（確認クイズに1問出ます）\n全部を一度にきれいにしようとすると、いつまでも終わりません。**これから変更する場所** だけを、変更しやすい形に直してから、変更します。動いていて、誰も触らないコードは、そのままで困りません。\n:::",
+      "samples": [
+        {
+          "caption": "直す前と後で、同じ結果になるかを確かめる",
+          "code": "public class Main {\n    static String before(int age, boolean member) {\n        String result;\n        if (age >= 0) {\n            if (member) {\n                result = \"割引\";\n            } else {\n                result = \"通常\";\n            }\n        } else {\n            result = \"エラー\";\n        }\n        return result;\n    }\n\n    static String after(int age, boolean member) {\n        if (age < 0) {\n            return \"エラー\";\n        }\n        return member ? \"割引\" : \"通常\";\n    }\n\n    public static void main(String[] args) {\n        for (int age : new int[] {-1, 0, 20}) {\n            for (boolean member : new boolean[] {true, false}) {\n                boolean same = before(age, member).equals(after(age, member));\n                System.out.println(age + \" \" + member + \" 同じ=\" + same);\n            }\n        }\n    }\n}\n"
+        }
+      ],
+      "task": "ひな形の `judge` は **正しく動きます**。動きを変えずに、形だけを直してください。\n\n- 深い `if` をやめて、**ガード節** の形にする。`else` は1つも使わない\n- `18` と `3` に、`ADULT_AGE`（大人とみなす年齢）と `MAX_BOOKS`（借りられる冊数）という名前を付ける（`static final int`）\n\n入力は、会員かどうか（`true` か `false`）、年齢、今借りている冊数です（数は `0` 以上の整数）。`true 20 1` なら、出力はこうです。\n\n```\n貸し出せます\n```",
+      "starterCode": "import java.util.Scanner;\n\npublic class Main {\n\n    static String judge(boolean member, int age, int books) {\n        String result;\n        if (member) {\n            if (books < 3) {\n                if (age >= 18) {\n                    result = \"貸し出せます\";\n                } else {\n                    result = \"保護者の確認が必要です\";\n                }\n            } else {\n                result = \"冊数の上限です\";\n            }\n        } else {\n            result = \"会員登録が必要です\";\n        }\n        return result;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(judge(sc.nextBoolean(), sc.nextInt(), sc.nextInt()));\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "借りられる",
+          "stdin": "true 20 1",
+          "expected": "貸し出せます"
+        },
+        {
+          "label": "会員ではない",
+          "stdin": "false 20 0",
+          "expected": "会員登録が必要です"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "上限ちょうど",
+          "stdin": "true 20 3",
+          "expected": "冊数の上限です"
+        },
+        {
+          "label": "上限の1つ手前",
+          "stdin": "true 18 2",
+          "expected": "貸し出せます"
+        },
+        {
+          "label": "子ども",
+          "stdin": "true 17 0",
+          "expected": "保護者の確認が必要です"
+        },
+        {
+          "label": "子どもで上限",
+          "stdin": "true 10 3",
+          "expected": "冊数の上限です"
+        },
+        {
+          "label": "会員でなく上限も超えている",
+          "stdin": "false 10 5",
+          "expected": "会員登録が必要です"
+        }
+      ],
+      "hints": [
+        "外側の `if` から順に、**反対の条件** で `return` します。はじめは `if (!member) { return \"会員登録が必要です\"; }` です。",
+        "`books < 3` の反対は `books >= MAX_BOOKS`、`age >= 18` の反対は `age < ADULT_AGE` です。",
+        "最後まで残ったときが「貸し出せます」です。`result` の変数は要らなくなります。"
+      ],
+      "solution": "import java.util.Scanner;\n\npublic class Main {\n    static final int ADULT_AGE = 18;\n    static final int MAX_BOOKS = 3;\n\n    static String judge(boolean member, int age, int books) {\n        if (!member) {\n            return \"会員登録が必要です\";\n        }\n        if (books >= MAX_BOOKS) {\n            return \"冊数の上限です\";\n        }\n        if (age < ADULT_AGE) {\n            return \"保護者の確認が必要です\";\n        }\n        return \"貸し出せます\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(judge(sc.nextBoolean(), sc.nextInt(), sc.nextInt()));\n    }\n}\n",
+      "solutionNote": "断る理由が上から順に並び、最後に残った1行が「できる」場合になりました。条件を反対にするときは、境目に気を付けます。`books < 3` の反対は `books > 3` ではなく、`books >= 3` です。",
+      "sourceChecks": [
+        {
+          "pattern": "\\belse\\b",
+          "minimum": 0,
+          "maximum": 0,
+          "message": "`else` を使わず、できない場合を先に `return` してください。"
+        },
+        {
+          "pattern": "static\\s+final\\s+int\\s+(ADULT_AGE|MAX_BOOKS)\\b",
+          "minimum": 2,
+          "message": "`ADULT_AGE` と `MAX_BOOKS` を `static final int` で作ってください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "同じ計算が3回書いてあります。**動きを変えずに**、メソッドへ切り出してください。\n\n1. `static int lineTotal(int price, int count)` … 1つの商品の、税込みの金額を返す。計算の式は、ひな形と同じにする\n2. 税率の `10` に、`TAX_PERCENT` と名前を付ける\n3. `main` は `lineTotal` を使って書き直す。**`* (100 + …) / 100` の式は、`lineTotal` の中の1回だけ** にする\n\n入力は、3つの商品の「価格 個数」です（どれも `0` 以上の整数）。`100 2 250 1 99 3` なら、出力はこうです。\n\n```\n商品1 220円\n商品2 275円\n商品3 326円\n合計 821円\n```",
+          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int price1 = sc.nextInt();\n        int count1 = sc.nextInt();\n        int price2 = sc.nextInt();\n        int count2 = sc.nextInt();\n        int price3 = sc.nextInt();\n        int count3 = sc.nextInt();\n\n        System.out.println(\"商品1 \" + price1 * count1 * (100 + 10) / 100 + \"円\");\n        System.out.println(\"商品2 \" + price2 * count2 * (100 + 10) / 100 + \"円\");\n        System.out.println(\"商品3 \" + price3 * count3 * (100 + 10) / 100 + \"円\");\n        System.out.println(\"合計 \" + (price1 * count1 * (100 + 10) / 100\n                + price2 * count2 * (100 + 10) / 100\n                + price3 * count3 * (100 + 10) / 100) + \"円\");\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "3つの商品",
+              "stdin": "100 2 250 1 99 3",
+              "expected": "商品1 220円\n商品2 275円\n商品3 326円\n合計 821円"
+            },
+            {
+              "label": "個数が0",
+              "stdin": "100 0 200 1 300 0",
+              "expected": "商品1 0円\n商品2 220円\n商品3 0円\n合計 220円"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "端数が3つとも出る",
+              "stdin": "5 1 5 1 5 1",
+              "expected": "商品1 5円\n商品2 5円\n商品3 5円\n合計 15円"
+            },
+            {
+              "label": "全部0円",
+              "stdin": "0 1 0 1 0 1",
+              "expected": "商品1 0円\n商品2 0円\n商品3 0円\n合計 0円"
+            },
+            {
+              "label": "同じ商品",
+              "stdin": "330 3 330 3 330 3",
+              "expected": "商品1 1089円\n商品2 1089円\n商品3 1089円\n合計 3267円"
+            }
+          ],
+          "hints": [
+            "`lineTotal` の中身は `return price * count * (100 + TAX_PERCENT) / 100;` です。",
+            "`for` で3回くり返し、1回ごとに `lineTotal(sc.nextInt(), sc.nextInt())` で金額を求めると、変数が6つも要らなくなります。",
+            "合計は、`lineTotal` の結果を足していきます。先に価格を全部足してから税を付けると、端数の切り捨て方が変わり、動きが変わってしまいます。"
+          ],
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n    static final int TAX_PERCENT = 10;\n\n    static int lineTotal(int price, int count) {\n        return price * count * (100 + TAX_PERCENT) / 100;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int sum = 0;\n        for (int i = 1; i <= 3; i++) {\n            int total = lineTotal(sc.nextInt(), sc.nextInt());\n            System.out.println(\"商品\" + i + \" \" + total + \"円\");\n            sum += total;\n        }\n        System.out.println(\"合計 \" + sum + \"円\");\n    }\n}\n",
+          "solutionNote": "商品ごとに切り捨てる、という今の動きを保ったままなのが大切です。「合計してから税を付けたほうがきれい」と直すと、`5 1 5 1 5 1` の合計が15円から16円に変わります。それはリファクタリングではなく、仕様の変更です。",
+          "sourceChecks": [
+            {
+              "pattern": "/\\s*100\\b",
+              "minimum": 1,
+              "maximum": 1,
+              "message": "税込みの計算式は、`lineTotal` の中の1回だけにしてください。"
+            },
+            {
+              "pattern": "\\bTAX_PERCENT\\b",
+              "minimum": 2,
+              "message": "税率に `TAX_PERCENT` と名前を付けて使ってください。"
+            },
+            {
+              "pattern": "static\\s+int\\s+lineTotal\\s*\\(",
+              "minimum": 1,
+              "message": "`static int lineTotal(int price, int count)` を作ってください。"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "リファクタリングと呼べるのはどれでしょう。",
+          "choices": [
+            "割引の計算が間違っていたので、式を直した",
+            "同じ計算を1つのメソッドにまとめ、結果は前と同じ",
+            "注文の一覧に、並べ替えの機能を足した",
+            "遅いので、結果の件数を100件までに減らした"
+          ],
+          "answer": 1,
+          "explanation": "式を直すのは不具合の修正、並べ替えを足すのは機能の追加です。件数を減らすと速くはなりますが、利用者に見える結果が変わります。リファクタリングは、外から見た動きを変えずに形だけを直すことなので、結果が同じまま計算をまとめたものが当てはまります。"
+        },
+        {
+          "question": "動きを変えずに `if (stock > 0 && !stopped) { sell(); }` を直します。はじめのガード節として正しいのはどれでしょう。",
+          "choices": [
+            "`if (stock < 0 && stopped) { return; }`",
+            "`if (stock <= 0 && stopped) { return; }`",
+            "`if (stock <= 0 || stopped) { return; }`",
+            "`if (stock < 0 || !stopped) { return; }`"
+          ],
+          "answer": 2,
+          "explanation": "`stock > 0` の反対は `stock <= 0` です。`stock < 0` では、`0` のときに売ってしまいます。また、「AかつB」の反対は「Aでない **または** Bでない」です。`&&` のままだと、在庫が無いだけのときに先へ進みます。`!stopped` で抜けると、売ってよいときに終わってしまいます。"
+        },
+        {
+          "question": "古くて読みにくいコードが、たくさんあります。これから送料の計算を変更します。どう進めるのがよいでしょう。",
+          "choices": [
+            "送料の周りだけをテストで固定し、形を直してから変更する",
+            "先に全部のコードをきれいにしてから、送料を変更する",
+            "形の直しと送料の変更を、まとめて1回で済ませる",
+            "読みにくい所には触れず、`if` を1つ足して終わらせる"
+          ],
+          "answer": 0,
+          "explanation": "全部を先に直すと、変更がいつまでも始められず、壊す場所も増えます。形の直しと変更を1回にまとめると、結果が変わったときに、わざとなのか壊したのか分かりません。`if` を足すだけでは、次の人がもっと困ります。変更する場所だけを、テストで固定して直してから変えます。"
+        }
+      ]
+    },
+    {
+      "id": "76-6",
+      "title": "章末演習：設計の基本",
+      "objectiveIds": [
+        "ch76-o1",
+        "ch76-o2",
+        "ch76-o3",
+        "ch76-o4",
+        "ch76-o5"
+      ],
+      "explanation": "この回でできるようになること … **仕事を分け、差し替えられる部品にし、組み立てる場所を決めるという一連の設計を、自分の手で組み立てられるようになる**。\n\n## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| 困っていること | 使う形 |\n|---|---|\n| 1つのクラスを、違う理由で何度も直す | 直す理由ごとにクラスを分ける |\n| 同じ条件が、あちこちに書いてある | データを持つクラスに `canSell()` のような判断を置く |\n| 種類が増えるたびに `if` が伸びる | やり方をインターフェースにして渡す（Strategy） |\n| `new` を選ぶ場所が散らばる | 作るメソッドを1つにまとめる（Factory） |\n| 元のクラスを変えずに機能を足したい | 同じ型で包み、中に任せる（Decorator） |\n| 出来事のあとの処理が増えていく | 相手を登録し、順に知らせる（Observer） |\n| 奥まで読まないと分からない `if` | できない場合を先に `return` する（ガード節） |\n\n### 間違えやすいところ\n\n- 知らない種類が来たら、代わりのものを返さずに例外を投げる\n- 使う部品は、クラスの中で `new` せずに、コンストラクタで受け取る\n- 条件を反対にするとき、`<` の反対は `>=`、`&&` の反対は `||`\n- 形を直すときは、動きを変えない。動きを変えるのは、そのあとで別に行う",
+      "task": "【基本】テストの点数の **判定** と **表示** を分けます。\n\n1. `Result.of(score)` … 点数から `Result` を返す。`80` 以上なら `EXCELLENT`、`60` 以上なら `PASS`、それより下なら `FAIL`。`else` は使わない\n2. `ResultText.japanese(result)` … `優` `合格` `不合格` を返す\n3. `ResultText.mark(result)` … `◎` `○` `×` を返す\n\n`main` はひな形にあります。入力は、`0`〜`100` の点数1つです。`75` なら、出力はこうです。\n\n```\n合格\n○\n```",
+      "starterCode": "import java.util.Scanner;\n\nenum Result {\n    EXCELLENT, PASS, FAIL;\n\n    static Result of(int score) {\n        // TODO: 点数から判定する\n        return FAIL;   // 仮の値。書けたら消す\n    }\n}\n\nclass ResultText {\n    // ② japanese を書く\n\n    // ③ mark を書く\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Result result = Result.of(new Scanner(System.in).nextInt());\n        /* ②と③が書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(ResultText.japanese(result));\n        System.out.println(ResultText.mark(result));\n        ここまで */\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "合格",
+          "stdin": "75",
+          "expected": "合格\n○"
+        },
+        {
+          "label": "優",
+          "stdin": "90",
+          "expected": "優\n◎"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "優の境目",
+          "stdin": "80",
+          "expected": "優\n◎"
+        },
+        {
+          "label": "優の1つ下",
+          "stdin": "79",
+          "expected": "合格\n○"
+        },
+        {
+          "label": "合格の境目",
+          "stdin": "60",
+          "expected": "合格\n○"
+        },
+        {
+          "label": "合格の1つ下",
+          "stdin": "59",
+          "expected": "不合格\n×"
+        },
+        {
+          "label": "0点",
+          "stdin": "0",
+          "expected": "不合格\n×"
+        }
+      ],
+      "hints": [
+        "`Result.of` は、高いほうから順に `if (score >= 80) { return EXCELLENT; }` と書きます。",
+        "表示は `switch` の式が短く書けます。`return switch (result) { case EXCELLENT -> \"優\"; … };` です。"
+      ],
+      "solution": "import java.util.Scanner;\n\nenum Result {\n    EXCELLENT, PASS, FAIL;\n\n    static Result of(int score) {\n        if (score >= 80) {\n            return EXCELLENT;\n        }\n        if (score >= 60) {\n            return PASS;\n        }\n        return FAIL;\n    }\n}\n\nclass ResultText {\n    static String japanese(Result result) {\n        return switch (result) {\n            case EXCELLENT -> \"優\";\n            case PASS -> \"合格\";\n            case FAIL -> \"不合格\";\n        };\n    }\n\n    static String mark(Result result) {\n        return switch (result) {\n            case EXCELLENT -> \"◎\";\n            case PASS -> \"○\";\n            case FAIL -> \"×\";\n        };\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Result result = Result.of(new Scanner(System.in).nextInt());\n        System.out.println(ResultText.japanese(result));\n        System.out.println(ResultText.mark(result));\n    }\n}\n",
+      "solutionNote": "合格の点数を変えるなら `Result.of`、表示の言葉を変えるなら `ResultText` と、直す場所が1つに決まります。`enum` の全部の値を `case` に書いたので、値を増やしたときは、書き忘れをコンパイラが教えてくれます。",
+      "sourceChecks": [
+        {
+          "pattern": "\\belse\\b",
+          "minimum": 0,
+          "maximum": 0,
+          "message": "`else` を使わず、上から順に `return` してください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "【組み合わせ】送料の部品を、**選んで作り、かぶせて足します**。`Carrier`（`int fee(int weight)`）はひな形にあります。\n\n1. `Carriers.of(kind)` … `light` なら「いつも `200`」、`normal` なら「`400 + weight * 10`」の `Carrier` を返す（ラムダでよい）。それ以外は `IllegalArgumentException`\n2. `Insured` … `Carrier` を実装し、中に元の `Carrier` を持つ。元の送料に、保険の `150` を足して返す\n3. `main` で、保険が `true` のときだけ `Insured` をかぶせて、送料を出力する\n\n入力は、種類、保険（`true` か `false`）、重さ（`0` 以上の整数）です。知らない種類なら `扱えません` と出力します。`normal true 20` なら、出力はこうです。\n\n```\n750\n```",
+          "starterCode": "import java.util.Scanner;\n\ninterface Carrier {\n    int fee(int weight);\n}\n\nclass Carriers {\n    static Carrier of(String kind) {\n        // TODO: 種類に合う Carrier を返す\n        return weight -> 0;   // 仮の値。書けたら消す\n    }\n}\n\n// ② Insured を書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next();\n        boolean insured = sc.nextBoolean();\n        int weight = sc.nextInt();\n        try {\n            Carrier carrier = Carriers.of(kind);\n            // ③ 保険があるときだけかぶせて、送料を出力する\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"扱えません\");\n        }\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "保険付き",
+              "stdin": "normal true 20",
+              "expected": "750"
+            },
+            {
+              "label": "保険なし",
+              "stdin": "light false 20",
+              "expected": "200"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "いつも同じ送料に保険",
+              "stdin": "light true 99",
+              "expected": "350"
+            },
+            {
+              "label": "重さが0",
+              "stdin": "normal false 0",
+              "expected": "400"
+            },
+            {
+              "label": "知らない種類",
+              "stdin": "heavy true 10",
+              "expected": "扱えません"
+            }
+          ],
+          "hints": [
+            "`switch` の枝にラムダを書けます。`case \"light\" -> weight -> 200;` のように、矢印が2つ並びます。",
+            "`Insured` は `private final Carrier inner;` を持ち、`fee` では `inner.fee(weight) + 150` を返します。",
+            "`main` では、`if (insured) { carrier = new Insured(carrier); }` と、同じ変数に入れ直せます。"
+          ],
+          "solution": "import java.util.Scanner;\n\ninterface Carrier {\n    int fee(int weight);\n}\n\nclass Carriers {\n    static Carrier of(String kind) {\n        return switch (kind) {\n            case \"light\" -> weight -> 200;\n            case \"normal\" -> weight -> 400 + weight * 10;\n            default -> throw new IllegalArgumentException(\"知らない種類: \" + kind);\n        };\n    }\n}\n\nclass Insured implements Carrier {\n    private final Carrier inner;\n\n    Insured(Carrier inner) { this.inner = inner; }\n\n    public int fee(int weight) {\n        return inner.fee(weight) + 150;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String kind = sc.next();\n        boolean insured = sc.nextBoolean();\n        int weight = sc.nextInt();\n        try {\n            Carrier carrier = Carriers.of(kind);\n            if (insured) {\n                carrier = new Insured(carrier);\n            }\n            System.out.println(carrier.fee(weight));\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"扱えません\");\n        }\n    }\n}\n",
+          "solutionNote": "保険を `light` と `normal` のそれぞれに書かなかったので、種類が増えても保険のコードは1つのままです。種類が3つ、付け足す機能が2つあっても、組み合わせのクラスを6つ作らずに済みます。",
+          "sourceChecks": [
+            {
+              "pattern": "class\\s+Insured\\s+implements\\s+Carrier",
+              "minimum": 1,
+              "message": "`Insured` は `Carrier` を実装してください。"
+            }
+          ]
+        },
+        {
+          "kind": "applied",
+          "task": "【実践】注文を受け付ける `OrderService` を作ります。在庫の置き場所と、知らせる相手は、どちらも **コンストラクタで受け取ります**。\n\n`order(item, count)` は、できない場合から順に調べ、状態を表す `Status` を返します。\n\n1. 在庫に無い商品なら `UNKNOWN`（`stocks.find(item)` が `-1` を返す）\n2. 在庫が足りなければ `SHORT`\n3. どちらでもなければ、`stocks.save(item, 残り)` で在庫を減らし、残りが `3` 未満なら `alert.accept(item)` で知らせて、`OK` を返す\n\n入力は、1行目に商品の数 `n` と「商品名 在庫」が `n` 組、2行目に注文の数 `m` と「商品名 個数」が `m` 組です（個数は1以上）。`2 tea 5 milk 1` / `3 tea 3 milk 2 cake 1` なら、出力はこうです。\n\n```\n補充: tea\nOK\nSHORT\nUNKNOWN\n```",
+          "starterCode": "import java.util.HashMap;\nimport java.util.Map;\nimport java.util.Scanner;\nimport java.util.function.Consumer;\n\nenum Status { OK, SHORT, UNKNOWN }\n\ninterface Stocks {\n    int find(String item);               // 無い商品なら -1\n    void save(String item, int count);\n}\n\nclass MapStocks implements Stocks {\n    private final Map<String, Integer> map = new HashMap<>();\n    public int find(String item) { return map.getOrDefault(item, -1); }\n    public void save(String item, int count) { map.put(item, count); }\n}\n\nclass OrderService {\n    // TODO: フィールドとコンストラクタを書く\n\n    Status order(String item, int count) {\n        // TODO: できない場合から順に調べる\n        return Status.UNKNOWN;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Stocks stocks = new MapStocks();\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            stocks.save(sc.next(), sc.nextInt());\n        }\n\n        // TODO: 「補充: 商品名」と出力する相手を渡して、OrderService の service を作る\n\n        /* service ができたら、この行と、下の「ここまで」の行を消す\n        int m = sc.nextInt();\n        for (int i = 0; i < m; i++) {\n            System.out.println(service.order(sc.next(), sc.nextInt()));\n        }\n        ここまで */\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "3種類の結果",
+              "stdin": "2 tea 5 milk 1\n3 tea 3 milk 2 cake 1",
+              "expected": "補充: tea\nOK\nSHORT\nUNKNOWN"
+            },
+            {
+              "label": "たっぷりある",
+              "stdin": "1 rice 100\n1 rice 1",
+              "expected": "OK"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "ちょうど売り切れる",
+              "stdin": "1 tea 2\n2 tea 2 tea 1",
+              "expected": "補充: tea\nOK\nSHORT"
+            },
+            {
+              "label": "残りが3なら知らせない",
+              "stdin": "1 tea 5\n2 tea 2 tea 1",
+              "expected": "OK\n補充: tea\nOK"
+            },
+            {
+              "label": "足りない注文では在庫が減らない",
+              "stdin": "1 tea 4\n2 tea 9 tea 1",
+              "expected": "SHORT\nOK"
+            },
+            {
+              "label": "商品が1つも無い",
+              "stdin": "0\n1 tea 1",
+              "expected": "UNKNOWN"
+            }
+          ],
+          "hints": [
+            "フィールドは `private final Stocks stocks;` と `private final Consumer<String> alert;` の2つです。どちらもコンストラクタで受け取ります。",
+            "`order` は `int stock = stocks.find(item);` で始め、`-1` なら `UNKNOWN`、`stock < count` なら `SHORT` を先に `return` します。",
+            "`main` では `new OrderService(stocks, item -> System.out.println(\"補充: \" + item))` と渡します。"
+          ],
+          "solution": "import java.util.HashMap;\nimport java.util.Map;\nimport java.util.Scanner;\nimport java.util.function.Consumer;\n\nenum Status { OK, SHORT, UNKNOWN }\n\ninterface Stocks {\n    int find(String item);               // 無い商品なら -1\n    void save(String item, int count);\n}\n\nclass MapStocks implements Stocks {\n    private final Map<String, Integer> map = new HashMap<>();\n    public int find(String item) { return map.getOrDefault(item, -1); }\n    public void save(String item, int count) { map.put(item, count); }\n}\n\nclass OrderService {\n    private final Stocks stocks;\n    private final Consumer<String> alert;\n\n    OrderService(Stocks stocks, Consumer<String> alert) {\n        this.stocks = stocks;\n        this.alert = alert;\n    }\n\n    Status order(String item, int count) {\n        int stock = stocks.find(item);\n        if (stock == -1) {\n            return Status.UNKNOWN;\n        }\n        if (stock < count) {\n            return Status.SHORT;\n        }\n        stocks.save(item, stock - count);\n        if (stock - count < 3) {\n            alert.accept(item);\n        }\n        return Status.OK;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Stocks stocks = new MapStocks();\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            stocks.save(sc.next(), sc.nextInt());\n        }\n\n        OrderService service = new OrderService(stocks, item -> System.out.println(\"補充: \" + item));\n\n        int m = sc.nextInt();\n        for (int i = 0; i < m; i++) {\n            System.out.println(service.order(sc.next(), sc.nextInt()));\n        }\n    }\n}\n",
+          "solutionNote": "`OrderService` は、在庫が `Map` にあるのかDBにあるのか、知らせが画面に出るのかメールで届くのかを知りません。だから、テストでは偽物を渡せて、本番では別の実装に入れ替えられます。この章で学んだ「分ける・渡す・組み立てる」が、全部入っています。",
+          "sourceChecks": [
+            {
+              "pattern": "new\\s+MapStocks\\s*\\(",
+              "minimum": 1,
+              "maximum": 1,
+              "message": "`OrderService` の中で `new MapStocks()` せず、コンストラクタで受け取ってください。"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

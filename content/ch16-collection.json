@@ -784,6 +784,49 @@
           "answer": 2,
           "explanation": "追加した順番を保つ `Set` は **`LinkedHashSet`** です。`HashSet` は並び順を保証せず、`TreeSet` は追加順ではなく自然順序（数値順・文字コード順）で並べ替えます。また `ArrayList` は重複を弾かずにすべて保持する `List` であり、`Set` ではありません。"
         }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "会の受付を作ります。名簿の `members` はひな形にあります。来た人の記録にも `Set` を使ってください。\n\n来た人の名前を1つずつ調べて、次の順に当てはまった1つを出力します。\n\n| 条件 | 出力 |\n|---|---|\n| もう一度来た（前にも受付をした） | `○○ 受付済み` |\n| 名簿にある | `○○ 会員` |\n| それ以外 | `○○ ゲスト` |\n\n最後に、来た人数（同じ人は1回）を `来た人 ○` の形で出力します。\n\n入力は、名簿の人数 `m` と名前が `m` 個、続けて、受付の回数 `n` と名前が `n` 個です（`m` `n` は `0` もあります）。`2 sato abe` / `4 abe ito abe ito` なら、出力はこうです。\n\n```\nabe 会員\nito ゲスト\nabe 受付済み\nito 受付済み\n来た人 2\n```",
+          "starterCode": "import java.util.HashSet;\nimport java.util.Scanner;\nimport java.util.Set;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        Set<String> members = new HashSet<>();   // 名簿\n        int m = sc.nextInt();\n        for (int i = 0; i < m; i++) {\n            members.add(sc.next());\n        }\n\n        // ① 来た人を入れる Set を作る\n\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            // ② 表の順に調べて出力する\n        }\n\n        // ③ 来た人数を出力する\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "会員とゲスト",
+              "stdin": "2 sato abe\n4 abe ito abe ito",
+              "expected": "abe 会員\nito ゲスト\nabe 受付済み\nito 受付済み\n来た人 2"
+            },
+            {
+              "label": "名簿が空",
+              "stdin": "0\n1 ito",
+              "expected": "ito ゲスト\n来た人 1"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "だれも来ない",
+              "stdin": "1 sato\n0",
+              "expected": "来た人 0"
+            },
+            {
+              "label": "同じ人が3回",
+              "stdin": "1 a\n3 a a a",
+              "expected": "a 会員\na 受付済み\na 受付済み\n来た人 1"
+            },
+            {
+              "label": "全員会員",
+              "stdin": "3 a b c\n3 c b a",
+              "expected": "c 会員\nb 会員\na 会員\n来た人 3"
+            }
+          ],
+          "hints": [
+            "来た人の記録は `Set<String> arrived = new HashSet<>();` です。",
+            "`arrived.add(name)` は、初めてなら `true`、もう入っていれば `false` を返します。`if (!arrived.add(name))` で、2回目かどうかの判定と記録が1行でできます。",
+            "名簿にあるかは `members.contains(name)` です。"
+          ],
+          "solution": "import java.util.HashSet;\nimport java.util.Scanner;\nimport java.util.Set;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        Set<String> members = new HashSet<>();\n        int m = sc.nextInt();\n        for (int i = 0; i < m; i++) {\n            members.add(sc.next());\n        }\n\n        Set<String> arrived = new HashSet<>();\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            if (!arrived.add(name)) {\n                System.out.println(name + \" 受付済み\");\n            } else if (members.contains(name)) {\n                System.out.println(name + \" 会員\");\n            } else {\n                System.out.println(name + \" ゲスト\");\n            }\n        }\n\n        System.out.println(\"来た人 \" + arrived.size());\n    }\n}\n",
+          "solutionNote": "`contains` で調べてから `add` しても同じ結果になりますが、`add` の戻り値を使うと、調べ忘れや入れ忘れが起きません。`List` でも書けますが、`List` の `contains` は先頭から順に比べるので、人数が増えるほど遅くなります。`HashSet` は、人数が増えてもほとんど変わりません。"
+        }
       ]
     },
     {

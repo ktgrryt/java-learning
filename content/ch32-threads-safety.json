@@ -207,6 +207,51 @@
           "answer": 2,
           "explanation": "`volatile` は、ほかのスレッドが書いた値を見えるようにするだけで、「読む→足す→書く」の途中に割り込まれるのは防げません。`ArrayList` はスレッドセーフではなく、`sleep` で時間をずらしても、重ならない保証はありません。`AtomicInteger` の `incrementAndGet()` なら、読み・足し・書きをひと続きで行います。"
         }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "動き続けるスレッドを、**合図で止めます**。\n\n`static` なフィールド `running`（はじめは `true`）を見張るスレッドを `n` 本動かし、`main` から止めてください。\n\n1. `running` を、別のスレッドからの変更がすぐ見えるように宣言する\n2. スレッドの中では、はじめに `started` を1減らし、`running` が `true` の間は `Thread.onSpinWait();` を繰り返す。抜けたら `stopped` を1増やす\n3. `main` では、全員が動き出すまで `started` で待ち、`running` を `false` にする\n4. 全部のスレッドの終わりを待ったら（ひな形にあります）、止まった数を出力する\n\n入力は、スレッドの数 `n`（1〜4）です。`3` なら、出力はこうです。\n\n```\n動き出した\n止まった 3\n```",
+          "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.concurrent.CountDownLatch;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    // ① running を宣言する\n\n    public static void main(String[] args) throws Exception {\n        int n = new Scanner(System.in).nextInt();\n        CountDownLatch started = new CountDownLatch(n);\n        AtomicInteger stopped = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n\n        for (int i = 0; i < n; i++) {\n            Thread thread = new Thread(() -> {\n                // ② started を減らし、running の間は待ち、抜けたら stopped を増やす\n            });\n            thread.start();\n            threads.add(thread);\n        }\n\n        // ③ 全員が動き出すまで待つ\n        System.out.println(\"動き出した\");\n        // ③ 止める合図を出す\n\n        for (Thread thread : threads) {   // 全部のスレッドの終わりを待つ\n            thread.join();\n        }\n\n        // ④ 止まった数を出力する\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "3本",
+              "stdin": "3",
+              "expected": "動き出した\n止まった 3"
+            },
+            {
+              "label": "1本",
+              "stdin": "1",
+              "expected": "動き出した\n止まった 1"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "4本",
+              "stdin": "4",
+              "expected": "動き出した\n止まった 4"
+            },
+            {
+              "label": "2本",
+              "stdin": "2",
+              "expected": "動き出した\n止まった 2"
+            }
+          ],
+          "hints": [
+            "`static volatile boolean running = true;` と宣言します。",
+            "スレッドの中は `started.countDown();`、`while (running) { Thread.onSpinWait(); }`、`stopped.incrementAndGet();` の順です。",
+            "待つのは `started.await();`、止めるのは `running = false;` です。`running` を下ろすと、`join()` がすぐに終わるようになります。"
+          ],
+          "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.concurrent.CountDownLatch;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    static volatile boolean running = true;\n\n    public static void main(String[] args) throws Exception {\n        int n = new Scanner(System.in).nextInt();\n        CountDownLatch started = new CountDownLatch(n);\n        AtomicInteger stopped = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n\n        for (int i = 0; i < n; i++) {\n            Thread thread = new Thread(() -> {\n                started.countDown();\n                while (running) {\n                    Thread.onSpinWait();\n                }\n                stopped.incrementAndGet();\n            });\n            thread.start();\n            threads.add(thread);\n        }\n\n        started.await();\n        System.out.println(\"動き出した\");\n        running = false;\n\n        for (Thread thread : threads) {\n            thread.join();\n        }\n        System.out.println(\"止まった \" + stopped.get());\n    }\n}\n",
+          "solutionNote": "`volatile` が無いと、スレッドが `running` の古い値を見続けて、いつまでも止まらないことがあります（止まることもあるので、たまにしか起きない不具合になります）。`volatile` は「見える」ことだけを約束し、`stopped++` のような「読んで足して書く」はまとめてくれません。だから、数えるほうには `AtomicInteger` を使いました。",
+          "sourceChecks": [
+            {
+              "pattern": "\\bvolatile\\s+boolean\\s+running\\b|\\bboolean\\s+volatile\\b",
+              "minimum": 1,
+              "message": "`running` は `volatile` を付けて宣言してください。"
+            }
+          ]
+        }
       ]
     },
     {

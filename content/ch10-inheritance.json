@@ -551,6 +551,50 @@
           "minimum": 1,
           "message": "上書きする `toString()` には `@Override` を付けてください。"
         }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "親の `toString()` を **使いながら** 、子の表示を足します。飲み物 `Drink` と、温度を持つ `HotDrink` を書いてください。\n\n| クラス | `toString()` が返す文字列 |\n|---|---|\n| `Drink` | `コーヒー 400円` |\n| `HotDrink`（`Drink` を継承。`int degree` を持つ） | 親の文字列のうしろに `（70度）` を付ける |\n\n`HotDrink` のほうは、名前と価格をつなぐ式を書き直さず、`super.toString()` を使います。コンストラクタと `main` はひな形にあります。\n\n入力は、「名前 価格 温度」です。`コーヒー 400 70` なら、出力はこうです。\n\n```\nコーヒー 400円\nコーヒー 400円（70度）\n```",
+          "starterCode": "import java.util.Scanner;\n\nclass Drink {\n    private String name;\n    private int price;\n\n    Drink(String name, int price) {\n        this.name = name;\n        this.price = price;\n    }\n\n    // ① toString() を上書きする\n}\n\nclass HotDrink extends Drink {\n    private int degree;\n\n    HotDrink(String name, int price, int degree) {\n        super(name, price);\n        this.degree = degree;\n    }\n\n    // ② 親の文字列を使って、toString() を上書きする\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        int price = sc.nextInt();\n        int degree = sc.nextInt();\n\n        System.out.println(new Drink(name, price));\n        System.out.println(new HotDrink(name, price, degree));\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "コーヒー",
+              "stdin": "コーヒー 400 70",
+              "expected": "コーヒー 400円\nコーヒー 400円（70度）"
+            },
+            {
+              "label": "お茶",
+              "stdin": "お茶 150 85",
+              "expected": "お茶 150円\nお茶 150円（85度）"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "0円",
+              "stdin": "水 0 40",
+              "expected": "水 0円\n水 0円（40度）"
+            },
+            {
+              "label": "別の名前",
+              "stdin": "ココア 480 65",
+              "expected": "ココア 480円\nココア 480円（65度）"
+            }
+          ],
+          "hints": [
+            "どちらも `@Override` を付けて `public String toString()` と書きます。`System.out.println` は書かず、文字列を `return` します。",
+            "`HotDrink` からは、親の `private` な `name` は読めません。`super.toString()` が返す文字列に、`\"（\" + degree + \"度）\"` をつなぎます。"
+          ],
+          "solution": "import java.util.Scanner;\n\nclass Drink {\n    private String name;\n    private int price;\n\n    Drink(String name, int price) {\n        this.name = name;\n        this.price = price;\n    }\n\n    @Override\n    public String toString() {\n        return name + \" \" + price + \"円\";\n    }\n}\n\nclass HotDrink extends Drink {\n    private int degree;\n\n    HotDrink(String name, int price, int degree) {\n        super(name, price);\n        this.degree = degree;\n    }\n\n    @Override\n    public String toString() {\n        return super.toString() + \"（\" + degree + \"度）\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        int price = sc.nextInt();\n        int degree = sc.nextInt();\n\n        System.out.println(new Drink(name, price));\n        System.out.println(new HotDrink(name, price, degree));\n    }\n}\n",
+          "solutionNote": "親の表示を `name + \": \" + price` のように変えたくなっても、直すのは `Drink` の1か所だけです。`HotDrink` は親の結果に足しているだけなので、自動で同じ形になります。",
+          "sourceChecks": [
+            {
+              "pattern": "super\\s*\\.\\s*toString\\s*\\(",
+              "minimum": 1,
+              "message": "`HotDrink` では `super.toString()` を使って、親の文字列に足してください。"
+            }
+          ]
+        }
       ]
     },
     {
@@ -642,6 +686,61 @@
           "pattern": "hashCode\\s*\\(",
           "minimum": 3,
           "message": "`equals` を上書きしたら `hashCode()` も上書きします（同じと判定される2つは `hashCode` も同じでなければなりません）。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "何を比べれば「同じ」と言えるかは、クラスによって違います。会員 `Member` は、**番号が同じなら同じ人** とします。名前は、結婚などで変わることがあるので比べません。\n\n`Member` の `equals` と `hashCode` を書いてください。`hashCode` は、番号 `id` をそのまま返します。\n\n`main` は、1人目と同じ会員が、うしろの名簿に何回出てくるかを `equals` で数えます。\n\n入力は、1行目に1人目の「番号 名前」、2行目に人数 `n`（`0` もあります）、続く `n` 行に「番号 名前」です。`7 sato` / `3` / `7 abe` / `8 sato` / `7 sato` なら、出力はこうです。\n\n```\n同じ会員 2回\n```",
+          "starterCode": "import java.util.Scanner;\n\nclass Member {\n    private int id;\n    private String name;\n\n    Member(int id, String name) {\n        this.id = id;\n        this.name = name;\n    }\n\n    // ① equals(Object o) を上書きする\n\n    // ② hashCode() を上書きする\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Member first = new Member(sc.nextInt(), sc.next());\n        int n = sc.nextInt();\n\n        int count = 0;\n        for (int i = 0; i < n; i++) {\n            Member other = new Member(sc.nextInt(), sc.next());\n            if (first.equals(other)) {\n                count++;\n            }\n        }\n        System.out.println(\"同じ会員 \" + count + \"回\");\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "名前が変わった人もいる",
+              "stdin": "7 sato\n3\n7 abe\n8 sato\n7 sato",
+              "expected": "同じ会員 2回"
+            },
+            {
+              "label": "名前だけ同じ",
+              "stdin": "1 ito\n1\n2 ito",
+              "expected": "同じ会員 0回"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "名簿が空",
+              "stdin": "5 abe\n0",
+              "expected": "同じ会員 0回"
+            },
+            {
+              "label": "全員同じ番号",
+              "stdin": "3 a\n3\n3 a\n3 b\n3 c",
+              "expected": "同じ会員 3回"
+            },
+            {
+              "label": "一人もいない",
+              "stdin": "9 x\n2\n1 x\n2 x",
+              "expected": "同じ会員 0回"
+            }
+          ],
+          "hints": [
+            "`equals` は3段階で書きます。型を確かめる → `Member` に変換する → 比べる。",
+            "比べるのは `this.id == other.id` だけです。`id` は `int` なので `==` で比べられます。",
+            "`hashCode` は `return id;` です。`equals` で同じと決めた2人は `id` が同じなので、必ず同じ数になります。"
+          ],
+          "solution": "import java.util.Scanner;\n\nclass Member {\n    private int id;\n    private String name;\n\n    Member(int id, String name) {\n        this.id = id;\n        this.name = name;\n    }\n\n    @Override\n    public boolean equals(Object o) {\n        if (!(o instanceof Member)) {\n            return false;\n        }\n        Member other = (Member) o;\n        return this.id == other.id;\n    }\n\n    @Override\n    public int hashCode() {\n        return id;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Member first = new Member(sc.nextInt(), sc.next());\n        int n = sc.nextInt();\n\n        int count = 0;\n        for (int i = 0; i < n; i++) {\n            Member other = new Member(sc.nextInt(), sc.next());\n            if (first.equals(other)) {\n                count++;\n            }\n        }\n        System.out.println(\"同じ会員 \" + count + \"回\");\n    }\n}\n",
+          "solutionNote": "`equals` で使ったフィールドだけを、`hashCode` でも使います。もし `hashCode` に名前まで混ぜると、「`equals` では同じなのに、`hashCode` が違う」2人ができ、コレクションの章で学ぶ `HashSet` に同じ人が2人入ってしまいます。",
+          "sourceChecks": [
+            {
+              "pattern": "public\\s+boolean\\s+equals\\s*\\(\\s*(final\\s+)?Object\\b",
+              "minimum": 1,
+              "message": "引数の型を `Object` にして、`public boolean equals(Object o)` を上書きしてください。"
+            },
+            {
+              "pattern": "public\\s+int\\s+hashCode\\s*\\(\\s*\\)",
+              "minimum": 1,
+              "message": "`equals` と一緒に、`public int hashCode()` も上書きしてください。"
+            }
+          ]
         }
       ]
     },

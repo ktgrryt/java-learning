@@ -745,6 +745,51 @@
           "answer": 2,
           "explanation": "`readAllLines` と `readString` は、ファイル全体をメモリへ載せるので数GBでは足りません。分割してコピーする方法も、結局同じ量を読むうえに一時ファイルまで作ります。`Files.lines` なら必要な行を順に読めるので、一定のメモリで絞り込めます。ファイルを保持するので `try-with-resources` で閉じます。"
         }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "ログのファイルから、`ERROR` の行だけを **別のファイルに** 書き出します。`app.log` を作るところまでは、ひな形にあります。\n\n1. `Files.lines` で `app.log` を開き、`ERROR` から始まる行だけを `List` に集める\n2. 集めた行を `errors.log` に、UTF-8で書く\n3. `errors.log` を読み直して、`3件` のように行の数を出力し、続けて中身を1行ずつ出力する\n\n入力は、1行目に行数 `n`（1以上）、続く `n` 行がログです。`3` / `INFO start` / `ERROR 在庫がない` / `INFO end` なら、出力はこうです。\n\n```\n1件\nERROR 在庫がない\n```",
+          "starterCode": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine());\n        List<String> log = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            log.add(sc.nextLine());\n        }\n        Path source = Path.of(\"app.log\");\n        Path target = Path.of(\"errors.log\");\n        Files.write(source, log, StandardCharsets.UTF_8);\n\n        // ① ERROR の行だけを集める\n\n        // ② errors.log に書く\n\n        // ③ errors.log を読み直して、件数と中身を出力する\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "1件ある",
+              "stdin": "3\nINFO start\nERROR 在庫がない\nINFO end",
+              "expected": "1件\nERROR 在庫がない"
+            },
+            {
+              "label": "1件もない",
+              "stdin": "1\nINFO start",
+              "expected": "0件"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "途中にERRORがあるだけの行",
+              "stdin": "2\nINFO no ERROR\nERROR disk",
+              "expected": "1件\nERROR disk"
+            },
+            {
+              "label": "全部ERROR",
+              "stdin": "2\nERROR a\nERROR b",
+              "expected": "2件\nERROR a\nERROR b"
+            }
+          ],
+          "hints": [
+            "`try` の外でも使うので、`List<String> errors;` を先に用意してから、`try ( … )` の中で入れます。",
+            "集めるのは `lines.filter(line -> line.startsWith(\"ERROR\")).toList()` です。",
+            "書くのは `Files.write(target, errors, StandardCharsets.UTF_8)`、読むのは `Files.readAllLines(target, StandardCharsets.UTF_8)` です。"
+          ],
+          "solution": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.stream.Stream;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine());\n        List<String> log = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            log.add(sc.nextLine());\n        }\n        Path source = Path.of(\"app.log\");\n        Path target = Path.of(\"errors.log\");\n        Files.write(source, log, StandardCharsets.UTF_8);\n\n        List<String> errors;\n        try (Stream<String> lines = Files.lines(source, StandardCharsets.UTF_8)) {\n            errors = lines.filter(line -> line.startsWith(\"ERROR\")).toList();\n        }\n\n        Files.write(target, errors, StandardCharsets.UTF_8);\n\n        List<String> saved = Files.readAllLines(target, StandardCharsets.UTF_8);\n        System.out.println(saved.size() + \"件\");\n        for (String line : saved) {\n            System.out.println(line);\n        }\n    }\n}\n",
+          "solutionNote": "元のログがどんなに大きくても、メモリに残るのは `ERROR` の行だけです。書き出したあとのファイルは小さいと分かっているので、`readAllLines` で一度に読んでも困りません。読み方は、ファイルの大きさで選びます。",
+          "sourceChecks": [
+            {
+              "pattern": "Files\\s*\\.\\s*lines\\s*\\(",
+              "minimum": 1,
+              "message": "`app.log` は `Files.lines` で1行ずつ読んでください。"
+            }
+          ]
+        }
       ]
     },
     {
@@ -753,7 +798,7 @@
       "objectiveIds": [
         "ch57-o5"
       ],
-      "explanation": "この回でできるようになること … **利用者の入力から意図しないフォルダへ抜け出す攻撃を防ぎ、途中で止まってもファイルを壊しにくい安全な更新の考え方を使えるようになる**。\n\n## パストラバーサルを防ぐ\n\n利用者が `../secret.txt` や絶対パスを入力できると、意図した保存先の外を読んだり書いたりする**パストラバーサル**につながります。基準ディレクトリを絶対パスにして正規化（`.` や `..` を整理）し、入力を結合した結果が基準の内側か確認します。\n\n```java\nPath base = Path.of(\"uploads\").toAbsolutePath().normalize();\nPath candidate = base.resolve(userInput).normalize();\nif (!candidate.startsWith(base) || candidate.equals(base)) {\n    throw new IllegalArgumentException(\"許可されていないパス\");\n}\n```\n\nこれで、`..` や絶対パスを使って外へ出る入力を断れます。\n\n:::more シンボリックリンクがある環境では\n`normalize()` は文字列上の整理で、シンボリックリンク（別の場所を指すショートカットのようなファイル）の行き先までは確認しません。攻撃者が基準ディレクトリ内にリンクを作れる環境では、リンクを禁止するか、存在するパスを `toRealPath()` で解決して基準の実体パス内か追加確認します。\n:::\n\n:::more 書き込みの途中で止まっても、ファイルを壊さない方法\n対象ファイルへ直接書くと、書き込み中の停止で途中までの内容が残ります。そこで同じディレクトリに一時ファイルを作り、書き込みを閉じてから移動で置き換えます。\n\n```java\nPath temp = Files.createTempFile(target.getParent(), \"settings-\", \".tmp\");\ntry {\n    Files.writeString(temp, newText, StandardCharsets.UTF_8);\n    Files.move(temp, target,\n            StandardCopyOption.ATOMIC_MOVE,\n            StandardCopyOption.REPLACE_EXISTING);\n} finally {\n    Files.deleteIfExists(temp);\n}\n```\n\n`ATOMIC_MOVE` は対応するファイルシステムなら、移動を不可分な操作（途中の状態が見えない1回の切り替え）として行います。ただしJava仕様では、これを指定すると他のオプションは無視され、対象がすでに存在する場合に置き換えるか失敗するかは実装依存です。つまり `REPLACE_EXISTING` も一緒に渡すだけで、すべての環境に原子的な置き換えを保証できるわけではありません。対象のファイルシステムで動作を確認し、未対応なら `AtomicMoveNotSupportedException` を受けて、非原子的な移動へ切り替えるか処理を失敗させるかを要件で決めます。権限不足など別の `IOException` まで安易にフォールバック（別の方法へ切り替えること）させないことも重要です。また、原子的な切り替えは「停電後も必ずディスクに残る」という耐久性まで保証するものではありません。\n:::\n\n公式資料: [Files](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html) / [Path](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Path.html) / [StandardCopyOption](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/StandardCopyOption.html)\n\n:::more 豆知識：「パストラバーサル」と「原子的（`atomic`）」の語源\n- **パストラバーサル（`Path Traversal`）** … `traverse` は「横断する・通り抜ける」という意味です。`../` を重ねてディレクトリを横断し、許可されていない場所へ抜け出す攻撃を指します\n- **原子的（`atomic`）** … ギリシャ語の「これ以上分割できない（`atomos`）」が語源です。処理が途中で止まった中途半端な状態が外から見えず、「全部終わった」か「まだ始まっていない」のどちらかしかない性質を表します\n:::",
+      "explanation": "この回でできるようになること … **利用者の入力から意図しないフォルダへ抜け出す攻撃を防ぎ、途中で止まってもファイルを壊しにくい安全な更新の考え方を使えるようになる**。\n\n## パストラバーサルを防ぐ\n\n利用者が `../secret.txt` や絶対パスを入力できると、意図した保存先の外を読んだり書いたりする**パストラバーサル**につながります。基準ディレクトリを絶対パスにして正規化（`.` や `..` を整理）し、入力を結合した結果が基準の内側か確認します。\n\n```java\nPath base = Path.of(\"uploads\").toAbsolutePath().normalize();\nPath candidate = base.resolve(userInput).normalize();\nif (!candidate.startsWith(base) || candidate.equals(base)) {\n    throw new IllegalArgumentException(\"許可されていないパス\");\n}\n```\n\nこれで、`..` や絶対パスを使って外へ出る入力を断れます。\n\n:::more シンボリックリンクがある環境では\n`normalize()` は文字列上の整理で、シンボリックリンク（別の場所を指すショートカットのようなファイル）の行き先までは確認しません。攻撃者が基準ディレクトリ内にリンクを作れる環境では、リンクを禁止するか、存在するパスを `toRealPath()` で解決して基準の実体パス内か追加確認します。\n:::\n\n## 書き込みの途中で止まっても、ファイルを壊さない\n\n対象のファイルへ直接書くと、書き込みの途中で止まったときに、半分だけの内容が残ります。そこで、同じフォルダに **一時ファイル** を作って書き終えてから、移動で置き換えます。\n\n```java\nPath temp = Files.createTempFile(target.getParent(), \"settings-\", \".tmp\");\ntry {\n    Files.writeString(temp, newText, StandardCharsets.UTF_8);\n    Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);\n} finally {\n    Files.deleteIfExists(temp);      // 途中で失敗したら、一時ファイルを片付ける\n}\n```\n\n`target` が変わるのは、`Files.move` の一瞬だけです。それより前に失敗すれば、元の内容がそのまま残ります。\n\n:::more 移動の途中も見せない `ATOMIC_MOVE`（確認クイズに1問出ます）\n`StandardCopyOption.ATOMIC_MOVE` を渡すと、対応するファイルシステムなら、移動を不可分な操作（途中の状態が見えない1回の切り替え）として行います。ただしJava仕様では、これを指定すると他のオプションは無視され、対象がすでに存在する場合に置き換えるか失敗するかは実装依存です。つまり `REPLACE_EXISTING` も一緒に渡すだけで、すべての環境に原子的な置き換えを保証できるわけではありません。対象のファイルシステムで動作を確認し、未対応なら `AtomicMoveNotSupportedException` を受けて、非原子的な移動へ切り替えるか処理を失敗させるかを要件で決めます。権限不足など別の `IOException` まで安易にフォールバック（別の方法へ切り替えること）させないことも重要です。また、原子的な切り替えは「停電後も必ずディスクに残る」という耐久性まで保証するものではありません。\n:::\n\n公式資料: [Files](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html) / [Path](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Path.html) / [StandardCopyOption](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/StandardCopyOption.html)\n\n:::more 豆知識：「パストラバーサル」と「原子的（`atomic`）」の語源\n- **パストラバーサル（`Path Traversal`）** … `traverse` は「横断する・通り抜ける」という意味です。`../` を重ねてディレクトリを横断し、許可されていない場所へ抜け出す攻撃を指します\n- **原子的（`atomic`）** … ギリシャ語の「これ以上分割できない（`atomos`）」が語源です。処理が途中で止まった中途半端な状態が外から見えず、「全部終わった」か「まだ始まっていない」のどちらかしかない性質を表します\n:::",
       "points": [
         "利用者のパスは基準ディレクトリから解決し、正規化後も内側か検査する",
         "重要なファイルは同じディレクトリの一時ファイルへ書き、閉じてから原子的な移動を試す"
@@ -852,6 +897,51 @@
           ],
           "answer": 1,
           "explanation": "未対応なら例外になり、黙って通常の移動へ切り替わることはありません（切り替わったとしても原子性は保てません）。一時ファイルへ書いてコピーする方法も、途中の状態を見られる可能性が残ります。`REPLACE_EXISTING` は既存ファイルを置き換える指定で、原子性とは別です。未対応の環境では、失敗させるか保証を弱めて移動するかをデータの重要度から決めます。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "設定ファイルを、一時ファイルを使って置き換えます。**新しい内容がおかしいときは、元の内容を残します**。\n\n`static void update(Path target, String text)` の `TODO` に、次の順で書いてください。\n\n1. `temp` に、`text` をUTF-8で書く\n2. `check(text)` を呼ぶ（おかしければ例外が飛びます）\n3. `temp` を `target` へ移動して置き換える\n4. 成功しても失敗しても、`temp` が残っていれば消す\n\n`check` と `main` はひな形にあります。はじめの設定は `mode=old` です。入力は、1行目に回数 `n`（1以上）、続く `n` 行に新しい内容です（`=` の無い行はおかしい内容です）。`2` / `mode=new` / `こわれた行` なら、出力はこうです。\n\n```\n成功 mode=new\n失敗 mode=new\n残った一時ファイル 0\n```",
+          "starterCode": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.StandardCopyOption;\nimport java.util.Scanner;\nimport java.util.stream.Stream;\n\npublic class Main {\n\n    static void check(String text) {\n        if (!text.contains(\"=\")) {\n            throw new IllegalArgumentException(\"= がありません\");\n        }\n    }\n\n    static void update(Path target, String text) throws Exception {\n        Path temp = Files.createTempFile(target.getParent(), \"settings-\", \".tmp\");\n        // TODO: 書く → 確かめる → 置き換える。最後に temp を片付ける\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine());\n        Path dir = Files.createDirectories(Path.of(\"config\").toAbsolutePath());\n        Path target = dir.resolve(\"settings.txt\");\n        Files.writeString(target, \"mode=old\", StandardCharsets.UTF_8);\n\n        for (int i = 0; i < n; i++) {\n            String result = \"成功 \";\n            try {\n                update(target, sc.nextLine());\n            } catch (IllegalArgumentException e) {\n                result = \"失敗 \";\n            }\n            System.out.println(result + Files.readString(target, StandardCharsets.UTF_8));\n        }\n\n        try (Stream<Path> files = Files.list(dir)) {\n            long rest = files.filter(file -> file.toString().endsWith(\".tmp\")).count();\n            System.out.println(\"残った一時ファイル \" + rest);\n        }\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "成功のあとに失敗",
+              "stdin": "2\nmode=new\nこわれた行",
+              "expected": "成功 mode=new\n失敗 mode=new\n残った一時ファイル 0"
+            },
+            {
+              "label": "最初から失敗",
+              "stdin": "1\nこわれた行",
+              "expected": "失敗 mode=old\n残った一時ファイル 0"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "続けて成功",
+              "stdin": "2\na=1\nb=2",
+              "expected": "成功 a=1\n成功 b=2\n残った一時ファイル 0"
+            },
+            {
+              "label": "失敗のあとに成功",
+              "stdin": "3\nx\ny\nmode=日本語",
+              "expected": "失敗 mode=old\n失敗 mode=old\n成功 mode=日本語\n残った一時ファイル 0"
+            }
+          ],
+          "hints": [
+            "`try { … } finally { … }` の形です。`catch` は書かず、例外は `main` に受け止めてもらいます。",
+            "`try` の中は、`Files.writeString(temp, text, StandardCharsets.UTF_8);`、`check(text);`、`Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);` の3行です。",
+            "`finally` には `Files.deleteIfExists(temp);` を書きます。移動したあとは `temp` がもう無いので、何も起きません。"
+          ],
+          "solution": "import java.nio.charset.StandardCharsets;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.StandardCopyOption;\nimport java.util.Scanner;\nimport java.util.stream.Stream;\n\npublic class Main {\n\n    static void check(String text) {\n        if (!text.contains(\"=\")) {\n            throw new IllegalArgumentException(\"= がありません\");\n        }\n    }\n\n    static void update(Path target, String text) throws Exception {\n        Path temp = Files.createTempFile(target.getParent(), \"settings-\", \".tmp\");\n        try {\n            Files.writeString(temp, text, StandardCharsets.UTF_8);\n            check(text);\n            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);\n        } finally {\n            Files.deleteIfExists(temp);\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine());\n        Path dir = Files.createDirectories(Path.of(\"config\").toAbsolutePath());\n        Path target = dir.resolve(\"settings.txt\");\n        Files.writeString(target, \"mode=old\", StandardCharsets.UTF_8);\n\n        for (int i = 0; i < n; i++) {\n            String result = \"成功 \";\n            try {\n                update(target, sc.nextLine());\n            } catch (IllegalArgumentException e) {\n                result = \"失敗 \";\n            }\n            System.out.println(result + Files.readString(target, StandardCharsets.UTF_8));\n        }\n\n        try (Stream<Path> files = Files.list(dir)) {\n            long rest = files.filter(file -> file.toString().endsWith(\".tmp\")).count();\n            System.out.println(\"残った一時ファイル \" + rest);\n        }\n    }\n}\n",
+          "solutionNote": "`target` に触るのは `Files.move` の1行だけで、それは確かめ終わったあとです。だから、途中で失敗しても元の設定が残ります。`deleteIfExists` は「あれば消す」なので、成功したときにも安心して呼べます。",
+          "sourceChecks": [
+            {
+              "pattern": "Files\\s*\\.\\s*move\\s*\\(",
+              "minimum": 1,
+              "message": "`target` へ直接書かず、`Files.move` で一時ファイルと置き換えてください。"
+            }
+          ]
         }
       ]
     },

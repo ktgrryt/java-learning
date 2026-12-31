@@ -151,6 +151,61 @@
           "minimum": 2,
           "message": "計算は `discounted` に置き、mainからはそれを呼んで結果を表示してください。"
         }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "テストしにくいコードを、テストしやすい形に直します。ひな形の `fee` は、中で `LocalDate.now()` を呼んでいるので、動かした日によって結果が変わります。\n\n1. `fee` を `static int fee(int price, DayOfWeek day)` に変える。判断の材料の曜日を、引数で受け取る\n2. `fee` の中から `LocalDate.now()` を消し、受け取った `day` が日曜なら20％引き、それ以外なら10％引きにする\n3. `main` では、入力の日付から曜日を取り出して `fee` に渡す\n\n入力は、価格と日付（`2026-03-01` の形）です。2026年3月1日は日曜なので、`1000 2026-03-01` なら、出力はこうです。\n\n```\n800\n```",
+          "starterCode": "import java.time.DayOfWeek;\nimport java.time.LocalDate;\nimport java.util.Scanner;\n\npublic class Main {\n    static int fee(int price) {\n        int rate = LocalDate.now().getDayOfWeek() == DayOfWeek.SUNDAY ? 20 : 10;\n        return price * (100 - rate) / 100;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int price = sc.nextInt();\n        LocalDate date = LocalDate.parse(sc.next());\n\n        System.out.println(fee(price));\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "日曜",
+              "stdin": "1000 2026-03-01",
+              "expected": "800"
+            },
+            {
+              "label": "月曜",
+              "stdin": "1000 2026-03-02",
+              "expected": "900"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "土曜",
+              "stdin": "500 2026-02-28",
+              "expected": "450"
+            },
+            {
+              "label": "別の月の日曜",
+              "stdin": "250 2026-11-29",
+              "expected": "200"
+            },
+            {
+              "label": "0円",
+              "stdin": "0 2026-03-01",
+              "expected": "0"
+            }
+          ],
+          "hints": [
+            "直すのは `fee` の1行目（引数）と2行目（`LocalDate.now().getDayOfWeek()` を `day` にする）だけです。計算の行はそのまま使えます。",
+            "`main` の呼び出しは `fee(price, date.getDayOfWeek())` です。"
+          ],
+          "solution": "import java.time.DayOfWeek;\nimport java.time.LocalDate;\nimport java.util.Scanner;\n\npublic class Main {\n    static int fee(int price, DayOfWeek day) {\n        int rate = day == DayOfWeek.SUNDAY ? 20 : 10;\n        return price * (100 - rate) / 100;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int price = sc.nextInt();\n        LocalDate date = LocalDate.parse(sc.next());\n\n        System.out.println(fee(price, date.getDayOfWeek()));\n    }\n}\n",
+          "solutionNote": "「今日はいつか」を調べる仕事が `main` へ移り、`fee` は渡された曜日だけで答えが決まるようになりました。これで、日曜まで待たなくても日曜の値段を確かめられます。本物のアプリの `main` では、入力の代わりに `LocalDate.now()` を渡します。",
+          "sourceChecks": [
+            {
+              "pattern": "LocalDate\\s*\\.\\s*now\\s*\\(",
+              "minimum": 0,
+              "maximum": 0,
+              "message": "`LocalDate.now()` を使わず、曜日を引数で受け取ってください。"
+            },
+            {
+              "pattern": "\\bfee\\s*\\(\\s*int\\s+\\w+\\s*,\\s*DayOfWeek\\b",
+              "minimum": 1,
+              "message": "`fee(int price, DayOfWeek day)` の形にしてください。"
+            }
+          ]
+        }
       ]
     },
     {
@@ -253,6 +308,58 @@
       "rubric": [
         "implement",
         "test"
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "今度は、**どの値で確かめるか** を自分で決めます。送料の決まりは次のとおりです。\n\n| 合計金額 | `ShippingRules.fee(合計金額)` |\n|---|---|\n| `0` 以上 `3000` 未満 | `500` を返す |\n| `3000` 以上 | `0` を返す |\n| 負の数 | `IllegalArgumentException` を投げる |\n\n次の3つのテストを書いてください。上の2つは、**境目のちょうど両側の値** を選びます。\n\n- `under3000Costs500` … 送料がかかる\n- `from3000IsFree` … 送料がかからない\n- `negativeThrows` … 例外を投げる\n\n入力は `ShippingRules` の版の番号（`0`〜`3`）です。版0は正しく、版1〜3は決まりが1つずつ間違っています。`100` や `5000` のような、境目から遠い値では間違いを見つけられません。",
+          "starterCode": "import org.junit.jupiter.api.Test;\n\nimport java.util.Scanner;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\nimport static org.junit.jupiter.api.Assertions.assertThrows;\n\nclass ShippingRules {\n    static int version = 0;\n\n    static int fee(int total) {\n        if (total < 0 && version != 3) {\n            throw new IllegalArgumentException();\n        }\n        int border = switch (version) {\n            case 1 -> 3001;\n            case 2 -> 2999;\n            default -> 3000;\n        };\n        return total < border ? 500 : 0;\n    }\n}\n\nclass ShippingRulesTest {\n    // 3つのテストを書く\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        ShippingRules.version = new Scanner(System.in).nextInt();\n        MiniJUnit.run(ShippingRulesTest.class);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "版0（正しい）",
+              "stdin": "0",
+              "expected": "Running ShippingRulesTest\n  PASS from3000IsFree\n  PASS negativeThrows\n  PASS under3000Costs500\nTests run: 3, Failures: 0, Errors: 0"
+            },
+            {
+              "label": "版1（3000円なのに送料がかかる）",
+              "stdin": "1",
+              "expected": "Running ShippingRulesTest\n  FAIL from3000IsFree -- expected: <0> but was: <500>\n  PASS negativeThrows\n  PASS under3000Costs500\nTests run: 3, Failures: 1, Errors: 0"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "版2（2999円なのに無料になる）",
+              "stdin": "2",
+              "expected": "Running ShippingRulesTest\n  PASS from3000IsFree\n  PASS negativeThrows\n  FAIL under3000Costs500 -- expected: <500> but was: <0>\nTests run: 3, Failures: 1, Errors: 0"
+            },
+            {
+              "label": "版3（負の数を受け付ける）",
+              "stdin": "3",
+              "expected": "Running ShippingRulesTest\n  PASS from3000IsFree\n  FAIL negativeThrows -- Expected java.lang.IllegalArgumentException to be thrown, but nothing was thrown.\n  PASS under3000Costs500\nTests run: 3, Failures: 1, Errors: 0"
+            }
+          ],
+          "hints": [
+            "境目は `3000` です。すぐ下の `2999` と、ちょうどの `3000` を使います。",
+            "1つ目は `assertEquals(500, ShippingRules.fee(2999));`、2つ目は `assertEquals(0, ShippingRules.fee(3000));` です。期待する値を先に書きます。"
+          ],
+          "solution": "import org.junit.jupiter.api.Test;\n\nimport java.util.Scanner;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\nimport static org.junit.jupiter.api.Assertions.assertThrows;\n\nclass ShippingRules {\n    static int version = 0;\n\n    static int fee(int total) {\n        if (total < 0 && version != 3) {\n            throw new IllegalArgumentException();\n        }\n        int border = switch (version) {\n            case 1 -> 3001;\n            case 2 -> 2999;\n            default -> 3000;\n        };\n        return total < border ? 500 : 0;\n    }\n}\n\nclass ShippingRulesTest {\n    @Test\n    void under3000Costs500() {\n        assertEquals(500, ShippingRules.fee(2999));\n    }\n\n    @Test\n    void from3000IsFree() {\n        assertEquals(0, ShippingRules.fee(3000));\n    }\n\n    @Test\n    void negativeThrows() {\n        assertThrows(IllegalArgumentException.class, () -> ShippingRules.fee(-1));\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        ShippingRules.version = new Scanner(System.in).nextInt();\n        MiniJUnit.run(ShippingRulesTest.class);\n    }\n}\n",
+          "solutionNote": "版1は `>=` を `>` と書き間違えたとき、版2は境目を1つ間違えたときに起きる形です。どちらも、境目の両側の値でしか見つかりません。「未満」や「以上」が出てきたら、両側の2つを選ぶのがテストの基本です。",
+          "sourceChecks": [
+            {
+              "pattern": "@Test\\b",
+              "minimum": 3,
+              "message": "3つのテストに `@Test` を付けてください。"
+            },
+            {
+              "pattern": "\\bassertThrows\\s*\\(",
+              "minimum": 1,
+              "message": "例外は `assertThrows` で確かめてください。"
+            }
+          ],
+          "libs": [
+            "junit-jupiter"
+          ]
+        }
       ]
     },
     {
@@ -348,6 +455,56 @@
           "pattern": "\\bPriceService\\s*\\.\\s*total\\s*\\(",
           "minimum": 1,
           "message": "税込価格は `PriceService.total` に計算させてください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "お知らせを送る処理を、**本当には送らずに** 確かめます。偽物のほうに、何を頼まれたかを記録させます。\n\n1. `StockService.check(item, stock, notifier)` … 在庫 `stock` が `5` 未満のときだけ、`notifier.send(\"○○ 残り○\")` を1回呼ぶ\n2. `RecordingNotifier` … `Notifier` を実装した偽物。`send` で届いた文を、`List<String> sent` に追加するだけ\n\n`main` は、商品を順に調べたあと、偽物が記録した文を出力します。\n\n入力は、1行目に商品の数 `n`（`0` もあります）、続く `n` 行に「商品名 在庫」です。`3` / `tea 4` / `milk 5` / `sugar 0` なら、出力はこうです。\n\n```\n送った数 2\ntea 残り4\nsugar 残り0\n```",
+          "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\ninterface Notifier {\n    void send(String message);\n}\n\nclass StockService {\n    static void check(String item, int stock, Notifier notifier) {\n        // TODO: 在庫が5未満のときだけ、お知らせを送る\n    }\n}\n\n// ② RecordingNotifier を書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        /* ②が書けたら、この行と、下の「ここまで」の行を消す\n        RecordingNotifier notifier = new RecordingNotifier();\n        for (int i = 0; i < n; i++) {\n            StockService.check(sc.next(), sc.nextInt(), notifier);\n        }\n        System.out.println(\"送った数 \" + notifier.sent.size());\n        notifier.sent.forEach(System.out::println);\n        ここまで */\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "少ない商品が2つ",
+              "stdin": "3\ntea 4\nmilk 5\nsugar 0",
+              "expected": "送った数 2\ntea 残り4\nsugar 残り0"
+            },
+            {
+              "label": "足りている",
+              "stdin": "1\nrice 10",
+              "expected": "送った数 0"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "商品が無い",
+              "stdin": "0",
+              "expected": "送った数 0"
+            },
+            {
+              "label": "境目の4と5",
+              "stdin": "2\na 5\nb 4",
+              "expected": "送った数 1\nb 残り4"
+            },
+            {
+              "label": "全部少ない",
+              "stdin": "2\nx 1\ny 2",
+              "expected": "送った数 2\nx 残り1\ny 残り2"
+            }
+          ],
+          "hints": [
+            "`check` の中で作るのは文だけです。送るのは `notifier.send(…)` に任せます。",
+            "`RecordingNotifier` は `final List<String> sent = new ArrayList<>();` を持ち、`send` の中で `sent.add(message);` とします。",
+            "インターフェースのメソッドを書くときは、`public void send(String message)` と `public` を付けます。"
+          ],
+          "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\ninterface Notifier {\n    void send(String message);\n}\n\nclass StockService {\n    static void check(String item, int stock, Notifier notifier) {\n        if (stock < 5) {\n            notifier.send(item + \" 残り\" + stock);\n        }\n    }\n}\n\nclass RecordingNotifier implements Notifier {\n    final List<String> sent = new ArrayList<>();\n\n    @Override\n    public void send(String message) {\n        sent.add(message);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        RecordingNotifier notifier = new RecordingNotifier();\n        for (int i = 0; i < n; i++) {\n            StockService.check(sc.next(), sc.nextInt(), notifier);\n        }\n        System.out.println(\"送った数 \" + notifier.sent.size());\n        notifier.sent.forEach(System.out::println);\n    }\n}\n",
+          "solutionNote": "`check` は値を返さないので、戻り値では確かめられません。そこで、頼まれたことを覚えておく偽物を渡し、あとから中身を調べました。本物のメール送信を `Notifier` の別の実装にすれば、`StockService` は1文字も変えずに使えます。",
+          "sourceChecks": [
+            {
+              "pattern": "implements\\s+Notifier",
+              "minimum": 1,
+              "message": "`RecordingNotifier` は `Notifier` を実装してください。"
+            }
+          ]
         }
       ]
     },

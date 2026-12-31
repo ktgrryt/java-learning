@@ -605,6 +605,49 @@
           "answer": 0,
           "explanation": "`t.length` は全要素数の `5` でも1行目の長さの `3` でもなく**行数**なので `2` です。また `t[1].length` は1行目の `t[0].length`（`3`）ではなく2行目（`{4, 5}`）の**列数**なので `2` になります。内側のループの上限に `t[0].length` を使うと、この `t` では2行目で `ArrayIndexOutOfBoundsException` になります。"
         }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "今度は **縦** に足します。店ごと・曜日ごとの売れた数を2次元配列に読み込み、曜日（列）ごとの合計を出してください。\n\n1. `r` 行 `c` 列の `int[][] sales` を作り、入力の数を入れる\n2. 列ごとに合計を求めて、`1列目 合計 ○` の形で出力する（番号は1から）\n\n内側と外側のループを入れ替えて、**外側を列、内側を行** にします。\n\n入力は、1行目に `r c`（どちらも1以上）、続く `r` 行に `c` 個ずつの整数です。`2 3` / `1 2 3` / `4 5 6` なら、出力はこうです。\n\n```\n1列目 合計 5\n2列目 合計 7\n3列目 合計 9\n```",
+          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int r = sc.nextInt();\n        int c = sc.nextInt();\n\n        // ① sales を作り、r 行 c 列の数を読み込む\n\n        // ② 列ごとの合計を出力する\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "2行3列",
+              "stdin": "2 3\n1 2 3\n4 5 6",
+              "expected": "1列目 合計 5\n2列目 合計 7\n3列目 合計 9"
+            },
+            {
+              "label": "1行だけ",
+              "stdin": "1 2\n10 20",
+              "expected": "1列目 合計 10\n2列目 合計 20"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "1列だけ",
+              "stdin": "3 1\n5\n6\n7",
+              "expected": "1列目 合計 18"
+            },
+            {
+              "label": "行のほうが多い",
+              "stdin": "4 2\n1 0\n2 0\n3 0\n4 9",
+              "expected": "1列目 合計 10\n2列目 合計 9"
+            },
+            {
+              "label": "マイナスもある",
+              "stdin": "2 2\n-1 5\n1 -5",
+              "expected": "1列目 合計 0\n2列目 合計 0"
+            }
+          ],
+          "hints": [
+            "読み込みは「1行目の全部の列、2行目の全部の列…」の順なので、外側が行、内側が列です。",
+            "合計のほうは、外側が `for (int j = 0; j < c; j++)`、内側が `for (int i = 0; i < r; i++)` です。`sales[i][j]` の書き方は変わりません。",
+            "`int sum = 0;` は、外側のループの中に書きます。外に書くと、前の列の合計が残ります。"
+          ],
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int r = sc.nextInt();\n        int c = sc.nextInt();\n\n        int[][] sales = new int[r][c];\n        for (int i = 0; i < r; i++) {\n            for (int j = 0; j < c; j++) {\n                sales[i][j] = sc.nextInt();\n            }\n        }\n\n        for (int j = 0; j < c; j++) {\n            int sum = 0;\n            for (int i = 0; i < r; i++) {\n                sum += sales[i][j];\n            }\n            System.out.println((j + 1) + \"列目 合計 \" + sum);\n        }\n    }\n}\n",
+          "solutionNote": "どちらを外側にしても、マスの指し方はいつも `sales[行][列]` です。変わるのは回る順番だけで、外側に置いたものが「ひとまとまり」になります。列ごとに合計したいので、列を外側に置きました。"
+        }
       ]
     },
     {
@@ -702,6 +745,53 @@
           ],
           "answer": 2,
           "explanation": "配列の代入は文法として正しくコンパイルエラーにはならず、元の配列が `0` で初期化されることもありません。`int[] b = a;` は新しいコピーを作らず**同じ配列を共有する**だけなので、`b[0]` を書き換えると `a[0]` も `1` のままではなく `99` に変わります。独立したコピーが欲しいときは `Arrays.copyOf(a, a.length)` を使います。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "点数が **最初から小さい順に並んでいたか** を調べます。もとの配列は、最後まで変えません。\n\n1. `nums` の **コピー** `sorted` を作り、コピーのほうだけを並べ替える\n2. `もと ` + `nums` の中身、`並べ替え ` + `sorted` の中身を出力する\n3. 2つの中身が同じなら `並んでいた`、違えば `ばらばら` と出力する\n\nどれも `Arrays` の道具でできます。`import` も書いてください。\n\n入力は、1行目に個数 `n`（1以上）、2行目に `n` 個の整数です。`3` / `30 10 20` なら、出力はこうです。\n\n```\nもと [30, 10, 20]\n並べ替え [10, 20, 30]\nばらばら\n```",
+          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            nums[i] = sc.nextInt();\n        }\n\n        // ① コピーを作って並べ替える\n\n        // ② 2つの配列の中身を出力する\n\n        // ③ 中身が同じかを調べて出力する\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "ばらばら",
+              "stdin": "3\n30 10 20",
+              "expected": "もと [30, 10, 20]\n並べ替え [10, 20, 30]\nばらばら"
+            },
+            {
+              "label": "並んでいる",
+              "stdin": "4\n1 2 2 9",
+              "expected": "もと [1, 2, 2, 9]\n並べ替え [1, 2, 2, 9]\n並んでいた"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "1個だけ",
+              "stdin": "1\n5",
+              "expected": "もと [5]\n並べ替え [5]\n並んでいた"
+            },
+            {
+              "label": "大きい順",
+              "stdin": "3\n3 2 1",
+              "expected": "もと [3, 2, 1]\n並べ替え [1, 2, 3]\nばらばら"
+            },
+            {
+              "label": "最後だけ違う",
+              "stdin": "4\n1 2 9 3",
+              "expected": "もと [1, 2, 9, 3]\n並べ替え [1, 2, 3, 9]\nばらばら"
+            },
+            {
+              "label": "マイナスもある",
+              "stdin": "3\n-5 0 5",
+              "expected": "もと [-5, 0, 5]\n並べ替え [-5, 0, 5]\n並んでいた"
+            }
+          ],
+          "hints": [
+            "`int[] sorted = nums;` では同じ配列を2つの名前で呼ぶだけです。`Arrays.copyOf(nums, nums.length)` で作ります。",
+            "中身の比較は `Arrays.equals(nums, sorted)` です。`nums == sorted` は、別の配列なのでいつも `false` になります。"
+          ],
+          "solution": "import java.util.Arrays;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) {\n            nums[i] = sc.nextInt();\n        }\n\n        int[] sorted = Arrays.copyOf(nums, nums.length);\n        Arrays.sort(sorted);\n\n        System.out.println(\"もと \" + Arrays.toString(nums));\n        System.out.println(\"並べ替え \" + Arrays.toString(sorted));\n\n        if (Arrays.equals(nums, sorted)) {\n            System.out.println(\"並んでいた\");\n        } else {\n            System.out.println(\"ばらばら\");\n        }\n    }\n}\n",
+          "solutionNote": "もし `int[] sorted = nums;` と書くと、並べ替えたときに `nums` まで変わり、いつも「並んでいた」になります。もとの順番をあとで使うなら、並べ替える前にコピーします。"
         }
       ]
     },

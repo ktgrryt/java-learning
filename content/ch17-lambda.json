@@ -467,7 +467,6 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "required": false,
           "task": "今度は、部品を **受け取る側** のメソッドを書きます。「どう変えるか」と「無いときに何を返すか」を、呼び出す側が決められるようにします。\n\n`static String convert(String text, Function<String, String> change, Supplier<String> whenEmpty)` を作ってください。\n\n- `text` が `none` なら、`whenEmpty` が作る値を返す\n- それ以外なら、`text` を `change` で変えた値を返す\n\n入力は、空白を含まない1語です。違う部品を渡して2回呼ぶ行は、ひな形にあります。`tea` なら、出力はこうです。\n\n```\nTEA\nteatea\n```\n\n`none` なら、出力はこうです。\n\n```\nからです\n-\n```",
           "starterCode": "import java.util.Scanner;\nimport java.util.function.Function;\nimport java.util.function.Supplier;\n\npublic class Main {\n\n    // convert(String text, Function<String, String> change, Supplier<String> whenEmpty) を作る\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String text = sc.next();\n\n        /* 書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(convert(text, s -> s.toUpperCase(), () -> \"からです\"));\n        System.out.println(convert(text, s -> s + s, () -> \"-\"));\n        ここまで */\n    }\n}\n",
           "visibleCases": [
@@ -614,6 +613,56 @@
           ],
           "answer": 2,
           "explanation": "`a.andThen(b)` は **先に `a` を実行し、その結果を `b` に渡す** 合成です。`plus1` だけ（`4`）や `times2` だけ（`6`）で止まることはなく、`times2` を先に行う `3 * 2 + 1 = 7` でもありません。まず `plus1` で `3 + 1 = 4` になり、続く `times2` で `4 * 2 = 8` になります。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "自分で書いたメソッドも、`::` で渡せます。文字で届いた価格を、税込みの表示に変える流れ作業を作ってください。\n\n1. `static int addTax(int price)` を書く … 10％を足した金額 `price + price / 10` を返す\n2. `Function<String, String> toLabel` を、次の3つを `andThen` でつないで作る\n   - 文字を整数にする（`Integer::parseInt`）\n   - 税を足す（自分で書いた `addTax`。`Main::addTax` と書く）\n   - `\"円\"` を付ける（ラムダ）\n3. それぞれの価格に `toLabel` を使い、結果を出力する\n\n入力は、1行目に個数 `n`（1以上）、2行目に `n` 個の価格です（0以上の整数）。`3` / `100 250 0` なら、出力はこうです。\n\n```\n110円\n275円\n0円\n```",
+          "starterCode": "import java.util.Scanner;\nimport java.util.function.Function;\n\npublic class Main {\n\n    // ① addTax を書く\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        // ② 3つの変換をつないで toLabel を作る\n\n        // ③ n 個の価格に使って出力する\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "3つの価格",
+              "stdin": "3\n100 250 0",
+              "expected": "110円\n275円\n0円"
+            },
+            {
+              "label": "1つだけ",
+              "stdin": "1\n1000",
+              "expected": "1100円"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "10円より小さい",
+              "stdin": "2\n9 10",
+              "expected": "9円\n11円"
+            },
+            {
+              "label": "大きい価格",
+              "stdin": "1\n123456",
+              "expected": "135801円"
+            }
+          ],
+          "hints": [
+            "`Integer::parseInt.andThen(…)` とは書けません。先に `Function<String, Integer> parse = Integer::parseInt;` と変数に入れてから、`parse.andThen(…)` とつなぎます。",
+            "`parse.andThen(Main::addTax).andThen(price -> price + \"円\")` の形です。左から順に動きます。",
+            "使うときは `toLabel.apply(sc.next())` です。"
+          ],
+          "solution": "import java.util.Scanner;\nimport java.util.function.Function;\n\npublic class Main {\n\n    static int addTax(int price) {\n        return price + price / 10;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        Function<String, Integer> parse = Integer::parseInt;\n        Function<String, String> toLabel = parse.andThen(Main::addTax).andThen(price -> price + \"円\");\n\n        for (int i = 0; i < n; i++) {\n            System.out.println(toLabel.apply(sc.next()));\n        }\n    }\n}\n",
+          "solutionNote": "`addTax` は、`Main.addTax(100)` のように普通に呼ぶことも、`Main::addTax` で部品として渡すこともできます。名前の付いたメソッドを並べると、「整数にして、税を足して、円を付ける」という順番が、そのまま読めます。",
+          "sourceChecks": [
+            {
+              "pattern": "\\bMain\\s*::\\s*addTax",
+              "minimum": 1,
+              "message": "`addTax` は、`Main::addTax` のメソッド参照で渡してください。"
+            },
+            {
+              "pattern": "\\.\\s*andThen\\s*\\(",
+              "minimum": 2,
+              "message": "3つの変換を `andThen` でつないでください。"
+            }
+          ]
         }
       ]
     },

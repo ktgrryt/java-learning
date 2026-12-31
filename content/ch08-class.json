@@ -122,6 +122,49 @@
           "minimum": 1,
           "message": "`Book` クラスの中に `void show()` を作ってください。"
         }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "試合の成績を表す `Team` クラスを作り、2チームぶん使います。\n\n1. `Team` クラスを書く。フィールドは `String name` と `int wins`。メソッド `void show()` は、`赤組 5勝` の形で1行出力する\n2. `main` で、2つ目の `Team` を `b` という名前で作り、入力の値を入れて `show()` を呼ぶ（1つ目の `a` はひな形にあります）\n3. 2チームの勝ち数を足して、`合計 8勝` の形で出力する\n\n入力は2行で、それぞれ「名前 勝ち数」です（名前は空白を含まない1語、勝ち数は `0` 以上）。`赤組 5` / `白組 3` なら、出力はこうです。\n\n```\n赤組 5勝\n白組 3勝\n合計 8勝\n```",
+          "starterCode": "import java.util.Scanner;\n\n// ① Team クラスを書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        /* ①が書けたら、この行と、下の「ここまで」の行を消す\n        Team a = new Team();\n        a.name = sc.next();\n        a.wins = sc.nextInt();\n        a.show();\n        ここまで */\n\n        // ② 2つ目の Team を作り、値を入れて show() を呼ぶ\n\n        // ③ 勝ち数の合計を出力する\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "赤組と白組",
+              "stdin": "赤組 5\n白組 3",
+              "expected": "赤組 5勝\n白組 3勝\n合計 8勝"
+            },
+            {
+              "label": "片方が0勝",
+              "stdin": "東 0\n西 4",
+              "expected": "東 0勝\n西 4勝\n合計 4勝"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "同じ勝ち数",
+              "stdin": "A 2\nB 2",
+              "expected": "A 2勝\nB 2勝\n合計 4勝"
+            },
+            {
+              "label": "両方0勝",
+              "stdin": "A 0\nB 0",
+              "expected": "A 0勝\nB 0勝\n合計 0勝"
+            },
+            {
+              "label": "同じ名前の2チーム",
+              "stdin": "赤組 1\n赤組 9",
+              "expected": "赤組 1勝\n赤組 9勝\n合計 10勝"
+            }
+          ],
+          "hints": [
+            "`show()` の中では、`a.name` ではなく `name` とだけ書きます。どのチームの名前かは、呼んだ側が決めます。",
+            "`b` も `a` と同じ形です。`Team b = new Team();` のあとに、`b.name = sc.next();` のように1つずつ入れます。",
+            "ドットの前を見れば、どちらのチームの数か分かります。合計は `a.wins + b.wins` です。文字とつなぐときは、足し算をかっこで囲みます。"
+          ],
+          "solution": "import java.util.Scanner;\n\nclass Team {\n    String name;\n    int wins;\n\n    void show() {\n        System.out.println(name + \" \" + wins + \"勝\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        Team a = new Team();\n        a.name = sc.next();\n        a.wins = sc.nextInt();\n        a.show();\n\n        Team b = new Team();\n        b.name = sc.next();\n        b.wins = sc.nextInt();\n        b.show();\n\n        System.out.println(\"合計 \" + (a.wins + b.wins) + \"勝\");\n    }\n}\n",
+          "solutionNote": "`wins` という名前の変数は1つしか書いていないのに、`a.wins` と `b.wins` は別の箱です。もしクラスを使わなければ、`name1` `wins1` `name2` `wins2` と4つの変数を並べて、組を間違えないように気を付けることになります。"
+        }
       ]
     },
     {
@@ -214,7 +257,49 @@
           "explanation": "インスタンスごとのフィールドを使うメソッドには `static` を付けず、`r1.area()` のように前にインスタンスを置いて呼びます。`static` を付けると特定のインスタンスのフィールドを直接使えないため `Rectangle.area()` でも `r1.area()` でも意図どおりに書けません。また、別の場所からインスタンスを置かずに `area()` だけ呼ぶこともできません。"
         }
       ],
-      "solutionNote": "フィールドに値を持たせつつ、計算や表示などの振る舞いをクラス自身のメソッドへ置くことで、呼び出し側は内部のフィールド操作を意識せずにオブジェクトを使えるようになります。"
+      "solutionNote": "フィールドに値を持たせつつ、計算や表示などの振る舞いをクラス自身のメソッドへ置くことで、呼び出し側は内部のフィールド操作を意識せずにオブジェクトを使えるようになります。",
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "メソッドは、自分のフィールドを **変える** こともできます。お金を出し入れする `Wallet`（財布）を書いてください。\n\n| メンバー | 内容 |\n|---|---|\n| `int money` | 今入っている金額 |\n| `void add(int amount)` | `money` を `amount` 増やす |\n| `boolean pay(int amount)` | 足りれば `money` を減らして `true` を返す。足りなければ **何も変えずに** `false` を返す |\n\n`main` はひな形にあります。入力は、1行目に回数 `n`（1以上）、続く `n` 行に `add 金額` か `pay 金額` です（金額は1以上）。`3` / `add 500` / `pay 300` / `pay 300` なら、出力はこうです。\n\n```\n入れた 残り500\n払えた 残り200\n足りない 残り200\n```",
+          "starterCode": "import java.util.Scanner;\n\nclass Wallet {\n    // ① フィールド money\n\n    // ② お金を増やす add\n\n    // ③ 払えたかどうかを返す pay\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        /* ①〜③が書けたら、この行と、下の「ここまで」の行を消す\n        Wallet wallet = new Wallet();\n        for (int i = 0; i < n; i++) {\n            String command = sc.next();\n            int amount = sc.nextInt();\n            if (command.equals(\"add\")) {\n                wallet.add(amount);\n                System.out.println(\"入れた 残り\" + wallet.money);\n            } else if (wallet.pay(amount)) {\n                System.out.println(\"払えた 残り\" + wallet.money);\n            } else {\n                System.out.println(\"足りない 残り\" + wallet.money);\n            }\n        }\n        ここまで */\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "入れて2回払う",
+              "stdin": "3\nadd 500\npay 300\npay 300",
+              "expected": "入れた 残り500\n払えた 残り200\n足りない 残り200"
+            },
+            {
+              "label": "空の財布で払う",
+              "stdin": "1\npay 100",
+              "expected": "足りない 残り0"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "ちょうど払える",
+              "stdin": "2\nadd 200\npay 200",
+              "expected": "入れた 残り200\n払えた 残り0"
+            },
+            {
+              "label": "1円だけ足りない",
+              "stdin": "2\nadd 99\npay 100",
+              "expected": "入れた 残り99\n足りない 残り99"
+            },
+            {
+              "label": "足りないあとに足して払う",
+              "stdin": "4\nadd 100\npay 150\nadd 50\npay 150",
+              "expected": "入れた 残り100\n足りない 残り100\n入れた 残り150\n払えた 残り0"
+            }
+          ],
+          "hints": [
+            "`money` はフィールドなので、`add` が終わっても消えません。次に呼んだときも、続きの金額から始まります。",
+            "`pay` は、先に `if (money < amount) { return false; }` と書きます。通り過ぎたら足りているので、減らして `true` を返します。"
+          ],
+          "solution": "import java.util.Scanner;\n\nclass Wallet {\n    int money;\n\n    void add(int amount) {\n        money += amount;\n    }\n\n    boolean pay(int amount) {\n        if (money < amount) {\n            return false;\n        }\n        money -= amount;\n        return true;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        Wallet wallet = new Wallet();\n        for (int i = 0; i < n; i++) {\n            String command = sc.next();\n            int amount = sc.nextInt();\n            if (command.equals(\"add\")) {\n                wallet.add(amount);\n                System.out.println(\"入れた 残り\" + wallet.money);\n            } else if (wallet.pay(amount)) {\n                System.out.println(\"払えた 残り\" + wallet.money);\n            } else {\n                System.out.println(\"足りない 残り\" + wallet.money);\n            }\n        }\n    }\n}\n",
+          "solutionNote": "メソッドの中の変数は呼び出しが終わると消えますが、フィールドはインスタンスがある間ずっと残ります。「足りないときは減らさない」という決まりを `pay` の中に書いたので、`main` のどこから呼んでも、残りがマイナスになることはありません。"
+        }
+      ]
     },
     {
       "id": "8-2",
@@ -305,7 +390,6 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "required": false,
           "task": "今度は、クラスを **まるごと** 書きます。会員を表す `Member` を作ってください。\n\n| メンバー | 内容 |\n|---|---|\n| `String name` / `int age` | 名前と年齢 |\n| コンストラクタ | 名前、年齢の順に受け取って、フィールドに入れる |\n| `void show()` | 名前と、`18` 歳以上なら `大人`、それより下なら `子ども` を出力する |\n\n`main` では、読み込んだ値で `Member` を作り、`show()` を呼びます。\n\n入力は、1行目に人数 `n`（`0` もあります）、続けて `n` 行の「名前 年齢」です（年齢は0以上）。`2` / `sato 20` / `abe 9` なら、出力はこうです。\n\n```\nsato 大人\nabe 子ども\n```",
           "starterCode": "import java.util.Scanner;\n\n// Member クラスを書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            int age = sc.nextInt();\n            // Member を作って show() を呼ぶ\n        }\n    }\n}\n",
           "visibleCases": [
@@ -433,6 +517,51 @@
           "pattern": "this\\s*\\(",
           "minimum": 2,
           "message": "初期化の本体は1つだけにして、他の2つは `this(...)` で別のコンストラクタへ渡してください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "動くけれど、結果がおかしいコードを直します。\n\nひな形の `Seat`（座席）には、コンストラクタが3つあります。引数の少ない2つが **値を正しく入れていません**。`this(...)` を使って、どちらも引数3つの本体に任せる形へ直してください。\n\n| 作り方 | なってほしい値 |\n|---|---|\n| `new Seat(\"A1\")` | 種類 `普通`、料金 `1000` |\n| `new Seat(\"A1\", \"特別\")` | 種類は渡した値、料金 `1000` |\n| `new Seat(\"A1\", \"特別\", 3000)` | 渡した値のまま |\n\n`main` と `show()` は変えません。入力は、「座席 種類 料金」の3つです。`A1 特別 3000` なら、正しい出力はこうです。\n\n```\nA1 普通 1000円\nA1 特別 1000円\nA1 特別 3000円\n```",
+          "starterCode": "import java.util.Scanner;\n\nclass Seat {\n    String id;\n    String type;\n    int price;\n\n    Seat(String id, String type, int price) {\n        this.id = id;\n        this.type = type;\n        this.price = price;\n    }\n\n    Seat(String id, String type) {\n        this.id = id;\n        this.type = type;\n    }\n\n    Seat(String id) {\n        new Seat(id, \"普通\", 1000);\n    }\n\n    void show() {\n        System.out.println(id + \" \" + type + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String id = sc.next();\n        String type = sc.next();\n        int price = sc.nextInt();\n\n        new Seat(id).show();\n        new Seat(id, type).show();\n        new Seat(id, type, price).show();\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "特別席",
+              "stdin": "A1 特別 3000",
+              "expected": "A1 普通 1000円\nA1 特別 1000円\nA1 特別 3000円"
+            },
+            {
+              "label": "別の座席",
+              "stdin": "C12 親子 1500",
+              "expected": "C12 普通 1000円\nC12 親子 1000円\nC12 親子 1500円"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "料金0",
+              "stdin": "B2 招待 0",
+              "expected": "B2 普通 1000円\nB2 招待 1000円\nB2 招待 0円"
+            },
+            {
+              "label": "種類が普通",
+              "stdin": "D4 普通 1200",
+              "expected": "D4 普通 1000円\nD4 普通 1000円\nD4 普通 1200円"
+            }
+          ],
+          "hints": [
+            "まず、そのまま実行して、どの行がおかしいかを見ます。1行目は全部、2行目は料金がおかしいはずです。",
+            "`new Seat(...)` は、**もう1つ別の座席** を作って捨てています。自分に値は入りません。`this(...)` に変えます。",
+            "引数2つのほうは `this(id, type, 1000);` の1行だけにします。引数1つのほうは `this(id, \"普通\");` で、引数2つのほうに任せられます。"
+          ],
+          "solution": "import java.util.Scanner;\n\nclass Seat {\n    String id;\n    String type;\n    int price;\n\n    Seat(String id, String type, int price) {\n        this.id = id;\n        this.type = type;\n        this.price = price;\n    }\n\n    Seat(String id, String type) {\n        this(id, type, 1000);\n    }\n\n    Seat(String id) {\n        this(id, \"普通\");\n    }\n\n    void show() {\n        System.out.println(id + \" \" + type + \" \" + price + \"円\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String id = sc.next();\n        String type = sc.next();\n        int price = sc.nextInt();\n\n        new Seat(id).show();\n        new Seat(id, type).show();\n        new Seat(id, type, price).show();\n    }\n}\n",
+          "solutionNote": "2つの間違いは、どちらもコンパイルエラーになりません。入れ忘れた料金は `0`、入らなかった文字は `null` のまま動いてしまいます。値を入れる場所を本体の1か所だけにすると、「片方だけ入れ忘れる」間違いが起きなくなります。",
+          "sourceChecks": [
+            {
+              "pattern": "\\bthis\\s*\\(",
+              "minimum": 2,
+              "message": "2つのコンストラクタは、どちらも `this(...)` で本体に任せてください。"
+            }
+          ]
         }
       ]
     },
@@ -827,6 +956,43 @@
           "minimum": 1,
           "message": "全体の回数は `static int total` にしてください（インスタンスごとではなく、クラスに1つだけ持たせる練習です）。"
         }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "受付で配る番号札を作ります。`new Ticket(名前)` とするだけで、**1番から順に** 番号が付くようにしてください。\n\n| メンバー | 内容 |\n|---|---|\n| `next` | 次に配る番号。はじめは `1`。**全員で1つ** |\n| `int number` / `String name` | その札の番号と名前 |\n| コンストラクタ | 名前を受け取って入れる。`next` を自分の番号にして、`next` を1増やす |\n| `void show()` | `2番 abe` の形で出力する |\n\n`next` に `static` を付けるかどうかは、表から考えて決めます。\n\n入力は、1行目に人数 `n`（`0` もあります）、2行目に `n` 人の名前です。`main` はひな形にあります。`2` / `sato abe` なら、出力はこうです。\n\n```\n1番 sato\n2番 abe\n次は 3番\n```",
+          "starterCode": "import java.util.Scanner;\n\nclass Ticket {\n    // ① フィールド\n\n    // ② コンストラクタ\n\n    // ③ show()\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        /* ①〜③が書けたら、この行と、下の「ここまで」の行を消す\n        for (int i = 0; i < n; i++) {\n            Ticket ticket = new Ticket(sc.next());\n            ticket.show();\n        }\n        System.out.println(\"次は \" + Ticket.next + \"番\");\n        ここまで */\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "2人",
+              "stdin": "2\nsato abe",
+              "expected": "1番 sato\n2番 abe\n次は 3番"
+            },
+            {
+              "label": "だれも来ない",
+              "stdin": "0",
+              "expected": "次は 1番"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "同じ名前が2人",
+              "stdin": "2\nito ito",
+              "expected": "1番 ito\n2番 ito\n次は 3番"
+            },
+            {
+              "label": "5人",
+              "stdin": "5\na b c d e",
+              "expected": "1番 a\n2番 b\n3番 c\n4番 d\n5番 e\n次は 6番"
+            }
+          ],
+          "hints": [
+            "`next` は、札を何枚作っても1つだけの値です。`static int next = 1;` と書きます。",
+            "コンストラクタの中は3行です。名前を入れ、`this.number = next;` のあとに `next++;` と書きます。順番が逆だと、2番から始まります。"
+          ],
+          "solution": "import java.util.Scanner;\n\nclass Ticket {\n    static int next = 1;\n    int number;\n    String name;\n\n    Ticket(String name) {\n        this.name = name;\n        this.number = next;\n        next++;\n    }\n\n    void show() {\n        System.out.println(number + \"番 \" + name);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n\n        for (int i = 0; i < n; i++) {\n            Ticket ticket = new Ticket(sc.next());\n            ticket.show();\n        }\n        System.out.println(\"次は \" + Ticket.next + \"番\");\n    }\n}\n",
+          "solutionNote": "`next` に `static` を付け忘れると、札ごとに「自分の `next`」ができて、全員が1番になります（`Ticket.next` の行もコンパイルエラーになります）。反対に `number` に付けると、全員の番号が最後の人と同じになります。「全員で1つか、1つずつ持つか」が、`static` を付けるかどうかの決め手です。"
+        }
       ]
     },
     {
@@ -903,6 +1069,48 @@
           "pattern": "created\\s*(\\+\\+|\\+=)|\\+\\+\\s*created|created\\s*=\\s*created\\s*\\+",
           "minimum": 1,
           "message": "作られた数はコンストラクタの中で1つ増やしてください（`created++` など）。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "消費税の税率は、店の全部の商品で共通です。税率を変えると、**全部の商品の税込価格が変わる** `Item` を作ります。\n\n| メンバー | 内容 |\n|---|---|\n| `taxRate` | 税率（％）。はじめは `10`。商品全部で共通 |\n| `int price` | その商品の税抜価格（コンストラクタで受け取る） |\n| `changeTaxRate(int rate)` | 税率を変える。商品が1つも無くても呼べる。戻り値は無い |\n| `taxIncluded()` | 税込価格 `price + price * taxRate / 100` を `int` で返す |\n\nどれに `static` を付けるかを、表から考えて決めてください。`main` はひな形にあります。\n\n入力は、商品2つの価格と、新しい税率です（どれも0以上の整数）。`1000 200 8` なら、出力はこうです。\n\n```\n変更前 1100 220\n変更後 1080 216\n```",
+          "starterCode": "import java.util.Scanner;\n\nclass Item {\n    // 4つのメンバーとコンストラクタを書く。static を付けるものはどれ？\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        /* Item が書けたら、この行と、下の「ここまで」の行を消す\n        Item a = new Item(sc.nextInt());\n        Item b = new Item(sc.nextInt());\n        System.out.println(\"変更前 \" + a.taxIncluded() + \" \" + b.taxIncluded());\n\n        Item.changeTaxRate(sc.nextInt());\n        System.out.println(\"変更後 \" + a.taxIncluded() + \" \" + b.taxIncluded());\n        ここまで */\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "税率を下げる",
+              "stdin": "1000 200 8",
+              "expected": "変更前 1100 220\n変更後 1080 216"
+            },
+            {
+              "label": "税率0",
+              "stdin": "500 300 0",
+              "expected": "変更前 550 330\n変更後 500 300"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "価格0の商品",
+              "stdin": "0 100 20",
+              "expected": "変更前 0 110\n変更後 0 120"
+            },
+            {
+              "label": "割り切れない価格",
+              "stdin": "99 101 8",
+              "expected": "変更前 108 111\n変更後 106 109"
+            },
+            {
+              "label": "同じ税率へ変更",
+              "stdin": "1000 1000 10",
+              "expected": "変更前 1100 1100\n変更後 1100 1100"
+            }
+          ],
+          "hints": [
+            "「全部で共通」の `taxRate` と、「商品が無くても呼べる」`changeTaxRate` に `static` を付けます。",
+            "`taxIncluded()` は、商品ごとの `price` を使うので `static` を付けません。インスタンスメソッドから `static` な `taxRate` を読むのは自由です。"
+          ],
+          "solution": "import java.util.Scanner;\n\nclass Item {\n    static int taxRate = 10;\n    int price;\n\n    Item(int price) {\n        this.price = price;\n    }\n\n    static void changeTaxRate(int rate) {\n        taxRate = rate;\n    }\n\n    int taxIncluded() {\n        return price + price * taxRate / 100;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n\n        Item a = new Item(sc.nextInt());\n        Item b = new Item(sc.nextInt());\n        System.out.println(\"変更前 \" + a.taxIncluded() + \" \" + b.taxIncluded());\n\n        Item.changeTaxRate(sc.nextInt());\n        System.out.println(\"変更後 \" + a.taxIncluded() + \" \" + b.taxIncluded());\n    }\n}\n",
+          "solutionNote": "`changeTaxRate` を1回呼んだだけで、`a` と `b` の両方の税込価格が変わりました。`taxRate` が1つしかないからです。もし `taxIncluded` にまで `static` を付けると、`price` が「だれの値段か」決まらず、コンパイルエラーになります。"
         }
       ]
     },
