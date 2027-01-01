@@ -392,7 +392,8 @@ public final class ReviewEconomyCheck {
         }
         p.rewardTask(ZERO, "c-1#1");
         long cap = value(p, "passiveCashCap");
-        long oneTask = value(p, "nextOrderCash");
+        long oneTask = value(p, "usualTaskCash");
+        checkEquals("倍率の付く品が無ければ、ふだんの1問は基本の売上と同じ", oneTask, value(p, "nextOrderCash"));
         checkEquals("枠は1問売上の5倍", cap, oneTask * 5);
         checkEquals("★直後の残枠は満タン", value(p, "passiveCashRemaining"), cap);
 

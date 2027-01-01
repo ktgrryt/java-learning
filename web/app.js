@@ -4863,8 +4863,8 @@
       '<h3 class="cafe-subheading">店の成績</h3>' +
       '<div class="cafe-meta-row">' +
       cell('スター', '★ ' + numberText(stars)) +
-      cell('1問の基本売上', cafeShortText(cafe.nextOrderCash) + 'コイン',
-        '基本の1問クリア売上 ' + numberText(cafe.nextOrderCash || 0) + 'コイン') +
+      cell('ふだんの1問の売上', cafeShortText(cafe.usualTaskCash) + 'コイン',
+        'いつも掛かる倍率と、コンボ・満席ラッシュの平均をふくめた額です。大当たりやVIP客のぶんは入っていません') +
       cell('提供したコーヒー', cafeNumberText(cafe.cups) + '杯') +
       (networkUnlocked ? cell('営業中', numberText(cafe.storeCount || 1) + '店舗')
         + cell('ブランド倍率', '×' + multiplierText(cafe.brandMultiplierBasisPoints), '問題を解いたり復習したりするたびに上がり、もらえるコイン全体に掛かります') : '') +
@@ -5249,6 +5249,7 @@
     automation: {
       name: '自動売上',
       body: 'アプリを表示している間だけ、ゆっくり売上を作ります。'
+        + 'ふだんの1問の売上が元になるので、コンボや記念品がそろうほど増えます。'
         + '次の★を取るまでの自動売上は、来店したお客さんの会計と合わせて最大5問分です。'
     }
   };
@@ -5286,7 +5287,7 @@
       : '<span class="equipment-item-icon empty">－</span><div><small>いま</small><b>まだ無い</b>'
         + '<em>自動売上なし</em></div>';
     var nextEstimate = next
-      ? Math.max(1, Math.floor(Number(cafe.nextOrderCash || 0)
+      ? Math.max(1, Math.floor(Number(cafe.usualTaskCash || 0)
           * next.rateBasisPointsPerMinute / 10000))
       : 0;
     var nextHtml = next
@@ -5294,7 +5295,7 @@
         + next.tier + '</small><b>' + esc(next.name) + '</b><em>'
         + perMinuteText('約 +' + cafeNumberText(nextEstimate), 'コイン') + '</em></div>'
       : '<span class="equipment-item-icon max">★</span><div><small>完成</small>'
-        + '<b>最高レベル</b><em>' + perMinuteText('学習1回分の5%', '') + '</em></div>';
+        + '<b>最高レベル</b><em>' + perMinuteText('学習1回分の' + numberText(current.rateBasisPointsPerMinute / 100) + '%', '') + '</em></div>';
     var button = next
       ? '<button class="cafe-buy cafe-automation-buy" data-id="' + esc(next.id) + '"'
         + (!affordable ? ' disabled' : '') + '>Lv.' + next.tier + 'にする · '
@@ -9164,9 +9165,13 @@
     add('投資の上乗せ', was.investmentBonusPercent, now.investmentBonusPercent, plusPercent);
     add('トロフィーの上乗せ', trophy(was), trophy(now), plusPercent);
     add('1問売上', was.nextOrderCash, now.nextOrderCash, cafeNumberText, true);
-    // 自動売上は1問売上に比例して動く。両方並べても同じ伸びなので、自動売上だけが上がったときに出す
+    // 自動売上はふだんの1問の売上に比例し、それは1問売上に比例する。同じ伸びを並べないよう、いちばん元の1つだけを出す
     if (now.nextOrderCash === was.nextOrderCash) {
-      add('自動売上 / 分', was.passiveCashPerMinute, now.passiveCashPerMinute, cafeNumberText, true);
+      if (now.usualTaskCash > was.usualTaskCash) {
+        add('ふだんの1問の売上', was.usualTaskCash, now.usualTaskCash, cafeNumberText, true);
+      } else {
+        add('自動売上 / 分', was.passiveCashPerMinute, now.passiveCashPerMinute, cafeNumberText, true);
+      }
     }
     return gains;
   }

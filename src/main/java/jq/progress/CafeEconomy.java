@@ -666,12 +666,14 @@ final class CafeEconomy {
         cafe.put("orderCups", orderCups);
         double nextOrderCash = cafeCashForCups(orderCups, learning);
         cafe.put("nextOrderCash", nextOrderCash);
+        double usualTaskCash = usualTaskCash(learning);
+        cafe.put("usualTaskCash", usualTaskCash);
         cafe.put("effectiveStores", effectiveStoreCount());
         cafe.put("passiveCashPerMinute", cafePassiveCashPerMinute(learning));
         double passiveCap = cafePassiveCashCap(learning);
         cafe.put("passiveCashCap", passiveCap);
         double passiveSpent = Math.max(0.0, cafePassiveCashSinceTask
-                - nextOrderCash * cafeReviewPassiveCredits);
+                - usualTaskCash * cafeReviewPassiveCredits);
         cafe.put("passiveCashRemaining", Math.max(0.0, passiveCap - passiveSpent));
         CafeAutomation activeAutomation = currentCafeAutomation();
         cafe.put("passiveRateBasisPoints", activeAutomation == null
@@ -1413,8 +1415,7 @@ final class CafeEconomy {
         if (cafeReviewPassiveCredits <= 0) {
             return;
         }
-        double refund = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning)
-                * cafeReviewPassiveCredits;
+        double refund = usualTaskCash(learning) * cafeReviewPassiveCredits;
         cafeReviewPassiveCredits = 0;
         cafePassiveCashSinceTask = Math.max(0.0, cafePassiveCashSinceTask - refund);
         saver.eventually();
@@ -2415,13 +2416,38 @@ final class CafeEconomy {
         if (automation == null) {
             return 0;
         }
-        double taskCash = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
-        return Math.max(1.0, applyBasisPoints(taskCash, automation.rateBasisPointsPerMinute()));
+        return Math.max(1.0, applyBasisPoints(usualTaskCash(learning), automation.rateBasisPointsPerMinute()));
     }
 
     private double cafePassiveCashCap(CafeLearningProgress learning) {
-        double taskCash = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
-        return applyBasisPoints(taskCash, PASSIVE_CASH_CAP_BASIS_POINTS);
+        return applyBasisPoints(usualTaskCash(learning), PASSIVE_CASH_CAP_BASIS_POINTS);
+    }
+
+    /**
+     * ふだんの1問で入る額。いつも掛かる倍率と、決まった間隔で必ず起きるコンボ・満席ラッシュの平均まで含める。
+     *
+     * <p>自動売上はこの額を元にする。基本の売上だけを元にしていた頃は、倍率が重なる終盤ほど学習の報酬から
+     * 引き離され、最後の数段は買っても元が取れなかった。大当たりとVIP客は運なので、ここには入れない。</p>
+     */
+    private double usualTaskCash(CafeLearningProgress learning) {
+        return Math.floor(cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning)
+                * alwaysOnMultiplier() * steadyHitMultiplier());
+    }
+
+    /** コンボと満席ラッシュが、平均すると1問の報酬を何倍にしているか。 */
+    private double steadyHitMultiplier() {
+        CafeItem comboBook = ownedItemWithEffect("task_combo");
+        CafeItem synergy = ownedItemWithEffect("combo_synergy");
+        double comboShare = comboBook == null ? 0 : 1.0 / TASK_COMBO_INTERVAL;
+        double comboTimes = comboBook == null ? 1 : comboBook.effectValue("task_combo");
+        double rushShare = ownedItemWithEffect("rush_multiplier") == null ? 0
+                : (double) RUSH_DURATION_TASKS / (RUSH_TRIGGER_TASKS + RUSH_DURATION_TASKS);
+        double rushTimes = currentRushMultiplierPercent() / 100.0;
+        double bothTimes = comboTimes * rushTimes * (synergy == null ? 1 : synergy.effectValue("combo_synergy"));
+        return (1 - comboShare) * (1 - rushShare)
+                + comboShare * (1 - rushShare) * comboTimes
+                + (1 - comboShare) * rushShare * rushTimes
+                + comboShare * rushShare * bothTimes;
     }
 
     private void resetCafePassiveClock() {

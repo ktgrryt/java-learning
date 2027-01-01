@@ -90,6 +90,9 @@ public final class CafeBalanceSimulation {
             new Hold("両方を3章ぶんためる", true, true, 3),
             new Hold("両方を全部残す", true, true, Hold.ALL));
 
+    /** 自動売上の試算で、1問にかける分。 */
+    private static final int MINUTES_PER_TASK = 8;
+
     /** 残しておいて得をしてよい上限。切り上げや買う順のずれで、わずかに動くぶんだけを許す。 */
     private static final double HOLD_GAIN_LIMIT = 1.03;
 
@@ -108,7 +111,9 @@ public final class CafeBalanceSimulation {
             /** ★の数 → そのとき持っていた飾りの数 */
             long[] decorByStar,
             /** 1回の報酬でいちばん大きかった倍率（基本の額に対して） */
-            double biggestTimes) {
+            double biggestTimes,
+            /** 1問に {@link #MINUTES_PER_TASK} 分かけたときの、自動売上の合計 */
+            double autoSales) {
 
         double lifetime() {
             return number(cafe.get("lifetimeCash"));
@@ -142,6 +147,7 @@ public final class CafeBalanceSimulation {
             verifyContentReachable(curriculum, o);
         }
         verifyDecorPacing(plains);
+        verifyAutomationPaysOff(plains);
         double plainSpend = printSpread("plain", plains);
         require(plainSpend >= 20.0 && plainSpend <= 60.0,
                 "復習なしの投資率（中央の値）が目標20〜60%を外れています: " + plainSpend + "%");
@@ -259,6 +265,7 @@ public final class CafeBalanceSimulation {
                         + "\tupgrades\tauto\titems\tdecor\tinv\tsyn");
             }
             double biggest = 1.0;
+            double autoSales = 0;
             // ★が増えたときだけ変わる。数えるのが重いので、1手に1回だけ計算する
             ProgressStore.CafeLearningProgress learning = learning(curriculum, progress);
             for (Step step : steps(curriculum, hold)) {
@@ -295,6 +302,8 @@ public final class CafeBalanceSimulation {
                 int stars = progress.clearedIds().size();
                 Map<String, Object> now = cafe(progress, learning);
                 decorByStar[stars] = ownedDecor(now);
+                autoSales += Math.min(number(now.get("passiveCashCap")),
+                        number(now.get("passiveCashPerMinute")) * MINUTES_PER_TASK);
                 if (earlyFacilities.size() < EARLY_TRACE_STARS) {
                     earlyFacilities.add(facilityCount(now));
                 }
@@ -317,7 +326,7 @@ public final class CafeBalanceSimulation {
             }
             return new Outcome(label, cafe, spendPercent,
                     progress.clearedIds().size(), expectedInvestments, review && streakDays >= 3,
-                    List.copyOf(earlyFacilities), decorByStar, biggest);
+                    List.copyOf(earlyFacilities), decorByStar, biggest, autoSales);
         } finally {
             Files.deleteIfExists(progressFile);
             Files.deleteIfExists(tempDir);
@@ -657,12 +666,37 @@ public final class CafeBalanceSimulation {
         return list(cafe.get("ownedUpgrades")).size() + list(cafe.get("ownedAutomation")).size();
     }
 
+    /**
+     * 自動営業の設備は、完走までに全体で元が取れる。それでいて、コインのほとんどは学習で稼ぐ。
+     * 値段は同じRankの設備の幅に収める（1種類だけ安すぎたり高すぎたりしない）。
+     */
+    private static void verifyAutomationPaysOff(List<Outcome> outcomes) {
+        Map<String, Object> cafe = outcomes.get(0).cafe();
+        double cost = 0;
+        for (Map<String, Object> each : list(cafe.get("automation"))) {
+            double price = number(each.get("baseCost"));
+            cost += price;
+            double[] others = list(cafe.get("upgrades")).stream()
+                    .filter(u -> number(u.get("tier")) == number(each.get("tier")))
+                    .mapToDouble(u -> number(u.get("baseCost"))).sorted().toArray();
+            require(price > others[0] * 1.4 && price <= others[others.length - 1] * 1.4,
+                    "自動営業のRank" + each.get("tier") + "の値段が、同じRankの設備から浮いています");
+        }
+        double spent = cost;
+        double back = median(outcomes, outcome -> outcome.autoSales() / spent);
+        double share = median(outcomes, outcome -> outcome.autoSales() * 100.0 / outcome.lifetime());
+        System.out.printf("自動営業: 設備の総額の%.2f倍を完走までに回収 · 生涯売上の%.2f%%（中央・1問%d分）%n",
+                back, share, MINUTES_PER_TASK);
+        require(back >= 1.1, "自動営業の設備の元が、完走までに取れません（中央 " + back + "倍）");
+        require(share <= 5.0, "自動売上が生涯売上の5%を超えています（中央 " + share + "%）");
+    }
+
     private static void verifyLearningStaysAhead(Outcome outcome) {
         Map<String, Object> cafe = outcome.cafe();
         String at = "[" + outcome.label() + "] ";
-        double taskCash = number(cafe.get("nextOrderCash"));
-        require(number(cafe.get("passiveCashPerMinute")) <= taskCash / 20,
-                at + "自動売上が学習1回分の5%/分を超えています");
+        double taskCash = number(cafe.get("usualTaskCash"));
+        require(number(cafe.get("passiveCashPerMinute")) <= taskCash * 0.12,
+                at + "自動売上が、ふだんの1問の12%/分を超えています");
         require(number(cafe.get("passiveCashCap")) <= taskCash * 5,
                 at + "次の★までの自動売上が学習5回分を超えています");
         require(number(cafe.get("bonusPercent")) == number(cafe.get("salesBonusPercent")),

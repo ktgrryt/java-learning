@@ -290,6 +290,7 @@ public final class AchievementCheck {
 
         crownReviewHits();
         crownNeedsEveryRelic();
+        usualTaskIsTheAverage();
 
         // 教材が増えても、できるようになったことは取り消さない
         p.ensureCafeCompletionCatchUp(all, all + 50);
@@ -336,6 +337,23 @@ public final class AchievementCheck {
         check("王冠があれば、復習5問ごとにコンボ、3問ごとに次の3問がラッシュ（早めの復習の枠のあとも続く）",
                 reviewHits("\"meister_crown\",", 15).equals("4R 5CR 6R 10CR 11R 12R 15C"), true);
         check("王冠で、手紙のコインが×2になる", thanksFor("200000000000000000", "\"meister_crown\"") == 2e16, true);
+    }
+
+    /** 自動売上の元になる「ふだんの1問の売上」は、大当たりやVIP客の無い店で問題を解き続けたときの平均と合う。 */
+    private static void usualTaskIsTheAverage() throws Exception {
+        for (String items : List.of("", "\"golden_bean\"", "\"rush_bell\"", "\"golden_bean\",\"rush_bell\"",
+                "\"golden_bean\",\"rush_bell\",\"espresso_synergy\",\"part_java_se\",\"meister_crown\"")) {
+            Path file = Files.createTempDirectory("jq-usual-").resolve("progress.json");
+            Files.writeString(file, lookProgress(680, "\"ownedItems\":[" + items + "],"));
+            ProgressStore p = new ProgressStore(file);
+            double usual = ((Number) cafeOf(p).get("usualTaskCash")).doubleValue();
+            double total = 0;
+            for (int i = 0; i < 30; i++) {      // コンボは5問、ラッシュは6問でひと回りするので、30問で平均になる
+                total += p.rewardTask(ZERO, "t" + i + "#1").cash();
+            }
+            check("ふだんの1問の売上は、30問の平均と合う: [" + items.replace("\"", "") + "]",
+                    Math.abs(total / 30 / usual - 1) < 0.001, true);
+        }
     }
 
     /** 王冠は、編クリアの記念品を8つとも集めた人にだけ現れる。 */
