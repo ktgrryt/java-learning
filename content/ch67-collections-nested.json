@@ -11,6 +11,10 @@
     {
       "id": "ch67-o2",
       "text": "`static` ネストクラスと内部クラスを、外側との結び付きで使い分けられる"
+    },
+    {
+      "id": "ch67-o3",
+      "text": "急ぐ順に取り出す `PriorityQueue` と、enumをキーにする `EnumMap` を、並び順の決まりを踏まえて使える"
     }
   ],
   "lessons": [
@@ -124,6 +128,144 @@
           ],
           "answer": 0,
           "explanation": "`Iterator` 自身の `remove()` なら、走査の状態と中身が食い違いません。添字で前から消すと、後ろの要素が1つずつ前に詰まり、消した次の要素を読み飛ばします。`null` に置き換えても要素は残ります。拡張forの中で `list.remove` を呼ぶと、`ConcurrentModificationException` になることがあります。"
+        }
+      ]
+    },
+    {
+      "id": "41-8",
+      "title": "PriorityQueue と EnumMap",
+      "objectiveIds": [
+        "ch67-o3"
+      ],
+      "explanation": "この回でできるようになること … **急ぐものから順に取り出す列と、決まった選択肢ごとの集計表を、並べ替えの手間なしで作れるようになる**。\n\n## 急ぐ順に取り出す … PriorityQueue\n\n`ArrayDeque` は、入れた順に取り出す列でした。**`PriorityQueue`** は、入れた順に関係なく、**いちばん小さいもの** から取り出します。何を「小さい」とするかは、比べ方（`Comparator`）で決めます。\n\n```java\nrecord Job(String name, int level) { }\n\nQueue<Job> jobs = new PriorityQueue<>(Comparator.comparingInt(Job::level));\njobs.add(new Job(\"掃除\", 3));\njobs.add(new Job(\"会計\", 1));\njobs.add(new Job(\"補充\", 2));\n\nSystem.out.println(jobs.poll().name());   // 会計\nSystem.out.println(jobs.poll().name());   // 補充\n```\n\n使うメソッドは `Queue` と同じです。空なら `poll()` は `null` を返します。\n\n> ⚠️ 間違えやすい点\n> - **同じ大きさのものは、順番が決まっていません。** 先に来たほうを先にしたいなら、受付番号も持たせて `.thenComparingInt(Job::order)` まで比べます\n> - **拡張forや `println` では、順に並びません。** 先頭がいちばん小さいことだけを守って入っているからです。順に見たいときは `poll()` で取り出します\n\n## enumをキーにするなら … EnumMap\n\nキーが `enum` の `Map` には、専用の **`EnumMap`** があります。作るときに、`enum` の型を渡します。\n\n```java\nenum Size { S, M, L }\n\nMap<Size, Integer> stock = new EnumMap<>(Size.class);\nstock.put(Size.L, 5);\nstock.put(Size.S, 2);\n\nSystem.out.println(stock);   // {S=2, L=5}\n```\n\n| | 並び順 |\n|---|---|\n| `HashMap` | 決まっていない |\n| `TreeMap` | キーの小さい順 |\n| `EnumMap` | **`enum` に書いた順** |\n\n使い方はふつうの `Map` と同じで、中は配列なので軽く動きます。\n\n:::more `enum` の集まりには EnumSet\n「営業する曜日」のように、`enum` のいくつかを選んで持つときは `EnumSet` を使います。\n\n```java\nSet<Size> big = EnumSet.of(Size.M, Size.L);\nSet<Size> none = EnumSet.noneOf(Size.class);    // 空\nSet<Size> all = EnumSet.allOf(Size.class);      // 全部\n```\n\n並び順は、`EnumMap` と同じく `enum` に書いた順です。\n:::",
+      "samples": [
+        {
+          "caption": "取り出すときだけ、順番がそろう",
+          "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Queue<Integer> queue = new PriorityQueue<>(List.of(5, 1, 4, 2, 3));\n        System.out.println(\"そのまま: \" + queue);\n        StringBuilder sb = new StringBuilder();\n        while (!queue.isEmpty()) {\n            sb.append(queue.poll()).append(' ');\n        }\n        System.out.println(\"取り出す: \" + sb);\n    }\n}\n"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`PriorityQueue` に入れた注文を、拡張forで順に表示しました。どんな順に出るでしょう。",
+          "choices": [
+            "入れた順",
+            "急ぐ順",
+            "決まっていない",
+            "急ぐ順の逆"
+          ],
+          "answer": 2,
+          "explanation": "`PriorityQueue` が守っているのは「先頭がいちばん小さい」ことだけで、中身は全部が並んでいるわけではありません。拡張forは中の並びのまま回ります。順に見たいときは `poll()` で1件ずつ取り出します。"
+        },
+        {
+          "question": "急ぎ具合だけを比べる `PriorityQueue` に、同じ急ぎ具合の注文を5件入れました。取り出す順はどうなりますか？",
+          "choices": [
+            "決まっていない",
+            "必ず、先に入れた順",
+            "必ず、後に入れた順",
+            "同じ大きさは1件しか入らない"
+          ],
+          "answer": 0,
+          "explanation": "同じ大きさのものの順番は約束されていません。少ない件数で試すと、たまたま受付順になることもあります。先に来た順にしたいなら、受付番号まで比べます。重複を消すのは `Set` の働きで、`PriorityQueue` は同じ大きさでも全部入ります。"
+        },
+        {
+          "question": "曜日の `enum` ごとの売上を、月曜から順に表示します。キーの並べ替えを書かずに済み、いちばん軽いのはどれでしょう。",
+          "choices": [
+            "HashMap",
+            "EnumMap",
+            "ArrayDeque",
+            "HashSet"
+          ],
+          "answer": 1,
+          "explanation": "`EnumMap` は `enum` に書いた順で並び、中は配列なので軽く動きます。`HashMap` は順番が決まっていません。`ArrayDeque` と `HashSet` は、曜日と売上を結び付けて持つ入れ物ではありません。"
+        }
+      ],
+      "task": "問い合わせを、**急ぐ順** に1件ずつ処理します。同じ急ぎ具合なら、先に受け付けたほうが先です。\n\n1. `queue` を `PriorityQueue` に変え、`level` の小さい順、同じなら `order` の小さい順に取り出せるようにする\n2. 空になるまで1件ずつ取り出し、`name` を1行ずつ出力する\n\n入力は、件数 `n`（`0` もあります）、続けて `n` 行の「名前 急ぎ具合」です。`4` / `ann 3` / `bob 1` / `cho 2` / `dai 1` なら、出力はこうです（最後の行はひな形にあります）。\n\n```\nbob\ndai\ncho\nann\n残り=0\n```",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 受付票。level は小さいほど急ぐ。order は受付の順番。 */\n    record Ticket(String name, int level, int order) { }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Queue<Ticket> queue = new ArrayDeque<>();   // ① 急ぐ順に取り出せる入れ物にする\n        for (int i = 0; i < n; i++) {\n            queue.add(new Ticket(sc.next(), sc.nextInt(), i));\n        }\n        // ② 空になるまで取り出して、名前を出力する\n\n        System.out.println(\"残り=\" + queue.size());\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "急ぐものが後から来る",
+          "stdin": "4\nann 3\nbob 1\ncho 2\ndai 1",
+          "expected": "bob\ndai\ncho\nann\n残り=0"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "0件",
+          "stdin": "0",
+          "expected": "残り=0"
+        },
+        {
+          "label": "全部同じ急ぎ具合なら受付順",
+          "stdin": "7\na 2\nb 2\nc 2\nd 2\ne 2\nf 2\ng 2",
+          "expected": "a\nb\nc\nd\ne\nf\ng\n残り=0"
+        },
+        {
+          "label": "急ぐ順と受付順が逆",
+          "stdin": "5\na 5\nb 4\nc 3\nd 2\ne 1",
+          "expected": "e\nd\nc\nb\na\n残り=0"
+        },
+        {
+          "label": "同じ急ぎ具合が離れて来る",
+          "stdin": "6\na 2\nb 1\nc 2\nd 1\ne 2\nf 1",
+          "expected": "b\nd\nf\na\nc\ne\n残り=0"
+        }
+      ],
+      "hints": [
+        "`new PriorityQueue<>(比べ方)` で作ります。比べ方は `Comparator.comparingInt(Ticket::level).thenComparingInt(Ticket::order)` です。",
+        "`while (!queue.isEmpty())` の中で `queue.poll()` を呼び、`name()` を出力します。拡張forで回すと、急ぐ順には並びません。"
+      ],
+      "solution": "import java.util.*;\n\npublic class Main {\n    /** 受付票。level は小さいほど急ぐ。order は受付の順番。 */\n    record Ticket(String name, int level, int order) { }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Queue<Ticket> queue = new PriorityQueue<>(\n                Comparator.comparingInt(Ticket::level).thenComparingInt(Ticket::order));\n        for (int i = 0; i < n; i++) {\n            queue.add(new Ticket(sc.next(), sc.nextInt(), i));\n        }\n        while (!queue.isEmpty()) {\n            System.out.println(queue.poll().name());\n        }\n\n        System.out.println(\"残り=\" + queue.size());\n    }\n}\n",
+      "solutionNote": "`PriorityQueue` が約束しているのは「いちばん小さいものが先頭」だけです。同じ大きさのものの順番は決まっていないので、`order` まで比べないと、先に来た人が後回しになることがあります。件数が増えても出し入れは速いままなので、毎回リスト全体を並べ替えるより向いています。",
+      "sourceChecks": [
+        {
+          "pattern": "PriorityQueue",
+          "minimum": 1,
+          "message": "`PriorityQueue` を使ってください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "注文の数を、状態ごとに数えます。**1件も無い状態も `0` と出し**、`enum` に書いた順に並べます。\n\n1. `counts` を `EnumMap` に変える\n2. 全部の状態に、先に `0` を入れておく\n3. 読み込んだ `status` の数を1増やす\n\n入力は、件数 `n`（`0` もあります）、続けて `n` 個の状態です。`3 SHIPPED NEW SHIPPED` なら、出力はこうです（出力の部分はひな形にあります）。\n\n```\nNEW=1\nPAID=0\nSHIPPED=2\nCANCELLED=0\n```",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    enum Status { NEW, PAID, SHIPPED, CANCELLED }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<Status, Integer> counts = new HashMap<>();   // ① EnumMap にする\n        // ② 全部の状態に 0 を入れる\n\n        for (int i = 0; i < n; i++) {\n            Status status = Status.valueOf(sc.next());\n            // ③ 1増やす\n        }\n        for (Map.Entry<Status, Integer> entry : counts.entrySet()) {\n            System.out.println(entry.getKey() + \"=\" + entry.getValue());\n        }\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "無い状態がある",
+              "stdin": "3 SHIPPED NEW SHIPPED",
+              "expected": "NEW=1\nPAID=0\nSHIPPED=2\nCANCELLED=0"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "0件",
+              "stdin": "0",
+              "expected": "NEW=0\nPAID=0\nSHIPPED=0\nCANCELLED=0"
+            },
+            {
+              "label": "逆の順に来る",
+              "stdin": "4 CANCELLED SHIPPED PAID NEW",
+              "expected": "NEW=1\nPAID=1\nSHIPPED=1\nCANCELLED=1"
+            },
+            {
+              "label": "1つの状態だけ",
+              "stdin": "3 PAID PAID PAID",
+              "expected": "NEW=0\nPAID=3\nSHIPPED=0\nCANCELLED=0"
+            }
+          ],
+          "hints": [
+            "`new EnumMap<>(Status.class)` で作ります。",
+            "`for (Status s : Status.values())` で回し、`counts.put(s, 0)` とします。",
+            "1増やすのは `counts.merge(status, 1, Integer::sum)` です。"
+          ],
+          "solution": "import java.util.*;\n\npublic class Main {\n    enum Status { NEW, PAID, SHIPPED, CANCELLED }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<Status, Integer> counts = new EnumMap<>(Status.class);\n        for (Status s : Status.values()) {\n            counts.put(s, 0);\n        }\n        for (int i = 0; i < n; i++) {\n            Status status = Status.valueOf(sc.next());\n            counts.merge(status, 1, Integer::sum);\n        }\n        for (Map.Entry<Status, Integer> entry : counts.entrySet()) {\n            System.out.println(entry.getKey() + \"=\" + entry.getValue());\n        }\n    }\n}\n",
+          "solutionNote": "画面や帳票に出す集計では、「0件」も大事な情報です。先に全部へ `0` を入れておけば、あとで状態を1つ増やしたときも、表示の漏れが起きません。`TreeMap` でも宣言順に並びますが、`EnumMap` は中が配列なので軽く、「キーはこの `enum` だけ」という意図も伝わります。",
+          "sourceChecks": [
+            {
+              "pattern": "EnumMap",
+              "minimum": 1,
+              "message": "`EnumMap` を使ってください。"
+            }
+          ]
         }
       ]
     },

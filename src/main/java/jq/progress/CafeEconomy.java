@@ -59,7 +59,7 @@ final class CafeEconomy {
         this.saver = saver;
     }
 
-    private static final int CAFE_ECONOMY_VERSION = 44;
+    private static final int CAFE_ECONOMY_VERSION = 45;
     /**
      * コーヒー1杯の値段。お客さん1人が買うのも、問題1問で売れるのも、同じこの1杯で数える。
      * 値段を最小の1コインにし、問題1問では500杯単位でまとめて売れることにしてある。
@@ -73,7 +73,7 @@ final class CafeEconomy {
     private static final double FIRST_CLEAR_BRAND_COMPOUND_RATE = 1.0025;
     private static final long FIRST_CLEAR_BRAND_LINEAR_BP = 80L;
     /** 復習1問あたりのブランド伸び率（復習ノート×4でも初回クリアを下回る）。 */
-    private static final double REVIEW_BRAND_COMPOUND_RATE = 1.00055;
+    private static final double REVIEW_BRAND_COMPOUND_RATE = 1.0003;
     private static final long REVIEW_BRAND_LINEAR_BP = 18L;
     /**
      * 複利で伸びるのは、この問題数まで。それより先は基礎の伸びだけにする。

@@ -19,6 +19,10 @@
     {
       "id": "32-o4",
       "text": "`join` と `CountDownLatch` でスレッドの完了を待てる（`sleep` で待たない）"
+    },
+    {
+      "id": "32-o5",
+      "text": "`ReentrantLock` を `finally` で必ず外し、取れないときに待たずにあきらめる処理を書ける"
     }
   ],
   "lessons": [
@@ -466,6 +470,148 @@
           ],
           "answer": 1,
           "explanation": "ロックなしで確認してから更新すると、そのあいだに割り込まれます。外部API呼び出しをロックの中に入れると、応答待ちのあいだ他を止めてしまいます。アプリ全体を1つのロックにすると並行処理の意味がなくなります。守りたい不変条件が壊れない**最小限**の範囲を囲むのが基本です。"
+        }
+      ]
+    },
+    {
+      "id": "32-5",
+      "title": "ReentrantLock — 待つのをあきらめられる鍵",
+      "objectiveIds": [
+        "32-o5"
+      ],
+      "explanation": "この回でできるようになること … **鍵が開くのを待ち続けて画面が固まる事故を防ぎ、「今は使えません」とすぐに返せるようになる**。\n\n## 自分で取って、自分で外す鍵\n\n`synchronized` は、鍵が開くまで **いつまでも待ちます**。途中であきらめることはできません。あきらめたり、待つ時間を決めたりしたいときは、**`ReentrantLock`** を使います。\n\n```java\nclass Counter {\n    private final ReentrantLock lock = new ReentrantLock();\n    private int count = 0;\n\n    void increment() {\n        lock.lock();            // 鍵を取る（開くまで待つ）\n        try {\n            count++;\n        } finally {\n            lock.unlock();      // 必ず外す\n        }\n    }\n}\n```\n\n`synchronized` の鍵は、かっこを抜ければ自動で外れます。こちらは自分で外すので、**`finally` に書くのが決まり** です。外し忘れると、次に鍵を取ろうとしたスレッドが全部止まります。\n\n`lock()` は `try` の外、すぐ上に書きます。\n\n## 取れなければ、あきらめる … tryLock\n\n```java\nif (!lock.tryLock()) {\n    return \"ただいま混み合っています\";     // 取れなかった。外すものは無い\n}\ntry {\n    return update();\n} finally {\n    lock.unlock();\n}\n```\n\n| 書き方 | 鍵が空いていないとき |\n|---|---|\n| `lock()` | 空くまで待つ |\n| `tryLock()` | 待たずに `false` を返す |\n| `tryLock(2, TimeUnit.SECONDS)` | 2秒まで待ち、だめなら `false` |\n\n## どちらを使うか\n\n**ふだんは `synchronized`** を使います。短く書けて、外し忘れがありません。`ReentrantLock` は、あきらめたい・待つ時間を決めたい、という理由があるときに選びます。\n\n> ⚠️ 間違えやすい点 … 同じデータを、片方では `synchronized`、もう片方では `ReentrantLock` で守っても、**別々の鍵** なので守れません。どちらかにそろえます。\n\n:::more 読むだけなら同時に入れる鍵（ReadWriteLock）\n`ReentrantReadWriteLock` は、読む鍵と書く鍵に分かれています。読む人どうしは同時に入れ、書く人がいる間だけ全員が待ちます。読むほうが圧倒的に多く、1回の読み取りに時間がかかるときだけ役に立ちます。短い処理では、ふつうの鍵のほうが速いこともあります。\n:::\n\n:::more 名前の由来と、Virtual Threadとの関係\n**`Reentrant`** は「もう一度入れる」という意味です。鍵を持っているスレッドは、同じ鍵をもう一度取れます（取った回数だけ外します）。`synchronized` も同じです。\n\nJDK 21から23までは、Virtual Thread（第34章）が `synchronized` の中で待つと、下で動くOSのスレッドまで占有しました。そのため「`ReentrantLock` に書き換える」という助言がありました。JDK 24で解消したので、新しい版ではそのための書き換えは要りません。\n:::",
+      "samples": [
+        {
+          "caption": "別のスレッドが持っている鍵は、すぐに取れない",
+          "code": "import java.util.concurrent.locks.ReentrantLock;\n\npublic class Main {\n    public static void main(String[] args) throws InterruptedException {\n        ReentrantLock lock = new ReentrantLock();\n        lock.lock();\n        try {\n            Thread other = new Thread(() ->\n                    System.out.println(\"別のスレッド: \" + lock.tryLock()));\n            other.start();\n            other.join();\n        } finally {\n            lock.unlock();\n        }\n        System.out.println(\"外したあと: \" + lock.tryLock());\n    }\n}\n"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`lock.lock()` のあとの処理で例外が起き、`unlock()` が呼ばれませんでした。次に同じ鍵を取ろうとしたスレッドはどうなりますか？",
+          "choices": [
+            "すぐに鍵を取れる",
+            "例外が投げられる",
+            "少し待つと、自動で取れる",
+            "ずっと待ち続ける"
+          ],
+          "answer": 3,
+          "explanation": "`ReentrantLock` は、外すまで持たれたままです。時間が過ぎても自動では外れず、待っている側に例外も出ません。だから `unlock()` は `finally` に書きます。例外で抜けたときに自動で外れるのは `synchronized` です。"
+        },
+        {
+          "question": "`synchronized` ではなく `ReentrantLock` を選ぶ理由として、もっともよいのはどれでしょう。",
+          "choices": [
+            "`synchronized` より、いつでも速いから",
+            "取れないときに、待たずに返したいから",
+            "書く量が減り、読みやすくなるから",
+            "鍵の外し忘れが起きないから"
+          ],
+          "answer": 1,
+          "explanation": "`tryLock()` で、待たずにあきらめたり、待つ時間を決めたりできるのが `ReentrantLock` の強みです。いつでも速いわけではありません。書く量は増え、`finally` で外す手間もかかるので、理由が無ければ `synchronized` を使います。"
+        },
+        {
+          "question": "`tryLock()` が `false` を返しました。このあと `unlock()` を呼ぶと、どうなるでしょう。",
+          "choices": [
+            "何も起きない",
+            "相手の鍵が外れる",
+            "例外になる",
+            "自分が鍵を取れる"
+          ],
+          "answer": 2,
+          "explanation": "鍵を持っていないスレッドが `unlock()` を呼ぶと、`IllegalMonitorStateException` になります。ほかのスレッドの鍵を、代わりに外すことはできません。だから `try` と `finally` は、取れたことを確かめたあとから始めます。"
+        }
+      ],
+      "task": "売上の合計を、複数のスレッドから同時に足します。今は数え漏れが起きます。`add` の中を、用意してある `lock` で守ってください。\n\n1. はじめに `lock` を取る\n2. 今ある処理を `try` に入れ、`finally` で `lock` を外す\n\nマイナスの金額では、`add` は例外を投げます。**例外が起きたときも、鍵が外れている** ことを確かめます。\n\n入力は、スレッドの数 `n`、続けて金額が `n` 個です。1つのスレッドが、自分の金額を10,000回ずつ足します。`3 1 2 -5` なら、出力はこうです。\n\n```\ntotal=30000\nerrors=1\nlocked=false\n```",
+      "starterCode": "import java.util.*;\nimport java.util.concurrent.atomic.AtomicInteger;\nimport java.util.concurrent.locks.ReentrantLock;\n\nclass Sales {\n    private final ReentrantLock lock = new ReentrantLock();\n    private int total = 0;\n\n    void add(int amount) {\n        if (amount < 0) {\n            throw new IllegalArgumentException(\"マイナスは不可\");\n        }\n        total += amount;\n    }\n\n    int total() {\n        return total;\n    }\n\n    boolean locked() {\n        return lock.isLocked();\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws InterruptedException {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Sales sales = new Sales();\n        AtomicInteger errors = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            int amount = sc.nextInt();\n            Thread t = new Thread(() -> {\n                try {\n                    for (int k = 0; k < 10000; k++) {\n                        sales.add(amount);\n                    }\n                } catch (IllegalArgumentException e) {\n                    errors.incrementAndGet();\n                }\n            });\n            t.setDaemon(true);      // 鍵を外し忘れても、プログラムは終われるように\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join(3000);\n        }\n        System.out.println(\"total=\" + sales.total());\n        System.out.println(\"errors=\" + errors.get());\n        System.out.println(\"locked=\" + sales.locked());\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "1つがマイナス",
+          "stdin": "3 1 2 -5",
+          "expected": "total=30000\nerrors=1\nlocked=false"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "4つとも正しい",
+          "stdin": "4 1 1 1 1",
+          "expected": "total=40000\nerrors=0\nlocked=false"
+        },
+        {
+          "label": "マイナスが先",
+          "stdin": "3 -1 3 4",
+          "expected": "total=70000\nerrors=1\nlocked=false"
+        },
+        {
+          "label": "1つだけ",
+          "stdin": "1 7",
+          "expected": "total=70000\nerrors=0\nlocked=false"
+        }
+      ],
+      "hints": [
+        "`lock.lock();` を最初に書き、そのすぐ下から `try {` を始めます。",
+        "`finally` の中は `lock.unlock();` の1行です。`if` の中で外すと、正常に終わったときに外れません。"
+      ],
+      "solution": "import java.util.*;\nimport java.util.concurrent.atomic.AtomicInteger;\nimport java.util.concurrent.locks.ReentrantLock;\n\nclass Sales {\n    private final ReentrantLock lock = new ReentrantLock();\n    private int total = 0;\n\n    void add(int amount) {\n        lock.lock();\n        try {\n            if (amount < 0) {\n                throw new IllegalArgumentException(\"マイナスは不可\");\n            }\n            total += amount;\n        } finally {\n            lock.unlock();\n        }\n    }\n\n    int total() {\n        return total;\n    }\n\n    boolean locked() {\n        return lock.isLocked();\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws InterruptedException {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Sales sales = new Sales();\n        AtomicInteger errors = new AtomicInteger();\n        List<Thread> threads = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            int amount = sc.nextInt();\n            Thread t = new Thread(() -> {\n                try {\n                    for (int k = 0; k < 10000; k++) {\n                        sales.add(amount);\n                    }\n                } catch (IllegalArgumentException e) {\n                    errors.incrementAndGet();\n                }\n            });\n            t.setDaemon(true);      // 鍵を外し忘れても、プログラムは終われるように\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join(3000);\n        }\n        System.out.println(\"total=\" + sales.total());\n        System.out.println(\"errors=\" + errors.get());\n        System.out.println(\"locked=\" + sales.locked());\n    }\n}\n",
+      "solutionNote": "`synchronized` は、例外で抜けても自動で鍵が外れます。`ReentrantLock` は自分で外すので、`finally` に書くことが決まりです。外し忘れると、次に鍵を取ろうとしたスレッドが **全部、永久に止まります**。`lock()` を `try` の外に置くのは、鍵を取れていないのに外してしまうのを防ぐためです。",
+      "sourceChecks": [
+        {
+          "pattern": "\\.(?:lock|tryLock|lockInterruptibly)\\s*\\(",
+          "minimum": 1,
+          "message": "`lock` を取ってから足してください。"
+        },
+        {
+          "pattern": "\\.unlock\\s*\\(",
+          "minimum": 1,
+          "message": "取った鍵は `unlock()` で外してください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "店員が座席を操作している間、予約の画面が固まってしまいます。`synchronized` だと、鍵が開くまで待ち続けるからです。\n\n`Seats` の `reserve` を、**鍵が取れなければ待たずに返す** ように直してください。用意してある `lock` を使います。\n\n1. 鍵を取れるか試す。取れなければ、すぐに `名前: ほかの人が操作中です` を返す\n2. 取れたら、今ある処理をする。終わったら、**必ず** 鍵を外す\n\n入力は、残りの席の数、命令の数、続けて命令です。\n\n| 命令 | 意味 |\n|---|---|\n| `reserve 名前` | `reserve(名前)` を呼び、結果を出力する |\n| `hold` / `release` | 店員が、別のスレッドで鍵を取る / 外す |\n\n`1 5 hold reserve ann release reserve bob reserve cho` なら、出力はこうです。\n\n```\n店員が操作を始めました\nann: ほかの人が操作中です\nbob: 予約しました（残り0）\ncho: 満席です\n```",
+          "starterCode": "import java.util.*;\nimport java.util.concurrent.locks.ReentrantLock;\n\nclass Seats {\n    final ReentrantLock lock = new ReentrantLock();\n    private int rest;\n\n    Seats(int rest) {\n        this.rest = rest;\n    }\n\n    String reserve(String name) {\n        // TODO 鍵が取れなければ、すぐに返す\n        if (rest == 0) {\n            return name + \": 満席です\";\n        }\n        rest--;\n        return name + \": 予約しました（残り\" + rest + \"）\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws InterruptedException {\n        Scanner sc = new Scanner(System.in);\n        Seats seats = new Seats(sc.nextInt());\n        int n = sc.nextInt();\n        Staff staff = new Staff(seats.lock);\n        for (int i = 0; i < n; i++) {\n            switch (sc.next()) {\n                case \"hold\" -> System.out.println(staff.hold() ? \"店員が操作を始めました\" : \"鍵が外れていません\");\n                case \"release\" -> staff.release();\n                default -> System.out.println(seats.reserve(sc.next()));\n            }\n        }\n        staff.release();\n    }\n}\n\n/** 別のスレッドで鍵を持ったままにする店員。読まなくてもよい。 */\nclass Staff {\n    private final ReentrantLock lock;\n    private java.util.concurrent.CountDownLatch leave = new java.util.concurrent.CountDownLatch(0);\n    private Thread thread = new Thread(() -> { });\n\n    Staff(ReentrantLock lock) {\n        this.lock = lock;\n    }\n\n    boolean hold() throws InterruptedException {\n        var entered = new java.util.concurrent.CountDownLatch(1);\n        var go = new java.util.concurrent.CountDownLatch(1);\n        boolean[] ok = new boolean[1];\n        leave = go;\n        thread = new Thread(() -> {\n            ok[0] = lock.tryLock();\n            entered.countDown();\n            if (ok[0]) {\n                try {\n                    go.await();\n                } catch (InterruptedException e) {\n                    Thread.currentThread().interrupt();\n                } finally {\n                    lock.unlock();\n                }\n            }\n        });\n        thread.start();\n        entered.await();\n        return ok[0];\n    }\n\n    void release() throws InterruptedException {\n        leave.countDown();\n        thread.join();\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "操作中と、操作後",
+              "stdin": "1 5 hold reserve ann release reserve bob reserve cho",
+              "expected": "店員が操作を始めました\nann: ほかの人が操作中です\nbob: 予約しました（残り0）\ncho: 満席です"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "店員がいない",
+              "stdin": "2 2 reserve ann reserve bob",
+              "expected": "ann: 予約しました（残り1）\nbob: 予約しました（残り0）"
+            },
+            {
+              "label": "予約のあとで店員が鍵を取れる",
+              "stdin": "2 4 reserve ann hold reserve bob release",
+              "expected": "ann: 予約しました（残り1）\n店員が操作を始めました\nbob: ほかの人が操作中です"
+            },
+            {
+              "label": "満席のあとでも鍵が外れている",
+              "stdin": "0 3 reserve ann hold release",
+              "expected": "ann: 満席です\n店員が操作を始めました"
+            },
+            {
+              "label": "操作中は席が減らない",
+              "stdin": "1 6 hold reserve a reserve b reserve c release reserve d",
+              "expected": "店員が操作を始めました\na: ほかの人が操作中です\nb: ほかの人が操作中です\nc: ほかの人が操作中です\nd: 予約しました（残り0）"
+            }
+          ],
+          "hints": [
+            "`if (!lock.tryLock())` の中で、操作中の文を `return` します。この時点では鍵を持っていないので、外しません。",
+            "そのあとの処理を `try` に入れ、`finally` で `lock.unlock();` とします。途中で `return` しても、`finally` は必ず通ります。"
+          ],
+          "solution": "import java.util.*;\nimport java.util.concurrent.locks.ReentrantLock;\n\nclass Seats {\n    final ReentrantLock lock = new ReentrantLock();\n    private int rest;\n\n    Seats(int rest) {\n        this.rest = rest;\n    }\n\n    String reserve(String name) {\n        if (!lock.tryLock()) {\n            return name + \": ほかの人が操作中です\";\n        }\n        try {\n            if (rest == 0) {\n                return name + \": 満席です\";\n            }\n            rest--;\n            return name + \": 予約しました（残り\" + rest + \"）\";\n        } finally {\n            lock.unlock();\n        }\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws InterruptedException {\n        Scanner sc = new Scanner(System.in);\n        Seats seats = new Seats(sc.nextInt());\n        int n = sc.nextInt();\n        Staff staff = new Staff(seats.lock);\n        for (int i = 0; i < n; i++) {\n            switch (sc.next()) {\n                case \"hold\" -> System.out.println(staff.hold() ? \"店員が操作を始めました\" : \"鍵が外れていません\");\n                case \"release\" -> staff.release();\n                default -> System.out.println(seats.reserve(sc.next()));\n            }\n        }\n        staff.release();\n    }\n}\n\n/** 別のスレッドで鍵を持ったままにする店員。読まなくてもよい。 */\nclass Staff {\n    private final ReentrantLock lock;\n    private java.util.concurrent.CountDownLatch leave = new java.util.concurrent.CountDownLatch(0);\n    private Thread thread = new Thread(() -> { });\n\n    Staff(ReentrantLock lock) {\n        this.lock = lock;\n    }\n\n    boolean hold() throws InterruptedException {\n        var entered = new java.util.concurrent.CountDownLatch(1);\n        var go = new java.util.concurrent.CountDownLatch(1);\n        boolean[] ok = new boolean[1];\n        leave = go;\n        thread = new Thread(() -> {\n            ok[0] = lock.tryLock();\n            entered.countDown();\n            if (ok[0]) {\n                try {\n                    go.await();\n                } catch (InterruptedException e) {\n                    Thread.currentThread().interrupt();\n                } finally {\n                    lock.unlock();\n                }\n            }\n        });\n        thread.start();\n        entered.await();\n        return ok[0];\n    }\n\n    void release() throws InterruptedException {\n        leave.countDown();\n        thread.join();\n    }\n}\n",
+          "solutionNote": "`tryLock()` が `false` のときは鍵を持っていないので、`unlock()` を呼ぶと `IllegalMonitorStateException` になります。`try` は、**取れたあと** から始めます。少しだけ待ちたいなら `tryLock(2, TimeUnit.SECONDS)` です。待つ時間に上限があれば、どこかで鍵を外し忘れても、画面が全部固まることは避けられます。",
+          "sourceChecks": [
+            {
+              "pattern": "tryLock\\s*\\(",
+              "minimum": 1,
+              "message": "鍵が取れるかを `tryLock()` で試してください。"
+            }
+          ]
         }
       ]
     },

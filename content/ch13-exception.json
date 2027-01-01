@@ -14,7 +14,7 @@
     },
     {
       "id": "ch13-o3",
-      "text": "`finally` がいつ実行されるかを予測して書ける"
+      "text": "おかしな値を見つけて自分で例外を投げ、`finally` がいつ実行されるかを予測して書ける"
     },
     {
       "id": "ch13-o4",
@@ -509,7 +509,7 @@
       "objectiveIds": [
         "ch13-o3"
       ],
-      "explanation": "この回でできるようになること … **ありえない値や異常な状態を見つけたときに自分で合図を出し、おかしなまま処理が進む事故を防げるようになる**。\n\n## `throw` — 「ここはおかしい」を自分で知らせる\n\nこれまでは `0` で割る・`null` に触るなど、Java 側が自動で例外を投げる場面を見てきました。\n実は **`throw`** を使うと、自分のコードからも例外を投げられます。\n\n```java\nif (n < 0) {\n    throw new IllegalArgumentException(\"マイナスは受け付けません\");\n}\n```\n\n- `new 例外クラス名(\"理由\")` で例外オブジェクトを作り、前に `throw` を付けます\n- `IllegalArgumentException` は「渡された引数がおかしい」ときに使う標準の例外です\n- `throw` が実行された瞬間、その下の行は飛ばされ、対応する `catch` へ処理が移ります\n\n## `try`・`catch`・`finally` が全部そろうとどう動くか\n\n自分で投げた例外も、通常の例外と同じように `catch` と `finally` を通ります。\n\n```java\nstatic String check(int n) {\n    try {\n        if (n < 0) {\n            throw new IllegalArgumentException(\"マイナス\");\n        }\n        return \"正常\";\n    } catch (IllegalArgumentException e) {\n        return \"異常\";\n    } finally {\n        System.out.println(\"finally\");\n    }\n}\n```\n\n- `n` が `0` 以上 … `try` → `finally` → `\"正常\"` を返す\n- `n` が `0` 未満 … `try`（`throw`） → `catch` → `finally` → `\"異常\"` を返す\n\nどちらの道を通っても、戻り値が返る直前に `finally` が1回だけ走ります。\n\n> 💡 **`throw`**（いま例外を投げる命令）と、次のレッスン `13-4` で学ぶ **`throws`**（このメソッドは例外を投げるかもしれないという宣言）は1文字違いですが別物です。",
+      "explanation": "この回でできるようになること … **ありえない値や異常な状態を見つけたときに自分で合図を出し、おかしなまま処理が進む事故を防げるようになる**。\n\n## `throw` — 「ここはおかしい」を自分で知らせる\n\nこれまでは `0` で割る・`null` に触るなど、Java 側が自動で例外を投げる場面を見てきました。\n実は **`throw`** を使うと、自分のコードからも例外を投げられます。\n\n```java\nif (n < 0) {\n    throw new IllegalArgumentException(\"マイナスは受け付けません\");\n}\n```\n\n- `new 例外クラス名(\"理由\")` で例外オブジェクトを作り、前に `throw` を付けます\n- `IllegalArgumentException` は「渡された引数がおかしい」ときに使う標準の例外です\n- `throw` が実行された瞬間、その下の行は飛ばされ、対応する `catch` へ処理が移ります\n\n## `try`・`catch`・`finally` が全部そろうとどう動くか\n\n自分で投げた例外も、通常の例外と同じように `catch` と `finally` を通ります。\n\n```java\nstatic String check(int n) {\n    try {\n        if (n < 0) {\n            throw new IllegalArgumentException(\"マイナス\");\n        }\n        return \"正常\";\n    } catch (IllegalArgumentException e) {\n        return \"異常\";\n    } finally {\n        System.out.println(\"finally\");\n    }\n}\n```\n\n- `n` が `0` 以上 … `try` → `finally` → `\"正常\"` を返す\n- `n` が `0` 未満 … `try`（`throw`） → `catch` → `finally` → `\"異常\"` を返す\n\nどちらの道を通っても、戻り値が返る直前に `finally` が1回だけ走ります。\n\n## `null` を入り口で断る — `Objects.requireNonNull`\n\n`null` は、入ってきたときではなく、**あとで使ったとき** に落ちます。そのころには、どこから来た `null` なのか分かりません。受け取ったその場で断ります。\n\n```java\nMember(String name) {\n    this.name = Objects.requireNonNull(name, \"name は必須です\");\n}\n```\n\n`name` が `null` なら、2つ目に書いた理由で `NullPointerException` を投げます。`null` でなければ、`name` をそのまま返します。`import java.util.Objects;` が要ります。\n\n> 💡 **`throw`**（いま例外を投げる命令）と、次のレッスン `13-4` で学ぶ **`throws`**（このメソッドは例外を投げるかもしれないという宣言）は1文字違いですが別物です。",
       "samples": [
         {
           "caption": "3つのブロックの通り方を見る",
@@ -634,6 +634,48 @@
               "pattern": "throw\\s+new\\s+IllegalArgumentException",
               "minimum": 2,
               "message": "おかしな個数のときは、2つの場合とも `throw new IllegalArgumentException(...)` で投げてください。"
+            }
+          ]
+        },
+        {
+          "kind": "applied",
+          "task": "予約を受け付けたあとで、名札を作るときに落ちる不具合がありました。名前が `null` のまま、受け付けてしまったからです。\n\n`Reservation` のコンストラクタを直して、**受け付ける前に** 断ってください。解説の `Objects.requireNonNull` を使います。\n\n| 項目 | `null` のときの理由 |\n|---|---|\n| `name` | `名前がありません` |\n| `drink` | `飲み物がありません` |\n\n両方とも `null` なら、`name` のほうの理由になります。\n\n入力は、名前と飲み物です。`-` は「未入力」のしるしで、ひな形が `null` に変えます。`- latte` なら、出力はこうです。\n\n```\n受け付けできません: 名前がありません\n```\n\n`ann latte` のように両方あれば、次の2行になります。\n\n```\n受け付けました\nANN / LATTE\n```",
+          "starterCode": "import java.util.*;\n\nclass Reservation {\n    private final String name;\n    private final String drink;\n\n    Reservation(String name, String drink) {\n        this.name = name;       // TODO null なら、ここで断る\n        this.drink = drink;     // TODO こちらも\n    }\n\n    String label() {\n        return name.toUpperCase() + \" / \" + drink.toUpperCase();\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = read(sc);\n        String drink = read(sc);\n\n        Reservation reservation;\n        try {\n            reservation = new Reservation(name, drink);\n        } catch (NullPointerException e) {\n            System.out.println(\"受け付けできません: \" + e.getMessage());\n            return;\n        }\n        System.out.println(\"受け付けました\");\n        try {\n            System.out.println(reservation.label());\n        } catch (NullPointerException e) {\n            System.out.println(\"あとから落ちました\");\n        }\n    }\n\n    /** 「-」は、未入力（null）のしるし。 */\n    static String read(Scanner sc) {\n        String word = sc.next();\n        return word.equals(\"-\") ? null : word;\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "名前が無い",
+              "stdin": "- latte",
+              "expected": "受け付けできません: 名前がありません"
+            },
+            {
+              "label": "両方ある",
+              "stdin": "ann latte",
+              "expected": "受け付けました\nANN / LATTE"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "飲み物が無い",
+              "stdin": "ann -",
+              "expected": "受け付けできません: 飲み物がありません"
+            },
+            {
+              "label": "両方とも無い",
+              "stdin": "- -",
+              "expected": "受け付けできません: 名前がありません"
+            }
+          ],
+          "hints": [
+            "`this.name = Objects.requireNonNull(name, \"名前がありません\");` と書きます。`null` でなければ、`name` がそのまま返って入ります。",
+            "`drink` も同じ形です。上から順に調べるので、`name` を先に書きます。"
+          ],
+          "solution": "import java.util.*;\n\nclass Reservation {\n    private final String name;\n    private final String drink;\n\n    Reservation(String name, String drink) {\n        this.name = Objects.requireNonNull(name, \"名前がありません\");\n        this.drink = Objects.requireNonNull(drink, \"飲み物がありません\");\n    }\n\n    String label() {\n        return name.toUpperCase() + \" / \" + drink.toUpperCase();\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = read(sc);\n        String drink = read(sc);\n\n        Reservation reservation;\n        try {\n            reservation = new Reservation(name, drink);\n        } catch (NullPointerException e) {\n            System.out.println(\"受け付けできません: \" + e.getMessage());\n            return;\n        }\n        System.out.println(\"受け付けました\");\n        try {\n            System.out.println(reservation.label());\n        } catch (NullPointerException e) {\n            System.out.println(\"あとから落ちました\");\n        }\n    }\n\n    /** 「-」は、未入力（null）のしるし。 */\n    static String read(Scanner sc) {\n        String word = sc.next();\n        return word.equals(\"-\") ? null : word;\n    }\n}\n",
+          "solutionNote": "間違いは、**起きた場所のいちばん近く** で知らせると直しやすくなります。理由を書いておけば、どの項目が `null` だったのかもすぐ分かります。利用者の入力の間違いには、`IllegalArgumentException` や入力チェックを使います。`requireNonNull` は「ここに `null` が来るのは、呼び出し側のプログラムの間違い」という場所に向いています。",
+          "sourceChecks": [
+            {
+              "pattern": "requireNonNull",
+              "minimum": 1,
+              "message": "`null` を断るのに `Objects.requireNonNull` を使ってください。"
             }
           ]
         }
