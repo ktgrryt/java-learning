@@ -892,6 +892,27 @@ const KEYS = {
     })()`);
     check(!pane.missing && pane.inline === '' && pane.maxHeight === 'none' && pane.sameAsBox,
       `プロジェクト型（${projectTask.lessonId}#${projectTask.taskId}）の編集欄は列の高さのまま`, pane);
+
+    // ファイル一覧とコードの境目。一覧を細くしたぶんコードが広がり、幅は覚えておく
+    const split = await ev(`(() => {
+      const host = document.querySelector('#task-' + ${JSON.stringify(projectTask.taskId)} + ' .project-editor');
+      const bar = host.querySelector('.project-file-split');
+      const at = () => ({ list: host.querySelector('.project-file-list').offsetWidth,
+        work: host.querySelector('.project-file-work').offsetWidth,
+        saved: localStorage.getItem('jq-project-files') });
+      const press = key => bar.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      const first = at();
+      press('ArrowLeft'); press('ArrowLeft');
+      const narrow = at();
+      for (let i = 0; i < 200; i++) { press('ArrowRight'); }
+      const wide = at();
+      bar.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      return { first, narrow, wide, reset: at() };
+    })()`);
+    check(split.narrow.list < split.first.list && split.narrow.work > split.first.work
+      && split.narrow.saved === String(split.narrow.list) && split.wide.work >= 230
+      && split.reset.list === split.first.list && split.reset.saved === null,
+      'ファイル一覧とコードの境目を動かせて、幅を覚え、ダブルクリックで元に戻る', split);
   }
 
   // 解説のサンプルコードはボタンを押さずにそのまま編集でき、変更が入ったときだけ

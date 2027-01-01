@@ -63,6 +63,95 @@
     dir.dirs.forEach(compactDirs);
   }
 
+  // ---- ファイル一覧とコードの境目 ------------------------------------------
+
+  /**
+   * ファイル一覧の幅（px）。動かすまでは何も入れず、CSSの既定の幅に任せる。
+   * 割合ではなくpxで覚えるのは、窓や問題文の幅を変えたときに、増えたぶんをコードへ回すため。
+   */
+  var LIST_SPLIT = { key: 'jq-project-files', css: '--file-list', min: 100, work: 240, step: 16 };
+
+  function savedListWidth() {
+    var saved = NaN;
+    try { saved = parseFloat(localStorage.getItem(LIST_SPLIT.key)); } catch (e) { /* 既定で足りる */ }
+    return isFinite(saved) ? Math.max(LIST_SPLIT.min, saved) : null;
+  }
+
+  /** 幅を変えるつまみ。問題文とコードの境目（app.js の attachTaskReadSplit）と同じ操作にしてある。 */
+  function buildListSplit(host) {
+    var bar = document.createElement('div');
+    bar.className = 'project-file-split';
+    bar.tabIndex = 0;
+    bar.setAttribute('role', 'separator');
+    bar.setAttribute('aria-orientation', 'vertical');
+    bar.setAttribute('aria-label', 'ファイル一覧とコードの幅を調整');
+    bar.setAttribute('aria-valuemin', 0);
+    bar.setAttribute('aria-valuemax', 100);
+    bar.title = 'ドラッグで幅を調整（ダブルクリックで元に戻す）';
+
+    var size = savedListWidth();        // null は既定の幅
+    function listWidth() { return host.querySelector('.project-file-list').getBoundingClientRect().width; }
+    function paint(target) {
+      if (size === null) { target.style.removeProperty(LIST_SPLIT.css); }
+      else { target.style.setProperty(LIST_SPLIT.css, size + 'px'); }
+    }
+    function announce() {
+      var total = host.clientWidth;
+      if (total > 0) { bar.setAttribute('aria-valuenow', Math.round(listWidth() / total * 100)); }
+    }
+    function resize(next) {
+      var max = Math.max(LIST_SPLIT.min, host.clientWidth - LIST_SPLIT.work);
+      size = Math.round(Math.min(max, Math.max(LIST_SPLIT.min, next)));
+      paint(host);
+      announce();
+    }
+    function save() {
+      try {
+        if (size === null) { localStorage.removeItem(LIST_SPLIT.key); }
+        else { localStorage.setItem(LIST_SPLIT.key, String(size)); }
+      } catch (e) { /* 使えなくても困らない */ }
+      // 同じレッスンのほかの問題も、もう組み立ててある
+      Array.prototype.forEach.call(document.querySelectorAll('.project-editor'), paint);
+    }
+    paint(host);
+
+    var grab = 0;                       // 掴んだ位置と境目のずれ。足さないと、掴んだだけで動く
+    var moved = false;
+    bar.addEventListener('focus', announce);
+    bar.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      bar.focus();
+      bar.setPointerCapture(e.pointerId);
+      grab = listWidth() - e.clientX;
+      moved = false;
+      bar.classList.add('is-dragging');
+      document.body.classList.add('is-col-resizing');
+    });
+    bar.addEventListener('pointermove', function (e) {
+      if (!bar.hasPointerCapture(e.pointerId)) { return; }
+      moved = true;
+      resize(e.clientX + grab);
+    });
+    bar.addEventListener('lostpointercapture', function () {
+      bar.classList.remove('is-dragging');
+      document.body.classList.remove('is-col-resizing');
+      if (moved) { save(); }
+    });
+    bar.addEventListener('dblclick', function () {
+      size = null;
+      save();
+      announce();
+    });
+    bar.addEventListener('keydown', function (e) {
+      var step = e.key === 'ArrowRight' ? LIST_SPLIT.step : (e.key === 'ArrowLeft' ? -LIST_SPLIT.step : 0);
+      if (!step) { return; }
+      e.preventDefault();
+      resize(listWidth() + step);
+      save();
+    });
+    return bar;
+  }
+
   /** project問題用のファイルナビゲータと、ファイルごとの軽量エディタ。 */
   function ProjectEditor(host, project) {
     this.host = host;
@@ -79,6 +168,7 @@
     this.host.classList.add('project-editor');
     this.host.innerHTML = '<div class="project-file-list" role="tablist" aria-label="プロジェクトのファイル"></div>' +
       '<div class="project-file-work"></div>';
+    this.host.insertBefore(buildListSplit(this.host), this.host.lastChild);
     var list = this.host.querySelector('.project-file-list');
     var work = this.host.querySelector('.project-file-work');
     this._renderFileTree(list);

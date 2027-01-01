@@ -624,8 +624,10 @@ pre.code-plain { color: var(--text); }
 .project-editor {
   display: grid;
   /* 左の列は、字下げ＋「GreetingReadiness.java」＋「編集」の札が入る幅にしてある。
-     ここを狭めると、いちばん見たい編集対象の名前から先に省略されはじめる */
-  grid-template-columns: minmax(190px, 30%) minmax(0, 1fr);
+     既定をこれより狭めると、いちばん見たい編集対象の名前から先に省略されはじめる。
+     --file-list は境目のつまみで決めた幅。窓を狭めてもコードに240pxは残す（project-editor.js と同じ値） */
+  --file-list-room: max(100px, calc(100% - 240px));
+  grid-template-columns: min(var(--file-list, max(190px, 30%)), var(--file-list-room)) 1px minmax(0, 1fr);
   min-height: 360px;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -637,9 +639,39 @@ pre.code-plain { color: var(--text); }
   min-height: 100%;
   max-height: 520px;
   overflow: auto;
-  border-right: 1px solid var(--border);
+  container-type: inline-size;
   background: var(--bg-elev-2);
 }
+/* 一覧を細くしたら、札よりファイル名を残す。編集できることは色と吹き出しでも分かる */
+@container (max-width: 160px) {
+  .project-file-row .project-file-mode { display: none; }
+}
+/* 一覧とコードの境目。線は1pxのまま、掴める幅だけを両側へ広げる
+   （左は一覧のスクロールバーに重なるので控えめにする） */
+.project-file-split {
+  position: relative;
+  z-index: 3;
+  background: var(--border);
+  cursor: col-resize;
+  touch-action: none;
+}
+.project-file-split::before {
+  content: "";
+  position: absolute;
+  inset: 0 -7px 0 -3px;
+}
+.project-file-split::after {
+  content: "";
+  position: absolute;
+  inset: 0 -1px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.project-file-split:hover::after,
+.project-file-split:focus-visible::after,
+.project-file-split.is-dragging::after { opacity: 1; }
+.project-file-split:focus-visible { outline: none; }
 /* フォルダの行とファイルの行。字下げの段数は JS が --depth で渡す。
    横幅は200px前後しかないので、1行1件の高さを詰めて木の形を見せることに使う。 */
 .project-file-row {
@@ -844,11 +876,11 @@ pre.code-plain { color: var(--text); }
 
 @media (max-width: 760px) {
   .project-editor { grid-template-columns: 1fr; }
+  .project-file-split { display: none; }
   /* 一覧は上に回る。横に並べる形にはしない（フォルダの木は縦に読むもの） */
   .project-file-list {
     min-height: 0;
     max-height: 184px;
-    border-right: 0;
     border-bottom: 1px solid var(--border);
   }
   .preflight-actions { align-items: stretch; flex-direction: column; }
