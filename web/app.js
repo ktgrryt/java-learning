@@ -5173,7 +5173,7 @@
         ? '<span>' + kind + '効果発動中</span>'
         : (isNew ? '<span class="cafe-item-badge-new">' + kind + 'NEW · 新発見</span>' : '<span>' + kind + '発見済み</span>');
 
-      return '<article class="cafe-item-card' + (item.owned ? ' owned' : '') + (item.id === CROWN_ITEM ? ' crown' : '')
+      return '<article class="cafe-item-card' + (item.owned ? ' owned' : '')
         + (isNew ? ' newly-discovered' + (cafeItemsFreshOpen ? ' fresh-new' : '') : '')
         + '" data-item="' + esc(item.id) + '">' +
         '<div class="cafe-item-icon">' + cafeIconHtml('item', item) + '</div>' +
