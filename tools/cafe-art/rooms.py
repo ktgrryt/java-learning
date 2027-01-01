@@ -191,7 +191,12 @@ def opening(F, x, z, w, h, n, t, kind, wl):
         for i in range(c):
             for j in range(rr):
                 px, pz = x - r + (i + .5) * w / c, z + (j + .5) * h / rr
-                if pz > cz and math.hypot(abs(px - x) + w / c / 2, pz - cz) > r * 1.02:
+                a, b = w / c / 2 - .0175, h / rr / 2 - .0175
+                if pz + b > cz and math.hypot(abs(px - x) + a, pz + b - cz) > r - .03:      # 弓形に掛かる升は、弓に沿って切る。抜くと隅が黒く残る
+                    top = [(u, min(pz + b, cz + math.sqrt(max(0, (r - .03) ** 2 - (u - x) ** 2)))) for u in (px + a - a * k / 5 for k in range(11))]
+                    top = [(u, v) for u, v in top if v > pz - b + .01]
+                    if len(top) > 1:
+                        prism([(top[-1][0], pz - b), (top[0][0], pz - b)] + top, -.01, .01, mat(cs[(i * 2 + j * 3 + (i * j) % 2) % 6], .3, emit=1.0), F @ T((0, .08, 0)) @ R(90, 'X'), 0)
                     continue
                 q[cs[(i * 2 + j * 3 + (i * j) % 2) % 6]].append(((px, .08, pz), (w / c - .035, .02, h / rr - .035)))
         for col, v in q.items():

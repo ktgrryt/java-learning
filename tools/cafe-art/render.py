@@ -1156,11 +1156,20 @@ def goods(lt, a):
     """コレクション棚に並ぶ品。自分の升に立たせて1つずつ、棚に落ちる影ごと描く。位置は棚の足元から測る。"""
     from PIL import Image
     ims, at = [], {}
+    only = a.only.split(',') if a.only else None
+    if only:        # 描き直さない品は、いまのシートからそのまま切り出す
+        now = Image.open(os.path.join(a.out, 'goods-%s.webp' % lt)).convert('RGBA')
+        was = art(os.path.join(a.out, 'art.js'))['goods'][lt]
     n = {'day': 4, 'dusk': 7, 'night': 9, 'space': 14}[lt]
     x, y, z = showcase.SPOT[n]
     M, o0 = T((x, y, z)), foot(n)
     for i, k in enumerate(ITEMS):
         if a.put and k not in a.put.split(','):
+            continue
+        if only and k not in only:
+            b = was[k]
+            ims.append((k, now.crop((b[0], b[1], b[0] + b[4] * CLOSE, b[1] + b[5] * CLOSE))))
+            at[k] = b[2:]
             continue
         p = os.path.join(a.work, 'goods-%s-%s.png' % (lt, k))
         kit.reset(sum(map(ord, k)))
@@ -1550,7 +1559,7 @@ if __name__ == '__main__':
     q.add_argument('ids', nargs='*', help='shop/room/shelf/thumb はランク、goods/props/decor/casts/actors は day dusk night space、icons は空か decor')
     q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
     q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
-    q.add_argument('--only', default='', help='props/decor/icons: この品だけを描き直し、残りはいまのシートから引き継ぐ（カンマ区切り）')
+    q.add_argument('--only', default='', help='props/decor/goods/icons: この品だけを描き直し、残りはいまのシートから引き継ぐ（カンマ区切り）')
     q.add_argument('--keep', action='store_true', help='props/icons: work に絵が残っている品は描き直さない')
     q.add_argument('--samples', type=int, default=96)
     q.add_argument('--scale', type=float, default=1.0)
