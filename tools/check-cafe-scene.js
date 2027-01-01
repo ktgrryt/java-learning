@@ -282,7 +282,7 @@ ok('絵の無い品（後から足した品など）は空で返し、画面が�
   scene.icon(scene.propOf('sales', { tier: 99 })) === '' && scene.icon(scene.propOf('item', { id: 'no_such_item' })) === '');
 
 // ---- 買って置く飾り: すべてに4つの光の絵があり、置く側（店内か店の外）にだけ出ること
-var decor = listed(/new CafeDecor\("(\w+)", "([^"]+)", "[^"]+", "[^"]*", [\d_]+L, "(\w+)"\)/g)
+var decor = listed(/new CafeDecor\("(\w+)", "([^"]+)", "[^"]+", "[^"]*", [\d_e]+L?, "(\w+)"\)/g)
   .map(function (m) { return { id: m[1], name: m[2], slot: m[3] }; });
 var slots = {};
 decor.forEach(function (each) { (slots[each.slot] = slots[each.slot] || []).push(each.id); });

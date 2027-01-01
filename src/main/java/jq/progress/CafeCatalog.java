@@ -510,7 +510,7 @@ final class CafeCatalog {
             new CafeDecor("starrug", "星空の敷物", "🌙", "夜空の上を歩いているみたい。", 22_000_000_000_000_000L, "rug"),
             new CafeDecor("gramophone", "ラッパの蓄音機", "📯", "少しかすれた音が、店になじみます。", 120_000L, "floor"),
             new CafeDecor("aquarium", "熱帯魚の水そう", "🐠", "待ち時間も、あっという間。", 320_000_000_000L, "floor"),
-            new CafeDecor("grandpiano", "グランドピアノ", "🎹", "週末は、生演奏の夜。", 1.0e19, "floor"),
+            new CafeDecor("grandpiano", "グランドピアノ", "🎹", "週末は、生演奏の夜。", 1e19, "floor"),
             new CafeDecor("boardsign", "黒板の立て看板", "🪧", "今日のおすすめを手書きで。", 8_000L, "sign"),
             new CafeDecor("cupsign", "カップの看板", "☕", "遠くからでも見つかる大きなカップ。", 700_000L, "sign"),
             new CafeDecor("neonsign", "ネオンの看板", "💡", "暗くなるほどよく光ります。", 26_000_000_000L, "sign"),
