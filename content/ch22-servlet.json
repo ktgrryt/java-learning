@@ -784,45 +784,49 @@
             "ch22-o5"
           ],
           "kind": "applied",
-          "task": "【実践】検索した言葉を、安全な形でHTMLに出します。\n\n1. `escape` … `&`、`<`、`>` を、この順に `&amp;`、`&lt;`、`&gt;` に置き換える。`null` なら空文字を返す\n2. `doGet` … Content-Typeを `text/html; charset=UTF-8` にして、`検索: ` と、置き換えた `q` を出力する\n\n入力は、リクエストの1行です。`GET /search?q=<b>` なら、出力はこうです。\n\n```\n200 OK\n+ Content-Type: text/html; charset=UTF-8\n検索: &lt;b&gt;\n```",
-          "starterCode": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/search\")\npublic class Main extends HttpServlet {\n    static String escape(String s) {\n        // TODO null なら空文字。3つの文字を置き換えて返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        // ② Content-Type を決めて、結果を出力する\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).showHeaders().serve();\n    }\n}\n",
+          "task": "【実践】検索の画面では、入力した言葉を **入力欄の中に残しておく** と親切です。`value=\"…\"` の中に、安全な形で入れてください。\n\n1. `escape` … `&`、`\"`、`<`、`>` を、この順に `&amp;`、`&quot;`、`&lt;`、`&gt;` に置き換える\n2. `doGet` … `q` が無いか、空白だけなら `400`。メッセージは `検索する言葉を入れてください`\n3. あれば、Content-Typeを `text/html; charset=UTF-8` にして、`<input name=\"q\" value=\"言葉\">` の形で出力する\n\n入力は、リクエストの1行です。`%22` は `\"` を、URLで送れる形に置き換えたものです。`GET /search?q=%22java%22` なら、出力はこうです。\n\n```\n200 OK\n+ Content-Type: text/html; charset=UTF-8\n<input name=\"q\" value=\"&quot;java&quot;\">\n```",
+          "starterCode": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/search\")\npublic class Main extends HttpServlet {\n    static String escape(String s) {\n        // TODO: 4つの文字を置き換えて返す\n        return s;\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        // TODO: 言葉が無ければ 400。あれば、入力欄に入れて出力する\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).showHeaders().serve();\n    }\n}\n",
           "visibleCases": [
             {
-              "label": "通常文字",
-              "stdin": "GET /search?q=java",
-              "expected": "200 OK\n+ Content-Type: text/html; charset=UTF-8\n検索: java"
+              "label": "引用符で囲んだ言葉",
+              "stdin": "GET /search?q=%22java%22",
+              "expected": "200 OK\n+ Content-Type: text/html; charset=UTF-8\n<input name=\"q\" value=\"&quot;java&quot;\">"
             },
             {
-              "label": "タグ",
-              "stdin": "GET /search?q=<b>",
-              "expected": "200 OK\n+ Content-Type: text/html; charset=UTF-8\n検索: &lt;b&gt;"
+              "label": "言葉が無い",
+              "stdin": "GET /search",
+              "expected": "400 Bad Request\n! 検索する言葉を入れてください"
             }
           ],
           "hiddenCases": [
             {
-              "label": "アンパサンド",
-              "stdin": "GET /search?q=%26b",
-              "expected": "200 OK\n+ Content-Type: text/html; charset=UTF-8\n検索: &amp;b"
+              "label": "ふつうの言葉",
+              "stdin": "GET /search?q=latte",
+              "expected": "200 OK\n+ Content-Type: text/html; charset=UTF-8\n<input name=\"q\" value=\"latte\">"
             },
             {
-              "label": "パラメータなし",
-              "stdin": "GET /search",
-              "expected": "200 OK\n+ Content-Type: text/html; charset=UTF-8\n検索: "
+              "label": "入力欄から抜け出そうとする",
+              "stdin": "GET /search?q=%22%3E%3Cscript%3E",
+              "expected": "200 OK\n+ Content-Type: text/html; charset=UTF-8\n<input name=\"q\" value=\"&quot;&gt;&lt;script&gt;\">"
+            },
+            {
+              "label": "&を含む",
+              "stdin": "GET /search?q=a%26b",
+              "expected": "200 OK\n+ Content-Type: text/html; charset=UTF-8\n<input name=\"q\" value=\"a&amp;b\">"
+            },
+            {
+              "label": "空白だけ",
+              "stdin": "GET /search?q=%20",
+              "expected": "400 Bad Request\n! 検索する言葉を入れてください"
             }
           ],
           "hints": [
-            "①は、`null` なら `\"\"` を返し、`&`、`<`、`>` の順に `replace` をつなぎます。",
-            "②は `res.setContentType(\"text/html; charset=UTF-8\");` を、本文を出す**前**に呼びます。"
+            "`escape` は、`s.replace(\"&\", \"&amp;\")` から始めて、`.replace(\"\\\"\", \"&quot;\")` などをつなげます。",
+            "言葉が無いときは `res.sendError(HttpServletResponse.SC_BAD_REQUEST, \"…\")` のあと、`return;` で終わります。",
+            "出力は `\"<input name=\\\"q\\\" value=\\\"\" + escape(q) + \"\\\">\"` です。文字列の中の `\"` は `\\\"` と書きます。"
           ],
-          "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/search\")\npublic class Main extends HttpServlet {\n    static String escape(String s) {\n        if (s == null) {\n            return \"\";\n        }\n        return s.replace(\"&\", \"&amp;\")\n                .replace(\"<\", \"&lt;\")\n                .replace(\">\", \"&gt;\");\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        res.setContentType(\"text/html; charset=UTF-8\");\n        res.getWriter().println(\"検索: \" + escape(req.getParameter(\"q\")));\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).showHeaders().serve();\n    }\n}\n",
-          "solutionNote": "検索語のようにユーザー入力をそのまま HTML に埋め込む箇所は XSS の温床になるため、必ず `&` → `<` → `>` の順でエスケープしてから出力します。出力前に `Content-Type` と `UTF-8` を指定する順序も大切です。",
-          "sourceChecks": [
-            {
-              "pattern": "\\bsetContentType\\s*\\(",
-              "minimum": 1,
-              "message": "文字化けを防ぐため `setContentType` で charset まで指定してください。"
-            }
-          ]
+          "solution": "import jakarta.servlet.annotation.WebServlet;\nimport jakarta.servlet.http.*;\nimport java.io.*;\n\n@WebServlet(\"/search\")\npublic class Main extends HttpServlet {\n    static String escape(String s) {\n        return s.replace(\"&\", \"&amp;\")\n                .replace(\"\\\"\", \"&quot;\")\n                .replace(\"<\", \"&lt;\")\n                .replace(\">\", \"&gt;\");\n    }\n\n    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {\n        String q = req.getParameter(\"q\");\n        if (q == null || q.isBlank()) {\n            res.sendError(HttpServletResponse.SC_BAD_REQUEST, \"検索する言葉を入れてください\");\n            return;\n        }\n        res.setContentType(\"text/html; charset=UTF-8\");\n        res.getWriter().println(\"<input name=\\\"q\\\" value=\\\"\" + escape(q) + \"\\\">\");\n    }\n\n    public static void main(String[] args) {\n        MiniWeb.app().register(Main.class).showHeaders().serve();\n    }\n}\n",
+          "solutionNote": "`value=\"…\"` の中では、`<` よりも **`\"` のほうが危険** です。置き換えないと、`\">` と入れるだけで入力欄が閉じ、その後ろに好きなタグを書けてしまいます。文章の中に出すか、属性の中に出すかで、危ない文字が変わります。実務では、テンプレートの自動エスケープに任せるのが確実です。"
         },
         {
           "objectiveIds": [

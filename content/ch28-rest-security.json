@@ -576,50 +576,54 @@
             "ch28-o3"
           ],
           "kind": "applied",
-          "task": "【実践】注文を見てよい人かどうかを、上から順に調べます。\n\n| 条件 | 出力 |\n|---|---|\n| `caller` が `-`（ログインしていない） | `401 Unauthorized` |\n| `role` が `admin`、または `caller` が `owner` と同じ | `200 OK` |\n| それ以外 | `403 Forbidden` |\n\n入力は、`caller`（見ようとしている人）、`role`（役割）、`owner`（持ち主）の3語です。`alice user alice` なら `200 OK`、`alice user bob` なら `403 Forbidden` です。",
-          "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        String role = sc.next();\n        String owner = sc.next();\n        // TODO 上から順に調べて出力する\n    }\n}\n",
+          "task": "【実践】注文を1件返す `find` を書きます。今度は、**他人の注文は「有ること」も教えません**。番号を順に試して、有る番号を探られるのを防ぐためです。上から順に調べてください。\n\n| 条件 | 返す文字 |\n|---|---|\n| `caller` が `-`（ログインしていない） | `401 Unauthorized` |\n| その番号の注文が無い | `404 Not Found` |\n| `role` が `admin`、または `caller` が注文の持ち主 | `200 ラテ` のように、商品の名前を付ける |\n| それ以外（他人の注文） | `404 Not Found`（`403` にしない） |\n\n注文は `ORDERS` に入っています。\n\n入力は、`caller`（見ようとしている人）、`role`（役割）、注文の番号です。`alice user 1` なら `200 ラテ`、`alice user 2` なら `404 Not Found` です。",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    record Order(String owner, String item) { }\n\n    static final Map<Integer, Order> ORDERS = Map.of(\n            1, new Order(\"alice\", \"ラテ\"),\n            2, new Order(\"bob\", \"紅茶\"));\n\n    /** 注文を1件取得する要求への返事。 */\n    static String find(String caller, String role, int id) {\n        // TODO: 上から順に調べて返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(find(sc.next(), sc.next(), sc.nextInt()));\n    }\n}\n",
           "visibleCases": [
             {
-              "label": "所有者",
-              "stdin": "alice user alice",
-              "expected": "200 OK"
+              "label": "自分の注文",
+              "stdin": "alice user 1",
+              "expected": "200 ラテ"
             },
             {
-              "label": "別人",
-              "stdin": "alice user bob",
-              "expected": "403 Forbidden"
+              "label": "他人の注文",
+              "stdin": "alice user 2",
+              "expected": "404 Not Found"
             }
           ],
           "hiddenCases": [
             {
               "label": "管理者",
-              "stdin": "admin admin bob",
-              "expected": "200 OK"
+              "stdin": "root admin 2",
+              "expected": "200 紅茶"
             },
             {
-              "label": "未認証",
-              "stdin": "- user alice",
+              "label": "ログインしていない",
+              "stdin": "- user 1",
               "expected": "401 Unauthorized"
+            },
+            {
+              "label": "無い番号",
+              "stdin": "bob user 9",
+              "expected": "404 Not Found"
+            },
+            {
+              "label": "ログインせずに無い番号",
+              "stdin": "- user 9",
+              "expected": "401 Unauthorized"
+            },
+            {
+              "label": "管理者でも無い番号",
+              "stdin": "root admin 9",
+              "expected": "404 Not Found"
             }
           ],
           "hints": [
-            "ログインしていない人を、先に断ります。`caller.equals(\"-\")` なら `401 Unauthorized` と出力して `return;` です。",
-            "次に、`role.equals(\"admin\") || caller.equals(owner)` なら `200 OK`、そうでなければ `403 Forbidden` です。"
+            "ログインしていない人を、先に断ります。`caller.equals(\"-\")` なら、すぐに `return` します。",
+            "`ORDERS.get(id)` は、無い番号なら `null` を返します。持ち主を調べる前に確かめます。",
+            "見てよいのは、`role.equals(\"admin\") || caller.equals(order.owner())` のときだけです。"
           ],
-          "solution": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        String role = sc.next();\n        String owner = sc.next();\n        if (caller.equals(\"-\")) {\n            System.out.println(\"401 Unauthorized\");\n            return;\n        }\n        boolean allowed = role.equals(\"admin\") || caller.equals(owner);\n        System.out.println(allowed ? \"200 OK\" : \"403 Forbidden\");\n    }\n}\n",
-          "solutionNote": "認証（誰か：`401`）を認可（権限があるか：`403`）より先に判定する順序が重要です。認可では「管理者（`admin`）またはリソースの所有者本人（`caller.equals(owner)`）」のチェックにより、他人の注文IDを推測する IDOR 攻撃を防げます。",
-          "sourceChecks": [
-            {
-              "pattern": "\\|\\|",
-              "minimum": 1,
-              "message": "「adminである **または** 所有者である」なので `||` でつないでください。"
-            },
-            {
-              "pattern": "\\.equals\\s*\\(",
-              "minimum": 2,
-              "message": "文字列の比較は `equals` です（`==` は同じインスタンスかを見るだけです）。"
-            }
-          ]
+          "solution": "import java.util.*;\n\npublic class Main {\n    record Order(String owner, String item) { }\n\n    static final Map<Integer, Order> ORDERS = Map.of(\n            1, new Order(\"alice\", \"ラテ\"),\n            2, new Order(\"bob\", \"紅茶\"));\n\n    /** 注文を1件取得する要求への返事。 */\n    static String find(String caller, String role, int id) {\n        if (caller.equals(\"-\")) {\n            return \"401 Unauthorized\";\n        }\n        Order order = ORDERS.get(id);\n        if (order == null) {\n            return \"404 Not Found\";\n        }\n        if (role.equals(\"admin\") || caller.equals(order.owner())) {\n            return \"200 \" + order.item();\n        }\n        return \"404 Not Found\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(find(sc.next(), sc.next(), sc.nextInt()));\n    }\n}\n",
+          "solutionNote": "他人の注文に `403` を返すと、「その番号の注文は有る」と教えることになります。無い番号と同じ `404` にすれば、区別が付きません。**一方で、自分の権限が足りない操作（一般の人が管理画面を開くなど）には、`403` が合います。** どちらにするかは、有ることを知られて困るかで決めます。"
         },
         {
           "objectiveIds": [

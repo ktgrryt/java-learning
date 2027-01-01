@@ -587,51 +587,49 @@
             "ch27-o3"
           ],
           "kind": "applied",
-          "task": "【実践】同じキーの注文は、何回届いても1つしか作らないようにします。1回目の結果は `done` に入れておきます。\n\n- 初めてのキーなら … 注文番号を1つ進めて `Order` を作り、`done` に入れて、`created key=… order=… item=…` と出力する\n- 2回目からのキーなら … **1回目の結果** を使って、`replay key=… order=… item=…` と出力する\n\n入力は、件数 `n`（`0` 以上）と、`n` 組の「キー 商品名」です。`2 k1 book k1 changed` なら、出力はこうです。\n\n```\ncreated key=k1 order=1 item=book\nreplay key=k1 order=1 item=book\n```",
-          "starterCode": "import java.util.*;\n\nrecord Order(int number, String item) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), sequence = 0;\n        Map<String, Order> done = new LinkedHashMap<>();\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            String item = sc.next();\n            // TODO 初めてのキーか調べて、作るか、前の結果を使うか\n        }\n    }\n}\n",
+          "task": "【実践】在庫のある商品の注文を、**二重にも、在庫を超えても** 売らないようにします。同じ注文は、同じキーで何回も届きます。\n\n| 場合 | すること |\n|---|---|\n| 初めてのキー | 購入数が在庫以下なら、在庫を減らして `ok rest=残り`。足りなければ、在庫を変えずに `ng rest=残り`。どちらの結果も `done` に入れる |\n| 2回目からで、購入数が1回目と同じ | 在庫を変えず、**1回目の結果** をそのまま出力する |\n| 2回目からで、購入数が1回目と違う | 在庫を変えず、`conflict` と出力する（キーの使い間違いなので、受け付けない） |\n\n入力は、1行目が在庫の数、2行目からが「キー 購入数」です（購入数は1以上。0行もあります）。在庫が `5` で、`k1 3`、`k1 3`、`k2 4` なら、出力はこうです。\n\n```\nok rest=2\nok rest=2\nng rest=2\n```",
+          "starterCode": "import java.util.*;\n\n/** 1回目に届いた内容と、そのときの結果。 */\nrecord Done(int count, String result) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int stock = sc.nextInt();\n        Map<String, Done> done = new HashMap<>();\n        while (sc.hasNext()) {\n            String key = sc.next();\n            int count = sc.nextInt();\n            // TODO: 初めてのキーか、前と同じ内容かで分ける\n        }\n    }\n}\n",
           "visibleCases": [
             {
-              "label": "再送",
-              "stdin": "3 k1 book k2 pen k1 changed",
-              "expected": "created key=k1 order=1 item=book\ncreated key=k2 order=2 item=pen\nreplay key=k1 order=1 item=book"
+              "label": "同じ注文の再送と、在庫切れ",
+              "stdin": "5\nk1 3\nk1 3\nk2 4",
+              "expected": "ok rest=2\nok rest=2\nng rest=2"
             },
             {
-              "label": "1件",
-              "stdin": "1 a cup",
-              "expected": "created key=a order=1 item=cup"
+              "label": "同じキーで、数が違う",
+              "stdin": "5\nk1 3\nk1 1\nk2 2",
+              "expected": "ok rest=2\nconflict\nok rest=0"
             }
           ],
           "hiddenCases": [
             {
-              "label": "すべて再送",
-              "stdin": "3 x book x pen x pc",
-              "expected": "created key=x order=1 item=book\nreplay key=x order=1 item=book\nreplay key=x order=1 item=book"
+              "label": "在庫ちょうど",
+              "stdin": "3\na 3\nb 1",
+              "expected": "ok rest=0\nng rest=0"
             },
             {
-              "label": "空",
-              "stdin": "0",
+              "label": "在庫切れの注文の再送",
+              "stdin": "2\na 5\nb 2\na 5",
+              "expected": "ng rest=2\nok rest=0\nng rest=2"
+            },
+            {
+              "label": "在庫が減ったあとの再送",
+              "stdin": "9\na 2\nb 3\na 2",
+              "expected": "ok rest=7\nok rest=4\nok rest=7"
+            },
+            {
+              "label": "注文が無い",
+              "stdin": "4",
               "expected": ""
             }
           ],
           "hints": [
-            "`Order order = done.get(key);` で、前に受けたキーかを調べます。`null` なら初めてです。",
-            "初めてなら `new Order(++sequence, item)` を作り、`done.put(key, order);` で覚えて `created` と出力します。",
-            "2回目は、いま届いた `item` ではなく、前の `order.item()` を使って `replay` と出力します。"
+            "まず `Done before = done.get(key);` で、前に届いたキーかを調べます。`null` なら初めてです。",
+            "初めてなら、在庫を調べて結果の文を作り、`done.put(key, new Done(count, result))` で覚えてから出力します。",
+            "2回目からは在庫に触りません。`before.count() == count` なら `before.result()`、違えば `conflict` です。"
           ],
-          "solution": "import java.util.*;\n\nrecord Order(int number, String item) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt(), sequence = 0;\n        Map<String, Order> done = new LinkedHashMap<>();\n        for (int i = 0; i < n; i++) {\n            String key = sc.next();\n            String item = sc.next();\n            Order order = done.get(key);\n            if (order == null) {\n                order = new Order(++sequence, item);\n                done.put(key, order);\n                System.out.println(\"created key=\" + key + \" order=\" + order.number() + \" item=\" + order.item());\n            } else {\n                System.out.println(\"replay key=\" + key + \" order=\" + order.number() + \" item=\" + order.item());\n            }\n        }\n    }\n}\n",
-          "solutionNote": "`done.containsKey(key)`（または `done.get(key)` が `null` かどうか）で初回と再送を判定し、初回だけ `++sequence` して `done.put(key, order)` に記録します。再送時に2回目の `item` で上書きしない点が冪等性の要です。",
-          "sourceChecks": [
-            {
-              "pattern": "\\.get\\s*\\(",
-              "minimum": 1,
-              "message": "まず `get` で「すでに処理したキーか」を確かめてください。これが冪等性の判定です。"
-            },
-            {
-              "pattern": "\\.put\\s*\\(",
-              "minimum": 1,
-              "message": "初めてのキーは採番した結果を `put` で残してください。"
-            }
-          ]
+          "solution": "import java.util.*;\n\n/** 1回目に届いた内容と、そのときの結果。 */\nrecord Done(int count, String result) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int stock = sc.nextInt();\n        Map<String, Done> done = new HashMap<>();\n        while (sc.hasNext()) {\n            String key = sc.next();\n            int count = sc.nextInt();\n            Done before = done.get(key);\n            if (before == null) {\n                boolean enough = count <= stock;\n                if (enough) {\n                    stock -= count;\n                }\n                String result = (enough ? \"ok\" : \"ng\") + \" rest=\" + stock;\n                done.put(key, new Done(count, result));\n                System.out.println(result);\n            } else if (before.count() == count) {\n                System.out.println(before.result());\n            } else {\n                System.out.println(\"conflict\");\n            }\n        }\n    }\n}\n",
+          "solutionNote": "`ng` の結果も覚えておくのは、再送のたびに答えが変わらないようにするためです。**同じキーで内容が違う** ときに黙って1回目の結果を返すと、利用者は新しい注文が通ったと思い込みます。本番では、在庫の更新と結果の保存を1つのトランザクションにまとめ、キーには一意制約を付けます。"
         }
       ]
     }

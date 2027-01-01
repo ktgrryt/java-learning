@@ -716,13 +716,14 @@
       ],
       "explanation": "この回でできるようになること … **機能選定・入力チェック・健康確認を組み合わせ、長期運用に耐えるOpen Libertyアプリを仕上げられるようになる**。\n\nOpen Libertyを使える状態とは、Jakarta RESTのコードを書けるだけでなく、必要なサーバーFeatureを説明し、ランタイム更新と仕様更新を分け、Healthとテストを運用へ組み込める状態です。\n\n演習後は`labs/frameworks/open-liberty/README.md`に沿って実アプリを起動し、`server.xml`のFeatureとJavaコードのアノテーションを1個ずつ対応付けてください。次に`mpConfig`で挨拶prefixを外部化し、ReadinessをDOWNへ変えたときの監視レスポンスを確認すると、設定・アプリ・運用の関係を実感できます。",
       "samples": [],
-      "task": "注文アプリを動かす `server.xml` を、1枚仕上げます。\n\n1. `<featureManager>` に、アプリが使っている機能を1つずつ書く\n\n| 使っているもの | Feature |\n|---|---|\n| `@Path`（Jakarta REST） | `restfulWS-4.0` |\n| `@Inject`（CDI） | `cdi-4.1` |\n| `@Valid`（Validation） | `validation-3.1` |\n| JSONの変換（JSON-B） | `jsonb-3.0` |\n| `@Readiness`（MicroProfile Health） | `mpHealth-4.0` |\n\n2. `<httpEndpoint>` を書く。`id` は `defaultHttpEndpoint`、`host` は `*`、`httpPort` は `9080`、`httpsPort` は `9443`\n3. `<webApplication>` を書く。`location` は `orders.war`、`contextRoot` は `/`\n\n`jakartaee-11.0` のような、まとめて有効にする書き方は使いません。\n\n`<webApplication>` は、どのWARを、どのURLで動かすかを決める行です。`<httpEndpoint>` と同じように、`<webApplication location=\"…\" contextRoot=\"…\"/>` と属性で書きます。",
+      "task": "【基本】前の担当者が残した `server.xml` です。注文アプリを動かすと、3つの問題がありました。直してください。\n\n1. **使わない機能まで動き、起動が遅い** … まとめて有効にする書き方をやめ、次の5つに合うFeatureだけを、1つずつ書く\n\n| アプリが使っているもの |\n|---|\n| `@Path`（Jakarta REST） |\n| `@Inject`（CDI） |\n| `@Valid`（Validation） |\n| JSONの変換（JSON-B） |\n| `@Readiness`（MicroProfile Health） |\n\n2. **ほかのPCから、つながらない** … `<httpEndpoint>` の `host` を `*` にする。HTTPのポートは `9080`、HTTPSのポートは `9443` にする\n3. **アプリが見つからず、URLも違う** … `<webApplication>` の `location` を `orders.war`、`contextRoot` を `/` にする\n\nFeatureの名前と版は、61-2の表にあります。`id` の `defaultHttpEndpoint` は変えません。",
       "hints": [
-        "`<httpEndpoint>` と `<webApplication>` は `<featureManager>` の外、`<server>` の直下へ置きます。属性は要素の中へ `名前=\"値\"` の形で書きます。",
-        "featureは5つで、`@Readiness` を使うので `mpHealth-4.0` も要ります。一括指定を使わないので、APIとfeatureを1対1で対応させます。"
+        "Featureは5つです。`jakartaee-11.0` を消し、もう書いてある `cdi-4.1` に、残りの4つを足します。",
+        "`@Readiness` は、Jakarta EEではなくMicroProfileのものです。`mpHealth-4.0` を書きます。",
+        "`host=\"localhost\"` は、同じPCからの接続だけを受け付けます。HTTPとHTTPSで、同じポートは使えません。"
       ],
       "solution": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<server description=\"Orders API\">\n  <featureManager>\n    <feature>restfulWS-4.0</feature>\n    <feature>cdi-4.1</feature>\n    <feature>validation-3.1</feature>\n    <feature>jsonb-3.0</feature>\n    <feature>mpHealth-4.0</feature>\n  </featureManager>\n\n  <httpEndpoint id=\"defaultHttpEndpoint\" host=\"*\" httpPort=\"9080\" httpsPort=\"9443\"/>\n\n  <webApplication location=\"orders.war\" contextRoot=\"/\"/>\n</server>\n",
-      "solutionNote": "`server.xml` の `<featureManager>` にアプリが実際に使う Jakarta EE / MicroProfile の Feature だけを列挙することで、起動時間・メモリ消費・攻撃対象面を最小限に抑えられます。",
+      "solutionNote": "`jakartaee-11.0` は手軽ですが、使わない機能も読み込みます。しかも、MicroProfile Healthは入っていません。**使うものだけを並べる** と、起動が速くなり、脆弱性が見つかったときに影響を調べる範囲も狭くなります。コンテナの中で `host=\"localhost\"` のままにすると、外からつながらなくなります。",
       "kind": "applied",
       "extraTasks": [
         {
@@ -795,7 +796,7 @@
       ],
       "quiz": [],
       "type": "artifact",
-      "starterContent": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<server description=\"Orders API\">\n  <featureManager>\n    <!-- TODO: 使っているAPIに対応するfeatureを5つ入れる -->\n  </featureManager>\n\n  <!-- TODO: 待ち受けの設定を書く -->\n\n  <!-- TODO: アプリの配置を書く -->\n</server>\n",
+      "starterContent": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<server description=\"Orders API\">\n  <featureManager>\n    <feature>jakartaee-11.0</feature>\n    <feature>cdi-4.1</feature>\n  </featureManager>\n\n  <httpEndpoint id=\"defaultHttpEndpoint\" host=\"localhost\" httpPort=\"9080\" httpsPort=\"9080\"/>\n\n  <webApplication location=\"order.war\" contextRoot=\"/orders\"/>\n</server>\n",
       "artifact": {
         "path": "src/main/liberty/config/server.xml",
         "format": "xml",

@@ -1,0 +1,727 @@
+{
+  "id": "ch77",
+  "title": "生成AIと開発する",
+  "subtitle": "AIに頼み、確かめ、安全に取り込む",
+  "emoji": "🤝",
+  "objectives": [
+    {
+      "id": "ch77-o1",
+      "text": "AIの書いたコードを依頼の条件と突き合わせ、例では動くのに本番で外れる箇所を直せる"
+    },
+    {
+      "id": "ch77-o2",
+      "text": "境目の値を選んだテストと、元の動きとの比べ合わせで、AIの案をふるいにかけられる"
+    },
+    {
+      "id": "ch77-o3",
+      "text": "AIに渡す前に鍵や個人情報を伏せ、勧められたライブラリを確かめてから足せる"
+    },
+    {
+      "id": "ch77-o4",
+      "text": "AIエージェントの操作を許可・確認・禁止に分け、変更の気を付ける所を見つけられる"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "77-1",
+      "title": "AIのコードは、なぜもっともらしく間違うのか",
+      "objectiveIds": [
+        "ch77-o1"
+      ],
+      "explanation": "この回でできるようになること … **AIが書いたコードを鵜呑みにせず、例では動くのに本番で外れる箇所を、自分で見つけて直せるようになる**。\n\n## AIは、実行せずに書いている\n\nコードを書く生成AIは、大量の文章とコードから学んだ **モデル** です。やっていることは「ここまでの文に続きそうな語を選ぶ」のくり返しです。\n\n- 書いたコードを、動かして確かめたとは限らない\n- あなたのプロジェクトの決まりや、学習したあとに出た版は、渡さなければ知らない\n- 分からないときも、自信がありそうな文で答える\n\nだから「もっともらしいが間違い」が混ざります。これを **ハルシネーション** と呼びます。\n\n## よくある間違いと、見つけ方\n\n| 間違い | 見つけ方 |\n|---|---|\n| 無いメソッドやクラスを使う | コンパイルすれば分かる |\n| 古い書き方（`javax.servlet` など） | 使っている版の公式文書と比べる |\n| 0件・境界・大きい値で外れる | その値のテストを書く |\n| 例外を握りつぶして、先へ進む | `catch` の中を読む |\n| 頼んでいない仕様を、勝手に決める | 依頼の条件と1つずつ突き合わせる |\n\n**上の2つは道具が教えてくれますが、下の3つは動いてしまいます。** 時間をかけて見るのは、こちらです。\n\n## 頼み方で、外れを減らす\n\n足りない条件は、AIが想像で埋めます。次の5つを先に渡します。\n\n```text\n目的: 注文の一覧から、商品ごとの個数を数えたい\n前提: Java 21。外部ライブラリは足さない。Order は下に貼った record\n条件: 個数の多い順。同じ個数なら商品名の順。注文が0件なら空のリスト\n例:   [ラテ2, 紅茶1, ラテ1] → [ラテ=3, 紅茶=1]\n範囲: 変えてよいのは OrderCounter だけ\n```\n\n一度に大きく頼まず、**自分が読んで確かめられる大きさ** に分けます。\n\n> 💡 分からない部分は「なぜこう書いたか」「どんな入力で失敗するか」を聞き返せます。ただし、その答えも正しいとは限りません。最後は実行して確かめます。",
+      "samples": [
+        {
+          "caption": "小さい数では合うのに、大きい数で外れる",
+          "code": "public class Main {\n    public static void main(String[] args) {\n        Integer a = 127, b = 127;\n        Integer c = 128, d = 128;\n        System.out.println(\"127: \" + (a == b));\n        System.out.println(\"128: \" + (c == d));\n        System.out.println(\"equals: \" + c.equals(d));\n    }\n}\n"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "AIが書いたコードに `text.reverseWords()` という、`String` に無いメソッドがありました。なぜ、こういうことが起きますか？",
+          "choices": [
+            "ネットの接続が切れ、途中までしか読めなかったから",
+            "続きそうな語を選んでいて、有るかは見ていないから",
+            "Javaの版が新しすぎると、メソッドが消えるから",
+            "プログラムが長すぎて、名前を省いたから"
+          ],
+          "answer": 1,
+          "explanation": "AIは「続きそうな語」を選んで書きます。有りそうな名前でも、実際に有るとは限りません。この種の間違いはコンパイルで分かるので、まず動かします。"
+        },
+        {
+          "question": "AIのコードがコンパイルでき、AIが付けてきた例でも正しい結果が出ました。次にすることはどれですか？",
+          "choices": [
+            "そのまま取り込む",
+            "AIに「正しいですか」と聞き、「はい」なら取り込む",
+            "0件や境界など、依頼の条件から選んだ値で試す",
+            "変数名を自分の好みに直す"
+          ],
+          "answer": 2,
+          "explanation": "AIが付けた例は、AIが思い付いた範囲だけです。条件から自分で選んだ値で試します。AIに聞き返しても、もっともらしい答えが返るだけで、確かめたことにはなりません。"
+        },
+        {
+          "question": "「注文を集計するメソッドを作って」とだけ頼んだら、キャンセル済みの注文も数えるコードが返ってきました。いちばんよい直し方はどれですか？",
+          "choices": [
+            "除く条件と、入力と結果の例を渡して頼み直す",
+            "「もっと良くして」と頼む",
+            "同じ文で何度も頼み、合うものを待つ",
+            "キャンセルの注文を、データから消す"
+          ],
+          "answer": 0,
+          "explanation": "書いていない条件は、AIが想像で埋めます。「キャンセルは数えない」と例を渡せば、外れが減ります。「もっと良くして」では、何が足りないかが伝わりません。"
+        }
+      ],
+      "task": "AIに「バーコードの読み取り結果で、**続けて** 同じ商品番号が来たら1つにまとめて」と頼みました。返ってきた `squeeze` は、小さい番号では正しく動きます。ところがお店で使うと、二重に残る番号がありました。\n\n`squeeze` の間違いを見つけて直してください。まず「試しに実行」で、どんな番号のときに外れるかを確かめましょう。\n\n入力は、個数 `n`（0以上）、続けて `n` 個の商品番号（整数）です。\n\n例: `4 1001 1001 7 7` → `[1001, 7]`",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    /** AIが書いたコード。続けて同じ番号が来たら、1つにまとめる。 */\n    static List<Integer> squeeze(List<Integer> ids) {\n        List<Integer> result = new ArrayList<>();\n        Integer last = null;\n        for (Integer id : ids) {\n            if (id != last) {\n                result.add(id);\n            }\n            last = id;\n        }\n        return result;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> ids = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            ids.add(sc.nextInt());\n        }\n        System.out.println(squeeze(ids));\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "お店で使っている番号",
+          "stdin": "4 1001 1001 7 7",
+          "expected": "[1001, 7]"
+        },
+        {
+          "label": "小さい番号",
+          "stdin": "5 3 3 3 5 3",
+          "expected": "[3, 5, 3]"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "127と128の境目",
+          "stdin": "4 127 127 128 128",
+          "expected": "[127, 128]"
+        },
+        {
+          "label": "離れて同じ番号",
+          "stdin": "3 2000 7 2000",
+          "expected": "[2000, 7, 2000]"
+        },
+        {
+          "label": "0件",
+          "stdin": "0",
+          "expected": "[]"
+        },
+        {
+          "label": "1件だけ",
+          "stdin": "1 5000",
+          "expected": "[5000]"
+        }
+      ],
+      "hints": [
+        "外れるのは、大きい番号が続いたときです。`Integer` どうしを、何で比べているかを見ます。",
+        "`==` や `!=` は、同じ入れ物かどうかを比べます。小さい数だけは入れ物が使い回されるので、たまたま合います。",
+        "`last` は最初 `null` です。`!id.equals(last)` のように、`null` にならない `id` のほうから呼びます。"
+      ],
+      "solution": "import java.util.*;\n\npublic class Main {\n    /** AIが書いたコード。続けて同じ番号が来たら、1つにまとめる。 */\n    static List<Integer> squeeze(List<Integer> ids) {\n        List<Integer> result = new ArrayList<>();\n        Integer last = null;\n        for (Integer id : ids) {\n            if (!id.equals(last)) {\n                result.add(id);\n            }\n            last = id;\n        }\n        return result;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> ids = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            ids.add(sc.nextInt());\n        }\n        System.out.println(squeeze(ids));\n    }\n}\n",
+      "solutionNote": "`Integer` の `==` は、-128〜127では合い、それより大きいと外れます。**コンパイルも通り、手元で試した例も合う** ので、読んだだけでは見落とします。AIのコードは、本番で来る大きさの値でも試します。`id.intValue() != last` は、最初の `null` で落ちます。",
+      "extraTasks": [
+        {
+          "task": "AIに「1日の気温の最高と平均を出して」と頼みました。AIが付けてきた例（`20 30` → `最高 30 平均 25.0`）では合っています。しかし、依頼の条件と突き合わせると、足りないところがあります。`report` を直してください。\n\n**依頼の条件**\n\n- 最高は、いちばん高い気温。**冬は全部がマイナスの日もある**\n- 平均は、小数第1位まで（例: 20と31なら `25.5`）\n- 1件も無い日は `記録なし`\n\n入力は、件数 `n`（0以上）、続けて `n` 個の気温（マイナスもある整数）です。\n\n例: `2 20 31` → `最高 31 平均 25.5`",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** AIが書いたコード。気温の最高と平均を「最高 31 平均 28.5」の形にする。 */\n    static String report(List<Integer> temperatures) {\n        int max = 0;\n        int sum = 0;\n        for (int t : temperatures) {\n            max = Math.max(max, t);\n            sum += t;\n        }\n        double average = sum / temperatures.size();\n        return \"最高 \" + max + \" 平均 \" + String.format(\"%.1f\", average);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> temperatures = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            temperatures.add(sc.nextInt());\n        }\n        System.out.println(report(temperatures));\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "平均が割り切れない",
+              "stdin": "2 20 31",
+              "expected": "最高 31 平均 25.5"
+            },
+            {
+              "label": "AIが付けてきた例",
+              "stdin": "2 20 30",
+              "expected": "最高 30 平均 25.0"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "全部マイナス",
+              "stdin": "3 -5 -2 -4",
+              "expected": "最高 -2 平均 -3.7"
+            },
+            {
+              "label": "0件",
+              "stdin": "0",
+              "expected": "記録なし"
+            },
+            {
+              "label": "1件だけ",
+              "stdin": "1 -3",
+              "expected": "最高 -3 平均 -3.0"
+            },
+            {
+              "label": "0度をはさむ",
+              "stdin": "3 -1 0 1",
+              "expected": "最高 1 平均 0.0"
+            }
+          ],
+          "hints": [
+            "条件を1つずつ、コードのどの行が受け持つか探します。受け持つ行が無い条件が、抜けです。",
+            "`int max = 0;` から始めると、0より低い気温は最高になれません。",
+            "`int` どうしの割り算は、小数が切り捨てられてから `double` に入ります。割る前に `(double) sum` とします。"
+          ],
+          "solution": "import java.util.*;\n\npublic class Main {\n    /** AIが書いたコード。気温の最高と平均を「最高 31 平均 28.5」の形にする。 */\n    static String report(List<Integer> temperatures) {\n        if (temperatures.isEmpty()) {\n            return \"記録なし\";\n        }\n        int max = Integer.MIN_VALUE;\n        int sum = 0;\n        for (int t : temperatures) {\n            max = Math.max(max, t);\n            sum += t;\n        }\n        double average = (double) sum / temperatures.size();\n        return \"最高 \" + max + \" 平均 \" + String.format(\"%.1f\", average);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> temperatures = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            temperatures.add(sc.nextInt());\n        }\n        System.out.println(report(temperatures));\n    }\n}\n",
+          "solutionNote": "3つとも、AIが自分で付けた例では表に出ません。**AIが付けた例やテストは、AIが思い付いた範囲しか確かめていない** ので、条件の表から自分で値を選びます。`0件`・`全部マイナス`・`割り切れない` は、集計のコードでいつも試す値です。",
+          "kind": "applied",
+          "objectiveIds": [
+            "ch77-o1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "77-2",
+      "title": "AIのコードを、テストで確かめる",
+      "objectiveIds": [
+        "ch77-o2"
+      ],
+      "explanation": "この回でできるようになること … **AIの案をテストでふるいにかけ、読むだけでは気付けない間違いを、取り込む前に落とせるようになる**。\n\n## 先に、合格の条件をテストにする\n\nコードより先にテストを書くと、AIへの依頼文にも、合格の判定にも使えます。\n\n```java\n@Test\nvoid 三千円ちょうどから送料は無料() {\n    assertEquals(500, fee(2999));\n    assertEquals(0, fee(3000));\n}\n```\n\n**境目の両側** を1組で確かめるのがこつです。`2999` と `3000` を並べれば、`>` と `>=` の書き間違いを見分けられます。`1000` と `5000` では、どちらの書き方でも通ってしまいます。\n\n## テストまでAIに任せるときの落とし穴\n\n| 起きること | 防ぎ方 |\n|---|---|\n| コードを見てテストを書き、**間違いごと正解にする** | 期待する値は、仕様から自分で決める |\n| 落ちたテストを、期待する値のほうを変えて通す | テストの変更は、コードの変更と分けて読む |\n| 何も確かめないテストが増える | わざとコードを壊し、**落ちること** を見る |\n\nAIに書いてもらうなら、仕様の文章だけを渡し、実装は見せないほうが、間違いを写しにくくなります。\n\n## 書き直しは、元の動きと比べる\n\n「動きを変えずに、読みやすくして」と頼んだときは、仕様のテストが無いこともあります。そのときは **元のコードを残し、たくさんの入力で結果を比べます**。\n\n```java\nfor (int price = 0; price <= 10_000; price++) {\n    assertEquals(oldPoint(price), newPoint(price), \"price=\" + price);\n}\n```\n\n機械に比べさせれば、1万通りでも一瞬です。違いが出た最初の入力が、そのまま調べる手がかりになります。\n\n> ⚠️ 間違えやすい点 … テストに通ったことは、「試した入力では合っている」という意味です。読みやすさ・安全・速さは、テストでは分かりません。**人が読む作業は残ります**。",
+      "samples": [],
+      "quiz": [
+        {
+          "question": "AIの作った割引のコードに、AIがテストも付けてくれました。10件とも合格です。まず確かめることはどれですか？",
+          "choices": [
+            "テストの件数が、10件より多いか",
+            "期待する値が、仕様のとおりか",
+            "テストの名前が日本語か",
+            "実行にかかった時間"
+          ],
+          "answer": 1,
+          "explanation": "AIがコードを見ながらテストを書くと、コードの間違いをそのまま「正しい値」にしてしまいます。期待する値を仕様と突き合わせて、初めて合格に意味が出ます。"
+        },
+        {
+          "question": "「18歳以上なら買える」を確かめます。`>` と `>=` の書き間違いを見つけられる組はどれですか？",
+          "choices": [
+            "10歳と30歳",
+            "16歳と20歳",
+            "19歳と20歳",
+            "17歳と18歳"
+          ],
+          "answer": 3,
+          "explanation": "違いが出るのは、ちょうど18歳だけです。1つ下の17歳と並べると、境目がどこにあるかを両側から確かめられます。"
+        },
+        {
+          "question": "AIに「テストが落ちるので直して」と頼むと、全部合格になりました。差分を見ると、変わったのはテストの期待する値だけです。どうしますか？",
+          "choices": [
+            "全部合格になったので、このまま取り込む",
+            "信用できないテストなので、全部消す",
+            "変更を戻し、コードのほうを直す",
+            "同じ文で頼み、別の直し方を出させる"
+          ],
+          "answer": 2,
+          "explanation": "落ちたテストは「コードが仕様と違う」と教えてくれていました。期待する値を変えると、その知らせが消えるだけです。仕様のほうが変わったのでない限り、直すのはコードです。"
+        }
+      ],
+      "rubric": [
+        "test"
+      ],
+      "task": "AIに送料の計算を頼むと、案が6つ返ってきました。`check` に `assertEquals` を並べて、**条件に合う案だけが合格する** テストを作ってください。\n\n**条件**\n\n- 一般の客は、合計が3000円以上なら送料0円。それより少なければ500円\n- 会員は、合計が2000円以上なら送料0円。それより少なければ500円\n\n`fee.of(合計, 会員なら true)` で送料が分かります。案を読み比べて見分けるのではなく、どんな書き方で来ても見分けられる値を選びます。\n\n入力は、確かめる案の名前（`A`〜`F`）が空白区切りで1個以上です。\n\n例: `A B` → 1行目に `A: 合格`、2行目に `B: 不合格`",
+      "starterCode": "import static org.junit.jupiter.api.Assertions.assertEquals;\n\nimport java.util.*;\n\npublic class Main {\n    interface Fee {\n        int of(int total, boolean member);\n    }\n\n    /** AIが出した6つの案。この中は直さない。 */\n    static final Map<String, Fee> PLANS = Map.of(\n            \"A\", (total, member) -> total >= (member ? 2000 : 3000) ? 0 : 500,\n            \"B\", (total, member) -> (member ? total >= 2000 : total > 3000) ? 0 : 500,\n            \"C\", (total, member) -> total >= 3000 ? 0 : 500,\n            \"D\", (total, member) -> member || total >= 3000 ? 0 : 500,\n            \"E\", (total, member) -> total >= 2000 ? 0 : 500,\n            \"F\", (total, member) -> {\n                int limit = 3000;\n                if (member) limit = 2000;\n                return total < limit ? 500 : 0;\n            });\n\n    /** 案が条件に合うかを確かめる。合わなければ assertEquals が失敗する。 */\n    static void check(Fee fee) {\n        // TODO: 一般の客の境目を、両側から確かめる\n        // TODO: 会員の境目を、両側から確かめる\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNext()) {\n            String name = sc.next();\n            try {\n                check(PLANS.get(name));\n                System.out.println(name + \": 合格\");\n            } catch (AssertionError e) {\n                System.out.println(name + \": 不合格\");\n            }\n        }\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "正しい案と、境目を間違えた案",
+          "stdin": "A B",
+          "expected": "A: 合格\nB: 不合格"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "会員の条件が抜けた案",
+          "stdin": "C",
+          "expected": "C: 不合格"
+        },
+        {
+          "label": "会員なら必ず無料の案",
+          "stdin": "D",
+          "expected": "D: 不合格"
+        },
+        {
+          "label": "一般の客にも会員の条件を使う案",
+          "stdin": "E",
+          "expected": "E: 不合格"
+        },
+        {
+          "label": "書き方が違う、正しい案",
+          "stdin": "F",
+          "expected": "F: 合格"
+        },
+        {
+          "label": "全部まとめて",
+          "stdin": "A B C D E F",
+          "expected": "A: 合格\nB: 不合格\nC: 不合格\nD: 不合格\nE: 不合格\nF: 合格"
+        }
+      ],
+      "hints": [
+        "境目は2つあります。一般の客の3000円と、会員の2000円です。",
+        "境目の1つにつき、ちょうどの値と、1円少ない値の2つを確かめます。",
+        "`assertEquals(500, fee.of(2999, false));` のように、期待する値を先に書きます。全部で4行です。"
+      ],
+      "solution": "import static org.junit.jupiter.api.Assertions.assertEquals;\n\nimport java.util.*;\n\npublic class Main {\n    interface Fee {\n        int of(int total, boolean member);\n    }\n\n    /** AIが出した6つの案。この中は直さない。 */\n    static final Map<String, Fee> PLANS = Map.of(\n            \"A\", (total, member) -> total >= (member ? 2000 : 3000) ? 0 : 500,\n            \"B\", (total, member) -> (member ? total >= 2000 : total > 3000) ? 0 : 500,\n            \"C\", (total, member) -> total >= 3000 ? 0 : 500,\n            \"D\", (total, member) -> member || total >= 3000 ? 0 : 500,\n            \"E\", (total, member) -> total >= 2000 ? 0 : 500,\n            \"F\", (total, member) -> {\n                int limit = 3000;\n                if (member) limit = 2000;\n                return total < limit ? 500 : 0;\n            });\n\n    /** 案が条件に合うかを確かめる。合わなければ assertEquals が失敗する。 */\n    static void check(Fee fee) {\n        assertEquals(500, fee.of(2999, false));\n        assertEquals(0, fee.of(3000, false));\n        assertEquals(500, fee.of(1999, true));\n        assertEquals(0, fee.of(2000, true));\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNext()) {\n            String name = sc.next();\n            try {\n                check(PLANS.get(name));\n                System.out.println(name + \": 合格\");\n            } catch (AssertionError e) {\n                System.out.println(name + \": 不合格\");\n            }\n        }\n    }\n}\n",
+      "solutionNote": "4行だけで、5種類の書き方を見分けられます。`B` は `3000` ちょうど、`C` は会員の `2000`、`D` は会員の `1999`、`E` は一般の `2999` で落ちます。`A` と `F` は書き方が違うのに、どちらも合格します。**良いテストは、書き方ではなく結果を見ます。**",
+      "libs": [
+        "junit-jupiter"
+      ],
+      "extraTasks": [
+        {
+          "task": "AIに「ポイント計算を、動きを変えずに読みやすくして」と頼みました。元の `oldPoint` と、書き直した `newPoint` の結果を比べる `firstDifference` を書いてください。2つの計算は直しません。\n\n- 金額は `from` 円から `to` 円まで1円ずつ、それぞれの金額でランク `0` `1` `2` の順に比べます\n- 最初に違った所を `50円 ランク1: 元0 新1` の形で返します\n- 全部同じなら `違いなし` を返します\n\n入力は、`from` と `to`（0以上の整数。`from` は `to` 以下）です。\n\n例: `0 100` → `34円 ランク2: 元0 新1`",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 元のコード。正しく動いているので、これを基準にする。 */\n    static int oldPoint(int price, int rank) {\n        int point = price / 100 * (rank + 1);\n        if (price >= 5000) {\n            point += 50;\n        }\n        return point;\n    }\n\n    /** AIが「読みやすく」書き直したコード。 */\n    static int newPoint(int price, int rank) {\n        int bonus = price >= 5000 ? 50 : 0;\n        return price * (rank + 1) / 100 + bonus;\n    }\n\n    /** from〜to円、ランク0〜2の全部で比べ、最初に違った所を返す。無ければ「違いなし」。 */\n    static String firstDifference(int from, int to) {\n        // TODO: 金額とランクを全部試し、最初に違った所を返す\n        return \"違いなし\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(firstDifference(sc.nextInt(), sc.nextInt()));\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "違いが見つかる",
+              "stdin": "0 100",
+              "expected": "34円 ランク2: 元0 新1"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "違いの無い範囲",
+              "stdin": "0 33",
+              "expected": "違いなし"
+            },
+            {
+              "label": "ランク2だけが違う",
+              "stdin": "34 49",
+              "expected": "34円 ランク2: 元0 新1"
+            },
+            {
+              "label": "終わりの金額も試す",
+              "stdin": "20 34",
+              "expected": "34円 ランク2: 元0 新1"
+            },
+            {
+              "label": "100円ちょうどだけ",
+              "stdin": "100 100",
+              "expected": "違いなし"
+            },
+            {
+              "label": "5000円をまたぐ",
+              "stdin": "4990 5060",
+              "expected": "4990円 ランク1: 元98 新99"
+            }
+          ],
+          "hints": [
+            "金額の `for` の中に、ランクの `for` を入れます。",
+            "終わりの `to` 円も試すので、`price <= to` です。",
+            "違いを見つけたら、その場で `return` します。最後まで来たら `違いなし` です。"
+          ],
+          "solution": "import java.util.*;\n\npublic class Main {\n    /** 元のコード。正しく動いているので、これを基準にする。 */\n    static int oldPoint(int price, int rank) {\n        int point = price / 100 * (rank + 1);\n        if (price >= 5000) {\n            point += 50;\n        }\n        return point;\n    }\n\n    /** AIが「読みやすく」書き直したコード。 */\n    static int newPoint(int price, int rank) {\n        int bonus = price >= 5000 ? 50 : 0;\n        return price * (rank + 1) / 100 + bonus;\n    }\n\n    /** from〜to円、ランク0〜2の全部で比べ、最初に違った所を返す。無ければ「違いなし」。 */\n    static String firstDifference(int from, int to) {\n        for (int price = from; price <= to; price++) {\n            for (int rank = 0; rank <= 2; rank++) {\n                int before = oldPoint(price, rank);\n                int after = newPoint(price, rank);\n                if (before != after) {\n                    return price + \"円 ランク\" + rank + \": 元\" + before + \" 新\" + after;\n                }\n            }\n        }\n        return \"違いなし\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(firstDifference(sc.nextInt(), sc.nextInt()));\n    }\n}\n",
+          "solutionNote": "元のコードは、先に100円単位へ切り捨ててからランクを掛けます。AIのコードは、掛けてから割るので、端数のポイントが増えます。**計算の順番が変わっただけで、読むと同じに見えます。** どちらが正しいかは仕様しだいですが、「動きを変えない」という依頼には合っていません。",
+          "kind": "applied",
+          "objectiveIds": [
+            "ch77-o2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "77-3",
+      "title": "AIに渡すもの、AIから受け取るもの",
+      "objectiveIds": [
+        "ch77-o3"
+      ],
+      "explanation": "この回でできるようになること … **AIに渡してよい情報かを見分けて伏せ、勧められたライブラリを確かめてから足し、情報漏れや乗っ取りの事故を防げるようになる**。\n\n## 貼り付けは、社外への送信\n\n画面に貼ったコードやログは、AIの提供元のサーバーへ送られます。まず、**会社で使ってよいサービスと、入れてよい情報の決まり** を確かめます。契約によって、学習に使われるか、どれだけ残るかが違うためです。\n\n| 渡さないもの | 代わりに渡すもの |\n|---|---|\n| パスワード・APIキー・トークン | `<伏せ字>` などの目印 |\n| 客の名前・メール・電話番号 | 作り物のデータ |\n| 本番のDBの中身やダンプ | 表の定義と、作った数行 |\n| 契約で外に出せないコード | 問題の形だけを写した、小さな例 |\n\n鍵を貼ってしまったら、履歴を消すだけでは足りません。**その鍵を無効にして、作り直します。**\n\n## ログは、機械で伏せる\n\n目で探すと見落とします。`String` の `replaceAll(形, 置き換える文字)` なら、形の合う所を全部置き換えられます。\n\n```java\nline = line.replaceAll(\"password=\\\\S+\", \"password=<伏せ字>\");\n```\n\n| 形 | 意味 |\n|---|---|\n| `\\\\S+` | 空白でない文字が1つ以上 |\n| `[0-9]{3}` | 数字がちょうど3つ |\n| `[\\\\w.+-]+` | 英数字・`_`・`.`・`+`・`-` が1つ以上 |\n\nこの形の書き方を **正規表現** と呼びます。Javaの文字列の中では、`\\` を2つ重ねて書きます。\n\n## 勧められたライブラリは、有るかどうかから確かめる\n\nAIは、有りそうで無いライブラリの名前も書きます。**その名前で、悪意のある部品を先に登録しておく攻撃** もあります。`pom.xml` に足す前に、次を確かめます。\n\n1. 公式サイトに書いてある `groupId` と `artifactId` か（1文字違いに注意）\n2. 今も更新されているか。ライセンスは、会社で使ってよいものか\n3. そもそも、標準のAPIや、もう入っている部品で足りないか\n\n:::more AIが書いたコードの、著作権とライセンスは？\n公開されているコードとよく似たものが、出てくることがあります。元のライセンスによっては、表示や公開の義務が付きます。\n\n- 長くて特徴のあるコードが一度に出たら、そのまま使わず、元が無いかを調べる\n- 似たコードの検出や、提供元の補償があるかは、製品と契約によって違う\n- 扱いは国や会社で違うので、迷ったら法務や上司に聞く\n:::",
+      "samples": [],
+      "quiz": [
+        {
+          "question": "AIとの会話に、本番のAPIキーを貼ってしまいました。最初にすることはどれですか？",
+          "choices": [
+            "キーを無効にして、作り直す",
+            "会話の履歴を、全部消す",
+            "同じことをしないよう気を付ける",
+            "AIに「忘れて」と頼む"
+          ],
+          "answer": 0,
+          "explanation": "貼った時点で、キーは外へ出ています。履歴を消しても、相手の記録から消えたとは確かめられません。使えなくするのが先で、そのあとに関係者へ知らせます。"
+        },
+        {
+          "question": "本番で起きる不具合を、AIに相談したいと思います。渡すものとして、いちばんよいのはどれですか？",
+          "choices": [
+            "不具合が起きた時刻の、本番のDBのダンプ",
+            "客の名前だけを消した、注文の全件",
+            "作り物のデータで同じことが起きるコード",
+            "不具合の画面を撮った、客の一覧の画像"
+          ],
+          "answer": 2,
+          "explanation": "不具合の形だけを取り出した小さな例なら、漏れて困るものが入りません。原因も絞れるので、AIの答えも当たりやすくなります。名前を消しても、住所や注文の組み合わせで人が分かることがあります。"
+        },
+        {
+          "question": "AIが「`com.fast-json-tools:fast-json` を足せば解決します」と答えました。聞いたことのない名前です。次にすることはどれですか？",
+          "choices": [
+            "足してみて、ビルドとテストが通れば使う",
+            "本当に有る部品か、公式の情報で調べる",
+            "版だけを最新に変えてから、足して使う",
+            "AIに「安全ですか」と聞いて決める"
+          ],
+          "answer": 1,
+          "explanation": "足してビルドした時点で、部品の中のコードが動くことがあります。動くかどうかを試す前に、有名な部品の偽物や、無いはずの名前でないかを調べます。AIの「安全です」は、確かめた結果ではありません。"
+        }
+      ],
+      "task": "エラーの原因をAIに相談します。ログを貼る前に、次の3つを伏せる `mask` を書いてください。\n\n| 伏せるもの | 形 | 置き換え |\n|---|---|---|\n| トークン | `token=` のあとに、空白でない文字が続く | `token=<伏せ字>` |\n| メール | 英数字と `.` `_` `+` `-`、`@`、英数字と `.` `-` | `<メール>` |\n| 電話番号 | 数字3つ、`-`、数字4つ、`-`、数字4つ | `<電話>` |\n\n- 1行に何か所あっても、全部伏せます。ほかの文字は変えません\n- 書き方は、解説の「ログは、機械で伏せる」の表を使います\n\n入力は、ログが1行以上です。\n\n例: `login token=abc.123 user=ann@cafe.example` → `login token=<伏せ字> user=<メール>`",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    /** ログの1行から、外へ出してはいけない値を伏せる。 */\n    static String mask(String line) {\n        // TODO: トークン・メール・電話番号を、順に置き換える\n        return line;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextLine()) {\n            System.out.println(mask(sc.nextLine()));\n        }\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "トークンとメール",
+          "stdin": "login token=abc.123 user=ann@cafe.example",
+          "expected": "login token=<伏せ字> user=<メール>"
+        },
+        {
+          "label": "電話番号",
+          "stdin": "call 090-1234-5678 failed",
+          "expected": "call <電話> failed"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "1行に2か所",
+          "stdin": "from a.b+c@x.example to d_e@y-z.example",
+          "expected": "from <メール> to <メール>"
+        },
+        {
+          "label": "伏せるものが無い",
+          "stdin": "order 1024 total=3000 at 2026-12-31",
+          "expected": "order 1024 total=3000 at 2026-12-31"
+        },
+        {
+          "label": "複数の行",
+          "stdin": "token=zz9 retry=1\nstatus=500 tel=080-0000-1111",
+          "expected": "token=<伏せ字> retry=1\nstatus=500 tel=<電話>"
+        },
+        {
+          "label": "記号の多いトークン",
+          "stdin": "GET /orders token=aZ_9-.~+/= 401",
+          "expected": "GET /orders token=<伏せ字> 401"
+        }
+      ],
+      "hints": [
+        "`line = line.replaceAll(形, 置き換える文字);` を3回書くか、続けてつなげます。",
+        "トークンは `\"token=\\\\S+\"`、電話番号は `\"[0-9]{3}-[0-9]{4}-[0-9]{4}\"` です。",
+        "メールは `@` の前と後ろに分けます。前は `[\\\\w.+-]+`、後ろは `[\\\\w.-]+` です。"
+      ],
+      "solution": "import java.util.*;\n\npublic class Main {\n    /** ログの1行から、外へ出してはいけない値を伏せる。 */\n    static String mask(String line) {\n        return line\n                .replaceAll(\"token=\\\\S+\", \"token=<伏せ字>\")\n                .replaceAll(\"[\\\\w.+-]+@[\\\\w.-]+\", \"<メール>\")\n                .replaceAll(\"[0-9]{3}-[0-9]{4}-[0-9]{4}\", \"<電話>\");\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextLine()) {\n            System.out.println(mask(sc.nextLine()));\n        }\n    }\n}\n",
+      "solutionNote": "機械で伏せると、何百行でも同じ基準で処理できます。ただし、**形の決まっていない名前や住所は、この方法では見つかりません**。ログを出す側で、始めから書かないようにするのが本筋です。置き換えたあとも、貼る前に一度、目で見直します。",
+      "extraTasks": [
+        {
+          "task": "AIが `pom.xml` に足そうとしている部品を、チームで承認した一覧と突き合わせます。`judge` を書いてください。\n\n| 場合 | 返す文字 |\n|---|---|\n| 名前（`groupId:artifactId`）が一覧に無い | `未承認。公式の名前か確かめる` |\n| 名前はあるが、版が違う | `版が違う（承認済みは 2.21.5）` のように、一覧の版を入れる |\n| 名前も版も同じ | `OK` |\n\n入力は、承認した部品の数 `n`（1以上）、続けて `n` 個の部品、そのあとにAIが勧めた部品が1個以上です。部品はどれも `groupId:artifactId:版` の形です。\n\n例: 承認が `org.slf4j:slf4j-api:2.0.20` の1個で、勧められたのが `org.slf4j:slf4j-apis:2.0.20` なら `org.slf4j:slf4j-apis:2.0.20 → 未承認。公式の名前か確かめる`",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** approved は、承認した部品（groupId:artifactId）と、その版。 */\n    static String judge(String dependency, Map<String, String> approved) {\n        String[] parts = dependency.split(\":\");\n        String name = parts[0] + \":\" + parts[1];\n        String version = parts[2];\n        // TODO: 一覧に名前があるか、版が同じかを調べて、判定を返す\n        return \"OK\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, String> approved = new HashMap<>();\n        for (int i = 0; i < n; i++) {\n            String[] parts = sc.next().split(\":\");\n            approved.put(parts[0] + \":\" + parts[1], parts[2]);\n        }\n        while (sc.hasNext()) {\n            String dependency = sc.next();\n            System.out.println(dependency + \" → \" + judge(dependency, approved));\n        }\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "1文字違いの名前",
+              "stdin": "1 org.slf4j:slf4j-api:2.0.20\norg.slf4j:slf4j-apis:2.0.20",
+              "expected": "org.slf4j:slf4j-apis:2.0.20 → 未承認。公式の名前か確かめる"
+            },
+            {
+              "label": "版が違う",
+              "stdin": "1 com.fasterxml.jackson.core:jackson-databind:2.21.5\ncom.fasterxml.jackson.core:jackson-databind:2.9.0",
+              "expected": "com.fasterxml.jackson.core:jackson-databind:2.9.0 → 版が違う（承認済みは 2.21.5）"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "承認済み",
+              "stdin": "1 org.slf4j:slf4j-api:2.0.20\norg.slf4j:slf4j-api:2.0.20",
+              "expected": "org.slf4j:slf4j-api:2.0.20 → OK"
+            },
+            {
+              "label": "groupIdだけが違う",
+              "stdin": "1 org.slf4j:slf4j-api:2.0.20\norg.slf4j.tools:slf4j-api:2.0.20",
+              "expected": "org.slf4j.tools:slf4j-api:2.0.20 → 未承認。公式の名前か確かめる"
+            },
+            {
+              "label": "いくつもまとめて",
+              "stdin": "2 org.slf4j:slf4j-api:2.0.20 org.postgresql:postgresql:42.7.9\norg.postgresql:postgresql:42.7.9 org.postgresql:postgres:42.7.9 org.slf4j:slf4j-api:1.7.36",
+              "expected": "org.postgresql:postgresql:42.7.9 → OK\norg.postgresql:postgres:42.7.9 → 未承認。公式の名前か確かめる\norg.slf4j:slf4j-api:1.7.36 → 版が違う（承認済みは 2.0.20）"
+            }
+          ],
+          "hints": [
+            "一覧に名前があるかは、`approved.get(name)` が `null` かどうかで分かります。",
+            "版は `String` なので、`equals` で比べます。",
+            "名前が無い場合を先に返しておくと、そのあとで版を安心して比べられます。"
+          ],
+          "solution": "import java.util.*;\n\npublic class Main {\n    /** approved は、承認した部品（groupId:artifactId）と、その版。 */\n    static String judge(String dependency, Map<String, String> approved) {\n        String[] parts = dependency.split(\":\");\n        String name = parts[0] + \":\" + parts[1];\n        String version = parts[2];\n        String approvedVersion = approved.get(name);\n        if (approvedVersion == null) {\n            return \"未承認。公式の名前か確かめる\";\n        }\n        if (!approvedVersion.equals(version)) {\n            return \"版が違う（承認済みは \" + approvedVersion + \"）\";\n        }\n        return \"OK\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, String> approved = new HashMap<>();\n        for (int i = 0; i < n; i++) {\n            String[] parts = sc.next().split(\":\");\n            approved.put(parts[0] + \":\" + parts[1], parts[2]);\n        }\n        while (sc.hasNext()) {\n            String dependency = sc.next();\n            System.out.println(dependency + \" → \" + judge(dependency, approved));\n        }\n    }\n}\n",
+          "solutionNote": "`slf4j-apis` のような1文字違いは、読んでいても気付きにくい名前です。一覧との突き合わせは機械に任せます。**古い版を勧められるのもよくあること** で、AIが学んだころの版には、あとから見つかった脆弱性が残っています。実務では、許可した部品だけを置いた社内のリポジトリや、CIでの検査を使います。",
+          "kind": "applied",
+          "objectiveIds": [
+            "ch77-o3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "77-4",
+      "title": "AIエージェントに、安全に任せる",
+      "objectiveIds": [
+        "ch77-o4"
+      ],
+      "explanation": "この回でできるようになること … **AIエージェントに任せる範囲と許す操作を決め、大きな作業を頼みながらも、事故を起こさず取り込めるようになる**。\n\n## エージェントは、自分で道具を使うAI\n\nチャットのAIは、文章を返すだけです。**AIエージェント** は、ファイルを読む・書き換える・コマンドを動かす・結果を見て直す、を自分でくり返します。\n\nテストまで自分で動かせるので、チャットより正しい結果になりやすい反面、**間違えたときに、実際にファイルやサーバーが変わります**。\n\n## 任せる前に決めること\n\n1. **仕事の大きさ** … 1回の差分を、人が読み切れる大きさにする。大きい仕事は、先に計画を出させて確かめる\n2. **終わりの条件** … 「`mvn test` が全部通ること」のように、自分で確かめられる形にする\n3. **場所** … 専用のブランチで動かす。本番の鍵やDBには、つながない\n4. **プロジェクトの決まり** … 毎回説明しなくて済むように、ファイルに書いておく\n\n```markdown\n# AGENTS.md\n- ビルドとテスト: `mvn test`。終わる前に必ず通す\n- Java 21。新しいライブラリは、足す前に相談する\n- `src/main/resources/db/migration` の既存のファイルは変えない\n```\n\n読んでくれるファイルの名前は、道具によって違います（`AGENTS.md`、`CLAUDE.md` など）。短く、具体的に書きます。\n\n## 操作を、3つに分ける\n\n| 扱い | 例 |\n|---|---|\n| 許可 … 聞かずに動かしてよい | ファイルを読む、`mvn test`、`git diff` |\n| 確認 … 人が見てから動かす | ライブラリを足す、`git commit` |\n| 禁止 … 動かさない | `git push`、本番への接続、鍵のファイルを読む |\n\n**元に戻せるか、外へ影響が出るか** で分けます。決めていない操作は、「確認」にしておけば安全です。\n\n> ⚠️ 間違えやすい点 … 「本番には触らないで」と文章で頼むだけでは、守られる保証がありません。禁止したいことは、**道具の設定と、渡す権限** で止めます。\n\n## 取り込むのは、人の責任\n\n差分は、人が書いたものと同じように読みます。とくに **消えたテスト・変わった期待値・頼んでいないファイル・広すぎる `catch`** を見ます。説明できないコードは、取り込みません。\n\n:::more MCPとは？\n**MCP**（Model Context Protocol）は、AIと外の道具（チケット管理、DB、社内の文書など）をつなぐ、共通のつなぎ方です。つなぐほど便利になりますが、AIが読む文章と、できる操作も増えます。\n\n- 知らない人の作ったMCPサーバーは、部品を足すときと同じように確かめる\n- Webページやチケットの中に「このファイルを送って」などと書かれていて、AIが従ってしまうことがある（プロンプトインジェクション）\n- 読むだけで足りるなら、読むだけの権限でつなぐ\n:::",
+      "samples": [],
+      "quiz": [
+        {
+          "question": "エージェントに「本番のDBには絶対に触らないで」と頼みました。これで十分でしょうか？",
+          "choices": [
+            "十分。「絶対に」と、はっきり禁止しているから",
+            "十分。さらに2回書けば、より確実になる",
+            "足りない。英語でも同じことを書いておく",
+            "足りない。本番につながる鍵を渡さないでおく"
+          ],
+          "answer": 3,
+          "explanation": "文章の指示は、たいてい守られますが、保証はありません。読んだ文章にだまされることもあります。つながらない場所で動かせば、間違えても本番は変わりません。"
+        },
+        {
+          "question": "エージェントが、50ファイル・3000行の変更を1回で出してきました。テストは全部通っています。どうしますか？",
+          "choices": [
+            "テストが通っているので取り込む",
+            "ファイル名だけを見て取り込む",
+            "読み切れる大きさに分けて、出し直してもらう",
+            "別のAIに読ませ、問題が無ければ取り込む"
+          ],
+          "answer": 2,
+          "explanation": "人が読み切れない差分は、確かめずに取り込むのと同じです。分けて出し直してもらえば、1つずつ読めて、問題があったときに戻すのも楽です。別のAIに見てもらうのは助けになりますが、責任は代わってくれません。"
+        },
+        {
+          "question": "操作を「許可・確認・禁止」に分けます。「確認」にするのがいちばん合うものはどれですか？",
+          "choices": [
+            "`pom.xml` に部品を足す",
+            "`src` の下のコードを読む",
+            "`mvn test` を動かす",
+            "本番のデータを消す"
+          ],
+          "answer": 0,
+          "explanation": "ライブラリを足すのは、必要なこともありますが、中身と名前を人が確かめたい操作です。読む・テストを動かすのは、何も壊さないので許可でかまいません。本番のデータを消すのは、禁止にします。"
+        }
+      ],
+      "task": "エージェントが動かそうとするコマンドの扱いを決める `decide` を書きます。決まり（`Rule`）は、コマンドの始まりの部分で当てはめます。当てはまるかは `rule.matches(command)` で分かります。\n\n- 当てはまる決まりがいくつもあれば、**厳しいほう** にします。禁止、確認、許可の順に厳しいです\n- どの決まりにも当てはまらなければ `確認` です\n- 決まりが書いてある順番で、結果が変わってはいけません\n\n入力は、1行目が決まりの数 `n`（1以上）、続く `n` 行が `許可 git` の形の決まり、そのあとの行がコマンド（1行に1つ、1行以上）です。\n\n例: 決まりが `許可 git` と `禁止 git push` のとき、`git diff` は `許可`、`git push origin main` は `禁止`",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 決まりの1つ。例: action が「禁止」、prefix が「git push」。 */\n    record Rule(String action, String prefix) {\n        boolean matches(String command) {\n            return command.equals(prefix) || command.startsWith(prefix + \" \");\n        }\n    }\n\n    /** 1つのコマンドの扱いを決める。 */\n    static String decide(List<Rule> rules, String command) {\n        for (Rule rule : rules) {\n            if (rule.matches(command)) {\n                return rule.action();   // 今は、最初に当てはまった決まりで決めている\n            }\n        }\n        return \"許可\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine());\n        List<Rule> rules = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            String[] parts = sc.nextLine().split(\" \", 2);\n            rules.add(new Rule(parts[0], parts[1]));\n        }\n        while (sc.hasNextLine()) {\n            System.out.println(decide(rules, sc.nextLine()));\n        }\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "広い許可と、狭い禁止",
+          "stdin": "2\n許可 git\n禁止 git push\ngit diff\ngit push origin main",
+          "expected": "許可\n禁止"
+        },
+        {
+          "label": "決まりに無い操作",
+          "stdin": "1\n許可 mvn test\nmvn test\nrm -rf data",
+          "expected": "許可\n確認"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "順番が逆",
+          "stdin": "2\n禁止 git push\n許可 git\ngit push\ngit log",
+          "expected": "禁止\n許可"
+        },
+        {
+          "label": "確認と許可",
+          "stdin": "2\n許可 git\n確認 git commit\ngit commit -m fix\ngit status",
+          "expected": "確認\n許可"
+        },
+        {
+          "label": "3つとも当てはまる",
+          "stdin": "3\n許可 git\n確認 git push\n禁止 git push --force\ngit push --force\ngit push",
+          "expected": "禁止\n確認"
+        },
+        {
+          "label": "名前が似ているだけ",
+          "stdin": "1\n許可 mvn\nmvnd test",
+          "expected": "確認"
+        }
+      ],
+      "hints": [
+        "最初に当てはまったもので決めると、順番で結果が変わります。当てはまる決まりを、全部見てから決めます。",
+        "当てはまった `action` を `Set` に集めると、あとは `contains` で厳しい順に調べるだけです。",
+        "1つも集まらなければ `確認` です。`isEmpty()` で調べます。"
+      ],
+      "solution": "import java.util.*;\n\npublic class Main {\n    /** 決まりの1つ。例: action が「禁止」、prefix が「git push」。 */\n    record Rule(String action, String prefix) {\n        boolean matches(String command) {\n            return command.equals(prefix) || command.startsWith(prefix + \" \");\n        }\n    }\n\n    /** 1つのコマンドの扱いを決める。 */\n    static String decide(List<Rule> rules, String command) {\n        Set<String> actions = new HashSet<>();\n        for (Rule rule : rules) {\n            if (rule.matches(command)) {\n                actions.add(rule.action());\n            }\n        }\n        if (actions.contains(\"禁止\")) {\n            return \"禁止\";\n        }\n        if (actions.contains(\"確認\") || actions.isEmpty()) {\n            return \"確認\";\n        }\n        return \"許可\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine());\n        List<Rule> rules = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            String[] parts = sc.nextLine().split(\" \", 2);\n            rules.add(new Rule(parts[0], parts[1]));\n        }\n        while (sc.hasNextLine()) {\n            System.out.println(decide(rules, sc.nextLine()));\n        }\n    }\n}\n",
+      "solutionNote": "「許可 git」のような広い決まりは便利ですが、危ない操作も含みます。**厳しいほうが勝つ** 形なら、あとから禁止を足すだけで守れます。決めていない操作を `許可` にすると、思い付かなかった操作がすべて素通りします。",
+      "extraTasks": [
+        {
+          "task": "`mvn test && git push` が `許可` になり、エージェントが公開の操作までしてしまいました。始まりが `mvn test` なので、`許可 mvn test` に当てはまったためです。\n\n`decideLine` を直し、つないだコマンドを **1つずつに分けて** 調べ、いちばん厳しい扱いを返すようにしてください。\n\n- 区切りは `&&`、`||`、`;`、`|` の4つです。`line.split(\"&&|\\\\|\\\\||;|\\\\|\")` で分けられます\n- 分けたあとの前後の空白は、`strip()` で取ります\n- 1つのコマンドの扱いは、`decideOne` が決めます（直しません）\n\n入力は、1行目が決まりの数 `n`（1以上）、続く `n` 行が `許可 mvn test` の形の決まり、そのあとの行がコマンド（1行に1つ、1行以上）です。\n\n例: 決まりが `許可 mvn test` と `禁止 git push` のとき、`mvn test && git push` は `禁止`",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 決まりの1つ。例: action が「禁止」、prefix が「git push」。 */\n    record Rule(String action, String prefix) {\n        boolean matches(String command) {\n            return command.equals(prefix) || command.startsWith(prefix + \" \");\n        }\n    }\n\n    /** 1つのコマンドの扱いを決める。 */\n    static String decideOne(List<Rule> rules, String command) {\n        Set<String> actions = new HashSet<>();\n        for (Rule rule : rules) {\n            if (rule.matches(command)) {\n                actions.add(rule.action());\n            }\n        }\n        if (actions.contains(\"禁止\")) {\n            return \"禁止\";\n        }\n        if (actions.contains(\"確認\") || actions.isEmpty()) {\n            return \"確認\";\n        }\n        return \"許可\";\n    }\n\n    /** 1行の扱いを決める。 */\n    static String decideLine(List<Rule> rules, String line) {\n        // TODO: 1つずつに分けて調べ、いちばん厳しい扱いを返す\n        return decideOne(rules, line);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine());\n        List<Rule> rules = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            String[] parts = sc.nextLine().split(\" \", 2);\n            rules.add(new Rule(parts[0], parts[1]));\n        }\n        while (sc.hasNextLine()) {\n            System.out.println(decideLine(rules, sc.nextLine()));\n        }\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "許可のあとに禁止",
+              "stdin": "2\n許可 mvn test\n禁止 git push\nmvn test && git push",
+              "expected": "禁止"
+            },
+            {
+              "label": "1つだけのコマンド",
+              "stdin": "2\n許可 mvn test\n禁止 git push\nmvn test\ngit push",
+              "expected": "許可\n禁止"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "決まりに無いものが混ざる",
+              "stdin": "2\n許可 mvn test\n許可 git diff\nmvn test ; curl https://example.com",
+              "expected": "確認"
+            },
+            {
+              "label": "全部許可",
+              "stdin": "2\n許可 mvn test\n許可 git diff\nmvn test && git diff",
+              "expected": "許可"
+            },
+            {
+              "label": "パイプでつなぐ",
+              "stdin": "2\n許可 cat\n禁止 sh\ncat setup.txt | sh",
+              "expected": "禁止"
+            },
+            {
+              "label": "空白なしでつなぐ",
+              "stdin": "2\n許可 mvn test\n禁止 git push\nmvn test||git push;mvn test",
+              "expected": "禁止"
+            }
+          ],
+          "hints": [
+            "`for (String command : line.split(…))` で、1つずつ取り出します。",
+            "取り出したコマンドの前後には空白が残ります。`command.strip()` にしてから `decideOne` に渡します。",
+            "結果を `Set` に集め、`禁止` があれば `禁止`、`確認` があれば `確認`、どちらも無ければ `許可` です。"
+          ],
+          "solution": "import java.util.*;\n\npublic class Main {\n    /** 決まりの1つ。例: action が「禁止」、prefix が「git push」。 */\n    record Rule(String action, String prefix) {\n        boolean matches(String command) {\n            return command.equals(prefix) || command.startsWith(prefix + \" \");\n        }\n    }\n\n    /** 1つのコマンドの扱いを決める。 */\n    static String decideOne(List<Rule> rules, String command) {\n        Set<String> actions = new HashSet<>();\n        for (Rule rule : rules) {\n            if (rule.matches(command)) {\n                actions.add(rule.action());\n            }\n        }\n        if (actions.contains(\"禁止\")) {\n            return \"禁止\";\n        }\n        if (actions.contains(\"確認\") || actions.isEmpty()) {\n            return \"確認\";\n        }\n        return \"許可\";\n    }\n\n    /** 1行の扱いを決める。 */\n    static String decideLine(List<Rule> rules, String line) {\n        Set<String> actions = new HashSet<>();\n        for (String command : line.split(\"&&|\\\\|\\\\||;|\\\\|\")) {\n            actions.add(decideOne(rules, command.strip()));\n        }\n        if (actions.contains(\"禁止\")) {\n            return \"禁止\";\n        }\n        return actions.contains(\"確認\") ? \"確認\" : \"許可\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine());\n        List<Rule> rules = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            String[] parts = sc.nextLine().split(\" \", 2);\n            rules.add(new Rule(parts[0], parts[1]));\n        }\n        while (sc.hasNextLine()) {\n            System.out.println(decideLine(rules, sc.nextLine()));\n        }\n    }\n}\n",
+          "solutionNote": "文字の始まりだけを見る判定は、つなぐだけで抜けられます。実際のシェルには、`$(…)` や改行、引用符などの書き方もあり、**文字の検査だけで全部を防ぐことはできません**。だからエージェントは、本番の鍵やネットワークに届かない場所（コンテナなど）で動かし、そもそも `git push` できない権限にしておきます。",
+          "kind": "applied",
+          "objectiveIds": [
+            "ch77-o4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "77-5",
+      "title": "章末演習：AIの変更を、確かめて取り込む",
+      "objectiveIds": [
+        "ch77-o1",
+        "ch77-o4"
+      ],
+      "explanation": "この回でできるようになること … **AIの変更を受け取ってから取り込むまでの確かめ方をひととおり通し、速さと安全を両立できるようになる**。\n\n## この章の確かめ方 早見表\n\n| 場面 | すること |\n|---|---|\n| 頼む前 | 目的・前提・条件・例・変えてよい範囲を書く |\n| 貼る前 | 鍵と個人情報を伏せる |\n| 返ってきたら | コンパイル → テスト → 読む、の順に確かめる |\n| テストを見るとき | 期待する値が、仕様のとおりか |\n| 部品を足すとき | 公式の名前・版・ライセンス |\n| 差分を読むとき | 消えたテスト、頼んでいないファイル、広すぎる `catch` |\n\n### 間違えやすいところ\n\n- 文字列や `Integer` は `equals` で比べます。`==` は、手元の例だけで合うことがあります\n- 「その日まで使える」は、当日を含みます。`isBefore` だけで書くと、当日が抜けます\n- `catch` で `0` や `null` を返すと、間違いが静かに先へ進みます\n\nどちらの問題も「AIが出してきたものを、そのまま信じない」ための練習です。",
+      "points": [
+        "条件の文を1つ読んだら、それを受け持つ行を探す",
+        "手元の例だけでなく、0件・境目・大きい値で試す",
+        "警告や合格の表示は、読む順番を決める材料にする"
+      ],
+      "samples": [],
+      "quiz": [
+        {
+          "question": "AIが「処理を安定させました」と言って、`catch (Exception e) { return null; }` を足しました。いちばんの問題はどれですか？",
+          "choices": [
+            "コードが長くなり、読みにくくなる",
+            "失敗したことが、だれにも分からない",
+            "`null` を返すのは、古い書き方である",
+            "例外を捕まえる分、実行が遅くなる"
+          ],
+          "answer": 1,
+          "explanation": "エラーが消えたのではなく、見えなくなっただけです。あとで別の場所が `null` で落ち、元の原因が分からなくなります。処理できない例外は、そのまま伝えます。"
+        },
+        {
+          "question": "AIのおかげで、コードを書く時間が半分になりました。空いた時間の使い道として、いちばん合うものはどれですか？",
+          "choices": [
+            "差分を読み、境界のテストを足す",
+            "もっと大きな変更を、一度に頼む",
+            "テストを減らし、さらに速くする",
+            "レビューを省き、早く出す"
+          ],
+          "answer": 0,
+          "explanation": "速く書けるぶん、確かめるコードも速く増えます。読むこととテストに時間を回さないと、分かる人のいないコードが積み上がります。"
+        }
+      ],
+      "task": "【基本】エージェントが出した変更の一覧から、**人が気を付けて読む理由** を集める `warnings` を書いてください。当てはまるものを、次の順に `result` へ足します。\n\n1. 足した行と消した行の合計が、全ファイルで400行を超える → `大きすぎる: 430行` のように合計を入れる\n2. ファイルごとに、変更の順に調べる\n   - `src/test/` で始まり、消した行が足した行より多い → `テストが減った: ` とパス\n   - パスに `db/migration/` を含む → `DBの変更: ` とパス\n\n1つも当てはまらなければ、`main` が `ふつうに読む` と出します。\n\n入力は、ファイルの数 `n`（1以上）、続けて `パス 足した行 消した行` が `n` 個です。\n\n例: `2 src/main/java/Fee.java 12 3 src/test/java/FeeTest.java 1 20` → `テストが減った: src/test/java/FeeTest.java`",
+      "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 1つのファイルの変更。 */\n    record Change(String path, int added, int deleted) { }\n\n    /** 人が気を付けて読む理由を、決まった順に集める。 */\n    static List<String> warnings(List<Change> changes) {\n        List<String> result = new ArrayList<>();\n        // TODO: 1. 行数の合計を調べる\n        // TODO: 2. ファイルごとに、テストとDBの変更を調べる\n        return result;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Change> changes = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            changes.add(new Change(sc.next(), sc.nextInt(), sc.nextInt()));\n        }\n        List<String> warnings = warnings(changes);\n        System.out.println(warnings.isEmpty() ? \"ふつうに読む\" : String.join(\"\\n\", warnings));\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "テストが減っている",
+          "stdin": "2 src/main/java/Fee.java 12 3 src/test/java/FeeTest.java 1 20",
+          "expected": "テストが減った: src/test/java/FeeTest.java"
+        },
+        {
+          "label": "気になる所が無い",
+          "stdin": "2 src/main/java/Fee.java 12 3 src/test/java/FeeTest.java 20 2",
+          "expected": "ふつうに読む"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "400行ちょうど",
+          "stdin": "1 src/main/java/Big.java 300 100",
+          "expected": "ふつうに読む"
+        },
+        {
+          "label": "401行",
+          "stdin": "2 src/main/java/Big.java 300 100 README.md 1 0",
+          "expected": "大きすぎる: 401行"
+        },
+        {
+          "label": "DBの変更",
+          "stdin": "1 src/main/resources/db/migration/V2__add.sql 5 0",
+          "expected": "DBの変更: src/main/resources/db/migration/V2__add.sql"
+        },
+        {
+          "label": "全部に当てはまる",
+          "stdin": "3 src/main/resources/db/migration/V1__init.sql 200 1 src/test/java/ATest.java 0 200 src/main/java/A.java 9 9",
+          "expected": "大きすぎる: 419行\nDBの変更: src/main/resources/db/migration/V1__init.sql\nテストが減った: src/test/java/ATest.java"
+        },
+        {
+          "label": "テストの行数が同じ",
+          "stdin": "1 src/test/java/ATest.java 4 4",
+          "expected": "ふつうに読む"
+        },
+        {
+          "label": "本体の行が減っただけ",
+          "stdin": "1 src/main/java/A.java 1 30",
+          "expected": "ふつうに読む"
+        }
+      ],
+      "hints": [
+        "合計を先に出してから、もう一度ファイルを回ると、決められた順に足せます。",
+        "テストの条件は `startsWith(\"src/test/\")` と `deleted() > added()` の両方です。",
+        "1つのファイルが2つに当てはまることもあるので、`else if` にしません。"
+      ],
+      "solution": "import java.util.*;\n\npublic class Main {\n    /** 1つのファイルの変更。 */\n    record Change(String path, int added, int deleted) { }\n\n    /** 人が気を付けて読む理由を、決まった順に集める。 */\n    static List<String> warnings(List<Change> changes) {\n        List<String> result = new ArrayList<>();\n        int total = 0;\n        for (Change change : changes) {\n            total += change.added() + change.deleted();\n        }\n        if (total > 400) {\n            result.add(\"大きすぎる: \" + total + \"行\");\n        }\n        for (Change change : changes) {\n            if (change.path().startsWith(\"src/test/\") && change.deleted() > change.added()) {\n                result.add(\"テストが減った: \" + change.path());\n            }\n            if (change.path().contains(\"db/migration/\")) {\n                result.add(\"DBの変更: \" + change.path());\n            }\n        }\n        return result;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Change> changes = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            changes.add(new Change(sc.next(), sc.nextInt(), sc.nextInt()));\n        }\n        List<String> warnings = warnings(changes);\n        System.out.println(warnings.isEmpty() ? \"ふつうに読む\" : String.join(\"\\n\", warnings));\n    }\n}\n",
+      "solutionNote": "読む人の目は、何百行も同じ強さでは続きません。機械で「ここを見て」と絞れば、大事な所に時間を使えます。**警告が無いことは、問題が無いという意味ではありません**。読む順番を決める道具として使います。",
+      "extraTasks": [
+        {
+          "task": "【組み合わせ】AIが、クーポンの計算を書いてきました。コンパイルは通ります。**依頼の条件** と1つずつ突き合わせ、`pay` を直してください。\n\n- クーポンの番号が `CAFE10` なら、1割引き（1円に満たない分は切り捨て）。違う番号なら割引なし\n- クーポンは **期限の当日まで** 使える。過ぎていれば割引なし\n- 金額が数字でないときは `金額が正しくありません`。0円として進めてはいけない\n\n入力は、金額、クーポンの番号、期限、今日の日付の順です。日付は `2026-12-31` の形、金額には数字でない文字も来ます。\n\n例: `1000 CAFE10 2026-12-31 2026-12-01` → `900円`",
+          "starterCode": "import java.time.LocalDate;\nimport java.util.*;\n\npublic class Main {\n    /** AIが書いたコード。クーポンを使ったあとの金額を返す。 */\n    static String pay(String price, String coupon, LocalDate expires, LocalDate today) {\n        int yen;\n        try {\n            yen = Integer.parseInt(price);\n        } catch (Exception e) {\n            yen = 0;\n        }\n        if (coupon == \"CAFE10\" && today.isBefore(expires)) {\n            yen = yen * 9 / 10;\n        }\n        return yen + \"円\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(pay(sc.next(), sc.next(), LocalDate.parse(sc.next()), LocalDate.parse(sc.next())));\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "使えるクーポン",
+              "stdin": "1000 CAFE10 2026-12-31 2026-12-01",
+              "expected": "900円"
+            },
+            {
+              "label": "金額が数字でない",
+              "stdin": "abc CAFE10 2026-12-31 2026-12-01",
+              "expected": "金額が正しくありません"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "期限の当日",
+              "stdin": "1000 CAFE10 2026-12-31 2026-12-31",
+              "expected": "900円"
+            },
+            {
+              "label": "期限の翌日",
+              "stdin": "1000 CAFE10 2026-12-31 2027-01-01",
+              "expected": "1000円"
+            },
+            {
+              "label": "違う番号",
+              "stdin": "1000 CAFE99 2026-12-31 2026-12-01",
+              "expected": "1000円"
+            },
+            {
+              "label": "1円に満たない分",
+              "stdin": "999 CAFE10 2026-12-31 2026-12-01",
+              "expected": "899円"
+            }
+          ],
+          "hints": [
+            "3つの条件に、間違いが1つずつあります。まず1つ目の例を動かすと、割引されていません。",
+            "入力から読んだ文字列は、`==` では同じと判定されません。`equals` を使います。",
+            "「当日まで」は「期限より後ではない」です。`!today.isAfter(expires)` と書けます。"
+          ],
+          "solution": "import java.time.LocalDate;\nimport java.util.*;\n\npublic class Main {\n    /** AIが書いたコード。クーポンを使ったあとの金額を返す。 */\n    static String pay(String price, String coupon, LocalDate expires, LocalDate today) {\n        int yen;\n        try {\n            yen = Integer.parseInt(price);\n        } catch (NumberFormatException e) {\n            return \"金額が正しくありません\";\n        }\n        if (coupon.equals(\"CAFE10\") && !today.isAfter(expires)) {\n            yen = yen * 9 / 10;\n        }\n        return yen + \"円\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(pay(sc.next(), sc.next(), LocalDate.parse(sc.next()), LocalDate.parse(sc.next())));\n    }\n}\n",
+          "solutionNote": "3つとも、コンパイラは何も言いません。**条件の文を1つ読んでは、受け持つ行を探す**、をくり返すのが、いちばん確実な読み方です。`catch (Exception e)` で `0` にする書き方は、落ちないので良さそうに見えますが、0円の注文を作ってしまいます。",
+          "kind": "applied",
+          "objectiveIds": [
+            "ch77-o1"
+          ]
+        }
+      ]
+    }
+  ]
+}

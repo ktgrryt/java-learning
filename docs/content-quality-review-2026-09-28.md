@@ -73,7 +73,7 @@ P1は誤学習や誤った合格を生むため先に修正する項目、P2は�
 
 ### 1. P1: スレッドセーフ演習が、スレッドセーフでない解答を合格にする
 
-場所: [22-4の課題とテスト](/Users/ryoto/code/java-learning/content/ch22-servlet.json:425)
+場所: [22-4の課題とテスト](../content/ch22-servlet.json#L425)
 
 課題は「共有フィールド `lastName` を使わず、リクエストごとのローカル変数にする」ことを求める。しかし可視・隠しケースは逐次リクエストの出力確認だけで、当該課題には `sourceChecks` もない。
 
@@ -91,7 +91,7 @@ s.getWriter().println("こんにちは、" + lastName + "さん");
 
 ### 2. P1: トランザクション章の送金解答が、同一口座への送金で金額を増やす
 
-場所: [27-1の問題文](/Users/ryoto/code/java-learning/content/ch27-transactions.json:83)、[模範解答](/Users/ryoto/code/java-learning/content/ch27-transactions.json:119)
+場所: [27-1の問題文](../content/ch27-transactions.json#L83)、[模範解答](../content/ch27-transactions.json#L119)
 
 模範解答は送金前の `from` と `to` の残高を読み、順に `put(from, f - amount)`、`put(to, t + amount)` する。同じIDなら、後者が前者を上書きする。
 
@@ -107,7 +107,7 @@ s.getWriter().println("こんにちは、" + lastName + "さん");
 
 ### 3. P1: 境界値分析を「範囲の内側には誤りがない」と説明している
 
-場所: [72-2の解説](/Users/ryoto/code/java-learning/content/ch72-requirements.json:108)
+場所: [72-2の解説](../content/ch72-requirements.json#L108)
 
 本文には「境界の値だけを重点的に確かめます」「誤りは範囲の真ん中には潜みません」とある。後者は誤り。内部の特定値にだけ分岐ミスがある場合や、数量と会員種別など条件の組み合わせで失敗する場合は、境界だけでは発見できない。例えば範囲1〜100に対して42だけ誤処理する実装なら、この演習で列挙する `0, 1, 50, 100, 101` を通ってしまう。
 
@@ -117,7 +117,7 @@ s.getWriter().println("こんにちは、" + lastName + "さん");
 
 ### 4. P1: WBSの100%ルールを、工数の足し算の一致と取り違えている
 
-場所: [71-2の解説・課題](/Users/ryoto/code/java-learning/content/ch71-planning-estimation.json:112)
+場所: [71-2の解説・課題](../content/ch71-planning-estimation.json#L112)
 
 本文は「子の合計が親より小さいなら、誰も担当していない作業がある」「大きいなら二重に見積もっている」と断定し、演習は工数の合計不一致を「100%ルール違反」と呼ぶ。
 
@@ -127,7 +127,7 @@ s.getWriter().println("こんにちは、" + lastName + "さん");
 
 ### 5. P2: 見積りの確度を説明する前提条件が抜けている
 
-場所: [71-3の解説](/Users/ryoto/code/java-learning/content/ch71-planning-estimation.json:185)
+場所: [71-3の解説](../content/ch71-planning-estimation.json#L185)
 
 「全体のばらつきは二乗和の平方根」「期待値にばらつきを1つ足すと8割強の確度」「同じ確度なら余裕が半分で済む」と一般則のように説明する。
 
@@ -137,7 +137,7 @@ s.getWriter().println("こんにちは、" + lastName + "さん");
 
 ### 6. P2: 「表示文言はServiceへ置かない」という説明を章末解答が破っている
 
-場所: [21-1の解説](/Users/ryoto/code/java-learning/content/ch21-layers.json:35)、[21-6の課題](/Users/ryoto/code/java-learning/content/ch21-layers.json:538)、[解答](/Users/ryoto/code/java-learning/content/ch21-layers.json:568)
+場所: [21-1の解説](../content/ch21-layers.json#L35)、[21-6の課題](../content/ch21-layers.json#L538)、[解答](../content/ch21-layers.json#L568)
 
 21-1ではServiceは状態を返し、表示文言はControllerが決めると明確に教える。一方、章末の `UserService.show` は `"not found"` と `"user=" + name` を組み立て、Controllerが存在しない。同じ章内で正解の設計が変わり、初心者には原則の適用範囲を判断できない。
 
@@ -145,7 +145,7 @@ s.getWriter().println("こんにちは、" + lastName + "さん");
 
 ### 7. P2: 学習テーマと関係の薄い復習サンプルが残る
 
-場所: [21-6のサンプル](/Users/ryoto/code/java-learning/content/ch21-layers.json:532)、[37-5のサンプル](/Users/ryoto/code/java-learning/content/ch37-performance-lab.json:467)、[53-6のサンプル](/Users/ryoto/code/java-learning/content/ch53-framework-options.json:472)
+場所: [21-6のサンプル](../content/ch21-layers.json#L532)、[37-5のサンプル](../content/ch37-performance-lab.json#L467)、[53-6のサンプル](../content/ch53-framework-options.json#L472)
 
 | 節 | 学ぶ内容 | 現在のサンプル | より適切な例 |
 |---|---|---|---|
@@ -155,11 +155,11 @@ s.getWriter().println("こんにちは、" + lastName + "さん");
 
 後二者は必須演習が実物やシナリオへ改善されているのに、サンプルには旧来の集計題材が残った形に見える。実行できるJavaコードを置くこと自体を優先せず、設定差分・出力例・判断例を置く方が効果的。
 
-また [37-4](/Users/ryoto/code/java-learning/content/ch37-performance-lab.json:406) は「ベンチマークと改善サイクル」を扱うが、課題は与えられた値のp50/p95計算だけ。統計の確認にはなるものの、ウォームアップや同条件比較は体験しない。最小のベンチマークを動かして測定条件の誤りを直す演習を加えるか、計算部分を補助課題へ位置付けたい。
+また [37-4](../content/ch37-performance-lab.json#L406) は「ベンチマークと改善サイクル」を扱うが、課題は与えられた値のp50/p95計算だけ。統計の確認にはなるものの、ウォームアップや同条件比較は体験しない。最小のベンチマークを動かして測定条件の誤りを直す演習を加えるか、計算部分を補助課題へ位置付けたい。
 
 ### 8. P2: 新しい並行APIを使わせる前の、動く最小例が不足する
 
-場所: [32-1の解説](/Users/ryoto/code/java-learning/content/ch32-threads-safety.json:32)、[CountDownLatch課題](/Users/ryoto/code/java-learning/content/ch32-threads-safety.json:85)、[34-2](/Users/ryoto/code/java-learning/content/ch34-tasks-async-io.json:257)、[34-4の合流課題](/Users/ryoto/code/java-learning/content/ch34-tasks-async-io.json:624)
+場所: [32-1の解説](../content/ch32-threads-safety.json#L32)、[CountDownLatch課題](../content/ch32-threads-safety.json#L85)、[34-2](../content/ch34-tasks-async-io.json#L257)、[34-4の合流課題](../content/ch34-tasks-async-io.json#L624)
 
 32-1の本文は `CountDownLatch` を完了待ちの道具として名前だけ紹介し、サンプルは `Thread.join()` を使う。その直後の追加問題では `new CountDownLatch(n)`・`countDown()`・`await()`・`finally` の組み合わせを要求する。課題文とヒントから書き方は推測できても、なぜカウントが必要で、どこが待つのかを学ぶ段階が薄い。
 
@@ -169,17 +169,17 @@ s.getWriter().println("こんにちは、" + lastName + "さん");
 
 ### 9. P2: CDIの節を終えても、Qualifier・Producer・CDIイベントを使う経験が得られない
 
-場所: [25-3](/Users/ryoto/code/java-learning/content/ch25-cdi.json:196)、[MiniDi](/Users/ryoto/code/java-learning/content/lib/jakarta-cdi/MiniDi.java:10)
+場所: [25-3](../content/ch25-cdi.json#L196)、[MiniDi](../content/lib/jakarta-cdi/MiniDi.java#L10)
 
 25-3は「Qualifier・Producer・イベント」という題名だが、サンプルは注釈が付いたかのリフレクション確認、課題は `MiniDi.bind` の切り替えと手作り `EventBus`。本文はMiniDiがQualifier自動解決を省略することを明記しており、無断のすり替えではない。ただし実際にQualifierが候補を解決すること、Producerが生成すること、`@Observes` がイベントを受け取ることは練習しない。
 
 改善: DIの基本模型は残し、章末に小さな実CDI演習を1つ置く。例えば同じ型のBeanが2つあって解決できない状態をQualifierで直し、Producerから設定値を渡し、イベントをObserverで受ける。模型と実APIの対応を表にして「MiniDi.bindはCDIのAPIではない」と明確にする。
 
-関連して [27-1](/Users/ryoto/code/java-learning/content/ch27-transactions.json:130) の手動rollback課題は、普通に `new` したオブジェクトの値を自分で復元しており、`@Transactional` が復元しているわけではない。Mapの模型という注記はあるが、注釈を外しても動作が変わらない理由と、コンテナ管理Beanでの動きの違いをサンプルの近くで明示するとよい。
+関連して [27-1](../content/ch27-transactions.json#L130) の手動rollback課題は、普通に `new` したオブジェクトの値を自分で復元しており、`@Transactional` が復元しているわけではない。Mapの模型という注記はあるが、注釈を外しても動作が変わらない理由と、コンテナ管理Beanでの動きの違いをサンプルの近くで明示するとよい。
 
 ### 10. P2: 一部の必須問題が、節の技術を使うより既習Javaの作業になっている
 
-場所の例: [60-2](/Users/ryoto/code/java-learning/content/ch60-spring-boot.json:173)、[61-3](/Users/ryoto/code/java-learning/content/ch61-open-liberty.json:263)、[62-3](/Users/ryoto/code/java-learning/content/ch62-quarkus.json:264)、[54-4](/Users/ryoto/code/java-learning/content/ch54-data-messaging.json:446)
+場所の例: [60-2](../content/ch60-spring-boot.json#L173)、[61-3](../content/ch61-open-liberty.json#L263)、[62-3](../content/ch62-quarkus.json#L264)、[54-4](../content/ch54-data-messaging.json#L446)
 
 Spring Bootの節では文字列のHTTPメソッド・パスから応答を決め、Libertyの節ではbase pathとresource pathを結合し、Quarkusの節では入力された設定候補からprefixを選ぶ。どれも模型としての役割はあるが、その製品のAPIを使わなくても解けるうえ、同種のService/境界分離は前の章で既に練習している。
 
@@ -187,11 +187,11 @@ Spring Bootの節では文字列のHTTPメソッド・パスから応答を決�
 
 54-4もoutboxを説明した後の課題は `Set` によるIDの重複除去だけ。重複排除の導入としてはよいが、処理失敗や再起動後の再配信を扱わない。後の総合演習へ参照を付けるか、「業務更新成功・処理済み記録失敗」など部分成功を注入した小問を追加したい。
 
-さらに [47-1](/Users/ryoto/code/java-learning/content/ch47-json-http.json:31) はJSONの手組みを避ける理由を説明しながら、必須課題は手動エスケープで、[47-5](/Users/ryoto/code/java-learning/content/ch47-json-http.json:415) でも手動の組み立てを繰り返す。この反例学習の後に、JSONライブラリでDTOを往復変換し、不正JSON・欠落・nullを確かめる課題を1つ置く方が、推奨する実務の書き方まで学べる。
+さらに [47-1](../content/ch47-json-http.json#L31) はJSONの手組みを避ける理由を説明しながら、必須課題は手動エスケープで、[47-5](../content/ch47-json-http.json#L415) でも手動の組み立てを繰り返す。この反例学習の後に、JSONライブラリでDTOを往復変換し、不正JSON・欠落・nullを確かめる課題を1つ置く方が、推奨する実務の書き方まで学べる。
 
 ### 11. P2: 開発工程編は「成果物の内容を判断する」より「判定器をJavaで作る」に偏る
 
-場所の例: [70-4](/Users/ryoto/code/java-learning/content/ch70-sdlc-process.json:263)、[72-2](/Users/ryoto/code/java-learning/content/ch72-requirements.json:109)、[72-5](/Users/ryoto/code/java-learning/content/ch72-requirements.json:376)
+場所の例: [70-4](../content/ch70-sdlc-process.json#L263)、[72-2](../content/ch72-requirements.json#L109)、[72-5](../content/ch72-requirements.json#L376)
 
 この編の29課題中、28課題が標準入力を読み、決められた算式・対応表・判定規則で出力するJava課題。実際の成果物を直接編集するのは73-2のAPI契約課題である。クイズによる概念確認は別途あり、「理解の確認が全くない」わけではない。
 
@@ -212,7 +212,7 @@ Spring Bootの節では文字列のHTTPメソッド・パスから応答を決�
 
 ### 12. P2: 障害報告書は、見出しと単語だけでも「事実・仮説・検証を分けた」と判定される
 
-場所: [59-6の課題](/Users/ryoto/code/java-learning/content/ch59-practical-logging-investigation.json:508)、[報告書の採点](/Users/ryoto/code/java-learning/labs/logging-investigation/app/src/test/java/cafe/logging/InvestigationTest.java:132)
+場所: [59-6の課題](../content/ch59-practical-logging-investigation.json#L508)、[報告書の採点](../labs/logging-investigation/app/src/test/java/cafe/logging/InvestigationTest.java#L132)
 
 報告書の採点は特定の時刻・イベント名・配備名・見出しを含むかで判定している。実装コードを模範版にしたうえで、REPORT.mdを次だけに置き換えて検証した。
 
