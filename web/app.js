@@ -8060,8 +8060,64 @@
     return esc(text).replace(/\u3000/g, '<span class="diff-fullspace" title="全角スペース">　</span>');
   }
 
+  /** 文字が足りない位置に置く空の枠。何が足りないかは、行の下の diffNote が言葉で伝える。 */
+  var DIFF_GAP = '<mark class="diff-mark diff-mark-gap"></mark>';
+
+  function diffNote(parts) {
+    return '<span class="diff-note">' + esc(parts.join('。')) + '</span>';
+  }
+
+  /** 空白の並びを「半角スペース」「全角スペース」「タブ」と呼び分ける。混ざっていれば「空白」。 */
+  function spaceName(run) {
+    return /^ +$/.test(run) ? '半角スペース'
+      : /^\u3000+$/.test(run) ? '全角スペース'
+      : /^\t+$/.test(run) ? 'タブ' : '空白';
+  }
+
+  /**
+   * 空白だけが違う行を、空白の並びごとに比べて示す。空白以外も違うなら null。
+   * 空白は目に見えないので、強調に加えて「半角スペースが1つ足りません」と言葉でも書く。
+   * 先頭と末尾の一致だけで比べると、`1 2 3` を `123` と出したときに合っている `2` を強調してしまう。
+   */
+  function spaceDiffHtml(e, a) {
+    if (e.replace(/\s+/g, '') !== a.replace(/\s+/g, '')) { return null; }
+    // 空白以外の文字は同じ順に並んでいるので、1文字ずつ進めながら、その手前の空白どうしを比べる
+    var i = 0;
+    var j = 0;
+    var html = '';
+    var missing = '';
+    var extra = '';
+    var wrong = [];
+    while (i < e.length || j < a.length) {
+      var want = /^\s*/.exec(e.slice(i))[0];
+      var got = /^\s*/.exec(a.slice(j))[0];
+      i += want.length;
+      j += got.length;
+      if (want === got) {
+        html += escDiffChunk(got);
+      } else if (want.indexOf(got) === 0) {
+        html += escDiffChunk(got) + DIFF_GAP;
+        missing += want.slice(got.length);
+      } else if (got.indexOf(want) === 0) {
+        html += escDiffChunk(want) + '<mark class="diff-mark">' + escDiffChunk(got.slice(want.length)) + '</mark>';
+        extra += got.slice(want.length);
+      } else {
+        html += '<mark class="diff-mark">' + escDiffChunk(got) + '</mark>';
+        var message = spaceName(want) + 'が' + spaceName(got) + 'になっています';
+        if (spaceName(want) === spaceName(got)) { message = '空白の種類か数が違います'; }
+        if (wrong.indexOf(message) < 0) { wrong.push(message); }
+      }
+      if (i < e.length) { html += esc(a.charAt(j)); i++; j++; }
+    }
+    var notes = [];
+    if (missing) { notes.push(spaceName(missing) + 'が' + missing.length + 'つ足りません'); }
+    if (extra) { notes.push(spaceName(extra) + 'が' + extra.length + 'つ多いです'); }
+    return '<span class="diff-inline">' + html + '</span>' + diffNote(notes.concat(wrong));
+  }
+
   /**
    * 食い違った1行について、共通する先頭・末尾を残し、異なった箇所だけを <mark> で強調する。
+   * 文字が足りないだけのときは、その位置に空の枠を置き、足りない文字を行の下に書く。
    * 完全に別物、または片方が欠けているときは従来どおり行全体を強調する。
    */
   function diffActualHtml(d) {
@@ -8070,6 +8126,8 @@
     }
     var e = d.expected;
     var a = d.actual;
+    var spaces = spaceDiffHtml(e, a);
+    if (spaces !== null) { return spaces; }
     var minLen = Math.min(e.length, a.length);
     var p = 0;
     while (p < minLen && e.charAt(p) === a.charAt(p)) { p++; }
@@ -8082,10 +8140,9 @@
     var head = a.slice(0, p);
     var mid = a.slice(p, a.length - s);
     var tail = s > 0 ? a.slice(a.length - s) : '';
-    var marked = mid.length > 0
-      ? '<mark class="diff-mark">' + escDiffChunk(mid) + '</mark>'
-      : '<mark class="diff-mark diff-mark-gap" title="ここに文字が不足しています">▾</mark>';
-    return '<span class="diff-inline">' + escDiffChunk(head) + marked + escDiffChunk(tail) + '</span>';
+    var marked = mid.length > 0 ? '<mark class="diff-mark">' + escDiffChunk(mid) + '</mark>' : DIFF_GAP;
+    return '<span class="diff-inline">' + escDiffChunk(head) + marked + escDiffChunk(tail) + '</span>'
+      + (mid.length > 0 ? '' : diffNote(['「' + e.slice(p, e.length - s) + '」が足りません']));
   }
 
   /** 期待と実際を行単位で並べる。ずれた行は異なる箇所を強調する。 */

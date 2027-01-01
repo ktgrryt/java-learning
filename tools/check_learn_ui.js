@@ -3526,6 +3526,27 @@ const HELPERS = `window.__t = {
   const todo = await ev(`document.getElementById('continueBtn').dataset.target`);
   check(todo === '51-2', '手を付けた章の事前確認は飛ばして、続きのレッスンを指す', todo);
 
+  // 空白の過不足は目に見えないので、位置の枠だけでなく言葉でも伝わること。
+  // 誤答を重ねると復習の苦手度が上がるので、復習の検査が済んだ最後に見る
+  await open('#' + LESSON);
+  await ev(`window.__t.step('task-${TASK}')`);
+  const spacing = await ev(`(async () => {
+    const got = [];
+    for (const line of ['Hello,Java!', 'Hello,  Java!', 'Hello,\u3000Java!', 'H ello,Java!', 'Hello, Java']) {
+      window.__t.type('public class Main {\\n  public static void main(String[] args) {\\n'
+        + '    System.out.println("' + line + '");\\n  }\\n}');
+      await window.__t.submit();
+      const cell = document.querySelector('#result-${TASK} tr.differ .diff-cell:last-child');
+      got.push([cell.querySelector('.diff-inline').textContent === line,
+        cell.querySelectorAll('.diff-mark-gap').length, cell.querySelector('.diff-note').textContent].join());
+    }
+    return got;
+  })()`);
+  check(spacing.join('|') === ['true,1,半角スペースが1つ足りません', 'true,0,半角スペースが1つ多いです',
+    'true,0,半角スペースが全角スペースになっています', 'true,1,半角スペースが1つ足りません。半角スペースが1つ多いです',
+    'true,1,「!」が足りません'].join('|'),
+    '空白や文字の過不足を、差分の行の下に言葉で書く', spacing);
+
   close();
   if (failures > 0) {
     console.log(`\n${RED}学習画面の検査に失敗しました（${failures}件）${RESET}`);
