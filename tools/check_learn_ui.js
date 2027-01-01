@@ -3430,7 +3430,7 @@ const HELPERS = `window.__t = {
     document.querySelector('#routeMenu [data-route="design-ops"]').click();
     await window.__t.sleep(400);
     const state = await (await fetch('/api/state')).json();
-    const chapter = state.chapters.find(c => c.id === 'ch68');
+    const chapter = state.chapters.find(c => c.id === 'ch77');
     const tabs = id => Array.from(document.querySelectorAll('#' + id + ' .part-tab'));
     const count = list => list.reduce((sum, tab) => sum + parseInt(tab.querySelector('.part-tab-progress').textContent, 10), 0);
     const got = { target: document.getElementById('continueBtn').dataset.target,
@@ -3445,7 +3445,7 @@ const HELPERS = `window.__t = {
     got.nextTitle = state.chapters.find(c => c.id === state.parts.find(p => p.id === 'jakarta-ee').chapterIds[0]).lessons[0].title;
     return got;
   })()`);
-  check(slice.target === '45-1' && slice.listed.join() === 'ch45,ch76,ch46,ch47,ch52,ch68' && slice.scope === slice.own[0] + '編 ' + slice.own[1] + '章',
+  check(slice.target === '45-1' && slice.listed.join() === 'ch45,ch76,ch46,ch47,ch52,ch68,ch77' && slice.scope === slice.own[0] + '編 ' + slice.own[1] + '章',
     '章だけを足したルートでは、その章から始まり、編の枠にもその章だけが出る', slice);
   check(slice.own[1] + slice.other[1] === slice.whole && slice.rest.length > 1 && slice.listed.every(id => slice.rest.indexOf(id) < 0),
     'ルートに足した章は、ルート以外の側には重ねて出さない', slice);
@@ -3456,7 +3456,7 @@ const HELPERS = `window.__t = {
     return { tab: document.querySelectorAll('#partTabs .part-tab.active').length,
       chapter: (document.querySelector('#chGrid .chapter-list-item.active') || { dataset: {} }).dataset.chapter };
   })()`);
-  check(sliceNext.endsWith(slice.nextTitle) && sliceBack.tab === 1 && sliceBack.chapter === 'ch68',
+  check(sliceNext.endsWith(slice.nextTitle) && sliceBack.tab === 1 && sliceBack.chapter === 'ch77',
     '足した章を終えるとルートの次の編へ進み、ホームへ戻るとルートの側の枠が開いている', { sliceNext, sliceBack, slice });
 
   // ── ルートを走り終えたお祝い。全章を解く代わりに、/api/state と最後のクイズの応答を差し替える ──

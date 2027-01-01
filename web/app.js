@@ -1859,24 +1859,24 @@
     {
       id: 'web-starter',
       label: '未経験→Web業務アプリ最短',
-      desc: 'Java基礎から、実務で頻出のStream・設計・SQL・HTTP、Web基礎、Spring Bootまでを一気につなぎます。',
+      desc: 'Java基礎から、実務で頻出のStream・設計・SQL・HTTP、生成AIとの開発、Web基礎、Spring Bootまでを一気につなぎます。',
       parts: ['java-se', 'advanced-java', 'jakarta-ee', 'professional-java'],
       startLesson: '1-1'
     },
     {
       id: 'modern-jvm',
       label: '経験者のモダンJava・JVM強化',
-      desc: 'Java経験者向けに、Java 21のモダン記法・Stream/ジェネリクス・JVMメモリ・並行処理・本番運用へ直行します。',
+      desc: 'Java経験者向けに、Java 21のモダン記法・Stream/ジェネリクス・JVMメモリ・並行処理・本番運用と、生成AIの活用・組み込みへ直行します。',
       parts: ['advanced-java', 'practical-java', 'production-java'],
       startLesson: '40-1'
     },
     {
       id: 'design-ops',
       label: '設計・上流工程・障害調査',
-      desc: 'テスト・設計・SQLの土台から、3層設計、要件定義から移行までの工程、本番の障害調査までを学びます。',
+      desc: 'テスト・設計・SQLと、生成AIとの開発を土台に、3層設計、要件定義から移行までの工程、本番の障害調査までを学びます。',
       parts: ['jakarta-ee', 'sdlc', 'business-capstone'],
-      chapters: ['ch45', 'ch76', 'ch46', 'ch47', 'ch52', 'ch68'],   // Web・Jakarta EE編が前提にする、実践編の後半
-      chaptersNote: 'テスト・設計・SQL・HTTPから品質管理まで、このルートの土台になる章を学ぶ',
+      chapters: ['ch45', 'ch76', 'ch46', 'ch47', 'ch52', 'ch68', 'ch77'],   // Web・Jakarta EE編の前提と、総合演習の改修に使う、実践編の後半
+      chaptersNote: 'テスト・設計・SQL・HTTPから品質管理、生成AIとの開発まで、このルートの土台になる章を学ぶ',
       startLesson: '45-1'
     },
     ALL_ROUTE
