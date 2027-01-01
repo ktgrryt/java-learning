@@ -256,7 +256,7 @@ public final class AchievementCheck {
     private static void afterAllCleared() throws Exception {
         int all = 680;
         Path file = Files.createTempDirectory("jq-frontier-").resolve("progress.json");
-        Files.writeString(file, lookProgress(all, "").replace("\"cash\":1000000", "\"cash\":100000000000000000"));
+        Files.writeString(file, lookProgress(all, "").replace("\"cash\":1000000", "\"cash\":4000000000000000000"));
         ProgressStore p = new ProgressStore(file);
         check("最高ランクでも、次の店の名前は一覧の外で「これから」になっている",
                 number(cafeOf(p).get("level")) == 16L && frontier(p) != null && !(boolean) cafeOf(p).get("allCleared"), true);
@@ -274,11 +274,15 @@ public final class AchievementCheck {
         check("感謝の手紙は、新しい問題の正解にも付く", fresh.itemEvents().stream().anyMatch(e -> e.contains("感謝の手紙")), true);
         double before = cafeCash(p);
         ProgressStore.CafeAward review = p.rewardReview(ZERO, "t1#1", true);
-        check("感謝の手紙は、復習に 1,000兆コインを足す", review.cash() >= 1e15 && Math.abs(cafeCash(p) - before - review.cash()) <= 64, true);
+        check("感謝の手紙は、たくさん持っていれば上限の5京コインを復習に足す（倍率も掛かる）",
+                review.cash() >= 5e16 && Math.abs(cafeCash(p) - before - review.cash()) <= 2048, true);
         check("同じ問題の復習は、1日に1回だけ", p.rewardEarlyReview(ZERO, "t1#1", true).cash() == 0, true);
         for (int i = 2; i < 12; i++) {
             check("早めの復習の枠を使い切っても、感謝の手紙は届く", p.rewardEarlyReview(ZERO, "t" + i + "#1", true).cash() >= 1e15, true);
         }
+
+        check("20京コインなら5%の1京、使い切った人には下限の1,000兆コインが届く",
+                thanksFor("200000000000000000") == 1e16 && thanksFor("0") == 1e15, true);
 
         // 教材が増えても、できるようになったことは取り消さない
         p.ensureCafeCompletionCatchUp(all, all + 50);
@@ -317,6 +321,20 @@ public final class AchievementCheck {
         p.resetAll();
         check("リセットで最初の店へ戻る", number(cafeOf(p).get("level")) == 1L
                 && !(boolean) cafeOf(p).get("allCleared"), true);
+    }
+
+    /** 残高が {@code cash} の全問制覇した人に、早めの復習の枠を使い切ったあとの1問で届くコイン。 */
+    private static double thanksFor(String cash) throws Exception {
+        Path file = Files.createTempDirectory("jq-thanks-").resolve("progress.json");
+        Files.writeString(file, lookProgress(680, "").replace("\"cash\":1000000", "\"cash\":" + cash));
+        ProgressStore p = new ProgressStore(file);
+        p.ensureCafeCompletionCatchUp(680, 680);
+        for (int i = 0; i < 6; i++) {
+            p.rewardEarlyReview(ZERO, "t" + i + "#1", false);
+        }
+        p.flushNow();
+        Files.writeString(file, Files.readString(file).replaceFirst("\"cash\":[0-9.Ee+]+", "\"cash\":" + cash));
+        return new ProgressStore(file).rewardEarlyReview(ZERO, "t9#1", false).cash();
     }
 
     @SuppressWarnings("unchecked")

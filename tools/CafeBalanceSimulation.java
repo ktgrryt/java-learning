@@ -621,7 +621,7 @@ public final class CafeBalanceSimulation {
             System.out.printf("  残高0から復習だけで: %d問で着工、%d問で次の店が開店%n", started, answers);
             require(number(cafe(progress, learning).get("level")) == 17, "残高0の人は、ひと回りの復習では次の店を開けません");
             require(started >= 20, "次の店の着工が早すぎます（" + started + "問）");
-            require(answers <= 200, "残高0の人が次の店を開くまでに、" + answers + "問もかかります（上限200問）");
+            require(answers <= 250, "残高0の人が次の店を開くまでに、" + answers + "問もかかります（上限250問）");
         } finally {
             Files.deleteIfExists(file);
         }

@@ -4900,11 +4900,11 @@
     return !!(cafe.frontier && cafe.allCleared && !cafe.frontier.building && cafe.cash >= cafe.frontier.cost);
   }
 
-  /** 正解1問ごとに、感謝の手紙で届くコイン。まだ持っていなければ0。 */
-  function thanksCash() {
+  /** 正解1問ごとに、感謝の手紙で届くコインの、持っているコインに対する割合（%）。まだ持っていなければ0。 */
+  function thanksPercent() {
     return (cafeState().items || []).reduce(function (sum, item) {
       return sum + (item.owned ? item.effects || [] : []).reduce(function (each, effect) {
-        return each + (effect.type === 'thanks_trillion' ? Number(effect.value) * 1e12 : 0);
+        return each + (effect.type === 'thanks_percent' ? Number(effect.value) : 0);
       }, 0);
     }, 0);
   }
@@ -4924,7 +4924,6 @@
     var rule = '着工してから' + numberText(site.tasks) + '問に正解すると開店します。復習の問題も数えます（同じ問題は1回まで）。';
     var text = site.building ? 'あと<b>' + numberText(site.tasks - site.done) + '問</b>の正解で開店します。復習の問題も数えます（同じ問題は1回まで）。'
       : cafe.allCleared ? rule : '公開中の問題をすべてクリアすると、建て始められます。あと<b>★' + numberText(left) + '</b>です。';
-    var gift = thanksCash();
     return '<section class="cafe-frontier' + (site.building ? ' building' : '') + '">' +
       '<span class="cafe-frontier-pic"><img src="' + (site.building ? CafeScene.site(site.level, site.site) : CafeScene.thumb(site.level))
         + '" alt="" decoding="sync"></span>' +
@@ -4934,7 +4933,7 @@
         : cafe.allCleared
           ? '<button class="primary-btn" id="cafeFrontierBtn"' + (short > 0 ? ' disabled' : '') + '>' + cafeNumberText(site.cost) + 'コインで着工する</button>'
             + (short > 0 ? '<p class="cafe-frontier-short">あと ' + cafeNumberText(short) + 'コイン'
-              + (gift > 0 ? '。感謝の手紙のコインだけでも、あと' + numberText(Math.ceil(short / gift)) + '問の正解で届きます' : '') + '</p>' : '')
+              + (site.answers > 0 ? '。感謝の手紙のコインだけでも、あと' + numberText(site.answers) + '問の正解で届きます' : '') + '</p>' : '')
           : '') +
       '</div></section>';
   }
@@ -9726,9 +9725,9 @@
       + '<p>すぐに解けた問題も、何度も考え直した問題もあったと思います。その1問1問が、このカフェをここまで大きくしてくれました。'
       + 'ここまで書いてきたコードは、もうあなたの力です。</p>'
       + '<p>最初の小さな屋台から、ここまで一緒に歩いてくださって、本当にありがとうございました。</p>'
-      + '<p class="letter-sign">Java Café 店長より</p>'
-      + '<div class="letter-gift"><b>この手紙は、お店の棚に飾っておきます</b>これからは問題に正解するたび、お祝いに'
-      + cafeNumberText(thanksCash()) + 'コインをお贈りします。復習でもお贈りします（同じ問題は1日1回）。'
+      + '<p class="letter-sign">Java Café オーナーより</p>'
+      + '<div class="letter-gift"><b>この手紙は、お店の棚に飾っておきます</b>これからは問題に正解するたび、お祝いに、'
+      + '持っているコインの' + numberText(thanksPercent()) + '%をお贈りします。復習でもお贈りします（同じ問題は1日1回）。'
       + (site && !site.building ? '<br>新しい星に、次の店も建てられるようになりました。とっておきの飾りも増えています。' : '') + '</div>',
       site ? [{ label: '次の店を見る', run: function () {
         if (currentView !== 'cafe') { goCafe(); }

@@ -15,7 +15,7 @@
  * goods: 光 → 棚に載る品 → [goods-光.webp 上の x, y, 棚の足元から測った x, y, 幅, 高さ]。絵は舞台の5倍の細かさ
  * icons / decorIcons: icons.webp / decor-icons.webp に並ぶ品（左上から横へ8個ずつ） */
 window.CAFE_ART = {
-  v: '06bc9d1872',
+  v: '2033cfb742',
   props: {
     day: {
       pots: [1607, 2426, 841, 692, 286, 81, 746],

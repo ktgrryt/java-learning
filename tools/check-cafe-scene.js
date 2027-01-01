@@ -255,12 +255,16 @@ LIGHTS.forEach(function (light) {
   }));
 });
 ok('棚の品は、左上から右へ・上の段から下の段へ、アイテムの一覧と同じ順に並ぶ', LIGHTS.every(function (light) {
-  return goodNames.every(function (name, i) {
+  return goodNames.slice(0, 25).every(function (name, i) {
     var g = index.goods[light][name];
     var left = i % 5 && index.goods[light][goodNames[i - 1]];
     var above = i >= 5 && index.goods[light][goodNames[i - 5]];
     return (!left || g[2] + g[4] / 2 > left[2] + left[4] / 2) && (!above || g[3] + g[5] / 2 > above[3] + above[5] / 2 + 15);
   });
+}));
+ok('25個で埋まる棚の、いちばん上の板に「感謝の手紙」が立つ', goodNames.length === 26 && goodNames[25] === 'thanks' && LIGHTS.every(function (light) {
+  var foot = function (name) { var g = index.goods[light][name]; return g[3] + g[5]; };
+  return goodNames.slice(0, 25).every(function (name) { return foot('thanks') < foot(name); });
 }));
 for (var shop = 1; shop <= scene.maxLevel; shop++) {
   var s = index.shelves[shop];
@@ -282,15 +286,15 @@ ok('絵の無い品（後から足した品など）は空で返し、画面が�
   scene.icon(scene.propOf('sales', { tier: 99 })) === '' && scene.icon(scene.propOf('item', { id: 'no_such_item' })) === '');
 
 // ---- 買って置く飾り: すべてに4つの光の絵があり、置く側（店内か店の外）にだけ出ること
-var decor = listed(/new CafeDecor\("(\w+)", "([^"]+)", "[^"]+", "[^"]*", [\d_e]+L?, "(\w+)"\)/g)
+var decor = listed(/new CafeDecor\("(\w+)", "([^"]+)", "[^"]+", "[^"]*", [\d_e]+L?, "(\w+)"(?:, true)?\)/g)
   .map(function (m) { return { id: m[1], name: m[2], slot: m[3] }; });
 var slots = {};
 decor.forEach(function (each) { (slots[each.slot] = slots[each.slot] || []).push(each.id); });
 var inner = {};
 listed(/DECOR_SLOTS\.put\("(\w+)", new DecorSlot\("[^"]+", (true|false)\)/g).forEach(function (m) { inner[m[1]] = m[2] === 'true'; });
-ok('飾りを店内3か所・店の外3か所に3種ずつ読めた（この検査の前提）', decor.length === 18
+ok('飾りを店内3か所・店の外3か所に4種ずつ読めた（この検査の前提）', decor.length === 24
   && Object.keys(inner).filter(function (slot) { return inner[slot]; }).length === 3
-  && Object.keys(slots).length === 6 && Object.keys(slots).every(function (slot) { return slot in inner; }) && Object.keys(slots).every(function (slot) { return slots[slot].length === 3; }));
+  && Object.keys(slots).length === 6 && Object.keys(slots).every(function (slot) { return slot in inner; }) && Object.keys(slots).every(function (slot) { return slots[slot].length === 4; }));
 ok('飾りの絵のシートが、並びの数と合う', index.decorIcons.length === decor.length
   && is('decor-icons', 160 * 8, 160 * Math.ceil(decor.length / 8)));
 decor.forEach(function (each) {
@@ -460,9 +464,10 @@ ok('人の絵の歩幅とコマ数が、画面側と一致する',
   && /FRAMES = (\d+)/.exec(figures)[1] === /var WALK_FRAMES = (\d+)/.exec(walk)[1]);
 
 // ---- 光と店舗網
-ok('ランクが上がるほど 昼 → 夕 → 夜 → 宇宙 と進む', (function () {
+ok('★で開く16ランクは 昼 → 夕 → 夜 → 宇宙 と進み、全問制覇のあとの店は、新しい星の夕方から始まる', (function () {
   var last = 0;
-  for (var n = 1; n <= scene.maxLevel; n++) {
+  if (scene.lightOf(17) !== 'dusk') { return false; }
+  for (var n = 1; n <= 16; n++) {
     var at = LIGHTS.indexOf(scene.lightOf(n));
     if (at < last) { return false; }
     last = at;

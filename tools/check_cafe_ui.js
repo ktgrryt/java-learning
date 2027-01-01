@@ -703,7 +703,7 @@ function connect(url) {
   })()`);
   check(decor.oneList && decor.insideLabel.indexOf('夕暮れの港の絵') >= 0,
     '「飾り」には店内と店の外の飾りが1つの一覧に並び、店内の物を買うと店内に置かれる', decor);
-  check(decor.secretBefore === 'cuckoo,stainedglass,astroclock,persian,starrug,mosaicfloor,aquarium,grandpiano,bigtree,cupsign,neonsign,balloonsign,terrace,swing,rosearbor,doghouse,fountain,carousel' && decor.secretText === '？？？'
+  check(decor.secretBefore === 'cuckoo,stainedglass,astroclock,persian,starrug,mosaicfloor,aquarium,grandpiano,bigtree,cupsign,neonsign,balloonsign,terrace,swing,rosearbor,doghouse,fountain,carousel' && decor.secretText === '？？？,？？？\n全問制覇すると選べます'
     && decor.secretAfter === 'stainedglass,astroclock,persian,starrug,mosaicfloor,aquarium,grandpiano,bigtree,cupsign,neonsign,balloonsign,terrace,swing,rosearbor,doghouse,fountain,carousel' && /just-revealed.*からくり時計.*コイン/.test(decor.opened),
     '飾りは場所ごとに次の1つだけ正体が見え、買うとその次が影から浮かび上がる', decor);
   check(decor.sides === 'inside,outside' && decor.focused === 'boardsign' && decor.boughtLabel.indexOf('夕暮れの港の絵') < 0,
@@ -1083,7 +1083,7 @@ function connect(url) {
       const over = ${JSON.stringify(over)};
       ${letterRead ? `localStorage.setItem('jq-thanks-read', '1');` : `localStorage.removeItem('jq-thanks-read');`}
       const real = window.fetch;
-      const letter = { id: 'thanks_letter', name: '感謝の手紙', emoji: '💌', description: '', cost: 0, owned: true, effects: [{ type: 'thanks_trillion', value: 1000 }] };
+      const letter = { id: 'thanks_letter', name: '感謝の手紙', emoji: '💌', description: '', cost: 0, owned: true, effects: [{ type: 'thanks_percent', value: 5 }] };
       window.__posted = [];
       window.fetch = async function (url, options) {
         window.__posted.push(String(url));
@@ -1127,17 +1127,17 @@ function connect(url) {
     await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
     return got;
   };
-  const site = { level: 17, title: '未踏の星の開拓カフェ', cost: 1e17, tasks: 100, building: false, done: 0, site: 0 };
+  const site = { level: 17, title: '未踏の星の開拓カフェ', cost: 3e18, answers: 136, tasks: 100, building: false, done: 0, site: 0 };
   const yet = await finished({ allCleared: false, cash: 5e17, frontier: site }, false);
   check(!yet.letter && /次の店まで あと ★\d+/.test(yet.text) && /すべてクリアすると、建て始められます/.test(yet.card) && yet.button === null
     && yet.shops === 0 && yet.card.indexOf('未踏の星') < 0 && /thumb-17/.test(yet.pic) && yet.drawn,
     '最高ランクの店で全問制覇がまだなら、残りの★と影だけの次の店が出て、手紙はまだ出ない', yet);
   const broke = await finished({ allCleared: true, cash: 0, frontier: site }, false);
-  check(/全問制覇、おめでとうございます.*本当にありがとうございました.*1,000兆コイン/.test(broke.letter) && broke.closed && broke.panel && broke.reread,
+  check(/全問制覇、おめでとうございます.*本当にありがとうございました.*オーナーより.*持っているコインの5%/.test(broke.letter) && broke.closed && broke.panel && broke.reread,
     '全問制覇した人がカフェに入ると感謝の手紙が届き、「次の店を見る」で成長記録が開き、あとから読み返せる', broke);
-  check(broke.button === false && /あと 10京コイン.*あと100問の正解で届きます/.test(broke.card),
+  check(broke.button === false && /あと 300京コイン.*あと136問の正解で届きます/.test(broke.card),
     'コインを使い切っていても、あと何問で着工できるかが分かる', broke);
-  const ready = await finished({ allCleared: true, cash: 5e17, frontier: site }, true);
+  const ready = await finished({ allCleared: true, cash: 5e18, frontier: site }, true);
   check(!ready.letter && ready.button && ready.posted, '手紙は1度だけで、コインが足りれば着工できる', ready);
   const midway = await finished({ allCleared: true, cash: 2e17, frontier: Object.assign({}, site, { building: true, done: 41, site: 2 }) }, true);
   check(/次の店の工事 41 \/ 100問/.test(midway.text) && /site-17-2/.test(midway.pic) && midway.drawn && /あと59問の正解で開店/.test(midway.card),

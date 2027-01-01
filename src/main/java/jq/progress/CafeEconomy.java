@@ -127,6 +127,10 @@ final class CafeEconomy {
     private static final long LUCKY_COIN_UNLOCK_GUARANTEE_DRAWS = 30L;
 
     /** 復習報酬の基本割合と上限（素の金額で初回クリア100%を超えない不変条件）。 */
+    /** 感謝の手紙で1問ごとに届くコインの、倍率を掛ける前の下限と上限。 */
+    private static final double THANKS_MIN_CASH = 1e15;
+    private static final double THANKS_MAX_CASH = 5e16;
+
     private static final int REVIEW_REWARD_PERCENT = 50;
     private static final int REVIEW_EARLY_REWARD_PERCENT = 12;
     private static final int REVIEW_EARLY_REWARD_TASKS_PER_DAY = 6;
@@ -919,7 +923,7 @@ final class CafeEconomy {
         if (cafeReviewEarlyPaid >= REVIEW_EARLY_REWARD_TASKS_PER_DAY) {
             // 早めの復習の枠は使い切っても、感謝の手紙のコインは届く。先に印を付けるのは、手紙があるときだけ
             return afterAnswer(CafeAward.NONE, taskKey,
-                    thanksCash() > 0 && cafeReviewPaidTasks.add(taskKey));
+                    thanksCash(cafeCash) > 0 && cafeReviewPaidTasks.add(taskKey));
         }
         cafeReviewEarlyPaid++;
         cafeReviewPaidTasks.add(taskKey);
@@ -944,17 +948,28 @@ final class CafeEconomy {
                 ? CafeCatalog.FRONTIER.get(cafeFrontierOpened) : null;
     }
 
-    /** 感謝の手紙が、正解1問ごとに届ける額。まだ無ければ0。 */
-    private double thanksCash() {
-        CafeItem letter = ownedItemWithEffect("thanks_trillion");
-        return letter == null ? 0 : letter.effectValue("thanks_trillion") * 1e12;
+    /** 残高が {@code cash} のとき、感謝の手紙が正解1問で届ける額（倍率を掛ける前）。まだ無ければ0。 */
+    private double thanksCash(double cash) {
+        CafeItem letter = ownedItemWithEffect("thanks_percent");
+        return letter == null ? 0 : Math.floor(Math.max(THANKS_MIN_CASH,
+                Math.min(THANKS_MAX_CASH, cash * letter.effectValue("thanks_percent") / 100)));
+    }
+
+    /** 感謝の手紙のコインだけで {@code goal} に届くまでの、正解の数。大当たりなどは数えないので、実際はもっと早い。 */
+    private int thanksAnswersTo(double goal) {
+        int answers = 0;
+        for (double cash = cafeCash; cash < goal && thanksCash(cash) > 0; cash += thanksCash(cash)) {
+            answers++;
+        }
+        return answers;
     }
 
     /**
      * 問題に正解したあとの、全問制覇のお楽しみ。感謝の手紙のコインを足し、次の店の工事を進める。
      *
-     * <p>手紙のコインは倍率の外で足し、初めて解いた問題にも復習にも同じだけ付ける。復習だけに付けると、
-     * 新しい問題が増えたときに、解くより復習を回すほうが得になってしまう。</p>
+     * <p>手紙のコインは、初めて解いた問題にも復習にも付ける。復習だけに付けると、新しい問題が増えたときに、
+     * 解くより復習を回すほうが得になってしまう。この回に当たったコンボや大当たりの倍率も掛ける。掛けないと、
+     * 手紙の額に埋もれて、当たってもうれしくなくなる。</p>
      *
      * @param firstToday きょうこの問題で受け取るのが初めてか
      */
@@ -963,12 +978,16 @@ final class CafeEconomy {
         List<ProgressStore.RewardStep> steps = new ArrayList<>(award.steps());
         double cash = award.cash();
         double startCash = award.startCash();
-        double thanks = firstToday ? thanksCash() : 0;
+        double hit = 1;
+        for (ProgressStore.RewardStep step : steps) {
+            hit *= step.times() > 0 ? step.times() : 1;
+        }
+        double thanks = firstToday ? Math.floor(thanksCash(cafeCash) * hit) : 0;
         if (thanks > 0) {
-            CafeItem letter = ownedItemWithEffect("thanks_trillion");
+            CafeItem letter = ownedItemWithEffect("thanks_percent");
             cash = coins(cash + thanks);
-            events.add(letter.emoji() + " " + letter.name() + "から +"
-                    + String.format(java.util.Locale.ROOT, "%,d", letter.effectValue("thanks_trillion")) + "兆コイン");
+            events.add(letter.emoji() + " " + letter.name() + "のお祝いコイン"
+                    + (hit > 1 ? "も×" + formatPercentAsMultiplier((int) Math.min(Integer.MAX_VALUE, Math.round(hit * 100))) : ""));
             String event = events.get(events.size() - 1);
             if (award.cash() > 0) {
                 steps.add(new ProgressStore.RewardStep(letter.name(), 0, cash, event));
@@ -1024,6 +1043,7 @@ final class CafeEconomy {
         value.put("title", next.shop().title());
         value.put("cost", next.cost());
         value.put("tasks", next.tasks());
+        value.put("answers", cafeFrontierBuilding ? 0 : thanksAnswersTo(next.cost()));
         value.put("building", cafeFrontierBuilding);
         value.put("done", cafeFrontierBuilding ? cafeFrontierTasks.size() : 0);
         // 工事中の絵の番号（1から）。問題数を絵の枚数で等分する
