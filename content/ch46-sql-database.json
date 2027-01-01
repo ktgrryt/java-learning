@@ -22,7 +22,7 @@
     },
     {
       "id": "ch46-o5",
-      "text": "あいまい検索・上位の取り出し・サブクエリを使って、画面で求められる条件をSQLで書ける"
+      "text": "あいまい検索・上位の取り出し・サブクエリ・`CASE`・ウィンドウ関数を使って、画面で求められる条件をSQLで書ける"
     }
   ],
   "lessons": [
@@ -723,6 +723,333 @@
       ]
     },
     {
+      "id": "46-11",
+      "title": "重複を除く・場合で分ける・結果をつなぐ",
+      "objectiveIds": [
+        "ch46-o5"
+      ],
+      "explanation": "この回でできるようになること … **同じ行をまとめる・条件で区分を付ける・2つの結果を縦につなぐ、の3つを使って、集計画面や履歴画面に出す形をSQLで作れるようになる**。\n\n## 同じ行を1つにする … DISTINCT\n\n支払いのあった日を、重複なしで並べます。\n\n```sql\nSELECT DISTINCT ordered_on\nFROM orders\nWHERE status = 'PAID'\nORDER BY ordered_on;\n```\n\n`DISTINCT` は、**`SELECT` に書いた列が全部同じ行** を1つにします。列を2つ書けば、2つとも同じ行だけがまとまります。\n\n> ⚠️ 間違えやすい点 … `JOIN` で増えた行を、`DISTINCT` で消してはいけません。顧客の名前を `DISTINCT` でまとめると、**同じ名前の別の人** まで1人になります。相手がいるかどうかだけを知りたいなら、`EXISTS`（46-10）で書きます。\n\n## 条件で値を変える … CASE\n\nJavaの `if` と `else if` のように、条件で出す値を変えます。\n\n```sql\nSELECT id,\n       CASE\n           WHEN status = 'PAID' THEN '支払い済み'\n           WHEN status = 'NEW'  THEN '未払い'\n           ELSE 'その他'\n       END AS label\nFROM orders;\n```\n\n- **上から順に** 調べて、最初に当てはまった `THEN` の値になります\n- どれにも当てはまらなければ `ELSE` です。`ELSE` を書かないと `NULL` になります\n- 最後の `END` を忘れると、エラーになります\n\n### 集計の中で使う\n\n`SUM` の中に `CASE` を書くと、**条件に合う行だけ** を数えたり、合計したりできます。\n\n```sql\nSELECT ordered_on,\n       COUNT(*) AS orders,\n       SUM(CASE WHEN status = 'PAID' THEN 1 ELSE 0 END) AS paid\nFROM orders\nGROUP BY ordered_on;\n```\n\n支払い済みの行を `1`、ほかを `0` にして足すので、合計が件数になります。`WHERE status = 'PAID'` で絞ると、全部の件数を同時に出せません。\n\n## 2つの結果を縦につなぐ … UNION ALL\n\n`JOIN` は列を横に増やします。`UNION ALL` は、行を **縦に** つなぎます。\n\n```sql\nSELECT name FROM staff\nUNION ALL\nSELECT name FROM customers\nORDER BY name;\n```\n\n- 2つの `SELECT` の、列の数と型をそろえます。列の名前は、1つ目の `SELECT` のものになります\n- `ORDER BY` は最後に1回だけ書きます。つないだ全体が並びます\n\n`ALL` を付けない `UNION` は、つないだあとで同じ行を1つにします。**同じ日に同じ金額の入金が2件** あると、1件に減ってしまいます。まとめたい理由が無ければ、`UNION ALL` を使います。\n\n:::more 両方にある行・片方だけにある行\n`INTERSECT` は両方の結果にある行、`EXCEPT` は1つ目にだけある行を返します。「先月も今月も買った顧客」「先月は買ったのに、今月は買っていない顧客」のような問いに使えます。どちらも、同じ行は1つになります。\n:::",
+      "samples": [
+        {
+          "caption": "日ごとの注文の件数と、支払い済みの件数",
+          "language": "sql",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');\n",
+          "code": "SELECT ordered_on,\n       COUNT(*) AS orders,\n       SUM(CASE WHEN status = 'PAID' THEN 1 ELSE 0 END) AS paid\nFROM orders\nGROUP BY ordered_on\nORDER BY ordered_on;\n",
+          "expected": "ordered_on | orders | paid\n2026-04-01 | 1 | 1\n2026-04-03 | 2 | 1\n2026-04-10 | 1 | 1\n2026-04-12 | 1 | 0"
+        },
+        {
+          "caption": "支払いのあった日を、重複なしで",
+          "language": "sql",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 3, 'PAID', 400, '2026-04-03');\n",
+          "code": "SELECT DISTINCT ordered_on\nFROM orders\nWHERE status = 'PAID'\nORDER BY ordered_on;\n",
+          "expected": "ordered_on\n2026-04-01\n2026-04-03\n2026-04-10"
+        }
+      ],
+      "kind": "practice",
+      "type": "sql",
+      "task": "`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n注文に、金額の大きさの区分を付けて出してください。\n\n| 金額 | 区分 |\n|---|---|\n| `1000` 以上 | `大口` |\n| `500` 以上 `1000` 未満 | `通常` |\n| `500` 未満 | `小口` |\n\n- 列は `id`、`total`、区分の順。区分の列の名前は `size`\n- 注文の番号の小さい順",
+      "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+      "starterCode": "-- ここに SELECT を書く\n",
+      "solution": "SELECT id, total,\n       CASE\n           WHEN total >= 1000 THEN '大口'\n           WHEN total >= 500 THEN '通常'\n           ELSE '小口'\n       END AS size\nFROM orders\nORDER BY id;\n",
+      "solutionNote": "上から順に調べるので、2つ目の条件に `total < 1000` は要りません。`1000` 以上の行は、1つ目でもう決まっています。順番を逆にして `total >= 500` を先に書くと、大口の注文まで `通常` になります。",
+      "visibleCases": [
+        {
+          "label": "用意してある注文",
+          "expected": "id | total | size\n1 | 1200 | 大口\n2 | 800 | 通常\n3 | 500 | 通常\n4 | 300 | 小口\n5 | 900 | 通常"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "区分の境目の金額",
+          "data": "DELETE FROM orders;\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 3, 'NEW', 1000, '2026-04-20'), (7, 3, 'NEW', 999, '2026-04-20'), (8, 3, 'NEW', 499, '2026-04-20');",
+          "expected": "id | total | size\n6 | 1000 | 大口\n7 | 999 | 通常\n8 | 499 | 小口"
+        }
+      ],
+      "hints": [
+        "`CASE WHEN 条件 THEN 値 … ELSE 値 END AS size` の形です。",
+        "大きいほうから調べます。`WHEN total >= 1000 THEN '大口'` の次に `WHEN total >= 500 THEN '通常'` と書き、残りを `ELSE` にします。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`customers`（顧客）\n\n| id | name | phone |\n|---|---|---|\n| 1 | 山田 | 090-1111-1111 |\n| 2 | 佐藤 | NULL |\n| 3 | 鈴木 | 090-3333-3333 |\n\n`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n顧客ごとに、**支払い済み（`PAID`）の件数** と **取り消し（`CANCELLED`）の件数** を、1行に並べて出してください。注文の無い顧客も、`0` で残します。\n\n- 列は `name`、`paid`、`cancelled` の順\n- 顧客の番号の小さい順",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+          "starterCode": "-- ここに SELECT を書く\n",
+          "solution": "SELECT c.name,\n       SUM(CASE WHEN o.status = 'PAID' THEN 1 ELSE 0 END) AS paid,\n       SUM(CASE WHEN o.status = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nGROUP BY c.id, c.name\nORDER BY c.id;\n",
+          "solutionNote": "注文の無い鈴木さんは、`LEFT JOIN` で注文の列が `NULL` の1行として残ります。`NULL` は `'PAID'` と等しいと言えないので `ELSE` に進み、`0` になります。同じ名前の顧客がいても混ざらないように、`GROUP BY` には `c.id` も入れます。",
+          "visibleCases": [
+            {
+              "label": "用意してある注文",
+              "expected": "name | paid | cancelled\n山田 | 2 | 0\n佐藤 | 1 | 1\n鈴木 | 0 | 0"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "同じ名前の顧客がいる",
+              "data": "INSERT INTO customers (id, name, phone) VALUES (4, '山田', NULL);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 4, 'CANCELLED', 100, '2026-04-20'), (7, 4, 'NEW', 100, '2026-04-21');",
+              "expected": "name | paid | cancelled\n山田 | 2 | 0\n佐藤 | 1 | 1\n鈴木 | 0 | 0\n山田 | 0 | 1"
+            },
+            {
+              "label": "注文が1件も無い",
+              "data": "DELETE FROM orders;",
+              "expected": "name | paid | cancelled\n山田 | 0 | 0\n佐藤 | 0 | 0\n鈴木 | 0 | 0"
+            }
+          ],
+          "hints": [
+            "注文の無い顧客も残すので、`FROM customers c LEFT JOIN orders o ON o.customer_id = c.id` です。まとめるのは `GROUP BY c.id, c.name` です。",
+            "支払い済みの件数は `SUM(CASE WHEN o.status = 'PAID' THEN 1 ELSE 0 END) AS paid` です。取り消しも同じ形で書きます。"
+          ]
+        },
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`payments`（入金）\n\n| id | paid_on | amount |\n|---|---|---|\n| 1 | 2026-04-01 | 1200 |\n| 2 | 2026-04-03 | 500 |\n| 3 | 2026-04-10 | 300 |\n\n`refunds`（返金）\n\n| id | refunded_on | amount |\n|---|---|---|\n| 1 | 2026-04-05 | 200 |\n\n2つの表を、**お金の出入りの履歴** として1つにつないでください。\n\n- 列は `happened_on`（日付）、`kind`（`入金` か `返金`）、`amount`（金額）の順\n- 返金の金額は、マイナスにする\n- 日付の古い順。同じ日なら、金額の大きい順\n- 同じ日に同じ金額の入金が2件あれば、2件とも出す",
+          "setup": "CREATE TABLE payments (\n  id      BIGINT PRIMARY KEY,\n  paid_on DATE NOT NULL,\n  amount  INTEGER NOT NULL\n);\nINSERT INTO payments (id, paid_on, amount) VALUES\n  (1, '2026-04-01', 1200),\n  (2, '2026-04-03',  500),\n  (3, '2026-04-10',  300);\nCREATE TABLE refunds (\n  id          BIGINT PRIMARY KEY,\n  refunded_on DATE NOT NULL,\n  amount      INTEGER NOT NULL\n);\nINSERT INTO refunds (id, refunded_on, amount) VALUES\n  (1, '2026-04-05', 200);",
+          "starterCode": "-- ここに SELECT を書く\n",
+          "solution": "SELECT paid_on AS happened_on, '入金' AS kind, amount\nFROM payments\nUNION ALL\nSELECT refunded_on, '返金', -amount\nFROM refunds\nORDER BY happened_on, amount DESC;\n",
+          "solutionNote": "`'入金'` のような決まった値も、列として書けます。列の名前は1つ目の `SELECT` で決まるので、最後の `ORDER BY` でも `happened_on` を使います。`UNION` にすると、同じ日・同じ金額の入金が1件に減り、残高が合わなくなります。",
+          "visibleCases": [
+            {
+              "label": "用意してある入金と返金",
+              "expected": "happened_on | kind | amount\n2026-04-01 | 入金 | 1200\n2026-04-03 | 入金 | 500\n2026-04-05 | 返金 | -200\n2026-04-10 | 入金 | 300"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "同じ日に同じ金額の入金が2件",
+              "data": "INSERT INTO payments (id, paid_on, amount) VALUES (4, '2026-04-03', 500);",
+              "expected": "happened_on | kind | amount\n2026-04-01 | 入金 | 1200\n2026-04-03 | 入金 | 500\n2026-04-03 | 入金 | 500\n2026-04-05 | 返金 | -200\n2026-04-10 | 入金 | 300"
+            },
+            {
+              "label": "入金と返金が同じ日",
+              "data": "INSERT INTO refunds (id, refunded_on, amount) VALUES (2, '2026-04-10', 300);\nDELETE FROM payments WHERE id = 1;",
+              "expected": "happened_on | kind | amount\n2026-04-03 | 入金 | 500\n2026-04-05 | 返金 | -200\n2026-04-10 | 入金 | 300\n2026-04-10 | 返金 | -300"
+            }
+          ],
+          "hints": [
+            "入金の `SELECT` と返金の `SELECT` を `UNION ALL` でつなぎます。列は、どちらも「日付・種類・金額」の順にそろえます。",
+            "種類は `'入金' AS kind` のように、文字をそのまま書きます。返金の金額は `-amount` です。`ORDER BY happened_on, amount DESC` は最後に1回だけ書きます。"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "注文のある顧客の一覧を `SELECT DISTINCT c.name FROM customers c JOIN orders o ON o.customer_id = c.id` で作りました。実際に起こりうる問題はどれでしょう。",
+          "choices": [
+            "注文の無い顧客まで、一覧に出てしまう",
+            "同じ名前の別の顧客が、1人にまとまる",
+            "注文が2件ある顧客が、2行に増える",
+            "`JOIN` と一緒には使えず、エラーになる"
+          ],
+          "answer": 1,
+          "explanation": "`JOIN` なので、注文の無い顧客は出ません。2件ある顧客の行は `DISTINCT` で1つになり、`JOIN` と一緒に書いてもエラーにはなりません。まとまる基準は **`SELECT` に書いた名前だけ** なので、同姓同名の別の顧客も区別できなくなります。`EXISTS` で書けば、顧客1人が1行のままです。"
+        },
+        {
+          "question": "金額が `1500` の注文は、次の `CASE` でどの値になるでしょう。\n\n```sql\nCASE\n    WHEN total >= 500 THEN '通常'\n    WHEN total >= 1000 THEN '大口'\n    ELSE '小口'\nEND\n```",
+          "choices": [
+            "`大口`",
+            "`小口`",
+            "`通常`",
+            "`NULL`"
+          ],
+          "answer": 2,
+          "explanation": "`CASE` は上から順に調べ、最初に当てはまった値で決まります。`1500` は1つ目の `total >= 500` に当てはまるので、2つ目は調べません。`ELSE` へ進むのは、どれにも当てはまらないときです。`NULL` になるのは、`ELSE` が無くて、どれにも当てはまらなかったときです。"
+        },
+        {
+          "question": "支払い済みの件数を、`COUNT(CASE WHEN status = 'PAID' THEN 1 ELSE 0 END)` と書きました。結果はどうなるでしょう。",
+          "choices": [
+            "全部の行の件数になる",
+            "支払い済みの件数になる",
+            "支払い済み以外の件数になる",
+            "いつも `0` になる"
+          ],
+          "answer": 0,
+          "explanation": "`COUNT(値)` は、値が `NULL` でない行を数えます。`0` も `NULL` ではないので、支払い済みでない行まで数えてしまいます。`SUM` に変えるか、`ELSE 0` を消して `NULL` にすると、支払い済みだけの件数になります。"
+        },
+        {
+          "question": "入金と返金の表を `UNION` でつないで履歴を作ったら、入金の合計が実際より少なくなりました。原因はどれでしょう。",
+          "choices": [
+            "2つ目の `SELECT` の結果は、捨てられるから",
+            "金額の大きい行だけが残るから",
+            "列の名前が、2つの表で違っていたから",
+            "日付も種類も金額も同じ行が、1つになったから"
+          ],
+          "answer": 3,
+          "explanation": "`UNION` は、つないだあとで、全部の列が同じ行を1つにします。同じ日に同じ金額の入金が2件あると、1件分が消えます。2つ目の結果は捨てられず、大きさで選ばれることもありません。列の名前は違っていてもよく、1つ目の `SELECT` の名前になります。履歴のように1行ずつに意味があるときは、`UNION ALL` を使います。"
+        }
+      ]
+    },
+    {
+      "id": "46-12",
+      "title": "途中の結果に名前を付ける（WITH）とウィンドウ関数",
+      "objectiveIds": [
+        "ch46-o5"
+      ],
+      "explanation": "この回でできるようになること … **長いSQLを読める大きさに分け、「顧客ごとの最新1件」や「日ごとの累計」のような、まとめるだけでは出せない結果を取り出せるようになる**。\n\n## 途中の結果に名前を付ける … WITH\n\n「注文の合計が、**顧客1人あたりの平均より多い** 顧客」を出します。先に顧客ごとの合計を求め、次にその平均と比べる、2段階の問いです。\n\n```sql\nWITH customer_totals AS (\n    SELECT customer_id, SUM(total) AS amount\n    FROM orders\n    GROUP BY customer_id\n)\nSELECT customer_id, amount\nFROM customer_totals\nWHERE amount > (SELECT AVG(amount) FROM customer_totals)\nORDER BY customer_id;\n```\n\n`WITH 名前 AS (…)` と書くと、かっこの中の結果を、下の `SELECT` で **表のように** 使えます。サブクエリを入れ子にするより、上から順に読めて、同じ結果を2回使えます。この名前が使えるのは、この1つのSQLの中だけです。\n\n2つ以上つくるときは、`WITH a AS (…), b AS (…)` のように、コンマでつなぎます。\n\n## 行を残したまま計算する … ウィンドウ関数\n\n`GROUP BY` は、行をまとめます。元の注文の番号や日付は、結果に残せません。**ウィンドウ関数** は、行を残したまま、仲間の行を見て計算します。\n\n```sql\nSELECT id, customer_id, total,\n       SUM(total) OVER (PARTITION BY customer_id) AS customer_total\nFROM orders;\n```\n\n| id | customer_id | total | customer_total |\n|---|---|---|---|\n| 1 | 1 | 1200 | 2300 |\n| 2 | 1 | 800 | 2300 |\n| 4 | 1 | 300 | 2300 |\n| 3 | 2 | 500 | 1400 |\n| 5 | 2 | 900 | 1400 |\n\n`OVER (…)` が付くと、ウィンドウ関数になります。かっこの中には、次の2つを書けます。\n\n| 書くもの | 意味 |\n|---|---|\n| `PARTITION BY customer_id` | どの行を仲間にするか。書かなければ、全部の行 |\n| `ORDER BY ordered_on, id` | 仲間の中での順番 |\n\n### 番号を振る … ROW_NUMBER\n\n`ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY ordered_on DESC, id DESC)` は、顧客ごとに、新しい注文から `1, 2, 3…` と番号を振ります。`1` の行だけを残せば、**顧客ごとの最新の1件** です。\n\nただし、ウィンドウ関数は `WHERE` に書けません。番号を振るのは、`WHERE` で絞ったあとだからです。**`WITH` で番号まで付けてから、外側で絞ります**。\n\n同じ値の行があるときの番号は、関数で変わります。金額が `900, 800, 800, 500` なら、こうなります。\n\n| 関数 | 番号 |\n|---|---|\n| `ROW_NUMBER()` | 1, 2, 3, 4（同じ金額でも別の番号） |\n| `RANK()` | 1, 2, 2, 4（同じ順位のぶん、次が飛ぶ） |\n| `DENSE_RANK()` | 1, 2, 2, 3（飛ばない） |\n\n### 累計を出す\n\n`SUM(total) OVER (ORDER BY ordered_on, id)` のように、`SUM` に順番を付けると、**その行までの合計** になります。\n\n> ⚠️ 間違えやすい点 … `ORDER BY ordered_on` だけだと、**同じ日の行が、全部同じ累計** になります。同じ順番の行は、まとめて足されるためです。`id` も入れて、順番を1つに決めます。",
+      "samples": [
+        {
+          "caption": "注文ごとに、顧客の合計と、金額の順位を付ける",
+          "language": "sql",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');\n",
+          "code": "SELECT id, customer_id, total,\n       SUM(total) OVER (PARTITION BY customer_id) AS customer_total,\n       RANK() OVER (ORDER BY total DESC) AS total_rank\nFROM orders\nORDER BY id;\n",
+          "expected": "id | customer_id | total | customer_total | total_rank\n1 | 1 | 1200 | 2300 | 1\n2 | 1 | 800 | 2300 | 3\n3 | 2 | 500 | 1400 | 4\n4 | 1 | 300 | 2300 | 5\n5 | 2 | 900 | 1400 | 2"
+        }
+      ],
+      "kind": "practice",
+      "type": "sql",
+      "task": "`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n1日の売上の合計が、**売上のあった日の平均より多い日** を出してください。売上は、`PAID` の注文の金額です。\n\n1. 日ごとの売上の合計を求めて、`WITH` で `daily` と名前を付ける\n2. `daily` の中から、合計が平均より多い日を取り出す\n\n- 列は `ordered_on` と `amount`（その日の合計）の順\n- 日付の古い順",
+      "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+      "starterCode": "-- ここに WITH から始まる SELECT を書く\n",
+      "solution": "WITH daily AS (\n    SELECT ordered_on, SUM(total) AS amount\n    FROM orders\n    WHERE status = 'PAID'\n    GROUP BY ordered_on\n)\nSELECT ordered_on, amount\nFROM daily\nWHERE amount > (SELECT AVG(amount) FROM daily)\nORDER BY ordered_on;\n",
+      "solutionNote": "`daily` を、行を取り出すときと、平均を求めるときの2回使っています。`PAID` で絞るのは、合計する前の `WITH` の中です。`SELECT AVG(total) FROM orders` と比べると、「1件の平均」になってしまい、「1日の平均」になりません。",
+      "sourceChecks": [
+        {
+          "pattern": "\\bWITH\\s+daily\\b",
+          "minimum": 1,
+          "message": "日ごとの合計に、`WITH` で `daily` と名前を付けてください。"
+        }
+      ],
+      "visibleCases": [
+        {
+          "label": "用意してある注文",
+          "expected": "ordered_on | amount\n2026-04-01 | 1200"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "1件ずつは小さいが、1日の合計は大きい日",
+          "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 3, 'PAID', 700, '2026-04-10'), (7, 3, 'PAID', 600, '2026-04-10');",
+          "expected": "ordered_on | amount\n2026-04-01 | 1200\n2026-04-10 | 1600"
+        },
+        {
+          "label": "取り消しと未払いは入れない",
+          "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 3, 'CANCELLED', 9000, '2026-04-03'), (7, 3, 'NEW', 9000, '2026-04-10');",
+          "expected": "ordered_on | amount\n2026-04-01 | 1200"
+        }
+      ],
+      "hints": [
+        "`WITH daily AS (SELECT ordered_on, SUM(total) AS amount FROM orders WHERE status = 'PAID' GROUP BY ordered_on)` で、日ごとの合計ができます。",
+        "続けて `SELECT ordered_on, amount FROM daily` と書き、`WHERE amount > (SELECT AVG(amount) FROM daily)` で絞ります。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n**顧客ごとに、いちばん新しい注文を1件ずつ** 出してください。\n\n- 列は `customer_id`、`id`、`total` の順\n- 同じ日の注文が2件あれば、`id` の大きいほうを新しいとみなす\n- 顧客の番号の小さい順",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+          "starterCode": "-- 番号を振った結果に名前を付けてから、1番の行だけを取り出す\n",
+          "solution": "WITH numbered AS (\n    SELECT customer_id, id, total,\n           ROW_NUMBER() OVER (\n               PARTITION BY customer_id\n               ORDER BY ordered_on DESC, id DESC\n           ) AS n\n    FROM orders\n)\nSELECT customer_id, id, total\nFROM numbered\nWHERE n = 1\nORDER BY customer_id;\n",
+          "solutionNote": "`GROUP BY customer_id` と `MAX(ordered_on)` だけでは、その日の注文の番号や金額は分かりません。`RANK()` にすると、同じ日の注文が2件とも `1` になることがあります（`id` まで順番に入れれば1件に決まります）。",
+          "visibleCases": [
+            {
+              "label": "用意してある注文",
+              "expected": "customer_id | id | total\n1 | 4 | 300\n2 | 5 | 900"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "番号の大きい注文が、新しいとは限らない",
+              "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 1, 'NEW', 50, '2026-03-01'), (7, 3, 'NEW', 700, '2026-03-02');",
+              "expected": "customer_id | id | total\n1 | 4 | 300\n2 | 5 | 900\n3 | 7 | 700"
+            },
+            {
+              "label": "同じ日に2件ある",
+              "data": "INSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 2, 'NEW', 100, '2026-04-12');",
+              "expected": "customer_id | id | total\n1 | 4 | 300\n2 | 6 | 100"
+            }
+          ],
+          "hints": [
+            "まず `ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY ordered_on DESC, id DESC) AS n` で、顧客ごとに新しい順の番号を付けます。",
+            "その `SELECT` を `WITH numbered AS (…)` で囲み、外側で `SELECT customer_id, id, total FROM numbered WHERE n = 1` と絞ります。"
+          ]
+        },
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "`orders`（注文）\n\n| id | customer_id | status | total | ordered_on |\n|---|---|---|---|---|\n| 1 | 1 | PAID | 1200 | 2026-04-01 |\n| 2 | 1 | NEW | 800 | 2026-04-03 |\n| 3 | 2 | PAID | 500 | 2026-04-03 |\n| 4 | 1 | PAID | 300 | 2026-04-10 |\n| 5 | 2 | CANCELLED | 900 | 2026-04-12 |\n\n顧客ごとに、注文の金額の **累計**（その注文までの合計）を出してください。\n\n- 列は `customer_id`、`id`、`total`、累計の順。累計の列の名前は `running_total`\n- 足していく順番は、日付の古い順。同じ日なら、`id` の小さい順\n- 並べる順番は、顧客の番号の小さい順。同じ顧客の中は、足していく順番と同じ",
+          "setup": "CREATE TABLE customers (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  phone VARCHAR(20)\n);\nINSERT INTO customers (id, name, phone) VALUES\n  (1, '山田', '090-1111-1111'),\n  (2, '佐藤', NULL),\n  (3, '鈴木', '090-3333-3333');\nCREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL REFERENCES customers(id),\n  status      VARCHAR(20) NOT NULL,\n  total       INTEGER NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES\n  (1, 1, 'PAID',      1200, '2026-04-01'),\n  (2, 1, 'NEW',        800, '2026-04-03'),\n  (3, 2, 'PAID',       500, '2026-04-03'),\n  (4, 1, 'PAID',       300, '2026-04-10'),\n  (5, 2, 'CANCELLED',  900, '2026-04-12');",
+          "starterCode": "-- ここに SELECT を書く\n",
+          "solution": "SELECT customer_id, id, total,\n       SUM(total) OVER (\n           PARTITION BY customer_id\n           ORDER BY ordered_on, id\n       ) AS running_total\nFROM orders\nORDER BY customer_id, ordered_on, id;\n",
+          "solutionNote": "`OVER` の中の `ORDER BY` は足していく順番、最後の `ORDER BY` は画面に出す順番です。役目が違うので、両方とも要ります。`OVER` の中を `ordered_on` だけにすると、同じ日の2件が、どちらも2件分を足した累計になります。",
+          "visibleCases": [
+            {
+              "label": "用意してある注文",
+              "expected": "customer_id | id | total | running_total\n1 | 1 | 1200 | 1200\n1 | 2 | 800 | 2000\n1 | 4 | 300 | 2300\n2 | 3 | 500 | 500\n2 | 5 | 900 | 1400"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "同じ日に2件ある",
+              "data": "DELETE FROM orders WHERE customer_id = 2;\nINSERT INTO orders (id, customer_id, status, total, ordered_on) VALUES (6, 1, 'NEW', 100, '2026-04-03');",
+              "expected": "customer_id | id | total | running_total\n1 | 1 | 1200 | 1200\n1 | 2 | 800 | 2000\n1 | 6 | 100 | 2100\n1 | 4 | 300 | 2400"
+            }
+          ],
+          "hints": [
+            "累計は `SUM(total) OVER (PARTITION BY customer_id ORDER BY ordered_on, id)` です。",
+            "最後に `ORDER BY customer_id, ordered_on, id` を付けて、画面に出す順番も決めます。"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`GROUP BY customer_id` と `SUM(total)` の組み合わせを、`SUM(total) OVER (PARTITION BY customer_id)` に変えました。結果の行の数はどうなるでしょう。",
+          "choices": [
+            "注文の数だけ残る",
+            "顧客の数と同じになる",
+            "いつも1行になる",
+            "注文の無い顧客のぶんも増える"
+          ],
+          "answer": 0,
+          "explanation": "顧客の数にまとまるのは `GROUP BY` のほうです。ウィンドウ関数は行をまとめず、1つずつの行に、仲間の合計を添えます。全部で1行になるのは、`GROUP BY` も `OVER` も無い `SUM` です。元の表に無い行が増えることもありません。"
+        },
+        {
+          "question": "顧客ごとの最新の注文を出そうとして、`WHERE ROW_NUMBER() OVER (…) = 1` と書いたらエラーになりました。理由はどれでしょう。",
+          "choices": [
+            "`ROW_NUMBER` は `GROUP BY` と一緒に使う関数だから",
+            "`WHERE` で絞ったあとに、番号が振られるから",
+            "番号は `0` から始まるので、`1` とは比べられないから",
+            "`PARTITION BY` を使うと、番号が文字列になるから"
+          ],
+          "answer": 1,
+          "explanation": "`GROUP BY` は要りません。番号は `1` から始まる整数です。`WHERE` が働く時点では、まだ番号がありません。`WITH` かサブクエリで番号まで付けた結果を作り、その外側の `WHERE` で `1` の行を残します。"
+        },
+        {
+          "question": "同じ日に注文が2件あります。`SUM(total) OVER (ORDER BY ordered_on)` で累計を出すと、その2行はどうなるでしょう。",
+          "choices": [
+            "2行とも `NULL` になる",
+            "先に登録した行だけが足される",
+            "2行とも、2件分を足した同じ値になる",
+            "2行が1行にまとまる"
+          ],
+          "answer": 2,
+          "explanation": "同じ順番の行は、まとめて足されます。だから2行とも「その日の終わりまでの累計」になり、どちらかだけが足されることはありません。`NULL` にもならず、ウィンドウ関数なので行もまとまりません。`ORDER BY ordered_on, id` のように順番を1つに決めると、1件ずつ増えます。"
+        },
+        {
+          "question": "売上の順位を出します。同じ売上の人が2人いて、どちらも2位なら、次の人を **4位** にしたいです。使う関数はどれでしょう。",
+          "choices": [
+            "`ROW_NUMBER()`",
+            "`COUNT(*)`",
+            "`DENSE_RANK()`",
+            "`RANK()`"
+          ],
+          "answer": 3,
+          "explanation": "`ROW_NUMBER()` は、同じ売上でも2位と3位に分けます。`DENSE_RANK()` は、次の人が3位になります。`COUNT(*)` は件数を数える関数で、順位は付けません。同じ順位の人数のぶん、次の順位を飛ばすのは `RANK()` です。"
+        },
+        {
+          "question": "`WITH customer_totals AS (…)` で付けた名前は、どこで使えるでしょう。",
+          "choices": [
+            "このあと同じ接続で流す、すべてのSQL",
+            "かっこの中に書いた `SELECT` だけ",
+            "ほかの利用者が流すSQLも含めて、どこでも",
+            "この `WITH` に続く、1つのSQLの中"
+          ],
+          "answer": 3,
+          "explanation": "`WITH` は表を作る命令ではないので、次のSQLや、ほかの利用者からは見えません。名前を使うのは、かっこの外に続けて書くSQLです。何度も使う問い合わせを残しておきたいときは、DBに `CREATE VIEW` で名前を登録します。"
+        }
+      ]
+    },
+    {
       "id": "46-8",
       "title": "データを変えて、まとめて確定する",
       "objectiveIds": [
@@ -1191,7 +1518,7 @@
         {
           "kind": "applied",
           "type": "sql",
-          "task": "【組み合わせ】\n\n`products`（商品）\n\n| id | name | price | stock |\n|---|---|---|---|\n| 1 | ノート | 200 | 10 |\n| 2 | ペン | 100 | 50 |\n| 3 | はさみ | 600 | 3 |\n\n`orders`（注文）\n\n| id | status |\n|---|---|\n| 1 | PAID |\n| 2 | NEW |\n| 3 | CANCELLED |\n\n`order_items`（注文の明細）\n\n| id | order_id | product_id | quantity |\n|---|---|---|---|\n| 1 | 1 | 1 | 3 |\n| 2 | 1 | 2 | 5 |\n| 3 | 2 | 1 | 1 |\n| 4 | 3 | 3 | 1 |\n\n商品ごとに、**`PAID` の注文で売れた個数と売上** を出してください。1つも売れていない商品も `0` で残します。\n\n- 列は、商品の `name`、個数の合計 `sold`、売上 `amount`（単価 × 個数の合計）\n- 売上の大きい順に並べる。同じ売上なら、商品の番号の小さい順\n\n表を3つつなぎます。先に明細と注文をつないだ形を、ひな形の `paid` に用意してあります。`paid` は表と同じように使えて、列は `product_id` と `quantity` です。",
+          "task": "【組み合わせ】\n\n`products`（商品）\n\n| id | name | price | stock |\n|---|---|---|---|\n| 1 | ノート | 200 | 10 |\n| 2 | ペン | 100 | 50 |\n| 3 | はさみ | 600 | 3 |\n\n`orders`（注文）\n\n| id | status |\n|---|---|\n| 1 | PAID |\n| 2 | NEW |\n| 3 | CANCELLED |\n\n`order_items`（注文の明細）\n\n| id | order_id | product_id | quantity |\n|---|---|---|---|\n| 1 | 1 | 1 | 3 |\n| 2 | 1 | 2 | 5 |\n| 3 | 2 | 1 | 1 |\n| 4 | 3 | 3 | 1 |\n\n商品ごとに、**`PAID` の注文で売れた個数と売上** を出してください。1つも売れていない商品も `0` で残します。\n\n- 列は、商品の `name`、個数の合計 `sold`、売上 `amount`（単価 × 個数の合計）\n- 売上の大きい順に並べる。同じ売上なら、商品の番号の小さい順\n\n表を3つつなぎます。先に明細と注文をつないだ形を、ひな形の `WITH`（46-12）で `paid` と名付けてあります。`paid` は表と同じように使えて、列は `product_id` と `quantity` です。",
           "setup": "CREATE TABLE products (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  price INTEGER NOT NULL,\n  stock INTEGER NOT NULL CHECK (stock >= 0)\n);\nINSERT INTO products (id, name, price, stock) VALUES\n  (1, 'ノート', 200, 10),\n  (2, 'ペン',   100, 50),\n  (3, 'はさみ', 600,  3);\nCREATE TABLE orders (\n  id     BIGINT PRIMARY KEY,\n  status VARCHAR(20) NOT NULL\n);\nINSERT INTO orders (id, status) VALUES (1, 'PAID'), (2, 'NEW'), (3, 'CANCELLED');\nCREATE TABLE order_items (\n  id         BIGINT PRIMARY KEY,\n  order_id   BIGINT NOT NULL REFERENCES orders(id),\n  product_id BIGINT NOT NULL REFERENCES products(id),\n  quantity   INTEGER NOT NULL CHECK (quantity > 0)\n);\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES\n  (1, 1, 1, 3),\n  (2, 1, 2, 5),\n  (3, 2, 1, 1),\n  (4, 3, 3, 1);",
           "starterCode": "-- PAID の注文の明細だけを取り出したものに、paid という名前を付ける\nWITH paid AS (\n    SELECT i.product_id, i.quantity\n    FROM order_items i\n    JOIN orders o ON o.id = i.order_id\n    WHERE o.status = 'PAID'\n)\n-- ここに、products と paid をつなぐ SELECT を書く\n",
           "solution": "-- PAID の注文の明細だけを取り出したものに、paid という名前を付ける\nWITH paid AS (\n    SELECT i.product_id, i.quantity\n    FROM order_items i\n    JOIN orders o ON o.id = i.order_id\n    WHERE o.status = 'PAID'\n)\nSELECT p.name,\n       COALESCE(SUM(s.quantity), 0) AS sold,\n       COALESCE(SUM(p.price * s.quantity), 0) AS amount\nFROM products p\nLEFT JOIN paid s ON s.product_id = p.id\nGROUP BY p.id, p.name\nORDER BY amount DESC, p.id;\n",

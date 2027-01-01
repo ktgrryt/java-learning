@@ -104,8 +104,8 @@
     'in', 'is', 'between', 'like', 'exists', 'case', 'when', 'then', 'else', 'end', 'union', 'all',
     'insert', 'into', 'values', 'update', 'set', 'delete', 'create', 'alter', 'drop', 'table',
     'index', 'column', 'add', 'constraint', 'primary', 'key', 'foreign', 'references', 'unique',
-    'check', 'default', 'begin', 'commit', 'rollback', 'explain', 'analyze', 'for', 'with', 'if'
-  ];
+    'check', 'default', 'begin', 'commit', 'rollback', 'explain', 'analyze', 'for', 'with', 'if',
+    'over', 'partition', 'intersect', 'except'];
   var SQL_TYPES = ['bigint', 'integer', 'int', 'varchar', 'text', 'decimal', 'numeric', 'boolean',
     'date', 'timestamp', 'time', 'zone'];
 

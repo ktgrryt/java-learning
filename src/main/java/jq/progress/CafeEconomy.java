@@ -59,7 +59,7 @@ final class CafeEconomy {
         this.saver = saver;
     }
 
-    private static final int CAFE_ECONOMY_VERSION = 43;
+    private static final int CAFE_ECONOMY_VERSION = 44;
     /**
      * コーヒー1杯の値段。お客さん1人が買うのも、問題1問で売れるのも、同じこの1杯で数える。
      * 値段を最小の1コインにし、問題1問では500杯単位でまとめて売れることにしてある。
@@ -1388,7 +1388,7 @@ final class CafeEconomy {
                     : "🎩 VIP客が来店！特別チップ×" + formatPercentAsMultiplier(vipPercent));
         }
 
-        // 5. 極上エスプレッソの雫（コンボ・ラッキー・ラッシュ・VIPの同時発動でさらに×3！）
+        // 5. 極上エスプレッソの雫（コンボ・ラッキー・ラッシュ・VIPの同時発動でさらに×2！）
         CafeItem espressoSynergy = ownedItemWithEffect("combo_synergy");
         if (espressoSynergy != null && synergyTriggerCount >= 2) {
             int times = espressoSynergy.effectValue("combo_synergy");
