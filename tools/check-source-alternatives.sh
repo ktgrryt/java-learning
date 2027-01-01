@@ -59,7 +59,7 @@ ln -s "$PWD/content" "$SANDBOX/content"
 ln -s "$PWD/web" "$SANDBOX/web"
 ln -s "$PWD/labs" "$SANDBOX/labs"
 CLASSES_ABS="$PWD/build/classes"
-( cd "$SANDBOX" && exec "$JQ_JAVA" -Dfile.encoding=UTF-8 -cp "$CLASSES_ABS" jq.App \
+( cd "$SANDBOX" && exec "$JQ_JAVA" "${JQ_UTF8[@]}" -cp "$CLASSES_ABS" jq.App \
     --port "$PORT" --exact-port ) > "$SANDBOX/server.log" 2>&1 &
 SERVER_PID=$!
 

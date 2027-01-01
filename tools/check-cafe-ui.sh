@@ -127,7 +127,7 @@ if curl -fsS -o /dev/null "http://localhost:${APP_PORT}/api/state" 2>/dev/null; 
   exit 1
 fi
 
-(cd "$WORK" && exec "$JQ_JAVA" -Dfile.encoding=UTF-8 -cp "$ROOT/build/classes" \
+(cd "$WORK" && exec "$JQ_JAVA" "${JQ_UTF8[@]}" -cp "$ROOT/build/classes" \
   jq.App --port "$APP_PORT" --exact-port > "$WORK/server.log" 2>&1) &
 APP_PID=$!
 

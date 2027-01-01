@@ -139,7 +139,7 @@ public final class ApiHandler implements HttpHandler {
         this.progress = progress;
         this.cafeApi = new CafeApi(progress, curriculum::get);
         this.statePresenter = new StatePresenter(progress, curriculum::get);
-        this.curriculum.set(loader.load());
+        useCurriculum(loader.load());
         this.contentStamp.set(loader.fingerprint());
     }
 
@@ -932,7 +932,7 @@ public final class ApiHandler implements HttpHandler {
             return;
         }
         try {
-            curriculum.set(loader.load());
+            useCurriculum(loader.load());
             contentStamp.set(stamp);
         } catch (RuntimeException e) {
             // コンテンツを編集中で壊れている場合は、直前に読めたものを使い続ける。
@@ -940,6 +940,11 @@ public final class ApiHandler implements HttpHandler {
             contentStamp.set(0);
             System.err.println("コンテンツを読み直せませんでした（前回の内容を使います）: " + e.getMessage());
         }
+    }
+
+    private void useCurriculum(Curriculum loaded) {
+        curriculum.set(loaded);
+        progress.useStarKeys(loaded.starKeys());
     }
 
     // --------------------------------------------------------------- plumbing

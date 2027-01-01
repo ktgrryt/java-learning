@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -271,6 +272,14 @@ public final class ProgressStore {
 
     /** 問題キー -> クリア情報 */
     private final Map<String, Cleared> cleared = new LinkedHashMap<>();
+    /**
+     * ★になる問題のキー（必須問題と、概念レッスンの★）。教材側しか知らないので渡してもらう。
+     *
+     * <p>{@link #cleared} には任意発展の問題や、教材の改訂で無くなった問題も残る。そのまま数えると
+     * ★が総数を超え、必須問題が残っているのに完走と出る。null は「教材を知らない」で、
+     * 教材を読まずに進捗だけを扱う検査ツールのため（全部を★に数える）。</p>
+     */
+    private Set<String> starKeys;
     /** 問題キー -> 最後に書いたコード */
     private final Map<String, String> codes = new LinkedHashMap<>();
     /** 問題キー -> 開示済みヒント数 */
@@ -645,14 +654,38 @@ public final class ProgressStore {
     }
 
     public ProgressStore(Path file) {
+        this(file, null);
+    }
+
+    /** @param starKeys ★になる問題のキー（→ {@link #useStarKeys}）。読み込みの途中でも★を数えるので、先に要る */
+    public ProgressStore(Path file, Collection<String> starKeys) {
         this.file = file;
+        this.starKeys = starKeys == null ? null : Set.copyOf(starKeys);
         load();
         // saveEventually() で溜まったぶんを定期的に書き出す。変更が無い回は何もしない
         saver.scheduleWithFixedDelay(this::flushNow,
                 TRICKLE_SAVE_INTERVAL_SEC, TRICKLE_SAVE_INTERVAL_SEC, TimeUnit.SECONDS);
     }
 
+    /** 教材を読み直したときに、★になる問題のキーを入れ替える。 */
+    public synchronized void useStarKeys(Collection<String> keys) {
+        starKeys = Set.copyOf(keys);
+    }
+
     // ------------------------------------------------------------------ read
+
+    /** ★の数。画面の★・カフェの解放条件・完走の判定は、どれもこの数え方にそろえる。 */
+    private int starCount() {
+        return starKeys == null ? cleared.size() : clearedStarKeys().size();
+    }
+
+    private Set<String> clearedStarKeys() {
+        Set<String> keys = new LinkedHashSet<>(cleared.keySet());
+        if (starKeys != null) {
+            keys.retainAll(starKeys);
+        }
+        return keys;
+    }
 
     /**
      * 進捗をディスクへ書けていない状態か。空き容量や権限が原因で、続けて書けないことが多い。
@@ -780,7 +813,7 @@ public final class ProgressStore {
 
         @Override
         public int clearedTaskCount() {
-            return cleared.size();
+            return starCount();
         }
 
         @Override
@@ -848,7 +881,7 @@ public final class ProgressStore {
 
         @Override
         public Set<String> clearedKeys() {
-            return new LinkedHashSet<>(cleared.keySet());
+            return clearedStarKeys();
         }
 
         @Override
@@ -877,7 +910,7 @@ public final class ProgressStore {
         m.put("learningRoute", learningRoute);
         m.put("cafeGuideRequired", !cafeGuideCompleted);
         m.put("saveFailed", saveFailed);
-        m.put("starCount", cleared.size());
+        m.put("starCount", starCount());
         m.put("streak", streak());
         // 1日の区切り（時）。画面も「今日ぶん」を同じ境目で数える必要があるので、
         // 数字はここから渡す（両方に書くと片方だけ動いて食い違う → LearningDay）

@@ -50,4 +50,4 @@ if [[ "$OPEN_BROWSER" == "1" ]]; then
   JAVA_ARGS+=("--open")
 fi
 
-exec "$JQ_JAVA" -Dfile.encoding=UTF-8 -cp build/classes jq.App ${JAVA_ARGS[@]+"${JAVA_ARGS[@]}"}
+exec "$JQ_JAVA" "${JQ_UTF8[@]}" -cp build/classes jq.App ${JAVA_ARGS[@]+"${JAVA_ARGS[@]}"}

@@ -9,10 +9,15 @@
 # source すると次を定義する:
 #   JQ_JAVAC / JQ_JAVA … 使うJDKの実行ファイル
 #   JQ_JDK_LABEL       … 表示・スタンプ用のバージョン文字列
+#   JQ_UTF8            … 日本語を文字化けさせずに出すための、java へ渡す引数
 #   jq_build           … 必要なときだけビルドする関数
 
 # 出力クラスが動く最低バージョン。ここを上げると古いJDKで動かなくなる
 JQ_TARGET_RELEASE=21
+
+# 出力の文字コード。LANG が UTF-8 でない端末（最小構成のコンテナやCIに多い）だと、Java は
+# 標準出力をASCIIとみなして日本語を「????」にする。`file.encoding` は標準出力には効かない。
+JQ_UTF8=(-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8)
 
 # javacの警告。既定では黙っているものまで出す。
 #

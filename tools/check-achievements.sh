@@ -17,4 +17,4 @@ jq_build
 mkdir -p build/tools
 "$JQ_JAVAC" --release "$JQ_TARGET_RELEASE" -encoding UTF-8 \
   -cp build/classes -d build/tools tools/AchievementCheck.java
-"$JQ_JAVA" -cp build/classes:build/tools AchievementCheck
+"$JQ_JAVA" "${JQ_UTF8[@]}" -cp build/classes:build/tools AchievementCheck

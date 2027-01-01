@@ -52,7 +52,7 @@ SANDBOX="$(mktemp -d)"
 ln -s "$PWD/content" "$SANDBOX/content"
 ln -s "$PWD/web" "$SANDBOX/web"
 CLASSES_ABS="$PWD/build/classes"
-( cd "$SANDBOX" && exec "$JQ_JAVA" -cp "$CLASSES_ABS" jq.App --port "$PORT" --exact-port ) \
+( cd "$SANDBOX" && exec "$JQ_JAVA" "${JQ_UTF8[@]}" -cp "$CLASSES_ABS" jq.App --port "$PORT" --exact-port ) \
   > "$SANDBOX/server.log" 2>&1 &
 SERVER_PID=$!
 

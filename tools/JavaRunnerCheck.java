@@ -106,6 +106,27 @@ public final class JavaRunnerCheck {
                 .contains("ファイルが見つかりません"), "NoSuchFileException のヒントが返りません");
         require(ErrorTranslator.forRuntimeError("java.lang.IllegalArgumentException: negative")
                 .contains("引数"), "IllegalArgumentException のヒントが返りません");
+        printfHintsNameTheMistake();
+    }
+
+    /** printf の書式の間違いを、本物の例外で確かめる（例外の名前は IllegalArgumentException を含まない）。 */
+    private static void printfHintsNameTheMistake() {
+        requireFormatHint("%d", 3.0, "型が合っていません");
+        requireFormatHint("%.1f", 3, "型が合っていません");
+        requireFormatHint("%d %d", 3, "値が足りません");
+        requireFormatHint("100%", 3, "`%%`");
+        requireFormatHint("%.2d", 3, "小数点以下の桁数");
+    }
+
+    private static void requireFormatHint(String format, Object value, String expected) {
+        try {
+            String.format(format, value);
+        } catch (java.util.IllegalFormatException e) {
+            String hint = ErrorTranslator.forRuntimeError("Exception in thread \"main\" " + e);
+            require(hint.contains(expected), "書式 " + format + " のヒントが「" + expected + "」を案内していません: " + hint);
+            return;
+        }
+        throw new AssertionError("書式 " + format + " が例外になりません（検査の前提が崩れています）");
     }
 
     /** 出力不一致の自動診断（全角スペース・全角記号・大小文字・空白・改行・空出力）を確かめる。 */

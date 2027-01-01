@@ -120,7 +120,7 @@ JAVA_BIN="$(cat "$JAVA_BIN_FILE")"
 # ---- サーバをバックグラウンドで起動 ----------------------------------------
 # --exact-port を付けている。ポートが埋まっていたら黙って隣にずれるより、
 # 「8123 が誰かに使われている」と言われた方が原因に手が届く。
-nohup "$JAVA_BIN" -Dfile.encoding=UTF-8 -cp build/classes jq.App \
+nohup "$JAVA_BIN" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -cp build/classes jq.App \
   --port "$PORT" --exact-port >>"$LOG" 2>&1 &
 server_pid=$!
 echo "$server_pid" > "$PIDFILE"

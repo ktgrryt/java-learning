@@ -117,7 +117,7 @@ if curl -fsS -o /dev/null "http://localhost:${APP_PORT}/api/state" 2>/dev/null; 
   exit 1
 fi
 
-(cd "$WORK" && exec "$JQ_JAVA" -Dfile.encoding=UTF-8 -cp "$ROOT/build/classes" \
+(cd "$WORK" && exec "$JQ_JAVA" "${JQ_UTF8[@]}" -cp "$ROOT/build/classes" \
   jq.App --port "$APP_PORT" --exact-port > "$WORK/server.log" 2>&1) &
 APP_PID=$!
 
@@ -173,7 +173,7 @@ if curl -fsS -o /dev/null "http://localhost:${OWNED_PORT}/api/state" 2>/dev/null
   echo "  止めるなら: lsof -ti:${OWNED_PORT} | xargs kill" >&2
   exit 1
 fi
-(cd "$WORK/owned" && exec "$JQ_JAVA" -Dfile.encoding=UTF-8 -cp "$ROOT/build/classes" \
+(cd "$WORK/owned" && exec "$JQ_JAVA" "${JQ_UTF8[@]}" -cp "$ROOT/build/classes" \
   jq.App --port "$OWNED_PORT" --exact-port > "$WORK/owned-server.log" 2>&1) &
 OWNED_PID=$!
 for _ in $(seq 1 40); do
@@ -226,7 +226,7 @@ if curl -fsS -o /dev/null "http://localhost:${CLEAR_PORT}/api/state" 2>/dev/null
   echo "  止めるなら: lsof -ti:${CLEAR_PORT} | xargs kill" >&2
   exit 1
 fi
-(cd "$WORK/clear" && exec "$JQ_JAVA" -Dfile.encoding=UTF-8 -cp "$ROOT/build/classes" \
+(cd "$WORK/clear" && exec "$JQ_JAVA" "${JQ_UTF8[@]}" -cp "$ROOT/build/classes" \
   jq.App --port "$CLEAR_PORT" --exact-port > "$WORK/clear-server.log" 2>&1) &
 CLEAR_PID=$!
 for _ in $(seq 1 40); do
@@ -302,7 +302,7 @@ if curl -fsS -o /dev/null "http://localhost:${SET_PORT}/api/state" 2>/dev/null; 
   echo "  止めるなら: lsof -ti:${SET_PORT} | xargs kill" >&2
   exit 1
 fi
-(cd "$WORK/set" && exec "$JQ_JAVA" -Dfile.encoding=UTF-8 -cp "$ROOT/build/classes" \
+(cd "$WORK/set" && exec "$JQ_JAVA" "${JQ_UTF8[@]}" -cp "$ROOT/build/classes" \
   jq.App --port "$SET_PORT" --exact-port > "$WORK/set-server.log" 2>&1) &
 SET_PID=$!
 for _ in $(seq 1 40); do

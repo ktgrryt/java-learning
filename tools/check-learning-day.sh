@@ -18,7 +18,7 @@ jq_build
 mkdir -p build/tools
 "$JQ_JAVAC" --release "$JQ_TARGET_RELEASE" -encoding UTF-8 \
   -cp build/classes -d build/tools tools/LearningDayCheck.java
-"$JQ_JAVA" -cp build/classes:build/tools LearningDayCheck
+"$JQ_JAVA" "${JQ_UTF8[@]}" -cp build/classes:build/tools LearningDayCheck
 
 # 新しい日付判定が区切りを通らずに書かれるのを止める。
 # `LocalDate.now()` を直に呼ぶと、そこだけ0時で切り替わって「今日」が食い違う

@@ -54,7 +54,7 @@
   // 隣のレッスンの1問目を打ち始めたときに、前のレッスンの1問目の保存を取り消してしまう。
   var pendingSaves = {};
   var saveProblem = '';    // 下書きをサーバへ渡せていない理由（渡せていれば空）
-  var busyTask = null;     // 実行・採点中の問題ID（同時に走らせない）
+  var busyTask = null;     // 実行・採点中の問題（{at, label, who}。同時に走らせない → setBusy）
   var sideExpanded = {};   // サイドバーで開いている章のID（既定は全部たたむ）
   var sideScrolledFor = null; // サイドバーのスクロールを合わせた単元のID（同じ単元なら動かさない）
   var sideQuery = '';      // サイドバーの検索語（空なら章の一覧を出す）
@@ -2280,7 +2280,7 @@
    * 1回で全部出すのではなく<b>短いセットを重ねる</b>形にしてある。セットを終えるたびに
    * 復習ホームへ戻り、そこから次のセットを続けられる。続けているあいだは
    * {@link reviewRun} が「この回で手を付けた問題」を覚えていて、同じ問題が続けて
-   * 出ないようにする（飛ばしただけの問題は覚えない → {@link noteReviewServedTask}）。
+   * 出ないようにする（飛ばしただけの問題は覚えない → {@link recordReviewSubmission}）。
    *
    * 苦手度と期限はサーバが持つ（web側で数えると再読込でズレる）。ここでは
    * サーバから来た値を読んで、並べ替えと表示に使うだけ。
@@ -2558,7 +2558,7 @@
    * 続けているあいだは、<b>この回で提出した問題</b>を外す（通らなかった提出も含む ――
    * 期限切れのまま先頭に残るので、外さないと次のセットも同じ問題で埋まる）。
    * <b>解かずに飛ばした問題は外さない</b>ので、順番はそのまま残る
-   * （→ {@link noteReviewServedTask}）。
+   * （→ {@link recordReviewSubmission}）。
    */
   function buildReviewQueue(filter, kind) {
     return nextReviewEntries(filter, kind).map(function (entry) {
@@ -2806,12 +2806,15 @@
    */
   function saveReviewRun() {
     if (!reviewSession || !reviewRun) { return; }
-    try {
-      localStorage.setItem(REVIEW_RUN_KEY, JSON.stringify({
-        day: reviewRunDayKey(), filter: reviewFilter, kind: reviewKind,
-        set: reviewSession, run: reviewRun
-      }));
-    } catch (e) { /* 保存できなくても、開いている間の復習は成立する */ }
+    storeReviewRun({
+      day: reviewRunDayKey(), filter: reviewFilter, kind: reviewKind,
+      set: reviewSession, run: reviewRun
+    });
+  }
+
+  function storeReviewRun(saved) {
+    try { localStorage.setItem(REVIEW_RUN_KEY, JSON.stringify(saved)); }
+    catch (e) { /* 保存できなくても、開いている間の復習は成立する */ }
   }
 
   function clearReviewRun() {
@@ -2867,6 +2870,7 @@
         return !!(quiz && (lesson.quizResults || [])[item.index]);
       });
     if (!ok) { clearReviewRun(); return null; }
+    if (!set.id) { set.id = 'old'; }   // id を足す前の控え。控えは1つだけなので、これで見分けられる
     return saved;
   }
 
@@ -2907,6 +2911,7 @@
     }
     reviewJustFinished = false;
     reviewSession = {
+      id: Date.now() + '-' + Math.random(),   // 控えから戻しても、同じセットだと分かるように
       items: mixReviewItems(queue, quizQueue), position: 0,
       queue: queue, cleared: 0, clearedKeys: {}, answers: {},
       quizQueue: quizQueue, quizAnswers: {},
@@ -2958,11 +2963,6 @@
    * 次のセットも同じ問題で埋まり、そこで足止めになる。「手を付けた」を提出の有無で
    * 見るのは、成否で分けるとこの足止めが戻ってくるためである。
    */
-  function noteReviewServedTask(lessonId, taskId) {
-    if (!reviewRun) { return; }
-    reviewRun.servedTaskKeys[lessonId + '#' + taskId] = true;
-  }
-
   function noteReviewServedQuiz(lessonId, index) {
     if (!reviewRun) { return; }
     reviewRun.servedQuizKeys[lessonId + '#' + index] = true;
@@ -4039,7 +4039,7 @@
   }
 
   /**
-   * 復習で通ったとき。
+   * 復習で通ったときに、その問題の画面を合わせる（記録は {@link recordReviewSubmission}）。
    *
    * <b>右上の通知は出さない</b>（2026-08-21・利用者の判断）。同じ瞬間に採点結果・問題ヘッダの
    * 苦手度バッジ・「次へ」の色の3つが「通った」を示すので、4つ目は言い直しになる。とくに苦手度0の
@@ -4047,23 +4047,52 @@
    *
    * 状態の変化はその場の画面で見せる ―― バッジ（🔥苦手 → もう一度 → 安定）と合格の1枚が担う。
    */
-  function onReviewCleared(lessonId, taskId, res, session) {
-    if (reviewSession && (!session || reviewSession === session)) {
-      var key = lessonId + '#' + taskId;
-      if (!reviewSession.clearedKeys[key]) {
-        reviewSession.clearedKeys[key] = true;
-        reviewSession.cleared++;
-      }
-      var cash = Number(res && res.cafeAward && res.cafeAward.cash || 0);
-      if (cash > 0) {
-        reviewSession.earnedCash = Number(reviewSession.earnedCash || 0) + cash;
-      }
-      // 通したところで抜ける人がいちばん多いので、ここは必ず控える
-      saveReviewRun();
-    }
+  function showReviewCleared(taskId) {
     refreshReviewWeightBadge(taskId);
     renderReviewNav(true);
     renderTaskEase();
+  }
+
+  /**
+   * 復習の提出を、提出したときのセットへ書き込む。
+   *
+   * 採点を待つあいだに次の項目へ進んだり、カフェへ寄ったりできるので、書き込む相手は
+   * <b>いま開いているものではなく、提出した時点のセットと問題</b>である。控えから戻した
+   * セットは別の物になっているので、同じセットかどうかは id で見る。
+   */
+  function recordReviewSubmission(at, payload, res, set, run) {
+    var write = function (toSet, toRun) {
+      // 提出した＝この回で手を付けた。通らなかった提出も含める（→ noteReviewServedQuiz）
+      if (toRun) { toRun.servedTaskKeys[at.lessonId + '#' + at.taskId] = true; }
+      if (toSet && res.allPass) {
+        countReviewCleared(toSet, at, res);
+        rememberReviewAnswer(toSet, at, payload, res);
+      }
+    };
+    if (reviewSession === set || (reviewSession && set && reviewSession.id === set.id)) {
+      write(reviewSession, reviewRun);
+      // 通したところで抜ける人がいちばん多いので、ここは必ず控える
+      saveReviewRun();
+      return;
+    }
+    // もうセットを開いていない。控えが同じセットなら「続きから」で戻れるので、そちらへ書く
+    var saved = set && !set.standalone ? loadReviewRun() : null;
+    if (saved && saved.set.id === set.id) {
+      write(saved.set, saved.run);
+      storeReviewRun(saved);
+    }
+    if (reviewRun === run) { write(null, run); }   // 最後の項目なら、次のセットを組むときに外す
+  }
+
+  /** セットの正解数と、受け取ったコイン。同じ問題を2回通しても正解数は1つ。 */
+  function countReviewCleared(set, at, res) {
+    var key = at.lessonId + '#' + at.taskId;
+    if (!set.clearedKeys[key]) {
+      set.clearedKeys[key] = true;
+      set.cleared++;
+    }
+    var cash = Number(res.cafeAward && res.cafeAward.cash || 0);
+    if (cash > 0) { set.earnedCash = Number(set.earnedCash || 0) + cash; }
   }
 
   /**
@@ -4073,11 +4102,9 @@
    * 控え（{@link reviewSession}）だけにする。採点応答の delta と報酬は画面の復元には不要で、
    * とくに delta は進捗の差分を丸ごと含むので localStorage を膨らませないよう外す。
    */
-  function rememberReviewAnswer(lessonId, taskId, payload, res) {
-    if (!reviewSession || !res || !res.allPass) { return; }
-    var key = lessonId + '#' + taskId;
-    var inSet = reviewSession.queue.some(function (item) {
-      return item.lessonId === lessonId && item.taskId === taskId;
+  function rememberReviewAnswer(set, at, payload, res) {
+    var inSet = set.queue.some(function (item) {
+      return item.lessonId === at.lessonId && item.taskId === at.taskId;
     });
     if (!inSet) { return; }
 
@@ -4085,8 +4112,8 @@
     Object.keys(res).forEach(function (name) {
       if (name !== 'delta' && name !== 'cafeAward') { result[name] = res[name]; }
     });
-    reviewSession.answers = reviewSession.answers || {};
-    reviewSession.answers[key] = payload.files
+    set.answers = set.answers || {};
+    set.answers[at.lessonId + '#' + at.taskId] = payload.files
       ? { files: payload.files, result: result }
       : { code: payload.code, result: result };
   }
@@ -6822,6 +6849,8 @@
     });
     attachTaskReadSplit(block.querySelector('.task-block-body'));
 
+    paintBusy(block);   // 別の問題を採点しているあいだに開いたら、ボタンは止めたまま出す
+
     // 開示済みヒントの描画は、このかたまりを document に挿してから
     // （renderRevealedHints は id で引くので、繋ぐ前だと見つからない）
     return block;
@@ -7720,30 +7749,61 @@
     if (el.textContent !== text) { el.textContent = text; }
   }
 
-  /** 実行（採点）は1問ずつ。走っている問題のボタンだけを止める。 */
   /**
-   * 走っているあいだ、その問題のボタンを止める。
+   * 実行（採点）は1問ずつ。走っているあいだ、ボタンを止める。
    *
    * ボタンが2つあるので<b>両方止める</b>（片方だけだと、採点中に試しに実行を押せてしまい、
    * 先に返った方の結果が後から消される）。文字が変わるのは押した方だけ ―― 押していない
    * 側まで「実行中…」になると、どちらが走っているのか分からなくなる。
    *
+   * @param at 走らせる問題（→ taskScreen）
    * @param who 押したボタン（'try' なら試しに実行、それ以外は提出）
    */
-  function setBusy(taskId, on, label, who) {
-    busyTask = on ? taskId : null;
+  function setBusy(at, on, label, who) {
+    busyTask = on ? { at: at, label: label || '実行中…', who: who } : null;
+    paintBusy(document);
+  }
+
+  /**
+   * 実行・採点中かどうかを、ボタンの見た目に合わせる。
+   *
+   * 走らせられるのは1件だけなので、<b>ほかの問題のボタンも止める</b>。採点中に次の問題へ
+   * 移ったとき、そこのボタンが押せる見た目のままだと、押しても何も起きない理由が分からない。
+   *
+   * @param root ボタンを探す範囲（組み立て中のかたまりは、まだ document に無い）
+   */
+  function paintBusy(root) {
     var lesson = findLesson(currentId);
-    var task = lesson && findTask(lesson, taskId);
-    [
-      { el: document.getElementById('submitBtn-' + taskId),
-        idle: submitButtonLabel(task), acting: who !== 'try' },
-      { el: document.getElementById('tryBtn-' + taskId),
-        idle: TRY_BUTTON_LABEL, acting: who === 'try' }
-    ].forEach(function (button) {
-      if (!button.el) { return; }
-      button.el.disabled = on;
-      button.el.textContent = on && button.acting ? (label || '実行中…') : button.idle;
+    Array.prototype.forEach.call(root.querySelectorAll('[id^="submitBtn-"], [id^="tryBtn-"]'), function (button) {
+      var tryButton = button.id.indexOf('tryBtn-') === 0;
+      var taskId = button.id.slice(button.id.indexOf('-') + 1);
+      var here = busyTask && busyTask.at.taskId === taskId && isTaskScreen(busyTask.at);
+      button.disabled = !!busyTask;
+      button.title = busyTask && !here ? 'ほかの問題を実行しています。終わると押せるようになります' : '';
+      button.textContent = here && tryButton === (busyTask.who === 'try') ? busyTask.label
+        : (tryButton ? TRY_BUTTON_LABEL : submitButtonLabel(lesson && findTask(lesson, taskId)));
     });
+  }
+
+  /**
+   * いま開いている問題の居場所。応答を待つあいだに画面を移れるので、送る前に控える。
+   *
+   * 問題の番号はレッスンごとに1から振るので、番号だけで結果の枠を引くと、移った先の
+   * <b>同じ番号の別の問題</b>に当たる（5-1の結果が5-2に出る）。
+   */
+  function taskScreen(taskId) {
+    return { lessonId: currentId, taskId: taskId, view: currentView, review: isReviewing() };
+  }
+
+  /** いまの画面が、控えた問題の画面か。 */
+  function isTaskScreen(at) {
+    return currentId === at.lessonId && currentView === at.view
+      && (!at.review || reviewTaskId === at.taskId);
+  }
+
+  /** 控えた問題の結果の枠。その問題を開いていなければ null。 */
+  function resultBoxAt(at) {
+    return isTaskScreen(at) ? document.getElementById('result-' + at.taskId) : null;
   }
 
   /**
@@ -7762,8 +7822,9 @@
    */
   function tryRun(taskId) {
     if (busyTask) { return; }
+    var at = taskScreen(taskId);
     var result = document.getElementById('result-' + taskId);
-    setBusy(taskId, true, '実行中…', 'try');
+    setBusy(at, true, '実行中…', 'try');
     result.innerHTML = '<div class="card card-result"><div class="spinner">実行中…</div></div>';
     var stdinBox = document.getElementById('tryStdin-' + taskId);
     var lesson = findLesson(currentId);
@@ -7777,15 +7838,20 @@
       libLessonId: currentId
     })
       .then(function (res) {
-        result.innerHTML =
+        var box = resultBoxAt(at);
+        if (!box) { return; }   // 記録に残らない実行なので、画面を移ったなら出す相手がいない
+        box.innerHTML =
           '<details class="card card-result card-try" open>' +
           '  <summary class="try-result-head"><b>試しに実行した結果</b>' +
           '  <small>採点はしていません</small></summary>' +
           renderRunOutput(res) +
           '</details>';
       })
-      .catch(function (e) { showError(e, taskId); })
-      .then(function () { setBusy(taskId, false, null, 'try'); revealResult(taskId); });
+      .catch(function (e) { showError(e, at); })
+      .then(function () {
+        setBusy(at, false);
+        if (isTaskScreen(at)) { revealResult(taskId); }
+      });
   }
 
   /**
@@ -7802,20 +7868,29 @@
     }, FIRST_DOWNLOAD_NOTE_MS);
   }
 
+  /**
+   * 提出して採点する。
+   *
+   * 採点には数秒（プロジェクト課題では数分）かかり、そのあいだに別の画面へ移れる。
+   * <b>★・報酬・復習の記録は提出した問題のものとして必ず残し、結果の描画はその問題を
+   * 開いているときだけ行う</b> ―― 応答が届いた時点の画面を相手にすると、別の問題に
+   * 「正解」が付く。移った先にいるあいだは、結果を右上の通知で知らせる。
+   */
   function submit(taskId) {
     if (busyTask) { return; }
-    var review = isReviewing();
-    var submittedSession = review ? reviewSession : null;
+    var at = taskScreen(taskId);
+    var submittedSession = at.review ? reviewSession : null;
+    var submittedRun = at.review ? reviewRun : null;
     var result = document.getElementById('result-' + taskId);
-    setBusy(taskId, true, '採点中…');
+    setBusy(at, true, '採点中…');
     result.innerHTML = '<div class="card card-result"><div class="spinner">採点中…</div></div>';
 
-    var lesson = findLesson(currentId);
+    var lesson = findLesson(at.lessonId);
     var task = lesson && findTask(lesson, taskId);
     var payload = {
-      lessonId: currentId,
+      lessonId: at.lessonId,
       taskId: taskId,
-      review: review
+      review: at.review
     };
     if (task && (task.type === 'project' || task.type === 'runtime-lab')) {
       payload.files = editors[taskId].getFiles();
@@ -7826,34 +7901,46 @@
 
     api('submit', payload)
       .then(function (res) {
-        var wasCurrent = currentId;
+        var onScreen = !!resultBoxAt(at);
         var cafeBefore = cafeLevelSnapshot();
         var unlocked = applyDelta(res.delta);
         renderHeader();
         renderSidebar();
-        refreshClearedBadge(wasCurrent);
-        refreshTaskStatus(wasCurrent, taskId);
-        renderJudgement(res, taskId, true);
-        // 提出した＝この回で手を付けた。通らなかった提出も含める（→ noteReviewServedTask）
-        if (review) { noteReviewServedTask(wasCurrent, taskId); }
+        if (onScreen) {
+          refreshClearedBadge(at.lessonId);
+          refreshTaskStatus(at.lessonId, taskId);
+          renderJudgement(res, taskId, true);
+        }
+        if (at.review) { recordReviewSubmission(at, payload, res, submittedSession, submittedRun); }
+        if (!onScreen) { notifyJudgedElsewhere(res, lesson, task); }
         if (res.allPass) {
           // 正解した直後にも、問題ブロック末尾から模範解答を確認できるようにする。
-          maybeShowSolutionButton(wasCurrent, taskId);
-          if (review) {
-            rememberReviewAnswer(wasCurrent, taskId, payload, res);
-            notifyReviewReward(res, wasCurrent, taskId, unlocked, cafeBefore);
+          if (onScreen) { maybeShowSolutionButton(at.lessonId, taskId); }
+          if (at.review) {
+            notifyReviewReward(res, at.lessonId, taskId, unlocked, cafeBefore, onScreen);
             if (cafeLevelSnapshot().level > cafeBefore.level) { dropConfetti(); }      // 工事が終わって、次の店が開いた
-            onReviewCleared(wasCurrent, taskId, res, submittedSession);
+            if (onScreen) { showReviewCleared(taskId); }
           } else {
-            notifyTaskReward(res, wasCurrent, taskId, cafeBefore, unlocked);
-            celebrate(res, wasCurrent);
+            notifyTaskReward(res, at.lessonId, taskId, cafeBefore, unlocked, onScreen);
+            celebrate(res, at.lessonId);
           }
         } else if (unlocked.length) {
           showUnlockedItemsNotification(unlocked);
         }
       })
-      .catch(function (e) { showError(e, taskId); })
-      .then(function () { setBusy(taskId, false); revealResult(taskId); });
+      .catch(function (e) { showError(e, at); })
+      .then(function () {
+        setBusy(at, false);
+        if (isTaskScreen(at)) { revealResult(taskId); }
+      });
+  }
+
+  /** 画面を移っているあいだに届いた採点の結果。報酬の通知が出る回は、それが正解を伝えるので重ねない。 */
+  function notifyJudgedElsewhere(res, lesson, task) {
+    if (res.allPass && res.cafeAward && res.cafeAward.cash > 0 && rewardToastOn) { return; }
+    var name = lesson.title + (lesson.tasks.length > 1 ? '（' + taskName(task, taskIndexOf(lesson, task)) + '）' : '');
+    toast(res.allPass ? '「' + name + '」は正解でした。'
+      : '「' + name + '」は通りませんでした。もう一度提出すると、くわしい結果を見られます。');
   }
 
   /**
@@ -8289,12 +8376,11 @@
       '<tbody>' + rows + '</tbody></table>' + truncatedNote;
   }
 
-  function showError(e, taskId) {
-    var result = document.getElementById('result-' + taskId);
-    if (result) {
-      result.innerHTML = '<div class="card card-result ng"><div class="err">'
-        + esc(e.message) + '</div></div>';
-    }
+  function showError(e, at) {
+    var result = resultBoxAt(at);
+    if (!result) { toastError(e); return; }
+    result.innerHTML = '<div class="card card-result ng"><div class="err">'
+      + esc(e.message) + '</div></div>';
   }
 
   /** 問題に紐づかない操作（クイズの回答・進捗リセット）の失敗。置き場所が無いので通知で出す。 */
@@ -8620,12 +8706,16 @@
     };
   }
 
-  /** 初回クリアの報酬と、その瞬間に起きた店構えの変化を、採点結果の1枚へまとめる。 */
-  function notifyTaskReward(res, lessonId, taskId, cafeBefore, unlockedItems) {
+  /**
+   * 初回クリアの報酬と、その瞬間に起きた店構えの変化を、採点結果の1枚へまとめる。
+   *
+   * @param onScreen その問題をいま開いているか。開いていなければ、右上の通知で出す
+   */
+  function notifyTaskReward(res, lessonId, taskId, cafeBefore, unlockedItems, onScreen) {
     unlockedItems = unlockedItems || [];
     if (!res.newStar || !res.cafeAward
         || !(res.cafeAward.cash > 0 || res.cafeAward.cups > 0)) {
-      if (unlockedItems.length && !showUnlockedItemsInPanel(taskId, unlockedItems)) {
+      if (unlockedItems.length && !(onScreen && showUnlockedItemsInPanel(taskId, unlockedItems))) {
         showUnlockedItemsNotification(unlockedItems);
       }
       return;
@@ -8640,7 +8730,7 @@
       : null;
 
     showCafeRewardNotification(res.cafeAward, {
-      panelTaskId: taskId,
+      panelTaskId: onScreen ? taskId : null,
       kicker: '注文完了',
       title: '報酬を獲得しました',
       label: label,
@@ -8668,12 +8758,12 @@
    * 0の回に額を出すと「もらえる」という約束と食い違うが、逆に入った回を黙ると
    * 復習の実入りが画面のどこにも出ない。
    */
-  function notifyReviewReward(res, lessonId, taskId, unlockedItems, cafeBefore) {
+  function notifyReviewReward(res, lessonId, taskId, unlockedItems, cafeBefore, onScreen) {
     unlockedItems = unlockedItems || [];
     var cafeAfter = cafeLevelSnapshot();
     // コインの入らない回でも、次の店の工事が進んだなら知らせる
     if (!res.cafeAward || !(res.cafeAward.cash > 0 || (res.cafeAward.itemEvents || []).length)) {
-      if (unlockedItems.length && !showUnlockedItemsInPanel(taskId, unlockedItems)) {
+      if (unlockedItems.length && !(onScreen && showUnlockedItemsInPanel(taskId, unlockedItems))) {
         showUnlockedItemsNotification(unlockedItems);
       }
       return;
@@ -8683,7 +8773,7 @@
     var label = lesson ? lesson.title : '';
     if (task && lesson && lesson.taskCount > 1) { label += '（' + task.label + '）'; }
     showCafeRewardNotification(res.cafeAward, {
-      panelTaskId: taskId,
+      panelTaskId: onScreen ? taskId : null,
       kicker: '復習の注文',
       title: '思い出せました',
       label: label,
@@ -10045,7 +10135,6 @@
     var lesson = findLesson(cafeReturnReview.lessonId);
     if (!lesson) { return null; }
     if (cafeReturnReview.quiz) {
-      if (loadReviewRun()) { return cafeReturnReview; }
       var quiz = (lesson.quizzes || [])[cafeReturnReview.index];
       var result = (lesson.quizResults || [])[cafeReturnReview.index];
       return quiz && result ? cafeReturnReview : null;
@@ -10071,33 +10160,24 @@
   /**
    * カフェから復習へ帰る。
    *
-   * 控えの「いま何項目目か」がカフェへ寄る前と同じ問題を指しているなら、
+   * 控えの「いま何項目目か」がカフェへ寄る前と同じ項目（問題もクイズも）を指しているなら、
    * {@link resumeReviewRun} でセットごと戻す（ヘッダの「3 / 7項目」が生きる）。
-   * 指していなければ復習ホームの一覧から1問だけ開いていたほうなので、その1問を開く
+   * 指していなければ一覧から1問だけ開いていたほうなので、その1問を開く
    * ―― 別のセットの続きを勝手に始めない。
    */
   function resumeReviewFromCafe(review) {
     var saved = loadReviewRun();
-    if (review.quiz) {
-      // クイズも自分のURLを持つので、問題と同じくそのまま開き直せる
-      // （以前は現在地が復習ホームのままだったため、goReview() でヘッダの体裁を
-      //  作り直してから上に塗る必要があった → openReviewQuizItem）
-      if (saved) {
-        resumeReviewRun();
-      } else {
-        selectReviewQuiz(review.lessonId, review.index, review.answered);
-      }
-      return;
-    }
-    var set = saved && saved.set;
-    var item = set && set.items[set.position];
-    if (item && item.kind === 'task'
-        && item.lessonId === review.lessonId && item.taskId === review.taskId) {
+    var item = saved && saved.set.items[saved.set.position];
+    if (item && item.lessonId === review.lessonId
+        && (review.quiz ? item.kind === 'quiz' && item.index === review.index
+                        : item.kind === 'task' && item.taskId === review.taskId)) {
       resumeReviewRun();
-      return;
+    } else if (review.quiz) {
+      // クイズも自分のURLを持つので、問題と同じくそのまま開き直せる
+      selectReviewQuiz(review.lessonId, review.index, review.answered);
+    } else {
+      selectReviewTask(review.lessonId, review.taskId);
     }
-    // 復習ホームの一覧から1問だけ開いていたほう。別のセットの続きを勝手に始めない
-    selectReviewTask(review.lessonId, review.taskId);
   }
 
   /** 復習ホームへ。今回のセッションは {@code render} が畳む。 */
@@ -10881,7 +10961,12 @@
           throw new Error('Java Café の進捗ファイルではないようです。');
         }
         var starCount = parsed.cleared && typeof parsed.cleared === 'object' && !Array.isArray(parsed.cleared)
-          ? Object.keys(parsed.cleared).length : null;
+          ? Object.keys(parsed.cleared).filter(function (key) {
+            var at = key.indexOf('#');
+            var lesson = findLesson(key.slice(0, at));
+            var task = lesson && findTask(lesson, key.slice(at + 1));
+            return !task || task.required !== false;   // 任意発展の問題に★は無い
+          }).length : null;
         var summary = starCount !== null ? '（★ ' + starCount + ' 個）' : '';
         if (!window.confirm(
             '「' + file.name + '」' + summary + ' で現在の進捗を置き換えます。\n\n'

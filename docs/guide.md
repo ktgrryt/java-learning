@@ -1144,6 +1144,7 @@ tools/launch.sh --status   # 動いているか調べる
 そこでは `⌘K` を使ってください。
 
 書いたコードは自動保存されるので、ブラウザを閉じても続きから再開できます。
+採点を待つあいだに別の画面へ移っても構いません。★・コイン・復習の記録は提出した問題に付き、結果は右上の通知で知らせます。
 
 ### 復習モード
 
@@ -3609,7 +3610,7 @@ index名の綴りが違って誰も合格できない検査、要件に書いた
 ./tools/check-project-runner.sh    # projectの隔離実行・失敗・timeoutを確認
 ./tools/check-runtime-lab-runner.sh # runtimeの動的port・構造化検査・cleanupを確認
 ./tools/check-preflight-runner.sh  # tool版・必須/任意・空きポート判定を確認
-./tools/check-optional-task.sh     # required:falseが章クリア・★の分母へ入らないことを確認
+./tools/check-optional-task.sh     # required:falseが章クリア・★の分母にも、★の数とカフェの解放条件にも入らないことを確認
 ./tools/check-learning-day.sh      # 1日の区切り（午前4時）がサーバと画面で揃っているかを検査
 ./tools/check-review-schedule.sh  # 忘却曲線の期限と、苦手度の目盛り（失敗1回0.5点）を検査
 ./tools/check-onboarding.sh       # 初回案内の判定・完了保存・旧セーブ互換を検査

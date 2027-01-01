@@ -3110,6 +3110,137 @@ const HELPERS = `window.__t = {
     await open(`#${LESSON}`);
   }
 
+  // ── 採点を待つあいだに画面を移っても、結果と記録は提出した問題のもの（2027-01）────────
+  //
+  // 問題の番号はレッスンごとに1から振るので、応答が届いた時点の画面を相手にすると、移った先の
+  // **同じ番号の別の問題**に「正解」が出て、復習の記録もそちらに付いていた。移った先に同じ番号が
+  // 無いときは、途中で例外になって報酬の通知も出なかった。採点は速いと1秒で終わるので、応答を
+  // 止めておいて（`gate`）、移ってから届ける。
+  if (SET_PORT) {
+    const solutions = {};
+    fs.readdirSync(path.join(__dirname, '..', 'content')).filter(f => /^ch.*\.json$/.test(f)).forEach(f => {
+      (JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'content', f), 'utf8')).lessons || []).forEach(l => {
+        [l].concat(l.extraTasks || []).forEach((t, i) => { solutions[l.id + '#' + (i + 1)] = t.solution; });
+      });
+    });
+    const openHeld = async hash => {
+      await open(hash, SET_PORT);
+      await ev(`(() => {
+        const real = window.fetch;
+        window.fetch = (url, init) => real(url, init).then(res =>
+          String(url).indexOf('/api/submit') >= 0 ? window.__m.gate.then(() => res) : res);
+        window.__m = {
+          hold: () => { window.__m.gate = new Promise(done => { window.__m.release = done; }); },
+          send: (task, code) => {
+            const ta = document.querySelector('#task-' + task + ' .editor-input');
+            ta.value = code;
+            ta.dispatchEvent(new Event('input', { bubbles: true }));
+            document.getElementById('submitBtn-' + task).click();
+          },
+          go: async hash => { location.hash = hash; await window.__t.sleep(500); },
+          arrive: async () => { window.__m.release(); await window.__t.sleep(700); },
+          result: task => ((document.getElementById('result-' + task) || {}).textContent || '').trim(),
+          button: task => document.getElementById('submitBtn-' + task),
+          run: () => JSON.parse(localStorage.getItem('jq-review-run'))
+        };
+      })()`);
+    };
+    const other = '3-2';   // 同じ番号の問題1を持つ、別のレッスン
+    await openHeld('#' + LESSON);
+    const moved = await ev(`(async () => {
+      const m = window.__m, got = {};
+      m.hold();
+      m.send('${TASK}', ${JSON.stringify(solutions[LESSON + '#' + TASK])});
+      await m.go('${other}');
+      got.waiting = m.button('${TASK}').disabled && !!m.button('${TASK}').title;
+      await m.arrive();
+      got.result = m.result('${TASK}');
+      got.ready = !m.button('${TASK}').disabled && m.button('${TASK}').textContent === '提出する';
+      got.toast = document.getElementById('toast').textContent;
+      // 待っているあいだに行って戻ってきたら、戻った画面に結果が出る
+      await m.go('${LESSON}');
+      m.hold();
+      m.send('${TASK}', 'public class Main { public static void main(String[] a) { } }');
+      await m.go('${other}');
+      await m.go('${LESSON}');
+      got.stillBusy = m.button('${TASK}').disabled && m.button('${TASK}').textContent === '採点中…';
+      await m.arrive();
+      got.back = m.result('${TASK}');
+      got.errors = window.__jqErrors.slice();
+      return got;
+    })()`);
+    check(moved.waiting, '採点を待つあいだは、移った先の問題の提出ボタンも止まり、理由が分かる', moved);
+    check(moved.result === '' && moved.ready, '採点中に別のレッスンへ移っても、そこの同じ番号の問題に結果が出ない', moved);
+    check(moved.toast.indexOf('は正解でした') >= 0, '移った先では、採点の結果を右上の通知で知らせる', moved.toast);
+    check(moved.stillBusy && moved.back.indexOf('期待と違います') >= 0 && !moved.errors.length,
+      '採点中に行って戻ってきたら、戻った画面に結果が出る', moved);
+
+    await openHeld('#review');
+    const held = await ev(`(async () => {
+      const m = window.__m, got = {}, solutions = ${JSON.stringify(solutions)};
+      localStorage.removeItem('jq-review-run');
+      const select = document.getElementById('reviewKindSelect');
+      select.value = 'task';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      await window.__t.sleep(300);
+      document.getElementById('reviewStartBtn').click();
+      await window.__t.sleep(500);
+      const items = m.run().set.items.map(i => i.lessonId + '#' + i.taskId);
+      got.items = items;
+      // 1項目目を出して、待たずに「次へ」
+      m.hold();
+      m.send(items[0].split('#')[1], solutions[items[0]]);
+      document.getElementById('reviewNextBtn').click();
+      await window.__t.sleep(500);
+      got.second = location.hash;
+      await m.arrive();
+      got.afterNext = { result: m.result(items[1].split('#')[1]), served: Object.keys(m.run().run.servedTaskKeys),
+        cleared: Object.keys(m.run().set.clearedKeys), answers: Object.keys(m.run().set.answers), count: m.run().set.cleared };
+      // 2項目目を出して、待たずにカフェへ。戻ると、正解した姿で開く
+      m.hold();
+      m.send(items[1].split('#')[1], solutions[items[1]]);
+      document.getElementById('lessonCafeBtn').click();
+      await window.__t.sleep(500);
+      await m.arrive();
+      got.inCafe = { view: !!document.querySelector('.cafe-page'), cleared: Object.keys(m.run().set.clearedKeys) };
+      document.getElementById('learningBtn').click();
+      await window.__t.sleep(700);
+      got.back = { hash: location.hash, result: m.result(items[1].split('#')[1]), position: m.run().set.position };
+      got.errors = window.__jqErrors.slice();
+      return got;
+    })()`);
+    check(held.afterNext.result === ''
+        && [held.afterNext.served, held.afterNext.cleared, held.afterNext.answers].every(k => k.join() === held.items[0])
+        && held.afterNext.count === 1,
+      '復習で採点を待たずに次へ進んでも、記録は提出した問題に付き、次の問題には付かない', held);
+    check(held.inCafe.view && held.inCafe.cleared.join() === held.items.slice(0, 2).join() && !held.errors.length,
+      '採点を待たずにカフェへ寄っても、途中のセットに正解が残る', held);
+    check(held.back.position === 1 && held.back.hash === '#review/' + held.items[1].replace('#', '/')
+        && held.back.result.indexOf('正解') >= 0,
+      'カフェから戻ると、待たずに離れた問題が正解した姿で開く', held.back);
+
+    // ── 一覧から1問だけ開いたクイズは、カフェから戻ってもその1問（途中のセットを始めない）──
+    const single = await ev(`(async () => {
+      const entry = (await (await fetch('/api/state')).json()).chapters
+        .flatMap(c => c.lessons).find(l => (l.quizResults || [])[0]);
+      const hash = '#review/' + entry.id + '/quiz/1';
+      location.hash = hash;
+      await window.__t.sleep(500);
+      document.getElementById('lessonCafeBtn').click();
+      await window.__t.sleep(500);
+      const cafe = !!document.querySelector('.cafe-page');
+      document.getElementById('learningBtn').click();
+      await window.__t.sleep(700);
+      const got = { cafe: cafe, hash: location.hash, want: hash, bar: document.querySelector('.review-progress').textContent.trim(),
+        kept: !!localStorage.getItem('jq-review-run') };
+      localStorage.removeItem('jq-review-run');
+      return got;
+    })()`);
+    check(single.cafe && single.hash === single.want && single.bar.indexOf('1問だけ') >= 0 && single.kept,
+      '途中のセットがあっても、1問だけ開いたクイズへカフェから戻れる', single);
+    await open(`#${LESSON}`);
+  }
+
   // ── 全画面で解く（課題とコードを同時に見る）────────────────────
   //
   // 見たいのは3つ。①課題とコードと結果が**同時に窓の中にある**こと、②畳んだときに段の並び・
@@ -3584,6 +3715,7 @@ const HELPERS = `window.__t = {
     + `飛ばした項目を後回しにしないこと・期限が来たクイズで1セットの空きを埋めること・`
     + `一覧の行の見え方（種類の札・右端の札の位置）・`
     + `クイズ項目のURL（戻る・直接開く・成り立たないURL）・`
+    + `採点を待つあいだに画面を移ったときの結果と記録・`
     + `クイズのしおり・サイドバーの検索・試しに実行と入力欄・`
     + `報酬の通知の表示/非表示・「もう理解した」の先送りと取り消し・`
     + `クイズで章が終わった回のお祝いのカードと「次の章へ進む」・`

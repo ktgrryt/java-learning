@@ -2,6 +2,7 @@ package jq.content;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -69,6 +70,15 @@ public final class Curriculum {
             n += l.taskKeys().size();
         }
         return n;
+    }
+
+    /** ★が付くキーの全部。{@link #totalTaskCount} の中身。 */
+    public Set<String> starKeys() {
+        Set<String> keys = new LinkedHashSet<>();
+        for (Lesson l : lessonsById.values()) {
+            keys.addAll(l.taskKeys());
+        }
+        return keys;
     }
 
     /** 全レッスンIDを出題順に並べたもの。 */

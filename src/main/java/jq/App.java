@@ -2,6 +2,7 @@ package jq;
 
 import com.sun.net.httpserver.HttpServer;
 import jq.content.ContentLoader;
+import jq.content.Curriculum;
 import jq.progress.ProgressLock;
 import jq.progress.ProgressStore;
 import jq.runner.RunningProcesses;
@@ -44,10 +45,11 @@ public final class App {
         ProgressLock lock = acquireProgressLock(progressFile);
 
         ContentLoader loader = new ContentLoader(contentDir);
-        ProgressStore progress = openProgress(progressFile, lock);
-
-        // 起動時に一度読み込んで、コンテンツの書式ミスをここで気づけるようにする
-        int lessonCount = loader.load().totalLessonCount();
+        // 起動時に一度読み込んで、コンテンツの書式ミスをここで気づけるようにする。
+        // 進捗より先に読むのは、どの問題が★になるかを教材しか知らないため
+        Curriculum curriculum = loader.load();
+        int lessonCount = curriculum.totalLessonCount();
+        ProgressStore progress = openProgress(progressFile, lock, curriculum);
 
         int port = parsePort(args);
         HttpServer server = bind(port, hasFlag(args, "--exact-port"));
@@ -180,9 +182,10 @@ public final class App {
      * <p>そのまま起動しないので、代わりに逃げ道を必ず添える ―― 進捗を捨ててよいなら
      * どこへ退避すればよいかまで出す（退避先は既にある控えを潰さない名前になっている）。</p>
      */
-    private static ProgressStore openProgress(Path progressFile, ProgressLock lock) {
+    private static ProgressStore openProgress(
+            Path progressFile, ProgressLock lock, Curriculum curriculum) {
         try {
-            return new ProgressStore(progressFile);
+            return new ProgressStore(progressFile, curriculum.starKeys());
         } catch (ProgressStore.LoadFailedException e) {
             Throwable cause = e.getCause() == null ? e : e.getCause();
             System.out.println();

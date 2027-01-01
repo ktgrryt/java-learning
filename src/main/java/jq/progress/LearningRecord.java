@@ -19,7 +19,7 @@ import java.util.Set;
  */
 interface LearningRecord {
 
-    /** ★の数（クリア済みの問題数）。アイテムの解放条件と店構えのレベルに使う。 */
+    /** ★の数（クリア済みの必須問題と概念レッスン。任意発展の問題は入らない）。アイテムの解放条件と店構えのレベルに使う。 */
     int clearedTaskCount();
 
     /** その問題のクリア記録（ヒント使用・提出回数・クリア日）。未クリアなら null。 */
@@ -43,6 +43,6 @@ interface LearningRecord {
     /** その日に初クリアした問題のキー。 */
     Set<String> clearedKeysOn(String day);
 
-    /** クリア済みの問題のキー。復習で仕上げた割合を出すのに使う。 */
+    /** ★になった問題のキー。復習で仕上げた割合を出すのに使う。 */
     Set<String> clearedKeys();
 }

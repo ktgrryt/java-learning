@@ -321,6 +321,24 @@ public final class ErrorTranslator {
         if (stderr.contains("PatternSyntaxException")) {
             return "正規表現の書き方に誤りがあります。かっこの対応やエスケープ（`\\` の数）を確かめましょう。";
         }
+        // printf / String.format の書式の間違い。どれも IllegalArgumentException の仲間だが、
+        // stderr に出る名前は別なので、ここで見ないとヒントが付かない
+        if (stderr.contains("IllegalFormatConversionException")) {
+            return "`printf` や `String.format` の書式と、渡した値の型が合っていません。"
+                    + "整数は `%d`、小数は `%f`（`%.1f` など）、文字列は `%s` です。";
+        }
+        if (stderr.contains("MissingFormatArgumentException")) {
+            return "`printf` や `String.format` に渡した値が足りません。"
+                    + "`%d` や `%s` の数だけ、後ろに値を並べましょう（`%n` には要りません）。";
+        }
+        if (stderr.contains("UnknownFormatConversionException")) {
+            return "`%` の後ろが、使える書式になっていません。`%d`・`%s` などのつづりを確かめましょう。"
+                    + "`%` という文字そのものを出すときは `%%` と書きます。";
+        }
+        if (stderr.contains("IllegalFormatPrecisionException")) {
+            return "小数点以下の桁数（`%.1f` の `.1`）は、整数の `%d` には付けられません。"
+                    + "整数なら `%d`、小数なら `%.1f` のように書きましょう。";
+        }
         if (stderr.contains("IllegalArgumentException")) {
             return "メソッドに渡した引数の値が不正です。範囲や条件（負の数・空文字・書式など）を確かめましょう。";
         }

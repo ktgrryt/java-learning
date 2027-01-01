@@ -102,7 +102,7 @@ if [[ -z "$PORT" ]]; then
   # ずらされると、この下の curl が「残っていた別のサーバ」に当たって
   # 検査がそちらに向いてしまう（それで合格しても意味がない）。
   CLASSES_ABS="$PWD/$BUILD_DIR"
-  ( cd "$SANDBOX" && exec "$JQ_JAVA" -cp "$CLASSES_ABS" jq.App \
+  ( cd "$SANDBOX" && exec "$JQ_JAVA" "${JQ_UTF8[@]}" -cp "$CLASSES_ABS" jq.App \
       --port "$PORT" --exact-port ) \
     > "$SANDBOX/server.log" 2>&1 &
   SERVER_PID=$!
