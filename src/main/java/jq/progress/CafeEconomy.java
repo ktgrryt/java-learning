@@ -948,11 +948,12 @@ final class CafeEconomy {
                 ? CafeCatalog.FRONTIER.get(cafeFrontierOpened) : null;
     }
 
-    /** 残高が {@code cash} のとき、感謝の手紙が正解1問で届ける額（倍率を掛ける前）。まだ無ければ0。 */
+    /** 残高が {@code cash} のとき、感謝の手紙が正解1問で届ける額（飾りの上乗せまで。当たりの倍率を掛ける前）。まだ無ければ0。 */
     private double thanksCash(double cash) {
         CafeItem letter = ownedItemWithEffect("thanks_percent");
-        return letter == null ? 0 : Math.floor(Math.max(THANKS_MIN_CASH,
-                Math.min(THANKS_MAX_CASH, cash * letter.effectValue("thanks_percent") / 100)));
+        return letter == null ? 0 : Math.floor(applyPercent(Math.max(THANKS_MIN_CASH,
+                Math.min(THANKS_MAX_CASH, cash * letter.effectValue("thanks_percent") / 100)),
+                100L + cafeComfortPercent()));
     }
 
     /** 感謝の手紙のコインだけで {@code goal} に届くまでの、正解の数。大当たりなどは数えないので、実際はもっと早い。 */

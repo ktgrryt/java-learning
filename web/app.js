@@ -4794,7 +4794,8 @@
 
     // アクティブ演出・バフ状態のバッジ（次の1問への引きを作る）
     var buffs = [];
-    if (cafe.rushOwned) {
+    var fresh = tasksLeft() > 0;    // ラッシュ・コンボ・復習ブーストは新しい問題にだけ効くので、全部解いた人には出さない
+    if (cafe.rushOwned && fresh) {
       var rushMult = (Number(cafe.rushMultiplierPercent || 250) / 100).toLocaleString('ja-JP', {
         maximumFractionDigits: 1
       });
@@ -4810,14 +4811,14 @@
       // いつ来るかは予告しない。分かると、簡単な問題や章の終わりをその回に合わせたくなるため
       buffs.push('<span class="cafe-buff">VIP来店率 ' + numberText((cafe.vipChancePerMille || 0) / 10) + '%</span>');
     }
-    if (cafe.comboOwned) {
+    if (cafe.comboOwned && fresh) {
       if (cafe.comboNextIn === 1) {
         buffs.push('<span class="cafe-buff hot">次の問題が5問コンボ！（×5確定）</span>');
       } else {
         buffs.push('<span class="cafe-buff">コンボ×5まであと' + numberText(cafe.comboNextIn) + '問</span>');
       }
     }
-    if (cafe.reviewBoostReady) {
+    if (cafe.reviewBoostReady && fresh) {
       buffs.push('<span class="cafe-buff hot">復習ブースト点灯中！ 次の新問×2</span>');
     }
     if (cafe.luckyChancePercent > 0) {
@@ -9720,15 +9721,14 @@
     var site = cafeState().frontier;
     var close = { label: '閉じる', run: function () { /* いまの画面に残る */ } };
     showOverlay(CafeScene.icon('thanks') || '💌', '全問制覇、おめでとうございます！',
-      '<p>' + (tasksLeft() ? 'そのとき公開していたすべての問題を、' : '全' + numberText(state.chapters.length) + '章 ' + numberText(state.totalTasks) + '問。')
-      + '最後まで、自分の手で解ききりましたね。</p>'
-      + '<p>すぐに解けた問題も、何度も考え直した問題もあったと思います。その1問1問が、このカフェをここまで大きくしてくれました。'
-      + 'ここまで書いてきたコードは、もうあなたの力です。</p>'
-      + '<p>最初の小さな屋台から、ここまで一緒に歩いてくださって、本当にありがとうございました。</p>'
+      '<p>' + (tasksLeft() ? 'そのとき公開していた問題を、' : '全' + numberText(state.chapters.length) + '章 ' + numberText(state.totalTasks) + '問、')
+      + '最後まで解ききりましたね。おつかれさまでした。</p>'
+      + '<p>すぐに解けた問題もあれば、何度も考え直した問題もあったと思います。カフェがここまで大きくなったのは、それを1問ずつ解いてくれたおかげです。</p>'
+      + '<p>小さな屋台のころから長いあいだ続けてくださって、本当にありがとうございました。</p>'
       + '<p class="letter-sign">Java Café オーナーより</p>'
-      + '<div class="letter-gift"><b>この手紙は、お店の棚に飾っておきます</b>これからは問題に正解するたび、お祝いに、'
-      + '持っているコインの' + numberText(thanksPercent()) + '%をお贈りします。復習でもお贈りします（同じ問題は1日1回）。'
-      + (site && !site.building ? '<br>新しい星に、次の店も建てられるようになりました。とっておきの飾りも増えています。' : '') + '</div>',
+      + '<div class="letter-gift"><b>この手紙は、お店の棚に飾っておきます</b>これからは、問題に正解するたびに、持っているコインの'
+      + numberText(thanksPercent()) + '%をお礼にお渡しします。復習でも大丈夫です（同じ問題は1日1回）。'
+      + (site && !site.building ? '<br>新しい星に、次の店も建てられるようになりました。飾りも増えています。' : '') + '</div>',
       site ? [{ label: '次の店を見る', run: function () {
         if (currentView !== 'cafe') { goCafe(); }
         openCafePanel('record');
