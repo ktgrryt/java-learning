@@ -558,6 +558,10 @@ AIの変更を確かめて取り込むために入れています。生成AIを�
 どこからどこへ伸びたか**（`×1.00 → ×1.09`、これからのコイン報酬が何%増えるか）は章クリアの通知に、
 数字で出します。
 
+**一度制覇した章は、あとから問題が増えて未完了に戻っても、解いたぶんを数え続けます**
+（`Curriculum.masteredTaskCount`）。以前は章ごと外していたので、教材を足すだけで制覇済みの人の報酬が下がり、
+★771→797 のときは約22%下がるところでした。まだ制覇していない章は、これまでどおり数えません。
+
 複利で伸びるのは672問までで、その先は1問ごとに一定の割合で伸びます（`BRAND_COMPOUND_MAX_TASKS`）。
 教材を足しても、全員の金額が膨らみ続けないようにするためです。
 
@@ -3612,7 +3616,7 @@ index名の綴りが違って誰も合格できない検査、要件に書いた
 ./tools/check-project-runner.sh    # projectの隔離実行・失敗・timeoutを確認
 ./tools/check-runtime-lab-runner.sh # runtimeの動的port・構造化検査・cleanupを確認
 ./tools/check-preflight-runner.sh  # tool版・必須/任意・空きポート判定を確認
-./tools/check-star-count.sh        # 全問題に★が付くこと、教材に無い問題を★に数えないこと、任意の問題を断ることを確認
+./tools/check-star-count.sh        # 全問題に★が付くこと、教材に無い問題を★に数えないこと、問題が増えても制覇済みの章の報酬が下がらないこと、任意の問題を断ることを確認
 ./tools/check-learning-day.sh      # 1日の区切り（午前4時）がサーバと画面で揃っているかを検査
 ./tools/check-review-schedule.sh  # 忘却曲線の期限と、苦手度の目盛り（失敗1回0.5点）を検査
 ./tools/check-onboarding.sh       # 初回案内の判定・完了保存・旧セーブ互換を検査

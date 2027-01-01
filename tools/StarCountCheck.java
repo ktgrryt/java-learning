@@ -1,3 +1,4 @@
+import jq.content.Chapter;
 import jq.content.ContentLoader;
 import jq.content.Curriculum;
 import jq.content.Lesson;
@@ -28,6 +29,7 @@ public final class StarCountCheck {
         Curriculum curriculum = new ContentLoader(Path.of("content")).load();
         everyTaskHasStar(curriculum);
         starCountIgnoresRetiredTasks(curriculum);
+        addedTasksKeepReward(curriculum);
         requiredIsRejected();
         System.out.println("star count: すべて合格（★" + curriculum.totalTaskCount() + "）");
     }
@@ -76,6 +78,23 @@ public final class StarCountCheck {
                 "教材に無い問題のぶんで、カフェの解放条件が早く満たされています");
         require(storeLimit(progressWith(curriculum, starKeys.subList(0, 4), List.of())) > 1,
                 "4問終えても2号店が開きません（検査の前提が崩れています）");
+    }
+
+    /** 制覇した章へ問題が増えても、報酬の倍率のもとになる数が減らないこと。未制覇の章は数えないこと。 */
+    private static void addedTasksKeepReward(Curriculum curriculum) {
+        Chapter chapter = curriculum.chapters().get(0);
+        Set<String> all = new HashSet<>();
+        chapter.lessons().forEach(lesson -> all.addAll(lesson.taskKeys()));
+        int total = curriculum.taskCount(chapter);
+        require(curriculum.masteredTaskCount(all, Set.of()) == total, "制覇した章の問題が数えられていません");
+
+        // 1問残った状態は「問題が1問増えた」のと同じ
+        Set<String> oneLeft = new HashSet<>(all);
+        oneLeft.remove(all.iterator().next());
+        require(curriculum.masteredTaskCount(oneLeft, Set.of(chapter.id())) == total - 1,
+                "一度制覇した章に問題が増えると、報酬の倍率から章ごと外れます");
+        require(curriculum.masteredTaskCount(oneLeft, Set.of()) == 0,
+                "まだ制覇していない章の問題が、報酬の倍率に数えられています");
     }
 
     /** 問題に {@code required} を書いた教材は、true でも false でも読み込めないこと。 */

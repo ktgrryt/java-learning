@@ -518,7 +518,7 @@ public final class ApiHandler implements HttpHandler {
 
         boolean firstTime = progress.markCleared(key);
         Set<String> after = progress.clearedIds();
-        ProgressStore.CafeLearningProgress cafeLearningAfter = CafeApi.learningProgress(c, after);
+        ProgressStore.CafeLearningProgress cafeLearningAfter = CafeApi.learningProgress(progress, c, after);
         boolean chapterCompletedNow = firstTime && !chapterWasCleared
                 && c.isChapterCleared(chapter, after);
         // 初回クリアと復習は同じ提出では起きない（初クリアの時点では期限が明日以降にある）。
@@ -589,7 +589,7 @@ public final class ApiHandler implements HttpHandler {
         Curriculum c = curriculum.get();
         Set<String> cleared = progress.clearedIds();
         return Map.of("delta", Map.of(
-                "progress", progress.toClientJson(CafeApi.learningProgress(c, cleared))));
+                "progress", progress.toClientJson(CafeApi.learningProgress(progress, c, cleared))));
     }
 
     /** 目的別ルートの選択。どのルートがあるかは画面が持つので、ここでは形だけを確かめる。 */
@@ -636,7 +636,7 @@ public final class ApiHandler implements HttpHandler {
         // 選んだ答えも残さない ―― 残す・払うの判断はカフェ側にある（recordQuizReview）。
         boolean review = body.get("review") == Boolean.TRUE;
         ProgressStore.CafeLearningProgress cafeLearning =
-                CafeApi.learningProgress(c, progress.clearedIds());
+                CafeApi.learningProgress(progress, c, progress.clearedIds());
         ProgressStore.CafeAward cafeAward = ProgressStore.CafeAward.NONE;
         if (review) {
             // 期限の初回のレベルは「記録に残っている回答」で決まる（→ ProgressStore#quizReviewDue）。

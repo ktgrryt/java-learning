@@ -101,7 +101,7 @@ final class StatePresenter {
         }
         m.put("parts", parts);
         m.put("chapters", chapters);
-        m.put("progress", progress.toClientJson(CafeApi.learningProgress(c, cleared)));
+        m.put("progress", progress.toClientJson(CafeApi.learningProgress(progress, c, cleared)));
         m.put("totalLessons", c.totalLessonCount());
         m.put("totalTasks", c.totalTaskCount());
         m.put("quizTotal", quizTotal);
@@ -135,7 +135,7 @@ final class StatePresenter {
                 currentCurriculumClearedTaskCount(c, cleared), c.totalTaskCount());
 
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("progress", progress.toClientJson(CafeApi.learningProgress(c, cleared)));
+        m.put("progress", progress.toClientJson(CafeApi.learningProgress(progress, c, cleared)));
         m.put("quizCorrect", totalCorrectQuizCount(c));
 
         Lesson lesson = c.lesson(lessonId).orElse(null);

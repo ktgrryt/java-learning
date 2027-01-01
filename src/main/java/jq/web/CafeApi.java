@@ -43,16 +43,15 @@ final class CafeApi {
      * 制覇した章数・問題数・編IDを集計する。
      *
      * 短い章だけの先取りを有利にしないため、章数と問題数の両方をカフェへ渡し、
-     * 編制覇レリックの解放判定のため制覇済みの編IDも併せて渡す。
+     * 編制覇レリックの解放判定のため制覇済みの編IDも併せて渡す。問題数の数え方は
+     * {@link Curriculum#masteredTaskCount} にある（教材へ問題を足しても、報酬が下がらない）。
      */
     static ProgressStore.CafeLearningProgress learningProgress(
-            Curriculum c, Set<String> cleared) {
+            ProgressStore progress, Curriculum c, Set<String> cleared) {
         int chapterCount = 0;
-        int masteredChapterTasks = 0;
         for (Chapter chapter : c.chapters()) {
             if (c.isChapterCleared(chapter, cleared)) {
                 chapterCount++;
-                masteredChapterTasks += c.taskCount(chapter);
             }
         }
         Set<String> clearedParts = new LinkedHashSet<>();
@@ -62,7 +61,8 @@ final class CafeApi {
                 clearedParts.add(part.id());
             }
         }
-        return new ProgressStore.CafeLearningProgress(chapterCount, masteredChapterTasks, clearedParts);
+        return new ProgressStore.CafeLearningProgress(
+                chapterCount, c.masteredTaskCount(cleared, progress.rewardedChapterIds()), clearedParts);
     }
 
     /** 報酬（コインと杯数、元の基本額、アイテムの発動）を画面へ渡す形にする。 */
@@ -90,7 +90,7 @@ final class CafeApi {
         String id = ApiHandler.requireString(body, "id");
         Curriculum c = curriculum.get();
         Set<String> cleared = progress.clearedIds();
-        ProgressStore.CafeLearningProgress cafeLearning = learningProgress(c, cleared);
+        ProgressStore.CafeLearningProgress cafeLearning = learningProgress(progress, c, cleared);
         ProgressStore.PurchaseResult purchase = progress.purchaseCafeUpgrade(id);
         if (!purchase.purchased()) {
             throw new BadRequest(purchase.error());
@@ -114,7 +114,7 @@ final class CafeApi {
         String id = ApiHandler.requireString(body, "id");
         Curriculum c = curriculum.get();
         ProgressStore.CafeLearningProgress cafeLearning =
-                learningProgress(c, progress.clearedIds());
+                learningProgress(progress, c, progress.clearedIds());
         ProgressStore.AutomationPurchaseResult purchase = progress.purchaseCafeAutomation(id);
         if (!purchase.purchased()) {
             throw new BadRequest(purchase.error());
@@ -139,7 +139,7 @@ final class CafeApi {
         boolean away = Boolean.TRUE.equals(body.get("away"));
         Curriculum c = curriculum.get();
         ProgressStore.CafeLearningProgress cafeLearning =
-                learningProgress(c, progress.clearedIds());
+                learningProgress(progress, c, progress.clearedIds());
         ProgressStore.PassiveSalesResult passive = switch (action) {
             case "start" -> progress.startCafePassiveSales(sessionId, cafeLearning);
             case "collect" -> progress.collectCafePassiveSales(sessionId, cafeLearning, away);
@@ -170,7 +170,7 @@ final class CafeApi {
     /** カフェへ入ったときに、離れていた間の売上を受け取る（残高には入金済みで、知らせるための内訳）。 */
     Object awaySales(Map<String, Object> body) {
         ProgressStore.CafeLearningProgress cafeLearning =
-                learningProgress(curriculum.get(), progress.clearedIds());
+                learningProgress(progress, curriculum.get(), progress.clearedIds());
         ProgressStore.AwaySales away =
                 progress.receiveAwaySales(passiveSessionId(body), cafeLearning);
         return Map.of(
@@ -182,7 +182,7 @@ final class CafeApi {
     Object expand() {
         Curriculum c = curriculum.get();
         ProgressStore.CafeLearningProgress cafeLearning =
-                learningProgress(c, progress.clearedIds());
+                learningProgress(progress, c, progress.clearedIds());
         ProgressStore.ExpansionResult expansion = progress.expandCafeNetwork();
         if (!expansion.expanded()) {
             throw new BadRequest(expansion.error());
@@ -203,7 +203,7 @@ final class CafeApi {
     Object purchaseInvestment() {
         Curriculum c = curriculum.get();
         ProgressStore.CafeLearningProgress cafeLearning =
-                learningProgress(c, progress.clearedIds());
+                learningProgress(progress, c, progress.clearedIds());
         ProgressStore.InvestmentPurchaseResult purchase = progress.purchaseCafeInvestment();
         if (!purchase.purchased()) {
             throw new BadRequest(purchase.error());
@@ -230,14 +230,14 @@ final class CafeApi {
         }
         return Map.of("frontier", Map.of("level", result.level(), "name", result.name()),
                 "delta", Map.of("progress", progress.toClientJson(
-                        learningProgress(curriculum.get(), progress.clearedIds()))));
+                        learningProgress(progress, curriculum.get(), progress.clearedIds()))));
     }
 
     Object purchaseItem(Map<String, Object> body) {
         String id = ApiHandler.requireString(body, "id");
         Curriculum c = curriculum.get();
         ProgressStore.CafeLearningProgress cafeLearning =
-                learningProgress(c, progress.clearedIds());
+                learningProgress(progress, c, progress.clearedIds());
         ProgressStore.ItemPurchaseResult purchase = progress.purchaseCafeItem(id);
         if (!purchase.purchased()) {
             throw new BadRequest(purchase.error());
@@ -275,7 +275,7 @@ final class CafeApi {
                     "emoji", result.decor().emoji()));
         }
         m.put("delta", Map.of("progress", progress.toClientJson(
-                learningProgress(curriculum.get(), progress.clearedIds()))));
+                learningProgress(progress, curriculum.get(), progress.clearedIds()))));
         return m;
     }
 
@@ -287,14 +287,14 @@ final class CafeApi {
             throw new BadRequest(error);
         }
         return Map.of("delta", Map.of("progress", progress.toClientJson(
-                learningProgress(curriculum.get(), progress.clearedIds()))));
+                learningProgress(progress, curriculum.get(), progress.clearedIds()))));
     }
 
     Object markItemsSeen() {
         Curriculum c = curriculum.get();
         progress.markCafeItemsSeen();
         ProgressStore.CafeLearningProgress cafeLearning =
-                learningProgress(c, progress.clearedIds());
+                learningProgress(progress, c, progress.clearedIds());
         return Map.of("delta", Map.of("progress", progress.toClientJson(cafeLearning)));
     }
 }

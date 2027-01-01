@@ -1146,6 +1146,10 @@ final class CafeEconomy {
         return Math.max(0, REVIEW_EARLY_REWARD_TASKS_PER_DAY - cafeReviewEarlyPaid);
     }
 
+    Set<String> rewardedChapterIds() {
+        return Set.copyOf(rewardedChapters);
+    }
+
     CafeAward rewardChapter(
             String chapterId, CafeLearningProgress learning, int chapterTaskCount) {
         if (!rewardedChapters.add(chapterId)) {

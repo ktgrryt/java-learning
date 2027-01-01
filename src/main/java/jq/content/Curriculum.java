@@ -130,6 +130,25 @@ public final class Curriculum {
         return count;
     }
 
+    /**
+     * 制覇した章で解いた問題の数（カフェのブランド倍率のもと）。
+     *
+     * <p>短い章や易しい問題のつまみ食いを有利にしないため、制覇していない章は数えない。ただし
+     * <b>一度制覇した章は、あとから問題が増えても、解いたぶんを数え続ける</b>。章ごと外すと、教材を
+     * 足しただけで、制覇済みの人の報酬が下がってしまう（26問足したとき、★771の人で約22%下がった）。</p>
+     *
+     * @param onceMastered 一度でも制覇した章のID（章制覇ボーナスを受け取った章）
+     */
+    public int masteredTaskCount(Set<String> clearedKeys, Set<String> onceMastered) {
+        int count = 0;
+        for (Chapter chapter : chapters()) {
+            if (onceMastered.contains(chapter.id()) || isChapterCleared(chapter, clearedKeys)) {
+                count += clearedCount(chapter, clearedKeys);
+            }
+        }
+        return count;
+    }
+
     /** レッスンの問題のうち、クリア済みの数。 */
     public int clearedCount(Lesson lesson, Set<String> clearedKeys) {
         int count = 0;

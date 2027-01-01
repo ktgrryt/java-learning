@@ -957,6 +957,11 @@ public final class ProgressStore {
         return cafe.rewardEarlyReview(learning, taskKey, cleanRecall);
     }
 
+    /** 章制覇ボーナスを受け取った章のID。教材へ問題が増えて未完了に戻った章も残る。 */
+    public synchronized Set<String> rewardedChapterIds() {
+        return cafe.rewardedChapterIds();
+    }
+
     /** 章を初めて制覇したときのまとまったボーナス。 */
     public synchronized CafeAward rewardChapter(
             String chapterId, CafeLearningProgress learning, int chapterTaskCount) {
