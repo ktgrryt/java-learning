@@ -48,12 +48,16 @@ public final class ReviewEconomyCheck {
         System.out.println("OK  " + label);
     }
 
-    private static void checkEquals(String label, long actual, long expected) {
+    private static void checkEquals(String label, double actual, double expected) {
         if (actual != expected) {
             throw new IllegalStateException(
-                    "NG " + label + ": expected=" + expected + " actual=" + actual);
+                    "NG " + label + ": expected=" + whole(expected) + " actual=" + whole(actual));
         }
-        System.out.println("OK  " + label + " (" + actual + ")");
+        System.out.println("OK  " + label + " (" + whole(actual) + ")");
+    }
+
+    private static String whole(double value) {
+        return String.format("%.0f", value);
     }
 
     /** その設備の現在価格。 */
@@ -108,6 +112,7 @@ public final class ReviewEconomyCheck {
             guestSales(dir.resolve("guest.json"));
             reviewEquipmentDiscount(dir.resolve("discount.json"));
             quizTipFirstAnswerOnly(dir.resolve("quiz.json"));
+            quizTipDoesNotGrowByWaiting(dir);
             quizReviewPaysNothing(dir.resolve("quiz-review.json"));
             System.out.println(
                     "\nREVIEW ECONOMY OK: 期限ぶんの報酬・早めの復習と1日の本数"
@@ -115,7 +120,8 @@ public final class ReviewEconomyCheck {
         } finally {
             for (String name : new String[] { "gate.json", "review-reward.json",
                     "early-review.json", "early-review-2.json", "early-review-3.json", "brand.json",
-                    "passive.json", "guest.json", "discount.json", "quiz.json", "quiz-review.json" }) {
+                    "passive.json", "guest.json", "discount.json", "quiz.json", "quiz-review.json",
+                    "quiz-hold.json", "quiz-hold-old.json" }) {
                 Files.deleteIfExists(dir.resolve(name));
             }
             Files.deleteIfExists(dir);
@@ -235,7 +241,7 @@ public final class ReviewEconomyCheck {
         long taskCash = value(p, "nextOrderCash");
         ProgressStore.ReviewOutcome outcome = p.recordMasterySubmission("a-1#1", true, true);
         check("期限が来ている（200日前へ戻した）", outcome.duePassed());
-        long reviewCash = p.rewardReview(ZERO, "a-1#1", false).cash();
+        double reviewCash = p.rewardReview(ZERO, "a-1#1", false).cash();
         checkEquals("50%を+34%で伸ばす", reviewCash, taskCash * 50 / 100 * 134 / 100);
         check("設備を積んでも初回クリアの96%以下（" + reviewCash + " <= "
                 + (taskCash * 96 / 100) + "）", reviewCash <= taskCash * 96 / 100);
@@ -268,7 +274,7 @@ public final class ReviewEconomyCheck {
 
         ProgressStore.ReviewOutcome early = p.recordMasterySubmission("e-1#1", true, true);
         check("期限前だが復習で通した", early.earlyPassed() && !early.duePassed());
-        long paid = p.rewardEarlyReview(ZERO, "e-1#1", early.cleanRecall()).cash();
+        double paid = p.rewardEarlyReview(ZERO, "e-1#1", early.cleanRecall()).cash();
         checkEquals("1問クリアの12%を払う", paid, oneTask * 12 / 100);
         check("期限ぶん（50%）より小さい（" + paid + " < " + (oneTask * 50 / 100) + "）",
                 paid < oneTask * 50 / 100);
@@ -552,6 +558,53 @@ public final class ReviewEconomyCheck {
             p.recordQuiz("e-1", 1, 0, true, ZERO);
         }
         checkEquals("何度押しても残高は動かない", value(p, "cash"), before);
+    }
+
+    /**
+     * クイズを後に残しても、レッスンの問題を解き終えたときの額より多くは払わないこと。
+     *
+     * <p>答えた時点の売上だけで払うと、店が育つまで残すほど得になる。学習の順番をカフェに合わせさせない。</p>
+     */
+    private static void quizTipDoesNotGrowByWaiting(Path dir) throws Exception {
+        System.out.println("\n[クイズを残しても得にならない]");
+        ProgressStore p = new ProgressStore(dir.resolve("quiz-hold.json"));
+        p.markCleared("h-1#1");
+        p.rewardTask(ZERO, "h-1#1");
+        double atOnce = p.recordQuiz("h-1", 0, 0, true, ZERO).cash();
+        p.flushNow();
+        p = growShop(dir.resolve("quiz-hold.json"));
+        check("レッスンの問題を解いてすぐ答えると、そのときの売上で払う", atOnce > 0);
+        checkEquals("店が育ってから残りのクイズに答えても、額は同じ",
+                p.recordQuiz("h-1", 1, 0, true, ZERO).cash(), atOnce);
+        p.markCleared("h-2#1");
+        p.rewardTask(ZERO, "h-2#1");
+        double grown = p.recordQuiz("h-2", 0, 0, true, ZERO).cash();
+        check("育った店で新しいレッスンを終えれば、チップも増える（" + whole(grown) + "）", grown > atOnce);
+
+        // 版46までの記録には額が無い。読み込んだときの売上で決めて、そこから先は増やさない
+        Path old = dir.resolve("quiz-hold-old.json");
+        Files.writeString(old, "{\"cleared\":{\"h-3#1\":{\"clearedAt\":\"2026-01-01T00:00:00Z\"}},"
+                + "\"cafe\":{\"economyVersion\":46,\"cash\":0}}");
+        ProgressStore unopened = new ProgressStore(old);   // 画面を開かずに保存だけして終わった回
+        unopened.saveCode("h-9#1", "// touched");
+        unopened.flushNow();
+        ProgressStore before = new ProgressStore(old);
+        double now = before.recordQuiz("h-3", 0, 0, true, ZERO).cash();
+        before.flushNow();
+        before = growShop(old);
+        checkEquals("前の版で終えたレッスンのクイズも、残して増えない",
+                before.recordQuiz("h-3", 1, 0, true, ZERO).cash(), now);
+    }
+
+    /** 残高を足して設備をひととおり買い、店を育てる。 */
+    private static ProgressStore growShop(Path file) throws Exception {
+        rewriteNumber(file, "cash", 50_000_000L);
+        ProgressStore p = new ProgressStore(file);
+        for (String id : java.util.List.of("tip_jar", "window_seat", "stamp_card", "signboard", "welcome_mat", "extra_mugs")) {
+            p.purchaseCafeUpgrade(id);
+        }
+        check("店が育っている", value(p, "salesBonusPercent") > 0);
+        return p;
     }
 
     // ─── 6. 復習として出し直したクイズ ─────────────────────────────────────

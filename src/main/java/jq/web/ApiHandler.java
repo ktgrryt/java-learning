@@ -557,7 +557,7 @@ public final class ApiHandler implements HttpHandler {
         boolean chapterCleared = false;
         // 章クリアのぶんは cafeAward に合算して1枚の通知で出すが、内訳としての金額も返す
         // （通知に「章制覇ボーナス +N コイン」と出す。合計だけでは何が増えたか読めない）
-        long chapterBonusCash = 0;
+        double chapterBonusCash = 0;
         if (chapterCompletedNow) {
             ProgressStore.CafeAward chapterAward = progress.rewardChapter(
                     chapter.id(), cafeLearningAfter, c.taskCount(chapter));

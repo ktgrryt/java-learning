@@ -548,13 +548,13 @@ ok('編の話が、教材の編と1対1で対応する（' + partIds.length + '�
 /* 始めたばかり・途中・全部終えた人の3通りで確かめる。 */
 function shopState(lessonIds, more) {
   return Object.assign({ level: 1, toNext: 6, gear: [], decor: [], equipped: 0, buyable: 0, cups: 0, cupsText: '0', stores: 1, storesText: '1', capped: false,
-    rush: false, vipNext: false, stars: 0, streak: 0, reviews: 0, quizzes: 0, invest: 0, chapter: '', left: 0, done: '', chapters: 0, percent: 0,
+    rush: false, stars: 0, streak: 0, reviews: 0, quizzes: 0, invest: 0, chapter: '', left: 0, done: '', chapters: 0, percent: 0,
     part: '', partId: '', lastPartId: '', partsDone: 0, finished: false, lessons: lessonIds }, more || {});
 }
 var DOINGS = ['seated', 'ordering', 'queued', 'choosing', 'served', 'found', 'leaving', 'coming', 'passing', 'inside'];
 [['始めたばかりの人', shopState([]), [1, 2]],
   ['第8章の途中の人', shopState(['1-1', '2-1', '4-1', '5-1', '6-1', '7-1', '8-1'], { gear: ['追加マグセット'], decor: ['木の看板'], equipped: 1, buyable: 2, stores: 14, storesText: '14', cups: 5e4, cupsText: '5万',
-    rush: true, vipNext: true, capped: true, toNext: 3, reviews: 4, stars: 50, streak: 5, chapters: 7, chapter: 'クラスとインスタンス',
+    rush: true, capped: true, toNext: 3, reviews: 4, stars: 50, streak: 5, chapters: 7, chapter: 'クラスとインスタンス',
     left: 3, done: 'メソッド', quizzes: 40, percent: 7, part: 'Java基礎編', partId: 'java-se' }), [3, 4, 5, 6]],
   ['全部終えた人', shopState(Object.keys(lessons), { toNext: 0, gear: ['星雲の焙煎機', '銀河の棚'], equipped: 9, stores: 2048, storesText: '2,048', cups: 1e9, cupsText: '10億',
     finished: true, streak: 30, reviews: 99, chapters: 71, stars: 672,
@@ -633,7 +633,7 @@ var DOINGS = ['seated', 'ordering', 'queued', 'choosing', 'served', 'found', 'le
     });
   }
   var names = { chapter: '計算とキーボード入力あいうえ', done: 'モダンな書き方あいうえおかき', part: 'システム開発ライフサイクル編', partId: 'sdlc', lastPartId: 'java-se',
-    gear: ['世界ブランドの地球儀あいうえお'], decor: ['カップのステンドグラスあいうえ', 'カップのステンドグラスあいうえ'], buyable: 1, rush: true, vipNext: true, capped: true };
+    gear: ['世界ブランドの地球儀あいうえお'], decor: ['カップのステンドグラスあいうえ', 'カップのステンドグラスあいうえ'], buyable: 1, rush: true, capped: true };
   look(shopState([]));
   Object.keys(STEPS).forEach(function (key) {
     STEPS[key].forEach(function (value) {

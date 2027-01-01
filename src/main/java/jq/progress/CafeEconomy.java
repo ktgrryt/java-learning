@@ -59,7 +59,7 @@ final class CafeEconomy {
         this.saver = saver;
     }
 
-    private static final int CAFE_ECONOMY_VERSION = 46;
+    private static final int CAFE_ECONOMY_VERSION = 47;
     /**
      * コーヒー1杯の値段。お客さん1人が買うのも、問題1問で売れるのも、同じこの1杯で数える。
      * 値段を最小の1コインにし、問題1問では500杯単位でまとめて売れることにしてある。
@@ -78,14 +78,29 @@ final class CafeEconomy {
     /**
      * 複利で伸びるのは、この問題数まで。それより先は基礎の伸びだけにする。
      * 672は、この上限を入れる前に全問クリアしていた人の問題数（その人の倍率を下げないため）。
-     * 複利のままだと、教材を足すほど全員の金額が膨らみ、long の上限へ張り付く。
+     * 複利のままだと、教材を足すほど全員の金額が膨らみ、価格の調整が追いつかない。
      */
     private static final int BRAND_COMPOUND_MAX_TASKS = 672;
 
     /** 復習で戻せる自動売上の枠の上限（問題数ぶん）。 */
     private static final int MAX_REVIEW_PASSIVE_CREDITS = 5;
     private static final int TASK_COMBO_INTERVAL = 5;
-    private static final int VIP_GUEST_INTERVAL = 8;
+    /**
+     * VIP客が来る割合（千分率）。報酬のたびに抽選し、いつ来るかは予告しない。
+     *
+     * <p>「8問ごと・ヒントなしなら×4」だった頃は、来る回が分かるので、簡単な問題を回したりヒントを
+     * 我慢したりするほうが得だった。学習の進め方をカフェが左右しないよう、抽選にして差も付けない。</p>
+     */
+    private static final int VIP_GUEST_CHANCE_PER_MILLE = 125;
+    /**
+     * 大当たりが連鎖する割合（%）。隠しレシピで少し上がる。
+     *
+     * <p>これに1回ごとの倍率（×3）を掛けた値が1を超えると平均が定まらず、めったに起きない長い連鎖が全員の
+     * 平均を決めてしまう。{@code tools/simulate-cafe.sh} が、レシピを全部そろえても1未満であることを見る。</p>
+     */
+    private static final int LUCKY_CHAIN_PERCENT = 20;
+    /** 連鎖の打ち切り。計算を終わらせるためだけのもので、ふつうは届かない。 */
+    private static final int MAX_LUCKY_CHAIN = 200;
     private static final int RUSH_TRIGGER_TASKS = 3;
     private static final int RUSH_DURATION_TASKS = 3;
 
@@ -93,6 +108,8 @@ final class CafeEconomy {
     private static final int ITEM_HINTS_START = 3;
     private static final int ITEM_HINTS_STEP = 2;
     private static final int ITEM_HINTS_MAX = 6;
+    /** 隠しレシピの手がかりを一度に見せる数。 */
+    private static final int RECIPE_HINTS_MAX = 4;
 
     /** アイテム解放しきい値。序盤〜終盤まで自然な学習で出会える設定。 */
     private static final int CONBO_STARS_UNLOCK = 20;
@@ -133,13 +150,12 @@ final class CafeEconomy {
      * 終盤の大型プロジェクト。★595から15問ごとに解放する。6段目までは完了ごとに全報酬+15%。
      *
      * <p>7段目からは+3%で、価格も6段目と同じにする。教材が増えるほど段数も増えるので、同じ伸びのままだと、
-     * 報酬は long の上限へ、価格は払えない額へ向かっていく。6段目までの値は、すでに買った人のために変えない。</p>
+     * 価格が払えない額へ向かっていく。6段目までの値は、すでに買った人のために変えない。</p>
      */
     private static final int ENDGAME_INVESTMENT_START_STARS = 580;
     private static final int ENDGAME_INVESTMENT_STAR_INTERVAL = 15;
-    private static final long ENDGAME_INVESTMENT_BASE_COST = 8_000_000_000_000_000L;
-    private static final long ENDGAME_INVESTMENT_STEP_NUMERATOR = 16L;
-    private static final long ENDGAME_INVESTMENT_STEP_DENOMINATOR = 10L;
+    private static final double ENDGAME_INVESTMENT_BASE_COST = 3e16;
+    private static final double ENDGAME_INVESTMENT_STEP = 1.6;
     private static final int ENDGAME_INVESTMENT_BONUS_PERCENT_PER_LEVEL = 15;
     private static final int ENDGAME_INVESTMENT_FULL_LEVELS = 6;
     private static final int ENDGAME_INVESTMENT_LATE_BONUS_PERCENT_PER_LEVEL = 3;
@@ -150,17 +166,26 @@ final class CafeEconomy {
     private static final int[] STORE_LIMITS =
             {2, 4, 8, 14, 24, 40, 68, 115, 190, 310, 500, 800, 1_280, 1_600, 1_850, MAX_CAFE_STORES};
 
+    /** 5店からの出店費（店舗数の累乗）。 */
+    private static final double EXPANSION_COST_BASE = 1_000.0;
+    private static final double EXPANSION_COST_EXPONENT = 4.3;
+
     private static final String[] MAIN_TRACKS = {"sales", "cups", "chapter", "tips", "review"};
     private static final long MAX_PASSIVE_TICK_MILLIS = 10_000L;
 
-    private long cafeCash;
+    /**
+     * 残高などの「貯まるコイン」は double で持つ。long だと約922京で止まり、教材やアイテムを足すたびに
+     * 倍率を下げて上限を避けることになっていた（経済の版43〜46）。2^53（約9,007兆）までは1コインも狂わず、
+     * その先も15桁は正しい。
+     */
+    private double cafeCash;
     private long cafeCups;
-    private long cafeLifetimeCash;
+    private double cafeLifetimeCash;
     private long cafeRewardSequence;
     private long cafeLuckyCoinUnlockSeed = ThreadLocalRandom.current().nextLong();
     private long cafeLuckyCoinUnlockDrawCount;
     private long cafeTaskRewardCount;
-    private long cafePassiveCashSinceTask;
+    private double cafePassiveCashSinceTask;
     private int cafeReviewPassiveCredits;
     private int cafeStores = 1;
     private int cafeInvestmentLevel;
@@ -202,15 +227,23 @@ final class CafeEconomy {
     private final Set<String> cafeReviewPaidTasks = new LinkedHashSet<>();
     private int cafeReviewEarlyPaid;
     private final Set<String> rewardedQuizzes = new LinkedHashSet<>();
+    /**
+     * レッスン → その問題を最後にクリアした時点の、クイズ1問ぶんのチップ（運で増えるぶんは除く）。
+     * 後から答えても、これより多くは払わない。答えた時点の売上だけで払っていた頃は、クイズを最後まで
+     * 残すほど得だった（全部残すと生涯コインが3倍以上になった）。
+     */
+    private final Map<String, Double> cafeQuizTips = new LinkedHashMap<>();
+    /** チップの記録が無い（経済の版46まで）。終えたレッスンのチップを、次に売上を計算できるときに決める。 */
+    private boolean cafeQuizTipsMissing;
     private final Set<String> rewardedChapters = new LinkedHashSet<>();
     private String cafePassiveSessionId;
     private long cafePassiveLastTickNanos;
-    private long cafePassiveRemainder;
+    private double cafePassiveRemainder;
     private long cafeLastGuestNanos;
     private boolean cafeGuestServed;
     /** カフェ以外の画面にいる間の売上。次にカフェへ入ったときに知らせて、0へ戻す（残高には入れてある）。 */
-    private long cafeAwayAutoCash;
-    private long cafeAwayGuestCash;
+    private double cafeAwayAutoCash;
+    private double cafeAwayGuestCash;
     private long cafeAwayGuests;
     /** 次のお客さんが来るまでに過ぎた時間。 */
     private long cafeAwayMillis;
@@ -225,6 +258,7 @@ final class CafeEconomy {
         cafeQuizFirstStreak = correct ? cafeQuizFirstStreak + 1 : 0;
         syncPartAchievements(learning);
         refreshCafeAchievements();
+        settleMissingQuizTips(learning);
         return correct ? rewardQuiz(quizKey, learning) : CafeAward.NONE;
     }
 
@@ -302,27 +336,33 @@ final class CafeEconomy {
         return value instanceof Number n ? n.longValue() : fallback;
     }
 
+    /** コインの額。上限は、計算が無限大にならないためだけのもの。 */
+    private static double coinsOf(Map<String, Object> map, String key, double fallback) {
+        Object value = map.get(key);
+        return value instanceof Number n ? coins(Math.max(0.0, n.doubleValue())) : fallback;
+    }
+
     void loadFrom(Map<String, Object> root, UnaryOperator<String> taskKeyMigration) {
         Map<String, Object> cafe = MiniJson.obj(root, "cafe");
-        cafeCash = longOf(cafe, "cash", 0);
+        cafeCash = coinsOf(cafe, "cash", 0);
         cafeCups = longOf(cafe, "cups", 0);
         if (MiniJson.intOf(cafe, "economyVersion", 1) < 42) {
             cafeCups = saturatedMultiply(cafeCups, 500L);   // 1杯を500コインから1コインへ数え直した
         }
         cafeLifetimeCash = cafe.containsKey("lifetimeCash")
-                ? longOf(cafe, "lifetimeCash", cafeCash)
-                : Math.max(cafeCash, saturatedMultiply(cafeCups, CUP_PRICE));
+                ? coinsOf(cafe, "lifetimeCash", cafeCash)
+                : Math.max(cafeCash, (double) cafeCups * CUP_PRICE);
         cafeRewardSequence = longOf(cafe, "rewardSequence", 0);
         cafeLuckyCoinUnlockSeed = signedLongOf(
                 cafe, "luckyCoinUnlockSeed", cafeLuckyCoinUnlockSeed);
         cafeLuckyCoinUnlockDrawCount = Math.max(
                 0L, longOf(cafe, "luckyCoinUnlockDrawCount", 0));
         cafeTaskRewardCount = longOf(cafe, "taskRewardCount", learningRecord.clearedTaskCount());
-        cafePassiveCashSinceTask = longOf(cafe, "passiveCashSinceTask", 0);
+        cafePassiveCashSinceTask = coinsOf(cafe, "passiveCashSinceTask", 0);
         cafeReviewPassiveCredits = Math.min(MAX_REVIEW_PASSIVE_CREDITS,
                 Math.max(0, MiniJson.intOf(cafe, "reviewPassiveCredits", 0)));
-        cafeAwayAutoCash = longOf(cafe, "awayAutoCash", 0);
-        cafeAwayGuestCash = longOf(cafe, "awayGuestCash", 0);
+        cafeAwayAutoCash = coinsOf(cafe, "awayAutoCash", 0);
+        cafeAwayGuestCash = coinsOf(cafe, "awayGuestCash", 0);
         cafeAwayGuests = longOf(cafe, "awayGuests", 0);
         cafeAwayMillis = Math.min(AWAY_GUEST_INTERVAL_MILLIS, longOf(cafe, "awayMillis", 0));
         cafeStores = Math.min(MAX_CAFE_STORES,
@@ -427,6 +467,12 @@ final class CafeEconomy {
                 rewardedQuizzes.add(s);
             }
         }
+        MiniJson.obj(cafe, "quizTips").forEach((lessonId, tip) -> {
+            if (tip instanceof Number n) {
+                cafeQuizTips.put(lessonId, n.doubleValue());
+            }
+        });
+        cafeQuizTipsMissing = !cafe.containsKey("quizTips");
         for (Object o : MiniJson.list(cafe, "rewardedChapters")) {
             if (o instanceof String s) {
                 rewardedChapters.add(s);
@@ -483,6 +529,9 @@ final class CafeEconomy {
         cafe.put("masteryDay", cafeMasteryDay);
         cafe.put("masteryDayTasks", new ArrayList<>(cafeMasteryDayTasks));
         cafe.put("rewardedQuizzes", new ArrayList<>(rewardedQuizzes));
+        if (!cafeQuizTipsMissing) {   // まだ決めていないうちに保存しても、次に読んだときに決められるよう書かない
+            cafe.put("quizTips", new LinkedHashMap<>(cafeQuizTips));
+        }
         cafe.put("rewardedChapters", new ArrayList<>(rewardedChapters));
         return cafe;
     }
@@ -523,6 +572,8 @@ final class CafeEconomy {
         cafeReviewPaidTasks.clear();
         cafeReviewEarlyPaid = 0;
         rewardedQuizzes.clear();
+        cafeQuizTips.clear();
+        cafeQuizTipsMissing = false;
         rewardedChapters.clear();
         cafePassiveSessionId = null;
         cafePassiveLastTickNanos = 0;
@@ -533,7 +584,7 @@ final class CafeEconomy {
     }
 
     Object toClientJson(CafeLearningProgress learning) {
-        if (syncPartAchievements(learning)) {
+        if (syncPartAchievements(learning) | settleMissingQuizTips(learning)) {
             saver.soon();
         }
         CafeCatalog.CafeLevel level = CafeCatalog.levelFor(learningRecord.clearedTaskCount());
@@ -569,15 +620,15 @@ final class CafeEconomy {
         cafe.put("levels", levels);
         cafe.put("cupsPerOrder", level.cupsPerOrder());
         cafe.put("orderCups", orderCups);
-        long nextOrderCash = cafeCashForCups(orderCups, learning);
+        double nextOrderCash = cafeCashForCups(orderCups, learning);
         cafe.put("nextOrderCash", nextOrderCash);
         cafe.put("effectiveStores", effectiveStoreCount());
         cafe.put("passiveCashPerMinute", cafePassiveCashPerMinute(learning));
-        long passiveCap = cafePassiveCashCap(learning);
+        double passiveCap = cafePassiveCashCap(learning);
         cafe.put("passiveCashCap", passiveCap);
-        long passiveSpent = Math.max(0L, cafePassiveCashSinceTask
-                - saturatedMultiply(nextOrderCash, cafeReviewPassiveCredits));
-        cafe.put("passiveCashRemaining", Math.max(0L, passiveCap - passiveSpent));
+        double passiveSpent = Math.max(0.0, cafePassiveCashSinceTask
+                - nextOrderCash * cafeReviewPassiveCredits);
+        cafe.put("passiveCashRemaining", Math.max(0.0, passiveCap - passiveSpent));
         CafeAutomation activeAutomation = currentCafeAutomation();
         cafe.put("passiveRateBasisPoints", activeAutomation == null
                 ? 0 : activeAutomation.rateBasisPointsPerMinute());
@@ -599,6 +650,10 @@ final class CafeEconomy {
         cafe.put("reviewBrandBasisPoints", cafeReviewBrandBasisPoints());
         cafe.put("reviewedTasks", cafeMasteryTasks.size());
 
+        cafe.put("recipes", recipesToClientJson());
+        cafe.put("recipeHints", recipeHintsToClientJson());
+        cafe.put("recipeMultiplierBasisPoints", Math.round(10_000.0 * recipeCashMultiplier()));
+
         // 系統バランス覚醒
         cafe.put("minEquipmentRank", minRank);
         cafe.put("synergyMultiplierBasisPoints", synergy == null ? 10_000 : synergy.multiplierBasisPoints());
@@ -615,11 +670,8 @@ final class CafeEconomy {
         cafe.put("rushRemaining", rushOwned ? cafeRushRemaining : 0);
         cafe.put("rushMultiplierPercent", currentRushMultiplierPercent());
         boolean vipOwned = ownedItemWithEffect("vip_guest") != null;
-        int vipNextIn = vipOwned
-                ? (int) (VIP_GUEST_INTERVAL - (cafeTaskRewardCount % VIP_GUEST_INTERVAL))
-                : 0;
         cafe.put("vipOwned", vipOwned);
-        cafe.put("vipNextIn", vipNextIn);
+        cafe.put("vipChancePerMille", vipOwned ? vipChancePerMille() : 0);
         boolean comboOwned = ownedItemWithEffect("task_combo") != null;
         int comboNextIn = comboOwned
                 ? (int) (TASK_COMBO_INTERVAL - (cafeTaskRewardCount % TASK_COMBO_INTERVAL))
@@ -629,6 +681,7 @@ final class CafeEconomy {
         cafe.put("reviewBoostReady",
                 cafeReviewBoostReady && ownedItemWithEffect("review_next_boost") != null);
         cafe.put("luckyChancePercent", effectiveLuckyChancePercent());
+        cafe.put("luckyChainPercent", luckyChainPercent());
         cafe.put("investmentBonusPercent", cafeInvestmentBonusPercent(cafeInvestmentLevel));
 
         cafe.put("quizStreakGoal", QUIZ_STREAK_ITEM_RUN);
@@ -659,7 +712,7 @@ final class CafeEconomy {
         for (CafeUpgrade u : CafeCatalog.UPGRADES) {
             CafeUpgrade equipped = currentCafeUpgrade(u.effectType());
             int nextTier = equipped == null ? 1 : equipped.tier() + 1;
-            long effectiveCost = cafeUpgradeCost(u);
+            double effectiveCost = cafeUpgradeCost(u);
             boolean available = u.tier() == nextTier;
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", u.id());
@@ -676,7 +729,7 @@ final class CafeEconomy {
             item.put("equipped", equipped != null && equipped.id().equals(u.id()));
             item.put("available", available);
             if (available) {
-                long projected = projectOrderCashWithUpgrade(u, learning);
+                double projected = projectOrderCashWithUpgrade(u, learning);
                 if (projected > nextOrderCash) {
                     item.put("projectedNextOrderCash", projected);
                 }
@@ -688,7 +741,7 @@ final class CafeEconomy {
         List<Object> automation = new ArrayList<>();
         int nextAutomationTier = activeAutomation == null ? 1 : activeAutomation.tier() + 1;
         for (CafeAutomation item : CafeCatalog.AUTOMATION) {
-            long effectiveCost = cafeAutomationCost(item);
+            double effectiveCost = cafeAutomationCost(item);
             Map<String, Object> value = new LinkedHashMap<>();
             value.put("id", item.id());
             value.put("name", item.name());
@@ -799,14 +852,19 @@ final class CafeEconomy {
         return "★" + item.unlockStars() + " 到達 ＆ 累計売上を達成すると解放";
     }
 
-    /** 指定設備を1段購入した場合の1問売上プレビュー（系統覚醒の切り上がりも反映）。 */
-    private long projectOrderCashWithUpgrade(CafeUpgrade candidate, CafeLearningProgress learning) {
+    /**
+     * 指定設備を1段購入した場合の1問売上プレビュー（系統覚醒の切り上がりも反映）。
+     * 隠しレシピがそろうぶんは入れない。買ってからのお楽しみが、買う前の数字で分かってしまうため。
+     */
+    private double projectOrderCashWithUpgrade(CafeUpgrade candidate, CafeLearningProgress learning) {
+        double recipes = recipeCashMultiplier();
         boolean wasOwned = cafeUpgrades.contains(candidate.id());
         if (!wasOwned) {
             cafeUpgrades.add(candidate.id());
         }
         try {
-            return cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
+            return Math.floor(cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning)
+                    * (recipes / recipeCashMultiplier()));
         } finally {
             if (!wasOwned) {
                 cafeUpgrades.remove(candidate.id());
@@ -820,8 +878,10 @@ final class CafeEconomy {
         cafePassiveCashSinceTask = 0;
         cafeReviewPassiveCredits = 0;
         resetCafePassiveClock();
+        settleMissingQuizTips(learning);
+        cafeQuizTips.put(lessonIdOf(taskKey), quizTipWorth(learning));
         long cups = cupsPerNetworkOrderWithUpgrades();
-        long cash = cafeCashForCups(cups, learning);
+        double cash = cafeCashForCups(cups, learning);
         return addCafeReward("task", cash, cups, taskKey, false, taskKey.equals(cafeJustOvercame));
     }
 
@@ -856,10 +916,10 @@ final class CafeEconomy {
 
     private CafeAward payReview(
             CafeLearningProgress learning, int percent, boolean cleanRecall, String taskKey) {
-        long taskCash = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
-        long base = applyPercent(taskCash, percent);
-        long cash = applyPercent(base, 100L + cafeReviewBonusPercent());
-        long cap = applyPercent(taskCash, REVIEW_REWARD_MAX_PERCENT);
+        double taskCash = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
+        double base = applyPercent(taskCash, percent);
+        double cash = applyPercent(base, 100L + cafeReviewBonusPercent());
+        double cap = applyPercent(taskCash, REVIEW_REWARD_MAX_PERCENT);
         return addCafeReward("review", Math.min(cash, cap), 0, null, cleanRecall,
                 taskKey.equals(cafeJustOvercame));
     }
@@ -889,7 +949,7 @@ final class CafeEconomy {
         long baseBatches = ceilDivide(chapterOrderCups / CUPS_PER_BATCH, 4L);
         long cups = saturatedMultiply(
                 applyPercent(baseBatches, 100L + cafeChapterBonusPercent()), CUPS_PER_BATCH);
-        long cash = cafeCashForCups(cups, learning);
+        double cash = cafeCashForCups(cups, learning);
         CafeAward award = addCafeReward("chapter", cash, cups);
         if (rushTriggeredByChapter) {
             List<String> events = new ArrayList<>(award.itemEvents());
@@ -904,10 +964,46 @@ final class CafeEconomy {
         if (!rewardedQuizzes.add(key)) {
             return CafeAward.NONE;
         }
-        long taskCash = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
-        long baseTip = Math.max(saturatedMultiply(100L, cafeStores), applyPercent(taskCash, 2L));
-        long cash = applyPercent(baseTip, 100L + cafeQuizTipPercent());
+        double cash = quizTipCash(learning);
+        Double settled = cafeQuizTips.get(lessonIdOf(key));
+        double worth = quizTipWorth(learning);
+        if (settled != null && settled < worth) {
+            cash = Math.max(1.0, Math.floor(cash * (settled / worth)));
+        }
         return addCafeReward("quiz", cash, 0);
+    }
+
+    /** クイズ1問のチップ。アイテムの倍率を掛ける前の額。 */
+    private double quizTipCash(CafeLearningProgress learning) {
+        double taskCash = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
+        double baseTip = Math.max(100.0 * cafeStores, applyPercent(taskCash, 2L));
+        return applyPercent(baseTip, 100L + cafeQuizTipPercent());
+    }
+
+    /** いまクイズに答えたらもらえる額。運で増えるぶん（大当たり・VIP客）は除く。 */
+    private double quizTipWorth(CafeLearningProgress learning) {
+        CafeItem megaphone = ownedItemWithEffect("quiz_multiplier");
+        double tip = quizTipCash(learning) * (megaphone == null ? 1 : megaphone.effectValue("quiz_multiplier"));
+        return coins(Math.floor(tip * alwaysOnMultiplier()));
+    }
+
+    /** 版46までの記録には、レッスンを終えた時点のチップが無い。いまの額で決めて、ここから先は増やさない。 */
+    private boolean settleMissingQuizTips(CafeLearningProgress learning) {
+        if (!cafeQuizTipsMissing || learning == null) {
+            return false;
+        }
+        cafeQuizTipsMissing = false;
+        double worth = quizTipWorth(learning);
+        for (String key : learningRecord.clearedKeys()) {
+            cafeQuizTips.putIfAbsent(lessonIdOf(key), worth);
+        }
+        return true;
+    }
+
+    /** 問題・クイズのキー（{@code レッスンID#番号}）が属するレッスン。 */
+    private static String lessonIdOf(String key) {
+        int at = key.indexOf('#');
+        return at < 0 ? key : key.substring(0, at);
     }
 
     PurchaseResult purchaseCafeUpgrade(String id) {
@@ -933,7 +1029,7 @@ final class CafeEconomy {
             return new PurchaseResult(false,
                     "先に" + nextName + "へアップグレードしてください", upgrade, equipped);
         }
-        long cost = cafeUpgradeCost(upgrade);
+        double cost = cafeUpgradeCost(upgrade);
         if (cafeCash < cost) {
             return new PurchaseResult(false, "コインが足りません", upgrade, equipped);
         }
@@ -965,7 +1061,7 @@ final class CafeEconomy {
             return new AutomationPurchaseResult(false,
                     "先に" + nextName + "へアップグレードしてください", automation, equipped);
         }
-        long cost = cafeAutomationCost(automation);
+        double cost = cafeAutomationCost(automation);
         if (cafeCash < cost) {
             return new AutomationPurchaseResult(false, "コインが足りません", automation, equipped);
         }
@@ -1001,22 +1097,22 @@ final class CafeEconomy {
         elapsedMillis = Math.min(elapsedMillis, MAX_PASSIVE_TICK_MILLIS);
         cafePassiveLastTickNanos = now;
 
-        long ratePerMinute = cafePassiveCashPerMinute(learning);
+        double ratePerMinute = cafePassiveCashPerMinute(learning);
         consumeReviewPassiveCredits(learning);
-        long numerator = saturatedAdd(cafePassiveRemainder,
-                saturatedMultiply(ratePerMinute, elapsedMillis));
-        cafePassiveRemainder = numerator % 60_000L;
-        long earned = takePassiveCash(numerator / 60_000L, learning);
+        double numerator = cafePassiveRemainder + ratePerMinute * elapsedMillis;
+        double sold = Math.floor(numerator / 60_000.0);
+        cafePassiveRemainder = Math.max(0.0, numerator - sold * 60_000.0);
+        double earned = takePassiveCash(sold, learning);
         if (away) {
-            cafeAwayAutoCash = saturatedAdd(cafeAwayAutoCash, earned);
+            cafeAwayAutoCash = coins(cafeAwayAutoCash + earned);
             cafeAwayMillis += elapsedMillis;
             if (cafeAwayMillis >= AWAY_GUEST_INTERVAL_MILLIS) {
                 cafeAwayMillis -= AWAY_GUEST_INTERVAL_MILLIS;
-                long paid = sellToGuests(cafeStores, learning);
+                double paid = sellToGuests(cafeStores, learning);
                 if (paid > 0) {
                     cafeAwayGuests = saturatedAdd(cafeAwayGuests, cafeStores);
-                    cafeAwayGuestCash = saturatedAdd(cafeAwayGuestCash, paid);
-                    earned = saturatedAdd(earned, paid);
+                    cafeAwayGuestCash = coins(cafeAwayGuestCash + paid);
+                    earned += paid;
                 }
             }
         }
@@ -1036,7 +1132,7 @@ final class CafeEconomy {
 
     /** カフェ画面の絵の中で、お客さんが1人コーヒーを買った。 */
     PassiveSalesResult serveCafeGuest(String sessionId, CafeLearningProgress learning) {
-        long ratePerMinute = cafePassiveCashPerMinute(learning);
+        double ratePerMinute = cafePassiveCashPerMinute(learning);
         if (sessionId == null || !sessionId.equals(cafePassiveSessionId)) {
             return new PassiveSalesResult(0, ratePerMinute, false);
         }
@@ -1072,29 +1168,29 @@ final class CafeEconomy {
     }
 
     /** お客さんへ1人1杯ずつ売る。1杯の値段は、問題の報酬を杯数で割ったものと同じ。 */
-    private long sellToGuests(long guests, CafeLearningProgress learning) {
-        long paid = takePassiveCash(saturatedMultiply(guests, cafeCashPerCup(learning)), learning);
+    private double sellToGuests(long guests, CafeLearningProgress learning) {
+        double paid = takePassiveCash(guests * cafeCashPerCup(learning), learning);
         if (paid > 0) {
             cafeCups = saturatedAdd(cafeCups, guests);
         }
         return paid;
     }
 
-    private long cafeCashPerCup(CafeLearningProgress learning) {
+    private double cafeCashPerCup(CafeLearningProgress learning) {
         long cups = cupsPerNetworkOrderWithUpgrades();
-        return Math.max(1L, cafeCashForCups(cups, learning) / cups);
+        return Math.max(1.0, Math.floor(cafeCashForCups(cups, learning) / cups));
     }
 
     /** 学習以外の売上を、次の★までの枠に収まるぶんだけ受け取る。受け取った額を返す。 */
-    private long takePassiveCash(long amount, CafeLearningProgress learning) {
-        long remaining = Math.max(0L, cafePassiveCashCap(learning) - cafePassiveCashSinceTask);
-        long earned = Math.min(remaining, amount);
+    private double takePassiveCash(double amount, CafeLearningProgress learning) {
+        double remaining = Math.max(0.0, cafePassiveCashCap(learning) - cafePassiveCashSinceTask);
+        double earned = Math.min(remaining, amount);
         if (earned <= 0) {
-            return 0L;
+            return 0.0;
         }
-        cafeCash = saturatedAdd(cafeCash, earned);
-        cafeLifetimeCash = saturatedAdd(cafeLifetimeCash, earned);
-        cafePassiveCashSinceTask = saturatedAdd(cafePassiveCashSinceTask, earned);
+        cafeCash = coins(cafeCash + earned);
+        cafeLifetimeCash = coins(cafeLifetimeCash + earned);
+        cafePassiveCashSinceTask = coins(cafePassiveCashSinceTask + earned);
         saver.eventually();
         return earned;
     }
@@ -1103,10 +1199,10 @@ final class CafeEconomy {
         if (cafeReviewPassiveCredits <= 0) {
             return;
         }
-        long oneTask = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
-        long refund = saturatedMultiply(oneTask, cafeReviewPassiveCredits);
+        double refund = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning)
+                * cafeReviewPassiveCredits;
         cafeReviewPassiveCredits = 0;
-        cafePassiveCashSinceTask = Math.max(0L, cafePassiveCashSinceTask - refund);
+        cafePassiveCashSinceTask = Math.max(0.0, cafePassiveCashSinceTask - refund);
         saver.eventually();
     }
 
@@ -1270,7 +1366,7 @@ final class CafeEconomy {
                     : "次の出店枠には★" + unlockStars + "が必要です";
             return new ExpansionResult(false, message, cafeStores, 0, cafeStores, 0);
         }
-        long cost = nextCafeExpansionCost();
+        double cost = nextCafeExpansionCost();
         if (cafeCash < cost) {
             return new ExpansionResult(false, "出店に必要なコインが足りません",
                     cafeStores, 0, cafeStores, cost);
@@ -1306,18 +1402,18 @@ final class CafeEconomy {
         return new InvestmentPurchaseResult(true, null, investment);
     }
 
-    private CafeAward addCafeReward(String trigger, long cash, long cups) {
+    private CafeAward addCafeReward(String trigger, double cash, long cups) {
         return addCafeReward(trigger, cash, cups, null, false, false);
     }
 
-    private CafeAward addCafeReward(String trigger, long cash, long cups, String taskKey,
+    private CafeAward addCafeReward(String trigger, double cash, long cups, String taskKey,
                                     boolean cleanRecall, boolean justOvercame) {
         cafeRewardSequence = saturatedAdd(cafeRewardSequence, 1L);
         if (trigger.equals("task")) {
             cafeTaskRewardCount = saturatedAdd(cafeTaskRewardCount, 1L);
         }
-        long baseCash = cash;
-        long rewardedCash = cash;
+        double baseCash = cash;
+        double rewardedCash = cash;
         List<String> itemEvents = new ArrayList<>();
         int synergyTriggerCount = 0;
 
@@ -1325,19 +1421,16 @@ final class CafeEconomy {
         CafeItem luckyCoin = ownedItemWithEffect("lucky_double");
         int luckyChance = effectiveLuckyChancePercent();
         if (luckyCoin != null && isLuckyHit(cafeRewardSequence, luckyChance)) {
-            int times = luckyCoin.effectValue("lucky_double");
-            rewardedCash = saturatedMultiply(rewardedCash, times);
             synergyTriggerCount++;
             CafeItem goldenLucky = ownedItemWithEffect("super_lucky");
-            if (goldenLucky != null && isSuperLuckyHit(cafeRewardSequence)) {
-                int superTimes = goldenLucky.effectValue("super_lucky");
-                rewardedCash = saturatedMultiply(rewardedCash, superTimes);
-                itemEvents.add("👑 " + goldenLucky.name()
-                        + " 超大当たり！！ 獲得コイン×" + (times * superTimes));
-            } else {
-                itemEvents.add(luckyCoin.emoji() + " " + luckyCoin.name()
-                        + "大当たり！ 獲得コイン×" + times);
-            }
+            int chain = goldenLucky == null ? 0 : luckyChain(cafeRewardSequence);
+            double times = luckyCoin.effectValue("lucky_double")
+                    * (chain == 0 ? 1.0 : Math.pow(goldenLucky.effectValue("super_lucky"), chain));
+            rewardedCash *= times;
+            itemEvents.add(chain == 0
+                    ? luckyCoin.emoji() + " " + luckyCoin.name() + "大当たり！ 獲得コイン×" + timesText(times)
+                    : goldenLucky.emoji() + " " + goldenLucky.name() + " 大当たりが" + chain
+                            + "連鎖！！ 獲得コイン×" + timesText(times));
         }
 
         // 2. コンボスタンプ帳（5問ごと×5）
@@ -1345,7 +1438,7 @@ final class CafeEconomy {
         if (trigger.equals("task") && comboBook != null
                 && cafeTaskRewardCount % TASK_COMBO_INTERVAL == 0) {
             int times = comboBook.effectValue("task_combo");
-            rewardedCash = saturatedMultiply(rewardedCash, times);
+            rewardedCash *= times;
             synergyTriggerCount++;
             itemEvents.add(comboBook.emoji() + " " + comboBook.name()
                     + "完成！ " + TASK_COMBO_INTERVAL + "問目ボーナス×" + times);
@@ -1375,24 +1468,20 @@ final class CafeEconomy {
 
         Cleared clearedTask = taskKey == null ? null : learningRecord.cleared(taskKey);
 
-        // 4. VIP招待状（8問に1回VIP客が来店）
+        // 4. VIP招待状（8回に1回ほど、予告なしで来店する。ヒントを使ったかどうかでは変わらない）
         CafeItem vipCard = ownedItemWithEffect("vip_guest");
-        if (trigger.equals("task") && vipCard != null
-                && cafeTaskRewardCount % VIP_GUEST_INTERVAL == 0) {
-            boolean noHint = clearedTask == null || clearedTask.hintsUsed() == 0;
-            int vipPercent = noHint ? vipCard.effectValue("vip_guest") : 200;
+        if (vipCard != null && isVipVisit(cafeRewardSequence)) {
+            int vipPercent = vipCard.effectValue("vip_guest");
             rewardedCash = applyPercent(rewardedCash, vipPercent);
             synergyTriggerCount++;
-            itemEvents.add(noHint
-                    ? "🎩 VIP客が大絶賛！ヒントなしクリア×" + formatPercentAsMultiplier(vipPercent)
-                    : "🎩 VIP客が来店！特別チップ×" + formatPercentAsMultiplier(vipPercent));
+            itemEvents.add("🎩 VIP客が来店！ 獲得コイン×" + formatPercentAsMultiplier(vipPercent));
         }
 
         // 5. 極上エスプレッソの雫（コンボ・ラッキー・ラッシュ・VIPの同時発動でさらに×2！）
         CafeItem espressoSynergy = ownedItemWithEffect("combo_synergy");
         if (espressoSynergy != null && synergyTriggerCount >= 2) {
             int times = espressoSynergy.effectValue("combo_synergy");
-            rewardedCash = saturatedMultiply(rewardedCash, times);
+            rewardedCash *= times;
             itemEvents.add("⚡ " + espressoSynergy.name()
                     + " 同時発動ボーナス（" + synergyTriggerCount + "つ同時）！ さらに×" + times);
         }
@@ -1411,7 +1500,7 @@ final class CafeEconomy {
         CafeItem madeleine = ownedItemWithEffect("review_recall_double");
         if (trigger.equals("review") && cleanRecall && madeleine != null) {
             int times = madeleine.effectValue("review_recall_double");
-            rewardedCash = saturatedMultiply(rewardedCash, times);
+            rewardedCash *= times;
             itemEvents.add(madeleine.emoji() + " " + madeleine.name()
                     + "で一発で思い出せた×" + times);
         }
@@ -1429,7 +1518,7 @@ final class CafeEconomy {
         CafeItem dripper = ownedItemWithEffect("overcome_double");
         if (justOvercame && dripper != null) {
             int times = dripper.effectValue("overcome_double");
-            rewardedCash = saturatedMultiply(rewardedCash, times);
+            rewardedCash *= times;
             itemEvents.add(dripper.emoji() + " " + dripper.name()
                     + "でつまずきを克服！ 獲得コイン×" + times);
         }
@@ -1438,7 +1527,7 @@ final class CafeEconomy {
         CafeItem quizMegaphone = ownedItemWithEffect("quiz_multiplier");
         if (trigger.equals("quiz") && quizMegaphone != null) {
             int times = quizMegaphone.effectValue("quiz_multiplier");
-            rewardedCash = saturatedMultiply(rewardedCash, times);
+            rewardedCash *= times;
             itemEvents.add(quizMegaphone.emoji() + " " + quizMegaphone.name()
                     + "で正解チップ×" + times);
         }
@@ -1452,38 +1541,17 @@ final class CafeEconomy {
                     + "で章制覇ボーナス×" + formatPercentAsMultiplier(percent));
         }
 
-        // 12. 編制覇レリック（全報酬乗算）
-        CafeItem part1 = ownedItemWithEffect("part_reward_percent");
-        if (part1 != null) {
-            rewardedCash = applyPercent(rewardedCash, 100L + part1.effectValue("part_reward_percent"));
-        }
-        CafeItem part7 = ownedItemWithEffect("part_reward_percent_2");
-        if (part7 != null) {
-            rewardedCash = applyPercent(rewardedCash, 100L + part7.effectValue("part_reward_percent_2"));
-        }
-        CafeItem part8 = ownedItemWithEffect("part_reward_percent_3");
-        if (part8 != null) {
-            rewardedCash = applyPercent(rewardedCash, 100L + part8.effectValue("part_reward_percent_3"));
-        }
-
-        // 13. 生涯学習トロフィー（所持スペシャルアイテム1個につき+6%）
+        // 12. いつも掛かる倍率（編制覇レリック・生涯学習トロフィー・終盤プロジェクト）
+        rewardedCash = coins(Math.floor(rewardedCash * alwaysOnMultiplier()));
         CafeItem lifelongTrophy = ownedItemWithEffect("item_count_bonus");
         if (lifelongTrophy != null) {
-            long totalBonus = (long) cafeItems.size() * lifelongTrophy.effectValue("item_count_bonus");
-            rewardedCash = applyPercent(rewardedCash, 100L + totalBonus);
             itemEvents.add(lifelongTrophy.emoji() + " " + lifelongTrophy.name()
-                    + "で全報酬+" + totalBonus + "%（" + cafeItems.size() + "個所持）");
+                    + "で全報酬+" + trophyBonusPercent() + "%（" + cafeItems.size() + "個所持）");
         }
 
-        // 14. 終盤大型プロジェクトの記念ボーナス
-        if (cafeInvestmentLevel > 0) {
-            rewardedCash = applyPercent(rewardedCash,
-                    100L + cafeInvestmentBonusPercent(cafeInvestmentLevel));
-        }
-
-        long lifetimeBefore = cafeLifetimeCash;
-        cafeCash = saturatedAdd(cafeCash, rewardedCash);
-        cafeLifetimeCash = saturatedAdd(cafeLifetimeCash, rewardedCash);
+        double lifetimeBefore = cafeLifetimeCash;
+        cafeCash = coins(cafeCash + rewardedCash);
+        cafeLifetimeCash = coins(cafeLifetimeCash + rewardedCash);
         cafeCups = saturatedAdd(cafeCups, cups);
 
         // 累計売上の桁突破マイルストーンをお祝い
@@ -1495,6 +1563,30 @@ final class CafeEconomy {
 
         saver.soon();
         return new CafeAward(rewardedCash, cups, baseCash, List.copyOf(itemEvents));
+    }
+
+    /** どの学習報酬にも同じだけ掛かる倍率。 */
+    private double alwaysOnMultiplier() {
+        double multiplier = 1.0;
+        for (String effect : List.of("part_reward_percent", "part_reward_percent_2", "part_reward_percent_3")) {
+            CafeItem relic = ownedItemWithEffect(effect);
+            if (relic != null) {
+                multiplier *= (100.0 + relic.effectValue(effect)) / 100.0;
+            }
+        }
+        return multiplier * (100.0 + trophyBonusPercent()) / 100.0
+                * (100.0 + cafeInvestmentBonusPercent(cafeInvestmentLevel)) / 100.0;
+    }
+
+    /** 生涯学習トロフィーの上乗せ（所持スペシャルアイテム1個につき+6%）。 */
+    private int trophyBonusPercent() {
+        CafeItem trophy = ownedItemWithEffect("item_count_bonus");
+        return trophy == null ? 0 : cafeItems.size() * trophy.effectValue("item_count_bonus");
+    }
+
+    /** 大当たりの倍率の書き方（×135・×32,805）。 */
+    private static String timesText(double times) {
+        return String.format(java.util.Locale.ROOT, "%,.0f", times);
     }
 
     private static String formatPercentAsMultiplier(int percent) {
@@ -1625,9 +1717,116 @@ final class CafeEconomy {
         return isLuckyValue(value, chancePercent);
     }
 
-    private static boolean isSuperLuckyHit(long sequence) {
-        long value = sequence ^ ((long) "golden_lucky_coin".hashCode() << 32);
-        return isLuckyValue(value, 25);
+    /**
+     * 大当たりが何回連鎖したか。1回ごとに {@link #luckyChainPercent()} の確率で続き、回数に決まった上限は無い。
+     * 予告が無いので、特定の問題や章を残しておいて狙うことはできない。
+     */
+    private int luckyChain(long sequence) {
+        int chance = luckyChainPercent();
+        int chain = 0;
+        while (chain < MAX_LUCKY_CHAIN && isLuckyValue(
+                (sequence * 31L + chain * 0x9e3779b97f4a7c15L)
+                        ^ ((long) "golden_lucky_coin".hashCode() << 32), chance)) {
+            chain++;
+        }
+        return chain;
+    }
+
+    private boolean isVipVisit(long sequence) {
+        return isLuckyValue(sequence ^ ((long) "vip_guest_card".hashCode() << 32), vipChancePerMille(), 1_000L);
+    }
+
+    /** 大当たりが連鎖する確率（%）。黄金のラッキーコインが無ければ0。 */
+    private int luckyChainPercent() {
+        CafeItem golden = ownedItemWithEffect("super_lucky");
+        return golden == null ? 0
+                : LUCKY_CHAIN_PERCENT + recipeEffectTotal(CafeCatalog.RECIPE_CHAIN);
+    }
+
+    private int vipChancePerMille() {
+        return VIP_GUEST_CHANCE_PER_MILLE + 10 * recipeEffectTotal(CafeCatalog.RECIPE_VIP);
+    }
+
+    // ------------------------------------------------------------ 隠しレシピ
+
+    /**
+     * その材料を持っているか。材料は「種類:id」で書く。
+     *
+     * <p>置いてあるかどうかは見ない。見た目は好みで選べるままにし、章を終える前に付け替える、という手間も作らない。
+     * 設備と自動営業は、上位の物を持っていれば持っているとみなす（昔の記録には、下位を飛ばして持つものがあり、
+     * 下位は後から買えないため）。</p>
+     */
+    private boolean hasRecipePart(String part) {
+        String id = part.substring(part.indexOf(':') + 1);
+        return switch (part.substring(0, part.indexOf(':'))) {
+            case "gear" -> {
+                CafeUpgrade gear = CafeCatalog.UPGRADE_BY_ID.get(id);
+                CafeUpgrade current = currentCafeUpgrade(gear.effectType());
+                yield current != null && current.tier() >= gear.tier();
+            }
+            case "auto" -> {
+                CafeAutomation current = currentCafeAutomation();
+                yield current != null && current.tier() >= CafeCatalog.AUTOMATION_BY_ID.get(id).tier();
+            }
+            case "decor" -> cafeDecor.contains(id);
+            case "item" -> cafeItems.contains(id);
+            default -> throw new IllegalStateException("レシピの材料の種類が不正です: " + part);
+        };
+    }
+
+    private boolean isRecipeComplete(CafeCatalog.CafeRecipe recipe) {
+        return recipe.parts().stream().allMatch(this::hasRecipePart);
+    }
+
+    /** そろったレシピの、コインの倍率を掛け合わせたもの。どの報酬にも同じだけ掛かる。 */
+    private double recipeCashMultiplier() {
+        double multiplier = 1.0;
+        for (CafeCatalog.CafeRecipe recipe : CafeCatalog.RECIPES) {
+            if (recipe.effectType().equals(CafeCatalog.RECIPE_CASH) && isRecipeComplete(recipe)) {
+                multiplier *= (100.0 + recipe.value()) / 100.0;
+            }
+        }
+        return multiplier;
+    }
+
+    private int recipeEffectTotal(String effectType) {
+        int total = 0;
+        for (CafeCatalog.CafeRecipe recipe : CafeCatalog.RECIPES) {
+            if (recipe.effectType().equals(effectType) && isRecipeComplete(recipe)) {
+                total += recipe.value();
+            }
+        }
+        return total;
+    }
+
+    private List<Object> recipesToClientJson() {
+        List<Object> found = new ArrayList<>();
+        for (CafeCatalog.CafeRecipe recipe : CafeCatalog.RECIPES) {
+            if (isRecipeComplete(recipe)) {
+                found.add(Map.of("id", recipe.id(), "name", recipe.name(), "emoji", recipe.emoji(),
+                        "effectType", recipe.effectType(), "value", recipe.value(),
+                        "parts", recipe.parts().stream().map(CafeCatalog::recipePartName).toList()));
+            }
+        }
+        return found;
+    }
+
+    /**
+     * あと1つでそろうレシピの手がかり。持っている物の名前と、足りない物の種類だけを渡す。
+     * 名前・効果・全部で何種類あるかは、見つけるまでの楽しみにする。
+     */
+    private List<Object> recipeHintsToClientJson() {
+        List<Object> hints = new ArrayList<>();
+        for (CafeCatalog.CafeRecipe recipe : CafeCatalog.RECIPES) {
+            List<String> missing = recipe.parts().stream().filter(part -> !hasRecipePart(part)).toList();
+            if (missing.size() == 1 && hints.size() < RECIPE_HINTS_MAX) {
+                hints.add(Map.of(
+                        "have", recipe.parts().stream().filter(this::hasRecipePart)
+                                .map(CafeCatalog::recipePartName).toList(),
+                        "missingKind", CafeCatalog.recipePartKind(missing.get(0))));
+            }
+        }
+        return hints;
     }
 
     private static boolean isLuckyUnlockHit(long seed, long sequence) {
@@ -1663,7 +1862,7 @@ final class CafeEconomy {
         if (luckyCoin == null) {
             return 0;
         }
-        int base = luckyCoin.effectValue("lucky_chance");
+        int base = luckyCoin.effectValue("lucky_chance") + recipeEffectTotal(CafeCatalog.RECIPE_LUCKY);
         CafeItem parallelBonus = ownedItemWithEffect("lucky_chance_bonus");
         return parallelBonus == null ? base : base + parallelBonus.effectValue("lucky_chance_bonus");
     }
@@ -1768,12 +1967,12 @@ final class CafeEconomy {
         return saturatedMultiply(cupsPerOrderWithUpgrades(), effectiveStoreCount());
     }
 
-    private long cafeCashForCups(long cups, CafeLearningProgress learning) {
-        long baseCash = saturatedMultiply(cups, CUP_PRICE);
-        long cashWithEquipment = applyPercent(baseCash, 100L + cafeSalesBonusPercent());
-        long cashWithSynergy = applyBasisPoints(cashWithEquipment, synergyMultiplierBasisPoints());
-        long cashWithBrand = applyBasisPoints(cashWithSynergy, cafeBrandMultiplierBasisPoints(learning));
-        return applyPercent(cashWithBrand, 100L + cafeComfortPercent());
+    private double cafeCashForCups(long cups, CafeLearningProgress learning) {
+        double cash = applyPercent((double) cups * CUP_PRICE, 100L + cafeSalesBonusPercent());
+        cash = applyBasisPoints(cash, synergyMultiplierBasisPoints());
+        cash = applyBasisPoints(cash, cafeBrandMultiplierBasisPoints(learning));
+        cash = applyPercent(cash, 100L + cafeComfortPercent());
+        return Math.floor(cash * recipeCashMultiplier());
     }
 
     /** 飾りが上げた店の居心地（%）。どれを置いているかには関係なく、持っている数で決まる。 */
@@ -1844,11 +2043,10 @@ final class CafeEconomy {
                 cafeInvestmentCost(level));
     }
 
-    private static long cafeInvestmentCost(int level) {
-        long cost = ENDGAME_INVESTMENT_BASE_COST;
+    private static double cafeInvestmentCost(int level) {
+        double cost = ENDGAME_INVESTMENT_BASE_COST;
         for (int i = 1; i < Math.min(level, ENDGAME_INVESTMENT_FULL_LEVELS); i++) {
-            cost = saturatedMultiply(cost, ENDGAME_INVESTMENT_STEP_NUMERATOR)
-                    / ENDGAME_INVESTMENT_STEP_DENOMINATOR;
+            cost = Math.round(cost * ENDGAME_INVESTMENT_STEP);
         }
         return cost;
     }
@@ -1941,10 +2139,10 @@ final class CafeEconomy {
 
     /**
      * 1店舗目から2,048店舗まで滑らかに上がる出店費。
-     * 序盤は1〜2章で2店舗目へ手が届き、終盤は数百兆〜数千兆の大きな使い道になる。
+     * 序盤は1〜2章で2店舗目へ手が届き、終盤は数京〜十数京の大きな使い道になる。
      */
-    private long nextCafeExpansionCost() {
-        long baseCost;
+    private double nextCafeExpansionCost() {
+        double baseCost;
         if (cafeStores == 1) {
             baseCost = 18_000L;
         } else if (cafeStores == 2) {
@@ -1954,8 +2152,7 @@ final class CafeEconomy {
         } else if (cafeStores == 4) {
             baseCost = 750_000L;
         } else {
-            double scaled = 1_200.0 * Math.pow(cafeStores, 4.15);
-            baseCost = scaled >= Long.MAX_VALUE ? Long.MAX_VALUE : Math.round(scaled);
+            baseCost = Math.rint(EXPANSION_COST_BASE * Math.pow(cafeStores, EXPANSION_COST_EXPONENT));
         }
         CafeItem map = ownedItemWithEffect("expansion_discount");
         return map == null
@@ -1963,11 +2160,11 @@ final class CafeEconomy {
                 : discountedCost(baseCost, map.effectValue("expansion_discount"));
     }
 
-    private long cafeUpgradeCost(CafeUpgrade upgrade) {
+    private double cafeUpgradeCost(CafeUpgrade upgrade) {
         return discountedCost(upgrade.cost(), equipmentDiscountPercent());
     }
 
-    private long cafeAutomationCost(CafeAutomation automation) {
+    private double cafeAutomationCost(CafeAutomation automation) {
         return discountedCost(automation.cost(), equipmentDiscountPercent());
     }
 
@@ -2006,17 +2203,17 @@ final class CafeEconomy {
         return current;
     }
 
-    private long cafePassiveCashPerMinute(CafeLearningProgress learning) {
+    private double cafePassiveCashPerMinute(CafeLearningProgress learning) {
         CafeAutomation automation = currentCafeAutomation();
         if (automation == null) {
             return 0;
         }
-        long taskCash = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
-        return Math.max(1L, applyBasisPoints(taskCash, automation.rateBasisPointsPerMinute()));
+        double taskCash = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
+        return Math.max(1.0, applyBasisPoints(taskCash, automation.rateBasisPointsPerMinute()));
     }
 
-    private long cafePassiveCashCap(CafeLearningProgress learning) {
-        long taskCash = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
+    private double cafePassiveCashCap(CafeLearningProgress learning) {
+        double taskCash = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
         return applyBasisPoints(taskCash, PASSIVE_CASH_CAP_BASIS_POINTS);
     }
 
@@ -2027,8 +2224,8 @@ final class CafeEconomy {
         }
     }
 
-    private static long discountedCost(long cost, int discountPercent) {
-        return Math.max(1L, applyPercent(cost, 100L - discountPercent));
+    private static double discountedCost(double cost, int discountPercent) {
+        return Math.max(1.0, applyPercent(cost, 100L - discountPercent));
     }
 
     private static long applyPercent(long value, long percent) {
@@ -2042,16 +2239,18 @@ final class CafeEconomy {
         return saturatedAdd(high, low);
     }
 
-    private static long applyBasisPoints(long value, long basisPoints) {
-        // 大きな値（京クラス）でも中間積が long を溢れないよう、商と余りに分けて掛ける
-        if (value <= 0 || basisPoints <= 0) {
-            return 0L;
-        }
-        long q = value / 10_000L;
-        long r = value % 10_000L;
-        long high = saturatedMultiply(q, basisPoints);
-        long low = saturatedMultiply(r, basisPoints) / 10_000L;
-        return saturatedAdd(high, low);
+    /** コインの割合計算。1コイン未満は切り捨てる。 */
+    private static double applyPercent(double value, long percent) {
+        return value <= 0 || percent <= 0 ? 0.0 : Math.floor(value * percent / 100.0);
+    }
+
+    private static double applyBasisPoints(double value, long basisPoints) {
+        return value <= 0 || basisPoints <= 0 ? 0.0 : Math.floor(value * basisPoints / 10_000.0);
+    }
+
+    /** 足し算や掛け算を重ねても無限大にしない（JSON に書けず、進捗が壊れるため）。ふつうは届かない。 */
+    private static double coins(double value) {
+        return Math.min(1e300, value);
     }
 
     private static long ceilDivide(long value, long divisor) {

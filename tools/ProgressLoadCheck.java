@@ -458,22 +458,25 @@ public final class ProgressLoadCheck {
                 !Files.exists(dir.resolve("import-invalid.json.before-import")));
     }
 
-    /** 2^53 を超えるコイン残高や負の64bit乱数シードが、保存→再読込で丸められたり0に潰れたりしない。 */
+    /**
+     * 大きなコインの額や負の64bit乱数シードが、保存→再読込で変わったり0に潰れたりしない。
+     * コインは上限を無くすため double で持つ（→ {@code CafeEconomy.cafeCash}）。
+     */
     private static void largeIntegersAndNegativeSeedSurviveRoundTrip(Path dir) throws Exception {
-        long bigCash = 110_000_000_000_000_123L;          // 11京超（double精度2^53を超える）
-        long boundaryLifetime = 9_007_199_254_740_993L;   // 2^53 + 1（doubleだと1丸められる境目）
+        long exactCash = 9_007_199_254_740_991L;          // 2^53 - 1。コインはここまで1つも狂わない
+        long hugeLifetime = 110_000_000_000_000_123L;     // 11京超。コインは double なので15桁が正しければよい
         long negativeSeed = -4_234_567_890_123_456_789L;  // 負の64bit乱数シード
 
         Path file = dir.resolve("large-long.json");
         write(file, "{\"onboardingCompleted\":true,\"cafe\":{"
                 + "\"economyVersion\":42,"
-                + "\"cash\":" + bigCash + ","
-                + "\"lifetimeCash\":" + boundaryLifetime + ","
+                + "\"cash\":" + exactCash + ","
+                + "\"lifetimeCash\":" + hugeLifetime + ","
                 + "\"luckyCoinUnlockSeed\":" + negativeSeed
                 + "}}");
 
         ProgressStore store = new ProgressStore(file);
-        ok("11京超のコイン残高が丸められずに読める", cash(store) == bigCash);
+        ok("9,007兆までのコイン残高が1コインも狂わずに読める", cash(store) == exactCash);
 
         // 別の変更で再保存させ、ディスクへ書き戻した値も一致することを確かめる
         store.saveCode("1-1#1", "// roundtrip");
@@ -481,14 +484,26 @@ public final class ProgressLoadCheck {
 
         Map<String, Object> saved = MiniJson.parseObject(read(file));
         Map<String, Object> cafe = MiniJson.obj(saved, "cafe");
-        ok("再保存後も11京超の cash が1コインもずれない",
-                ((Number) cafe.get("cash")).longValue() == bigCash);
-        ok("再保存後も 2^53+1 の lifetimeCash が丸められない",
-                ((Number) cafe.get("lifetimeCash")).longValue() == boundaryLifetime);
+        ok("再保存後も cash が1コインもずれない",
+                ((Number) cafe.get("cash")).longValue() == exactCash);
+        ok("11京超の lifetimeCash は15桁まで正しい",
+                Math.abs(((Number) cafe.get("lifetimeCash")).doubleValue() / hugeLifetime - 1) < 1e-15);
         ok("再保存後も負の64bit luckyCoinUnlockSeed が0に潰れず保持される",
                 ((Number) cafe.get("luckyCoinUnlockSeed")).longValue() == negativeSeed);
         ok("Long.MAX_VALUE 超の double を書き出しても Long.MAX_VALUE に飽和しない",
                 !MiniJson.write(1e20).equals(String.valueOf(Long.MAX_VALUE)));
+
+        // long の上限（約922京）を超えても、保存と読み込みをくり返して額が変わらない
+        Path beyond = dir.resolve("beyond-long.json");
+        write(beyond, "{\"cafe\":{\"economyVersion\":47,\"cash\":1.2345678901234567E27,\"lifetimeCash\":3.0E27}}");
+        for (int i = 0; i < 3; i++) {
+            ProgressStore again = new ProgressStore(beyond);
+            again.saveCode("1-1#1", "// " + i);
+            again.flushNow();
+        }
+        Object kept = MiniJson.obj(MiniJson.parseObject(read(beyond)), "cafe").get("cash");
+        ok("922京を超えた残高も、保存と読み込みをくり返して変わらない",
+                ((Number) kept).doubleValue() == 1.2345678901234567E27);
     }
 
     private static long cash(ProgressStore store) {

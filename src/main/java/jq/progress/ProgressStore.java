@@ -369,16 +369,17 @@ public final class ProgressStore {
             String name,
             String emoji,
             String description,
-            long cost,
+            double cost,
             int tier,
             String effectType,
             int effectValue) {
     }
 
-    public record CafeAward(long cash, long cups, long baseCash, List<String> itemEvents) {
+    /** 報酬1回ぶん。コインは上限なく増えるので double（理由は {@code CafeEconomy.cafeCash}）。 */
+    public record CafeAward(double cash, long cups, double baseCash, List<String> itemEvents) {
         public static final CafeAward NONE = new CafeAward(0, 0, 0, List.of());
 
-        public CafeAward(long cash, long cups, List<String> itemEvents) {
+        public CafeAward(double cash, long cups, List<String> itemEvents) {
             this(cash, cups, cash, itemEvents);
         }
 
@@ -386,9 +387,9 @@ public final class ProgressStore {
             List<String> events = new ArrayList<>(itemEvents);
             events.addAll(other.itemEvents);
             return new CafeAward(
-                    saturatedAdd(cash, other.cash),
+                    cash + other.cash,
                     saturatedAdd(cups, other.cups),
-                    saturatedAdd(baseCash, other.baseCash),
+                    baseCash + other.baseCash,
                     List.copyOf(events));
         }
 
@@ -414,7 +415,7 @@ public final class ProgressStore {
             int previousStores,
             int addedStores,
             int storeCount,
-            long cost) {
+            double cost) {
     }
 
     /** 終盤の大型プロジェクト。完了するたびに全報酬への記念ボーナスが積み上がる。 */
@@ -424,7 +425,7 @@ public final class ProgressStore {
             String emoji,
             String description,
             int requiredStars,
-            long cost) {
+            double cost) {
     }
 
     public record InvestmentPurchaseResult(
@@ -444,9 +445,9 @@ public final class ProgressStore {
             String name,
             String emoji,
             String description,
-            long cost,
+            double cost,
             int unlockStars,
-            long unlockLifetimeCash,
+            double unlockLifetimeCash,
             String unlockAchievement,
             List<CafeItemEffect> effects) {
 
@@ -477,7 +478,7 @@ public final class ProgressStore {
 
     /** 店の飾り。slot は置く場所（{@link CafeCatalog#DECOR_SLOTS}）。 */
     public record CafeDecor(
-            String id, String name, String emoji, String description, long cost, String slot) {
+            String id, String name, String emoji, String description, double cost, String slot) {
     }
 
     /** 飾りの購入・付け替えの結果。decor は、外したときと見つからないときは null。 */
@@ -492,7 +493,7 @@ public final class ProgressStore {
             String name,
             String emoji,
             String description,
-            long cost,
+            double cost,
             int tier,
             int rateBasisPointsPerMinute) {
     }
@@ -504,11 +505,11 @@ public final class ProgressStore {
             CafeAutomation replacedAutomation) {
     }
 
-    public record PassiveSalesResult(long cash, long cashPerMinute, boolean active) {
+    public record PassiveSalesResult(double cash, double cashPerMinute, boolean active) {
     }
 
     /** カフェ以外の画面にいる間の売上。来店した人数（1人1杯）・その会計・自動営業の売上。 */
-    public record AwaySales(long guests, long guestCash, long autoCash) {
+    public record AwaySales(long guests, double guestCash, double autoCash) {
     }
 
     /**

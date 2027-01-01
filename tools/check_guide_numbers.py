@@ -224,7 +224,7 @@ def checks(m):
 
 def coins(value):
     """ガイドの書き方に合わせた金額（60000000 → 6,000万）。"""
-    for unit, name in ((10 ** 12, "兆"), (10 ** 8, "億"), (10 ** 4, "万")):
+    for unit, name in ((10 ** 16, "京"), (10 ** 12, "兆"), (10 ** 8, "億"), (10 ** 4, "万")):
         if value >= unit and value % unit == 0:
             return f"{value // unit:,}{name}"
     return f"{value:,}"
@@ -298,12 +298,13 @@ def cafe_checks(m):
     source = open(ECONOMY, encoding="utf-8").read()
 
     def constant(name):
-        return int(re.search(rf"\b{name} = ([\d_]+)L?;", source).group(1))
+        value = float(re.search(rf"\b{name} = ([\d_.]+(?:e\d+)?)L?;", source).group(1))
+        return int(value) if value.is_integer() else value
 
     unlocks = re.search(r"STORE_UNLOCK_STARS =\s*\{([^}]*)\}", source).group(1).split(",")
     start, step = constant("ENDGAME_INVESTMENT_START_STARS"), constant("ENDGAME_INVESTMENT_STAR_INTERVAL")
     levels = max(0, (m["stars"] - start) // step)
-    growth = constant("ENDGAME_INVESTMENT_STEP_NUMERATOR") / constant("ENDGAME_INVESTMENT_STEP_DENOMINATOR")
+    growth = constant("ENDGAME_INVESTMENT_STEP")
     return [
         ("スペシャルアイテムの数", r"いまは全(\d+)種です", [len(cafe_rows())]),
         ("設備の段数", r"それぞれ(\d+)段階あり、現在の",
@@ -314,7 +315,7 @@ def cafe_checks(m):
          [constant("ENDGAME_INVESTMENT_BONUS_PERCENT_PER_LEVEL"), step]),
         ("終盤プロジェクトの段階", r"現行教材（(\d+)★）では\n★(\d+)から(\d+)までの(\d+)刻みで(\d+)段階",
          [m["stars"], start + step, start + step * levels, step, levels]),
-        ("終盤プロジェクトの価格", r"価格は基準([\d,]+[兆億万])コインから\*\*1段ごとに([\d.]+)倍",
+        ("終盤プロジェクトの価格", r"価格は基準([\d,]+[京兆億万])コインから\*\*1段ごとに([\d.]+)倍",
          [coins(constant("ENDGAME_INVESTMENT_BASE_COST")), growth]),
         ("ラッキーコインの抽選", r"\*\*(\d+)%の確率\*\*で抽選します[\s\S]{0,80}?\*\*(\d+)回外れ続けることはなく",
          [constant("LUCKY_COIN_UNLOCK_CHANCE_PER_MILLE") // 10, constant("LUCKY_COIN_UNLOCK_GUARANTEE_DRAWS")]),

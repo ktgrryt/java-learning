@@ -100,7 +100,7 @@ progress = {
     'clearDates': ['2026-08-10'],
     'cafe': {
         'economyVersion': 24,
-        'cash': 900_000_000,          # Rank5あたりまで買える額
+        'cash': 1_200_000_000,         # Rank5あたりまで買える額
         'cups': 4_000,
         'lifetimeCash': 5_000_000_000,
         'luckyCoinUnlockSeed': 1234567890123456789,
