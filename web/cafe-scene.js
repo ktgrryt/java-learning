@@ -80,7 +80,7 @@
     food_truck: 'truck', fortune_cat: 'holecake', fever_bell: 'mapboard', vip_guest_card: 'invitation', java_relic: 'toolbox',
     espresso_synergy: 'droplet', golden_lucky_coin: 'goldencoin', quiz_festival_pass: 'notebook', lifelong_trophy: 'lifetrophy',
     part_java_se: 'ooroaster', part_advanced_java: 'pipeline', part_practical_java: 'threads', part_jakarta_ee: 'hq',
-    part_professional_java: 'triblend', part_production_java: 'ctltower', part_sdlc: 'blueprint', part_business_capstone: 'appshield', thanks_letter: 'thanks', meister_crown: 'crown'
+    part_professional_java: 'triblend', part_production_java: 'ctltower', part_sdlc: 'blueprint', part_business_capstone: 'appshield', meister_crown: 'crown', thanks_letter: 'thanks'
   };
   var FIREWORK_TIER = 13;
 

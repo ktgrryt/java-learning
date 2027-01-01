@@ -187,7 +187,6 @@
   var cafeSceneNode = null;
   /** 最後にカフェ画面で見た店のランク。次に開いたときの建て替え演出に使う。 */
   var CAFE_SEEN_LEVEL_KEY = 'jq-cafe-seen-level';
-  var THANKS_ITEM = 'thanks_letter';
   var CROWN_ITEM = 'meister_crown';
   var THANKS_READ_KEY = 'jq-thanks-read';   // 全問制覇の手紙を、もう見せたか
   var thanksDue = false;                    // いまの1問で全問制覇した。お祝いを出すまでの印
@@ -4332,8 +4331,6 @@
       purchaseCafeInvestment();
     } else if (button.id === 'cafeFrontierBtn') {
       startCafeFrontier();
-    } else if (button.classList.contains('cafe-item-letter')) {
-      showThanksLetter();
     } else if (button.dataset.lookSlot) {
       cafeLookSlot = button.dataset.lookSlot;
       paintCafe();
@@ -5182,11 +5179,9 @@
           + (item.unlockNote
             ? '<p class="cafe-item-unlock">達成：' + esc(item.unlockNote) + '</p>' : '')
           + '</div>' +
-        '<div class="cafe-item-action">' + (item.id === THANKS_ITEM && item.owned
-          ? '<button class="cafe-buy cafe-item-letter" data-id="' + esc(item.id) + '">手紙を読む</button>'
-          : '<button class="cafe-buy cafe-item-buy" data-id="'
+        '<div class="cafe-item-action">' + '<button class="cafe-buy cafe-item-buy" data-id="'
           + esc(item.id) + '"' + ((!affordable || item.owned) ? ' disabled' : '') + '>'
-          + esc(buttonText) + '</button>' + shortage) + '</div>' +
+          + esc(buttonText) + '</button>' + shortage + '</div>' +
         '</article>';
     }).join('');
 
@@ -9718,8 +9713,8 @@
   }
 
   /**
-   * 全問制覇した人への手紙。達成した瞬間に出し、あとからは「スペシャルアイテム」の「感謝の手紙」のカードで読み返せる。
-   * 章数・問題数はカリキュラムから取る（章を足しても文言が古びないように）。あとで問題が増えた人が読み返したときは、数を出さない。
+   * 全問制覇した人への手紙。達成した瞬間に1度だけ出す。
+   * 章数・問題数はカリキュラムから取る（章を足しても文言が古びないように）。達成したあとで問題が増えてから初めて読む人には、数を出さない。
    */
   function showThanksLetter() {
     thanksDue = false;

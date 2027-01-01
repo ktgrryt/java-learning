@@ -1120,8 +1120,8 @@ function connect(url) {
       const again = document.getElementById('cafeTabitems');
       if (again) {
         again.click(); await wait(300);
-        const read = document.querySelector('.cafe-item-letter');
-        if (read) { read.click(); await wait(200); out.reread = !overlay.hidden; }
+        const owned = [...document.querySelectorAll('.cafe-item-card.owned .cafe-item-action')].map(each => each.textContent);
+        out.sameButtons = owned.length > 0 && owned.every(each => each === '所持中');
       }
       return out;
     })()`);
@@ -1134,8 +1134,8 @@ function connect(url) {
     && yet.shops === 0 && yet.card.indexOf('未踏の星') < 0 && /thumb-17/.test(yet.pic) && yet.drawn,
     '最高ランクの店で全問制覇がまだなら、残りの★と影だけの次の店が出て、手紙はまだ出ない', yet);
   const broke = await finished({ allCleared: true, cash: 0, frontier: site, rushOwned: true, comboOwned: true, reviewHits: null }, false);
-  check(/全問制覇、おめでとうございます.*本当にありがとうございました.*オーナーより.*持っているコインの5%/.test(broke.letter) && broke.closed && broke.panel && broke.reread,
-    '全問制覇した人がカフェに入ると感謝の手紙が届き、「次の店を見る」で成長記録が開き、あとから読み返せる', broke);
+  check(/全問制覇、おめでとうございます.*本当にありがとうございました.*オーナーより.*持っているコインの5%/.test(broke.letter) && broke.closed && broke.panel && broke.sameButtons,
+    '全問制覇した人がカフェに入ると感謝の手紙が届き、「次の店を見る」で成長記録が開き、手紙のカードもほかの品と同じ「所持中」になる', broke);
   check(broke.button === false && /あと 5,000京コイン.*あと136問の正解で届きます.*王冠.*早くなります/.test(broke.card)
     && !/ラッシュ|コンボ/.test(broke.buffs),
     'コインを使い切っていても、あと何問で着工できるかが分かり、王冠が無ければ動かないコンボとラッシュは出ない', broke);

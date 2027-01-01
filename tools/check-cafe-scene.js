@@ -262,11 +262,11 @@ ok('棚の品は、左上から右へ・上の段から下の段へ、アイテ�
     return (!left || g[2] + g[4] / 2 > left[2] + left[4] / 2) && (!above || g[3] + g[5] / 2 > above[3] + above[5] / 2 + 15);
   });
 }));
-ok('25個で埋まる棚の、いちばん上の板に「感謝の手紙」と「Javaマイスターの王冠」が並ぶ', goodNames.slice(25).join() === 'thanks,crown' && LIGHTS.every(function (light) {
+ok('25個で埋まる棚の、いちばん上の板に「Javaマイスターの王冠」と「感謝の手紙」が並ぶ', goodNames.slice(25).join() === 'crown,thanks' && LIGHTS.every(function (light) {
   var foot = function (name) { var g = index.goods[light][name]; return g[3] + g[5]; };
   // 棚は斜めに見えるので、真下の列（3列目と4列目）の品と比べる
-  return [0, 5, 10, 15, 20].every(function (row) { return foot('thanks') < foot(goodNames[row + 2]) - 15 && foot('crown') < foot(goodNames[row + 3]) - 15; })
-    && index.goods[light].thanks[2] < index.goods[light].crown[2];
+  return [0, 5, 10, 15, 20].every(function (row) { return foot('crown') < foot(goodNames[row + 2]) - 15 && foot('thanks') < foot(goodNames[row + 3]) - 15; })
+    && index.goods[light].crown[2] < index.goods[light].thanks[2];
 }));
 for (var shop = 1; shop <= scene.maxLevel; shop++) {
   var s = index.shelves[shop];
