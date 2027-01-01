@@ -375,22 +375,43 @@ public final class ProgressStore {
             int effectValue) {
     }
 
-    /** 報酬1回ぶん。コインは上限なく増えるので double（理由は {@code CafeEconomy.cafeCash}）。 */
-    public record CafeAward(double cash, long cups, double baseCash, List<String> itemEvents) {
-        public static final CafeAward NONE = new CafeAward(0, 0, 0, List.of());
+    /**
+     * 報酬が増えていく途中の1段。画面は、この順に倍率を見せながら金額を増やす。
+     *
+     * @param times 何倍になったか。掛け算ではなく足した段（章制覇ボーナスなど）は0
+     * @param cash  この段まで終えたときの合計
+     * @param event 同じことを文章で言っている {@link CafeAward#itemEvents()} の1行。無ければ空
+     */
+    public record RewardStep(String name, double times, double cash, String event) {
+    }
 
-        public CafeAward(double cash, long cups, List<String> itemEvents) {
-            this(cash, cups, cash, itemEvents);
-        }
+    /**
+     * 報酬1回ぶん。コインは上限なく増えるので double（理由は {@code CafeEconomy.cafeCash}）。
+     *
+     * @param startCash いつも掛かる倍率までを掛けた額。{@code steps} はここから増えていく
+     */
+    public record CafeAward(double cash, long cups, double baseCash, List<String> itemEvents,
+            double startCash, List<RewardStep> steps) {
+        public static final CafeAward NONE = new CafeAward(0, 0, 0, List.of(), 0, List.of());
 
-        public CafeAward plus(CafeAward other) {
+        /** 別の報酬を足す。{@code name} は、足した段に付ける名前（「章制覇ボーナス」など）。 */
+        public CafeAward plus(CafeAward other, String name) {
             List<String> events = new ArrayList<>(itemEvents);
             events.addAll(other.itemEvents);
+            List<RewardStep> merged = new ArrayList<>(steps);
+            if (cash > 0 && other.cash > 0) {
+                merged.add(new RewardStep(name, 0, cash + other.startCash, ""));
+            }
+            for (RewardStep step : other.steps) {
+                merged.add(new RewardStep(step.name(), step.times(), cash + step.cash(), step.event()));
+            }
             return new CafeAward(
                     cash + other.cash,
                     saturatedAdd(cups, other.cups),
                     baseCash + other.baseCash,
-                    List.copyOf(events));
+                    List.copyOf(events),
+                    cash > 0 ? startCash : other.startCash,
+                    List.copyOf(merged));
         }
 
         private static long saturatedAdd(long a, long b) {

@@ -8672,6 +8672,8 @@
       label: options.label || '',
       cash: Number(award.cash || 0),
       baseCash: Number(award.baseCash || 0),
+      startCash: Number(award.startCash || 0),
+      steps: award.steps || [],
       cups: Number(award.cups || 0),
       balance: Number(options.balance || 0),
       newStar: !!options.newStar,
@@ -8735,7 +8737,7 @@
     var amounts = [];
     if (notification.cash > 0) {
       amounts.push('<span class="pass-coins" title="正確な獲得 ' + numberText(notification.cash) + 'コイン">'
-        + '<b>+' + cafeNumberText(notification.cash) + '</b>コイン</span>');
+        + '<b class="reward-count">+' + cafeNumberText(notification.cash) + '</b>コイン</span>');
     }
     if (notification.newStar) { amounts.push('<span>★ +1</span>'); }
     if (notification.cups > 0) {
@@ -8743,21 +8745,148 @@
     }
     var lines = [];
     var ratio = rewardRatio(notification);
-    if (ratio >= 1.15) { lines.push({ text: '基本 ' + cafeNumberText(notification.baseCash) + ' × 総合 ' + ratioText(ratio) }); }
-    if (notification.chapter && notification.chapter.bonusCash > 0) {
+    // この回だけの倍率があるときは、札と「あわせて×N倍」が内訳になる。2つの倍率を並べない
+    if (ratio >= 1.15 && !notification.steps.length) { lines.push({ text: '基本 ' + cafeNumberText(notification.baseCash) + ' × 総合 ' + ratioText(ratio) }); }
+    if (notification.chapter && notification.chapter.bonusCash > 0 && !notification.steps.length) {
       lines.push({ text: 'うち章制覇ボーナス +' + cafeNumberText(notification.chapter.bonusCash) + 'コイン' });
     }
-    notification.events.forEach(function (ev) { lines.push({ text: ev }); });
+    rewardPlainEvents(notification).forEach(function (ev) { lines.push({ text: ev }); });
     if (notification.levelUp) { lines.push({ text: '店構えが成長しました　' + levelUpText(notification.levelUp) }); }
     (notification.unlockedItems || []).forEach(function (item) {
       lines.push({ text: unlockedItemText(item), unlock: true });
     });
     copy.insertAdjacentHTML('beforeend',
-      '<div class="pass-reward">' + amounts.join('') + '</div>'
+      '<div class="pass-reward">' + amounts.join('') + '</div>' + rewardStepsHtml(notification)
       + (lines.length ? '<ul class="pass-reward-notes">' + lines.map(function (line) {
         return '<li' + (line.unlock ? ' class="pass-reward-unlock"' : '') + '>' + esc(line.text) + '</li>';
       }).join('') + '</ul>' : ''));
+    // 判が押し終わってから、倍率を押し始める
+    playReward(copy.closest('.pass-panel'), notification, 420);
     return true;
+  }
+
+  /** 札になった倍率を除いた、文章で出す効果。同じことを札と文章で2回言わない。 */
+  function rewardPlainEvents(notification) {
+    return notification.events.filter(function (ev) {
+      return !notification.steps.some(function (step) { return step.event === ev; });
+    });
+  }
+
+  /** この回だけ掛かった倍率の合計。章制覇と重なった回は、大きいほう。 */
+  function rewardBoost(notification) {
+    var best = 1;
+    var now = 1;
+    notification.steps.forEach(function (step) {
+      now = step.times > 0 ? now * step.times : 1;
+      best = Math.max(best, now);
+    });
+    return best;
+  }
+
+  /** 演出の強さ。0=倍率なし、1=札を押すだけ、2=コインが跳ねる、3=紙が光る。 */
+  function rewardHeat(notification) {
+    if (!notification.steps.length) { return 0; }
+    var boost = rewardBoost(notification);
+    return boost >= 60 ? 3 : (boost >= 10 ? 2 : 1);
+  }
+
+  /** 倍率1つにつき1枚の札と、2つ以上重なったときの「あわせて×N倍」。 */
+  function rewardStepsHtml(notification) {
+    var steps = notification.steps;
+    if (!steps.length) { return ''; }
+    var added = steps.some(function (step) { return !(step.times > 0); });
+    return '<div class="reward-steps">' + steps.map(function (step, i) {
+      var before = i ? steps[i - 1].cash : notification.startCash;
+      var hot = /大当たり|連鎖|同時発動/.test(step.name);
+      return '<span class="reward-step' + (hot ? ' is-hot' : '') + '">' + esc(step.name) + '<b>'
+        + (step.times > 0
+          ? '×' + step.times.toLocaleString('ja-JP', { maximumFractionDigits: 2 })
+          : '+' + cafeNumberText(step.cash - before)) + '</b></span>';
+    }).join('')
+      + (steps.length > 1 && !added
+        ? '<strong class="reward-total">あわせて ' + ratioText(rewardBoost(notification)) + '</strong>' : '')
+      + '</div>';
+  }
+
+  /**
+   * 倍率の札を1枚ずつ押しながら、金額をそのつど増やす。
+   *
+   * 中身はすべて置いてから始めるので、途中で枠の高さは変わらない。全体で2.5秒ほどに収め、
+   * 札が多い回は1枚あたりを短くする。「次へ」はいつでも押せて、枠を押せばすぐ最後の額になる。
+   * 動きを減らす設定と、別のタブを見ている間は、最初から最後の額を出す。
+   */
+  function playReward(host, notification, delay) {
+    var steps = notification.steps;
+    var count = host && host.querySelector('.reward-count');
+    if (!count || !steps.length || document.hidden
+        || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { return; }
+    var chips = host.querySelectorAll('.reward-step');
+    var finalText = count.textContent;
+    var beat = Math.min(430, 1900 / steps.length);
+    var shown = 0;
+    var start = null;
+    var done = false;
+    // 額が短いあいだ、右の★や杯数が左へ寄らないようにする
+    count.parentNode.style.minWidth = Math.ceil(count.parentNode.getBoundingClientRect().width) + 'px';
+    count.textContent = '+' + cafeNumberText(notification.startCash);
+    host.classList.add('is-counting');
+    host.addEventListener('pointerdown', finish);
+    requestAnimationFrame(tick);
+
+    function tick(now) {
+      if (done) { return; }
+      if (!count.isConnected) { finish(); return; }
+      if (start === null) { start = now; }
+      var time = now - start - delay;
+      while (shown < steps.length && time >= shown * beat) {
+        chips[shown].classList.add('on');
+        count.classList.remove('bump');
+        void count.offsetWidth;   // 続けて掛かったときも、弾む動きを最初からやり直す
+        count.classList.add('bump');
+        shown++;
+      }
+      if (shown) {
+        var from = shown > 1 ? steps[shown - 2].cash : notification.startCash;
+        var to = steps[shown - 1].cash;
+        var rate = Math.min(1, (time - (shown - 1) * beat) / (beat * 0.7));
+        if (rate >= 1 && shown === steps.length) { finish(); return; }
+        // 掛け算なので、額ではなく桁が同じ速さで進むように増やす
+        count.textContent = '+' + cafeNumberText(
+          Math.round(from > 0 ? from * Math.pow(to / from, rate) : to * rate));
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function finish() {
+      if (done) { return; }
+      done = true;
+      host.removeEventListener('pointerdown', finish);
+      if (!count.isConnected) { return; }   // 右上の枠は使い回すので、次の通知には触らない
+      count.textContent = finalText;
+      count.parentNode.style.minWidth = '';
+      host.classList.remove('is-counting');
+      var heat = rewardHeat(notification);
+      host.classList.add('reward-heat-' + heat);
+      if (heat >= 2) { burstCoins(count, heat === 3 ? 26 : 12); }
+    }
+  }
+
+  /** 金額の所からコインが跳ねる。枠の外へは出ない。 */
+  function burstCoins(count, amount) {
+    var burst = document.createElement('span');
+    burst.className = 'reward-burst';
+    burst.setAttribute('aria-hidden', 'true');
+    for (var i = 0; i < amount; i++) {
+      var coin = document.createElement('i');
+      var angle = (-160 + 140 * Math.random()) * Math.PI / 180;
+      var far = 50 + Math.random() * 90;
+      coin.style.setProperty('--dx', Math.round(Math.cos(angle) * far * 1.6) + 'px');
+      coin.style.setProperty('--dy', Math.round(Math.sin(angle) * far * 0.7) + 'px');
+      coin.style.animationDelay = Math.round(Math.random() * 140) + 'ms';
+      burst.appendChild(coin);
+    }
+    count.parentNode.appendChild(burst);
+    setTimeout(function () { burst.remove(); }, 1400);
   }
 
   /** 報酬コインが0の回でも、新しく解放されたアイテムがあれば合格の1枚へ書き足す。 */
@@ -9004,6 +9133,7 @@
     // classを付ける前の位置を確定し、右から入る動きを毎回発生させる。
     void el.offsetWidth;
     el.classList.add('show');
+    if (activeNotification.type === 'reward') { playReward(el, activeNotification, 320); }
     startNotificationTimer();
   }
 
@@ -9042,11 +9172,10 @@
   function renderNotification(notification) {
     var el = document.getElementById('toast');
     var ratio = rewardRatio(notification);
+    // 持っている品でいつも掛かる倍率では光らせない。毎回光ると、本当に当たった回が分からなくなる
     var isJackpot = notification.type === 'reward' && (
-      ratio >= 4
-      || (notification.events || []).some(function (ev) {
-        return ev.indexOf('大当たり') >= 0 || ev.indexOf('同時発動ボーナス') >= 0 || ev.indexOf('突破！') >= 0;
-      })
+      rewardBoost(notification) >= 4
+      || notification.events.some(function (ev) { return ev.indexOf('突破！') >= 0; })
     );
     var isPerfectReview = notification.type === 'review-summary' && !!notification.perfect;
     el.className = 'toast toast-' + notification.type
@@ -9082,19 +9211,22 @@
           }).join('')
           + '<small>カフェの「アイテム」から獲得できます</small></div>'
         : '';
-      var eventsHtml = notification.events.length
-        ? '<div class="toast-events">' + notification.events.map(function (event) {
+      var plainEvents = rewardPlainEvents(notification);
+      var eventsHtml = plainEvents.length
+        ? '<div class="toast-events">' + plainEvents.map(function (event) {
           return '<span>' + esc(event) + '</span>';
         }).join('') + '</div>'
         : '';
-      var multiplierHtml = ratio >= 1.15
+      var multiplierHtml = ratio >= 1.15 && !notification.steps.length
         ? '<div class="toast-multiplier">基本 ' + cafeNumberText(notification.baseCash)
           + ' × <b>総合 ' + ratioText(ratio) + '</b></div>'
         : '';
       var moneyHtml = '<div class="toast-earned" title="正確な獲得 ' + numberText(notification.cash) + 'コイン">'
         + '<span class="toast-earned-icon" aria-hidden="true">' + (isJackpot ? '💥' : '🪙') + '</span>'
-        + '<div><small>獲得コイン</small><strong><b>+' + cafeNumberText(notification.cash)
-        + '</b><span>コイン</span></strong>' + multiplierHtml + '</div></div>'
+        + '<div><small>獲得コイン</small><strong><b class="reward-count" aria-hidden="true">+'
+        + cafeNumberText(notification.cash) + '</b><span class="sr-only">+' + cafeNumberText(notification.cash)
+        + '</span><span>コイン</span></strong>' + multiplierHtml + '</div></div>'
+        + rewardStepsHtml(notification)
         + (stats.length ? '<div class="toast-stats">' + stats.join('') + '</div>' : '');
       var balanceHtml = '<div class="toast-balance" title="正確な残高 ' + numberText(notification.balance) + 'コイン">'
         + '<span>現在の残高</span><b>' + cafeNumberText(notification.balance) + 'コイン</b></div>';

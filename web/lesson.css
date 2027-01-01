@@ -1131,6 +1131,69 @@ pre.code-plain { color: var(--text); }
 /* 受け取った報酬。問題を通したときのコインと★は、右上の通知ではなくここだけに出す */
 .pass-reward { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin-top: 4px; font-size: 15px; font-weight: 700; }
 .pass-coins b { margin-right: 2px; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+/* この回だけ掛かった倍率。1つにつき1枚、判を押すように出して金額を増やす（web/app.js の playReward） */
+.reward-steps { --ink: #a3341f; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; margin-top: 6px; }
+.toast .reward-steps { --ink: var(--accent); margin-top: 8px; }
+.reward-step {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 1px 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 5px;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+.reward-step b { font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.reward-step.is-hot { background: var(--ink); color: var(--paper); }
+.toast .reward-step.is-hot { color: var(--bg-elev); }
+.reward-total { color: var(--ink); font-size: 15px; font-weight: 900; }
+/* 右隣の「コイン」に重ならないよう、左上へふくらませる */
+.reward-count { display: inline-block; transform-origin: 100% 80%; }
+.toast .reward-count { transform-origin: 50% 80%; }
+.pass-coins, .toast-earned strong { position: relative; }
+.is-counting :is(.reward-step:not(.on), .reward-total) { opacity: 0; }
+.is-counting .reward-step.on { animation: reward-press 0.26s cubic-bezier(0.3, 0, 0.2, 1); }
+.reward-count.bump { animation: reward-bump 0.26s ease-out; }
+:is(.reward-heat-1, .reward-heat-2, .reward-heat-3) .reward-total { animation: reward-press 0.3s cubic-bezier(0.3, 0, 0.2, 1); }
+:is(.reward-heat-2, .reward-heat-3) .reward-count { animation: reward-land 0.5s ease-out; }
+@keyframes reward-press {
+  0%   { opacity: 0; transform: scale(1.7) rotate(-5deg); }
+  65%  { opacity: 1; transform: scale(0.94) rotate(1deg); }
+  100% { transform: none; }
+}
+@keyframes reward-bump { 35% { transform: scale(1.16); } 100% { transform: none; } }
+@keyframes reward-land { 30% { transform: scale(1.28); } 62% { transform: scale(0.96); } 100% { transform: none; } }
+.reward-burst { position: absolute; top: 50%; left: 45%; pointer-events: none; }
+.reward-burst i {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid #a8690f;
+  border-radius: 50%;
+  background: #f2bd4b;
+  opacity: 0;
+  animation: reward-coin 0.95s cubic-bezier(0.2, 0.7, 0.5, 1);
+}
+@keyframes reward-coin {
+  0%   { opacity: 1; transform: translate(0, 0) scale(0.5); }
+  45%  { opacity: 1; transform: translate(calc(var(--dx) * 0.7), var(--dy)) rotateY(360deg); }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 90px)) rotateY(900deg); }
+}
+/* いちばん大きな当たりだけ、紙の上を明かりが1度通る */
+.pass-panel { position: relative; }
+.pass-panel.reward-heat-3::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 196, 77, 0.55) 50%, transparent 65%);
+  content: "";
+  pointer-events: none;
+  transform: translateX(-100%);
+  animation: reward-shine 0.9s ease-out;
+}
+@keyframes reward-shine { to { transform: translateX(100%); } }
 .pass-reward-notes { margin: 4px 0 0; padding: 0; list-style: none; color: var(--paper-dim); font-size: 13px; line-height: 1.6; }
 .pass-reward-notes li.pass-reward-unlock {
   margin-top: 4px;

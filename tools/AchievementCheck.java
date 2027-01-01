@@ -326,6 +326,17 @@ public final class AchievementCheck {
                 if (jackpot) {
                     check("大当たり時は×5倍", award.cash() == normalCash * 5L, true);
                     check("baseCashに元額が入る", award.baseCash() == normalCash, true);
+                    // 画面は、この内訳の順に倍率を見せて金額を増やす
+                    check("倍率の内訳は元の額から始まり、受け取った額で終わる",
+                            award.startCash() == normalCash && award.steps().size() == 1
+                                    && award.steps().get(0).times() == 5.0
+                                    && award.steps().get(0).cash() == award.cash()
+                                    && award.itemEvents().contains(award.steps().get(0).event()), true);
+                    ProgressStore.CafeAward both = award.plus(award, "章制覇ボーナス");
+                    check("章のぶんを足した内訳も、合計で終わる",
+                            both.steps().size() == 3 && both.steps().get(1).times() == 0
+                                    && both.steps().get(1).cash() == award.cash() + award.startCash()
+                                    && both.steps().get(2).cash() == both.cash(), true);
                 }
             }
             check("大当たり演出が発生する", jackpot, true);

@@ -2920,9 +2920,24 @@ const HELPERS = `window.__t = {
       ta.dispatchEvent(new Event('input', { bubbles: true }));
       document.getElementById('submitBtn-${lastTask}').click();
       await window.__t.until(() => document.querySelector('#result-${lastTask} .pass-reward'));
+      const panel = document.querySelector('#result-${lastTask} .pass-panel');
+      // 倍率の演出: 途中の額・枠の高さ・押せる「次へ」を、終わるまで見る
+      const play = { first: panel.querySelector('.reward-count').textContent, counting: panel.classList.contains('is-counting'),
+        heights: [], chips: panel.querySelectorAll('.reward-step').length, started: performance.now() };
+      await window.__t.until(() => {
+        play.heights.push(panel.offsetHeight);
+        return !panel.classList.contains('is-counting');
+      });
+      play.ms = Math.round(performance.now() - play.started);
+      play.sameHeight = new Set(play.heights).size === 1;
+      delete play.heights;
+      play.last = panel.querySelector('.reward-count').textContent;
+      const sent = window.__jqSubmits[window.__jqSubmits.length - 1].cafeAward;
+      play.total = sent.cash;
       await window.__t.sleep(500);
       const text = sel => ((document.querySelector(sel) || {}).textContent || '').replace(/\\s+/g, ' ').trim();
       return {
+        play, steps: text('#result-${lastTask} .reward-steps'),
         extra, card, after: page.scrollHeight - page.clientHeight,
         nextLesson: text('#result-${lastTask} [data-role="pass-next"]'),
         reward: text('#result-${lastTask} .pass-reward'),
@@ -2937,8 +2952,14 @@ const HELPERS = `window.__t = {
     check(byTask.extra <= 0 && byTask.after <= 0 && !byTask.card,
       'レッスンの最後の問題も1画面に収まり、下に「次のレッスン」の札を足さない', byTask);
     check(byTask.nextLesson === '次のレッスンへ', '次のレッスンへは、合格の1枚から進める', byTask.nextLesson);
-    check(byTask.reward.indexOf('コイン') >= 0 && byTask.notes.indexOf('章制覇ボーナス') >= 0,
+    check(byTask.reward.indexOf('コイン') >= 0 && byTask.steps.indexOf('章制覇ボーナス+') >= 0
+        && byTask.notes.indexOf('章制覇ボーナス') < 0,
       '問題で章が終わった回は、章制覇ボーナスまで採点結果の1枚に出る', byTask);
+    check(byTask.play.counting && byTask.play.chips === 2 && byTask.steps.indexOf('コンボ×5') >= 0
+        && byTask.play.first !== byTask.play.last
+        && Number(byTask.play.last.replace(/[+,]/g, '')) === byTask.play.total
+        && byTask.play.sameHeight && byTask.play.ms < 3500,
+      '倍率が掛かった回は、札を押しながら金額が増え、受け取った額で止まる（枠の高さは変わらない）', byTask);
     check(/^第\d+章クリア/.test(byTask.chapter) && byTask.next && !byTask.money,
       '右上には章クリアと「次の章へ進む」だけを出し、金額は重ねない', byTask);
     check(/これからもらえるコイン\+[\d.]+%/.test(byTask.gain) && /×[\d.]+ → ×[\d.]+/.test(byTask.gain),

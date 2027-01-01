@@ -563,7 +563,7 @@ public final class ApiHandler implements HttpHandler {
                     chapter.id(), cafeLearningAfter, c.taskCount(chapter));
             chapterCleared = chapterAward.cash() > 0 || chapterAward.cups() > 0;
             chapterBonusCash = chapterAward.cash();
-            cafeAward = cafeAward.plus(chapterAward);
+            cafeAward = cafeAward.plus(chapterAward, "章制覇ボーナス");
         }
 
         result.put("newStar", firstTime);
@@ -747,7 +747,7 @@ public final class ApiHandler implements HttpHandler {
         ProgressStore.CafeAward starAward = addClearRewards(
                 m, c, lesson, false, lesson.id(), Lesson.CONCEPT_TASK_ID, lesson.conceptKey(),
                 ProgressStore.ReviewOutcome.NONE);
-        m.put("cafeAward", CafeApi.awardJson(quizAward.plus(starAward)));
+        m.put("cafeAward", CafeApi.awardJson(quizAward.plus(starAward, "レッスンクリア")));
     }
 
 

@@ -955,7 +955,8 @@ final class CafeEconomy {
             List<String> events = new ArrayList<>(award.itemEvents());
             events.add("🔥 章制覇で満席ラッシュ突入！次の" + RUSH_DURATION_TASKS
                     + "問が×" + formatPercentAsMultiplier(currentRushMultiplierPercent()));
-            return new CafeAward(award.cash(), award.cups(), award.baseCash(), List.copyOf(events));
+            return new CafeAward(award.cash(), award.cups(), award.baseCash(), List.copyOf(events),
+                    award.startCash(), award.steps());
         }
         return award;
     }
@@ -1415,6 +1416,11 @@ final class CafeEconomy {
         double baseCash = cash;
         double rewardedCash = cash;
         List<String> itemEvents = new ArrayList<>();
+        // 画面が倍率を1つずつ見せるための内訳。掛け算は順番を変えても同じなので、盛り上がる順に並べる。
+        // 大当たりは後ろへ回し、同時発動はいちばん最後に見せる
+        List<Boost> boosts = new ArrayList<>();
+        List<Boost> luckyBoosts = new ArrayList<>();
+        Boost synergyBoost = null;
         int synergyTriggerCount = 0;
 
         // 1. ラッキーコイン（＋並列スレッド抽出炉の確率上昇＋黄金のラッキーコイン超大当たり昇格）
@@ -1431,6 +1437,11 @@ final class CafeEconomy {
                     ? luckyCoin.emoji() + " " + luckyCoin.name() + "大当たり！ 獲得コイン×" + timesText(times)
                     : goldenLucky.emoji() + " " + goldenLucky.name() + " 大当たりが" + chain
                             + "連鎖！！ 獲得コイン×" + timesText(times));
+            String event = itemEvents.get(itemEvents.size() - 1);
+            luckyBoosts.add(new Boost("大当たり", luckyCoin.effectValue("lucky_double"), event));
+            for (int i = 1; i <= chain; i++) {
+                luckyBoosts.add(new Boost(i + "連鎖", goldenLucky.effectValue("super_lucky"), event));
+            }
         }
 
         // 2. コンボスタンプ帳（5問ごと×5）
@@ -1442,6 +1453,7 @@ final class CafeEconomy {
             synergyTriggerCount++;
             itemEvents.add(comboBook.emoji() + " " + comboBook.name()
                     + "完成！ " + TASK_COMBO_INTERVAL + "問目ボーナス×" + times);
+            boosts.add(boost("コンボ", times, itemEvents));
         }
 
         // 3. 満席ラッシュベル（3問クリアごとに次の3問が×2.5〜×4.5）
@@ -1455,6 +1467,7 @@ final class CafeEconomy {
                 itemEvents.add("🔥 満席ラッシュ発動！ 獲得コイン×"
                         + formatPercentAsMultiplier(rushPercent)
                         + (cafeRushRemaining > 0 ? "（残り" + cafeRushRemaining + "問）" : "（ラッシュ終了）"));
+                boosts.add(boost("満席ラッシュ", rushPercent / 100.0, itemEvents));
             } else {
                 cafeRushCharge++;
                 if (cafeRushCharge >= RUSH_TRIGGER_TASKS) {
@@ -1475,6 +1488,7 @@ final class CafeEconomy {
             rewardedCash = applyPercent(rewardedCash, vipPercent);
             synergyTriggerCount++;
             itemEvents.add("🎩 VIP客が来店！ 獲得コイン×" + formatPercentAsMultiplier(vipPercent));
+            boosts.add(boost("VIP客", vipPercent / 100.0, itemEvents));
         }
 
         // 5. 極上エスプレッソの雫（コンボ・ラッキー・ラッシュ・VIPの同時発動でさらに×2！）
@@ -1484,6 +1498,7 @@ final class CafeEconomy {
             rewardedCash *= times;
             itemEvents.add("⚡ " + espressoSynergy.name()
                     + " 同時発動ボーナス（" + synergyTriggerCount + "つ同時）！ さらに×" + times);
+            synergyBoost = boost("同時発動", times, itemEvents);
         }
 
         // 6. 復習ブーストブレンド（復習→新規の黄金ループで×2）
@@ -1494,6 +1509,7 @@ final class CafeEconomy {
             cafeReviewBoostReady = false;
             itemEvents.add("☕ " + reviewBoost.name()
                     + "発動！復習の成果で×" + formatPercentAsMultiplier(boostPercent));
+            boosts.add(boost("復習の成果", boostPercent / 100.0, itemEvents));
         }
 
         // 7. 思い出しのマドレーヌ（復習一発正解×2）
@@ -1503,6 +1519,7 @@ final class CafeEconomy {
             rewardedCash *= times;
             itemEvents.add(madeleine.emoji() + " " + madeleine.name()
                     + "で一発で思い出せた×" + times);
+            boosts.add(boost("一発で思い出せた", times, itemEvents));
         }
 
         // 8. 一発仕上げのタンパー（ヒントなし・1回提出で+50%）
@@ -1512,6 +1529,7 @@ final class CafeEconomy {
             int percent = tamper.effectValue("first_try_percent");
             rewardedCash = applyPercent(rewardedCash, 100L + percent);
             itemEvents.add(tamper.emoji() + " " + tamper.name() + "で一発クリア+" + percent + "%");
+            boosts.add(boost("一発クリア", (100 + percent) / 100.0, itemEvents));
         }
 
         // 9. 粘りのドリッパー（失敗した問題を別の日に失敗なしで解いたとき×2。1問につき1回）
@@ -1521,6 +1539,7 @@ final class CafeEconomy {
             rewardedCash *= times;
             itemEvents.add(dripper.emoji() + " " + dripper.name()
                     + "でつまずきを克服！ 獲得コイン×" + times);
+            boosts.add(boost("つまずき克服", times, itemEvents));
         }
 
         // 10. ひらめきメガホン（クイズ×25）
@@ -1539,6 +1558,7 @@ final class CafeEconomy {
             rewardedCash = applyPercent(rewardedCash, percent);
             itemEvents.add(chapterCake.emoji() + " " + chapterCake.name()
                     + "で章制覇ボーナス×" + formatPercentAsMultiplier(percent));
+            boosts.add(boost("祝福のケーキ", percent / 100.0, itemEvents));
         }
 
         // 12. いつも掛かる倍率（編制覇レリック・生涯学習トロフィー・終盤プロジェクト）
@@ -1562,7 +1582,44 @@ final class CafeEconomy {
         }
 
         saver.soon();
-        return new CafeAward(rewardedCash, cups, baseCash, List.copyOf(itemEvents));
+        boosts.addAll(luckyBoosts);
+        if (synergyBoost != null) {
+            boosts.add(synergyBoost);
+        }
+        return new CafeAward(rewardedCash, cups, baseCash, List.copyOf(itemEvents),
+                startCash(rewardedCash, boosts), rewardSteps(rewardedCash, boosts));
+    }
+
+    /** この回だけ掛かった倍率1つ。いつも掛かる倍率（クイズのメガホン・トロフィーなど）は入れない。 */
+    private record Boost(String name, double times, String event) {
+    }
+
+    private static Boost boost(String name, double times, List<String> itemEvents) {
+        return new Boost(name, times, itemEvents.get(itemEvents.size() - 1));
+    }
+
+    private static double startCash(double finalCash, List<Boost> boosts) {
+        double times = 1.0;
+        for (Boost boost : boosts) {
+            times *= boost.times();
+        }
+        return Math.max(boosts.isEmpty() ? finalCash : 1.0, Math.floor(finalCash / times));
+    }
+
+    /** 倍率を1つ掛けるたびの額。最後の段は、受け取った額とぴったり同じにする。 */
+    private static List<ProgressStore.RewardStep> rewardSteps(double finalCash, List<Boost> boosts) {
+        List<ProgressStore.RewardStep> steps = new ArrayList<>();
+        double cash = startCash(finalCash, boosts);
+        for (Boost boost : boosts) {
+            cash = Math.min(finalCash, Math.floor(cash * boost.times()));
+            steps.add(new ProgressStore.RewardStep(boost.name(), boost.times(), cash, boost.event()));
+        }
+        if (!steps.isEmpty()) {
+            ProgressStore.RewardStep last = steps.get(steps.size() - 1);
+            steps.set(steps.size() - 1, new ProgressStore.RewardStep(
+                    last.name(), last.times(), finalCash, last.event()));
+        }
+        return List.copyOf(steps);
     }
 
     /** どの学習報酬にも同じだけ掛かる倍率。 */

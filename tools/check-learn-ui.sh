@@ -216,7 +216,8 @@ for name in ('ch01-hello', 'ch02-variables'):
     if name == 'ch02-variables':
         del cleared[f"{lesson['id']}#{len(tasks)}"]
 json.dump({'onboardingCompleted': True, 'cafeGuideCompleted': True, 'cleared': cleared, 'clearDates': ['2026-08-10'],
-           'cafe': {'economyVersion': 2, 'cash': 0}},
+           # 次の1問がコンボ（×5）になるようにして、倍率の演出もここで見る
+           'cafe': {'economyVersion': 47, 'cash': 0, 'taskRewardCount': 4, 'ownedItems': ['golden_bean']}},
           open(f'{work}/progress.json', 'w'), ensure_ascii=False)
 SEED
 

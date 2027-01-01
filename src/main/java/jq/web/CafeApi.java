@@ -6,8 +6,10 @@ import jq.content.CurriculumPart;
 import jq.json.MiniJson;
 import jq.progress.ProgressStore;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -70,6 +72,17 @@ final class CafeApi {
         m.put("baseCash", award.baseCash());
         m.put("cups", award.cups());
         m.put("itemEvents", award.itemEvents());
+        m.put("startCash", award.startCash());
+        List<Object> steps = new ArrayList<>();
+        for (ProgressStore.RewardStep step : award.steps()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("name", step.name());
+            row.put("times", step.times());
+            row.put("cash", step.cash());
+            row.put("event", step.event());
+            steps.add(row);
+        }
+        m.put("steps", steps);
         return m;
     }
 
