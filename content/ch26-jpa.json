@@ -19,6 +19,10 @@
     {
       "id": "ch26-o4",
       "text": "`@Version` の楽観ロックで同時更新の競合を検出できる"
+    },
+    {
+      "id": "ch26-o5",
+      "text": "`@ManyToOne` と `@OneToMany` でEntityをつなぎ、両側をそろえて、子の保存と削除を親に任せられる"
     }
   ],
   "libs": [
@@ -29,7 +33,7 @@
       "id": "26-0",
       "lessonType": "preflight",
       "title": "事前確認：実DBでJPA演習を動かす準備",
-      "explanation": "この回でできるようになること … **本物のデータベースでオブジェクト連携の実習を進める前に、必要な実行環境が整っているか確認できるようになる**。\n\n## 実DBへ当てて確かめます\n\nこの章の実機演習は、コンテナ上で一時的なPostgreSQL 16を起動し、発行されたSQLの本数・閉じたあとの遅延読み込み・同時更新の検出を実測します。サーバーは使わず、Java SEからJPA（Hibernate）を直接動かします。\n\nDockerまたはPodmanのどちらかが必須で、接続できて必要イメージがある方を採点側が選びます。提出時に`postgres:16-alpine`イメージがローカルに無ければ、自動で大きなダウンロードを始めず、先に実行するpullコマンドを表示します。\n\n```bash\ndocker pull postgres:16-alpine\ndocker image inspect postgres:16-alpine\n```\n\nJPAの実装（Hibernate）とJDBCドライバはMavenで取得します。初回だけ時間がかかります。\n\n演習は動的なlocalhostポートと一意なコンテナ名を使い、成功・失敗・タイムアウトのいずれでもコンテナを削除します。ただしDocker自体の強制終了などで残った場合は、表示された`jq-`で始まるコンテナを確認してから削除してください。この事前確認は★対象外です。",
+      "explanation": "この回でできるようになること … **本物のデータベースでオブジェクト連携の実習を進める前に、必要な実行環境が整っているか確認できるようになる**。\n\n## 実DBへ当てて確かめます\n\nこの章の実機演習は、コンテナ上で一時的なPostgreSQL 16を起動し、発行されたSQLの本数・閉じたあとの遅延読み込み・同時更新の検出を実測します。サーバーは使わず、Java SEからJPA（Hibernate）を直接動かします。\n\n使うのは、関連（26-6）とN+1（26-3）の演習です。26-6はMavenだけで動きます。26-3は、DockerまたはPodmanのどちらかが必須で、接続できて必要イメージがある方を採点側が選びます。提出時に`postgres:16-alpine`イメージがローカルに無ければ、自動で大きなダウンロードを始めず、先に実行するpullコマンドを表示します。\n\n```bash\ndocker pull postgres:16-alpine\ndocker image inspect postgres:16-alpine\n```\n\nJPAの実装（Hibernate）とJDBCドライバはMavenで取得します。初回だけ時間がかかります。\n\n演習は動的なlocalhostポートと一意なコンテナ名を使い、成功・失敗・タイムアウトのいずれでもコンテナを削除します。ただしDocker自体の強制終了などで残った場合は、表示された`jq-`で始まるコンテナを確認してから削除してください。この事前確認は★対象外です。",
       "preflight": {
         "buttonLabel": "実DB演習の準備を確認する",
         "checks": [
@@ -73,7 +77,7 @@
       "objectiveIds": [
         "ch26-o1"
       ],
-      "explanation": "この回でできるようになること … **データベースの表とJavaのデータを自然に対応させ、外へ出す情報と切り分けて安全に設計できるようになる**。\n\n## 表の1行を、オブジェクト1個として扱う\n\n**Entity** は、DBの表の1行をJavaのオブジェクトとして扱うためのクラスです。`users` 表の1行が、`User` オブジェクト1個になります。\n\n```text\nusers表: id=1, name=山田\n              ↕ 対応付け\nUserオブジェクト: id=1, name=\"山田\"\n```\n\nどの表の、どの列に対応するかは、注釈で書きます。\n\n```java\n@Entity\n@Table(name = \"users\")\nclass User {\n    @Id\n    @GeneratedValue\n    private Long id;\n\n    @Column(nullable = false, length = 100)\n    private String name;\n\n    protected User() {}          // JPAがDBから読んで組み立てるときに使う\n\n    User(String name) {\n        this.name = name;\n    }\n}\n```\n\n| 注釈 | 意味 |\n|---|---|\n| `@Entity` | このクラスは、表の1行にあたる |\n| `@Table(name = \"…\")` | 表の名前。クラス名と違うときに書く |\n| `@Id` | 行を見分ける番号（主キー） |\n| `@GeneratedValue` | 番号は自動で付けてもらう |\n| `@Column(nullable = false, length = 100)` | 列の決まり。空にできない、長さは100まで |\n\n守ることは2つです。\n\n- **引数なしのコンストラクタ** を、`public` か `protected` で用意する。無いと、JPAがオブジェクトを組み立てられない\n- Entityを、画面やAPIへ **そのまま返さない**。見せたくない項目まで出たり、関連する表を次々に読みに行ったりするので、返すときはDTO（第21章）へ詰め替える\n\n:::more equals と hashCode を書くときの注意\n`equals/hashCode` に可変フィールドや採番前の `null` IDを安易に使うと、コレクション内で整合しなくなるため、何を使って見分けるかを、先に決めておきます。\n:::\n\n## この章のMiniJpaについて\n\n演習の `MiniJpa` は、注釈、簡単なCRUD、JPQLの形を学ぶための**メモリ上の教材実装**です。\n`EntityManager` は、Entityを保存したり探したりする係です。教材では `MiniJpa.open()` で手に入ります。\n\n```java\nEntityManager em = MiniJpa.open();\nem.persist(product);                                // 保存する。IDが付く\nProduct found = em.find(Product.class, 1L);         // IDで探す。無ければ null\n```\n\nMiniJpaでは、`persist` のすぐあとにIDが付きます。本物では、いつ付くかが設定によって変わります。\n\n:::more 本物では、トランザクションの中で保存する\n実環境の変更処理は通常、サービスメソッドなどのトランザクション境界内で行います。\n下の `@Transactional` は「ここからここまでを1つのトランザクションにする」という目印で、付け方と伝播の規則は第27章で扱います。\n\n```java\n@Transactional\npublic Product create(String name, int price) {\n    Product product = new Product(name, price);\n    em.persist(product);\n    return product;\n}\n```\n:::\n\n### ⚠️ ここが本物と違う\n\n`MiniJpa` は**学習用に書いた最小限の `EntityManager`**です。状態遷移の形をたどるためのもので、\n本物のJPA実装（Hibernateなど）ではありません。\n\n- 対応するのは `find` `persist` `merge` `remove` `createQuery` だけ。`flush()` は**何もしない**\n- JPQLは `where e.field = :name` の形だけ。JOIN・集約・`order by` は解釈しない\n- トランザクション、遅延読み込み、変更の自動検知（dirty checking）が無い\n- SQLを発行しないので、発行されるSQLもN+1問題も見えない\n- `merge` は渡したオブジェクトをそのまま登録して返す（本物は管理下の別のオブジェクトへ状態を写して返し、新しいEntityならIDも割り当てる）\n\n**書き方（`@Entity` `@Id`、`EntityManager` のメソッド名、JPQLの形）は本物と同じ**なので、\nここで身につけた形はそのまま実務で通用します。\n\n> 💡 本物でだけ確かめられること … 生成されるSQL、N+1問題、遅延読み込みの例外、\n> トランザクション境界とflushのタイミング。実物のPostgreSQL 16はこの章の章末演習\n> （`labs/jpa/query-exercise`）で動かします。\n\n:::more 豆知識：`JPA` と `ORM` は何の略？\n- **`JPA`** … **`Jakarta Persistence API`**（永続化API）。`persistence` は「電源を切っても消えずに残り続ける（永続化）」という意味です\n- **`ORM`** … **`Object-Relational Mapping`**（オブジェクトとリレーショナルDBの対応付け）。Javaのクラス・フィールドとDBの表・列を橋渡しする仕組み全般を指します\n:::",
+      "explanation": "この回でできるようになること … **データベースの表とJavaのデータを自然に対応させ、外へ出す情報と切り分けて安全に設計できるようになる**。\n\n## 表の1行を、オブジェクト1個として扱う\n\n**Entity** は、DBの表の1行をJavaのオブジェクトとして扱うためのクラスです。`users` 表の1行が、`User` オブジェクト1個になります。\n\n```text\nusers表: id=1, name=山田\n              ↕ 対応付け\nUserオブジェクト: id=1, name=\"山田\"\n```\n\nどの表の、どの列に対応するかは、注釈で書きます。\n\n```java\n@Entity\n@Table(name = \"users\")\nclass User {\n    @Id\n    @GeneratedValue\n    private Long id;\n\n    @Column(nullable = false, length = 100)\n    private String name;\n\n    protected User() {}          // JPAがDBから読んで組み立てるときに使う\n\n    User(String name) {\n        this.name = name;\n    }\n}\n```\n\n| 注釈 | 意味 |\n|---|---|\n| `@Entity` | このクラスは、表の1行にあたる |\n| `@Table(name = \"…\")` | 表の名前。クラス名と違うときに書く |\n| `@Id` | 行を見分ける番号（主キー） |\n| `@GeneratedValue` | 番号は自動で付けてもらう |\n| `@Column(nullable = false, length = 100)` | 列の決まり。空にできない、長さは100まで |\n\n守ることは2つです。\n\n- **引数なしのコンストラクタ** を、`public` か `protected` で用意する。無いと、JPAがオブジェクトを組み立てられない\n- Entityを、画面やAPIへ **そのまま返さない**。見せたくない項目まで出たり、関連する表を次々に読みに行ったりするので、返すときはDTO（第21章）へ詰め替える\n\n:::more equals と hashCode を書くときの注意\n`equals/hashCode` に可変フィールドや採番前の `null` IDを安易に使うと、コレクション内で整合しなくなるため、何を使って見分けるかを、先に決めておきます。\n:::\n\n## この章のMiniJpaについて\n\n演習の `MiniJpa` は、注釈、簡単なCRUD、JPQLの形を学ぶための**メモリ上の教材実装**です。\n`EntityManager` は、Entityを保存したり探したりする係です。教材では `MiniJpa.open()` で手に入ります。\n\n```java\nEntityManager em = MiniJpa.open();\nem.persist(product);                                // 保存する。IDが付く\nProduct found = em.find(Product.class, 1L);         // IDで探す。無ければ null\n```\n\nMiniJpaでは、`persist` のすぐあとにIDが付きます。本物では、いつ付くかが設定によって変わります。\n\n:::more 本物では、トランザクションの中で保存する\n実環境の変更処理は通常、サービスメソッドなどのトランザクション境界内で行います。\n下の `@Transactional` は「ここからここまでを1つのトランザクションにする」という目印で、付け方と伝播の規則は第27章で扱います。\n\n```java\n@Transactional\npublic Product create(String name, int price) {\n    Product product = new Product(name, price);\n    em.persist(product);\n    return product;\n}\n```\n:::\n\n### ⚠️ ここが本物と違う\n\n`MiniJpa` は**学習用に書いた最小限の `EntityManager`**です。状態遷移の形をたどるためのもので、\n本物のJPA実装（Hibernateなど）ではありません。\n\n- 対応するのは `find` `persist` `merge` `remove` `createQuery` だけ。`flush()` は**何もしない**\n- JPQLは `where e.field = :name` の形だけ。JOIN・集約・`order by` は解釈しない\n- トランザクション、遅延読み込み、変更の自動検知（dirty checking）が無い\n- `@ManyToOne` などの関連の注釈は付けられるが、**何もしない**\n- SQLを発行しないので、発行されるSQLもN+1問題も見えない\n- `merge` は渡したオブジェクトをそのまま登録して返す（本物は管理下の別のオブジェクトへ状態を写して返し、新しいEntityならIDも割り当てる）\n\n**書き方（`@Entity` `@Id`、`EntityManager` のメソッド名、JPQLの形）は本物と同じ**なので、\nここで身につけた形はそのまま実務で通用します。\n\n> 💡 本物でだけ確かめられること … 生成されるSQL、N+1問題、遅延読み込みの例外、\n> トランザクション境界とflushのタイミング。実物のPostgreSQL 16はこの章の章末演習\n> （`labs/jpa/query-exercise`）で動かします。\n\n:::more 豆知識：`JPA` と `ORM` は何の略？\n- **`JPA`** … **`Jakarta Persistence API`**（永続化API）。`persistence` は「電源を切っても消えずに残り続ける（永続化）」という意味です\n- **`ORM`** … **`Object-Relational Mapping`**（オブジェクトとリレーショナルDBの対応付け）。Javaのクラス・フィールドとDBの表・列を橋渡しする仕組み全般を指します\n:::",
       "samples": [
         {
           "caption": "MiniJpaでEntity注釈とpersistの形を試す（実DB・トランザクションは模擬しない）",
@@ -309,12 +313,158 @@
       ]
     },
     {
+      "id": "26-6",
+      "title": "Entityどうしをつなぐ（@ManyToOne と @OneToMany）",
+      "objectiveIds": [
+        "ch26-o5"
+      ],
+      "explanation": "この回でできるようになること … **注文と明細のような親子のデータを、オブジェクトどうしの関連としてつなぎ、保存も削除も注文を中心に扱えるようになる**。\n\n## 表は番号で、Javaは参照でつながる\n\n注文と明細の表は、明細が持つ **外部キー**（`order_id`）でつながっています。1件の注文に、明細が何件もあります。\n\n```text\ncafe_order: id=1, customer=山田\norder_item: id=1, order_id=1, name=ラテ\norder_item: id=2, order_id=1, name=ケーキ\n```\n\nJavaでは、番号ではなく **オブジェクトそのもの** を持たせます。\n\n## 外部キーを持つ側 … @ManyToOne\n\nまず、`order_id` の列がある明細の側に書きます。「多くの明細が、1つの注文につながる」ので `@ManyToOne` です。\n\n```java\n@Entity\n@Table(name = \"order_item\")\nclass OrderItem {\n    @Id @GeneratedValue Long id;\n    String name;\n\n    @ManyToOne(fetch = FetchType.LAZY)\n    @JoinColumn(name = \"order_id\", nullable = false)\n    CafeOrder order;\n}\n```\n\n- `@JoinColumn` … 外部キーの列の名前\n- `fetch = FetchType.LAZY` … 明細を読んだときに、注文はまだ読まない。`getOrder()` の中身を使うときに初めて読む（**遅延読み込み**）\n\n`@ManyToOne` は、何も書かないと `EAGER`（いつも一緒に読む）です。使わない注文まで毎回読まないように、`LAZY` と書いておきます。\n\n## 反対側 … @OneToMany\n\n注文から明細の一覧をたどりたいときは、注文の側にも書きます。\n\n```java\n@OneToMany(mappedBy = \"order\", cascade = CascadeType.ALL, orphanRemoval = true)\nList<OrderItem> items = new ArrayList<>();\n```\n\n| 書くもの | 意味 |\n|---|---|\n| `mappedBy = \"order\"` | 外部キーは、**相手の `order` フィールド** が受け持つ。こちらは、たどるためだけの側 |\n| `cascade = CascadeType.ALL` | 注文の保存や削除を、明細にも伝える |\n| `orphanRemoval = true` | 一覧から外した明細を、DBからも消す |\n\n`mappedBy` に書くのは、列の名前ではなく、**相手のJavaのフィールド名** です。書き忘れると、JPAは別の関連が2つあると考え、2つをつなぐ別の表を探しに行きます。\n\n`cascade` と `orphanRemoval` は、**親がいなければ意味の無い子** にだけ付けます。商品と注文のように、片方が消えてももう片方は残すものには付けません。\n\n## 両側をそろえるメソッドを用意する\n\nDBに書き込まれるのは、外部キーを持つ側（`item.order`）の値だけです。一覧に足しただけだと、**`order_id` は空のまま** です。足す処理を1つのメソッドにまとめておくと、書き忘れません。\n\n```java\nvoid addItem(OrderItem item) {\n    items.add(item);        // 注文 → 明細\n    item.order = this;      // 明細 → 注文（DBに入るのはこちら）\n}\n```\n\n> 💡 反対側は、無くても困りません。まず `@ManyToOne` だけを書き、注文から明細をたどる必要が出てから `@OneToMany` を足します。両方を書くと、そろえる手間が増えます。\n\n:::more 多対多（@ManyToMany）は、間の表をEntityにする\n生徒と講座のように、どちらからも複数につながる関係は、DBでは間にもう1つ表を置きます。JPAには `@ManyToMany` がありますが、あとから「申し込んだ日」のような列を足せません。`Enrollment`（受講）というEntityを作り、そこから `@ManyToOne` を2つ書くほうが、あとで困りません。\n:::",
+      "samples": [
+        {
+          "caption": "一覧に足しただけでは、明細は注文を知らない",
+          "code": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass CafeOrder {\n    @Id\n    @GeneratedValue\n    Long id;\n\n    @OneToMany(mappedBy = \"order\")\n    List<OrderItem> items = new ArrayList<>();\n\n    void addItem(OrderItem item) {\n        items.add(item);\n        item.order = this;\n    }\n}\n\n@Entity\nclass OrderItem {\n    @Id\n    @GeneratedValue\n    Long id;\n    String name;\n\n    @ManyToOne(fetch = FetchType.LAZY)\n    @JoinColumn(name = \"order_id\", nullable = false)\n    CafeOrder order;\n\n    protected OrderItem() { }\n\n    OrderItem(String n) {\n        name = n;\n    }\n}\n\npublic class RelationSample {\n    public static void main(String[] args) {\n        CafeOrder order = new CafeOrder();\n\n        OrderItem latte = new OrderItem(\"ラテ\");\n        order.items.add(latte);                       // 片側だけ\n        System.out.println(\"直接足した: \" + (latte.order == order));\n\n        OrderItem cake = new OrderItem(\"ケーキ\");\n        order.addItem(cake);                          // 両側\n        System.out.println(\"addItemで足した: \" + (cake.order == order));\n    }\n}\n"
+        }
+      ],
+      "task": "著者（`Author`）と本（`Book`）をつなぎます。1人の著者に、本が何冊もあります。本の表には、外部キーの列 `author_id` があります。\n\n1. `Book` の `author` に、`author_id` の列で著者につなぐ注釈を付ける。空にはできず、本を読んだだけでは著者を読まない\n2. `Author` の `books` に、その反対側だと示す注釈を付ける\n3. `addBook` で、両側をそろえる\n\n出力する部分は、ひな形にあります。入力は、著者の名前（1語）、冊数、本の題名（1語ずつ）です。`夏目 2 坊っちゃん こころ` なら、出力はこうです。\n\n```\n夏目の本=2\n坊っちゃん → 夏目\nこころ → 夏目\n```",
+      "starterCode": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass Author {\n    @Id\n    @GeneratedValue\n    Long id;\n    String name;\n\n    // TODO 2: Book の author が持つ関連の、反対側だと書く\n    List<Book> books = new ArrayList<>();\n\n    protected Author() { }\n\n    Author(String n) {\n        name = n;\n    }\n\n    void addBook(Book book) {\n        // TODO 3: 両側をそろえる\n    }\n}\n\n@Entity\nclass Book {\n    @Id\n    @GeneratedValue\n    Long id;\n    String title;\n\n    // TODO 1: author_id の列で、著者につなぐ\n    Author author;\n\n    protected Book() { }\n\n    Book(String t) {\n        title = t;\n    }\n}\n\npublic class JpaRelation {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Author author = new Author(sc.next());\n        int count = sc.nextInt();\n        List<Book> all = new ArrayList<>();\n        for (int i = 0; i < count; i++) {\n            Book book = new Book(sc.next());\n            author.addBook(book);\n            all.add(book);\n        }\n\n        System.out.println(author.name + \"の本=\" + author.books.size());\n        for (Book book : all) {\n            System.out.println(book.title + \" → \" + (book.author == null ? \"著者なし\" : book.author.name));\n        }\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "本が2冊",
+          "stdin": "夏目 2 坊っちゃん こころ",
+          "expected": "夏目の本=2\n坊っちゃん → 夏目\nこころ → 夏目"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "本が無い",
+          "stdin": "芥川 0",
+          "expected": "芥川の本=0"
+        },
+        {
+          "label": "本が3冊",
+          "stdin": "太宰 3 斜陽 津軽 桜桃",
+          "expected": "太宰の本=3\n斜陽 → 太宰\n津軽 → 太宰\n桜桃 → 太宰"
+        }
+      ],
+      "hints": [
+        "外部キーの列があるのは本の表です。`author` に `@ManyToOne(fetch = FetchType.LAZY)` と `@JoinColumn(name = \"author_id\", nullable = false)` を付けます。",
+        "`books` には `@OneToMany(mappedBy = \"author\")` を付けます。`author` は、`Book` のフィールドの名前です。",
+        "`addBook` では、`books.add(book)` と `book.author = this` の2行を書きます。"
+      ],
+      "solution": "import jakarta.persistence.*;\nimport java.util.*;\n\n@Entity\nclass Author {\n    @Id\n    @GeneratedValue\n    Long id;\n    String name;\n\n    @OneToMany(mappedBy = \"author\")\n    List<Book> books = new ArrayList<>();\n\n    protected Author() { }\n\n    Author(String n) {\n        name = n;\n    }\n\n    void addBook(Book book) {\n        books.add(book);\n        book.author = this;\n    }\n}\n\n@Entity\nclass Book {\n    @Id\n    @GeneratedValue\n    Long id;\n    String title;\n\n    @ManyToOne(fetch = FetchType.LAZY)\n    @JoinColumn(name = \"author_id\", nullable = false)\n    Author author;\n\n    protected Book() { }\n\n    Book(String t) {\n        title = t;\n    }\n}\n\npublic class JpaRelation {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Author author = new Author(sc.next());\n        int count = sc.nextInt();\n        List<Book> all = new ArrayList<>();\n        for (int i = 0; i < count; i++) {\n            Book book = new Book(sc.next());\n            author.addBook(book);\n            all.add(book);\n        }\n\n        System.out.println(author.name + \"の本=\" + author.books.size());\n        for (Book book : all) {\n            System.out.println(book.title + \" → \" + (book.author == null ? \"著者なし\" : book.author.name));\n        }\n    }\n}\n",
+      "solutionNote": "`mappedBy` を書いた側は、DBへの書き込みには使われません。だから `books.add(book)` だけでは `author_id` が決まらず、本物のJPAでは保存に失敗します。`addBook` にまとめておけば、呼ぶ側は片方を忘れる心配がありません。",
+      "sourceChecks": [
+        {
+          "pattern": "@ManyToOne\\s*\\([^)]*\\bLAZY\\b",
+          "minimum": 1,
+          "message": "`Book` の `author` に、`LAZY` の `@ManyToOne` を付けてください。"
+        },
+        {
+          "pattern": "@JoinColumn\\s*\\(",
+          "minimum": 1,
+          "message": "`@JoinColumn` で、外部キーの列の名前 `author_id` を書いてください。"
+        },
+        {
+          "pattern": "@OneToMany\\s*\\([^)]*\\bmappedBy\\b",
+          "minimum": 1,
+          "message": "`Author` の `books` に、`mappedBy` を書いた `@OneToMany` を付けてください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "type": "project",
+          "task": "注文と明細を、**本物のJPA（Hibernate）** でつなぎます。データベースはメモリ上のH2なので、Dockerは要りません。JDK 21以上とMavenを使います。\n\n`CafeOrder.java` と `OrderItem.java` の、TODOの4か所を直してください。表の形は `schema.sql` にあります。\n\n1. 明細から注文へ、`order_id` の列でつなぐ。明細だけを読んだときは、注文をまだ読まない\n2. 注文から明細へつなぐ。注文の **保存と削除は明細にも伝え**、一覧から外した明細の **行は消す**\n3. `addItem` … 一覧に足し、明細にも注文を覚えさせる\n4. `removeItem` … 一覧から外し、明細には注文を忘れさせる（`null` にする）\n\n`@Transient` は「DBに対応させない」という印です。正しい注釈に書き換えて、`import` も直します。フィールドとメソッドの名前は変えません。",
+          "project": {
+            "name": "jpa-relation-exercise",
+            "source": "labs/jpa/relation-exercise",
+            "exclude": [
+              "reference"
+            ],
+            "command": [
+              "mvn",
+              "-q",
+              "test"
+            ],
+            "timeoutSeconds": 60,
+            "firstRunTimeoutSeconds": 300,
+            "verification": "固定のJUnitテストが、本物のJPAとH2で、保存・読み直し・遅延読み込み・明細の削除・注文の削除を確かめる",
+            "editableFiles": [
+              {
+                "path": "src/main/java/cafe/relation/CafeOrder.java",
+                "solutionPath": "reference/src/main/java/cafe/relation/CafeOrder.java"
+              },
+              {
+                "path": "src/main/java/cafe/relation/OrderItem.java",
+                "solutionPath": "reference/src/main/java/cafe/relation/OrderItem.java"
+              }
+            ]
+          },
+          "hints": [
+            "外部キーを持つのは明細です。`OrderItem` の `order` に `@ManyToOne(fetch = FetchType.LAZY)` と `@JoinColumn(name = \"order_id\", nullable = false)` を付けます。",
+            "`CafeOrder` の `items` は `@OneToMany(mappedBy = \"order\", cascade = CascadeType.ALL, orphanRemoval = true)` です。`Table \"CAFE_ORDER_ORDER_ITEM\" not found` と出たら、`mappedBy` が抜けています。",
+            "`addItem` は `items.add(item)` と `item.setOrder(this)`、`removeItem` は `items.remove(item)` と `item.setOrder(null)` です。"
+          ],
+          "solutionNote": "保存するのは注文だけで、明細は `cascade` が保存します。`removeItem` で外した明細は `order` が `null` になりますが、`orphanRemoval` があるので、`order_id` を空にする更新ではなく、行の削除になります。`@JoinColumn` の列の名前は、省くと「フィールド名_相手の主キー」（ここでは `order_id`）になります。この表ではたまたま同じですが、表と違っていても気づけるように書いておきます。",
+          "objectiveIds": [
+            "ch26-o5"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "注文と明細を `@ManyToOne` と `@OneToMany(mappedBy = \"order\")` でつなぎました。`order.items.add(item)` だけを書いて保存すると、明細の `order_id` はどうなるでしょう。",
+          "choices": [
+            "注文の番号が入る",
+            "空のまま（空にできない列なら失敗）",
+            "明細自身の番号が入る",
+            "保存のたびに変わる"
+          ],
+          "answer": 1,
+          "explanation": "DBに書き込まれるのは、外部キーを受け持つ側、つまり `item.order` の値だけです。一覧に足しても `item.order` は `null` のままなので、注文の番号は入りません。明細の番号や、でたらめな値が入ることもありません。`addItem` のようなメソッドで、両側をそろえます。"
+        },
+        {
+          "question": "`@OneToMany(mappedBy = \"order\")` の `order` は、何の名前でしょう。",
+          "choices": [
+            "注文の表の名前",
+            "明細の表の、外部キーの列の名前",
+            "明細のクラスの、フィールドの名前",
+            "注文のクラスの、フィールドの名前"
+          ],
+          "answer": 2,
+          "explanation": "`mappedBy` には、相手のクラスのどのフィールドが関連を受け持っているかを書きます。表や列の名前ではないので、列が `order_id` でも `order` と書きます。列の名前を書くのは `@JoinColumn` です。自分（注文）の側のフィールドは `items` です。"
+        },
+        {
+          "question": "「注文」と「商品」の関連に `cascade = CascadeType.ALL` を付けました。注文を1件削除すると、何が心配でしょう。",
+          "choices": [
+            "商品まで削除しようとする",
+            "注文が削除されずに残る",
+            "商品の値段が `0` になる",
+            "ほかの注文の番号が変わる"
+          ],
+          "answer": 0,
+          "explanation": "`ALL` には削除も含まれるので、注文の削除が商品にも伝わります。ほかの注文が使っている商品まで消えるか、外部キーの制約で失敗します。注文の削除そのものは行われますし、値段や番号が書き換わることはありません。伝えてよいのは、明細のように、親が消えたら要らなくなる子だけです。"
+        },
+        {
+          "question": "`@ManyToOne` に `fetch` を書かないと、明細を1件読んだときに注文はどうなるでしょう。",
+          "choices": [
+            "使うときまで読まれない",
+            "読まれず、たどると `null` になる",
+            "読むときに、例外が出る",
+            "使わなくても、一緒に読まれる"
+          ],
+          "answer": 3,
+          "explanation": "`@ManyToOne` は、書かなければ `EAGER` で、使うかどうかに関係なく一緒に読みます。使うときまで待つのは `LAZY` と書いた場合です（`@OneToMany` は、書かなくても `LAZY` です）。`null` や例外になるわけではないので、動きだけを見ていると気づきません。"
+        }
+      ]
+    },
+    {
       "id": "26-3",
-      "title": "JPQL・関連とN+1問題",
+      "title": "JPQLとN+1問題",
       "objectiveIds": [
         "ch26-o3"
       ],
-      "explanation": "この回でできるようになること … **Javaの部品名で直感的にデータを検索し、気づかず大量の問い合わせが走って重くなる落とし穴を防げるようになる**。\n\n## JPQL … Entityを基準に探す\n\nSQL が「倉庫の棚（テーブル）」を直接探す指示だとすると、**JPQL** は「Java 側の商品カタログ（Entity）」を基準に探す検索言語です。テーブル名や列名ではなく、**クラス名とフィールド名**を書きます。\n\n```java\nList<User> users = em\n        .createQuery(\"SELECT u FROM User u WHERE u.name = :name\", User.class)\n        .setParameter(\"name\", name)      // :name に値を入れる（文字列連結しない）\n        .getResultList();\n```\n\n- `User u` … `User` Entity を1件ずつ `u` と呼ぶ\n- `:name` … あとから値を入れる名前付きパラメータ（JDBC の `?` に名前が付いたもの）\n\n## 関連と N+1 問題\n\nEntity どうしの結び付きは `@ManyToOne` / `@OneToMany(mappedBy = ...)` などで表します。双方向関連は補助メソッドで両側をそろえ、外へ返すときは DTO へ詰め替えます。\n\n**N+1 問題** は、一覧を1回取ったあとに、ループの中で関連データを1行ずつ追加取得してしまう現象です。注文100件なら「注文一覧1回 ＋ 顧客取得100回 ＝ 101回」のSQLが飛び、一気に遅くなります。\n\n```svg 一覧のあとに行ごとに関連を読むと、問い合わせが件数分だけ増える\n<svg viewBox=\"0 0 720 252\">\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"26\">N+1 問題</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"40\" width=\"210\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"119\" y=\"57\" text-anchor=\"middle\">SELECT o FROM Order o</text>\n  <line class=\"fig-line\" x1=\"119\" y1=\"74\" x2=\"119\" y2=\"84\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"40\" y=\"88\" width=\"160\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"120\" y=\"102\" text-anchor=\"middle\">注文 1</text>\n  <rect class=\"fig-box\" x=\"40\" y=\"124\" width=\"160\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"120\" y=\"138\" text-anchor=\"middle\">注文 2</text>\n  <rect class=\"fig-box\" x=\"40\" y=\"160\" width=\"160\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"120\" y=\"174\" text-anchor=\"middle\">… 注文 100</text>\n  <line class=\"fig-line-ng\" x1=\"204\" y1=\"102\" x2=\"238\" y2=\"102\" marker-end=\"arrow-ng\"/>\n  <line class=\"fig-line-ng\" x1=\"204\" y1=\"138\" x2=\"238\" y2=\"138\" marker-end=\"arrow-ng\"/>\n  <line class=\"fig-line-ng\" x1=\"204\" y1=\"174\" x2=\"238\" y2=\"174\" marker-end=\"arrow-ng\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"244\" y=\"102\">SELECT customer</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"244\" y=\"138\">SELECT customer</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"244\" y=\"174\">SELECT customer</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"208\">合計 1 + 100 = 101回の問い合わせ</text>\n\n  <line class=\"fig-line-soft fig-dashed\" x1=\"392\" y1=\"30\" x2=\"392\" y2=\"212\"/>\n\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"410\" y=\"26\">まとめて読む</text>\n  <rect class=\"fig-box-ok\" x=\"410\" y=\"40\" width=\"296\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"558\" y=\"57\" text-anchor=\"middle\">JOIN FETCH o.customer</text>\n  <line class=\"fig-line-ok\" x1=\"558\" y1=\"74\" x2=\"558\" y2=\"86\" marker-end=\"arrow-ok\"/>\n  <rect class=\"fig-box\" x=\"410\" y=\"90\" width=\"296\" height=\"98\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"558\" y=\"122\" text-anchor=\"middle\">注文と顧客を一緒に取得</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"558\" y=\"152\" text-anchor=\"middle\">問い合わせは1回</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"410\" y=\"208\">必要な関連だけをまとめて読む</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"240\">全部を EAGER にはしない。ユースケースごとに JOIN FETCH / DTO projection / EntityGraph を選ぶ</text>\n</svg>\n```\n\nすべてを `EAGER`（常に先読み）にするのではなく、必要な画面だけ **`JOIN FETCH`** や DTO projection、`EntityGraph` でまとめて読みます。",
+      "explanation": "この回でできるようになること … **Javaの部品名で直感的にデータを検索し、気づかず大量の問い合わせが走って重くなる落とし穴を防げるようになる**。\n\n## JPQL … Entityを基準に探す\n\nSQL が「倉庫の棚（テーブル）」を直接探す指示だとすると、**JPQL** は「Java 側の商品カタログ（Entity）」を基準に探す検索言語です。テーブル名や列名ではなく、**クラス名とフィールド名**を書きます。\n\n```java\nList<User> users = em\n        .createQuery(\"SELECT u FROM User u WHERE u.name = :name\", User.class)\n        .setParameter(\"name\", name)      // :name に値を入れる（文字列連結しない）\n        .getResultList();\n```\n\n- `User u` … `User` Entity を1件ずつ `u` と呼ぶ\n- `:name` … あとから値を入れる名前付きパラメータ（JDBC の `?` に名前が付いたもの）\n\n## 関連と N+1 問題\n\n`LAZY` の関連（26-6）は、使うまで読まれません。一覧を回しながら関連をたどると、**たどるたびにSQLが1本** 出ます。\n\n```java\nList<Order> orders = em.createQuery(\"SELECT o FROM Order o\", Order.class)\n        .getResultList();                             // SQL 1本\nfor (Order o : orders) {\n    System.out.println(o.getCustomer().getName());    // 顧客ごとに、もう1本\n}\n```\n\n**N+1 問題** は、一覧を1回取ったあとに、ループの中で関連データを1行ずつ追加取得してしまう現象です。注文100件なら「注文一覧1回 ＋ 顧客取得100回 ＝ 101回」のSQLが飛び、一気に遅くなります。\n\n```svg 一覧のあとに行ごとに関連を読むと、問い合わせが件数分だけ増える\n<svg viewBox=\"0 0 720 252\">\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"26\">N+1 問題</text>\n  <rect class=\"fig-box\" x=\"14\" y=\"40\" width=\"210\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"119\" y=\"57\" text-anchor=\"middle\">SELECT o FROM Order o</text>\n  <line class=\"fig-line\" x1=\"119\" y1=\"74\" x2=\"119\" y2=\"84\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"40\" y=\"88\" width=\"160\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"120\" y=\"102\" text-anchor=\"middle\">注文 1</text>\n  <rect class=\"fig-box\" x=\"40\" y=\"124\" width=\"160\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"120\" y=\"138\" text-anchor=\"middle\">注文 2</text>\n  <rect class=\"fig-box\" x=\"40\" y=\"160\" width=\"160\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"120\" y=\"174\" text-anchor=\"middle\">… 注文 100</text>\n  <line class=\"fig-line-ng\" x1=\"204\" y1=\"102\" x2=\"238\" y2=\"102\" marker-end=\"arrow-ng\"/>\n  <line class=\"fig-line-ng\" x1=\"204\" y1=\"138\" x2=\"238\" y2=\"138\" marker-end=\"arrow-ng\"/>\n  <line class=\"fig-line-ng\" x1=\"204\" y1=\"174\" x2=\"238\" y2=\"174\" marker-end=\"arrow-ng\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"244\" y=\"102\">SELECT customer</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"244\" y=\"138\">SELECT customer</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-ng\" x=\"244\" y=\"174\">SELECT customer</text>\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"208\">合計 1 + 100 = 101回の問い合わせ</text>\n\n  <line class=\"fig-line-soft fig-dashed\" x1=\"392\" y1=\"30\" x2=\"392\" y2=\"212\"/>\n\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"410\" y=\"26\">まとめて読む</text>\n  <rect class=\"fig-box-ok\" x=\"410\" y=\"40\" width=\"296\" height=\"34\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"558\" y=\"57\" text-anchor=\"middle\">JOIN FETCH o.customer</text>\n  <line class=\"fig-line-ok\" x1=\"558\" y1=\"74\" x2=\"558\" y2=\"86\" marker-end=\"arrow-ok\"/>\n  <rect class=\"fig-box\" x=\"410\" y=\"90\" width=\"296\" height=\"98\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"558\" y=\"122\" text-anchor=\"middle\">注文と顧客を一緒に取得</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"558\" y=\"152\" text-anchor=\"middle\">問い合わせは1回</text>\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"410\" y=\"208\">必要な関連だけをまとめて読む</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"240\">全部を EAGER にはしない。ユースケースごとに JOIN FETCH / DTO projection / EntityGraph を選ぶ</text>\n</svg>\n```\n\n直すときは、使う関連を **`JOIN FETCH`** で一緒に読みます。SQLは1本になり、ループの中では、もう出ません。\n\n```java\nem.createQuery(\"SELECT o FROM Order o JOIN FETCH o.customer\", Order.class)\n```\n\n関連を `EAGER` に変えても、JPQLで取った一覧では、あとから1件ずつ読まれることがあります。関連は `LAZY` のままにして、必要な画面の問い合わせにだけ `JOIN FETCH` を書きます。画面に出す列が少ないなら、DTOに直接入れる検索（DTO projection）や、読む関連を指定する `EntityGraph` も使えます。",
       "samples": [
         {
           "caption": "MiniJpaで名前付きパラメータの形を確認する",
@@ -535,7 +685,7 @@
         "ch26-o1",
         "ch26-o2"
       ],
-      "explanation": "この回でできるようになること … **データの対応付け・基本操作・条件検索を組み合わせ、長い問い合わせ文を毎回書かずにデータベースを扱えるようになる**。\n\n## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| クラスを表に対応させる | クラスに `@Entity` |\n| 主キーを決め、番号を自動で振る | `@Id @GeneratedValue Long id;` |\n| 新しく保存する | `em.persist(book);` |\n| 主キーで1件探す | `Book b = em.find(Book.class, id);` |\n| 条件で探す | `em.createQuery(\"SELECT c FROM Customer c WHERE c.name = :name\", Customer.class)` |\n| `:name` に値を入れて受け取る | `.setParameter(\"name\", name).getResultList()` |\n\n### 間違えやすいところ\n\n- `find` で見つからないときは、例外ではなく **`null`** が返ります。\n- JPQLに書くのは表や列の名前ではなく、**クラス名とフィールド名**です。大文字と小文字も区別されます。\n- `setParameter` の名前には、`:` を付けません。\n- Entityには、引数なしのコンストラクタも必要です。",
+      "explanation": "この回でできるようになること … **データの対応付け・基本操作・条件検索を組み合わせ、長い問い合わせ文を毎回書かずにデータベースを扱えるようになる**。\n\n## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| クラスを表に対応させる | クラスに `@Entity` |\n| 主キーを決め、番号を自動で振る | `@Id @GeneratedValue Long id;` |\n| 新しく保存する | `em.persist(book);` |\n| 主キーで1件探す | `Book b = em.find(Book.class, id);` |\n| 条件で探す | `em.createQuery(\"SELECT c FROM Customer c WHERE c.name = :name\", Customer.class)` |\n| `:name` に値を入れて受け取る | `.setParameter(\"name\", name).getResultList()` |\n| 外部キーの列で、相手のEntityにつなぐ | `@ManyToOne(fetch = FetchType.LAZY)` と `@JoinColumn(name = \"author_id\")` |\n| 反対側の一覧を持つ | `@OneToMany(mappedBy = \"author\")` |\n\n### 間違えやすいところ\n\n- `find` で見つからないときは、例外ではなく **`null`** が返ります。\n- JPQLに書くのは表や列の名前ではなく、**クラス名とフィールド名**です。大文字と小文字も区別されます。\n- `setParameter` の名前には、`:` を付けません。\n- Entityには、引数なしのコンストラクタも必要です。",
       "samples": [],
       "task": "【基本】本を表す `Book` をEntityにして、保存します。\n\n1. クラスと `id` に、Entityと、自動で番号が付く主キーの注釈を付ける\n2. `main` で、`book` を保存する\n\n入力は、題名（1語）と値段（`0` 以上の整数）です。`Java 3000` なら、出力はこうです。\n\n```\nid=1 title=Java price=3000\n```",
       "starterCode": "import jakarta.persistence.*;\nimport java.util.*;\n\n// ① Entity にする\nclass Book {\n    // ① 主キーにして、番号を自動で付ける\n    Long id;\n    String title;\n    int price;\n\n    protected Book() { }\n\n    Book(String title, int price) {\n        this.title = title;\n        this.price = price;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Book book = new Book(sc.next(), sc.nextInt());\n        EntityManager em = MiniJpa.open();\n        // ② 保存する\n        System.out.println(\"id=\" + book.id + \" title=\" + book.title + \" price=\" + book.price);\n    }\n}\n",

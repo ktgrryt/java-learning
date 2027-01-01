@@ -7,6 +7,15 @@ Starter、自動構成、ControllerとService、外部設定、テスト、Actua
 教材画面の『目的ごとにテスト範囲を選ぶ』では`project-exercise`を複数ファイルで編集し、
 `mvn test`で採点します。『Actuatorで運用し、安全に更新する』では`runtime-exercise`を動的ポートで起動し、API、入力不正、Actuator health、停止まで自動検証します。
 
+DBと認証の演習は、それぞれ別のフォルダーにあります。どれもDockerは要りません。
+
+| フォルダー | 内容 |
+|---|---|
+| `data-repository-exercise` | Spring Data JPAで検索を宣言する |
+| `data-transaction-exercise` | `@Transactional` の範囲と、取り消す例外を直す |
+| `security-rules-exercise` | URLごとに使える人を決める |
+| `security-owner-exercise` | 他人の注文を見せない。削除の役割を確かめる |
+
 ## 到達目標
 
 - `pom.xml`の各Starterが必要な理由を説明できる

@@ -19,6 +19,10 @@
     {
       "id": "34-o4",
       "text": "文字とバイトのI/Oを使い分け、`ByteBuffer` の読み書きを切り替えられる"
+    },
+    {
+      "id": "34-o5",
+      "text": "スレッドごとの値を `ThreadLocal` で持ち、使い回すスレッドに前の値を残さないようにできる"
     }
   ],
   "lessons": [
@@ -407,6 +411,126 @@
           ],
           "answer": 2,
           "explanation": "スレッドは安く作れるようになっても、DBの接続数や外部APIの制限は変わりません。呼び出し先に合わせた上限は、`Semaphore` などで別に決めます。Virtual ThreadsはCPUの数に合わせる必要も、使い回す必要もありません。JDK 21〜23では、`synchronized` の中で待つと利点が消えることがあるので、囲むのは逆効果です。"
+        }
+      ]
+    },
+    {
+      "id": "34-5",
+      "title": "ThreadLocal — スレッドごとの値と、消し忘れ",
+      "objectiveIds": [
+        "34-o5"
+      ],
+      "explanation": "この回でできるようになること … **「今ログインしている人」のような情報をスレッドごとに分けて持ち、次の人に前の人の情報が見えてしまう事故を防げるようになる**。\n\n## 1つの変数に、スレッドごとの値\n\nWebのサーバーでは、1つの要求を1つのスレッドが受け持ちます。「今の利用者」を `static` な変数に入れると、同時に来た別の人の値で上書きされます。\n\n**`ThreadLocal`** は、変数は1つでも、中の値が **スレッドごとに別々** になる入れ物です。\n\n```java\nprivate static final ThreadLocal<String> REQUEST_ID = new ThreadLocal<>();\n\nREQUEST_ID.set(\"r-101\");                // このスレッドの値を入れる\nSystem.out.println(REQUEST_ID.get());   // r-101\nREQUEST_ID.remove();                    // 消す。このあと get() は null\n```\n\n自分で書くことは多くありませんが、フレームワークの中でよく使われています。ログイン中の利用者や、ログに付ける要求の番号などは、ふつうこの仕組みで持ち回ります。\n\n## プールでは、必ず消す\n\nスレッドプールは、終わったスレッドを次の仕事に使い回します。**値を消さないと、次の人に前の人の値が見えます。**\n\n```java\nREQUEST_ID.set(id);\ntry {\n    handle();\n} finally {\n    REQUEST_ID.remove();    // 例外が起きても消す\n}\n```\n\n## 別のスレッドからは見えない\n\n値が見えるのは、入れたスレッドだけです。`supplyAsync` などで別のスレッドに仕事を渡すと、そちらでは `null` になります。渡す前に、ふつうの変数へ取り出しておきます。\n\n```java\nString id = REQUEST_ID.get();                       // 先に取り出す\nCompletableFuture.runAsync(() -> save(id));         // ラムダには値を渡す\n```\n\n> ⚠️ 間違えやすい点 … 引数で渡せるなら、引数で渡します。`ThreadLocal` は、どこで入れたのかがコードから見えにくく、テストもしにくくなります。\n\n:::more Java 25からは ScopedValue も使える\n**`ScopedValue`** は、`{ }` の間だけ値が見える仕組みです。抜ければ自動で見えなくなるので、消し忘れがありません。\n\n```java\nprivate static final ScopedValue<String> USER = ScopedValue.newInstance();\n\nScopedValue.where(USER, \"ann\").run(() -> {\n    System.out.println(USER.get());     // この中だけで見える\n});\n```\n\nJava 21ではまだ試験的な機能（プレビュー）で、そのままでは使えません。正式になったのはJava 25です。Virtual Threadを大量に使うときにも軽く動きます。\n:::",
+      "samples": [
+        {
+          "caption": "別のスレッドからは見えない",
+          "code": "public class Main {\n    private static final ThreadLocal<String> USER = new ThreadLocal<>();\n\n    public static void main(String[] args) throws InterruptedException {\n        USER.set(\"ann\");\n        Thread other = new Thread(() ->\n                System.out.println(\"別のスレッド: \" + USER.get()));\n        other.start();\n        other.join();\n        System.out.println(\"自分のスレッド: \" + USER.get());\n        USER.remove();\n        System.out.println(\"消したあと: \" + USER.get());\n    }\n}\n"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "スレッドプールで動くサーバーで、`ThreadLocal` に利用者の名前を入れたまま、消さずに処理を終えました。何が起きるでしょう。",
+          "choices": [
+            "次の人に、前の人の名前が見える",
+            "仕事が終わると、自動で消される",
+            "全部のスレッドに、その名前が広がる",
+            "次に `set` したとき、例外になる"
+          ],
+          "answer": 0,
+          "explanation": "プールのスレッドは終わらずに使い回されるので、中の値も残ります。仕事の区切りで自動では消えません。見えるのはそのスレッドだけで、ほかのスレッドには広がりません。上書きの `set` はいつでもできますが、ログインしていない人のように `set` しない処理で、前の値が見えてしまいます。"
+        },
+        {
+          "question": "`ThreadLocal` に入れた要求の番号を、`CompletableFuture.supplyAsync` の中で読みました。どうなりますか？",
+          "choices": [
+            "同じ番号が読める",
+            "処理が終わるまで待たされる",
+            "コンパイルエラーになる",
+            "`null` になることがある"
+          ],
+          "answer": 3,
+          "explanation": "`supplyAsync` の中は、別のスレッドで動きます。入れたスレッドの値は引き継がれないので、`null` か、そのスレッドに残っていた別の値になります。コンパイルは通るため、動かすまで気づけません。渡す前に、ふつうの変数へ取り出しておきます。"
+        },
+        {
+          "question": "あるメソッドが使う「税率」を渡す方法です。まず考えるのはどれでしょう。",
+          "choices": [
+            "`ThreadLocal` に入れておく",
+            "引数で渡す",
+            "`static` な変数に入れて書き換える",
+            "`volatile` を付けて共有する"
+          ],
+          "answer": 1,
+          "explanation": "引数なら、何を使うかがメソッドの宣言に表れ、テストも簡単です。`ThreadLocal` は、引数で渡しきれない横断的な情報（要求の番号など）に限ります。共有の変数を書き換えると、`volatile` を付けても、同時に動く別の処理の値と混ざります。"
+        }
+      ],
+      "task": "2人が同時に画面を開くと、**相手の名前** が出てしまうことがあります。ログイン中の名前を、全部のスレッドで共有する変数に入れているからです。\n\n`current` を `ThreadLocal<String>` に変え、`login` と `currentUser` もそれに合わせて直してください。ほかの部分は変えません。\n\n入力は、人数 `n`（1以上）、続けて名前が `n` 個です。1人につき1本のスレッドで動かし、全員が `login` を終えてから名前を読みます。`2 ann bob` なら、出力はこうです。\n\n```\nannの画面: annさん\nbobの画面: bobさん\n```",
+      "starterCode": "import java.util.*;\nimport java.util.concurrent.CyclicBarrier;\n\npublic class Main {\n    private static volatile String current;      // ① スレッドごとの値にする\n\n    static void login(String name) {\n        current = name;             // ② 自分のスレッドの値として入れる\n    }\n\n    static String currentUser() {\n        return current;             // ③ 自分のスレッドの値を読む\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String[] results = new String[n];\n        List<Thread> threads = new ArrayList<>();\n        CyclicBarrier allSet = new CyclicBarrier(n);    // 全員が login を終えるまで待つ\n        for (int i = 0; i < n; i++) {\n            int index = i;\n            String name = sc.next();\n            Thread t = new Thread(() -> {\n                try {\n                    login(name);\n                    allSet.await();\n                    results[index] = name + \"の画面: \" + currentUser() + \"さん\";\n                } catch (Exception e) {\n                    results[index] = \"失敗: \" + e;\n                }\n            });\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n        for (String line : results) {\n            System.out.println(line);\n        }\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "2人",
+          "stdin": "2 ann bob",
+          "expected": "annの画面: annさん\nbobの画面: bobさん"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "5人",
+          "stdin": "5 a b c d e",
+          "expected": "aの画面: aさん\nbの画面: bさん\ncの画面: cさん\ndの画面: dさん\neの画面: eさん"
+        },
+        {
+          "label": "1人",
+          "stdin": "1 solo",
+          "expected": "soloの画面: soloさん"
+        }
+      ],
+      "hints": [
+        "`private static final ThreadLocal<String> CURRENT = new ThreadLocal<>();` と宣言します。名前は `current` のままでも構いません。",
+        "入れるのは `CURRENT.set(name)`、読むのは `CURRENT.get()` です。"
+      ],
+      "solution": "import java.util.*;\nimport java.util.concurrent.CyclicBarrier;\n\npublic class Main {\n    private static final ThreadLocal<String> CURRENT = new ThreadLocal<>();\n\n    static void login(String name) {\n        CURRENT.set(name);\n    }\n\n    static String currentUser() {\n        return CURRENT.get();\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        String[] results = new String[n];\n        List<Thread> threads = new ArrayList<>();\n        CyclicBarrier allSet = new CyclicBarrier(n);    // 全員が login を終えるまで待つ\n        for (int i = 0; i < n; i++) {\n            int index = i;\n            String name = sc.next();\n            Thread t = new Thread(() -> {\n                try {\n                    login(name);\n                    allSet.await();\n                    results[index] = name + \"の画面: \" + currentUser() + \"さん\";\n                } catch (Exception e) {\n                    results[index] = \"失敗: \" + e;\n                }\n            });\n            threads.add(t);\n            t.start();\n        }\n        for (Thread t : threads) {\n            t.join();\n        }\n        for (String line : results) {\n            System.out.println(line);\n        }\n    }\n}\n",
+      "solutionNote": "`ThreadLocal` の変数は1つですが、中の値はスレッドごとに別々です。だから `static` にして、どのメソッドからも使えるようにします。この問題のスレッドは1回で終わるので、片付けを書いていません。スレッドを使い回すときは、次の問題のように `remove()` が要ります。",
+      "sourceChecks": [
+        {
+          "pattern": "ThreadLocal",
+          "minimum": 1,
+          "message": "スレッドごとの値を `ThreadLocal` で持ってください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "ログインしていない人の画面に、**前の人の名前** が出るという報告がありました。\n\nスレッドプールは、同じスレッドを次の要求にも使い回します。前の要求で `USER` に入れた値が、残ったままになっているのです。`handle` を直してください。\n\n- 1件の処理が終わったら、**必ず** `USER` の値を消す\n- 途中で例外が起きても消す。例外は、今までどおり外へ投げる\n\n入力は、件数 `n`、続けて `n` 組の「利用者 ページ」です。`-` はログインしていない人、`broken` は開くと例外になるページです。`3 ann home - home bob menu` なら、出力はこうです。\n\n```\nhome: annさん\nhome: ゲストさん\nmenu: bobさん\n```",
+          "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    private static final ThreadLocal<String> USER = new ThreadLocal<>();\n\n    /** 1件の要求を処理する。user が「-」なら、ログインしていない。 */\n    static String handle(String user, String page) {\n        if (!user.equals(\"-\")) {\n            USER.set(user);\n        }\n        return show(page);\n    }\n\n    static String show(String page) {\n        if (page.equals(\"broken\")) {\n            throw new IllegalStateException(\"壊れたページ\");\n        }\n        String user = USER.get();\n        return page + \": \" + (user == null ? \"ゲスト\" : user) + \"さん\";\n    }\n\n    public static void main(String[] args) throws InterruptedException {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        try (ExecutorService pool = Executors.newFixedThreadPool(1)) {   // 働き手は1人。使い回す\n            for (int i = 0; i < n; i++) {\n                String user = sc.next();\n                String page = sc.next();\n                Future<String> result = pool.submit(() -> handle(user, page));\n                try {\n                    System.out.println(result.get());\n                } catch (ExecutionException e) {\n                    System.out.println(page + \": エラー\");\n                }\n            }\n        }\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "ログインなしが後に来る",
+              "stdin": "3 ann home - home bob menu",
+              "expected": "home: annさん\nhome: ゲストさん\nmenu: bobさん"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "例外のあとも残らない",
+              "stdin": "3 ann broken - home - menu",
+              "expected": "broken: エラー\nhome: ゲストさん\nmenu: ゲストさん"
+            },
+            {
+              "label": "ログインなしだけ",
+              "stdin": "2 - home - menu",
+              "expected": "home: ゲストさん\nmenu: ゲストさん"
+            },
+            {
+              "label": "同じ人が続く",
+              "stdin": "3 ann home ann menu - home",
+              "expected": "home: annさん\nmenu: annさん\nhome: ゲストさん"
+            }
+          ],
+          "hints": [
+            "`return show(page);` を `try` に入れます。",
+            "`finally` の中に `USER.remove();` を書きます。`return` のあとでも、例外が起きても、`finally` は必ず通ります。"
+          ],
+          "solution": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class Main {\n    private static final ThreadLocal<String> USER = new ThreadLocal<>();\n\n    /** 1件の要求を処理する。user が「-」なら、ログインしていない。 */\n    static String handle(String user, String page) {\n        if (!user.equals(\"-\")) {\n            USER.set(user);\n        }\n        try {\n            return show(page);\n        } finally {\n            USER.remove();\n        }\n    }\n\n    static String show(String page) {\n        if (page.equals(\"broken\")) {\n            throw new IllegalStateException(\"壊れたページ\");\n        }\n        String user = USER.get();\n        return page + \": \" + (user == null ? \"ゲスト\" : user) + \"さん\";\n    }\n\n    public static void main(String[] args) throws InterruptedException {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        try (ExecutorService pool = Executors.newFixedThreadPool(1)) {   // 働き手は1人。使い回す\n            for (int i = 0; i < n; i++) {\n                String user = sc.next();\n                String page = sc.next();\n                Future<String> result = pool.submit(() -> handle(user, page));\n                try {\n                    System.out.println(result.get());\n                } catch (ExecutionException e) {\n                    System.out.println(page + \": エラー\");\n                }\n            }\n        }\n    }\n}\n",
+          "solutionNote": "はじめに「`-` なら `USER.remove()`」と書いても出力は合いますが、次の要求が来るまで、前の人の情報がスレッドに残り続けます。**入れた処理が、最後に消す** のが決まりです。Webサーバーもスレッドを使い回すので、消し忘れは、他人の情報が見える事故と、メモリの無駄づかいの両方につながります。手元で1人で試しているうちは、まず気づけません。"
         }
       ]
     },

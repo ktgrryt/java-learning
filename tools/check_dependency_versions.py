@@ -51,6 +51,7 @@ WATCH = {
     'jakarta.platform:jakarta.jakartaee-api': 'Jakarta EE API',
     'org.eclipse.microprofile.health:microprofile-health-api': 'MicroProfile Health',
     'org.postgresql:postgresql': 'PostgreSQL JDBCドライバ',
+    'org.hibernate.orm:hibernate-core': 'Hibernate ORM',
     'org.junit.jupiter:junit-jupiter': 'JUnit Jupiter',
     'org.apache.maven.plugins:maven-surefire-plugin': 'Maven Surefire',
     'org.apache.maven.plugins:maven-compiler-plugin': 'Maven Compiler',
