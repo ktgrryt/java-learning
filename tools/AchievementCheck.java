@@ -10,7 +10,7 @@ import java.util.Set;
 
 /**
  * スペシャルアイテム25種（達成型・天井付き抽選・節目型5種・全8編制覇レリック）の解放条件と
- * 新メカニクス（満席ラッシュ・VIP客・連鎖・隠しレシピ・復習ブースト・同時発動ボーナス・1枚1効果）を確かめる。
+ * 新メカニクス（満席ラッシュ・VIP客・連鎖・復習ブースト・同時発動ボーナス・1枚1効果）を確かめる。
  */
 public final class AchievementCheck {
 
@@ -73,13 +73,12 @@ public final class AchievementCheck {
     }
 
     /**
-     * 連鎖する大当たり・抽選で来るVIP客・隠しレシピ。
+     * 連鎖する大当たり・抽選で来るVIP客。
      *
      * <p>どれも「いつ来るか」を予告せず、どの報酬にも同じだけ掛かる。コインのために問題や章を残したり、
      * 解く順番を変えたりする理由を作らないため。</p>
      */
-    @SuppressWarnings("unchecked")
-    private static void luckyChainsVipAndRecipes() throws Exception {
+    private static void luckyChainsAndVip() throws Exception {
         Path dir = Files.createTempDirectory("jq-luck-");
         Path file = dir.resolve("progress.json");
         try {
@@ -132,34 +131,6 @@ public final class AchievementCheck {
             }
             check("次にいつ来るかを画面へ渡さない",
                     cafeOf(new ProgressStore(file)).containsKey("vipNextIn"), false);
-
-            // 隠しレシピ: 片方だけでは手がかり、そろうと全部の報酬に同じだけ掛かる
-            Files.writeString(file, "{\"cafe\":{\"economyVersion\":47,\"cash\":1000000,"
-                    + "\"ownedDecor\":[\"striperug\"]}}");
-            ProgressStore shop = new ProgressStore(file);
-            check("そろう前は見つかっていない", ((List<?>) cafeOf(shop).get("recipes")).isEmpty(), true);
-            List<Map<String, Object>> hints =
-                    (List<Map<String, Object>>) cafeOf(shop).get("recipeHints");
-            check("あと1つのレシピは、名前を伏せた手がかりになる",
-                    hints.size() == 1 && hints.get(0).keySet().equals(Set.of("have", "missingKind")), true);
-            shop.purchaseCafeUpgrade("stamp_card");
-            shop.purchaseCafeUpgrade("welcome_mat");
-            if (((List<?>) cafeOf(shop).get("recipes")).size() != 1) {
-                throw new AssertionError("レシピがそろわない: " + cafeOf(shop).get("ownedUpgrades"));
-            }
-            double with = ((Number) cafeOf(shop).get("nextOrderCash")).doubleValue();
-            double multiplier = number(cafeOf(shop).get("recipeMultiplierBasisPoints")) / 10_000.0;
-            shop.flushNow();
-            Files.writeString(file, Files.readString(file).replace("\"striperug\"", "\"woodbench\""));
-            double without = ((Number) cafeOf(new ProgressStore(file)).get("nextOrderCash")).doubleValue();
-            check("レシピの倍率がコインに掛かる（×" + multiplier + "）",
-                    multiplier > 1 && Math.abs(with / without - multiplier) < 0.001, true);
-
-            // 下位の設備を飛ばして持つ昔の記録でも、材料がそろう（下位は後から買えない）
-            Files.writeString(file, "{\"cafe\":{\"economyVersion\":47,\"ownedUpgrades\":[\"infinite_java_brand\"]}}");
-            check("上位の設備を持っていれば、下位の設備も持っているとみなす",
-                    ((List<Map<String, Object>>) cafeOf(new ProgressStore(file)).get("recipes")).stream()
-                            .anyMatch(each -> "first_and_last".equals(each.get("id"))), true);
         } finally {
             Files.deleteIfExists(file);
             Files.deleteIfExists(dir);
@@ -521,7 +492,7 @@ public final class AchievementCheck {
                         effects.size() == allowed, true);
             }
 
-            luckyChainsVipAndRecipes();
+            luckyChainsAndVip();
 
             // ── 11. 飾り: 買う・付け替える・しまうが保存され、持っている数だけ居心地（コイン）が上がる ──
             Path decorDir = Files.createTempDirectory("jq-decor-");

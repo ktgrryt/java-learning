@@ -685,7 +685,6 @@ function connect(url) {
     await wait(300);
     const bought = await cafe();
     const boughtLabel = label();
-    const recipeToast = document.getElementById('toast').innerText.replace(/\\s+/g, ' ');
     sides.push(seen());
     const focused = (document.activeElement.dataset || {}).id;
     card('cupsign').click(); await wait(500);
@@ -700,19 +699,8 @@ function connect(url) {
     return { oneList, secretBefore, secretText, secretAfter, opened, insideLabel, shownPercent, comfort: none.comfortPercent, sides: sides.join(), focused, shown, cost: before.decor.find(d => d.id === 'boardsign').cost, paid: before.cash - bought.cash,
       passive: before.passiveCashPerMinute, first: placed(bought), boughtLabel, second, back: placed(back), pressed,
       swapPaid: mid.cash - back.cash, none: placed(none), noneLabel: label(),
-      kept: none.decor.filter(d => d.owned).map(d => d.id).join(), recipes: none.recipes.map(r => r.name).join(), recipeToast,
-      sales: [start.nextOrderCash / start.recipeMultiplierBasisPoints, none.nextOrderCash / none.recipeMultiplierBasisPoints] };
+      kept: none.decor.filter(d => d.owned).map(d => d.id).join(), sales: [start.nextOrderCash, none.nextOrderCash] };
   })()`);
-  const recipeBook = await ev(`(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
-    document.getElementById('cafeTabrecord').click(); await wait(400);
-    const cafe = (await (await fetch('/api/state')).json()).progress.cafe;
-    return 'found=' + (document.querySelectorAll('#cafePanelrecord .cafe-recipes li:not(.hint)').length === cafe.recipes.length)
-      + ' hints=' + (document.querySelectorAll('#cafePanelrecord .cafe-recipes li.hint').length === cafe.recipeHints.length) + ' '
-      + [...document.querySelectorAll('#cafePanelrecord .cafe-recipes li')].map(li => li.innerText.replace(/\\s+/g, ' ')).join(' / ');
-  })()`);
-  check(/手書きの店.*\+3%/.test(recipeBook) && recipeBook.indexOf('found=true hints=true') === 0,
-    '成長記録に、見つけた隠しレシピと、名前を伏せた手がかりが並ぶ', recipeBook);
   check(decor.oneList && decor.insideLabel.indexOf('夕暮れの港の絵') >= 0,
     '「飾り」には店内と店の外の飾りが1つの一覧に並び、店内の物を買うと店内に置かれる', decor);
   check(decor.secretBefore === 'cuckoo,stainedglass,persian,starrug,aquarium,grandpiano,cupsign,neonsign,terrace,swing,doghouse,fountain' && decor.secretText === '？？？'
@@ -728,9 +716,7 @@ function connect(url) {
   check(decor.none === '' && decor.kept === 'painting,boardsign,cupsign' && decor.noneLabel.indexOf('看板') < 0,
     'もう一度押すとしまえて、手元には残る', decor);
   check(decor.comfort === 6 && decor.shownPercent === '+6%' && Math.abs(decor.sales[1] / decor.sales[0] - 1.06) < 0.002,
-    '飾りを3つ買うと居心地が+6%になり、入るコインも6%増える（隠しレシピのぶんは除く）。しまっても減らない', decor);
-  check(decor.recipes.split(',').indexOf('手書きの店') >= 0 && /隠しレシピを発見.*手書きの店.*黒板の立て看板 ＋ 手書きのおすすめボード.*\+3%/.test(decor.recipeToast),
-    '組み合わせがそろうと、買い物の通知に隠しレシピの名前と効果が出る。飾りをしまっても消えない', decor);
+    '飾りを3つ買うと居心地が+6%になり、入るコインも6%増える。しまっても減らない', decor);
 
   // ── 自動売上（tickが回って加算されるか）────────────────────
   const passive = await ev(`(async () => {

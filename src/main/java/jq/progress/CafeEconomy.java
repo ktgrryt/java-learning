@@ -93,10 +93,10 @@ final class CafeEconomy {
      */
     private static final int VIP_GUEST_CHANCE_PER_MILLE = 125;
     /**
-     * 大当たりが連鎖する割合（%）。隠しレシピで少し上がる。
+     * 大当たりが連鎖する割合（%）。
      *
      * <p>これに1回ごとの倍率（×3）を掛けた値が1を超えると平均が定まらず、めったに起きない長い連鎖が全員の
-     * 平均を決めてしまう。{@code tools/simulate-cafe.sh} が、レシピを全部そろえても1未満であることを見る。</p>
+     * 平均を決めてしまう。{@code tools/simulate-cafe.sh} が、1未満であることを見る。</p>
      */
     private static final int LUCKY_CHAIN_PERCENT = 20;
     /** 連鎖の打ち切り。計算を終わらせるためだけのもので、ふつうは届かない。 */
@@ -108,8 +108,6 @@ final class CafeEconomy {
     private static final int ITEM_HINTS_START = 3;
     private static final int ITEM_HINTS_STEP = 2;
     private static final int ITEM_HINTS_MAX = 6;
-    /** 隠しレシピの手がかりを一度に見せる数。 */
-    private static final int RECIPE_HINTS_MAX = 4;
 
     /** アイテム解放しきい値。序盤〜終盤まで自然な学習で出会える設定。 */
     private static final int CONBO_STARS_UNLOCK = 20;
@@ -154,7 +152,7 @@ final class CafeEconomy {
      */
     private static final int ENDGAME_INVESTMENT_START_STARS = 580;
     private static final int ENDGAME_INVESTMENT_STAR_INTERVAL = 15;
-    private static final double ENDGAME_INVESTMENT_BASE_COST = 3e16;
+    private static final double ENDGAME_INVESTMENT_BASE_COST = 8e15;
     private static final double ENDGAME_INVESTMENT_STEP = 1.6;
     private static final int ENDGAME_INVESTMENT_BONUS_PERCENT_PER_LEVEL = 15;
     private static final int ENDGAME_INVESTMENT_FULL_LEVELS = 6;
@@ -167,8 +165,8 @@ final class CafeEconomy {
             {2, 4, 8, 14, 24, 40, 68, 115, 190, 310, 500, 800, 1_280, 1_600, 1_850, MAX_CAFE_STORES};
 
     /** 5店からの出店費（店舗数の累乗）。 */
-    private static final double EXPANSION_COST_BASE = 1_000.0;
-    private static final double EXPANSION_COST_EXPONENT = 4.3;
+    private static final double EXPANSION_COST_BASE = 1_200.0;
+    private static final double EXPANSION_COST_EXPONENT = 4.15;
 
     private static final String[] MAIN_TRACKS = {"sales", "cups", "chapter", "tips", "review"};
     private static final long MAX_PASSIVE_TICK_MILLIS = 10_000L;
@@ -650,10 +648,6 @@ final class CafeEconomy {
         cafe.put("reviewBrandBasisPoints", cafeReviewBrandBasisPoints());
         cafe.put("reviewedTasks", cafeMasteryTasks.size());
 
-        cafe.put("recipes", recipesToClientJson());
-        cafe.put("recipeHints", recipeHintsToClientJson());
-        cafe.put("recipeMultiplierBasisPoints", Math.round(10_000.0 * recipeCashMultiplier()));
-
         // 系統バランス覚醒
         cafe.put("minEquipmentRank", minRank);
         cafe.put("synergyMultiplierBasisPoints", synergy == null ? 10_000 : synergy.multiplierBasisPoints());
@@ -671,7 +665,7 @@ final class CafeEconomy {
         cafe.put("rushMultiplierPercent", currentRushMultiplierPercent());
         boolean vipOwned = ownedItemWithEffect("vip_guest") != null;
         cafe.put("vipOwned", vipOwned);
-        cafe.put("vipChancePerMille", vipOwned ? vipChancePerMille() : 0);
+        cafe.put("vipChancePerMille", vipOwned ? VIP_GUEST_CHANCE_PER_MILLE : 0);
         boolean comboOwned = ownedItemWithEffect("task_combo") != null;
         int comboNextIn = comboOwned
                 ? (int) (TASK_COMBO_INTERVAL - (cafeTaskRewardCount % TASK_COMBO_INTERVAL))
@@ -854,17 +848,14 @@ final class CafeEconomy {
 
     /**
      * 指定設備を1段購入した場合の1問売上プレビュー（系統覚醒の切り上がりも反映）。
-     * 隠しレシピがそろうぶんは入れない。買ってからのお楽しみが、買う前の数字で分かってしまうため。
      */
     private double projectOrderCashWithUpgrade(CafeUpgrade candidate, CafeLearningProgress learning) {
-        double recipes = recipeCashMultiplier();
         boolean wasOwned = cafeUpgrades.contains(candidate.id());
         if (!wasOwned) {
             cafeUpgrades.add(candidate.id());
         }
         try {
-            return Math.floor(cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning)
-                    * (recipes / recipeCashMultiplier()));
+            return cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
         } finally {
             if (!wasOwned) {
                 cafeUpgrades.remove(candidate.id());
@@ -1790,100 +1781,13 @@ final class CafeEconomy {
     }
 
     private boolean isVipVisit(long sequence) {
-        return isLuckyValue(sequence ^ ((long) "vip_guest_card".hashCode() << 32), vipChancePerMille(), 1_000L);
+        return isLuckyValue(sequence ^ ((long) "vip_guest_card".hashCode() << 32), VIP_GUEST_CHANCE_PER_MILLE, 1_000L);
     }
 
     /** 大当たりが連鎖する確率（%）。黄金のラッキーコインが無ければ0。 */
     private int luckyChainPercent() {
         CafeItem golden = ownedItemWithEffect("super_lucky");
-        return golden == null ? 0
-                : LUCKY_CHAIN_PERCENT + recipeEffectTotal(CafeCatalog.RECIPE_CHAIN);
-    }
-
-    private int vipChancePerMille() {
-        return VIP_GUEST_CHANCE_PER_MILLE + 10 * recipeEffectTotal(CafeCatalog.RECIPE_VIP);
-    }
-
-    // ------------------------------------------------------------ 隠しレシピ
-
-    /**
-     * その材料を持っているか。材料は「種類:id」で書く。
-     *
-     * <p>置いてあるかどうかは見ない。見た目は好みで選べるままにし、章を終える前に付け替える、という手間も作らない。
-     * 設備と自動営業は、上位の物を持っていれば持っているとみなす（昔の記録には、下位を飛ばして持つものがあり、
-     * 下位は後から買えないため）。</p>
-     */
-    private boolean hasRecipePart(String part) {
-        String id = part.substring(part.indexOf(':') + 1);
-        return switch (part.substring(0, part.indexOf(':'))) {
-            case "gear" -> {
-                CafeUpgrade gear = CafeCatalog.UPGRADE_BY_ID.get(id);
-                CafeUpgrade current = currentCafeUpgrade(gear.effectType());
-                yield current != null && current.tier() >= gear.tier();
-            }
-            case "auto" -> {
-                CafeAutomation current = currentCafeAutomation();
-                yield current != null && current.tier() >= CafeCatalog.AUTOMATION_BY_ID.get(id).tier();
-            }
-            case "decor" -> cafeDecor.contains(id);
-            case "item" -> cafeItems.contains(id);
-            default -> throw new IllegalStateException("レシピの材料の種類が不正です: " + part);
-        };
-    }
-
-    private boolean isRecipeComplete(CafeCatalog.CafeRecipe recipe) {
-        return recipe.parts().stream().allMatch(this::hasRecipePart);
-    }
-
-    /** そろったレシピの、コインの倍率を掛け合わせたもの。どの報酬にも同じだけ掛かる。 */
-    private double recipeCashMultiplier() {
-        double multiplier = 1.0;
-        for (CafeCatalog.CafeRecipe recipe : CafeCatalog.RECIPES) {
-            if (recipe.effectType().equals(CafeCatalog.RECIPE_CASH) && isRecipeComplete(recipe)) {
-                multiplier *= (100.0 + recipe.value()) / 100.0;
-            }
-        }
-        return multiplier;
-    }
-
-    private int recipeEffectTotal(String effectType) {
-        int total = 0;
-        for (CafeCatalog.CafeRecipe recipe : CafeCatalog.RECIPES) {
-            if (recipe.effectType().equals(effectType) && isRecipeComplete(recipe)) {
-                total += recipe.value();
-            }
-        }
-        return total;
-    }
-
-    private List<Object> recipesToClientJson() {
-        List<Object> found = new ArrayList<>();
-        for (CafeCatalog.CafeRecipe recipe : CafeCatalog.RECIPES) {
-            if (isRecipeComplete(recipe)) {
-                found.add(Map.of("id", recipe.id(), "name", recipe.name(), "emoji", recipe.emoji(),
-                        "effectType", recipe.effectType(), "value", recipe.value(),
-                        "parts", recipe.parts().stream().map(CafeCatalog::recipePartName).toList()));
-            }
-        }
-        return found;
-    }
-
-    /**
-     * あと1つでそろうレシピの手がかり。持っている物の名前と、足りない物の種類だけを渡す。
-     * 名前・効果・全部で何種類あるかは、見つけるまでの楽しみにする。
-     */
-    private List<Object> recipeHintsToClientJson() {
-        List<Object> hints = new ArrayList<>();
-        for (CafeCatalog.CafeRecipe recipe : CafeCatalog.RECIPES) {
-            List<String> missing = recipe.parts().stream().filter(part -> !hasRecipePart(part)).toList();
-            if (missing.size() == 1 && hints.size() < RECIPE_HINTS_MAX) {
-                hints.add(Map.of(
-                        "have", recipe.parts().stream().filter(this::hasRecipePart)
-                                .map(CafeCatalog::recipePartName).toList(),
-                        "missingKind", CafeCatalog.recipePartKind(missing.get(0))));
-            }
-        }
-        return hints;
+        return golden == null ? 0 : LUCKY_CHAIN_PERCENT;
     }
 
     private static boolean isLuckyUnlockHit(long seed, long sequence) {
@@ -1919,7 +1823,7 @@ final class CafeEconomy {
         if (luckyCoin == null) {
             return 0;
         }
-        int base = luckyCoin.effectValue("lucky_chance") + recipeEffectTotal(CafeCatalog.RECIPE_LUCKY);
+        int base = luckyCoin.effectValue("lucky_chance");
         CafeItem parallelBonus = ownedItemWithEffect("lucky_chance_bonus");
         return parallelBonus == null ? base : base + parallelBonus.effectValue("lucky_chance_bonus");
     }
@@ -2029,7 +1933,7 @@ final class CafeEconomy {
         cash = applyBasisPoints(cash, synergyMultiplierBasisPoints());
         cash = applyBasisPoints(cash, cafeBrandMultiplierBasisPoints(learning));
         cash = applyPercent(cash, 100L + cafeComfortPercent());
-        return Math.floor(cash * recipeCashMultiplier());
+        return Math.floor(cash);
     }
 
     /** 飾りが上げた店の居心地（%）。どれを置いているかには関係なく、持っている数で決まる。 */

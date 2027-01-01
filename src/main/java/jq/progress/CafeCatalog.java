@@ -162,135 +162,135 @@ final class CafeCatalog {
 
             // Rank 6
             new CafeUpgrade("pos", "POSレジ", "🖥️",
-                    "販売データで価格を最適化 · 注文売上 +260%", 93_000_000L, 6, "sales", 260),
+                    "販売データで価格を最適化 · 注文売上 +260%", 87_000_000L, 6, "sales", 260),
             new CafeUpgrade("mobile", "モバイルオーダー端末", "📱",
-                    "店外からの注文も受ける · 毎注文 +15,000杯", 200_000_000L, 6, "cups", 15_000),
+                    "店外からの注文も受ける · 毎注文 +15,000杯", 180_000_000L, 6, "cups", 15_000),
             new CafeUpgrade("subscription", "豆の定期便", "📦",
-                    "章末に定期購入が入る · 章ボーナス +370%", 62_000_000L, 6, "chapter", 370),
+                    "章末に定期購入が入る · 章ボーナス +370%", 59_000_000L, 6, "chapter", 370),
             new CafeUpgrade("barista_school", "バリスタ講座の教卓", "🎓",
                     "正解の価値を伝える接客 · 正解チップ +580%", 29_000_000L, 6, "tips", 580),
             new CafeUpgrade("commuter_pass", "リピーター手帳の書見台", "📔",
-                    "通うほど厚くなる記録 · 復習報酬 +48%", 50_000_000L, 6, "review", 48),
+                    "通うほど厚くなる記録 · 復習報酬 +48%", 48_000_000L, 6, "review", 48),
 
             // Rank 7
             new CafeUpgrade("second_store", "フランチャイズ記念カップ", "☕",
-                    "全店の販売戦略を統一する · 注文売上 +355%", 930_000_000L, 7, "sales", 355),
+                    "全店の販売戦略を統一する · 注文売上 +355%", 750_000_000L, 7, "sales", 355),
             new CafeUpgrade("delivery", "デリバリーの受け渡し棚", "🛍️",
-                    "広い地域の注文へ対応 · 毎注文 +26,000杯", 2_000_000_000L, 7, "cups", 26_000),
+                    "広い地域の注文へ対応 · 毎注文 +26,000杯", 1_500_000_000L, 7, "cups", 26_000),
             new CafeUpgrade("factory", "焙煎パッキングライン", "🏭",
-                    "章末に全店へ豆を出荷 · 章ボーナス +510%", 620_000_000L, 7, "chapter", 510),
+                    "章末に全店へ豆を出荷 · 章ボーナス +510%", 510_000_000L, 7, "chapter", 510),
             new CafeUpgrade("vip_counter", "VIPの一人掛けソファ", "💎",
-                    "クイズ好きの特別席 · 正解チップ +780%", 290_000_000L, 7, "tips", 780),
+                    "クイズ好きの特別席 · 正解チップ +780%", 250_000_000L, 7, "tips", 780),
             new CafeUpgrade("daily_newsletter", "復習ラウンジのベル", "🛎️",
-                    "読み返す客を呼び戻す · 復習報酬 +54%", 510_000_000L, 7, "review", 54),
+                    "読み返す客を呼び戻す · 復習報酬 +54%", 420_000_000L, 7, "review", 54),
 
             // Rank 8
             new CafeUpgrade("flagship_store", "フラッグシップ・ロースター", "🏅",
-                    "街の名所になり客単価上昇 · 注文売上 +470%", 9_700_000_000L, 8, "sales", 470),
+                    "街の名所になり客単価上昇 · 注文売上 +470%", 6_700_000_000L, 8, "sales", 470),
             new CafeUpgrade("robot_barista", "ロボットバリスタ", "🤖",
-                    "大量注文を正確に抽出 · 毎注文 +42,000杯", 21_000_000_000L, 8, "cups", 42_000),
+                    "大量注文を正確に抽出 · 毎注文 +42,000杯", 14_000_000_000L, 8, "cups", 42_000),
             new CafeUpgrade("catering", "ケータリングのビュッフェ台", "🍽️",
-                    "章末に大型注文を獲得 · 章ボーナス +680%", 6_600_000_000L, 8, "chapter", 680),
+                    "章末に大型注文を獲得 · 章ボーナス +680%", 4_600_000_000L, 8, "chapter", 680),
             new CafeUpgrade("concierge", "コンシェルジュデスク", "🤵",
-                    "知識に合わせて一杯を提案 · 正解チップ +1,020%", 3_100_000_000L, 8, "tips", 1_020),
+                    "知識に合わせて一杯を提案 · 正解チップ +1,020%", 2_300_000_000L, 8, "tips", 1_020),
             new CafeUpgrade("habit_app", "記憶のアーカイブ棚", "🗂️",
-                    "学びをいつでも取り出せる · 復習報酬 +60%", 5_900_000_000L, 8, "review", 60),
+                    "学びをいつでも取り出せる · 復習報酬 +60%", 4_200_000_000L, 8, "review", 60),
 
             // Rank 9
             new CafeUpgrade("airport_store", "空港ラウンジの案内板", "✈️",
-                    "世界の旅行客へ販売 · 注文売上 +610%", 110_000_000_000L, 9, "sales", 610),
+                    "世界の旅行客へ販売 · 注文売上 +610%", 64_000_000_000L, 9, "sales", 610),
             new CafeUpgrade("smart_kitchen", "スマートキッチン", "🦾",
-                    "全工程を自動連携 · 毎注文 +65,000杯", 230_000_000_000L, 9, "cups", 65_000),
+                    "全工程を自動連携 · 毎注文 +65,000杯", 130_000_000_000L, 9, "cups", 65_000),
             new CafeUpgrade("coffee_festival", "コーヒーフェスの試飲カウンター", "🎆",
-                    "章末に街じゅうを集客 · 章ボーナス +890%", 72_000_000_000L, 9, "chapter", 890),
+                    "章末に街じゅうを集客 · 章ボーナス +890%", 44_000_000_000L, 9, "chapter", 890),
             new CafeUpgrade("members_lounge", "会員制ラウンジのソファ", "🛋️",
-                    "正解を語り合う上質な席 · 正解チップ +1,320%", 34_000_000_000L, 9, "tips", 1_320),
+                    "正解を語り合う上質な席 · 正解チップ +1,320%", 22_000_000_000L, 9, "tips", 1_320),
             new CafeUpgrade("mentor_club", "記憶を寝かせる大時計", "🕰️",
-                    "時間をかけて記憶を寝かせる · 復習報酬 +65%", 76_000_000_000L, 9, "review", 65),
+                    "時間をかけて記憶を寝かせる · 復習報酬 +65%", 46_000_000_000L, 9, "review", 65),
 
             // Rank 10
             new CafeUpgrade("global_brand", "世界ブランドの地球儀", "🌍",
-                    "世界共通の一杯へ · 注文売上 +770%", 1_200_000_000_000L, 10, "sales", 770),
+                    "世界共通の一杯へ · 注文売上 +770%", 610_000_000_000L, 10, "sales", 770),
             new CafeUpgrade("coffee_lab", "全自動コーヒーラボ", "🧪",
-                    "研究設備で超大量抽出 · 毎注文 +97,500杯", 2_600_000_000_000L, 10, "cups", 97_500),
+                    "研究設備で超大量抽出 · 毎注文 +97,500杯", 1_200_000_000_000L, 10, "cups", 97_500),
             new CafeUpgrade("world_expo", "EXPOの観覧車ディスプレイ", "🎡",
-                    "章末に世界規模の注文 · 章ボーナス +1,150%", 810_000_000_000L, 10, "chapter", 1_150),
+                    "章末に世界規模の注文 · 章ボーナス +1,150%", 420_000_000_000L, 10, "chapter", 1_150),
             new CafeUpgrade("founders_club", "創業者クラブのグラスタワー", "🥂",
-                    "最高の学びへ最大級の祝福 · 正解チップ +1,700%", 380_000_000_000L, 10, "tips", 1_700),
+                    "最高の学びへ最大級の祝福 · 正解チップ +1,700%", 210_000_000_000L, 10, "tips", 1_700),
             new CafeUpgrade("learning_retreat", "復習ライブラリー", "📕",
-                    "読み返しを店の看板にする · 復習報酬 +70%", 940_000_000_000L, 10, "review", 70),
+                    "読み返しを店の看板にする · 復習報酬 +70%", 480_000_000_000L, 10, "review", 70),
 
             // Rank 11
             new CafeUpgrade("quantum_campaign", "量子ホログラム看板", "🪐",
-                    "開発者コミュニティ全体へ届ける · 注文売上 +960%", 13_000_000_000_000L, 11, "sales", 960),
+                    "開発者コミュニティ全体へ届ける · 注文売上 +960%", 5_700_000_000_000L, 11, "sales", 960),
             new CafeUpgrade("orbital_roastery", "軌道ロースタリー", "🛰️",
-                    "軌道上の巨大設備で抽出 · 毎注文 +142,500杯", 28_000_000_000_000L, 11, "cups", 142_500),
+                    "軌道上の巨大設備で抽出 · 毎注文 +142,500杯", 12_000_000_000_000L, 11, "cups", 142_500),
             new CafeUpgrade("developer_summit", "開発者サミットのステージ", "🧑‍🚀",
-                    "章末に世界の学習者が集う · 章ボーナス +1,480%", 8_800_000_000_000L, 11, "chapter", 1_480),
+                    "章末に世界の学習者が集う · 章ボーナス +1,480%", 3_900_000_000_000L, 11, "chapter", 1_480),
             new CafeUpgrade("knowledge_vault", "知識の宝箱", "💰",
-                    "正解の知識を価値ある体験へ · 正解チップ +2,200%", 4_100_000_000_000L, 11, "tips", 2_200),
+                    "正解の知識を価値ある体験へ · 正解チップ +2,200%", 1_900_000_000_000L, 11, "tips", 2_200),
             new CafeUpgrade("learning_guild", "世界リピーター大全集", "📚",
-                    "思い出す文化を世界へ · 復習報酬 +74%", 12_000_000_000_000L, 11, "review", 74),
+                    "思い出す文化を世界へ · 復習報酬 +74%", 5_100_000_000_000L, 11, "review", 74),
 
             // Rank 12
             new CafeUpgrade("java_legacy", "Javaレガシーの黄金カップ像", "🏛️",
-                    "積み重ねた学びを永続するブランドへ · 注文売上 +1,180%", 140_000_000_000_000L, 12, "sales", 1_180),
+                    "積み重ねた学びを永続するブランドへ · 注文売上 +1,180%", 53_000_000_000_000L, 12, "sales", 1_180),
             new CafeUpgrade("planetary_brew", "惑星間ブリューシステム", "🚀",
-                    "惑星規模の注文を同時抽出 · 毎注文 +200,000杯", 300_000_000_000_000L, 12, "cups", 200_000),
+                    "惑星規模の注文を同時抽出 · 毎注文 +200,000杯", 110_000_000_000_000L, 12, "cups", 200_000),
             new CafeUpgrade("mastery_congress", "マスタリー会議の円卓", "🎓",
-                    "全章の学びを祝う大型イベント · 章ボーナス +1,900%", 96_000_000_000_000L, 12, "chapter", 1_900),
+                    "全章の学びを祝う大型イベント · 章ボーナス +1,900%", 37_000_000_000_000L, 12, "chapter", 1_900),
             new CafeUpgrade("hall_of_fame_counter", "殿堂の大トロフィー", "🏆",
-                    "最高難度の正解を盛大に祝う · 正解チップ +2,800%", 45_000_000_000_000L, 12, "tips", 2_800),
+                    "最高難度の正解を盛大に祝う · 正解チップ +2,800%", 18_000_000_000_000L, 12, "tips", 2_800),
             new CafeUpgrade("lifelong_academy", "長期記憶ロースタリー", "♾️",
-                    "忘れない学びを完成させる · 復習報酬 +78%", 140_000_000_000_000L, 12, "review", 78),
+                    "忘れない学びを完成させる · 復習報酬 +78%", 53_000_000_000_000L, 12, "review", 78),
 
             // Rank 13
             new CafeUpgrade("cloud_brand_mesh", "クラウドメッシュ塔", "☁️",
-                    "世界中の店舗へリアルタイム展開 · 注文売上 +1,440%", 1_400_000_000_000_000L, 13, "sales", 1_440),
+                    "世界中の店舗へリアルタイム展開 · 注文売上 +1,440%", 440_000_000_000_000L, 13, "sales", 1_440),
             new CafeUpgrade("hyper_extractor", "ハイパー抽出クラスター", "⚡",
-                    "分散ノードで超高速抽出 · 毎注文 +270,000杯", 2_900_000_000_000_000L, 13, "cups", 270_000),
+                    "分散ノードで超高速抽出 · 毎注文 +270,000杯", 900_000_000_000_000L, 13, "cups", 270_000),
             new CafeUpgrade("galactic_tasting", "銀河テイスティングバー", "🌌",
-                    "星系規模の章制覇フェス · 章ボーナス +2,450%", 910_000_000_000_000L, 13, "chapter", 2_450),
+                    "星系規模の章制覇フェス · 章ボーナス +2,450%", 300_000_000_000_000L, 13, "chapter", 2_450),
             new CafeUpgrade("oracle_salon", "オラクルの水晶玉", "🔮",
-                    "閃きの一杯を星々へ届ける · 正解チップ +3,600%", 430_000_000_000_000L, 13, "tips", 3_600),
+                    "閃きの一杯を星々へ届ける · 正解チップ +3,600%", 150_000_000_000_000L, 13, "tips", 3_600),
             new CafeUpgrade("neural_recall_bar", "ニューラル記憶バー", "🧠",
-                    "復習の閃きを定着させる · 復習報酬 +81%", 1_500_000_000_000_000L, 13, "review", 81),
+                    "復習の閃きを定着させる · 復習報酬 +81%", 480_000_000_000_000L, 13, "review", 81),
 
             // Rank 14
             new CafeUpgrade("stellar_franchise", "星間フランチャイズの天球儀", "🌟",
-                    "銀河標準のコーヒーブランドへ · 注文売上 +1,740%", 11_000_000_000_000_000L, 14, "sales", 1_740),
+                    "銀河標準のコーヒーブランドへ · 注文売上 +1,740%", 3_200_000_000_000_000L, 14, "sales", 1_740),
             new CafeUpgrade("dyson_roaster", "ダイソン球ロースター", "☀️",
-                    "恒星エネルギーで一括焙煎 · 毎注文 +350,000杯", 24_000_000_000_000_000L, 14, "cups", 350_000),
+                    "恒星エネルギーで一括焙煎 · 毎注文 +350,000杯", 6_400_000_000_000_000L, 14, "cups", 350_000),
             new CafeUpgrade("nebula_carnival", "星雲のカップオルゴール", "🎠",
-                    "銀河じゅうから客が集まる祭典 · 章ボーナス +3,150%", 7_700_000_000_000_000L, 14, "chapter", 3_150),
+                    "銀河じゅうから客が集まる祭典 · 章ボーナス +3,150%", 2_200_000_000_000_000L, 14, "chapter", 3_150),
             new CafeUpgrade("celestial_bar", "星天バーカウンター", "🌠",
-                    "宇宙一のクイズ接待席 · 正解チップ +4,600%", 3_600_000_000_000_000L, 14, "tips", 4_600),
+                    "宇宙一のクイズ接待席 · 正解チップ +4,600%", 1_100_000_000_000_000L, 14, "tips", 4_600),
             new CafeUpgrade("eternal_study_hall", "永遠の復習回廊", "🏛️",
-                    "過去すべての学びを輝かせる · 復習報酬 +84%", 13_000_000_000_000_000L, 14, "review", 84),
+                    "過去すべての学びを輝かせる · 復習報酬 +84%", 3_700_000_000_000_000L, 14, "review", 84),
 
             // Rank 15
             new CafeUpgrade("chrono_brand", "時空の大砂時計", "⏳",
-                    "時代を超えて愛される一杯 · 注文売上 +2,060%", 71_000_000_000_000_000L, 15, "sales", 2_060),
+                    "時代を超えて愛される一杯 · 注文売上 +2,060%", 18_000_000_000_000_000L, 15, "sales", 2_060),
             new CafeUpgrade("singularity_brewer", "特異点ブリュワー", "🌀",
-                    "物理限界を超える同時抽出 · 毎注文 +430,000杯", 150_000_000_000_000_000L, 15, "cups", 430_000),
+                    "物理限界を超える同時抽出 · 毎注文 +430,000杯", 36_000_000_000_000_000L, 15, "cups", 430_000),
             new CafeUpgrade("multiverse_expo", "マルチバースの門", "🪐",
-                    "並行世界から注文が殺到 · 章ボーナス +4,000%", 48_000_000_000_000_000L, 15, "chapter", 4_000),
+                    "並行世界から注文が殺到 · 章ボーナス +4,000%", 12_000_000_000_000_000L, 15, "chapter", 4_000),
             new CafeUpgrade("transcendent_counter", "超越の知恵の樹", "🌳",
-                    "極まった知識へ至高のチップ · 正解チップ +6,000%", 23_000_000_000_000_000L, 15, "tips", 6_000),
+                    "極まった知識へ至高のチップ · 正解チップ +6,000%", 6_100_000_000_000_000L, 15, "tips", 6_000),
             new CafeUpgrade("akashic_roast", "アカシック記憶の結晶", "🔷",
-                    "すべての知識を香りへ刻む · 復習報酬 +86%", 91_000_000_000_000_000L, 15, "review", 86),
+                    "すべての知識を香りへ刻む · 復習報酬 +86%", 22_000_000_000_000_000L, 15, "review", 86),
 
             // Rank 16
             new CafeUpgrade("infinite_java_brand", "無限Javaの祭壇", "👑",
-                    "宇宙で最も有名なコーヒー伝説 · 注文売上 +2,400%", 270_000_000_000_000_000L, 16, "sales", 2_400),
+                    "宇宙で最も有名なコーヒー伝説 · 注文売上 +2,400%", 61_000_000_000_000_000L, 16, "sales", 2_400),
             new CafeUpgrade("omega_brew_engine", "オメガ抽出エンジン", "🌌",
-                    "全宇宙の注文を一瞬で満たす · 毎注文 +512,000杯", 560_000_000_000_000_000L, 16, "cups", 512_000),
+                    "全宇宙の注文を一瞬で満たす · 毎注文 +512,000杯", 120_000_000_000_000_000L, 16, "cups", 512_000),
             new CafeUpgrade("grand_genesis_fest", "創世の灯火台", "🎇",
-                    "すべての章制覇を祝う究極の宴 · 章ボーナス +5,200%", 250_000_000_000_000_000L, 16, "chapter", 5_200),
+                    "すべての章制覇を祝う究極の宴 · 章ボーナス +5,200%", 58_000_000_000_000_000L, 16, "chapter", 5_200),
             new CafeUpgrade("zenith_quiz_throne", "至高の閃き玉座", "👑",
-                    "全知の正解へ究極の祝福 · 正解チップ +8,000%", 120_000_000_000_000_000L, 16, "tips", 8_000),
+                    "全知の正解へ究極の祝福 · 正解チップ +8,000%", 28_000_000_000_000_000L, 16, "tips", 8_000),
             new CafeUpgrade("immortal_memory_vault", "不滅の記憶ロースタリー", "♾️",
-                    "決して忘れない学びの頂点 · 復習報酬 +88%", 340_000_000_000_000_000L, 16, "review", 88));
+                    "決して忘れない学びの頂点 · 復習報酬 +88%", 76_000_000_000_000_000L, 16, "review", 88));
 
     /**
      * スペシャルアイテム25種。序盤〜全8編制覇の最後まで空白なく登場し、
@@ -346,61 +346,61 @@ final class CafeCatalog {
                     List.of(fx("expansion_discount", 25))),
             new CafeItem("vip_guest_card", "VIP招待状", "🎩",
                     "8回に1回ほど、学習報酬を受け取るときにVIP客が来店！獲得コインが×4倍（いつ来るかはお楽しみ）",
-                    210_000_000L, 190, 400_000_000L, "",
+                    190_000_000L, 190, 400_000_000L, "",
                     List.of(fx("vip_guest", 400))),
             new CafeItem("java_relic", "マイスター工具箱", "🧰",
                     "すべての設備の費用がいつでも20%OFF",
-                    1_700_000_000L, 240, 2_500_000_000L, "",
+                    1_300_000_000L, 240, 2_500_000_000L, "",
                     List.of(fx("equipment_discount", 20))),
             new CafeItem("espresso_synergy", "極上エスプレッソの雫", "⚡",
                     "コンボ・ラッキー・ラッシュ・VIPが2つ以上同時発動すると、さらに×2倍！",
-                    32_000_000_000L, 310, 40_000_000_000L, "",
+                    20_000_000_000L, 310, 40_000_000_000L, "",
                     List.of(fx("combo_synergy", 2))),
             new CafeItem("golden_lucky_coin", "黄金のラッキーコイン", "👑",
                     "大当たりのたび、20%の確率で連鎖してさらに×3倍！連鎖は何回でも続く（2連鎖で×45倍、3連鎖で×135倍…）",
-                    560_000_000_000L, 380, 600_000_000_000L, "",
+                    300_000_000_000L, 380, 600_000_000_000L, "",
                     List.of(fx("super_lucky", 3))),
             new CafeItem("quiz_festival_pass", "復習ノート", "📖",
                     "復習で上がるブランド倍率の伸びが×4倍",
-                    8_500_000_000_000L, 0, 0L, "review_200",
+                    3_800_000_000_000L, 0, 0L, "review_200",
                     List.of(fx("review_brand_multiplier", 4))),
             new CafeItem("lifelong_trophy", "生涯学習トロフィー", "🏆",
                     "所持しているスペシャルアイテム1個につき、すべての学習報酬が+6%",
-                    140_000_000_000_000L, 0, 0L, "flawless_25",
+                    53_000_000_000_000L, 0, 0L, "flawless_25",
                     List.of(fx("item_count_bonus", 6))),
 
             // ── 全8編制覇の伝説レリック（どの順番で編を終えても解放！） ──
             new CafeItem("part_java_se", "オブジェクト指向ロースター", "☕",
                     "基礎の極み · すべての学習報酬が+40%（×1.4倍）",
-                    1_100_000_000L, 0, 0L, "part:java-se",
+                    850_000_000L, 0, 0L, "part:java-se",
                     List.of(fx("part_reward_percent", 40))),
             new CafeItem("part_advanced_java", "ストリーム抽出パイプライン", "🧭",
                     "標準APIの極み · 毎注文の提供杯数が×2倍",
-                    250_000_000_000L, 0, 0L, "part:advanced-java",
+                    140_000_000_000L, 0, 0L, "part:advanced-java",
                     List.of(fx("cups_multiplier", 2))),
             new CafeItem("part_practical_java", "並列スレッド抽出炉", "⚡",
                     "並行処理の極み · ラッキー大当たりの発生率が+7%（合計12%）",
-                    2_000_000_000_000L, 0, 0L, "part:practical-java",
+                    980_000_000_000L, 0, 0L, "part:practical-java",
                     List.of(fx("lucky_chance_bonus", 7))),
             new CafeItem("part_jakarta_ee", "エンタープライズ総本店の模型", "🏢",
                     "業務設計の極み · 店舗でもらえるコインの倍率が×1.4倍",
-                    49_000_000_000_000L, 0, 0L, "part:jakarta-ee",
+                    20_000_000_000_000L, 0, 0L, "part:jakarta-ee",
                     List.of(fx("store_multiplier_percent", 140))),
             new CafeItem("part_professional_java", "3大フレームワーク・ブレンド", "🚀",
                     "FW比較の極み · 「注文売上」の設備の効果が×1.5倍",
-                    470_000_000_000_000L, 0, 0L, "part:professional-java",
+                    160_000_000_000_000L, 0, 0L, "part:professional-java",
                     List.of(fx("sales_track_multiplier", 150))),
             new CafeItem("part_production_java", "ゼロダウンタイム管制塔", "🛡️",
                     "本番運用の極み · 満席ラッシュの倍率が×2.5 → ×4.5倍へ進化！",
-                    2_700_000_000_000_000L, 0, 0L, "part:production-java",
+                    840_000_000_000_000L, 0, 0L, "part:production-java",
                     List.of(fx("rush_upgrade_multiplier", 450))),
             new CafeItem("part_sdlc", "グランドアーキテクト設計図", "📋",
                     "開発工程の極み · すべての学習報酬が+60%（×1.6倍）",
-                    13_000_000_000_000_000L, 0, 0L, "part:sdlc",
+                    3_600_000_000_000_000L, 0, 0L, "part:sdlc",
                     List.of(fx("part_reward_percent_2", 60))),
             new CafeItem("part_business_capstone", "Javaマイスターの王冠", "👑",
                     "総合演習制覇の証 · すべての学習報酬が×2倍！",
-                    58_000_000_000_000_000L, 0, 0L, "part:business-capstone",
+                    15_000_000_000_000_000L, 0, 0L, "part:business-capstone",
                     List.of(fx("part_reward_percent_3", 100))));
 
     /** 達成型アイテムの解放条件。画面のカードや未発見図鑑のヒントにそのまま出す。 */
@@ -444,27 +444,27 @@ final class CafeCatalog {
             new CafeAutomation("unmanned_cafe", "自動会計レジ", "💳",
                     "提供後の会計まで自動化 · 学習1回分の1.7%/分", 28_000_000L, 5, 170),
             new CafeAutomation("serving_robot", "配膳ロボット", "🤖",
-                    "客席への提供も自動化 · 学習1回分の2.0%/分", 250_000_000L, 6, 200),
+                    "客席への提供も自動化 · 学習1回分の2.0%/分", 220_000_000L, 6, 200),
             new CafeAutomation("demand_ai", "AI需要予測モニター", "📈",
-                    "来店予測で作り置きを最適化 · 学習1回分の2.3%/分", 2_400_000_000L, 7, 230),
+                    "来店予測で作り置きを最適化 · 学習1回分の2.3%/分", 1_800_000_000L, 7, 230),
             new CafeAutomation("smart_store_control", "スマート店舗の管制デスク", "🛰️",
-                    "全設備を一括制御 · 学習1回分の2.6%/分", 26_000_000_000L, 8, 260),
+                    "全設備を一括制御 · 学習1回分の2.6%/分", 17_000_000_000L, 8, 260),
             new CafeAutomation("round_clock_cafe", "24時間コーヒー自販機", "🌙",
-                    "表示中の店舗運営を完全無人化 · 学習1回分の2.9%/分", 280_000_000_000L, 9, 290),
+                    "表示中の店舗運営を完全無人化 · 学習1回分の2.9%/分", 150_000_000_000L, 9, 290),
             new CafeAutomation("autonomous_cafe", "自律カフェブース", "🦾",
-                    "注文から提供まで自律運転 · 学習1回分の3.2%/分", 3_100_000_000_000L, 10, 320),
+                    "注文から提供まで自律運転 · 学習1回分の3.2%/分", 1_500_000_000_000L, 10, 320),
             new CafeAutomation("learning_grid", "学習グリッドの管制盤", "🌐",
-                    "世界の店舗を共同制御 · 学習1回分の3.5%/分", 35_000_000_000_000L, 11, 350),
+                    "世界の店舗を共同制御 · 学習1回分の3.5%/分", 14_000_000_000_000L, 11, 350),
             new CafeAutomation("mastery_ai", "マスタリーAIの頭脳", "🧠",
-                    "全店舗の注文を最適化 · 学習1回分の3.8%/分", 370_000_000_000_000L, 12, 380),
+                    "全店舗の注文を最適化 · 学習1回分の3.8%/分", 130_000_000_000_000L, 12, 380),
             new CafeAutomation("cloud_ops_core", "クラウド自律管制コア", "☁️",
-                    "複数リージョンを自動運用 · 学習1回分の4.1%/分", 3_500_000_000_000_000L, 13, 410),
+                    "複数リージョンを自動運用 · 学習1回分の4.1%/分", 1_100_000_000_000_000L, 13, 410),
             new CafeAutomation("orbital_dispatch", "軌道配送ドローンの充電ドック", "🛰️",
-                    "星間オーダーを即時配車 · 学習1回分の4.4%/分", 29_000_000_000_000_000L, 14, 440),
+                    "星間オーダーを即時配車 · 学習1回分の4.4%/分", 7_600_000_000_000_000L, 14, 440),
             new CafeAutomation("quantum_autopilot", "量子オートパイロット", "🌀",
-                    "需要を先読みして瞬時提供 · 学習1回分の4.7%/分", 180_000_000_000_000_000L, 15, 470),
+                    "需要を先読みして瞬時提供 · 学習1回分の4.7%/分", 42_000_000_000_000_000L, 15, 470),
             new CafeAutomation("eternal_mastery_ai", "永遠のマスタリーAI", "🌌",
-                    "宇宙規模の全店舗を完全自律運営 · 学習1回分の5%/分", 960_000_000_000_000_000L, 16, 500));
+                    "宇宙規模の全店舗を完全自律運営 · 学習1回分の5%/分", 200_000_000_000_000_000L, 16, 500));
 
     /** 飾りを置ける場所。inside なら店内。 */
     record DecorSlot(String name, boolean inside) {
@@ -503,116 +503,23 @@ final class CafeCatalog {
      */
     static final List<CafeDecor> DECOR = List.of(
             new CafeDecor("painting", "夕暮れの港の絵", "🖼️", "眺めていると、旅に出たくなります。", 30_000L, "wall"),
-            new CafeDecor("cuckoo", "からくり時計", "🕰️", "毎正時に、小鳥が顔を出します。", 510_000_000L, "wall"),
-            new CafeDecor("stainedglass", "カップのステンドグラス", "🪟", "差しこむ光まで、コーヒー色に。", 67_000_000_000_000L, "wall"),
+            new CafeDecor("cuckoo", "からくり時計", "🕰️", "毎正時に、小鳥が顔を出します。", 420_000_000L, "wall"),
+            new CafeDecor("stainedglass", "カップのステンドグラス", "🪟", "差しこむ光まで、コーヒー色に。", 26_000_000_000_000L, "wall"),
             new CafeDecor("striperug", "しましまの敷物", "🧶", "足もとから明るい気分に。", 4_500L, "rug"),
-            new CafeDecor("persian", "手織りの絨毯", "🟥", "何年もかけて織り上げた一枚。", 2_900_000_000L, "rug"),
-            new CafeDecor("starrug", "星空の敷物", "🌙", "夜空の上を歩いているみたい。", 22_000_000_000_000_000L, "rug"),
+            new CafeDecor("persian", "手織りの絨毯", "🟥", "何年もかけて織り上げた一枚。", 2_200_000_000L, "rug"),
+            new CafeDecor("starrug", "星空の敷物", "🌙", "夜空の上を歩いているみたい。", 5_800_000_000_000_000L, "rug"),
             new CafeDecor("gramophone", "ラッパの蓄音機", "📯", "少しかすれた音が、店になじみます。", 120_000L, "floor"),
-            new CafeDecor("aquarium", "熱帯魚の水そう", "🐠", "待ち時間も、あっという間。", 320_000_000_000L, "floor"),
-            new CafeDecor("grandpiano", "グランドピアノ", "🎹", "週末は、生演奏の夜。", 1e19, "floor"),
+            new CafeDecor("aquarium", "熱帯魚の水そう", "🐠", "待ち時間も、あっという間。", 180_000_000_000L, "floor"),
+            new CafeDecor("grandpiano", "グランドピアノ", "🎹", "週末は、生演奏の夜。", 800_000_000_000_000_000L, "floor"),
             new CafeDecor("boardsign", "黒板の立て看板", "🪧", "今日のおすすめを手書きで。", 8_000L, "sign"),
             new CafeDecor("cupsign", "カップの看板", "☕", "遠くからでも見つかる大きなカップ。", 700_000L, "sign"),
-            new CafeDecor("neonsign", "ネオンの看板", "💡", "暗くなるほどよく光ります。", 26_000_000_000L, "sign"),
+            new CafeDecor("neonsign", "ネオンの看板", "💡", "暗くなるほどよく光ります。", 17_000_000_000L, "sign"),
             new CafeDecor("woodbench", "木のベンチ", "🪑", "焼き上がりを待つ人の特等席。", 3_000L, "seat"),
             new CafeDecor("terrace", "パラソルのテラス席", "⛱️", "晴れた日は外で一杯。", 8_000_000L, "seat"),
-            new CafeDecor("swing", "ブランコのベンチ", "🎠", "ゆらゆら揺れて、つい長居。", 5_400_000_000_000L, "seat"),
+            new CafeDecor("swing", "ブランコのベンチ", "🎠", "ゆらゆら揺れて、つい長居。", 2_500_000_000_000L, "seat"),
             new CafeDecor("flowerbed", "れんがの花壇", "🌷", "季節の花でお出迎え。", 14_000L, "yard"),
-            new CafeDecor("doghouse", "看板犬の小屋", "🐕", "おすわりして、お客さんを待っています。", 87_000_000L, "yard"),
-            new CafeDecor("fountain", "小さな噴水", "⛲", "水音の聞こえる店先に。", 820_000_000_000_000L, "yard"));
-
-    /** 隠しレシピの効果の種類。cash はすべてのコイン、ほかは運（%の足し算）。 */
-    static final String RECIPE_CASH = "cash";
-    static final String RECIPE_LUCKY = "lucky";
-    static final String RECIPE_VIP = "vip";
-    static final String RECIPE_CHAIN = "chain";
-
-    /**
-     * 店の隠しレシピ。決まった品がそろうと効果が付き、レシピどうしは掛け算になる。
-     *
-     * <p>材料は {@code 種類:id}（gear=設備・auto=自動営業・decor=飾り・item=アイテム）。見るのは持っているかどうかだけ。
-     * 効果は<b>どの報酬にも同じだけ</b>掛ける。「章だけ」「クイズだけ」に効かせると、そろえてから章やクイズを
-     * 終えるほうが得になり、学習の順番をカフェに合わせることになるため。</p>
-     *
-     * <p>材料の値段をそろえ、序盤から最後まで順に見つかるように並べる。飾りを使うレシピは効果を小さくしてある。
-     * 大きくすると、好みで選ぶはずの飾りが必須になる（{@code tools/simulate-cafe.sh} が差を見ている）。</p>
-     */
-    record CafeRecipe(String id, String name, String emoji, List<String> parts, String effectType, int value) {
-    }
-
-    static final List<CafeRecipe> RECIPES = List.of(
-            new CafeRecipe("warm_welcome", "足もとのおもてなし", "🧶",
-                    List.of("decor:striperug", "gear:welcome_mat"), RECIPE_CASH, 3),
-            new CafeRecipe("handwritten", "手書きの店", "🪧",
-                    List.of("decor:boardsign", "gear:signboard"), RECIPE_CASH, 3),
-            new CafeRecipe("study_room", "放課後の自習室", "📚",
-                    List.of("gear:window_seat", "gear:study_table"), RECIPE_CASH, 5),
-            new CafeRecipe("herb_garden", "花とハーブの庭", "🌿",
-                    List.of("decor:flowerbed", "gear:loyalty_board"), RECIPE_CASH, 3),
-            new CafeRecipe("sweets_time", "お菓子の時間", "🧁",
-                    List.of("gear:cookie_plate", "gear:showcase", "gear:dessert_pairing"), RECIPE_CASH, 8),
-            new CafeRecipe("jazz_cafe", "週末のジャズ喫茶", "🎷",
-                    List.of("decor:gramophone", "gear:weekend_event"), RECIPE_CASH, 4),
-            new CafeRecipe("endless_refill", "おかわり自由の大宴会", "🫖",
-                    List.of("gear:morning_playlist", "gear:terrace"), RECIPE_CASH, 6),
-            new CafeRecipe("harbor_roastery", "港町の焙煎所", "⚓",
-                    List.of("decor:painting", "gear:roaster"), RECIPE_CASH, 3),
-            new CafeRecipe("dog_delivery", "看板犬のお届け便", "🐕",
-                    List.of("decor:doghouse", "gear:subscription"), RECIPE_CASH, 3),
-            new CafeRecipe("no_waiting", "行列のできない人気店", "📱",
-                    List.of("auto:order_kiosk", "gear:mobile"), RECIPE_CASH, 8),
-            new CafeRecipe("vip_room", "秘密のVIPルーム", "💎",
-                    List.of("gear:vip_counter", "item:vip_guest_card"), RECIPE_VIP, 5),
-            new CafeRecipe("robot_team", "ロボットだけの厨房", "🤖",
-                    List.of("auto:serving_robot", "gear:robot_barista", "gear:smart_kitchen"), RECIPE_CASH, 15),
-            new CafeRecipe("sleepless", "眠らない街角", "🌃",
-                    List.of("auto:self_service", "auto:round_clock_cafe"), RECIPE_LUCKY, 3),
-            new CafeRecipe("sky_aquarium", "空の上の水族館", "🐠",
-                    List.of("decor:aquarium", "gear:airport_store"), RECIPE_CASH, 3),
-            new CafeRecipe("world_map", "世界地図を広げる店", "🗺️",
-                    List.of("item:fever_bell", "gear:global_brand"), RECIPE_CASH, 10),
-            new CafeRecipe("festival", "観覧車のお祭り広場", "🎡",
-                    List.of("gear:coffee_festival", "gear:world_expo"), RECIPE_CASH, 10),
-            new CafeRecipe("memory_library", "記憶の図書館", "🗝️",
-                    List.of("gear:habit_app", "gear:learning_retreat", "gear:learning_guild"), RECIPE_CASH, 15),
-            new CafeRecipe("light_hall", "光さす殿堂", "🏆",
-                    List.of("decor:stainedglass", "gear:hall_of_fame_counter"), RECIPE_CASH, 3),
-            new CafeRecipe("fortune_telling", "水晶玉のお告げ", "🔮",
-                    List.of("item:golden_lucky_coin", "gear:oracle_salon"), RECIPE_CHAIN, 5),
-            new CafeRecipe("star_crossing", "星を渡る店", "🌠",
-                    List.of("decor:starrug", "gear:stellar_franchise"), RECIPE_CASH, 3),
-            new CafeRecipe("launch_site", "コーヒー宇宙局", "🚀",
-                    List.of("gear:quantum_campaign", "gear:planetary_brew", "auto:orbital_dispatch"), RECIPE_CASH, 20),
-            new CafeRecipe("last_concert", "世界でいちばん小さな演奏会", "🎼",
-                    List.of("decor:gramophone", "decor:grandpiano", "gear:nebula_carnival"), RECIPE_CASH, 8),
-            new CafeRecipe("first_and_last", "はじめの一杯、永遠の一杯", "♾️",
-                    List.of("gear:welcome_mat", "gear:infinite_java_brand"), RECIPE_CASH, 30));
-
-    static final Map<String, CafeUpgrade> UPGRADE_BY_ID = UPGRADES.stream()
-            .collect(java.util.stream.Collectors.toUnmodifiableMap(CafeUpgrade::id, each -> each));
-    static final Map<String, CafeAutomation> AUTOMATION_BY_ID = AUTOMATION.stream()
-            .collect(java.util.stream.Collectors.toUnmodifiableMap(CafeAutomation::id, each -> each));
-
-    /** レシピの材料の名前。無い id なら止める（書き間違いに気づくため）。 */
-    static String recipePartName(String part) {
-        String id = part.substring(part.indexOf(':') + 1);
-        return switch (part.substring(0, part.indexOf(':'))) {
-            case "gear" -> UPGRADE_BY_ID.get(id).name();
-            case "auto" -> AUTOMATION_BY_ID.get(id).name();
-            case "decor" -> DECOR.stream().filter(each -> each.id().equals(id)).findFirst().orElseThrow().name();
-            case "item" -> ITEMS.stream().filter(each -> each.id().equals(id)).findFirst().orElseThrow().name();
-            default -> throw new IllegalStateException("レシピの材料の種類が不正です: " + part);
-        };
-    }
-
-    /** 手がかりに出す、材料の種類の名前。 */
-    static String recipePartKind(String part) {
-        return switch (part.substring(0, part.indexOf(':'))) {
-            case "gear", "auto" -> "設備";
-            case "decor" -> "飾り";
-            default -> "アイテム";
-        };
-    }
+            new CafeDecor("doghouse", "看板犬の小屋", "🐕", "おすわりして、お客さんを待っています。", 82_000_000L, "yard"),
+            new CafeDecor("fountain", "小さな噴水", "⛲", "水音の聞こえる店先に。", 270_000_000_000_000L, "yard"));
 
     static CafeDecor decorOf(String id) {
         for (CafeDecor decor : DECOR) {

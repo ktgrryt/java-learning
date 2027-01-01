@@ -107,8 +107,6 @@ public final class CafeBalanceSimulation {
             List<Integer> earlyFacilities,
             /** ★の数 → そのとき持っていた飾りの数 */
             long[] decorByStar,
-            /** ★の数 → そのとき見つけていた隠しレシピの数 */
-            long[] recipesByStar,
             /** 1回の報酬でいちばん大きかった倍率（基本の額に対して） */
             double biggestTimes) {
 
@@ -144,7 +142,6 @@ public final class CafeBalanceSimulation {
             verifyContentReachable(curriculum, o);
         }
         verifyDecorPacing(plains);
-        verifyRecipePacing(plains);
         double plainSpend = printSpread("plain", plains);
         require(plainSpend >= 20.0 && plainSpend <= 60.0,
                 "復習なしの投資率（中央の値）が目標20〜60%を外れています: " + plainSpend + "%");
@@ -256,11 +253,10 @@ public final class CafeBalanceSimulation {
             ProgressStore progress = new ProgressStore(progressFile);
             List<Integer> earlyFacilities = new ArrayList<>();
             long[] decorByStar = new long[curriculum.totalTaskCount() + 1];
-            long[] recipesByStar = new long[curriculum.totalTaskCount() + 1];
 
             if (printRows) {
                 System.out.println("star\tchapters\tcash\tlifetime\tnextTask\tstores"
-                        + "\tupgrades\tauto\titems\tdecor\tinv\tsyn\trecipes");
+                        + "\tupgrades\tauto\titems\tdecor\tinv\tsyn");
             }
             double biggest = 1.0;
             // ★が増えたときだけ変わる。数えるのが重いので、1手に1回だけ計算する
@@ -299,7 +295,6 @@ public final class CafeBalanceSimulation {
                 int stars = progress.clearedIds().size();
                 Map<String, Object> now = cafe(progress, learning);
                 decorByStar[stars] = ownedDecor(now);
-                recipesByStar[stars] = list(now.get("recipes")).size();
                 if (earlyFacilities.size() < EARLY_TRACE_STARS) {
                     earlyFacilities.add(facilityCount(now));
                 }
@@ -319,7 +314,7 @@ public final class CafeBalanceSimulation {
             progress.flushNow();
             return new Outcome(label, cafe, spendPercent,
                     progress.clearedIds().size(), expectedInvestments, review && streakDays >= 3,
-                    List.copyOf(earlyFacilities), decorByStar, recipesByStar, biggest);
+                    List.copyOf(earlyFacilities), decorByStar, biggest);
         } finally {
             Files.deleteIfExists(progressFile);
             Files.deleteIfExists(tempDir);
@@ -524,14 +519,13 @@ public final class CafeBalanceSimulation {
     private static void printRow(
             ProgressStore progress, ProgressStore.CafeLearningProgress learning) {
         Map<String, Object> cafe = cafe(progress, learning);
-        System.out.printf("%d\t%d\t%,.0f\t%,.0f\t%,.0f\t%.0f\t%d\t%d\t%d\t%d\t%.0f\tx%.2f\t%d%n",
+        System.out.printf("%d\t%d\t%,.0f\t%,.0f\t%,.0f\t%.0f\t%d\t%d\t%d\t%d\t%.0f\tx%.2f%n",
                 progress.clearedIds().size(), learning.clearedChapters(),
                 number(cafe.get("cash")), number(cafe.get("lifetimeCash")),
                 number(cafe.get("nextOrderCash")), number(cafe.get("storeCount")),
                 list(cafe.get("ownedUpgrades")).size(), list(cafe.get("ownedAutomation")).size(),
                 list(cafe.get("ownedItems")).size(), ownedDecor(cafe), number(cafe.get("investmentLevel")),
-                number(cafe.get("synergyMultiplierBasisPoints")) / 10_000.0,
-                list(cafe.get("recipes")).size());
+                number(cafe.get("synergyMultiplierBasisPoints")) / 10_000.0);
     }
 
     private static long ownedDecor(Map<String, Object> cafe) {
@@ -695,8 +689,7 @@ public final class CafeBalanceSimulation {
         require(complete * 4 >= DRAWS * 3L,
                 "飾りを買わないと、買い切れない人が多すぎます（買い切れたのは " + complete + "/" + DRAWS + "通り）");
         require(gain >= 1.15, "飾りを買っても得になりません（" + gain + "倍）");
-        // 隠しレシピに飾りを使うぶん、差は居心地だけのとき（上限1.6倍）より開く。買わなくても買い切れることは上で見ている
-        require(gain <= 3.0, "飾りが必須になっています（" + gain + "倍）");
+        require(gain <= 1.6, "飾りが必須になっています（" + gain + "倍）");
     }
 
     /**
@@ -733,29 +726,6 @@ public final class CafeBalanceSimulation {
         System.out.printf("  1回の報酬の最高倍率: 中央 ×%,.0f（最小 ×%,.0f 〜 最大 ×%,.0f）%n",
                 best[best.length / 2], best[0], best[best.length - 1]);
         require(best[best.length / 2] >= 1_000, "驚くような大当たりが、ふつうの人に1度も来ません");
-    }
-
-    /** 隠しレシピは、序盤から終盤まで途切れずに見つかり、完走までに全部そろう。 */
-    private static void verifyRecipePacing(List<Outcome> outcomes) {
-        int stars = outcomes.get(0).recipesByStar().length - 1;
-        StringBuilder found = new StringBuilder();
-        long[] seen = new long[stars + 1];
-        for (int i = 1; i <= stars; i++) {
-            int star = i;
-            seen[i] = (long) median(outcomes, outcome -> outcome.recipesByStar()[star]);
-            if (seen[i] > seen[i - 1]) {
-                found.append(" ★").append(i).append("=").append(seen[i]);
-            }
-        }
-        System.out.println("  隠しレシピが見つかる★（中央）:" + found);
-        require(seen[stars / 10] >= 1, "序盤（1割まで）に、隠しレシピが1つも見つかりません");
-        for (int part = 1; part < 6; part++) {
-            require(seen[stars * (part + 1) / 6] > seen[stars * part / 6],
-                    "隠しレシピの楽しみが途切れます（★" + stars * part / 6 + "〜" + stars * (part + 1) / 6 + "）");
-        }
-        for (Outcome outcome : outcomes) {
-            require(list(outcome.cafe().get("recipeHints")).isEmpty(), "完走しても、そろわないレシピが残っています");
-        }
     }
 
     private static void require(boolean condition, String message) {

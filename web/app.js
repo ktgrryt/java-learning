@@ -619,7 +619,7 @@
       rushOwned: false, rushCharge: 0, rushTriggerTasks: 3, rushRemaining: 0, rushMultiplierPercent: 250,
       vipOwned: false, vipChancePerMille: 0, comboOwned: false, comboNextIn: 0,
       reviewBoostReady: false, luckyChancePercent: 0, luckyChainPercent: 0,
-      recipes: [], recipeHints: [], recipeMultiplierBasisPoints: 10000, investmentBonusPercent: 0,
+      investmentBonusPercent: 0,
       equipmentDiscountPercent: 0,
       storeCount: 1, effectiveStores: 1, maxStores: 2048, nextStoreGain: 1, nextStoreCount: 2,
       storeLimit: 1, nextStoreUnlockStars: 4,
@@ -4837,35 +4837,7 @@
       ((cafe.comfortPercent || 0) > 0 ? cell('居心地', '+' + numberText(cafe.comfortPercent) + '%', '飾りをそろえるほど、入るコインが増えます') : '') +
       ((cafe.investmentLevel || 0) > 0
         ? cell('終盤プロジェクト', 'Lv.' + numberText(cafe.investmentLevel)) : '') +
-      ((cafe.recipeMultiplierBasisPoints || 10000) > 10000
-        ? cell('隠しレシピ', '×' + multiplierText(cafe.recipeMultiplierBasisPoints), '見つけた隠しレシピの効果です。もらえるコイン全体に掛かります') : '') +
-      '</div>' + renderCafeRecipes(cafe) + '</section>';
-  }
-
-  /** 隠しレシピの効果の言い方。 */
-  function cafeRecipeEffect(recipe) {
-    return { cash: '入るコインすべて', lucky: '大当たり率', vip: 'VIP来店率', chain: '大当たりの連鎖率' }[recipe.effectType]
-      + ' +' + numberText(recipe.value) + '%';
-  }
-
-  /**
-   * 見つけた隠しレシピと、あと1つでそろう組み合わせの手がかり。
-   * 全部で何種類あるかは出さない（見つけるのが楽しみなので、残りの数を宿題にしない）。
-   */
-  function renderCafeRecipes(cafe) {
-    var found = cafe.recipes || [];
-    var hints = cafe.recipeHints || [];
-    if (!found.length && !hints.length) { return ''; }
-    return '<h3 class="cafe-subheading">店の隠しレシピ</h3><ul class="cafe-recipes">' +
-      found.map(function (recipe) {
-        return '<li><span class="cafe-recipe-emoji" aria-hidden="true">' + esc(recipe.emoji) + '</span>'
-          + '<div><b>' + esc(recipe.name) + '</b><small>' + recipe.parts.map(esc).join(' ＋ ') + '</small></div>'
-          + '<em>' + esc(cafeRecipeEffect(recipe)) + '</em></li>';
-      }).join('') +
-      hints.map(function (hint) {
-        return '<li class="hint"><span class="cafe-recipe-emoji" aria-hidden="true">？</span>'
-          + '<div><b>？？？</b><small>' + hint.have.map(esc).join(' ＋ ') + ' ＋ まだ持っていない' + esc(hint.missingKind) + '</small></div></li>';
-      }).join('') + '</ul>';
+      '</div></section>';
   }
 
   /**
@@ -9036,26 +9008,9 @@
     var gains = cafeGains(was, cafeState());
     notificationQueue = notificationQueue.filter(function (each) { return !each.shop; });
     var last = activeNotification && activeNotification.shop;
-    var recipes = recipesFound(was);
     enqueueNotification({ type: 'message', message: String(message), effect: effect || '', gains: gains,
-      recipes: recipes, duration: recipes.length ? 8000 : 5000, shop: true });
+      duration: 5000, shop: true });
     if (last) { dismissNotification(); }
-  }
-
-  /** この買い物でそろった隠しレシピ。 */
-  function recipesFound(was) {
-    var known = (was.recipes || []).map(function (recipe) { return recipe.id; });
-    return (cafeState().recipes || []).filter(function (recipe) { return known.indexOf(recipe.id) < 0; });
-  }
-
-  /** 隠しレシピがそろったお祝い。買い物の結果と同じ1枚に載せる（別の1枚にすると、続けて買った結果が待たされる）。 */
-  function toastRecipesHtml(recipes) {
-    return (recipes || []).map(function (recipe) {
-      return '<div class="toast-recipe"><small>店の隠しレシピを発見！</small>'
-        + '<b>' + esc(recipe.emoji + ' 「' + recipe.name + '」') + '</b>'
-        + '<span>' + recipe.parts.map(esc).join(' ＋ ') + '</span>'
-        + '<em>' + esc(cafeRecipeEffect(recipe)) + '</em></div>';
-    }).join('');
   }
 
   /**
@@ -9073,7 +9028,6 @@
       after: achieved.after,
       message: upgrade.emoji + ' 「' + upgrade.name + '」を導入しました',
       gains: gains,
-      recipes: recipesFound(was),
       duration: 6500
     });
     if (lastShop) { dismissNotification(); }
@@ -9265,7 +9219,7 @@
           ? '+' + numberText(notification.before) + '% → +' + numberText(notification.after) + '% にアップ'
           : 'これから入るすべての売上に掛かります') + '</small></div>'
         + (notification.message ? '<p class="toast-label">' + esc(notification.message) + '</p>' : '')
-        + toastGainsHtml(notification.gains) + toastRecipesHtml(notification.recipes);
+        + toastGainsHtml(notification.gains);
     } else if (notification.type === 'clear') {
       el.innerHTML = '<div class="toast-head"><div class="toast-title"><strong>第'
         + numberText(notification.chapter.number) + '章クリア！</strong><span>'
@@ -9317,7 +9271,7 @@
       el.innerHTML = '<div class="toast-message-body"><span>' + esc(notification.message) + '</span>'
         + toastCloseButtonHtml() + '</div>'
         + (notification.effect ? '<p class="toast-effect">' + esc(notification.effect) + '</p>' : '')
-        + toastGainsHtml(notification.gains) + toastRecipesHtml(notification.recipes);
+        + toastGainsHtml(notification.gains);
     }
     bindNotificationEvents(el, notification);
   }
