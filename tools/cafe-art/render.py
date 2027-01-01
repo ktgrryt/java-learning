@@ -22,6 +22,7 @@ import people  # noqa: E402
 import props  # noqa: E402
 import rooms  # noqa: E402
 import shops  # noqa: E402
+import frontier  # noqa: E402
 import showcase  # noqa: E402
 import specials  # noqa: E402
 import stage  # noqa: E402
@@ -29,7 +30,7 @@ import stall  # noqa: E402
 from kit import T, R  # noqa: E402
 
 # ランク → 光。小物（props）も同じ区分の光で描き、アプリ側もこの対応を使う
-LIGHT = {**{i: 'day' for i in range(1, 6)}, 6: 'dusk', 7: 'dusk', **{i: 'night' for i in range(8, 12)}, **{i: 'space' for i in range(12, 17)}}
+LIGHT = {**{i: 'day' for i in range(1, 6)}, 6: 'dusk', 7: 'dusk', **{i: 'night' for i in range(8, 12)}, **{i: 'space' for i in range(12, 17)}, 17: 'dusk'}
 
 
 def crop(a):
@@ -89,6 +90,8 @@ def surroundings(n, g):
         s.lot('stone', '#8793a8')
         s.planet((-11.4, 5.2), 1.3, 'gold')
         return s.space_back(12, ('#061a2a', '#1f6f7f', '#8a6a3a'), 1000)
+    if n == 17:
+        return frontier.surroundings(g)
     s.deck('#efe6d6', '#f7f0e2', '#ffd98a', 'marble')
     s.lot('stone', '#eadfc9')
     s.planet((11.4, 5.2), 1.2, 'gold')
