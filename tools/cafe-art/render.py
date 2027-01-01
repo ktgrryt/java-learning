@@ -1225,7 +1225,7 @@ def goods(lt, a):
 ICON, ICON_COLS = 160, 8
 # スペシャルアイテムの品。並びは CafeCatalog と同じで、コレクション棚の左上からの並びにもなる
 ITEMS = ('drip_statue tamper stampbook luckycoin madeleine megaphone rushbell boostblend truck holecake '
-         'mapboard invitation toolbox droplet goldencoin notebook lifetrophy ooroaster pipeline threads hq triblend ctltower blueprint crown thanks').split()
+         'mapboard invitation toolbox droplet goldencoin notebook lifetrophy ooroaster pipeline threads hq triblend ctltower blueprint appshield thanks crown').split()
 # 買い物の画面に出す品。名前は props.SETS と specials.ITEMS のもの。ここに無い品は、画面では絵文字のまま出る
 ICONS = [k for t in GEAR.values() for k in t] + ITEMS
 

@@ -188,7 +188,7 @@
   /** 最後にカフェ画面で見た店のランク。次に開いたときの建て替え演出に使う。 */
   var CAFE_SEEN_LEVEL_KEY = 'jq-cafe-seen-level';
   var THANKS_ITEM = 'thanks_letter';
-  var CROWN_ITEM = 'part_business_capstone';
+  var CROWN_ITEM = 'meister_crown';
   var THANKS_READ_KEY = 'jq-thanks-read';   // 全問制覇の手紙を、もう見せたか
   var thanksDue = false;                    // いまの1問で全問制覇した。お祝いを出すまでの印
 
@@ -5168,9 +5168,10 @@
       var shortage = !item.owned && !affordable
         ? '<small class="cafe-item-shortage">あと ' + cafeNumberText(item.cost - cafe.cash) + 'コイン</small>'
         : '';
+      var kind = item.partRelic ? '編クリアの記念品 · ' : '';
       var statusBadge = item.owned
-        ? '<span>効果発動中</span>'
-        : (isNew ? '<span class="cafe-item-badge-new">NEW · 新発見</span>' : '<span>発見済み</span>');
+        ? '<span>' + kind + '効果発動中</span>'
+        : (isNew ? '<span class="cafe-item-badge-new">' + kind + 'NEW · 新発見</span>' : '<span>' + kind + '発見済み</span>');
 
       return '<article class="cafe-item-card' + (item.owned ? ' owned' : '') + (item.id === CROWN_ITEM ? ' crown' : '')
         + (isNew ? ' newly-discovered' + (cafeItemsFreshOpen ? ' fresh-new' : '') : '')

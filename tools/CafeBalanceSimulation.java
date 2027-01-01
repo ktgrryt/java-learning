@@ -25,7 +25,7 @@ import java.util.stream.IntStream;
  * 全教材を順番に初回クリアし、買える経営要素を購入していく経済回帰テスト。
  *
  * <p>v40 大刷新にあわせ、全8編の最後までインフレと成長が途切れないこと、
- * 16段の設備・自動営業・2,048店舗・26種のスペシャルアイテム・終盤大型プロジェクトへ
+ * 16段の設備・自動営業・2,048店舗・27種のスペシャルアイテム・終盤大型プロジェクトへ
  * すべて到達できること、そして教育上の不変条件（放置・復習が新規学習を追い越さない）を検証する。</p>
  */
 public final class CafeBalanceSimulation {
@@ -115,12 +115,12 @@ public final class CafeBalanceSimulation {
         }
 
         /**
-         * 完走した時点で買えるスペシャルアイテム数（全問制覇で自動で届く「感謝の手紙」を除く25種）。
-         * 復習なし・1日完走（plain）では復習専用の3種（思い出しのマドレーヌ／復習ブーストブレンド／復習ノート）以外の22種。
-         * 復習あり・7日連続（reviewer）では25種すべて。
+         * 完走した時点で買えるスペシャルアイテム数（全問制覇で自動で届く「感謝の手紙」を除く26種）。
+         * 復習なし・1日完走（plain）では復習専用の3種（思い出しのマドレーヌ／復習ブーストブレンド／復習ノート）以外の23種。
+         * 復習あり・7日連続（reviewer）では26種すべて。
          */
         int expectedItems() {
-            return reviewMode ? 25 : 22;
+            return reviewMode ? 26 : 23;
         }
     }
 
@@ -197,7 +197,7 @@ public final class CafeBalanceSimulation {
                 facilitiesAt(plain.earlyFacilities(),
                         curriculum.taskCount(curriculum.chapters().get(0))
                                 + curriculum.taskCount(curriculum.chapters().get(1))));
-        System.out.println("BALANCE OK: 16段構成・26種アイテム・系統覚醒・複利ブランド・全8編通しのインフレ成長と教育原則を確認しました");
+        System.out.println("BALANCE OK: 16段構成・27種アイテム・系統覚醒・複利ブランド・全8編通しのインフレ成長と教育原則を確認しました");
     }
 
     /** 当たり方だけを変えて、同じ進み方を {@link #DRAWS} 通り試す。 */

@@ -850,7 +850,7 @@ final class CafeEconomy {
             if (!discovered) {
                 Map<String, Object> locked = new LinkedHashMap<>();
                 locked.put("hint", itemUnlockHint(item));
-                locked.put("partRelic", item.unlockAchievement().startsWith("part:"));
+                locked.put("partRelic", item.partRelic());
                 undiscovered.add(locked);
                 continue;
             }
@@ -867,6 +867,7 @@ final class CafeEconomy {
             value.put("discovered", true);
             value.put("unseen", unseen);
             value.put("owned", owned);
+            value.put("partRelic", item.partRelic());
             List<Object> effects = new ArrayList<>();
             for (CafeItemEffect effect : item.effects()) {
                 Map<String, Object> e = new LinkedHashMap<>();
@@ -894,7 +895,11 @@ final class CafeEconomy {
         return Math.min(ITEM_HINTS_MAX, ITEM_HINTS_START + discovered / ITEM_HINTS_STEP);
     }
 
-    private static String itemUnlockHint(CafeItem item) {
+    private String itemUnlockHint(CafeItem item) {
+        if (item.unlockAchievement().equals("all_part_relics")) {
+            return CafeCatalog.ACHIEVEMENT_NOTES.get("all_part_relics")
+                    + "（いま " + ownedPartRelics() + " / " + CafeCatalog.PART_RELICS + "）";
+        }
         if (item.byAchievement()) {
             return CafeCatalog.ACHIEVEMENT_NOTES.getOrDefault(item.unlockAchievement(), "学習を進めると解放");
         }
@@ -982,7 +987,7 @@ final class CafeEconomy {
         CafeItem letter = ownedItemWithEffect("thanks_percent");
         return letter == null ? 0 : Math.floor(applyPercent(Math.max(THANKS_MIN_CASH,
                 Math.min(THANKS_MAX_CASH, cash * letter.effectValue("thanks_percent") / 100)),
-                100L + cafeComfortPercent()) * relicMultiplier("part_reward_percent_3"));
+                100L + cafeComfortPercent()) * relicMultiplier("crown_percent"));
     }
 
     /**
@@ -1434,6 +1439,7 @@ final class CafeEconomy {
         }
         cafeCash -= item.cost();
         cafeItems.add(id);
+        refreshCafeAchievements();
         resetCafePassiveClock();
         saver.soon();
         return new ItemPurchaseResult(true, null, item);
@@ -1854,7 +1860,7 @@ final class CafeEconomy {
     /** どの学習報酬にも同じだけ掛かる倍率。 */
     private double alwaysOnMultiplier() {
         double multiplier = 1.0;
-        for (String effect : List.of("part_reward_percent", "part_reward_percent_2", "part_reward_percent_3")) {
+        for (String effect : List.of("part_reward_percent", "part_reward_percent_2", "part_reward_percent_3", "crown_percent")) {
             multiplier *= relicMultiplier(effect);
         }
         return multiplier * (100.0 + trophyBonusPercent()) / 100.0
@@ -1948,10 +1954,17 @@ final class CafeEconomy {
         changed |= award("rush_unlock", clearedCount >= RUSH_UNLOCK_STARS);
         changed |= award("review_10", cafeMasteryTasks.size() >= REVIEW_BOOST_UNLOCK_TASKS);
         changed |= award("review_200", cafeMasteryTasks.size() >= REVIEW_MASTERY_ITEM_TASKS);
+        changed |= award("all_part_relics", ownedPartRelics() == CafeCatalog.PART_RELICS);
         changed |= award("flawless_25",
                 learningRecord.bestFlawlessRun() >= FLAWLESS_ITEM_RUN
                         || cafeMasteryTaskRun.size() >= FLAWLESS_ITEM_RUN);
         return changed;
+    }
+
+    /** 編クリアの記念品を、いくつ持っているか。 */
+    private int ownedPartRelics() {
+        return (int) CafeCatalog.ITEMS.stream()
+                .filter(item -> item.partRelic() && cafeItems.contains(item.id())).count();
     }
 
     void noteChapterAchievements(List<String> chapterTaskKeys) {

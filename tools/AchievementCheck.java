@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * スペシャルアイテム26種（達成型・天井付き抽選・節目型5種・全8編制覇レリック）の解放条件と
+ * スペシャルアイテム27種（達成型・天井付き抽選・節目型5種・全8編制覇レリック）の解放条件と
  * 新メカニクス（満席ラッシュ・VIP客・連鎖・復習ブースト・同時発動ボーナス・1枚1効果）を確かめる。
  */
 public final class AchievementCheck {
@@ -27,6 +27,9 @@ public final class AchievementCheck {
             "rush_bell", "review_chain_blend", "quiz_festival_pass", "lifelong_trophy",
             "part_java_se", "part_advanced_java", "part_practical_java", "part_jakarta_ee",
             "part_professional_java", "part_production_java", "part_sdlc", "part_business_capstone");
+
+    private static final List<String> PART_ITEMS =
+            ACHIEVEMENT_ITEMS.stream().filter(id -> id.startsWith("part_")).toList();
 
     private static final List<String> MILESTONE_ITEMS = List.of(
             "fever_bell", "vip_guest_card", "java_relic", "espresso_synergy", "golden_lucky_coin");
@@ -151,7 +154,7 @@ public final class AchievementCheck {
         return new ProgressStore(file);
     }
 
-    /** 全26種が見えている状態を作る。 */
+    /** 全27種が見えている状態を作る。 */
     private static ProgressStore everything() throws Exception {
         Path dir = Files.createTempDirectory("jq-all-items-");
         Path file = dir.resolve("progress.json");
@@ -192,6 +195,7 @@ public final class AchievementCheck {
         }
         Files.writeString(file, json.replaceFirst("\"clearDates\":\\[[^\\]]*\\]",
                 "\"clearDates\":[" + days + "]")
+                .replace("\"ownedItems\":[", "\"ownedItems\":[" + PART_ITEMS.stream().map(id -> "\"" + id + "\",").collect(java.util.stream.Collectors.joining()))
                 .replace("\"overcomeTasks\":[]", "\"overcomeTasks\":[\"all#1\",\"all#2\",\"all#3\"]"));
         ProgressStore reloaded = new ProgressStore(file);
         Files.deleteIfExists(file);
@@ -285,6 +289,7 @@ public final class AchievementCheck {
                 thanksFor("200000000000000000") == 1e16 && thanksFor("0") == 1e15, true);
 
         crownReviewHits();
+        crownNeedsEveryRelic();
 
         // 教材が増えても、できるようになったことは取り消さない
         p.ensureCafeCompletionCatchUp(all, all + 50);
@@ -329,8 +334,29 @@ public final class AchievementCheck {
     private static void crownReviewHits() throws Exception {
         check("王冠が無ければ、復習ではコンボもラッシュも動かない", reviewHits("", 30).equals(""), true);
         check("王冠があれば、復習5問ごとにコンボ、3問ごとに次の3問がラッシュ（早めの復習の枠のあとも続く）",
-                reviewHits("\"part_business_capstone\",", 15).equals("4R 5CR 6R 10CR 11R 12R 15C"), true);
-        check("王冠で、手紙のコインが×2になる", thanksFor("200000000000000000", "\"part_business_capstone\"") == 2e16, true);
+                reviewHits("\"meister_crown\",", 15).equals("4R 5CR 6R 10CR 11R 12R 15C"), true);
+        check("王冠で、手紙のコインが×2になる", thanksFor("200000000000000000", "\"meister_crown\"") == 2e16, true);
+    }
+
+    /** 王冠は、編クリアの記念品を8つとも集めた人にだけ現れる。 */
+    private static void crownNeedsEveryRelic() throws Exception {
+        Path file = Files.createTempDirectory("jq-relics-").resolve("progress.json");
+        Files.writeString(file, lookProgress(680, "").replace("\"cash\":1000000", "\"cash\":60000000000000000000"));
+        ProgressStore p = new ProgressStore(file);
+        ProgressStore.CafeLearningProgress capstone =
+                new ProgressStore.CafeLearningProgress(3, 30, Set.of("business-capstone"));
+        p.rewardReview(capstone, "t0#1", false);
+        check("総合演習編だけを制覇すると、盾が現れる", has(p, "part_business_capstone"), true);
+        check("総合演習編だけでは、王冠は現れない", has(p, "meister_crown"), false);
+        ProgressStore.CafeLearningProgress every = new ProgressStore.CafeLearningProgress(71, 680, ALL_PARTS);
+        p.rewardReview(every, "t1#1", false);
+        for (String id : PART_ITEMS) {
+            check("記念品がそろうまで、王冠は現れない", has(p, "meister_crown"), false);
+            check("王冠は、まだ買えない", p.purchaseCafeItem("meister_crown").purchased(), false);
+            check("記念品を買える: " + id, p.purchaseCafeItem(id).purchased(), true);
+        }
+        check("8つ目の記念品を買うと、すぐに王冠が現れる", has(p, "meister_crown"), true);
+        check("王冠を買える", p.purchaseCafeItem("meister_crown").purchased(), true);
     }
 
     /** 早めの復習を {@code count} 問して、コンボ（C）とラッシュ（R）が当たった回を並べる。途中で一度読み直す。 */
@@ -616,16 +642,16 @@ public final class AchievementCheck {
             check("完走記念品は重複しない",
                     catchUp.ensureCafeCompletionCatchUp(475, 475) == 0, true);
 
-            // ── 10. 全26種が出揃い、1枚1効果（ラッキーと王冠だけ2）を守る ────────
+            // ── 10. 全27種が出揃い、1枚1効果（ラッキーと王冠だけ2）を守る ────────
             ProgressStore all = everything();
             List<Map<String, Object>> allItems = items(all,
                     new ProgressStore.CafeLearningProgress(69, 400, ALL_PARTS));
-            check("全26種が揃う（" + allItems.size() + "）", allItems.size() == 26, true);
+            check("全27種が揃う（" + allItems.size() + "）", allItems.size() == 27, true);
             for (Map<String, Object> item : allItems) {
                 @SuppressWarnings("unchecked")
                 List<Map<String, Object>> effects =
                         (List<Map<String, Object>>) (List<?>) item.get("effects");
-                int allowed = List.of("lucky_coin", "part_business_capstone").contains(item.get("id")) ? 2 : 1;
+                int allowed = List.of("lucky_coin", "meister_crown").contains(item.get("id")) ? 2 : 1;
                 check("効果は" + allowed + "つ: " + item.get("name"),
                         effects.size() == allowed, true);
             }
@@ -706,7 +732,7 @@ public final class AchievementCheck {
 
             afterAllCleared();
 
-            System.out.println("\nACHIEVEMENTS OK: 全26種の解放条件・天井付き抽選・編制覇レリック・新メカニクス・飾り・模様替え・全問制覇のあとを確認しました");
+            System.out.println("\nACHIEVEMENTS OK: 全27種の解放条件・天井付き抽選・編制覇レリック・新メカニクス・飾り・模様替え・全問制覇のあとを確認しました");
         } finally {
             for (String name : new String[] {
                     "progress.json", "lucky.json", "exhausted.json",

@@ -318,7 +318,7 @@ final class CafeCatalog {
                     "決して忘れない学びの頂点 · 復習報酬 +88%", 76_000_000_000_000_000L, 16, "review", 88));
 
     /**
-     * スペシャルアイテム26種。序盤〜全8編制覇の最後まで空白なく登場し、
+     * スペシャルアイテム27種。序盤〜全8編制覇の最後まで空白なく登場し、
      * ラッシュ・VIP客・同時発動ボーナス・各編制覇レリックなど、学習行動と連動して爆発的な面白さを作る。
      */
     static final List<CafeItem> ITEMS = List.of(
@@ -423,10 +423,10 @@ final class CafeCatalog {
                     "開発工程の極み · すべての学習報酬が+60%（×1.6倍）",
                     3_600_000_000_000_000L, 0, 0L, "part:sdlc",
                     List.of(fx("part_reward_percent_2", 60))),
-            new CafeItem("part_business_capstone", "Javaマイスターの王冠", "👑",
-                    "Java学習の頂点 · すべての学習報酬が×2倍！ さらに復習でも、コンボと満席ラッシュが発動する",
+            new CafeItem("part_business_capstone", "業務アプリ完成記念の盾", "🏅",
+                    "総合演習の極み · すべての学習報酬が+50%（×1.5倍）",
                     15_000_000_000_000_000L, 0, 0L, "part:business-capstone",
-                    List.of(fx("part_reward_percent_3", 100), fx("review_hits", 1))),
+                    List.of(fx("part_reward_percent_3", 50))),
             // ── 全問制覇の贈り物。自動で届く ──
             // 完走で残る額は人によって39京〜1,000京超と開く。決まった額を足すと、少ない人は何百問もかかり、
             // 多い人には意味がない。持っている額の割合で増やすと、30倍の差も数十問ぶんの差に縮まる。
@@ -434,9 +434,18 @@ final class CafeCatalog {
             new CafeItem("thanks_letter", "感謝の手紙", "💌",
                     "全問制覇のお祝い · 問題に正解するたび、持っているコインの5%が届く（1,000兆〜5京コイン。大当たりや飾りでさらに増える。同じ問題は1日1回）",
                     0L, 0, 0L, "complete_all",
-                    List.of(fx("thanks_percent", 5))));
+                    List.of(fx("thanks_percent", 5))),
+            // ── 編クリアの記念品を8つとも集めた人の王冠。棚では感謝の手紙の隣に立つ ──
+            // ×2だけでは、全問制覇のあとに掛ける相手が残っていない。復習でもコンボとラッシュを動かして、遊び続ける楽しみにする
+            new CafeItem("meister_crown", "Javaマイスターの王冠", "👑",
+                    "すべての編を修めた証 · すべての学習報酬が×2倍！ さらに復習でも、コンボと満席ラッシュが発動する",
+                    50_000_000_000_000_000L, 0, 0L, "all_part_relics",
+                    List.of(fx("crown_percent", 100), fx("review_hits", 1))));
 
     /** 達成型アイテムの解放条件。画面のカードや未発見図鑑のヒントにそのまま出す。 */
+    /** 編クリアの記念品の数（編の数と同じ）。 */
+    static final int PART_RELICS = (int) ITEMS.stream().filter(CafeItem::partRelic).count();
+
     static final Map<String, String> ACHIEVEMENT_NOTES = Map.ofEntries(
             Map.entry("lucky_coin_draw", "問題または復習問題へ正解するたび3%抽選（30回で必ず解放）"),
             Map.entry("same_day_15", "累計20問クリア、または同じ日に異なる5問を初クリア／復習で正解"),
@@ -460,6 +469,7 @@ final class CafeCatalog {
             Map.entry("part:production-java", "「本番運用・セキュリティ編」を全章制覇する"),
             Map.entry("part:sdlc", "「システム開発ライフサイクル編」を全章制覇する"),
             Map.entry("part:business-capstone", "「業務アプリ総合演習編」を全章制覇する"),
+            Map.entry("all_part_relics", "編クリアの記念品を8つとも集める"),
             Map.entry("complete_all", "公開中の問題をすべてクリアする"));
 
     /**

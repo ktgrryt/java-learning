@@ -476,6 +476,11 @@ public final class ProgressStore {
             return !unlockAchievement.isEmpty();
         }
 
+        /** 編を1つ全章制覇するともらえる、編クリアの記念品か。 */
+        boolean partRelic() {
+            return unlockAchievement.startsWith("part:");
+        }
+
         /** その効果の値。このアイテムが持たない効果なら0。 */
         int effectValue(String type) {
             for (CafeItemEffect effect : effects) {

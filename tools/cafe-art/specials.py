@@ -1,6 +1,6 @@
 """スペシャルアイテムの品。店のコレクション棚（showcase.py）に並べ、アイテム画面のカードにも icons.webp の絵を出す。
 
-棚のほかには置かない（全26種を店じゅうへ足すとごちゃついて、設備で店が育つ様子が見えなくなる）。
+棚のほかには置かない（全27種を店じゅうへ足すとごちゃついて、設備で店が育つ様子が見えなくなる）。
 小さな道具は実寸だと分かりにくいので、台座に載せた「大きな記念品」として作る。
 """
 import math
@@ -385,6 +385,30 @@ def crown(g):
         ball(K @ T((0, 0, .24)) @ R(10, 'X') @ R(i * 60) @ T((.52, 0, 0)), .03, em('#fff6d0', 6), 1)
 
 
+def appshield(g):
+    """業務アプリ完成記念の盾。盾の形の木の板に、完成した業務アプリの画面を金の板で留める。"""
+    P = plinth(at(RT, -4.4, 45, 0), .3, .66)
+    B = P @ T((0, .03, .04)) @ R(-9, 'X')
+
+    def crest(s, y, thick, m, bevel=.012):        # 盾の形の板。y が小さいほど手前
+        half = [(0, 1.16), (.2, 1.1), (.5, 1.12), (.52, .62), (.45, .36), (.28, .14), (0, 0)]
+        pts = half + [(-x, z) for x, z in half[-2:0:-1]]
+        kit.prism([(x * s, .6 + (z - .6) * s) for x, z in pts][::-1], 0, thick, m, B @ T((0, y, 0)) @ R(90, 'X'), bevel)
+    crest(1, .06, .09, gold(), .02)
+    crest(.9, -.03, .03, wood('#6b2f22', 'z', .3), .01)
+    W = B @ T((0, -.075, .68))
+    box(W, (0, 0, 0), (.68, .04, .5), mat('#f7f3ea', .3, coat=.5, var=0), .03)
+    box(W, (0, -.014, .2), (.68, .03, .1), mat('#2f6f9a', .3, coat=.5, var=0), .02)
+    for i, c in enumerate(('#ff7a6a', '#ffd04a', '#7ad88a')):
+        ball(W @ T((-.28 + .065 * i, -.032, .2)), .02, mat(c, .3, emit=.5), 2, (1, .5, 1))
+    ok, ink = mat('#2f9a5f', .35, coat=.4, var=0, emit=.15), mat('#8a93a0', .6, var=0, ao=0)
+    for i, w in enumerate((.36, .3, .33)):        # 済んだ仕事の一覧
+        z = .08 - .12 * i
+        tube([(-.28, -.03, z), (-.245, -.03, z - .035), (-.18, -.03, z + .045)], .014, ok, W)
+        box(W, (-.11 + w / 2, -.022, z), (w, .012, .036), ink, .004)
+    star(B @ T((0, -.075, .27)) @ R(90, 'X'), .12, mat('#ffe08a', .2, .8, coat=.6), .05)
+
+
 def notebook(g):
     """復習ノート。書きこみでいっぱいの、大きなノート。"""
     N = at(RT, 3.5, 60, 0)
@@ -580,7 +604,7 @@ ITEMS = dict(
     rushbell=(rushbell, (3.3, L), 0), megaphone=(megaphone, (RT, -3.3), 0), madeleine=(madeleine, (RT, -2.2), 0), holecake=(holecake, (RT, -1.1), 0),
     boostblend=(boostblend, (RT, 0), 0), truck=(truck, (-1.0, -8.72), -.14),
     goldencoin=(goldencoin, (2.2, L), 0), mapboard=(mapboard, (RT, 1.9), 0), invitation=(invitation, (-2.1, L), 0), droplet=(droplet, (-2.95, L), 0),
-    toolbox=(toolbox, (-3.75, L), 0), triblend=(triblend, (-4.5, L), 0), lifetrophy=(lifetrophy, (4.4, L), 0), crown=(crown, (RT, -4.4), 0),
+    toolbox=(toolbox, (-3.75, L), 0), triblend=(triblend, (-4.5, L), 0), lifetrophy=(lifetrophy, (4.4, L), 0), crown=(crown, (RT, -4.4), 0), appshield=(appshield, (RT, -4.4), 0),
     notebook=(notebook, (RT, 3.5), 0), hq=(hq, (RT, 4.95), 0), blueprint=(blueprint, (RT, 5.85), 0),
     ooroaster=(ooroaster, (SIDE, -5.25), 0), pipeline=(pipeline, (SIDE, -4.15), 0), threads=(threads, (SIDE, -3.05), 0), ctltower=(ctltower, (SIDE, -1.95), 0),
     thanks=(thanks, (RT, 3.5), 0),
