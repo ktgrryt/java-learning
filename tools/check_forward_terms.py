@@ -109,6 +109,7 @@ TERMS = [
     ('Collectors',    r'Collectors',                               'ch40'),
     ('ワイルドカード',   r'ワイルドカード|型消去',                       'ch41'),
     ('Queue',        r'\bQueue\b|\bDeque\b|Sequenced Collection',  'ch67'),
+    ('計算量',         r'計算量|O\(n',                                '67-1'),
     ('ネストしたクラス', r'ネストしたクラス|inner class|nested class',    'ch67'),
     ('BigDecimal',   r'BigDecimal|BigInteger',                     'ch42'),
     ('正規表現',       r'正規表現|\bPattern\b|\bMatcher\b',           'ch66'),

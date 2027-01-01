@@ -19,6 +19,10 @@
     {
       "id": "38-o4",
       "text": "SLIとSLOを決め、p95などの指標で満たしているかを判定できる"
+    },
+    {
+      "id": "38-o5",
+      "text": "出来事を決まった形の1行のログに残し、機密値を名前で見分けて伏せられる"
     }
   ],
   "lessons": [
@@ -168,13 +172,126 @@
       "solutionNote": "再試行には必ず回数上限（`maxAttempts`）を設け、失敗原因が再試行で直る一時障害かどうかも意識して設計します。"
     },
     {
+      "id": "29-3",
+      "title": "ログに残すもの・伏せるもの",
+      "objectiveIds": [
+        "38-o5"
+      ],
+      "explanation": "この回でできるようになること … **1件の出来事を、あとから探せる1行のログに残し、見せてはいけない値を伏せられるようになる**。\n\n再試行やブレーカーを入れると、失敗の多くは利用者の目に触れなくなります。だからこそ、何が起きたかを **ログ** に残しておきます。ログは、プログラムが出来事を1件ずつ書く日記です。\n\n## 探せる形で、1行に1件\n\n```text\n✗ エラーが起きました\n✓ level=ERROR event=order.create traceId=t-1002 status=503 ms=1200\n```\n\n上の1行からは、どの注文の話か分かりません。下のように `名前=値` の決まった形で書くと、「`order.create` の失敗だけ」「1000msを超えたものだけ」と機械で絞り込めます。これを **構造化ログ** と呼びます。\n\n| 残すもの | 例 |\n|---|---|\n| 時刻、出来事の名前 | `event=order.create` |\n| どの依頼か | `traceId=t-1002`（依頼1件に1つ付ける番号） |\n| 結果と、かかった時間 | `status=503 ms=1200` |\n| 重さ（レベル） | `INFO`（ふつうの記録）、`WARN`（気になるが続けられる）、`ERROR`（人が調べる） |\n\n同じ例外を、通りかかった場所ごとに `ERROR` で書くと、何件起きたのか分からなくなります。**責任を持つ1か所で、1回だけ** 書きます。\n\n## 残してはいけないもの\n\nログは多くの人が読み、別の場所へ写され、長く残ります。書いてしまった秘密は、取り消せません。\n\n| 値 | 扱い |\n|---|---|\n| パスワード、トークン、Cookie、カード番号 | 丸ごと `[REDACTED]`（「消しました」の意味）にする |\n| メールアドレス、電話番号など | 出さない。調査に要るときだけ、一部を残して隠す（`y***@example.com`） |\n\n### 書く人の注意に頼らず、1か所で伏せる\n\n「気を付けて書く」だけでは、いつか漏れます。ログを作る場所を1つにして、そこで **名前を見て** 伏せます。\n\n```java\nstatic final Set<String> SECRET = Set.of(\"password\", \"token\");\n\nstatic String mask(String name, String value) {\n    return SECRET.contains(name) ? \"[REDACTED]\" : value;\n}\n```\n\n名前の書き方は、`Token` や `PASSWORD` のようにそろっていないことがあります。比べる前に `toLowerCase(Locale.ROOT)` で小文字にそろえると、すり抜けを防げます。\n\n> ⚠️ 間違えやすい点 … オブジェクトを丸ごとログに出すと、中の秘密も一緒に出ます。`record` の `toString` は、全部の項目を並べるからです（下のサンプル）。",
+      "samples": [
+        {
+          "caption": "recordを丸ごと出すと、パスワードまで出る",
+          "code": "record Login(String user, String password) { }\n\nrecord SafeLogin(String user, String password) {\n    @Override\n    public String toString() {   // ログに出してよい項目だけを並べる\n        return \"SafeLogin[user=\" + user + \", password=[REDACTED]]\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"INFO \" + new Login(\"yamada\", \"pass-1234\"));\n        System.out.println(\"INFO \" + new SafeLogin(\"yamada\", \"pass-1234\"));\n    }\n}\n",
+          "expected": "INFO Login[user=yamada, password=pass-1234]\nINFO SafeLogin[user=yamada, password=[REDACTED]]"
+        }
+      ],
+      "task": "ログに、見せてはいけない値を出さないようにします。\n\n1. `maskEmail` … メールアドレスを、`先頭の1文字` + `***` + `@から後ろ` にして返す。`@` が無いか、先頭にあれば `***` を返す\n2. `main` … ログの `token` を、いつも `[REDACTED]`（「消しました」の意味）にする\n\n入力は、メールアドレスとトークンです（メールアドレスの形になっていない語も来ます）。`yamada@example.com secret-token` なら、出力はこうです。\n\n```\nINFO login email=y***@example.com token=[REDACTED]\n```",
+      "starterCode": "import java.util.*;\n\npublic class ProductionLog {\n    static String maskEmail(String email) {\n        // TODO ① 隠した形にして返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String email = sc.next();\n        String token = sc.next();\n\n        System.out.println(\"INFO login email=\" + maskEmail(email) + \" token=\" + token);   // ② token を隠す\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "mask",
+          "stdin": "yamada@example.com secret-token",
+          "expected": "INFO login email=y***@example.com token=[REDACTED]"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "短いlocal",
+          "stdin": "a@test.jp xxx",
+          "expected": "INFO login email=a***@test.jp token=[REDACTED]"
+        },
+        {
+          "label": "不正mail",
+          "stdin": "invalid token",
+          "expected": "INFO login email=*** token=[REDACTED]"
+        }
+      ],
+      "hints": [
+        "`int at = email.indexOf('@');` で `@` の位置が分かります。無ければ `-1` です。`at < 1` なら `***` を返します。",
+        "`email.charAt(0) + \"***\" + email.substring(at)` で隠した形になります。`token` は、変数を使わずに文字列 `[REDACTED]` を書きます。"
+      ],
+      "solution": "import java.util.*;\n\npublic class ProductionLog {\n    static String maskEmail(String email) {\n        int at = email.indexOf('@');\n        if (at < 1) {\n            return \"***\";\n        }\n        return email.charAt(0) + \"***\" + email.substring(at);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String email = sc.next();\n        String token = sc.next();\n\n        System.out.println(\"INFO login email=\" + maskEmail(email) + \" token=[REDACTED]\");\n    }\n}\n",
+      "solutionNote": "ログは運用者や外部収集基盤にも渡るため、メールアドレスは先頭1文字とドメイン以外を伏せ、トークンやパスワードは必ず `[REDACTED]` に置き換えて出力します。`@` の位置が `1` 未満の不正入力でも落ちない境界チェックも大切です。",
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "`名前=値` の並びを、1行のログにします。**秘密の名前が付いた値は、値が何でも伏せます。**\n\n1. `mask` … 名前が `SECRET` に入っていれば `[REDACTED]`、入っていなければ値をそのまま返す。`Token` や `TOKEN` も、`token` と同じに扱う\n2. `main` のくり返し … `field` を最初の `=` で名前と値に分け、`line` に ` 名前=伏せた値` を足す。**名前は入力のまま** 出す\n\n入力は、出来事の名前、項目の数 `n`（`0` もあります）、続けて `n` 個の `名前=値` です。値の中に `=` が入っていることもあります。`login 3 user=u42 Token=ab== ms=35` なら、出力はこうです。\n\n```\nevent=login user=u42 Token=[REDACTED] ms=35\n```",
+          "starterCode": "import java.util.*;\n\npublic class LogLine {\n    static final Set<String> SECRET = Set.of(\"password\", \"token\", \"cookie\", \"card\");\n\n    /** 秘密の名前なら [REDACTED]、そうでなければ value をそのまま返す。 */\n    static String mask(String name, String value) {\n        // TODO ① 秘密の名前なら伏せる\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        StringBuilder line = new StringBuilder(\"event=\" + sc.next());\n        int n = sc.nextInt();\n\n        for (int i = 0; i < n; i++) {\n            String field = sc.next();   // token=abc のような1語\n            // TODO ② 名前と値に分けて、line に足す\n        }\n        System.out.println(line);\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "トークンを伏せる",
+              "stdin": "login 3 user=u42 Token=ab== ms=35",
+              "expected": "event=login user=u42 Token=[REDACTED] ms=35"
+            },
+            {
+              "label": "秘密が無い",
+              "stdin": "order.create 2 traceId=t-1002 status=201",
+              "expected": "event=order.create traceId=t-1002 status=201"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "項目が0個",
+              "stdin": "startup 0",
+              "expected": "event=startup"
+            },
+            {
+              "label": "全部が大文字の名前",
+              "stdin": "login 2 PASSWORD=p@ss user=u1",
+              "expected": "event=login PASSWORD=[REDACTED] user=u1"
+            },
+            {
+              "label": "秘密でない値の中に = がある",
+              "stdin": "search 1 query=size=L",
+              "expected": "event=search query=size=L"
+            },
+            {
+              "label": "値のほうに token という語がある",
+              "stdin": "help 2 topic=token cookie=c1",
+              "expected": "event=help topic=token cookie=[REDACTED]"
+            }
+          ],
+          "hints": [
+            "`SECRET` は小文字で書いてあります。`SECRET.contains(name.toLowerCase(Locale.ROOT))` で、大文字が混ざっていても見つかります。",
+            "`int at = field.indexOf('=');` で最初の `=` の位置が分かります。名前は `field.substring(0, at)`、値は `field.substring(at + 1)` です。`split(\"=\")` だと、値の中の `=` でも分かれてしまいます。"
+          ],
+          "solution": "import java.util.*;\n\npublic class LogLine {\n    static final Set<String> SECRET = Set.of(\"password\", \"token\", \"cookie\", \"card\");\n\n    /** 秘密の名前なら [REDACTED]、そうでなければ value をそのまま返す。 */\n    static String mask(String name, String value) {\n        if (SECRET.contains(name.toLowerCase(Locale.ROOT))) {\n            return \"[REDACTED]\";\n        }\n        return value;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        StringBuilder line = new StringBuilder(\"event=\" + sc.next());\n        int n = sc.nextInt();\n\n        for (int i = 0; i < n; i++) {\n            String field = sc.next();   // token=abc のような1語\n            int at = field.indexOf('=');\n            String name = field.substring(0, at);\n            String value = field.substring(at + 1);\n            line.append(\" \").append(name).append(\"=\").append(mask(name, value));\n        }\n        System.out.println(line);\n    }\n}\n",
+          "solutionNote": "伏せるかどうかを、値の中身ではなく **名前** で決めています。値の形（長さや文字の種類）で見分けようとすると、新しい形のトークンがすり抜けます。ログを作る場所が1つなら、あとで `SECRET` に名前を足すだけで、全部のログに効きます。"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "「エラーが起きました」とだけ書いたログより、`level=ERROR event=order.create traceId=t-1002 status=503` のほうがよいのはなぜでしょう。",
+          "choices": [
+            "書く文字が増え、読み飛ばされにくくなるため",
+            "失敗した処理が、自動でやり直されるため",
+            "`ERROR` と書くと、例外が起きなくなるため",
+            "依頼や出来事の種類で、絞り込んで探せるため"
+          ],
+          "answer": 3,
+          "explanation": "決まった名前と値で書いてあれば、同じ `traceId` の行だけ、`order.create` の失敗だけ、のように機械で絞り込めます。長いこと自体に意味はありません。ログは起きたことの記録なので、処理をやり直したり、例外を防いだりはしません。"
+        },
+        {
+          "question": "ログに出してはいけないのはどれでしょう。",
+          "choices": [
+            "平文パスワードやトークン",
+            "処理の結果を表す短い符号",
+            "イベントの名前と種類",
+            "要求を関連付ける trace ID"
+          ],
+          "answer": 0,
+          "explanation": "処理結果・イベント名・trace ID は、調査に必要なのでむしろ残すべきものです。パスワードやトークンをログへ出すと、ログを見られる人すべてに渡り、集約先や長期保管先にも複製されます。マスクするか、そもそも出さないようにします。"
+        }
+      ]
+    },
+    {
       "id": "38-2",
       "title": "ログ・メトリクス・トレースをつなぐ",
       "objectiveIds": [
         "38-o3",
         "38-o4"
       ],
-      "explanation": "この回でできるようになること … **全体の数字・処理の流れ・詳しい記録を1つの番号でつなぎ、本番トラブルの本当の原因へ素早くたどり着けるようになる**。\n\n本番で何かおかしいとき、外から見て原因を探せるようにしておくことを **可観測性** と呼びます。使う道具は3つです。\n\n| 道具 | 分かること | たとえると |\n|---|---|---|\n| メトリクス | 件数、遅さなどの数の変化 | 車の計器 |\n| トレース | 1件の依頼が、どこを通ったか | 荷物の配送番号 |\n| ログ | そのとき何が起きたか | 防犯カメラの記録 |\n\n```svg 同じ `traceId` をログに残せば、メトリクスで気づいた異常をログとトレースまで辿れる\n<svg viewBox=\"0 0 720 244\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"26\">1件のリクエストが通る経路（trace）</text>\n  <rect class=\"fig-box-accent\" x=\"60\" y=\"42\" width=\"600\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"76\" y=\"56\">API /orders   traceId=abc</text>\n  <rect class=\"fig-box\" x=\"140\" y=\"78\" width=\"260\" height=\"26\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"156\" y=\"91\">決済サービス呼び出し</text>\n  <rect class=\"fig-box\" x=\"420\" y=\"78\" width=\"180\" height=\"26\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"436\" y=\"91\">DB 更新</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"52\" y=\"56\" text-anchor=\"end\">親</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"132\" y=\"91\" text-anchor=\"end\">子</text>\n\n  <rect class=\"fig-box\" x=\"14\" y=\"130\" width=\"220\" height=\"70\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-small\" x=\"124\" y=\"150\" text-anchor=\"middle\">ログ</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"124\" y=\"172\" text-anchor=\"middle\">個別の出来事を残す</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"124\" y=\"190\" text-anchor=\"middle\">構造化して traceId を入れる</text>\n\n  <rect class=\"fig-box\" x=\"250\" y=\"130\" width=\"220\" height=\"70\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-small\" x=\"360\" y=\"150\" text-anchor=\"middle\">メトリクス</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"172\" text-anchor=\"middle\">件数・遅さの時系列</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"190\" text-anchor=\"middle\">異常に気づくのはここ</text>\n\n  <rect class=\"fig-box-accent\" x=\"486\" y=\"130\" width=\"220\" height=\"70\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-small fig-t-accent\" x=\"596\" y=\"150\" text-anchor=\"middle\">トレース</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"596\" y=\"172\" text-anchor=\"middle\">1件が通った経路と時間</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"596\" y=\"190\" text-anchor=\"middle\">どこで遅いかが分かる</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"230\">パスワード・トークン・個人情報は残さない。同じ例外を各層で何度も ERROR にせず、責任を持つ境界で一度記録する</text>\n</svg>\n```\n\n## 調べる順番\n\n1. **メトリクス** で、おかしくなった時間を見つける\n2. **トレース** で、失敗した依頼と、失敗した場所を見つける\n3. **ログ** で、そこで何が起きたかを読む\n\n3つをつなぐのが `traceId`（依頼1件に1つ付ける番号）です。どのサービスのログにも、同じ番号を残します。\n\n## トレースは、木の形をしている\n\n1つの処理の区間を **span** と呼びます。spanは、自分を呼んだ親のspanを覚えています。\n\n| `traceId` | span | 親 | サービス | 時間 | 結果 |\n|---|---|---|---|---|---|\n| `t-1002` | `s1` | なし（根） | `gateway` | 1200ms | `error` |\n| `t-1002` | `s2` | `s1` | `orders` | 1100ms | `error` |\n| `t-1002` | `s3` | `s2` | `inventory` | 1000ms | `error`（いちばん深い） |\n\n`gateway` が `orders` を呼び、`orders` が `inventory` を呼んだ、と読みます。\n\n奥で失敗すると、呼び出した側もつられて失敗します。だから、**原因は、いちばん深いエラーの場所にある** ことがほとんどです。\n\n## 数で目標を決める\n\n- **SLI** … 実際に測った値。「成功した割合は99.7%」\n- **SLO** … 目標の値。「直近30日の成功した割合を、99.9%以上にする」\n\n応答時間は、平均だけでなく **p95** も見ます。「95%の要求は、この時間以内に終わった」という値です。平均だけだと、一部の人だけがとても遅いことに気づけません。\n\n:::more ログに書くもの、書かないもの（確認クイズに1問出ます）\n書くもの: 時刻、レベル、出来事の名前、`traceId`、結果、かかった時間。\n\n書かないもの: パスワード、トークン、個人情報。\n\n同じ例外を、いろいろな場所で何度も `ERROR` にすると、何件起きたのか分からなくなります。責任を持つ1か所で、1回だけ記録します。\n:::\n\n:::more 何を測るか、いつ知らせるか（確認クイズに1問出ます）\nまず、応答時間、要求の数、失敗の数、混み具合（スレッドや接続がどれだけ埋まっているか）の4つを測ります。\n\n人を呼ぶ通知（アラート）は、「CPUが高い」よりも、「利用者が失敗している」に近いものを中心にします。通知には、調べ方の手順書も付けておきます。\n:::\n\n:::more 豆知識：「可観測性（`Observability`）」はどこから来た言葉？\n**`Observability`** はもともと制御工学の用語で、「箱の中を直接のぞけなくても、外に出てくる出力（ログ・メトリクス・トレース）だけで内部の状態をどれだけ正確に推測できるか」を表す言葉です。監視（決められた項目を見張る）より一歩進み、未知の障害でも外からの手がかりで原因を突き止められる性質を指します。\n:::",
+      "explanation": "この回でできるようになること … **全体の数字・処理の流れ・詳しい記録を1つの番号でつなぎ、本番トラブルの本当の原因へ素早くたどり着けるようになる**。\n\n本番で何かおかしいとき、外から見て原因を探せるようにしておくことを **可観測性** と呼びます。使う道具は3つです。\n\n| 道具 | 分かること | たとえると |\n|---|---|---|\n| メトリクス | 件数、遅さなどの数の変化 | 車の計器 |\n| トレース | 1件の依頼が、どこを通ったか | 荷物の配送番号 |\n| ログ | そのとき何が起きたか | 防犯カメラの記録 |\n\n```svg 同じ `traceId` をログに残せば、メトリクスで気づいた異常をログとトレースまで辿れる\n<svg viewBox=\"0 0 720 244\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"26\">1件のリクエストが通る経路（trace）</text>\n  <rect class=\"fig-box-accent\" x=\"60\" y=\"42\" width=\"600\" height=\"28\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"76\" y=\"56\">API /orders   traceId=abc</text>\n  <rect class=\"fig-box\" x=\"140\" y=\"78\" width=\"260\" height=\"26\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"156\" y=\"91\">決済サービス呼び出し</text>\n  <rect class=\"fig-box\" x=\"420\" y=\"78\" width=\"180\" height=\"26\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"436\" y=\"91\">DB 更新</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"52\" y=\"56\" text-anchor=\"end\">親</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"132\" y=\"91\" text-anchor=\"end\">子</text>\n\n  <rect class=\"fig-box\" x=\"14\" y=\"130\" width=\"220\" height=\"70\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-small\" x=\"124\" y=\"150\" text-anchor=\"middle\">ログ</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"124\" y=\"172\" text-anchor=\"middle\">個別の出来事を残す</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"124\" y=\"190\" text-anchor=\"middle\">構造化して traceId を入れる</text>\n\n  <rect class=\"fig-box\" x=\"250\" y=\"130\" width=\"220\" height=\"70\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-small\" x=\"360\" y=\"150\" text-anchor=\"middle\">メトリクス</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"172\" text-anchor=\"middle\">件数・遅さの時系列</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"360\" y=\"190\" text-anchor=\"middle\">異常に気づくのはここ</text>\n\n  <rect class=\"fig-box-accent\" x=\"486\" y=\"130\" width=\"220\" height=\"70\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-small fig-t-accent\" x=\"596\" y=\"150\" text-anchor=\"middle\">トレース</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"596\" y=\"172\" text-anchor=\"middle\">1件が通った経路と時間</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"596\" y=\"190\" text-anchor=\"middle\">どこで遅いかが分かる</text>\n\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"230\">パスワード・トークン・個人情報は残さない。同じ例外を各層で何度も ERROR にせず、責任を持つ境界で一度記録する</text>\n</svg>\n```\n\n## 調べる順番\n\n1. **メトリクス** で、おかしくなった時間を見つける\n2. **トレース** で、失敗した依頼と、失敗した場所を見つける\n3. **ログ** で、そこで何が起きたかを読む\n\n3つをつなぐのが `traceId`（依頼1件に1つ付ける番号）です。どのサービスのログにも、同じ番号を残します。\n\n## トレースは、木の形をしている\n\n1つの処理の区間を **span** と呼びます。spanは、自分を呼んだ親のspanを覚えています。\n\n| `traceId` | span | 親 | サービス | 時間 | 結果 |\n|---|---|---|---|---|---|\n| `t-1002` | `s1` | なし（根） | `gateway` | 1200ms | `error` |\n| `t-1002` | `s2` | `s1` | `orders` | 1100ms | `error` |\n| `t-1002` | `s3` | `s2` | `inventory` | 1000ms | `error`（いちばん深い） |\n\n`gateway` が `orders` を呼び、`orders` が `inventory` を呼んだ、と読みます。\n\n奥で失敗すると、呼び出した側もつられて失敗します。だから、**原因は、いちばん深いエラーの場所にある** ことがほとんどです。\n\n## 数で目標を決める\n\n- **SLI** … 実際に測った値。「成功した割合は99.7%」\n- **SLO** … 目標の値。「直近30日の成功した割合を、99.9%以上にする」\n\n応答時間は、平均だけでなく **p95** も見ます。「95%の要求は、この時間以内に終わった」という値です。平均だけだと、一部の人だけがとても遅いことに気づけません。\n\n:::more 何を測るか、いつ知らせるか（確認クイズに1問出ます）\nまず、応答時間、要求の数、失敗の数、混み具合（スレッドや接続がどれだけ埋まっているか）の4つを測ります。\n\n人を呼ぶ通知（アラート）は、「CPUが高い」よりも、「利用者が失敗している」に近いものを中心にします。通知には、調べ方の手順書も付けておきます。\n:::\n\n:::more 豆知識：「可観測性（`Observability`）」はどこから来た言葉？\n**`Observability`** はもともと制御工学の用語で、「箱の中を直接のぞけなくても、外に出てくる出力（ログ・メトリクス・トレース）だけで内部の状態をどれだけ正確に推測できるか」を表す言葉です。監視（決められた項目を見張る）より一歩進み、未知の障害でも外からの手がかりで原因を突き止められる性質を指します。\n:::",
       "samples": [
         {
           "caption": "メトリクス・トレース・構造化ログを traceId で突き合わせる",
@@ -291,17 +408,6 @@
           ],
           "answer": 3,
           "explanation": "ロックの解除や、処理を並列にして速くすることとは関係ありません。利用者の識別や認可もまた別の話です（trace IDは「誰の要求か」ではなく「どの要求か」を表します）。1つの要求が複数のサービスや処理を通るとき、同じIDを持ち回すことで、散らばったログを「同じ要求のもの」として集められます。これがないと、どのログが同じ要求かを時刻から推測するしかありません。"
-        },
-        {
-          "question": "ログに出してはいけないのはどれでしょう。",
-          "choices": [
-            "平文パスワードやトークン",
-            "処理の結果を表す短い符号",
-            "イベントの名前と種類",
-            "要求を関連付ける trace ID"
-          ],
-          "answer": 0,
-          "explanation": "処理結果・イベント名・trace ID は、調査に必要なのでむしろ残すべきものです。パスワードやトークンをログへ出すと、ログを見られる人すべてに渡り、集約先や長期保管先にも複製されます。マスクするか、そもそも出さないようにします。"
         },
         {
           "question": "夜中でも人を呼び出すアラートは、何をきっかけに鳴らすとよいでしょう。",

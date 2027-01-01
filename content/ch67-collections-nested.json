@@ -1,7 +1,7 @@
 {
   "id": "ch67",
   "title": "データ構造とネストした型",
-  "subtitle": "取り出し方で入れ物を選び、外側との結び付きで型を置く",
+  "subtitle": "速さと取り出し方で入れ物を選び、外側との結び付きで型を置く",
   "emoji": "🗂️",
   "objectives": [
     {
@@ -15,9 +15,142 @@
     {
       "id": "ch67-o3",
       "text": "急ぐ順に取り出す `PriorityQueue` と、enumをキーにする `EnumMap` を、並び順の決まりを踏まえて使える"
+    },
+    {
+      "id": "ch67-o4",
+      "text": "件数が増えたときの手間（計算量）を見積もり、遅い処理を `HashSet` などの入れ物へ選び直せる"
     }
   ],
   "lessons": [
+    {
+      "id": "67-1",
+      "title": "件数が増えたときの速さを見積もる（計算量）",
+      "objectiveIds": [
+        "ch67-o4"
+      ],
+      "explanation": "この回でできるようになること … **件数が増えたときに処理がどれだけ遅くなるかを見積もり、入れ物を選び直して速くできるようになる**。\n\n## 100件で速くても、10万件で止まることがある\n\n2つの名簿の、両方にいる人を数えます。\n\n```java\nfor (Integer id : a) {\n    if (b.contains(id)) {   // b はリスト\n        count++;\n    }\n}\n```\n\n`for` は1つですが、**リストの `contains` は、先頭から1件ずつ調べます**。つまり、中にもう1つのくり返しが隠れています。名簿が100人どうしなら多くて1万回、10万人どうしなら **100億回** です。\n\n## 計算量 … 件数が増えたときの、手間の伸び方\n\n件数を `n` として、手間がどう伸びるかを `O(…)` と書きます（「オーダー」と読みます）。\n\n| 書き方 | 意味 | `n` が1,000 | `n` が100,000 |\n|---|---|---:|---:|\n| `O(1)` | 件数に関係なく一定 | 1 | 1 |\n| `O(log n)` | 1回で半分に絞る | 約10 | 約17 |\n| `O(n)` | 1回ずつ見る | 1,000 | 10万 |\n| `O(n²)` | 組み合わせを全部見る | 100万 | 100億 |\n\n`O(1)` から `O(n)` までは、件数が増えても困ることはあまりありません。気を付けるのは **`O(n²)`** です。件数が10倍になると、手間は100倍になります。\n\n## 入れ物を変えると、手間が変わる\n\n| したいこと | `ArrayList` | `HashSet` / `HashMap` | `TreeSet` / `TreeMap` |\n|---|---|---|---|\n| あるかを調べる | `O(n)` | **`O(1)`** | `O(log n)` |\n| 番号（添字）で取り出す | **`O(1)`** | できない | できない |\n| 末尾に足す・1件足す | `O(1)` | `O(1)` | `O(log n)` |\n| 先頭に足す・先頭を消す | `O(n)`（後ろを全部ずらす） | — | — |\n\n`HashSet` は、値から置き場所を計算して、そこだけを見ます。だから、何件あっても手間がほぼ変わりません。\n\n```svg リストは先頭から順に調べ、HashSetは置き場所を計算して1か所だけ見る\n<svg viewBox=\"0 0 720 190\">\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"20\">リストの contains(70) … 見つかるまで、1件ずつ</text>\n  <rect class=\"fig-box-ng\" x=\"14\" y=\"34\" width=\"70\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"49\" y=\"52\" text-anchor=\"middle\">10</text>\n  <rect class=\"fig-box-ng\" x=\"92\" y=\"34\" width=\"70\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"127\" y=\"52\" text-anchor=\"middle\">40</text>\n  <rect class=\"fig-box-ng\" x=\"170\" y=\"34\" width=\"70\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"205\" y=\"52\" text-anchor=\"middle\">20</text>\n  <rect class=\"fig-box-ng\" x=\"248\" y=\"34\" width=\"70\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small\" x=\"283\" y=\"52\" text-anchor=\"middle\">90</text>\n  <rect class=\"fig-box-ok\" x=\"326\" y=\"34\" width=\"70\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"361\" y=\"52\" text-anchor=\"middle\">70</text>\n  <text class=\"fig-t fig-small fig-t-ng\" x=\"416\" y=\"52\">5回くらべた。10万件なら、最大10万回</text>\n\n  <text class=\"fig-t fig-t-ok fig-small\" x=\"14\" y=\"108\">HashSetの contains(70) … 置き場所を計算して、そこだけ</text>\n  <rect class=\"fig-box-dim\" x=\"14\" y=\"122\" width=\"70\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-faint\" x=\"49\" y=\"140\" text-anchor=\"middle\">40</text>\n  <rect class=\"fig-box-dim\" x=\"92\" y=\"122\" width=\"70\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-faint\" x=\"127\" y=\"140\" text-anchor=\"middle\">90</text>\n  <rect class=\"fig-box-ok\" x=\"170\" y=\"122\" width=\"70\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"205\" y=\"140\" text-anchor=\"middle\">70</text>\n  <rect class=\"fig-box-dim\" x=\"248\" y=\"122\" width=\"70\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-faint\" x=\"283\" y=\"140\" text-anchor=\"middle\">10</text>\n  <rect class=\"fig-box-dim\" x=\"326\" y=\"122\" width=\"70\" height=\"36\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-faint\" x=\"361\" y=\"140\" text-anchor=\"middle\">20</text>\n  <text class=\"fig-t fig-small fig-t-ok\" x=\"416\" y=\"140\">何件あっても、ほぼ1回</text>\n</svg>\n```\n\nリストしか無いときも、先に `new HashSet<>(b)` で写しておけば、写す手間 `O(n)` と、調べる手間 `O(n)` で済みます。\n\n> ⚠️ 間違えやすい点 … 件数が少ないと分かっているなら、読みやすいほうで書けば十分です。計算量は **伸び方の目安** で、秒数ではありません。実際に遅いかどうかは、測って確かめます（測り方は第37章）。\n\n:::more くり返しが2つあるときの数え方（確認クイズに1問出ます）\n- **入れ子** なら掛け算です。`n` 回の中で `n` 回なら `O(n²)`\n- **続けて並んでいる** だけなら足し算です。`n` 回のあとに `n` 回なら `2n` 回ですが、伸び方は同じなので `O(n)` と書きます\n\n細かい倍率を書かないのは、件数が増えると、伸び方の違いのほうがずっと大きく効くからです。\n:::",
+      "samples": [
+        {
+          "caption": "件数を2倍にすると、手間は何倍になるか",
+          "code": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        for (int n : List.of(1000, 2000, 4000)) {\n            long once = 0;\n            for (int i = 0; i < n; i++) {\n                once++;              // 1回ずつ見る\n            }\n\n            long nested = 0;\n            for (int i = 0; i < n; i++) {\n                for (int j = 0; j < n; j++) {\n                    nested++;        // 組み合わせを全部見る\n                }\n            }\n            System.out.println(n + \"件: O(n)は\" + once + \"回、O(n²)は\" + nested + \"回\");\n        }\n    }\n}\n",
+          "expected": "1000件: O(n)は1000回、O(n²)は1000000回\n2000件: O(n)は2000回、O(n²)は4000000回\n4000件: O(n)は4000回、O(n²)は16000000回"
+        }
+      ],
+      "task": "手間の伸び方を、くり返しを実際に回して数えます。`n` 件あるとします。\n\n1. `pairs` … **違う2件の組** を全部見るときの回数。1番目と2番目、1番目と3番目、… のように、`i` より後ろの `j` だけを見る二重ループを書き、1回ごとに1増やす\n2. `halves` … **半分ずつ絞る** ときの回数。残りの件数を `n` から始めて、`1` になるまで2で割り、割るたびに1増やす（端数は切り捨て）\n\n入力は、件数 `n`（`1` 以上、`10000` 以下）です。`8` なら、出力はこうです。\n\n```\n組を全部見る: 28回\n半分ずつ絞る: 3回\n```",
+      "starterCode": "import java.util.*;\n\npublic class LoopCounter {\n    public static void main(String[] args) {\n        int n = new Scanner(System.in).nextInt();\n        int pairs = 0;\n        int halves = 0;\n\n        // TODO ① 二重ループで pairs を数える\n\n        // TODO ② 2で割りながら halves を数える\n\n        System.out.println(\"組を全部見る: \" + pairs + \"回\");\n        System.out.println(\"半分ずつ絞る: \" + halves + \"回\");\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "8件",
+          "stdin": "8",
+          "expected": "組を全部見る: 28回\n半分ずつ絞る: 3回"
+        },
+        {
+          "label": "1,000件",
+          "stdin": "1000",
+          "expected": "組を全部見る: 499500回\n半分ずつ絞る: 9回"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "10,000件（件数は10倍、組は約100倍、半分ずつは4回増えるだけ）",
+          "stdin": "10000",
+          "expected": "組を全部見る: 49995000回\n半分ずつ絞る: 13回"
+        },
+        {
+          "label": "1件だけ",
+          "stdin": "1",
+          "expected": "組を全部見る: 0回\n半分ずつ絞る: 0回"
+        },
+        {
+          "label": "途中で端数が出る",
+          "stdin": "7",
+          "expected": "組を全部見る: 21回\n半分ずつ絞る: 2回"
+        }
+      ],
+      "hints": [
+        "①の内側は `for (int j = i + 1; j < n; j++)` です。`j` を `0` から始めると、同じ組を2回数えます。",
+        "②は `for (int rest = n; rest > 1; rest /= 2)` と書けます。`while` でもかまいません。"
+      ],
+      "solution": "import java.util.*;\n\npublic class LoopCounter {\n    public static void main(String[] args) {\n        int n = new Scanner(System.in).nextInt();\n        int pairs = 0;\n        int halves = 0;\n\n        for (int i = 0; i < n; i++) {\n            for (int j = i + 1; j < n; j++) {\n                pairs++;\n            }\n        }\n\n        for (int rest = n; rest > 1; rest /= 2) {\n            halves++;\n        }\n\n        System.out.println(\"組を全部見る: \" + pairs + \"回\");\n        System.out.println(\"半分ずつ絞る: \" + halves + \"回\");\n    }\n}\n",
+      "solutionNote": "件数が1,000から10,000へ10倍になると、組は約100倍（`O(n²)`）に増えますが、半分ずつ絞る回数は4回増えるだけ（`O(log n)`）です。組の正確な回数は `n × (n − 1) ÷ 2` ですが、2で割っても伸び方は変わらないので、`O(n²)` と書きます。",
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "2つの名簿の、両方にいる人を数える `countBoth` があります。答えは正しいのに、**20万件どうしだと終わりません**。まず「試しに実行」で小さい件数の動きを見てから、そのまま提出して、止まることを確かめてみましょう。\n\n`countBoth` の中だけを、同じ答えのまま速く直してください。`main` は変えません。\n\n入力は、件数 `n`（`1` 以上、`200000` 以下）と `step`（`1` 以上、`10` 以下）です。`a` には `1` から `n` まで、`b` には `step` の倍数が `n` 個入ります。`10 3` なら、両方にいるのは `3` `6` `9` なので、出力はこうです。\n\n```\n両方にいる人: 3\n```",
+          "starterCode": "import java.util.*;\n\npublic class BothLists {\n    /** a と b の、両方に入っている番号の数を返す。 */\n    static int countBoth(List<Integer> a, List<Integer> b) {\n        int count = 0;\n        for (Integer id : a) {\n            if (b.contains(id)) {   // TODO ここが遅い。入れ物を選び直す\n                count++;\n            }\n        }\n        return count;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int step = sc.nextInt();\n\n        List<Integer> a = new ArrayList<>();\n        List<Integer> b = new ArrayList<>();\n        for (int i = 1; i <= n; i++) {\n            a.add(i);            // 1, 2, 3, …\n            b.add(i * step);     // step, step × 2, step × 3, …\n        }\n        System.out.println(\"両方にいる人: \" + countBoth(a, b));\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "10件",
+              "stdin": "10 3",
+              "expected": "両方にいる人: 3"
+            },
+            {
+              "label": "20万件",
+              "stdin": "200000 4",
+              "expected": "両方にいる人: 50000"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "20万件（ほとんどが片方だけ）",
+              "stdin": "200000 9",
+              "expected": "両方にいる人: 22222"
+            },
+            {
+              "label": "両方が同じ名簿",
+              "stdin": "1000 1",
+              "expected": "両方にいる人: 1000"
+            },
+            {
+              "label": "1人もいない",
+              "stdin": "1 2",
+              "expected": "両方にいる人: 0"
+            }
+          ],
+          "hints": [
+            "遅いのは `b.contains(id)` です。`b` がリストなので、`a` の1人ごとに、`b` を先頭から調べ直しています。",
+            "くり返しの前に1回だけ `Set<Integer> members = new HashSet<>(b);` と写し、くり返しの中では `members.contains(id)` を呼びます。くり返しの中で写すと、毎回 `n` 件を写すので速くなりません。"
+          ],
+          "solution": "import java.util.*;\n\npublic class BothLists {\n    /** a と b の、両方に入っている番号の数を返す。 */\n    static int countBoth(List<Integer> a, List<Integer> b) {\n        Set<Integer> members = new HashSet<>(b);\n\n        int count = 0;\n        for (Integer id : a) {\n            if (members.contains(id)) {\n                count++;\n            }\n        }\n        return count;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int step = sc.nextInt();\n\n        List<Integer> a = new ArrayList<>();\n        List<Integer> b = new ArrayList<>();\n        for (int i = 1; i <= n; i++) {\n            a.add(i);            // 1, 2, 3, …\n            b.add(i * step);     // step, step × 2, step × 3, …\n        }\n        System.out.println(\"両方にいる人: \" + countBoth(a, b));\n    }\n}\n",
+          "solutionNote": "変えたのは入れ物だけですが、手間は `O(n²)` から `O(n)` になりました。20万件どうしなら、最大で400億回の比較が、写す20万回と調べる20万回で済みます。遅い処理を見つけたら、ループの中に「リストを端から調べる処理」が隠れていないかを、まず見ます。"
+        }
+      ],
+      "quiz": [
+        {
+          "question": "1,000件で0.5秒かかる二重ループの処理があります。件数が10倍の10,000件になったとき、おおよその目安として正しいのはどれでしょう。",
+          "choices": [
+            "処理時間も10倍の約5秒になる",
+            "処理時間は約100倍の50秒になる",
+            "二重ループでも件数に比例するので約5秒のままになる",
+            "計算量の表記だけで実際の秒数を正確に予測できる"
+          ],
+          "answer": 1,
+          "explanation": "二重ループはおおむね `n × n` 回なので、件数が10倍になると回数は100倍へ伸び、約50秒が目安になります。件数に比例して10倍の約5秒になるのは `O(n)` の処理であり、二重ループは比例しません。また `O(n²)` は伸び方の目安であってキャッシュやGCの影響を受けるため、計算量の表記だけで実際の秒数を正確に予測できるわけではなく、最大件数で実測して判断します。"
+        },
+        {
+          "question": "`n` 件のリストを最後まで回すループを書き、そのあとに、同じリストを回すループをもう1つ**続けて**書きました。入れ子ではありません。手間の伸び方はどれでしょう。",
+          "choices": [
+            "`O(1)`。くり返しの数は、2つと決まっているため",
+            "`O(2n)` と書き、`O(n)` とは区別する",
+            "`O(n²)`。くり返しが2つあるため",
+            "`O(n)`。件数が10倍なら、手間も約10倍になる"
+          ],
+          "answer": 3,
+          "explanation": "続けて並んだくり返しは足し算なので、`n + n` で `2n` 回です。件数が10倍になれば手間も10倍で、伸び方は1つのときと同じ `O(n)` です。2倍のような倍率は、伸び方を表す `O(…)` には書きません。`O(n²)` になるのは入れ子のときです。`O(1)` は、件数が増えても手間が変わらない処理です。"
+        },
+        {
+          "question": "会員番号から会員を探す処理を、注文1件ごとに呼びます。会員は10万人、注文も10万件です。会員の入れ物として、いちばん合うのはどれでしょう。",
+          "choices": [
+            "会員番号をキーにした `HashMap`",
+            "会員を登録順に入れた `ArrayList`",
+            "会員番号の順に並べた `ArrayList` を、先頭から調べる",
+            "会員を入れた `ArrayList` を、注文ごとに並べ替える"
+          ],
+          "answer": 0,
+          "explanation": "`HashMap` は、キーから置き場所を計算して取り出すので、会員が何人いても手間がほぼ変わりません。リストを先頭から調べると、並んでいるかどうかにかかわらず、注文1件ごとに最大10万回くらべることになります。注文ごとに並べ替えるのは、調べるよりも手間がかかります。"
+        }
+      ]
+    },
     {
       "id": "41-4",
       "title": "Queue・Deque・Iterator・Sequenced Collection",

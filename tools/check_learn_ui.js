@@ -3473,7 +3473,9 @@ const HELPERS = `window.__t = {
               chapters: [{ id: 'ch01', cleared: true, clearedCount: 1 }] } }));
         }
         return real(input, init).then(res => url.indexOf('/api/state') < 0 ? res : res.json().then(state => {
-          const own = state.parts.find(part => part.id === 'java-se').chapterIds;
+          // ch51（事前確認のある章）より前は全部終え、ch51は手を付けたところ、という状態にする
+          const idsOf = id => state.parts.find(part => part.id === id).chapterIds;
+          const own = idsOf('java-se').concat(idsOf('advanced-java'));
           state.chapters.forEach(chapter => {
             const done = own.indexOf(chapter.id) >= 0 || chapter.id === 'ch50';
             chapter.cleared = done && chapter.id !== 'ch01';

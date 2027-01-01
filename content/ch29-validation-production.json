@@ -1,7 +1,7 @@
 {
   "id": "ch29",
   "title": "入力の検証とAPIの境界",
-  "subtitle": "形式・項目間・在庫を、順番に確かめて断る",
+  "subtitle": "形式・権限・在庫を、順番に確かめて断る",
   "emoji": "✅",
   "objectives": [
     {
@@ -15,6 +15,10 @@
     {
       "id": "ch29-o3",
       "text": "形式・存在・在庫の順に判定して、正しいステータスを返すAPI境界を作れる"
+    },
+    {
+      "id": "ch29-o4",
+      "text": "認証・認可まで含めた判定の順序を決めて、最初に外れた理由だけを返せる"
     }
   ],
   "libs": [
@@ -311,12 +315,187 @@
       ]
     },
     {
+      "id": "29-4",
+      "title": "判定の順番を1本につなぐ：安全な注文API",
+      "objectiveIds": [
+        "ch29-o4"
+      ],
+      "explanation": "この回でできるようになること … **認証・権限確認・入力チェック・業務ルールを正しい順番でつなぎ、現場で通用する安全な注文APIを完成させられるようになる**。\n\n## 1つの注文が通る道を、順番に追う\n\n形の検査（注釈）と、在庫の検査（Service）ができました。ここに、ログインと権限の確認（第28章）を足して、1本の注文処理につなぎます。リクエストが **どの順番で** 調べられ、だめならどの番号で返るかを追います。\n\n| 順番 | すること | だめなら |\n|---|---|---|\n| 1 | ログインしているか | 401 |\n| 2 | その操作をしてよいか | 403 |\n| 3 | JSONを注文のDTOとして受け取る | 400 |\n| 4 | 必須の項目や範囲（Bean Validation） | 400 |\n| 5 | 商品があるか、在庫が足りるか（Service） | 404 / 409 |\n| 6 | 注文の保存と在庫の更新を、1つのトランザクションで行う | 想定外なら500 |\n\n全部通れば、201を返します。どの結果でも、追跡用の番号と結果をログに残します。\n\n### なぜ、この順番なのか\n\n順番を変えると、**教えてはいけないことが、番号から分かってしまいます**。権限の確認（403）より先に商品の有無（404）を調べると、権限の無い人が「404なら商品は無い、403なら有る」と推測できます。\n\n形の検査を在庫より先にするのは、壊れた入力のためにDBへ問い合わせないためです。\n\nResourceは **HTTPとの変換**、Serviceは **業務の判断**、Repositoryは **保存** だけを受け持ちます。分けておくと、「この番号は、どこが返したのか」がすぐに分かります。\n\n:::more ほかのJakarta EEの機能（確認クイズに1問出ます）\nJakarta EEのWeb ProfileにはServlet、REST、CDI、Validation、Persistence、Transactions、Security、Concurrency、Faces、WebSocketなどがあります。PlatformにはMessaging、Mail、Batchなども加わります。すべてを同時に使う必要はなく、同期HTTPならREST、DBならPersistence/Transactions、非同期連携ならMessaging、定時大量処理ならBatchというように要件で選びます。新規の業務部品は通常CDI Beanを中心にし、EJB固有機能が必要な場合だけEnterprise Beansを検討します。\n:::\n\n### ⚠️ ここが本物と違う\n\n`MiniValidator` の限界は `29-1` で見たとおりです。ここではほかに、次の点が本物と違います。\n\n- 認可は、この問題の中の `if` で調べます（本物は `@RolesAllowed` などの宣言と、コンテナが確かめた呼び出し元で決まります）\n- 例外からHTTPステータスへの変換は自分で書きます（本物は `ExceptionMapper` などが担います）\n\n**判定の順序とステータスの選び方は本物と同じ** です。\n\n> 💡 本物でだけ確かめられること … 認可の宣言がコンテナに解決されること、例外が対応するステータスへ変換されること。`@Valid` を付けるだけで入口の検証が走ることは、次の章末演習（`labs/jakarta-web/validation-exercise`）で、実物のOpen Libertyを使って確かめます。",
+      "samples": [
+        {
+          "caption": "ValidationからResponseへ",
+          "code": "import jakarta.validation.constraints.*;\nimport jakarta.ws.rs.core.*;\nimport java.util.*;\n\nrecord Input(@NotBlank String item, @Min(1) int count) { }\n\nrecord ErrorDto(List<String> errors) { }\n\npublic class BoundarySample {\n    public static void main(String[] args) {\n        List<String> e = MiniValidator.validate(new Input(\"\", 0));\n        Response r = e.isEmpty() ? Response.status(201).build() : Response.status(400).entity(new ErrorDto(e)).build();\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n"
+        }
+      ],
+      "task": "注文を受け付ける `create` を書きます。在庫は `stock` に入っています（bookが3個、penが1個）。失敗の応答は、ひな形の `error(番号, コード, 内容)` で作れます。上から順に調べてください。\n\n| 条件 | 番号 | コード | 内容 |\n|---|---|---|---|\n| `MiniValidator` の検査に違反がある | `400` | `VALIDATION_ERROR` | 違反の一覧 `errors` |\n| 商品が無い | `404` | `NOT_FOUND` | `商品がありません` |\n| 在庫が足りない | `409` | `OUT_OF_STOCK` | `在庫が足りません` |\n\nどれでもなければ在庫を減らし、番号 `201`、本文 `new OrderDto(1, 商品名, 数)` を返します。\n\n入力は、商品名と数です（`_` は空の商品名。`0` も来ます）。`book 2` なら、出力はこうです。\n\n```\n201 OrderDto[id=1, item=book, count=2]\n```",
+      "starterCode": "import jakarta.validation.constraints.*;\nimport jakarta.ws.rs.core.*;\nimport jakarta.transaction.Transactional;\nimport java.util.*;\n\nrecord CreateOrder(\n        @NotBlank(message = \"itemは必須です\") String item,\n        @Min(value = 1, message = \"countは1以上です\") int count\n) { }\n\nrecord OrderDto(long id, String item, int count) { }\n\nrecord ApiError(String code, Object detail) { }\n\nclass OrderService {\n    private final Map<String, Integer> stock = new HashMap<>(Map.of(\"book\", 3, \"pen\", 1));\n\n    /** 失敗の応答を作る。 */\n    private static Response error(int status, String code, Object detail) {\n        return Response.status(status).entity(new ApiError(code, detail)).build();\n    }\n\n    @Transactional\n    Response create(CreateOrder in) {\n        // TODO 上から順に調べ、注文できるなら在庫を減らす\n        return null;   // 仮の値。書けたら消す\n    }\n}\n\npublic class FinalOrderApi {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String item = sc.next();\n        if (item.equals(\"_\")) {\n            item = \"\";\n        }\n        CreateOrder in = new CreateOrder(item, sc.nextInt());\n        Response r = new OrderService().create(in);\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n",
+      "visibleCases": [
+        {
+          "label": "成功",
+          "stdin": "book 2",
+          "expected": "201 OrderDto[id=1, item=book, count=2]"
+        },
+        {
+          "label": "入力不正",
+          "stdin": "_ 0",
+          "expected": "400 ApiError[code=VALIDATION_ERROR, detail=[item: itemは必須です, count: countは1以上です]]"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "不存在",
+          "stdin": "eraser 1",
+          "expected": "404 ApiError[code=NOT_FOUND, detail=商品がありません]"
+        },
+        {
+          "label": "不足",
+          "stdin": "pen 2",
+          "expected": "409 ApiError[code=OUT_OF_STOCK, detail=在庫が足りません]"
+        },
+        {
+          "label": "境界成功",
+          "stdin": "pen 1",
+          "expected": "201 OrderDto[id=1, item=pen, count=1]"
+        }
+      ],
+      "hints": [
+        "`List<String> errors = MiniValidator.validate(in);` で検査し、空でなければ `return error(400, \"VALIDATION_ERROR\", errors);` です。",
+        "`Integer current = stock.get(in.item());` が `null` なら404、`current < in.count()` なら409です。",
+        "注文できるときだけ `stock.put(…)` で在庫を減らし、`Response.status(201).entity(…).build()` を返します。"
+      ],
+      "solution": "import jakarta.validation.constraints.*;\nimport jakarta.ws.rs.core.*;\nimport jakarta.transaction.Transactional;\nimport java.util.*;\n\nrecord CreateOrder(\n        @NotBlank(message = \"itemは必須です\") String item,\n        @Min(value = 1, message = \"countは1以上です\") int count\n) { }\n\nrecord OrderDto(long id, String item, int count) { }\n\nrecord ApiError(String code, Object detail) { }\n\nclass OrderService {\n    private final Map<String, Integer> stock = new HashMap<>(Map.of(\"book\", 3, \"pen\", 1));\n\n    /** 失敗の応答を作る。 */\n    private static Response error(int status, String code, Object detail) {\n        return Response.status(status).entity(new ApiError(code, detail)).build();\n    }\n\n    @Transactional\n    Response create(CreateOrder in) {\n        List<String> errors = MiniValidator.validate(in);\n        if (!errors.isEmpty()) {\n            return error(400, \"VALIDATION_ERROR\", errors);\n        }\n\n        Integer current = stock.get(in.item());\n        if (current == null) {\n            return error(404, \"NOT_FOUND\", \"商品がありません\");\n        }\n        if (current < in.count()) {\n            return error(409, \"OUT_OF_STOCK\", \"在庫が足りません\");\n        }\n\n        stock.put(in.item(), current - in.count());\n        return Response.status(201).entity(new OrderDto(1, in.item(), in.count())).build();\n    }\n}\n\npublic class FinalOrderApi {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String item = sc.next();\n        if (item.equals(\"_\")) {\n            item = \"\";\n        }\n        CreateOrder in = new CreateOrder(item, sc.nextInt());\n        Response r = new OrderService().create(in);\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n",
+      "solutionNote": "Bean Validation の結果（`400`）→ リソース存在確認（`404`）→ 業務制約の在庫確認（`409`）→ 状態更新と `201` 応答、という注文 API の標準パイプラインを1か所にまとめた形です。失敗時はすべて共通の `error(...)` ヘルパーを通すことで応答形式が統一されます。",
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "注文の受け付けに、「誰か」と「してよいか」の確認を足します。商品と在庫の確認は、ひな形に書いてあります。\n\n`create` の最初に、次の3つを **この順に** 書いてください。失敗の応答は `error(番号, コード, 内容)` で作れます。\n\n| 条件 | 番号 | コード | 内容 |\n|---|---|---|---|\n| `caller` が空 | `401` | `UNAUTHENTICATED` | `ログインが必要です` |\n| `role` が `admin` でも `member` でもない | `403` | `FORBIDDEN` | `権限がありません` |\n| `MiniValidator` の検査に違反がある | `400` | `VALIDATION_ERROR` | 違反の一覧 `errors` |\n\n権限の確認を商品の確認より後にすると、権限の無い人に「その商品はあるか」が分かってしまいます。\n\n入力は、`caller`、`role`、商品名、数です（`_` は空文字）。`alice guest eraser 1` なら、出力はこうです。\n\n```\n403 ApiError[code=FORBIDDEN, detail=権限がありません]\n```",
+          "starterCode": "import jakarta.validation.constraints.*;\nimport jakarta.ws.rs.core.*;\nimport jakarta.transaction.Transactional;\nimport java.util.*;\n\nrecord CreateOrder(\n        @NotBlank(message = \"itemは必須です\") String item,\n        @Min(value = 1, message = \"countは1以上です\") int count\n) { }\n\nrecord OrderDto(long id, String item, int count) { }\n\nrecord ApiError(String code, Object detail) { }\n\nclass OrderService {\n    private final Map<String, Integer> stock = new HashMap<>(Map.of(\"book\", 3, \"pen\", 1));\n\n    /** 失敗の応答を作る。 */\n    private static Response error(int status, String code, Object detail) {\n        return Response.status(status).entity(new ApiError(code, detail)).build();\n    }\n\n    @Transactional\n    Response create(String caller, String role, CreateOrder in) {\n        // TODO 401 → 403 → 400 の順に調べる\n\n        Integer current = stock.get(in.item());\n        if (current == null) {\n            return error(404, \"NOT_FOUND\", \"商品がありません\");\n        }\n        if (current < in.count()) {\n            return error(409, \"OUT_OF_STOCK\", \"在庫が足りません\");\n        }\n\n        stock.put(in.item(), current - in.count());\n        return Response.status(201).entity(new OrderDto(1, in.item(), in.count())).build();\n    }\n}\n\npublic class OrderApiWithAuth {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        if (caller.equals(\"_\")) {\n            caller = \"\";\n        }\n        String role = sc.next();\n        String item = sc.next();\n        if (item.equals(\"_\")) {\n            item = \"\";\n        }\n        CreateOrder in = new CreateOrder(item, sc.nextInt());\n        Response r = new OrderService().create(caller, role, in);\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n",
+          "visibleCases": [
+            {
+              "label": "成功",
+              "stdin": "alice member book 2\n",
+              "expected": "201 OrderDto[id=1, item=book, count=2]"
+            },
+            {
+              "label": "権限が無い相手には、商品の有無を明かさない",
+              "stdin": "alice guest eraser 1\n",
+              "expected": "403 ApiError[code=FORBIDDEN, detail=権限がありません]"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "認証が最優先（形式も権限も外れているが401）",
+              "stdin": "_ guest _ 0\n",
+              "expected": "401 ApiError[code=UNAUTHENTICATED, detail=ログインが必要です]"
+            },
+            {
+              "label": "未認証",
+              "stdin": "_ member book 1\n",
+              "expected": "401 ApiError[code=UNAUTHENTICATED, detail=ログインが必要です]"
+            },
+            {
+              "label": "権限はあるが商品が無い",
+              "stdin": "alice member eraser 1\n",
+              "expected": "404 ApiError[code=NOT_FOUND, detail=商品がありません]"
+            },
+            {
+              "label": "在庫不足",
+              "stdin": "alice admin pen 2\n",
+              "expected": "409 ApiError[code=OUT_OF_STOCK, detail=在庫が足りません]"
+            },
+            {
+              "label": "境界（在庫と同数）",
+              "stdin": "bob admin pen 1\n",
+              "expected": "201 OrderDto[id=1, item=pen, count=1]"
+            },
+            {
+              "label": "権限は形式より先（形式も外れているが403）",
+              "stdin": "alice guest _ 0\n",
+              "expected": "403 ApiError[code=FORBIDDEN, detail=権限がありません]"
+            },
+            {
+              "label": "認証と権限が通れば、形式を見る（400）",
+              "stdin": "alice member _ 0\n",
+              "expected": "400 ApiError[code=VALIDATION_ERROR, detail=[item: itemは必須です, count: countは1以上です]]"
+            }
+          ],
+          "hints": [
+            "`caller.isEmpty()` なら `return error(401, …);` です。次に `role` を調べます。",
+            "`role` は `!role.equals(\"admin\") && !role.equals(\"member\")` のときに `403` です。`||` ではなく `&&` でつなぎます。",
+            "検査は `List<String> errors = MiniValidator.validate(in);` で、空でなければ `400` です。"
+          ],
+          "solution": "import jakarta.validation.constraints.*;\nimport jakarta.ws.rs.core.*;\nimport jakarta.transaction.Transactional;\nimport java.util.*;\n\nrecord CreateOrder(\n        @NotBlank(message = \"itemは必須です\") String item,\n        @Min(value = 1, message = \"countは1以上です\") int count\n) { }\n\nrecord OrderDto(long id, String item, int count) { }\n\nrecord ApiError(String code, Object detail) { }\n\nclass OrderService {\n    private final Map<String, Integer> stock = new HashMap<>(Map.of(\"book\", 3, \"pen\", 1));\n\n    /** 失敗の応答を作る。 */\n    private static Response error(int status, String code, Object detail) {\n        return Response.status(status).entity(new ApiError(code, detail)).build();\n    }\n\n    @Transactional\n    Response create(String caller, String role, CreateOrder in) {\n        if (caller.isEmpty()) {\n            return error(401, \"UNAUTHENTICATED\", \"ログインが必要です\");\n        }\n        if (!role.equals(\"admin\") && !role.equals(\"member\")) {\n            return error(403, \"FORBIDDEN\", \"権限がありません\");\n        }\n\n        List<String> errors = MiniValidator.validate(in);\n        if (!errors.isEmpty()) {\n            return error(400, \"VALIDATION_ERROR\", errors);\n        }\n\n        Integer current = stock.get(in.item());\n        if (current == null) {\n            return error(404, \"NOT_FOUND\", \"商品がありません\");\n        }\n        if (current < in.count()) {\n            return error(409, \"OUT_OF_STOCK\", \"在庫が足りません\");\n        }\n\n        stock.put(in.item(), current - in.count());\n        return Response.status(201).entity(new OrderDto(1, in.item(), in.count())).build();\n    }\n}\n\npublic class OrderApiWithAuth {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        if (caller.equals(\"_\")) {\n            caller = \"\";\n        }\n        String role = sc.next();\n        String item = sc.next();\n        if (item.equals(\"_\")) {\n            item = \"\";\n        }\n        CreateOrder in = new CreateOrder(item, sc.nextInt());\n        Response r = new OrderService().create(caller, role, in);\n        System.out.println(r.getStatus() + \" \" + r.getEntity());\n    }\n}\n",
+          "solutionNote": "認証（`401`）→ 認可（`403`）→ 入力検証（`400`）→ 業務ルール（`404`/`409`）の順に確認するのが安全な API の王道です。認証前に詳細エラーを返さないことで、未ログインの攻撃者に商品や在庫の有無を推測されるのを防げます。",
+          "objectiveIds": [
+            "ch29-o4"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "フィールドに `@Email` だけを付けました。正しいのはどれでしょう。",
+          "choices": [
+            "`null` は違反になるが、空文字は通る",
+            "`null` は通るので、必須なら `@NotBlank` も付ける",
+            "実在するアドレスかどうかまで確かめる",
+            "同じアドレスの重複も、違反として見つける"
+          ],
+          "answer": 1,
+          "explanation": "`@Email` が見るのは**形式**です。`null` は「値が無い」だけなので違反になりません。必須にしたいなら `@NotBlank` を一緒に付けます。形式が合っていても、実在するかは分かりません（確認メールを送って確かめます）。重複はDBを見ないと分からないので、`UNIQUE` 制約などで防ぎます。"
+        },
+        {
+          "question": "在庫が足りないときに注文を断ります。確かめる場所はどこがよいでしょう。",
+          "choices": [
+            "画面の入力欄で、数の上限を制限する",
+            "リクエストの形式を調べる、制約注釈",
+            "注文の確定後に、まとめて数え直す処理",
+            "Serviceの業務ルールと、DBの条件付き更新"
+          ],
+          "answer": 3,
+          "explanation": "在庫は「いまのDBの状態」で決まるので、Serviceで確かめ、更新するときもDBの条件（在庫が足りるときだけ減らす）で守ります。画面の制限は、利用者の手元で外せます。制約注釈が見るのは入力の形だけです。確定したあとに数え直しても、売り切れた商品の注文はもう通っています。"
+        },
+        {
+          "question": "注文の保存には成功しましたが、続く在庫の更新で想定外の例外が起きました。2つが1つのトランザクションに入っているとき、注文はどうなるでしょう。",
+          "choices": [
+            "保存されたまま残り、在庫だけが古い数になる",
+            "201を返したあとで、次の要求のときに消える",
+            "保存も取り消され、500を返す",
+            "在庫が更新できるまで、自動で何度もやり直す"
+          ],
+          "answer": 2,
+          "explanation": "1つのトランザクションの中で例外が外へ出ると、それまでの更新もまとめて取り消されます。注文だけが残ることはありません。応答は、利用者の入力の誤りではないので500です。成功していないので201は返せませんし、トランザクションには自動でやり直す機能はありません（やり直すなら、回数を決めて呼び出し側が書きます）。"
+        },
+        {
+          "question": "Jakarta Messagingで連携するのが向いているのは、どんなときでしょう。",
+          "choices": [
+            "検索の結果を、すぐ画面に出したいとき",
+            "相手が止まっていても、送っておきたいとき",
+            "同じDBの2つの表を、一緒に更新するとき",
+            "何度も読まれる値を、手元に置きたいとき"
+          ],
+          "answer": 1,
+          "explanation": "送る側と受け取る側を切り離し、相手が止まっていても、あとで処理してもらえるのがメッセージングの強みです。すぐ結果が要る検索は、HTTPで呼ぶほうが素直です。同じDBの中の更新は1つのトランザクションで足ります。何度も読まれる値の保管はキャッシュの仕事です。"
+        },
+        {
+          "question": "商品の有無を権限のない相手に知られたくないとき、403と404はどちらを先に判定しますか。",
+          "choices": [
+            "404を先に判定する。存在しない商品の権限を確かめる意味がないため",
+            "順序を変えても、外から見える結果は同じになる",
+            "どちらも返さず、常に400で統一する",
+            "403を先に判定する。あとに回すと商品の有無が漏れる"
+          ],
+          "answer": 3,
+          "explanation": "404を先に返すと、「404なら商品が存在しない」「403なら存在する」と推測できてしまい、商品の有無が漏れます。先に権限を確かめて403で断てば存在の有無は漏れず、順序によって外から見える結果は変わります。また常に400へ統一すると、権限不足と入力不備を区別できなくなります。"
+        }
+      ]
+    },
+    {
       "id": "29-5",
       "title": "章末演習：安全なAPI",
       "objectiveIds": [
         "ch29-o1"
       ],
-      "explanation": "この回でできるようになること … **形式チェックから項目間の整合性・業務ルールまで順に検証し、安全に結果を返すAPIを仕上げられるようになる**。\n\n## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 空を断る | `@NotBlank(message = \"nameは必須です\")` |\n| メールアドレスの形を調べる | `@Email(message = \"…\")` |\n| 下限を決める | `@Min(value = 18, message = \"…\")` |\n| 日付の前後を調べる | `end.isBefore(start)` |\n| 日付の間の日数 | `ChronoUnit.DAYS.between(start, end)` |\n| 応答を組み立てる | `return new ApiResult(409, \"OUT_OF_STOCK\");` |\n\n### 間違えやすいところ\n\n- 注釈が調べるのは、1つの項目の形です。「開始日と終了日の前後」や「在庫が足りるか」は、コードで調べます。\n- 条件は上から順に調べ、外れたらすぐ `return` します。入力の形 → 相手があるか → いまの状態、の順です。\n- 在庫を減らすのは、全部の条件を通った**あと**です。\n- `between` は、終わりの日を数えません。同じ日なら `0` です。",
+      "explanation": "この回でできるようになること … **形式チェックから項目間の整合性・業務ルールまで順に検証し、安全に結果を返すAPIを仕上げられるようになる**。\n\n## この章の書き方 早見表\n\n新しい文法は出てきません。手が止まったら、ここで形を確かめてから続きを書きましょう。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 空を断る | `@NotBlank(message = \"nameは必須です\")` |\n| メールアドレスの形を調べる | `@Email(message = \"…\")` |\n| 下限を決める | `@Min(value = 18, message = \"…\")` |\n| 日付の前後を調べる | `end.isBefore(start)` |\n| 日付の間の日数 | `ChronoUnit.DAYS.between(start, end)` |\n| 応答を組み立てる | `return new ApiResult(409, \"OUT_OF_STOCK\");` |\n\n### 間違えやすいところ\n\n- 注釈が調べるのは、1つの項目の形です。「開始日と終了日の前後」や「在庫が足りるか」は、コードで調べます。\n- 条件は上から順に調べ、外れたらすぐ `return` します。誰か → 入力の形 → 相手があるか → いまの状態、の順です。\n- データを書き換えるのは、全部の条件を通った**あと**です。\n- `between` は、終わりの日を数えません。同じ日なら `0` です。",
       "samples": [],
       "task": "【基本】`Signup` の3つの項目に、注釈を付けます。検査と出力は、ひな形にあります。\n\n| 項目 | 決まり | 違反したときの文 |\n|---|---|---|\n| `name` | 空はだめ | `nameは必須です` |\n| `email` | メールアドレスの形 | `emailの形式が不正です` |\n| `age` | 18以上 | `ageは18以上です` |\n\n入力は、名前、メールアドレス、年齢です。`_` は、空文字に置き換えられます。\n\n| 入力 | 出力 |\n|---|---|\n| `Aki aki@example.com 20` | `valid` |\n| `_ aki@example.com 20` | `name: nameは必須です` |",
       "starterCode": "import jakarta.validation.constraints.*;\nimport java.util.*;\n\nrecord Signup(\n        // TODO 注釈\n        String name,\n\n        // TODO 注釈\n        String email,\n\n        // TODO 注釈\n        int age\n) { }\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next(), email = sc.next();\n        int age = sc.nextInt();\n        if (name.equals(\"_\")) name = \"\";\n        if (email.equals(\"_\")) email = \"\";\n        List<String> errors = MiniValidator.validate(new Signup(name, email, age));\n        if (errors.isEmpty()) {\n            System.out.println(\"valid\");\n        } else {\n            errors.forEach(System.out::println);\n        }\n    }\n}\n",
@@ -403,58 +582,62 @@
         },
         {
           "objectiveIds": [
-            "ch29-o3"
+            "ch29-o2",
+            "ch29-o4"
           ],
           "kind": "applied",
-          "task": "【実践】注文を受け付ける `create` を書きます。在庫は `stock` に入っています（bookが3個、penが1個）。上から順に調べてください。\n\n| 条件 | `status` | `body` |\n|---|---|---|\n| 商品名が空、または数が1より小さい | `400` | `VALIDATION_ERROR` |\n| その商品が無い | `404` | `NOT_FOUND` |\n| 在庫が足りない | `409` | `OUT_OF_STOCK` |\n| 注文できる（在庫を減らす） | `201` | `book 2 rest=1`（商品名、数、残り） |\n\n返すのは `new ApiResult(status, body)` です。\n\n入力は、商品名と数です。`_` は空の商品名です。`book 2` なら `201 book 2 rest=1`、`pen 2` なら `409 OUT_OF_STOCK` と出力されます。",
-          "starterCode": "import java.util.*;\n\nrecord CreateOrder(String item, int count) { }\n\nrecord ApiResult(int status, String body) { }\n\nclass OrderService {\n    private final Map<String, Integer> stock = new HashMap<>(Map.of(\"book\", 3, \"pen\", 1));\n\n    ApiResult create(CreateOrder in) {\n        // TODO 上から順に調べ、注文できるなら在庫を減らす\n        return null;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String item = sc.next();\n        if (item.equals(\"_\")) item = \"\";\n        ApiResult r = new OrderService().create(new CreateOrder(item, sc.nextInt()));\n        System.out.println(r.status() + \" \" + r.body());\n    }\n}\n",
+          "task": "【実践】予約の日付を変える `change` を書きます。予約は `all` に、番号をキーにして入っています。上から順に調べてください。\n\n| 条件 | `status` | `body` |\n|---|---|---|\n| `caller`（呼び出した人）が空 | `401` | `UNAUTHENTICATED` |\n| `end` が `start` より前 | `400` | `END_BEFORE_START` |\n| その番号の予約が無い、または `owner` が `caller` と違う | `404` | `NOT_FOUND` |\n| 取り消し済み（`cancelled`） | `409` | `ALREADY_CANCELLED` |\n| 変更できる（新しい日付の予約に置き換える） | `200` | `nights=2`（泊まる日数） |\n\n他人の予約を `403` にすると、「その番号の予約はある」と分かってしまいます。だから、無いときと同じ `404` にします。\n\n入力は、呼び出した人、予約の番号、新しい `start` と `end` です（`_` は空文字。日付は `2026-08-20` の形）。2行目の `r1` の日付は、ひな形が出力します。\n\n`aki r1 2026-08-20 2026-08-22` なら、出力はこうです。\n\n```\n200 nights=2\nr1は 2026-08-20 から 2026-08-22\n```",
+          "starterCode": "import java.time.*;\nimport java.time.temporal.ChronoUnit;\nimport java.util.*;\n\nrecord Reservation(String owner, LocalDate start, LocalDate end, boolean cancelled) { }\n\nrecord ApiResult(int status, String body) { }\n\nclass ReservationService {\n    private final Map<String, Reservation> all = new HashMap<>(Map.of(\n            \"r1\", new Reservation(\"aki\", LocalDate.of(2026, 8, 10), LocalDate.of(2026, 8, 12), false),\n            \"r2\", new Reservation(\"aki\", LocalDate.of(2026, 8, 15), LocalDate.of(2026, 8, 16), true),\n            \"r3\", new Reservation(\"yui\", LocalDate.of(2026, 8, 20), LocalDate.of(2026, 8, 21), false)));\n\n    ApiResult change(String caller, String id, LocalDate start, LocalDate end) {\n        // TODO 上から順に調べ、変更できるなら all の予約を置き換える\n        return new ApiResult(0, \"\");   // 仮の値。書けたら消す\n    }\n\n    Reservation find(String id) {\n        return all.get(id);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        if (caller.equals(\"_\")) {\n            caller = \"\";\n        }\n        String id = sc.next();\n        LocalDate start = LocalDate.parse(sc.next());\n        LocalDate end = LocalDate.parse(sc.next());\n\n        ReservationService service = new ReservationService();\n        ApiResult r = service.change(caller, id, start, end);\n        System.out.println(r.status() + \" \" + r.body());\n\n        Reservation saved = service.find(\"r1\");\n        System.out.println(\"r1は \" + saved.start() + \" から \" + saved.end());\n    }\n}\n",
           "visibleCases": [
             {
-              "label": "成功",
-              "stdin": "book 2",
-              "expected": "201 book 2 rest=1"
+              "label": "自分の予約を変える",
+              "stdin": "aki r1 2026-08-20 2026-08-22",
+              "expected": "200 nights=2\nr1は 2026-08-20 から 2026-08-22"
             },
             {
-              "label": "在庫不足",
-              "stdin": "pen 2",
-              "expected": "409 OUT_OF_STOCK"
+              "label": "他人の予約は、無いときと同じに見せる",
+              "stdin": "yui r1 2026-08-20 2026-08-22",
+              "expected": "404 NOT_FOUND\nr1は 2026-08-10 から 2026-08-12"
             }
           ],
           "hiddenCases": [
             {
-              "label": "商品なし",
-              "stdin": "cup 1",
-              "expected": "404 NOT_FOUND"
+              "label": "取り消し済みの予約",
+              "stdin": "aki r2 2026-08-20 2026-08-22",
+              "expected": "409 ALREADY_CANCELLED\nr1は 2026-08-10 から 2026-08-12"
             },
             {
-              "label": "項目なし",
-              "stdin": "_ 1",
-              "expected": "400 VALIDATION_ERROR"
+              "label": "予約が無い",
+              "stdin": "aki r9 2026-08-20 2026-08-22",
+              "expected": "404 NOT_FOUND\nr1は 2026-08-10 から 2026-08-12"
             },
             {
-              "label": "個数0",
-              "stdin": "book 0",
-              "expected": "400 VALIDATION_ERROR"
+              "label": "日付が逆で、予約も無い（形を先に見る）",
+              "stdin": "aki r9 2026-08-22 2026-08-20",
+              "expected": "400 END_BEFORE_START\nr1は 2026-08-10 から 2026-08-12"
+            },
+            {
+              "label": "ログインしていない（日付も逆だが401）",
+              "stdin": "_ r1 2026-08-22 2026-08-20",
+              "expected": "401 UNAUTHENTICATED\nr1は 2026-08-10 から 2026-08-12"
+            },
+            {
+              "label": "他人の取り消し済みの予約",
+              "stdin": "yui r2 2026-08-20 2026-08-22",
+              "expected": "404 NOT_FOUND\nr1は 2026-08-10 から 2026-08-12"
+            },
+            {
+              "label": "同じ日なら0泊",
+              "stdin": "aki r1 2026-09-01 2026-09-01",
+              "expected": "200 nights=0\nr1は 2026-09-01 から 2026-09-01"
             }
           ],
           "hints": [
-            "商品名は `in.item()`、数は `in.count()` で読みます。在庫は `Integer current = stock.get(in.item());` で、無ければ `null` です。",
-            "注文できるときは、残りを計算して `stock.put(in.item(), rest);` で書き換え、`in.item() + \" \" + in.count() + \" rest=\" + rest` を `body` にします。"
+            "予約は `Reservation now = all.get(id);` で取り出します。無ければ `null` です。`null` を調べる条件を先に書き、`||` で持ち主の条件をつなぎます。",
+            "置き換えは `all.put(id, new Reservation(caller, start, end, false));` です。日数は `ChronoUnit.DAYS.between(start, end)` で求めます。"
           ],
-          "solution": "import java.util.*;\n\nrecord CreateOrder(String item, int count) { }\n\nrecord ApiResult(int status, String body) { }\n\nclass OrderService {\n    private final Map<String, Integer> stock = new HashMap<>(Map.of(\"book\", 3, \"pen\", 1));\n\n    ApiResult create(CreateOrder in) {\n        if (in.item().isBlank() || in.count() < 1) {\n            return new ApiResult(400, \"VALIDATION_ERROR\");\n        }\n\n        Integer current = stock.get(in.item());\n        if (current == null) {\n            return new ApiResult(404, \"NOT_FOUND\");\n        }\n        if (current < in.count()) {\n            return new ApiResult(409, \"OUT_OF_STOCK\");\n        }\n\n        int rest = current - in.count();\n        stock.put(in.item(), rest);\n        return new ApiResult(201, in.item() + \" \" + in.count() + \" rest=\" + rest);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String item = sc.next();\n        if (item.equals(\"_\")) item = \"\";\n        ApiResult r = new OrderService().create(new CreateOrder(item, sc.nextInt()));\n        System.out.println(r.status() + \" \" + r.body());\n    }\n}\n",
-          "solutionNote": "チェック順を「入力不正（`400`）→ 商品不在（`404`）→ 在庫不足（`409`）→ 正常作成（`201`）」に並べることで、HTTP ステータスが原因を正確に表します。`item == null || item.isBlank() || count < 1` のように空文字や空白のみも確実に弾くのが大切です。",
-          "sourceChecks": [
-            {
-              "pattern": "\\b(400|404|409|201)\\b",
-              "minimum": 4,
-              "message": "入力不正・商品なし・在庫不足・成功は、それぞれ 400 / 404 / 409 / 201 と別のステータスで返してください。"
-            },
-            {
-              "pattern": "\\.put\\s*\\(",
-              "minimum": 1,
-              "message": "成功したら在庫を減らして書き戻してください。読むだけでは次の注文に反映されません。"
-            }
-          ]
+          "solution": "import java.time.*;\nimport java.time.temporal.ChronoUnit;\nimport java.util.*;\n\nrecord Reservation(String owner, LocalDate start, LocalDate end, boolean cancelled) { }\n\nrecord ApiResult(int status, String body) { }\n\nclass ReservationService {\n    private final Map<String, Reservation> all = new HashMap<>(Map.of(\n            \"r1\", new Reservation(\"aki\", LocalDate.of(2026, 8, 10), LocalDate.of(2026, 8, 12), false),\n            \"r2\", new Reservation(\"aki\", LocalDate.of(2026, 8, 15), LocalDate.of(2026, 8, 16), true),\n            \"r3\", new Reservation(\"yui\", LocalDate.of(2026, 8, 20), LocalDate.of(2026, 8, 21), false)));\n\n    ApiResult change(String caller, String id, LocalDate start, LocalDate end) {\n        if (caller.isEmpty()) {\n            return new ApiResult(401, \"UNAUTHENTICATED\");\n        }\n        if (end.isBefore(start)) {\n            return new ApiResult(400, \"END_BEFORE_START\");\n        }\n\n        Reservation now = all.get(id);\n        if (now == null || !now.owner().equals(caller)) {\n            return new ApiResult(404, \"NOT_FOUND\");\n        }\n        if (now.cancelled()) {\n            return new ApiResult(409, \"ALREADY_CANCELLED\");\n        }\n\n        all.put(id, new Reservation(caller, start, end, false));\n        return new ApiResult(200, \"nights=\" + ChronoUnit.DAYS.between(start, end));\n    }\n\n    Reservation find(String id) {\n        return all.get(id);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String caller = sc.next();\n        if (caller.equals(\"_\")) {\n            caller = \"\";\n        }\n        String id = sc.next();\n        LocalDate start = LocalDate.parse(sc.next());\n        LocalDate end = LocalDate.parse(sc.next());\n\n        ReservationService service = new ReservationService();\n        ApiResult r = service.change(caller, id, start, end);\n        System.out.println(r.status() + \" \" + r.body());\n\n        Reservation saved = service.find(\"r1\");\n        System.out.println(\"r1は \" + saved.start() + \" から \" + saved.end());\n    }\n}\n",
+          "solutionNote": "「誰か（`401`）→ 入力の形（`400`）→ 相手があるか（`404`）→ いまの状態（`409`）」の順に調べ、全部を通ったあとで書き換えます。`now == null ||` を先に書くと、予約が無いときは右側の `now.owner()` が動かないので落ちません。断った場合に `r1` の日付が元のままなのも、書き換えを最後に置いたからです。"
         },
         {
           "objectiveIds": [
