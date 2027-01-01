@@ -10,7 +10,7 @@
     },
     {
       "id": "ch60-o2",
-      "text": "ControllerとServiceを分け、入力検証を境界へ置いたREST APIを書ける"
+      "text": "ControllerとServiceを分け、入力検証を境界へ置き、DBへの保存をServiceのトランザクションでまとめたREST APIを書ける"
     },
     {
       "id": "ch60-o3",
@@ -22,7 +22,7 @@
     },
     {
       "id": "ch60-o5",
-      "text": "Actuatorの公開範囲を環境ごとに絞り、probeを有効にできる"
+      "text": "URLとデータごとに使える人を決め、Actuatorの公開範囲も環境ごとに絞れる"
     }
   ],
   "lessons": [
@@ -156,7 +156,7 @@
       "objectiveIds": [
         "ch60-o2"
       ],
-      "explanation": "この回でできるようになること … **受け口と業務処理に役割をすっきり分け、複数の利用者が同時に使っても安全に動くAPIを組み立てられるようになる**。\n\n## 役割を分ける\n\nSpring BootのREST APIは、役割ごとにクラスを分けて書きます。\n\n| クラス | 受け持つこと |\n|---|---|\n| Controller | URL、入力の受け取りと検査、HTTPのステータス |\n| Service | 「注文できるか」「合計はいくらか」といった業務のルール |\n| Repository | DBへの保存と検索 |\n\n分けておくと、ServiceはHTTPを使わずに試せます。\n\n```svg Controller → Service → Repository の流れと、コンストラクタによる依存性注入（DI）\n<svg viewBox=\"0 0 700 232\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"20\">HTTP要求の受け渡し・業務判断・DB操作を分け、必要な部品はSpringがコンストラクタへ渡す</text>\n\n  <rect class=\"fig-box-plain\" x=\"14\" y=\"42\" width=\"106\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"67\" y=\"64\" text-anchor=\"middle\">HTTP 要求</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"67\" y=\"84\" text-anchor=\"middle\">GET / POST</text>\n\n  <rect class=\"fig-box-accent\" x=\"148\" y=\"42\" width=\"156\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"226\" y=\"61\" text-anchor=\"middle\">@RestController</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"226\" y=\"83\" text-anchor=\"middle\">URL・入力・HTTP応答</text>\n\n  <rect class=\"fig-box-ok\" x=\"332\" y=\"42\" width=\"160\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"412\" y=\"61\" text-anchor=\"middle\">@Service</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"412\" y=\"83\" text-anchor=\"middle\">業務ルール（HTTP非依存）</text>\n\n  <rect class=\"fig-box\" x=\"520\" y=\"42\" width=\"166\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"603\" y=\"61\" text-anchor=\"middle\">Repository</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"603\" y=\"83\" text-anchor=\"middle\">DBへの保存と検索</text>\n\n  <line class=\"fig-line\" x1=\"124\" y1=\"71\" x2=\"144\" y2=\"71\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"308\" y1=\"71\" x2=\"328\" y2=\"71\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"496\" y1=\"71\" x2=\"516\" y2=\"71\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-region\" x=\"148\" y=\"136\" width=\"538\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-accent\" x=\"417\" y=\"156\" text-anchor=\"middle\">Spring コンテナ（Bean を1つずつ生成して管理）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"417\" y=\"177\" text-anchor=\"middle\">起動時にコンストラクタ引数を見て、Service や Repository の実体を自動で渡す</text>\n\n  <line class=\"fig-line-accent fig-dashed\" x1=\"226\" y1=\"136\" x2=\"226\" y2=\"104\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line-accent fig-dashed\" x1=\"412\" y1=\"136\" x2=\"412\" y2=\"104\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line-accent fig-dashed\" x1=\"603\" y1=\"136\" x2=\"603\" y2=\"104\" marker-end=\"arrow-accent\"/>\n\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"216\">注意: Controller・Service は1つの実体を全員で共有するため、要求ごとの値をフィールドに持たない</text>\n</svg>\n```\n\n## Controllerの書き方\n\n```java\n@RestController\n@RequestMapping(\"/api/greetings\")\nclass GreetingController {\n    private final GreetingService service;\n\n    GreetingController(GreetingService service) {\n        this.service = service;\n    }\n\n    @GetMapping\n    GreetingResponse greet(@RequestParam @NotBlank String name) {\n        return new GreetingResponse(service.message(name));\n    }\n}\n```\n\n| 注釈 | 意味 |\n|---|---|\n| `@RestController` | HTTPの要求を受け持つ。戻り値はJSONになる |\n| `@RequestMapping(\"/api/greetings\")` | 受け持つURLの始まり |\n| `@GetMapping` / `@PostMapping` | `GET` / `POST` を受け持つ。`@GetMapping(\"/{id}\")` のように、続きのURLも書ける |\n| `@RequestParam` | `?name=Java` の値を受け取る |\n| `@PathVariable` | URLの `{id}` の部分を受け取る |\n| `@RequestBody` | 本文のJSONを、recordで受け取る |\n\nServiceには `@Service` を付けます。Springが **Bean** として1つだけ作り、必要なクラスの **コンストラクタ** に渡します。\n\n> ⚠️ 間違えやすい点 … ControllerもServiceも、1つを全員の要求で使い回します。\n> 要求ごとの値（名前や合計）を **フィールドに入れてはいけません**。ほかの人の値と混ざります。\n\n### ⚠️ ここが本物と違う\n\nこの章の「1ファイルで書く問題」は、Spring Bootの代わりに、アプリに入っている小さな実装で動かします。**注釈の名前と書き方は本物と同じ** なので、書いたコードはそのまま実務で通用します。違うのは次の点です。\n\n- ポートを開かず、入力の1行を1つの要求として扱う。設定ファイルの中身も、入力で渡す\n- `400` や `404` のときに、理由をかっこで添える。本物では、理由は主にログに出る\n- DB、認証、トランザクションは無い。受け取れるJSONは、入れ子の無い簡単なものだけ\n\n> 💡 本物でだけ確かめられること … Starterと自動構成の組み合わせ、`MockMvc` のテスト、実際のHTTP。これは60-5と60-6で、本物のSpring Bootを動かして確かめます。\n",
+      "explanation": "この回でできるようになること … **受け口と業務処理に役割をすっきり分け、複数の利用者が同時に使っても安全に動くAPIを組み立てられるようになる**。\n\n## 役割を分ける\n\nSpring BootのREST APIは、役割ごとにクラスを分けて書きます。\n\n| クラス | 受け持つこと |\n|---|---|\n| Controller | URL、入力の受け取りと検査、HTTPのステータス |\n| Service | 「注文できるか」「合計はいくらか」といった業務のルール |\n| Repository | DBへの保存と検索 |\n\n分けておくと、ServiceはHTTPを使わずに試せます。\n\n```svg Controller → Service → Repository の流れと、コンストラクタによる依存性注入（DI）\n<svg viewBox=\"0 0 700 232\">\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"14\" y=\"20\">HTTP要求の受け渡し・業務判断・DB操作を分け、必要な部品はSpringがコンストラクタへ渡す</text>\n\n  <rect class=\"fig-box-plain\" x=\"14\" y=\"42\" width=\"106\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"67\" y=\"64\" text-anchor=\"middle\">HTTP 要求</text>\n  <text class=\"fig-t fig-mono fig-small\" x=\"67\" y=\"84\" text-anchor=\"middle\">GET / POST</text>\n\n  <rect class=\"fig-box-accent\" x=\"148\" y=\"42\" width=\"156\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-accent\" x=\"226\" y=\"61\" text-anchor=\"middle\">@RestController</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"226\" y=\"83\" text-anchor=\"middle\">URL・入力・HTTP応答</text>\n\n  <rect class=\"fig-box-ok\" x=\"332\" y=\"42\" width=\"160\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-mono fig-small fig-t-ok\" x=\"412\" y=\"61\" text-anchor=\"middle\">@Service</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"412\" y=\"83\" text-anchor=\"middle\">業務ルール（HTTP非依存）</text>\n\n  <rect class=\"fig-box\" x=\"520\" y=\"42\" width=\"166\" height=\"58\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"603\" y=\"61\" text-anchor=\"middle\">Repository</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"603\" y=\"83\" text-anchor=\"middle\">DBへの保存と検索</text>\n\n  <line class=\"fig-line\" x1=\"124\" y1=\"71\" x2=\"144\" y2=\"71\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"308\" y1=\"71\" x2=\"328\" y2=\"71\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"496\" y1=\"71\" x2=\"516\" y2=\"71\" marker-end=\"arrow\"/>\n\n  <rect class=\"fig-region\" x=\"148\" y=\"136\" width=\"538\" height=\"56\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-accent\" x=\"417\" y=\"156\" text-anchor=\"middle\">Spring コンテナ（Bean を1つずつ生成して管理）</text>\n  <text class=\"fig-t fig-t-faint fig-small\" x=\"417\" y=\"177\" text-anchor=\"middle\">起動時にコンストラクタ引数を見て、Service や Repository の実体を自動で渡す</text>\n\n  <line class=\"fig-line-accent fig-dashed\" x1=\"226\" y1=\"136\" x2=\"226\" y2=\"104\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line-accent fig-dashed\" x1=\"412\" y1=\"136\" x2=\"412\" y2=\"104\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line-accent fig-dashed\" x1=\"603\" y1=\"136\" x2=\"603\" y2=\"104\" marker-end=\"arrow-accent\"/>\n\n  <text class=\"fig-t fig-t-ng fig-small\" x=\"14\" y=\"216\">注意: Controller・Service は1つの実体を全員で共有するため、要求ごとの値をフィールドに持たない</text>\n</svg>\n```\n\n## Controllerの書き方\n\n```java\n@RestController\n@RequestMapping(\"/api/greetings\")\nclass GreetingController {\n    private final GreetingService service;\n\n    GreetingController(GreetingService service) {\n        this.service = service;\n    }\n\n    @GetMapping\n    GreetingResponse greet(@RequestParam @NotBlank String name) {\n        return new GreetingResponse(service.message(name));\n    }\n}\n```\n\n| 注釈 | 意味 |\n|---|---|\n| `@RestController` | HTTPの要求を受け持つ。戻り値はJSONになる |\n| `@RequestMapping(\"/api/greetings\")` | 受け持つURLの始まり |\n| `@GetMapping` / `@PostMapping` | `GET` / `POST` を受け持つ。`@GetMapping(\"/{id}\")` のように、続きのURLも書ける |\n| `@RequestParam` | `?name=Java` の値を受け取る |\n| `@PathVariable` | URLの `{id}` の部分を受け取る |\n| `@RequestBody` | 本文のJSONを、recordで受け取る |\n\nServiceには `@Service` を付けます。Springが **Bean** として1つだけ作り、必要なクラスの **コンストラクタ** に渡します。\n\n> ⚠️ 間違えやすい点 … ControllerもServiceも、1つを全員の要求で使い回します。\n> 要求ごとの値（名前や合計）を **フィールドに入れてはいけません**。ほかの人の値と混ざります。\n\n### ⚠️ ここが本物と違う\n\nこの章の「1ファイルで書く問題」は、Spring Bootの代わりに、アプリに入っている小さな実装で動かします。**注釈の名前と書き方は本物と同じ** なので、書いたコードはそのまま実務で通用します。違うのは次の点です。\n\n- ポートを開かず、入力の1行を1つの要求として扱う。設定ファイルの中身も、入力で渡す\n- `400` や `404` のときに、理由をかっこで添える。本物では、理由は主にログに出る\n- DB、認証、トランザクションは無い（60-9と60-10で、本物を使う）。受け取れるJSONは、入れ子の無い簡単なものだけ\n\n> 💡 本物でだけ確かめられること … Starterと自動構成の組み合わせ、`MockMvc` のテスト、実際のHTTP。これは60-5から60-6までで、本物のSpring Bootを動かして確かめます。\n",
       "samples": [
         {
           "caption": "挨拶を返すAPI。2つ目は、名前が空なので400になる",
@@ -445,7 +445,7 @@
       "objectiveIds": [
         "ch60-o1"
       ],
-      "explanation": "この回でできるようになること … **解決したい課題に合わせて必要な機能セットだけを無駄なく選び、軽くて見通しのよい構成に整えられるようになる**。\n\nSpring Bootの強みは、Webだけでなく業務アプリでよく使う機能を同じ考え方で組み合わせられることです。ただし「Springだから全部入れる」のではなく、解決する課題に応じて選びます。\n\n- Spring Data JPA: Repositoryを通じたDBアクセスを支援する。SQLやトランザクションの理解は引き続き必要です。\n- Spring Security: 認証（誰かを確認）と認可（何を許すか）を担当する。Starterを追加しただけで業務権限設計が完成するわけではありません。\n- Spring Batch: 大量データを一定件数ずつ読み、加工し、書き込むバッチを構成する。再実行や途中再開の設計と組み合わせます。\n- Spring for Apache Kafkaなど: メッセージ送受信を支援する。少なくとも1回配信を前提に、重複しても壊れない処理が必要です。\n- Spring Cloud: 分散システム向け機能の集合です。単一アプリに必要とは限りません。\n\nどのモジュールも、使うときは `pom.xml` へStarterを1つ足す形になります。\n\n```xml\n<dependency>\n  <groupId>org.springframework.boot</groupId>\n  <artifactId>spring-boot-starter-data-jpa</artifactId>\n</dependency>\n```\n\n| 要件 | Starter |\n|---|---|\n| REST APIを公開する | `spring-boot-starter-webmvc` |\n| DBへ読み書きする | `spring-boot-starter-data-jpa` |\n| ログインを扱う | `spring-boot-starter-security` |\n| 夜間バッチを回す | `spring-boot-starter-batch` |\n| 稼働情報を公開する | `spring-boot-starter-actuator` |\n\n**要らないStarterを残さないことも設計です。** クラスパスにあるだけで自動構成が動くことがあるので、「入れたが使っていない」状態は意図しない挙動の原因になります。\n\n:::more トランザクションの境界と、選び方の考え\nDB更新のまとまりはServiceの業務操作を境界に`@Transactional`を付けるのが基本です。Controller全体や1件ずつの細かな呼び出しへ無計画に付けると、トランザクションが長くなったり、途中だけ確定したりします。外部API呼び出しはDBトランザクションで巻き戻せない点にも注意してください。\n\nエコシステムが広いことは、組織でWeb、DB、認証、バッチ、メッセージングを一つの技術体系に寄せやすい利点です。同時に、各モジュールの目的を理解せずStarterだけ増やすと、自動構成に振り回されます。要件、責務、障害時の挙動を先に言葉にして選定してください。\n:::",
+      "explanation": "この回でできるようになること … **解決したい課題に合わせて必要な機能セットだけを無駄なく選び、軽くて見通しのよい構成に整えられるようになる**。\n\nSpring Bootの強みは、Webだけでなく業務アプリでよく使う機能を同じ考え方で組み合わせられることです。ただし「Springだから全部入れる」のではなく、解決する課題に応じて選びます。\n\n- Spring Data JPA: Repositoryを通じたDBアクセスを支援する。SQLやトランザクションの理解は引き続き必要です（60-9）。\n- Spring Security: 認証（誰かを確認）と認可（何を許すか）を担当する。Starterを追加しただけで業務権限設計が完成するわけではありません（60-10）。\n- Spring Batch: 大量データを一定件数ずつ読み、加工し、書き込むバッチを構成する。再実行や途中再開の設計と組み合わせます。\n- Spring for Apache Kafkaなど: メッセージ送受信を支援する。少なくとも1回配信を前提に、重複しても壊れない処理が必要です。\n- Spring Cloud: 分散システム向け機能の集合です。単一アプリに必要とは限りません。\n\nどのモジュールも、使うときは `pom.xml` へStarterを1つ足す形になります。\n\n```xml\n<dependency>\n  <groupId>org.springframework.boot</groupId>\n  <artifactId>spring-boot-starter-data-jpa</artifactId>\n</dependency>\n```\n\n| 要件 | Starter |\n|---|---|\n| REST APIを公開する | `spring-boot-starter-webmvc` |\n| DBへ読み書きする | `spring-boot-starter-data-jpa` |\n| ログインを扱う | `spring-boot-starter-security` |\n| 夜間バッチを回す | `spring-boot-starter-batch` |\n| 稼働情報を公開する | `spring-boot-starter-actuator` |\n\n**要らないStarterを残さないことも設計です。** クラスパスにあるだけで自動構成が動くことがあるので、「入れたが使っていない」状態は意図しない挙動の原因になります。\n\n:::more トランザクションの境界と、選び方の考え\nDB更新のまとまりはServiceの業務操作を境界に`@Transactional`を付けるのが基本です。Controller全体や1件ずつの細かな呼び出しへ無計画に付けると、トランザクションが長くなったり、途中だけ確定したりします。外部API呼び出しはDBトランザクションで巻き戻せない点にも注意してください。\n\nエコシステムが広いことは、組織でWeb、DB、認証、バッチ、メッセージングを一つの技術体系に寄せやすい利点です。同時に、各モジュールの目的を理解せずStarterだけ増やすと、自動構成に振り回されます。要件、責務、障害時の挙動を先に言葉にして選定してください。\n:::",
       "samples": [],
       "kind": "practice",
       "type": "artifact",
@@ -629,6 +629,254 @@
       ],
       "extraTasks": [],
       "solutionNote": "テスト範囲を「Service 単体（Spring 起動なし）」「Controller スライス（`@WebMvcTest`）」「結合（`@SpringBootTest`）」に使い分けると、実行速度と安心感のバランスが取れたテスト構成になります。"
+    },
+    {
+      "id": "60-9",
+      "title": "Spring Data JPAとトランザクション",
+      "objectiveIds": [
+        "ch60-o2"
+      ],
+      "explanation": "この回でできるようになること … **検索の多くをメソッドの名前だけで用意し、途中で失敗しても中途半端なデータが残らない保存を書けるようになる**。\n\n## Repositoryは、インターフェースを書くだけ\n\nJPA（26-1）の `EntityManager` を自分で呼ぶ代わりに、`JpaRepository` を継承したインターフェースを書きます。中身は、起動したときにSpringが作ります。\n\n```java\npublic interface MenuRepository extends JpaRepository<Menu, Long> {\n    List<Menu> findByCategoryOrderByPriceDesc(String category);\n}\n```\n\n`<Menu, Long>` は、Entityの型と、主キーの型です。これだけで `save`、`findById`（戻り値は `Optional`）、`findAll`、`deleteById` が使えます。\n\n## 検索は、メソッドの名前で決まる\n\n名前を区切って読み、JPQLを作ってくれます。書くのは列の名前ではなく、**Entityのフィールド名** です。\n\n| 名前の部品 | 意味 |\n|---|---|\n| `findBy` + `Category` | `category` が引数と同じもの |\n| `And` / `GreaterThanEqual` / `Containing` | 条件を重ねる / 以上 / その文字を含む |\n| `OrderBy` + `PriceDesc` + `Id` | 値段の高い順。同じなら `id` の小さい順 |\n\n名前を間違えると、**アプリが起動しません**。動かす前に気づけます。\n\n件数を絞るときは、最後に `Pageable` を受け取り、`PageRequest.of(0, 10)`（最初のページ、10件）を渡します。並び順は、**同じ値の行が無くなるところまで** 決めます。途中までだと、読むたびに順番が変わることがあります。\n\n名前が長くなりすぎるときや集計には、JPQLを自分で書きます。\n\n```java\n@Query(\"\"\"\n        select new cafe.menu.CategoryCount(m.category, count(m))\n        from Menu m\n        where m.price >= :min\n        group by m.category\n        \"\"\")\nList<CategoryCount> countByCategory(int min);\n```\n\n`new` のあとは、結果を入れるrecordを **パッケージ名から** 書きます。`:min` には、同じ名前の引数が入ります。\n\n## 1つの業務操作を、@Transactionalで囲む\n\n```java\n@Transactional\npublic void move(Long from, Long to, int count) {\n    stocks.findById(from).orElseThrow().decrease(count);\n    stocks.findById(to).orElseThrow().increase(count);\n}\n```\n\nメソッドが終われば全部確定し、例外が出れば全部取り消します。囲んだ中で読み込んだEntityは、**値を変えるだけで更新されます**。`save` は要りません（変更の自動検知、26-2）。\n\n> ⚠️ 間違えやすい点\n> - **同じクラスのメソッドを呼んでも、その `@Transactional` は効きません。** Springは、外から呼ばれたときに前後の処理を足すからです。入り口になるメソッドに付けます\n> - **検査例外では、取り消されません。** 何も書かないと、取り消すのは `RuntimeException` と `Error` のときだけです。検査例外でも戻すなら `@Transactional(rollbackFor = 例外.class)` と書きます\n\n:::more SQLを自分で書きたいとき（JdbcClient・MyBatis）\n複雑な集計や、SQLを細かく調整したい検索には、SQLを直接書く道具も使われます。\n\n- **`JdbcClient`** … Springに入っている。`sql(\"…\").param(…).query(型.class).list()` のように書く\n- **MyBatis** … SQLをXMLや注釈に分けて置き、Javaのメソッドと結び付ける。日本の業務システムでよく使われる\n\nどれを使っても、トランザクションは同じ `@Transactional` で囲みます。1つのアプリで併用することもできます。\n:::",
+      "samples": [],
+      "quiz": [
+        {
+          "question": "`findByCustomerOrderByIdd` のように、フィールド名を打ち間違えたRepositoryがあります。いつ気づけるでしょう。",
+          "choices": [
+            "コンパイルしたとき",
+            "アプリを起動したとき",
+            "そのメソッドを最初に呼んだとき",
+            "気づけず、空のリストが返る"
+          ],
+          "answer": 1,
+          "explanation": "Javaの文法としては正しいので、コンパイルは通ります。Springは起動のときに名前を読んで検索を組み立てるため、無いフィールドがあると起動に失敗します。呼ばれるまで待つことも、空のリストを返すこともありません。"
+        },
+        {
+          "question": "`@Transactional` の中で、`findById` で読んだ注文の状態を変えました。`save` は呼んでいません。DBはどうなりますか？",
+          "choices": [
+            "変わらない。save が必要",
+            "変わらない。警告がログに出る",
+            "更新される",
+            "別の行として追加される"
+          ],
+          "answer": 2,
+          "explanation": "トランザクションの中で読み込んだEntityはJPAが見張っていて、確定するときに変わった分だけ `UPDATE` を送ります。主キーは同じなので、行が増えることもありません。反対に、トランザクションの外で変えた値は、どこにも保存されません。"
+        },
+        {
+          "question": "`importAll()`（注釈なし）が、同じクラスの `@Transactional` が付いた `importOne()` を10回呼びます。外から `importAll()` を呼ぶと、どうなるでしょう。",
+          "choices": [
+            "importOne() の @Transactional は効かない",
+            "10回が1つのトランザクションになる",
+            "1回ずつ、別のトランザクションになる",
+            "起動に失敗する"
+          ],
+          "answer": 0,
+          "explanation": "Springが前後の処理を足すのは、外のクラスから呼ばれたときだけです。同じクラスの中の呼び出しはただのメソッド呼び出しなので、注釈は働きません。全部をまとめたいなら `importAll()` に付けます。1回ずつ分けたいなら、`importOne()` を別のクラスへ移します。起動時に教えてくれることもありません。"
+        },
+        {
+          "question": "`@Transactional` のメソッドで、1件目を更新したあと、`IOException`（検査例外）が外へ投げられました。1件目の更新はどうなるでしょう。",
+          "choices": [
+            "取り消される",
+            "取り消されるが、ログに警告が出る",
+            "確定するかは、DBの種類で決まる",
+            "確定する"
+          ],
+          "answer": 3,
+          "explanation": "何も書かなければ、取り消すのは `RuntimeException` と `Error` のときだけで、検査例外のときは確定します。DBの種類とは関係なく、Springが決めている動きです。取り消したいなら `rollbackFor = IOException.class` と書きます。"
+        }
+      ],
+      "kind": "drill",
+      "type": "project",
+      "task": "注文を探す `OrderSearch` を、**本物のSpring Data JPA** で完成させます。データベースはメモリ上のH2なので、Dockerは要りません。JDK 21以上とMavenを使います。\n\n`OrderRepository.java` に検索を宣言し、`OrderSearch.java` から呼びます。検索のメソッドの名前は、自分で決めます。\n\n| `OrderSearch` のメソッド | 返すもの |\n|---|---|\n| `withStatus(status)` | その状態の注文。番号（`id`）の小さい順 |\n| `latestOf(customer, size)` | その顧客の注文を、新しい日付から `size` 件。同じ日なら、番号の大きいほうが先 |\n| `totals(status)` | その状態の注文の合計金額を、顧客ごとに `CustomerTotal` で。合計の多い順 |\n\n- まず `OrderRepository` に `JpaRepository` を継承させます。継承するまでは、起動に失敗して全部のテストが落ちます\n- 絞り込み・件数・合計は、**DBにさせます**。全部を読み込んでからJavaで絞ると、不合格です\n- `CafeOrder` のフィールドは `id`・`customer`・`status`・`total`・`orderedOn` です",
+      "project": {
+        "name": "spring-data-repository",
+        "source": "labs/frameworks/spring-boot/data-repository-exercise",
+        "exclude": [
+          "reference"
+        ],
+        "command": [
+          "mvn",
+          "-q",
+          "test"
+        ],
+        "timeoutSeconds": 60,
+        "firstRunTimeoutSeconds": 300,
+        "verification": "@DataJpaTestが、本物のSpring Data JPAとH2で、検索の結果と、読み込んだ件数を確かめる",
+        "editableFiles": [
+          {
+            "path": "src/main/java/cafe/order/OrderRepository.java",
+            "solutionPath": "reference/src/main/java/cafe/order/OrderRepository.java"
+          },
+          {
+            "path": "src/main/java/cafe/order/OrderSearch.java",
+            "solutionPath": "reference/src/main/java/cafe/order/OrderSearch.java"
+          }
+        ]
+      },
+      "hints": [
+        "`extends JpaRepository<CafeOrder, Long>` を付けます。`No qualifying bean of type 'cafe.order.OrderRepository'` は、継承していないときのエラーです。",
+        "検索は `findByStatusOrderById(OrderStatus status)` と `findByCustomerOrderByOrderedOnDescIdDesc(String customer, Pageable pageable)` です。`OrderedOnDesc` のあとに `IdDesc` を続けます。`Pageable` は `org.springframework.data.domain` のものを使い、`PageRequest.of(0, size)` を渡します。",
+        "合計は `@Query` で書きます。`select new cafe.order.CustomerTotal(o.customer, sum(o.total)) from CafeOrder o where o.status = :status group by o.customer order by sum(o.total) desc` です。"
+      ],
+      "solutionNote": "`latestOf` の並びを `OrderedOnDesc` だけにすると、同じ日の注文の順番が決まりません。件数を絞る検索では、順番が変わると **出てくる行そのもの** が変わります。`PageRequest` を渡したときに、全部の件数も知りたい場合は、戻り値を `Page<CafeOrder>` にします。数えるSQLがもう1回流れるので、要らないときは `List` にしておきます。",
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "type": "project",
+          "objectiveIds": [
+            "ch60-o2"
+          ],
+          "task": "注文をまとめて処理する `OrderService` に、2つの不具合が報告されました。\n\n1. `payAll(ids)` … 正常に終わるのに、**1件も支払い済みにならない**\n2. `cancelAll(ids)` … 途中に発送済みの注文があると例外になるが、**その手前の注文は取り消されたまま** になる\n\nどちらも「全部成功するか、全部元のまま」になるように、`OrderService.java` を直してください。\n\n- メソッドの名前・引数・投げる例外は変えません\n- `pay(id)` は、1件だけの支払いに今までどおり使います\n- データベースはメモリ上のH2です。Dockerは要りません",
+          "project": {
+            "name": "spring-data-transaction",
+            "source": "labs/frameworks/spring-boot/data-transaction-exercise",
+            "exclude": [
+              "reference"
+            ],
+            "command": [
+              "mvn",
+              "-q",
+              "test"
+            ],
+            "timeoutSeconds": 60,
+            "firstRunTimeoutSeconds": 300,
+            "verification": "@SpringBootTestが、本物のSpringとH2で、確定と取り消しの結果を読み直して確かめる",
+            "editableFiles": [
+              {
+                "path": "src/main/java/cafe/order/OrderService.java",
+                "solutionPath": "reference/src/main/java/cafe/order/OrderService.java"
+              }
+            ]
+          },
+          "hints": [
+            "`payAll` は、同じクラスの `pay` を呼んでいます。この呼び方では、`pay` の `@Transactional` は働きません。",
+            "`save` を足すと1つ目の報告は直りますが、途中で失敗したときに手前の注文が残ります。まとめたい範囲の入り口になる `payAll` に、`@Transactional` を付けます。",
+            "`CancelRejectedException` は検査例外です。`@Transactional(rollbackFor = CancelRejectedException.class)` と書きます。"
+          ],
+          "solutionNote": "どちらもコンパイルは通り、例外も正しく出るので、**DBを読み直すテスト** が無いと気づけません。テストのクラスに `@Transactional` を付けると、テストが始めたトランザクションの中で動き、1つ目の不具合が隠れてしまいます。確定したかどうかを見るテストには付けません。"
+        }
+      ]
+    },
+    {
+      "id": "60-10",
+      "title": "Spring Securityで守る",
+      "objectiveIds": [
+        "ch60-o5"
+      ],
+      "explanation": "この回でできるようになること … **「誰がどのURLを使えるか」と「誰のデータか」を分けて守り、他人の注文が見えてしまう事故を防げるようになる**。\n\n認証は「誰か」、認可は「何をしてよいか」です（28-3）。Spring Securityは、要求がControllerに届く **前に** この2つを確かめます。Starterを足すだけで、全部のURLにログインが必要になります。\n\n## URLごとの決まりを書く\n\n```java\n@Configuration\npublic class SecurityConfig {\n    @Bean\n    SecurityFilterChain security(HttpSecurity http) {\n        http\n            .authorizeHttpRequests(auth -> auth\n                .requestMatchers(HttpMethod.GET, \"/api/news\").permitAll()\n                .requestMatchers(\"/api/staff/**\").hasRole(\"STAFF\")\n                .anyRequest().authenticated())\n            .httpBasic(Customizer.withDefaults());\n        return http.build();\n    }\n}\n```\n\n| 書くもの | 意味 |\n|---|---|\n| `permitAll()` | ログインしなくてよい |\n| `hasRole(\"STAFF\")` | その役割の人だけ |\n| `authenticated()` | ログインした人なら誰でも |\n| `httpBasic(…)` | 名前とパスワードを、要求のヘッダーで受け取る |\n\n**上から順に調べ、最初に合った行で決まります。** 狭い条件を先に書き、最後は `anyRequest().authenticated()` で閉じます。こうしておけば、URLを足したときに書き忘れても、公開されません。\n\nログインしていなければ `401`、役割が足りなければ `403` が返ります。\n\n## POSTが403になるのは、たいていCSRFの確認\n\nCSRF（28-5）を防ぐため、`POST`・`PUT`・`DELETE` などには、合言葉（CSRFトークン）も求められます。無ければ、ログインしていても `403` です。\n\n> ⚠️ 間違えやすい点 … `403` を消すために `csrf.disable()` を書いてはいけません。止めてよいのは、Cookieなど **ブラウザが自動で送るもの** を認証に使わないAPIだけです。\n\n## データの持ち主は、URLでは決められない\n\n`/api/orders/2` が誰の注文かは、データを見ないと分かりません。ここはアプリで確かめます。\n\n```java\n@GetMapping(\"/{id}\")\nResponseEntity<Memo> one(@PathVariable long id, Principal user) {\n    return ResponseEntity.of(memos.findByIdAndOwner(id, user.getName()));\n}\n```\n\n- `Principal`（`java.security`）… 引数に書くと、ログインした人が渡される。`getName()` は利用者の名前\n- `ResponseEntity.of(…)` … `Optional` に値があれば `200`、空なら `404`\n\n利用者の名前を、**要求のパラメータや本文で受け取ってはいけません**。書き換えれば、誰にでもなれてしまいます。\n\n役割の確認は、メソッドにも書けます。`@PreAuthorize(\"hasRole('STAFF')\")` です。設定のクラスに `@EnableMethodSecurity` が無いと、**付けても何も起きません**。\n\n:::more パスワードとログインの方法は、どう選ぶ？\n- **パスワード** … `PasswordEncoder` の `encode` でハッシュにして保存する。元には戻せない。`PasswordEncoderFactories.createDelegatingPasswordEncoder()` は、方式の名前（`{bcrypt}` など）も一緒に残すので、あとで方式を変えられる\n- **社内や外部の認証サーバーを使う** … `spring-boot-starter-security-oauth2-client`（画面のあるアプリ）、`…-oauth2-resource-server`（トークンを受け取るAPI）を足す。パスワードを自分で持たずに済む\n- **Basic認証** … 毎回パスワードを送るので、HTTPSが必須。社内の道具や練習向け\n\nどの方法でも、URLの決まりと、持ち主の確認は同じように書きます。\n:::",
+      "samples": [],
+      "quiz": [
+        {
+          "question": "`.requestMatchers(\"/api/**\").authenticated()` の **下に** `.requestMatchers(\"/api/admin/**\").hasRole(\"ADMIN\")` を書きました。ふつうの利用者が `/api/admin/sales` を開くと、どうなるでしょう。",
+          "choices": [
+            "開けてしまう",
+            "403 になる",
+            "401 になる",
+            "起動に失敗する"
+          ],
+          "answer": 0,
+          "explanation": "上から順に調べて、最初に合った行で決まります。`/api/admin/sales` は1行目に合うので「ログインしていればよい」で終わり、2行目は使われません。狭い条件の `/api/admin/**` を上に書きます。"
+        },
+        {
+          "question": "ログインしているのに、`POST` だけが `403` になります。`GET` は動きます。最初に疑うのはどれですか？",
+          "choices": [
+            "パスワードのハッシュ方式",
+            "CSRFトークンを送っていない",
+            "HTTPSになっていない",
+            "利用者の名前の大文字と小文字"
+          ],
+          "answer": 1,
+          "explanation": "`GET` が通っているので、ログインはできています。`POST`・`PUT`・`DELETE` にはCSRFトークンも求められ、無いと `403` です。パスワードや名前が違えば、`GET` も `401` になります。"
+        },
+        {
+          "question": "「自分の注文の一覧」を返すAPIです。誰の注文を返すかは、何で決めますか？",
+          "choices": [
+            "画面が送る userId のパラメータ",
+            "本文のJSONの owner",
+            "独自のヘッダーの利用者名",
+            "認証が済んだ Principal の名前"
+          ],
+          "answer": 3,
+          "explanation": "パラメータ・本文・自分で決めたヘッダーは、送る側が自由に書き換えられるので、他人になりすませます。Spring Securityが本人だと確かめたあとの `Principal` だけを使います。"
+        },
+        {
+          "question": "削除のメソッドに `@PreAuthorize(\"hasRole('ADMIN')\")` を付けましたが、ふつうの利用者でも削除できました。考えられる原因はどれですか？",
+          "choices": [
+            "役割の名前に ROLE_ を付けていない",
+            "PasswordEncoder を登録していない",
+            "@EnableMethodSecurity を書いていない",
+            "Controllerが1つしかない"
+          ],
+          "answer": 2,
+          "explanation": "`@PreAuthorize` は、`@EnableMethodSecurity` があって初めて働きます。無いときはエラーも出ず、ただ無視されます。`hasRole` は `ROLE_` を自動で付けて調べるので、書かないのが正しい書き方です。だからこそ、**断られることを確かめるテスト** が要ります。"
+        }
+      ],
+      "kind": "drill",
+      "type": "project",
+      "task": "カフェのAPIに、URLごとの決まりを付けます。今は、誰でも何でもできる状態です。`SecurityConfig.java` を直してください。\n\n| 要求 | 使える人 |\n|---|---|\n| `GET /api/menu` | 誰でも（ログインしなくてよい） |\n| `POST /api/menu` | `ADMIN` の役割の人だけ |\n| `/api/admin/` で始まるURL | `ADMIN` の役割の人だけ |\n| そのほか全部 | ログインした人 |\n\n- CSRFの確認を、有効に戻します\n- 利用者は `Users.java` に用意してあります。`yamada` が `USER`、`tencho` が `ADMIN` です\n- 本物のSpring Securityで採点します。JDK 21以上とMavenを使い、Dockerは要りません",
+      "project": {
+        "name": "spring-security-rules",
+        "source": "labs/frameworks/spring-boot/security-rules-exercise",
+        "exclude": [
+          "reference"
+        ],
+        "command": [
+          "mvn",
+          "-q",
+          "test"
+        ],
+        "timeoutSeconds": 60,
+        "firstRunTimeoutSeconds": 300,
+        "verification": "@WebMvcTestが、本物のSpring Securityを通して、ログインなし・USER・ADMINの3通りで、許可と拒否の両方を確かめる",
+        "editableFiles": [
+          {
+            "path": "src/main/java/cafe/security/SecurityConfig.java",
+            "solutionPath": "reference/src/main/java/cafe/security/SecurityConfig.java"
+          }
+        ]
+      },
+      "hints": [
+        "`requestMatchers(HttpMethod.GET, \"/api/menu\").permitAll()` のように、HTTPのメソッドも指定します。`HttpMethod` は `org.springframework.http` のものです。",
+        "`/api/menu` を、メソッドを書かずに `permitAll()` にすると、`POST` まで公開されます。`POST` の行は別に書きます。",
+        "CSRFの確認は、何も書かなければ有効です。`.csrf(csrf -> csrf.disable())` の行を消します。"
+      ],
+      "solutionNote": "最後の `anyRequest().authenticated()` が安全の要です。あとから `/api/coupons` を足して設定を忘れても、公開されずに `401` になります。反対に `anyRequest().permitAll()` で閉じると、書き忘れがそのまま穴になります。テストでは、**許可される人だけでなく、断られる人も** 確かめます。",
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "type": "project",
+          "objectiveIds": [
+            "ch60-o5"
+          ],
+          "task": "セキュリティの診断で、注文のAPIに3つの指摘を受けました。`OrderController.java` を直してください。\n\n1. `GET /api/orders?user=sato` と書けば、**他人の注文の一覧** が見える → ログインした人の注文だけを返す\n2. `GET /api/orders/2` と番号を変えれば、**他人の注文** が見える → 自分の注文でなければ、無い注文と同じ `404` にする\n3. `DELETE /api/orders/1` を、ログインしていれば **誰でも** 実行できる → `ADMIN` の役割の人だけにし、ほかの人は `403` にする\n\n- 注文を探すメソッドは、`OrderStore.java` にあります\n- `SecurityConfig.java` には、`@EnableMethodSecurity` が付いています",
+          "project": {
+            "name": "spring-security-owner",
+            "source": "labs/frameworks/spring-boot/security-owner-exercise",
+            "exclude": [
+              "reference"
+            ],
+            "command": [
+              "mvn",
+              "-q",
+              "test"
+            ],
+            "timeoutSeconds": 60,
+            "firstRunTimeoutSeconds": 300,
+            "verification": "@WebMvcTestが、本物のSpring Securityを通して、自分の注文・他人の注文・無い注文と、役割ごとの削除を確かめる",
+            "editableFiles": [
+              {
+                "path": "src/main/java/cafe/security/OrderController.java",
+                "solutionPath": "reference/src/main/java/cafe/security/OrderController.java"
+              }
+            ]
+          },
+          "hints": [
+            "`@RequestParam String user` を `Principal user` に変え、`user.getName()` を使います。`import java.security.Principal;` が要ります。",
+            "1件の検索には、`OrderStore` の `findByIdAndOwner` を使います。見つからなければ `Optional` が空なので、`ResponseEntity.of` が `404` にします。",
+            "削除のメソッドに `@PreAuthorize(\"hasRole('ADMIN')\")` を付けます。`import org.springframework.security.access.prepost.PreAuthorize;` です。"
+          ],
+          "solutionNote": "他人の注文に `403` を返すと、「その番号の注文はある」と知らせることになります。番号から注文の数や有無を探られたくないときは、無い場合と同じ `404` にします。どちらを返すかは、APIの決まりとしてそろえておきます。持ち主の条件を検索に含めておけば、読み込んだあとの確認を忘れることもありません。"
+        }
+      ]
     },
     {
       "id": "60-6",
