@@ -188,6 +188,7 @@
   /** 最後にカフェ画面で見た店のランク。次に開いたときの建て替え演出に使う。 */
   var CAFE_SEEN_LEVEL_KEY = 'jq-cafe-seen-level';
   var THANKS_ITEM = 'thanks_letter';
+  var CROWN_ITEM = 'part_business_capstone';
   var THANKS_READ_KEY = 'jq-thanks-read';   // 全問制覇の手紙を、もう見せたか
   var thanksDue = false;                    // いまの1問で全問制覇した。お祝いを出すまでの印
 
@@ -621,7 +622,7 @@
       nextSynergyRank: 2, nextSynergyMultiplierBasisPoints: 11500,
       nextSynergyMissingTracks: 5,
       rushOwned: false, rushCharge: 0, rushTriggerTasks: 3, rushRemaining: 0, rushMultiplierPercent: 250,
-      vipOwned: false, vipChancePerMille: 0, comboOwned: false, comboNextIn: 0,
+      vipOwned: false, vipChancePerMille: 0, comboOwned: false, comboNextIn: 0, reviewHits: null,
       reviewBoostReady: false, luckyChancePercent: 0, luckyChainPercent: 0,
       investmentBonusPercent: 0,
       equipmentDiscountPercent: 0,
@@ -2195,7 +2196,7 @@
       : !site ? '店構えは最高です'
         : site.building ? '次の店の工事 ' + numberText(site.done) + ' / ' + numberText(site.tasks) + '問'
           : cafeCanBuild() ? '次の店を建てられます'
-            : cafeState().allCleared ? '次の店の着工まで あと' + cafeNumberText(site.cost - cafeState().cash) + 'コイン' : '次の店まで' + numberText(tasksLeft()) + '問';
+            : cafeState().allCleared ? '次の店まで あと' + cafeNumberText(site.cost - cafeState().cash) + 'コイン' : '次の店まで' + numberText(tasksLeft()) + '問';
     return '<button class="next-cafe" id="homeCafeBtn" type="button" title="店に入る">' +
       '<span class="next-cafe-enter">店に入る' + ARROW_ICON + '</span>' +
       '<span class="next-cafe-tag"><strong>' + esc(level.title) + '</strong>' + next + '</span>' +
@@ -4777,7 +4778,7 @@
     } else if (site && cafe.allCleared) {
       levelPct = Math.round(cafe.cash / site.cost * 100);
       siteText = cafeCanBuild() ? '「成長記録」から、次の店を建てられます'
-        : '次の店の着工まで あと <b>' + cafeNumberText(site.cost - cafe.cash) + '</b>コイン';
+        : '次の店まで あと <b>' + cafeNumberText(site.cost - cafe.cash) + '</b>コイン';
     } else if (site) {
       levelPct = Math.round((stars - level.threshold) / (stars - level.threshold + tasksLeft()) * 100);
       siteText = '次の店まで あと <b>★' + numberText(tasksLeft()) + '</b>';
@@ -4794,28 +4795,30 @@
 
     // アクティブ演出・バフ状態のバッジ（次の1問への引きを作る）
     var buffs = [];
-    var fresh = tasksLeft() > 0;    // ラッシュ・コンボ・復習ブーストは新しい問題にだけ効くので、全部解いた人には出さない
-    if (cafe.rushOwned && fresh) {
+    // ラッシュとコンボは新しい問題で動く。全部解いた人には、王冠があれば復習でのぶんを出し、無ければ出さない
+    var fresh = tasksLeft() > 0;
+    var hits = fresh ? cafe : cafe.reviewHits;
+    if (cafe.rushOwned && hits) {
       var rushMult = (Number(cafe.rushMultiplierPercent || 250) / 100).toLocaleString('ja-JP', {
         maximumFractionDigits: 1
       });
-      if (cafe.rushRemaining > 0) {
+      if (hits.rushRemaining > 0) {
         buffs.push('<span class="cafe-buff hot">満席ラッシュ発動中！ あと'
-          + numberText(cafe.rushRemaining) + '問 ×' + rushMult + '</span>');
+          + numberText(hits.rushRemaining) + '問 ×' + rushMult + '</span>');
       } else {
         buffs.push('<span class="cafe-buff">ラッシュ準備 '
-          + numberText(cafe.rushCharge || 0) + '/' + numberText(cafe.rushTriggerTasks || 3) + '問</span>');
+          + numberText(hits.rushCharge || 0) + '/' + numberText(cafe.rushTriggerTasks || 3) + '問</span>');
       }
     }
     if (cafe.vipOwned) {
       // いつ来るかは予告しない。分かると、簡単な問題や章の終わりをその回に合わせたくなるため
       buffs.push('<span class="cafe-buff">VIP来店率 ' + numberText((cafe.vipChancePerMille || 0) / 10) + '%</span>');
     }
-    if (cafe.comboOwned && fresh) {
-      if (cafe.comboNextIn === 1) {
-        buffs.push('<span class="cafe-buff hot">次の問題が5問コンボ！（×5確定）</span>');
+    if (cafe.comboOwned && hits) {
+      if (hits.comboNextIn === 1) {
+        buffs.push('<span class="cafe-buff hot">次の' + (fresh ? '問題' : '復習') + 'が5問コンボ！（×5確定）</span>');
       } else {
-        buffs.push('<span class="cafe-buff">コンボ×5まであと' + numberText(cafe.comboNextIn) + '問</span>');
+        buffs.push('<span class="cafe-buff">コンボ×5まであと' + numberText(hits.comboNextIn) + '問</span>');
       }
     }
     if (cafe.reviewBoostReady && fresh) {
@@ -4934,7 +4937,8 @@
         : cafe.allCleared
           ? '<button class="primary-btn" id="cafeFrontierBtn"' + (short > 0 ? ' disabled' : '') + '>' + cafeNumberText(site.cost) + 'コインで着工する</button>'
             + (short > 0 ? '<p class="cafe-frontier-short">あと ' + cafeNumberText(short) + 'コイン'
-              + (site.answers > 0 ? '。感謝の手紙のコインだけでも、あと' + numberText(site.answers) + '問の正解で届きます' : '') + '</p>' : '')
+              + (site.answers > 0 ? '。感謝の手紙のコインだけでも、あと' + numberText(site.answers) + '問の正解で届きます' : '')
+              + (site.answers > 0 && !cafe.reviewHits ? '。「Javaマイスターの王冠」を手に入れると、ずっと早くなります' : '') + '</p>' : '')
           : '') +
       '</div></section>';
   }
@@ -5168,7 +5172,7 @@
         ? '<span>効果発動中</span>'
         : (isNew ? '<span class="cafe-item-badge-new">NEW · 新発見</span>' : '<span>発見済み</span>');
 
-      return '<article class="cafe-item-card' + (item.owned ? ' owned' : '')
+      return '<article class="cafe-item-card' + (item.owned ? ' owned' : '') + (item.id === CROWN_ITEM ? ' crown' : '')
         + (isNew ? ' newly-discovered' + (cafeItemsFreshOpen ? ' fresh-new' : '') : '')
         + '" data-item="' + esc(item.id) + '">' +
         '<div class="cafe-item-icon">' + cafeIconHtml('item', item) + '</div>' +
@@ -5625,6 +5629,7 @@
         renderHeader();
         renderCafe();
         showCafeCollected(id);
+        if (id === CROWN_ITEM) { dropConfetti(); }
         shopToast(res.item.emoji + ' 「' + res.item.name + '」を獲得しました', was,
           ((cafeState().items || []).filter(function (each) { return each.id === id; })[0] || {}).description);
         if (unlocked.length) { showUnlockedItemsNotification(unlocked); }

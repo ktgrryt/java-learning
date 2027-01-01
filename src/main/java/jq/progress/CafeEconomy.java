@@ -195,6 +195,13 @@ final class CafeEconomy {
     /** 満席ラッシュのチャージ数（0〜2）と残りラッシュ問数（0〜3）。 */
     private int cafeRushCharge;
     private int cafeRushRemaining;
+    /**
+     * Javaマイスターの王冠で、復習でも動くコンボとラッシュ。新しい問題とは別に数える。
+     * 一緒に数えると、復習で貯めて、大きく当たる回を新しい問題に合わせられてしまう。
+     */
+    private int cafeReviewCombo;
+    private int cafeReviewRushCharge;
+    private int cafeReviewRushRemaining;
     /** 復習ブーストブレンドの点灯状態（次の初回クリア問題に×2）。 */
     private boolean cafeReviewBoostReady;
 
@@ -380,6 +387,12 @@ final class CafeEconomy {
                 Math.max(0, MiniJson.intOf(cafe, "rushCharge", 0)));
         cafeRushRemaining = Math.min(RUSH_DURATION_TASKS,
                 Math.max(0, MiniJson.intOf(cafe, "rushRemaining", 0)));
+        cafeReviewCombo = Math.min(TASK_COMBO_INTERVAL - 1,
+                Math.max(0, MiniJson.intOf(cafe, "reviewCombo", 0)));
+        cafeReviewRushCharge = Math.min(RUSH_TRIGGER_TASKS,
+                Math.max(0, MiniJson.intOf(cafe, "reviewRushCharge", 0)));
+        cafeReviewRushRemaining = Math.min(RUSH_DURATION_TASKS,
+                Math.max(0, MiniJson.intOf(cafe, "reviewRushRemaining", 0)));
         cafeReviewBoostReady = Boolean.TRUE.equals(cafe.get("reviewBoostReady"));
         int economyVersion = MiniJson.intOf(cafe, "economyVersion", 1);
         if (economyVersion < 2) {
@@ -522,6 +535,9 @@ final class CafeEconomy {
         cafe.put("investmentLevel", cafeInvestmentLevel);
         cafe.put("rushCharge", cafeRushCharge);
         cafe.put("rushRemaining", cafeRushRemaining);
+        cafe.put("reviewCombo", cafeReviewCombo);
+        cafe.put("reviewRushCharge", cafeReviewRushCharge);
+        cafe.put("reviewRushRemaining", cafeReviewRushRemaining);
         cafe.put("reviewBoostReady", cafeReviewBoostReady);
         cafe.put("ownedUpgrades", new ArrayList<>(cafeUpgrades));
         cafe.put("ownedAutomation", new ArrayList<>(cafeAutomationUpgrades));
@@ -568,6 +584,9 @@ final class CafeEconomy {
         cafeInvestmentLevel = 0;
         cafeRushCharge = 0;
         cafeRushRemaining = 0;
+        cafeReviewCombo = 0;
+        cafeReviewRushCharge = 0;
+        cafeReviewRushRemaining = 0;
         cafeReviewBoostReady = false;
         cafeUpgrades.clear();
         cafeAutomationUpgrades.clear();
@@ -699,6 +718,15 @@ final class CafeEconomy {
                 : 0;
         cafe.put("comboOwned", comboOwned);
         cafe.put("comboNextIn", comboNextIn);
+        // 王冠を持つ人の、復習でのコンボとラッシュ。無ければ null
+        Map<String, Object> reviewHits = null;
+        if (ownedItemWithEffect("review_hits") != null) {
+            reviewHits = new LinkedHashMap<>();
+            reviewHits.put("comboNextIn", TASK_COMBO_INTERVAL - cafeReviewCombo);
+            reviewHits.put("rushCharge", cafeReviewRushCharge);
+            reviewHits.put("rushRemaining", cafeReviewRushRemaining);
+        }
+        cafe.put("reviewHits", reviewHits);
         cafe.put("reviewBoostReady",
                 cafeReviewBoostReady && ownedItemWithEffect("review_next_boost") != null);
         cafe.put("luckyChancePercent", effectiveLuckyChancePercent());
@@ -901,7 +929,7 @@ final class CafeEconomy {
         long cups = cupsPerNetworkOrderWithUpgrades();
         double cash = cafeCashForCups(cups, learning);
         return afterAnswer(
-                addCafeReward("task", cash, cups, taskKey, false, taskKey.equals(cafeJustOvercame)),
+                addCafeReward("task", cash, cups, taskKey, false, taskKey.equals(cafeJustOvercame), false),
                 taskKey, true);
     }
 
@@ -909,7 +937,7 @@ final class CafeEconomy {
         syncPartAchievements(learning);
         rollReviewPayDay();
         boolean firstToday = cafeReviewPaidTasks.add(taskKey);
-        return afterAnswer(payReview(learning, REVIEW_REWARD_PERCENT, cleanRecall, taskKey),
+        return afterAnswer(payReview(learning, REVIEW_REWARD_PERCENT, cleanRecall, taskKey, firstToday),
                 taskKey, firstToday);
     }
 
@@ -921,13 +949,14 @@ final class CafeEconomy {
             return afterAnswer(CafeAward.NONE, taskKey, false);
         }
         if (cafeReviewEarlyPaid >= REVIEW_EARLY_REWARD_TASKS_PER_DAY) {
-            // 早めの復習の枠は使い切っても、感謝の手紙のコインは届く。先に印を付けるのは、手紙があるときだけ
-            return afterAnswer(CafeAward.NONE, taskKey,
-                    thanksCash(cafeCash) > 0 && cafeReviewPaidTasks.add(taskKey));
+            // 早めの復習の枠は使い切っても、感謝の手紙のコインは届く。コンボや大当たりも、枠の中と同じように当たる
+            boolean thanks = thanksCash(cafeCash) > 0 && cafeReviewPaidTasks.add(taskKey);
+            return afterAnswer(thanks ? payReview(learning, 0, cleanRecall, taskKey, true) : CafeAward.NONE,
+                    taskKey, thanks);
         }
         cafeReviewEarlyPaid++;
         cafeReviewPaidTasks.add(taskKey);
-        return afterAnswer(payReview(learning, REVIEW_EARLY_REWARD_PERCENT, cleanRecall, taskKey),
+        return afterAnswer(payReview(learning, REVIEW_EARLY_REWARD_PERCENT, cleanRecall, taskKey, true),
                 taskKey, true);
     }
 
@@ -948,19 +977,45 @@ final class CafeEconomy {
                 ? CafeCatalog.FRONTIER.get(cafeFrontierOpened) : null;
     }
 
-    /** 残高が {@code cash} のとき、感謝の手紙が正解1問で届ける額（飾りの上乗せまで。当たりの倍率を掛ける前）。まだ無ければ0。 */
+    /** 残高が {@code cash} のとき、感謝の手紙が正解1問で届ける額（王冠の×2と飾りの上乗せまで。当たりの倍率を掛ける前）。まだ無ければ0。 */
     private double thanksCash(double cash) {
         CafeItem letter = ownedItemWithEffect("thanks_percent");
         return letter == null ? 0 : Math.floor(applyPercent(Math.max(THANKS_MIN_CASH,
                 Math.min(THANKS_MAX_CASH, cash * letter.effectValue("thanks_percent") / 100)),
-                100L + cafeComfortPercent()));
+                100L + cafeComfortPercent()) * relicMultiplier("part_reward_percent_3"));
     }
 
-    /** 感謝の手紙のコインだけで {@code goal} に届くまでの、正解の数。大当たりなどは数えないので、実際はもっと早い。 */
+    /**
+     * 感謝の手紙のコインだけで {@code goal} に届くまでの、復習の正解の数。王冠があれば、必ず当たるコンボとラッシュも数える。
+     * 大当たりやVIP客は数えないので、実際はもっと早い。
+     */
     private int thanksAnswersTo(double goal) {
+        boolean hits = ownedItemWithEffect("review_hits") != null;
+        CafeItem comboBook = hits ? ownedItemWithEffect("task_combo") : null;
+        boolean rushBell = hits && ownedItemWithEffect("rush_multiplier") != null;
+        CafeItem synergy = ownedItemWithEffect("combo_synergy");
+        int charge = cafeReviewRushCharge;
+        int remaining = cafeReviewRushRemaining;
         int answers = 0;
-        for (double cash = cafeCash; cash < goal && thanksCash(cash) > 0; cash += thanksCash(cash)) {
+        for (double cash = cafeCash; cash < goal && thanksCash(cash) > 0; ) {
             answers++;
+            double times = 1;
+            boolean combo = comboBook != null && (cafeReviewCombo + answers) % TASK_COMBO_INTERVAL == 0;
+            boolean rush = rushBell && remaining > 0;
+            if (combo) {
+                times *= comboBook.effectValue("task_combo");
+            }
+            if (rush) {
+                times *= currentRushMultiplierPercent() / 100.0;
+                remaining--;
+            } else if (rushBell && ++charge >= RUSH_TRIGGER_TASKS) {
+                charge = 0;
+                remaining = RUSH_DURATION_TASKS;
+            }
+            if (combo && rush && synergy != null) {
+                times *= synergy.effectValue("combo_synergy");
+            }
+            cash += thanksCash(cash) * times;
         }
         return answers;
     }
@@ -993,7 +1048,11 @@ final class CafeEconomy {
             if (award.cash() > 0) {
                 steps.add(new ProgressStore.RewardStep(letter.name(), 0, cash, event));
             } else {
-                startCash = cash;
+                // 売上が無い回は、手紙のコインに倍率の札を付けて見せる
+                List<Boost> boosts = steps.stream()
+                        .map(step -> new Boost(step.name(), step.times(), step.event())).toList();
+                startCash = startCash(cash, boosts);
+                steps = new ArrayList<>(rewardSteps(cash, boosts));
             }
             earn(thanks, events);
             saver.soon();
@@ -1063,13 +1122,14 @@ final class CafeEconomy {
     }
 
     private CafeAward payReview(
-            CafeLearningProgress learning, int percent, boolean cleanRecall, String taskKey) {
+            CafeLearningProgress learning, int percent, boolean cleanRecall, String taskKey,
+            boolean firstToday) {
         double taskCash = cafeCashForCups(cupsPerNetworkOrderWithUpgrades(), learning);
         double base = applyPercent(taskCash, percent);
         double cash = applyPercent(base, 100L + cafeReviewBonusPercent());
         double cap = applyPercent(taskCash, REVIEW_REWARD_MAX_PERCENT);
         return addCafeReward("review", Math.min(cash, cap), 0, null, cleanRecall,
-                taskKey.equals(cafeJustOvercame));
+                taskKey.equals(cafeJustOvercame), firstToday && ownedItemWithEffect("review_hits") != null);
     }
 
     private int reviewEarlyRewardLeft() {
@@ -1557,11 +1617,12 @@ final class CafeEconomy {
     }
 
     private CafeAward addCafeReward(String trigger, double cash, long cups) {
-        return addCafeReward(trigger, cash, cups, null, false, false);
+        return addCafeReward(trigger, cash, cups, null, false, false, false);
     }
 
+    /** @param reviewHits 王冠の力で、この復習でもコンボとラッシュを動かすか */
     private CafeAward addCafeReward(String trigger, double cash, long cups, String taskKey,
-                                    boolean cleanRecall, boolean justOvercame) {
+                                    boolean cleanRecall, boolean justOvercame, boolean reviewHits) {
         cafeRewardSequence = saturatedAdd(cafeRewardSequence, 1L);
         if (trigger.equals("task")) {
             cafeTaskRewardCount = saturatedAdd(cafeTaskRewardCount, 1L);
@@ -1599,8 +1660,11 @@ final class CafeEconomy {
 
         // 2. コンボスタンプ帳（5問ごと×5）
         CafeItem comboBook = ownedItemWithEffect("task_combo");
-        if (trigger.equals("task") && comboBook != null
-                && cafeTaskRewardCount % TASK_COMBO_INTERVAL == 0) {
+        if (reviewHits) {
+            cafeReviewCombo = (cafeReviewCombo + 1) % TASK_COMBO_INTERVAL;
+        }
+        if (comboBook != null && (trigger.equals("task") && cafeTaskRewardCount % TASK_COMBO_INTERVAL == 0
+                || reviewHits && cafeReviewCombo == 0)) {
             int times = comboBook.effectValue("task_combo");
             rewardedCash *= times;
             synergyTriggerCount++;
@@ -1611,24 +1675,33 @@ final class CafeEconomy {
 
         // 3. 満席ラッシュベル（3問クリアごとに次の3問が×2.5〜×4.5）
         CafeItem rushBell = ownedItemWithEffect("rush_multiplier");
-        if (trigger.equals("task") && rushBell != null) {
-            if (cafeRushRemaining > 0) {
+        if ((trigger.equals("task") || reviewHits) && rushBell != null) {
+            int remaining = reviewHits ? cafeReviewRushRemaining : cafeRushRemaining;
+            int charge = reviewHits ? cafeReviewRushCharge : cafeRushCharge;
+            if (remaining > 0) {
                 int rushPercent = currentRushMultiplierPercent();
                 rewardedCash = applyPercent(rewardedCash, rushPercent);
-                cafeRushRemaining--;
+                remaining--;
                 synergyTriggerCount++;
                 itemEvents.add("🔥 満席ラッシュ発動！ 獲得コイン×"
                         + formatPercentAsMultiplier(rushPercent)
-                        + (cafeRushRemaining > 0 ? "（残り" + cafeRushRemaining + "問）" : "（ラッシュ終了）"));
+                        + (remaining > 0 ? "（残り" + remaining + "問）" : "（ラッシュ終了）"));
                 boosts.add(boost("満席ラッシュ", rushPercent / 100.0, itemEvents));
             } else {
-                cafeRushCharge++;
-                if (cafeRushCharge >= RUSH_TRIGGER_TASKS) {
-                    cafeRushCharge = 0;
-                    cafeRushRemaining = RUSH_DURATION_TASKS;
+                charge++;
+                if (charge >= RUSH_TRIGGER_TASKS) {
+                    charge = 0;
+                    remaining = RUSH_DURATION_TASKS;
                     itemEvents.add("🔥 満席ラッシュ突入！次の" + RUSH_DURATION_TASKS
                             + "問が×" + formatPercentAsMultiplier(currentRushMultiplierPercent()));
                 }
+            }
+            if (reviewHits) {
+                cafeReviewRushRemaining = remaining;
+                cafeReviewRushCharge = charge;
+            } else {
+                cafeRushRemaining = remaining;
+                cafeRushCharge = charge;
             }
         }
 
@@ -1782,13 +1855,15 @@ final class CafeEconomy {
     private double alwaysOnMultiplier() {
         double multiplier = 1.0;
         for (String effect : List.of("part_reward_percent", "part_reward_percent_2", "part_reward_percent_3")) {
-            CafeItem relic = ownedItemWithEffect(effect);
-            if (relic != null) {
-                multiplier *= (100.0 + relic.effectValue(effect)) / 100.0;
-            }
+            multiplier *= relicMultiplier(effect);
         }
         return multiplier * (100.0 + trophyBonusPercent()) / 100.0
                 * (100.0 + cafeInvestmentBonusPercent(cafeInvestmentLevel)) / 100.0;
+    }
+
+    private double relicMultiplier(String effect) {
+        CafeItem relic = ownedItemWithEffect(effect);
+        return relic == null ? 1.0 : (100.0 + relic.effectValue(effect)) / 100.0;
     }
 
     /** 生涯学習トロフィーの上乗せ（所持スペシャルアイテム1個につき+6%）。 */

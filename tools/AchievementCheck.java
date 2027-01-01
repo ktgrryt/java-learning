@@ -256,7 +256,7 @@ public final class AchievementCheck {
     private static void afterAllCleared() throws Exception {
         int all = 680;
         Path file = Files.createTempDirectory("jq-frontier-").resolve("progress.json");
-        Files.writeString(file, lookProgress(all, "").replace("\"cash\":1000000", "\"cash\":4000000000000000000"));
+        Files.writeString(file, lookProgress(all, "").replace("\"cash\":1000000", "\"cash\":60000000000000000000"));
         ProgressStore p = new ProgressStore(file);
         check("最高ランクでも、次の店の名前は一覧の外で「これから」になっている",
                 number(cafeOf(p).get("level")) == 16L && frontier(p) != null && !(boolean) cafeOf(p).get("allCleared"), true);
@@ -275,7 +275,7 @@ public final class AchievementCheck {
         double before = cafeCash(p);
         ProgressStore.CafeAward review = p.rewardReview(ZERO, "t1#1", true);
         check("感謝の手紙は、たくさん持っていれば上限の5京コインを復習に足す（倍率も掛かる）",
-                review.cash() >= 5e16 && Math.abs(cafeCash(p) - before - review.cash()) <= 2048, true);
+                review.cash() >= 5e16 && Math.abs(cafeCash(p) - before - review.cash()) <= 1e5, true);
         check("同じ問題の復習は、1日に1回だけ", p.rewardEarlyReview(ZERO, "t1#1", true).cash() == 0, true);
         for (int i = 2; i < 12; i++) {
             check("早めの復習の枠を使い切っても、感謝の手紙は届く", p.rewardEarlyReview(ZERO, "t" + i + "#1", true).cash() >= 1e15, true);
@@ -283,6 +283,8 @@ public final class AchievementCheck {
 
         check("20京コインなら5%の1京、使い切った人には下限の1,000兆コインが届く",
                 thanksFor("200000000000000000") == 1e16 && thanksFor("0") == 1e15, true);
+
+        crownReviewHits();
 
         // 教材が増えても、できるようになったことは取り消さない
         p.ensureCafeCompletionCatchUp(all, all + 50);
@@ -323,10 +325,48 @@ public final class AchievementCheck {
                 && !(boolean) cafeOf(p).get("allCleared"), true);
     }
 
-    /** 残高が {@code cash} の全問制覇した人に、早めの復習の枠を使い切ったあとの1問で届くコイン。 */
+    /** 王冠: 手紙のコインも×2になり、復習でもコンボとラッシュが動く。新しい問題とは別に数える。 */
+    private static void crownReviewHits() throws Exception {
+        check("王冠が無ければ、復習ではコンボもラッシュも動かない", reviewHits("", 30).equals(""), true);
+        check("王冠があれば、復習5問ごとにコンボ、3問ごとに次の3問がラッシュ（早めの復習の枠のあとも続く）",
+                reviewHits("\"part_business_capstone\",", 15).equals("4R 5CR 6R 10CR 11R 12R 15C"), true);
+        check("王冠で、手紙のコインが×2になる", thanksFor("200000000000000000", "\"part_business_capstone\"") == 2e16, true);
+    }
+
+    /** 早めの復習を {@code count} 問して、コンボ（C）とラッシュ（R）が当たった回を並べる。途中で一度読み直す。 */
+    private static String reviewHits(String crown, int count) throws Exception {
+        Path file = Files.createTempDirectory("jq-crown-").resolve("progress.json");
+        Files.writeString(file, lookProgress(680, "\"ownedItems\":[" + crown + "\"golden_bean\",\"rush_bell\"],"));
+        ProgressStore p = new ProgressStore(file);
+        p.ensureCafeCompletionCatchUp(680, 680);
+        Object fresh = List.of(cafeOf(p).get("comboNextIn"), cafeOf(p).get("rushCharge"), cafeOf(p).get("rushRemaining"));
+        List<String> hits = new java.util.ArrayList<>();
+        for (int i = 1; i <= count; i++) {
+            List<String> names = p.rewardEarlyReview(ZERO, "t" + i + "#1", false).steps().stream()
+                    .map(ProgressStore.RewardStep::name).toList();
+            check("同じ問題では進まない", p.rewardEarlyReview(ZERO, "t" + i + "#1", false).cash() == 0, true);
+            String hit = (names.contains("コンボ") ? "C" : "") + (names.contains("満席ラッシュ") ? "R" : "");
+            if (!hit.isEmpty()) {
+                hits.add(i + hit);
+            }
+            if (i == 8) {
+                p.flushNow();
+                p = new ProgressStore(file);
+            }
+        }
+        check("復習では、新しい問題のコンボとラッシュは進まない", fresh.equals(List.of(cafeOf(p).get("comboNextIn"),
+                cafeOf(p).get("rushCharge"), cafeOf(p).get("rushRemaining"))), true);
+        return String.join(" ", hits);
+    }
+
     private static double thanksFor(String cash) throws Exception {
+        return thanksFor(cash, "");
+    }
+
+    /** 残高が {@code cash} の全問制覇した人に、早めの復習の枠を使い切ったあとの1問で届くコイン。 */
+    private static double thanksFor(String cash, String items) throws Exception {
         Path file = Files.createTempDirectory("jq-thanks-").resolve("progress.json");
-        Files.writeString(file, lookProgress(680, "").replace("\"cash\":1000000", "\"cash\":" + cash));
+        Files.writeString(file, lookProgress(680, "\"ownedItems\":[" + items + "],").replace("\"cash\":1000000", "\"cash\":" + cash));
         ProgressStore p = new ProgressStore(file);
         p.ensureCafeCompletionCatchUp(680, 680);
         for (int i = 0; i < 6; i++) {
@@ -576,7 +616,7 @@ public final class AchievementCheck {
             check("完走記念品は重複しない",
                     catchUp.ensureCafeCompletionCatchUp(475, 475) == 0, true);
 
-            // ── 10. 全26種が出揃い、1枚1効果（ラッキーのみ2）を守る ────────
+            // ── 10. 全26種が出揃い、1枚1効果（ラッキーと王冠だけ2）を守る ────────
             ProgressStore all = everything();
             List<Map<String, Object>> allItems = items(all,
                     new ProgressStore.CafeLearningProgress(69, 400, ALL_PARTS));
@@ -585,7 +625,7 @@ public final class AchievementCheck {
                 @SuppressWarnings("unchecked")
                 List<Map<String, Object>> effects =
                         (List<Map<String, Object>>) (List<?>) item.get("effects");
-                int allowed = "lucky_coin".equals(item.get("id")) ? 2 : 1;
+                int allowed = List.of("lucky_coin", "part_business_capstone").contains(item.get("id")) ? 2 : 1;
                 check("効果は" + allowed + "つ: " + item.get("name"),
                         effects.size() == allowed, true);
             }

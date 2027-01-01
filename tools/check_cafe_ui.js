@@ -1108,11 +1108,12 @@ function connect(url) {
       const overlay = document.getElementById('overlay');
       const letter = overlay.hidden ? '' : overlay.textContent.replace(/\\s+/g, ' ');
       const text = (document.querySelector('.cafe-next-level') || {}).textContent;
+      const buffs = [...document.querySelectorAll('.cafe-buff')].map(b => b.textContent).join(' / ');
       if (letter) { overlay.querySelector('#overlayActions button').click(); } else { document.getElementById('cafeTabrecord').click(); }
       await wait(400);
       const card = document.querySelector('.cafe-frontier');
       const button = document.getElementById('cafeFrontierBtn');
-      const out = { letter, text, closed: overlay.hidden, panel: !!document.getElementById('cafePanelrecord'), card: card && card.textContent.replace(/\\s+/g, ' '),
+      const out = { letter, text, buffs, closed: overlay.hidden, panel: !!document.getElementById('cafePanelrecord'), card: card && card.textContent.replace(/\\s+/g, ' '),
         pic: card && card.querySelector('img').getAttribute('src'), drawn: card && card.querySelector('img').naturalWidth > 0,
         button: button && !button.disabled, shops: document.querySelectorAll('.cafe-journey .next').length };
       if (out.button) { button.click(); await wait(300); out.posted = window.__posted.some(url => /cafe[/]frontier[/]start/.test(url)); }
@@ -1127,18 +1128,22 @@ function connect(url) {
     await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
     return got;
   };
-  const site = { level: 17, title: '未踏の星の開拓カフェ', cost: 3e18, answers: 136, tasks: 100, building: false, done: 0, site: 0 };
+  const site = { level: 17, title: '未踏の星の開拓カフェ', cost: 5e19, answers: 136, tasks: 100, building: false, done: 0, site: 0 };
   const yet = await finished({ allCleared: false, cash: 5e17, frontier: site }, false);
   check(!yet.letter && /次の店まで あと ★\d+/.test(yet.text) && /すべてクリアすると、建て始められます/.test(yet.card) && yet.button === null
     && yet.shops === 0 && yet.card.indexOf('未踏の星') < 0 && /thumb-17/.test(yet.pic) && yet.drawn,
     '最高ランクの店で全問制覇がまだなら、残りの★と影だけの次の店が出て、手紙はまだ出ない', yet);
-  const broke = await finished({ allCleared: true, cash: 0, frontier: site }, false);
+  const broke = await finished({ allCleared: true, cash: 0, frontier: site, rushOwned: true, comboOwned: true, reviewHits: null }, false);
   check(/全問制覇、おめでとうございます.*本当にありがとうございました.*オーナーより.*持っているコインの5%/.test(broke.letter) && broke.closed && broke.panel && broke.reread,
     '全問制覇した人がカフェに入ると感謝の手紙が届き、「次の店を見る」で成長記録が開き、あとから読み返せる', broke);
-  check(broke.button === false && /あと 300京コイン.*あと136問の正解で届きます/.test(broke.card),
-    'コインを使い切っていても、あと何問で着工できるかが分かる', broke);
-  const ready = await finished({ allCleared: true, cash: 5e18, frontier: site }, true);
+  check(broke.button === false && /あと 5,000京コイン.*あと136問の正解で届きます.*王冠.*早くなります/.test(broke.card)
+    && !/ラッシュ|コンボ/.test(broke.buffs),
+    'コインを使い切っていても、あと何問で着工できるかが分かり、王冠が無ければ動かないコンボとラッシュは出ない', broke);
+  const ready = await finished({ allCleared: true, cash: 6e19, frontier: site, rushOwned: true, comboOwned: true,
+    reviewHits: { comboNextIn: 1, rushCharge: 0, rushRemaining: 2 } }, true);
   check(!ready.letter && ready.button && ready.posted, '手紙は1度だけで、コインが足りれば着工できる', ready);
+  check(/満席ラッシュ発動中！ あと2問/.test(ready.buffs) && /次の復習が5問コンボ/.test(ready.buffs),
+    '王冠があれば、全問制覇のあとは復習でのコンボとラッシュが出る', ready.buffs);
   const midway = await finished({ allCleared: true, cash: 2e17, frontier: Object.assign({}, site, { building: true, done: 41, site: 2 }) }, true);
   check(/次の店の工事 41 \/ 100問/.test(midway.text) && /site-17-2/.test(midway.pic) && midway.drawn && /あと59問の正解で開店/.test(midway.card),
     '工事中は、進んだ問題数と、その段階の工事の絵が出る', midway);
