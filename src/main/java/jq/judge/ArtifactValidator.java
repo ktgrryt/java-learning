@@ -84,6 +84,7 @@ public final class ArtifactValidator {
     private static Document parseXml(String content) {
         try {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
             factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
             factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
             factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
@@ -516,9 +517,11 @@ public final class ArtifactValidator {
 
     private static boolean xpath(Document document, String expression) {
         try {
-            XPath xpath = XPathFactory.newInstance().newXPath();
+            XPathFactory factory = XPathFactory.newInstance();
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            XPath xpath = factory.newXPath();
             return (Boolean) xpath.evaluate(expression, document, XPathConstants.BOOLEAN);
-        } catch (XPathExpressionException e) {
+        } catch (XPathExpressionException | javax.xml.xpath.XPathFactoryConfigurationException e) {
             throw new IllegalArgumentException("XPathが不正です: " + expression, e);
         }
     }

@@ -54,10 +54,18 @@ public final class StaticHandler implements HttpHandler {
         try {
             // 画面そのものを別の名前（DNSリバインディング）で開かせない。
             // ここを通すと、その画面のJavaScriptが同一オリジンとして /api を叩けてしまう
-            if (!RequestGuard.isAllowed(exchange)) {
+            if (!RequestGuard.isAllowedStatic(exchange)) {
                 RequestGuard.logRejection(exchange);
                 send(exchange, 403, "text/plain; charset=utf-8",
                         RequestGuard.REJECT_MESSAGE.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                return;
+            }
+
+            String method = exchange.getRequestMethod();
+            if (!"GET".equals(method) && !"HEAD".equals(method)) {
+                exchange.getResponseHeaders().set("Allow", "GET, HEAD");
+                send(exchange, 405, "text/plain; charset=utf-8",
+                        ("このURLは " + method + " を受け付けません").getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 return;
             }
 
@@ -71,7 +79,7 @@ public final class StaticHandler implements HttpHandler {
                         ("見つかりません: " + rawPath).getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 return;
             }
-            byte[] body = Files.readAllBytes(target);
+            byte[] body = "HEAD".equals(method) ? new byte[0] : Files.readAllBytes(target);
             // 開発中に編集がすぐ反映されるようキャッシュは無効化する。カフェの絵だけは例外で、
             // 1枚が数百KBあるうえ、URLに版（?v=）が付くので差し替えても古い絵は出ない。
             boolean versionedImage = rawPath.endsWith(".webp")
@@ -138,11 +146,19 @@ public final class StaticHandler implements HttpHandler {
         headers.set("Content-Type", contentType);
         headers.set("X-Frame-Options", "DENY");
         headers.set("X-Content-Type-Options", "nosniff");
+        headers.set("Referrer-Policy", "no-referrer");
+        headers.set("Cross-Origin-Resource-Policy", "same-origin");
+        headers.set("Cross-Origin-Opener-Policy", "same-origin");
         headers.set("Content-Security-Policy",
-                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                "default-src 'self'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
                 + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
         // 同じURLでも Accept-Encoding で中身（の符号化）が変わることを伝える
         headers.set("Vary", "Accept-Encoding");
+
+        if ("HEAD".equals(exchange.getRequestMethod())) {
+            exchange.sendResponseHeaders(status, -1);
+            return;
+        }
 
         byte[] payload = body;
         if (body.length >= GZIP_MIN_BYTES && isCompressible(contentType) && acceptsGzip(exchange)) {

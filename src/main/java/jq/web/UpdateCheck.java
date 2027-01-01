@@ -134,8 +134,8 @@ public final class UpdateCheck {
         // 使い終わったら閉じる。1日1回のために selector スレッドを常駐させない。
         try (HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(CONNECT_TIMEOUT)
-                // NORMAL は HTTPS から HTTP への転送だけ追わない。平文へ落とされない。
-                .followRedirects(HttpClient.Redirect.NORMAL)
+                // 固定URL（raw.githubusercontent.com）のみを読む。外部への転送は追わない。
+                .followRedirects(HttpClient.Redirect.NEVER)
                 .build()) {
 
             HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(VERSION_URL))
@@ -151,27 +151,29 @@ public final class UpdateCheck {
 
             HttpResponse<InputStream> response =
                     client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
-            int status = response.statusCode();
+            try (InputStream bodyStream = response.body()) {
+                int status = response.statusCode();
 
-            if (status == 304) {
-                // 前回と同じ。latest はそのまま使える
-                lastOk = latest != null;
-                return;
-            }
-            if (status != 200) {
-                // 404（版の行が消えた・リポジトリが動いた）もここ。次は FAIL_TTL_MS まで来ない
-                return;
-            }
+                if (status == 304) {
+                    // 前回と同じ。latest はそのまま使える
+                    lastOk = latest != null;
+                    return;
+                }
+                if (status != 200) {
+                    // 404（版の行が消えた・リポジトリが動いた）もここ。次は FAIL_TTL_MS まで来ない
+                    return;
+                }
 
-            String body = readCapped(response);
-            Matcher m = VERSION_LINE.matcher(body);
-            if (!m.find()) {
-                // 形が変わった。読めない文字列を画面へ出すより、黙って諦めるほうがよい
-                return;
+                String body = readCapped(bodyStream, BODY_TIMEOUT);
+                Matcher m = VERSION_LINE.matcher(body);
+                if (!m.find()) {
+                    // 形が変わった。読めない文字列を画面へ出すより、黙って諦めるほうがよい
+                    return;
+                }
+                latest = m.group(1);
+                lastOk = true;
+                etag = response.headers().firstValue("ETag").orElse(null);
             }
-            latest = m.group(1);
-            lastOk = true;
-            etag = response.headers().firstValue("ETag").orElse(null);
 
         } catch (Exception e) {
             // 圏外・DNSが引けない・TLSが検証できない・タイムアウト。どれも黙って諦める。
@@ -179,11 +181,6 @@ public final class UpdateCheck {
             // 押しのけるだけなので）。
             lastOk = false;
         }
-    }
-
-    /** 本文を {@link #MAX_BODY_BYTES} と {@link #BODY_TIMEOUT} で打ち切って読む。 */
-    private static String readCapped(HttpResponse<InputStream> response) throws Exception {
-        return readCapped(response.body(), BODY_TIMEOUT);
     }
 
     /** 時間切れなら例外を投げる。閉じると、読んでいる側の待ちも解ける。 */

@@ -25,9 +25,9 @@
   var hlSql = window.JQHighlight.sql;
 
   var state = null;        // サーバから受け取った最新の state
-  var lessonIndex = {};    // レッスンID -> レッスン（setState で作る）
-  var chapterOfLesson = {};// レッスンID -> 章
-  var chapterIndex = {};   // 章ID -> 章
+  var lessonIndex = Object.create(null);    // レッスンID -> レッスン（setState で作る）
+  var chapterOfLesson = Object.create(null);// レッスンID -> 章
+  var chapterIndex = Object.create(null);   // 章ID -> 章
   var lessonList = [];     // 全レッスンを出題順に並べたもの
   var lessonNumber = {};   // レッスンID -> 画面で見せる章内の番号（事前確認は0）
   var lessonOrder = {};    // レッスンID -> 出題順の位置（案内をどこから出すかの判断に使う）
@@ -234,12 +234,12 @@
   function setState(data) {
     state = data;
     renderSaveAlert();
-    lessonIndex = {};
-    chapterOfLesson = {};
-    chapterIndex = {};
+    lessonIndex = Object.create(null);
+    chapterOfLesson = Object.create(null);
+    chapterIndex = Object.create(null);
     lessonList = [];
-    lessonNumber = {};
-    lessonOrder = {};
+    lessonNumber = Object.create(null);
+    lessonOrder = Object.create(null);
     searchIndex = null;   // 教材が入れ替わったので、次の検索で作り直す
     state.chapters.forEach(function (ch) {
       chapterIndex[ch.id] = ch;

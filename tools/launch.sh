@@ -20,6 +20,10 @@ cd "$(dirname "$0")/.."
 ROOT="$PWD"
 
 PORT="${JQ_PORT:-8123}"
+if [[ ! "$PORT" =~ ^[0-9]+$ ]] || (( PORT < 1 || PORT > 65535 )); then
+  echo "エラー: JQ_PORT には 1〜65535 の数値を指定してください: $PORT" >&2
+  exit 1
+fi
 URL="http://localhost:${PORT}"
 LOG="$ROOT/build/server.log"
 PIDFILE="$ROOT/build/server.pid"
@@ -66,7 +70,7 @@ stop_server() {
   fi
   # PIDファイルが無い / 古いときの保険。ここまで来たら止める相手を特定できていないので、
   # Java Café のサーバを全部止める（run.sh で別ポートに立てた分も一緒に止まる）
-  if [[ "$stopped" == "0" ]] && pkill -f 'jq\.App' 2>/dev/null; then
+  if [[ "$stopped" == "0" ]] && pkill -f 'java.*jq\.App' 2>/dev/null; then
     stopped=1
   fi
   if [[ "$stopped" == "1" ]]; then

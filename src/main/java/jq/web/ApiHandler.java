@@ -148,7 +148,7 @@ public final class ApiHandler implements HttpHandler {
         try {
             // 他サイトのページから叩かれると、そのまま任意コード実行になる。
             // 中身を読む前に、このマシンの画面から来たリクエストかを確かめる
-            if (!RequestGuard.isAllowed(exchange)) {
+            if (!RequestGuard.isAllowedApi(exchange)) {
                 RequestGuard.logRejection(exchange);
                 sendError(exchange, 403, RequestGuard.REJECT_MESSAGE);
                 return;
@@ -187,6 +187,10 @@ public final class ApiHandler implements HttpHandler {
             }
             if (!"POST".equals(method)) {
                 sendError(exchange, 405, "このURLは " + method + " を受け付けません: " + path);
+                return;
+            }
+            if (!isJsonContentType(exchange)) {
+                sendError(exchange, 415, "Content-Type は application/json を指定してください。");
                 return;
             }
             if (path.equals("/api/progress/import")) {
@@ -934,6 +938,26 @@ public final class ApiHandler implements HttpHandler {
             list.add(d.toJson());
         }
         return list;
+    }
+
+    /**
+     * {@code Content-Type} のメディアタイプが {@code application/json} か確かめる。
+     *
+     * <p>ブラウザは {@code application/json} のクロスサイト送信に必ずプリフライトを挟むため、
+     * {@link RequestGuard} の {@code Origin} / {@code Sec-Fetch-Site} 検査と合わせた多層防御になる。</p>
+     */
+    static boolean isJsonContentType(HttpExchange exchange) {
+        List<String> values = exchange.getRequestHeaders().get("Content-Type");
+        if (values == null || values.size() != 1) {
+            return false;
+        }
+        String raw = values.get(0);
+        if (raw == null) {
+            return false;
+        }
+        int semi = raw.indexOf(';');
+        String mediaType = (semi < 0 ? raw : raw.substring(0, semi)).trim();
+        return "application/json".equalsIgnoreCase(mediaType);
     }
 
     private static String readRawBody(HttpExchange exchange, int maxBytes) throws IOException {

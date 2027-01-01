@@ -68,6 +68,12 @@ public final class ProgressLock implements AutoCloseable {
         Path lockFile = progressFile.resolveSibling(progressFile.getFileName() + ".lock");
         FileChannel channel = FileChannel.open(lockFile,
                 StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+        try {
+            Files.setPosixFilePermissions(lockFile,
+                    java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+        } catch (UnsupportedOperationException | IOException ignored) {
+            // POSIX 権限を持たないファイルシステムでは既定のまま進める
+        }
         FileLock lock;
         try {
             lock = channel.tryLock();

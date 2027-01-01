@@ -30,6 +30,11 @@ for ((i = 0; i < ${#JAVA_ARGS[@]}; i++)); do
   fi
 done
 
+if [[ ! "$PORT" =~ ^[0-9]+$ ]] || (( PORT < 1 || PORT > 65535 )); then
+  echo "エラー: --port には 1〜65535 の数値を指定してください: $PORT" >&2
+  exit 1
+fi
+
 # アプリ（tools/make-app.sh で作る Java Café.app）から起動した分がまだ残っていると、
 # ここで立てるサーバは別のポートにずれる。黙ってずれると混乱するので先に知らせる。
 if curl -fsS --max-time 2 "http://localhost:${PORT}/" 2>/dev/null | grep -q 'Java Café'; then

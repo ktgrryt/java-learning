@@ -63,6 +63,7 @@ fi
 
 # ── 2. 実PostgreSQLを起動する ────────────────────────────────────────
 "$runtime" run --rm -d --name "$container" -e POSTGRES_PASSWORD=lab \
+  --memory=512m --cpus=1 --pids-limit=128 \
   -p "127.0.0.1:$port:5432" "$image" >out/container.log 2>&1 \
   || { show 'containerの出力' out/container.log; fail_all 'PostgreSQLを起動できません'; }
 

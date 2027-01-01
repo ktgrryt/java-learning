@@ -50,6 +50,7 @@ reset_db() {
 
 # ── DBを起動してスキーマを当てる ──────────────────────────────────────
 "$runtime" run --rm -d --name "$container" -e POSTGRES_PASSWORD=lab \
+  --memory=512m --cpus=1 --pids-limit=128 \
   -p "127.0.0.1:${port}:5432" "$image" >/dev/null 2>&1 || fail_all 'PostgreSQLを起動できません'
 
 ready=0
