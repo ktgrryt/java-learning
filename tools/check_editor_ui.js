@@ -674,6 +674,16 @@ const KEYS = {
   await special('Escape', 'Escape', 27);
   await tab();
   check(await read() === 'x    |', '候補が出ていないときの Tab は4スペース', await read());
+  // キーボードだけの人が、欄の外へ出られること（WCAG 2.1.2）
+  await special('Escape', 'Escape', 27);
+  await tab();
+  check(await ev(`document.activeElement !== document.querySelector('#task-${TASK} .editor-input')`),
+    'Esc のあとの Tab は、コードを書く欄の外へ移る', await ev('document.activeElement.outerHTML.slice(0, 120)'));
+  await ev(`document.querySelector('#task-${TASK} .editor-input').focus()`);
+  await special('Escape', 'Escape', 27);
+  await key(';');
+  await tab();
+  check(await read() === 'x    ;    |', 'Esc のあとに文字を打てば、Tab は字下げに戻る', await read());
 
   // ── 行コメントの切り替え（Ctrl + /）──────────────────────────────
   await clear();

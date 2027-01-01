@@ -14,18 +14,24 @@ concurrency:
 
 jobs:
   quick-checks:
-    name: Quick checks (JDK 21)
+    name: Quick checks (JDK ${{ matrix.java }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 教材は「21で始められて、それより新しい版でも正しい」を守る。下限と、新しいLTSの両方で見る。
+        # 次のLTSが出たら足す
+        java: ["21", "25"]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Temurin JDK 21
+      - name: Set up Temurin JDK ${{ matrix.java }}
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: ${{ matrix.java }}
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4

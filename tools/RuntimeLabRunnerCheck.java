@@ -106,7 +106,7 @@ public final class RuntimeLabRunnerCheck {
     private static RuntimeLabSpec spec(Path source, ProjectFile editable, List<String> command,
                                        int timeout, List<RuntimeCheck> checks) {
         ProjectSpec workspace = new ProjectSpec("runtime-check", source, List.of("reference"),
-                List.of(editable), command, timeout, "runtime processを確認する");
+                List.of(editable), command, timeout, timeout, "runtime processを確認する");
         return new RuntimeLabSpec(workspace, List.of("server"), List.of("java"), List.of(), checks);
     }
 

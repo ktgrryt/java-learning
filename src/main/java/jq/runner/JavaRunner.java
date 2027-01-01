@@ -241,6 +241,7 @@ public final class JavaRunner {
         pb.directory(workDir.toFile());
         pb.environment().remove("BASH_ENV");
         pb.environment().remove("ENV");
+        JvmOptions.remove(pb.environment());
 
         Process process;
         try {

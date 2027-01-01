@@ -1586,8 +1586,9 @@
 
     var self = this;
 
+    // aria-expanded は textarea に使えない（読み上げソフトに無視される）。候補が出たことは
+    // aria-activedescendant が選択中の候補を指すことで伝わる
     this.input.setAttribute('aria-autocomplete', 'list');
-    this.input.setAttribute('aria-expanded', 'false');
     this.input.setAttribute('aria-controls', this.popup.id + '-list');
 
     // 入力欄そのものへの登録は、エディタが消えれば一緒に消えるので放っておいてよい
@@ -1640,7 +1641,6 @@
     active = this;
 
     this.popup.render(this.items, this.index, this.prefix);
-    this.input.setAttribute('aria-expanded', 'true');
     this.input.setAttribute('aria-activedescendant', this.popup.id + '-o0');
     this.place();   // カーソルがスクロールで隠れていれば、ここで閉じる
     return this.open;
@@ -1652,7 +1652,6 @@
     this.items = [];
     if (active === this) { active = null; }
     this.popup.hide();
-    this.input.setAttribute('aria-expanded', 'false');
     this.input.removeAttribute('aria-activedescendant');
   };
 

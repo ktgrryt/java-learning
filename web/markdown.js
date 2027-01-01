@@ -16,6 +16,10 @@
 
   var esc = global.JQHighlight.escapeHtml;
 
+  // 日本語の文字と、そのうちの約物（前後に空白を置かない「、。（）」など）
+  var WIDE = /[\u3001-\u30ff\u3400-\u9fff\uf900-\ufaff\uff01-\uff9f]/;
+  var WIDE_MARK = /[\u3001\u3002\u3008-\u3011\u3014-\u301f\u30fb\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]/;
+
   /** 行内の記法（太字・インラインコード）を適用する。入力はエスケープ済みであること。 */
   function inline(escaped) {
     // インラインコードをいったん退避してから太字を処理する。
@@ -272,6 +276,23 @@
       + '</figure>';
   }
 
+  /**
+   * 段落の中の改行をつなぐ。英単語どうしなら空白が要るが、日本語は詰める
+   * （空白を入れると「入れ物です。 辞書のように」と、文の途中にすき間が出る）。
+   * 強調の記号は画面に出ないので、その内側の文字で決める。
+   */
+  function joinLines(lines) {
+    var text = lines[0].trim();
+    for (var i = 1; i < lines.length; i++) {
+      var next = lines[i].trim();
+      var left = text.replace(/\*+$/, '').slice(-1);
+      var right = next.replace(/^\*+/, '').charAt(0);
+      var tight = (WIDE.test(left) && WIDE.test(right)) || WIDE_MARK.test(left) || WIDE_MARK.test(right);
+      text += (tight ? '' : ' ') + next;
+    }
+    return text;
+  }
+
   /** マークダウン文字列をHTMLに変換する。 */
   function render(markdown) {
     var lines = String(markdown == null ? '' : markdown).replace(/\r\n/g, '\n').split('\n');
@@ -422,7 +443,7 @@
         para.push(lines[i]);
         i++;
       }
-      out.push('<p class="md-p">' + inline(esc(para.join(' '))) + '</p>');
+      out.push('<p class="md-p">' + inline(esc(joinLines(para))) + '</p>');
     }
 
     return out.join('\n');

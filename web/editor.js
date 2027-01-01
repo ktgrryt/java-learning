@@ -5,7 +5,7 @@
  * CDNから重いエディタを読み込まずに、行番号・色付け・自動インデントだけを実現する。
  *
  * 初心者がつまずきやすいところを補助する:
- *   - Tab で4スペース（Javaの慣習）。Shift+Tab で戻す
+ *   - Tab で4スペース（Javaの慣習）。Shift+Tab で戻す。Esc のあとの Tab は欄の外へ移る
  *   - Enter で前の行のインデントを引き継ぐ。`{` の後ろなら1段深くする
  *   - `{` `(` `[` を自動で閉じる。**自動で足した**閉じ記号の前でだけ、打った閉じ記号は
  *     重複させず通り抜ける（ひな形や自分で書いた閉じ記号の前では、打った文字がそのまま入る）
@@ -93,7 +93,7 @@
       '<div class="editor-gutter"></div>' +
       '<div class="editor-scroll">' +
       '  <pre class="editor-highlight" aria-hidden="true"><code></code></pre>' +
-      '  <textarea class="editor-input" spellcheck="false" autocapitalize="off"' +
+      '  <textarea class="editor-input" aria-describedby="editorKeysNote" spellcheck="false" autocapitalize="off"' +
       '            autocomplete="off" wrap="off" aria-label="'
                    + global.JQHighlight.escapeHtml(this.ariaLabel) + '"></textarea>' +
       '</div>';
@@ -351,6 +351,20 @@
     if (this.complete && this.complete.handleKeyDown(e)) {
       return;
     }
+
+    // ---- Esc のあとの Tab は、欄の外へ移る -----------------------------------
+    // Tab はいつも字下げになるので、これが無いとキーボードだけの人が欄から出られない。
+    // 候補の窓を閉じる Esc は数えない（上で返っている）。閉じた直後の Tab は字下げのことが多い。
+    if (e.key === 'Escape') {
+      this._tabLeaves = true;
+      return;
+    }
+    if (e.key === 'Tab' && this._tabLeaves) {
+      this._tabLeaves = false;
+      return;
+    }
+    // Shift+Tab で戻れるように、Shift を押しただけでは取り消さない
+    if (e.key !== 'Shift') { this._tabLeaves = false; }
 
     // ---- ショートカット ----------------------------------------------------
     // ⌘/Ctrl + Enter で提出、Shift を足すと採点なしで走らせる（2026-08-19）。

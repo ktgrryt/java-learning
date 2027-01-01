@@ -249,6 +249,7 @@ public final class LayerCompletionCheck {
      */
     private static final Set<String> NEW_CONCEPT_LESSON_IDS = Set.of(
             "20-7",
+            "51-6",
             "70-1", "70-2", "70-3",
             "71-1",
             "72-1", "72-4",
