@@ -42,6 +42,11 @@ class OrderReaderTest {
     }
 
     @Test
+    void nullReply() {
+        assertEquals(Optional.empty(), readWhenModelSays("null"), "null とだけ返ると、読み取った結果も null です");
+    }
+
+    @Test
     void unknownSize() {
         assertEquals(Optional.empty(), readWhenModelSays("""
                 {"item": "ラテ", "size": "XL", "count": 2}"""));

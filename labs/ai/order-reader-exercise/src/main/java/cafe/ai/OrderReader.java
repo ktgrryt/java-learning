@@ -24,7 +24,7 @@ public class OrderReader {
 
     public Optional<Order> read(String text) {
         // TODO: 2. extractor で読み取る。決まった形で返らなければ、空を返す
-        // TODO: 3. 値を確かめる（メニューにある商品か、サイズがあるか、個数が1〜20か）。だめなら空を返す
+        // TODO: 3. 値を確かめる（null でないか、メニューにある商品か、サイズがあるか、個数が1〜20か）。だめなら空を返す
         return Optional.empty();   // 仮の値。書けたら消す
     }
 }

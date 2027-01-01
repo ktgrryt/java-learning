@@ -15,6 +15,7 @@ mvn -q test
 | `readsAnOrder` | 正しいJSONなら、注文を返す |
 | `sendsInstructionAndText` | 指示と、お客さまの文章の両方を渡している |
 | `sentenceInsteadOfJson` / `unknownSize` | 決まった形で返らなければ、空にする |
+| `nullReply` | 返事が `null` だけでも落ちず、空にする |
 | `missingSize` / `missingCount` | 項目が抜けていたら、空にする |
 | `itemNotOnTheMenu` / `countOutOfRange` | 形が正しくても、値がおかしければ空にする |
 | `countAtTheEdge` | 1個と20個は受け付ける |

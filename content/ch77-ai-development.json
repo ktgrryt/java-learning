@@ -28,7 +28,7 @@
       "objectiveIds": [
         "ch77-o1"
       ],
-      "explanation": "この回でできるようになること … **AIが書いたコードを鵜呑みにせず、例では動くのに本番で外れる箇所を、自分で見つけて直せるようになる**。\n\n## AIは、実行せずに書いている\n\nコードを書く生成AIは、大量の文章とコードから学んだ **モデル** です。やっていることは「ここまでの文に続きそうな語を選ぶ」のくり返しです。\n\n- 書いたコードを、動かして確かめたとは限らない\n- あなたのプロジェクトの決まりや、学習したあとに出た版は、渡さなければ知らない\n- 分からないときも、自信がありそうな文で答える\n\nだから「もっともらしいが間違い」が混ざります。これを **ハルシネーション** と呼びます。\n\n## よくある間違いと、見つけ方\n\n| 間違い | 見つけ方 |\n|---|---|\n| 無いメソッドやクラスを使う | コンパイルすれば分かる |\n| 古い書き方（`javax.servlet` など） | 使っている版の公式文書と比べる |\n| 0件・境界・大きい値で外れる | その値のテストを書く |\n| 例外を握りつぶして、先へ進む | `catch` の中を読む |\n| 頼んでいない仕様を、勝手に決める | 依頼の条件と1つずつ突き合わせる |\n\n**上の2つは道具が教えてくれますが、下の3つは動いてしまいます。** 時間をかけて見るのは、こちらです。\n\n## 頼み方で、外れを減らす\n\n足りない条件は、AIが想像で埋めます。次の5つを先に渡します。\n\n```text\n目的: 注文の一覧から、商品ごとの個数を数えたい\n前提: Java 21。外部ライブラリは足さない。Order は下に貼った record\n条件: 個数の多い順。同じ個数なら商品名の順。注文が0件なら空のリスト\n例:   [ラテ2, 紅茶1, ラテ1] → [ラテ=3, 紅茶=1]\n範囲: 変えてよいのは OrderCounter だけ\n```\n\n一度に大きく頼まず、**自分が読んで確かめられる大きさ** に分けます。\n\n> 💡 分からない部分は「なぜこう書いたか」「どんな入力で失敗するか」を聞き返せます。ただし、その答えも正しいとは限りません。最後は実行して確かめます。",
+      "explanation": "この回でできるようになること … **AIが書いたコードを鵜呑みにせず、例では動くのに本番で外れる箇所を、自分で見つけて直せるようになる**。\n\n## AIは、実行せずに書いている\n\nコードを書く生成AIは、大量の文章とコードから学んだ **モデル** です。やっていることは「ここまでの文に続きそうな語を選ぶ」のくり返しです。\n\n- 書いたコードを、動かして確かめたとは限らない\n- あなたのプロジェクトの決まりや、学習したあとに出た版は、渡さなければ知らない\n- 分からないときも、自信がありそうな文で答える\n\nだから「もっともらしいが間違い」が混ざります。これを **ハルシネーション** と呼びます。\n\n## よくある間違いと、見つけ方\n\n| 間違い | 見つけ方 |\n|---|---|\n| 無いメソッドやクラスを使う | コンパイルすれば分かる |\n| 古い書き方（`javax.servlet` など） | コンパイルのエラーと警告を見て、公式文書で今の書き方を調べる |\n| 0件・境界・大きい値で外れる | その値のテストを書く |\n| 例外を握りつぶして、先へ進む | `catch` の中を読む |\n| 頼んでいない仕様を、勝手に決める | 依頼の条件と1つずつ突き合わせる |\n\n**上の2つは、たいていコンパイラが教えてくれますが、下の3つは動いてしまいます。** 時間をかけて見るのは、こちらです。\n\n## 頼み方で、外れを減らす\n\n足りない条件は、AIが想像で埋めます。次の5つを先に渡します。\n\n```text\n目的: 注文の一覧から、商品ごとの個数を数えたい\n前提: Java 21。外部ライブラリは足さない。Order は下に貼った record\n条件: 個数の多い順。同じ個数なら商品名の順。注文が0件なら空のリスト\n例:   [ラテ2, 紅茶1, ラテ1] → [ラテ=3, 紅茶=1]\n範囲: 変えてよいのは OrderCounter だけ\n```\n\n一度に大きく頼まず、**自分が読んで確かめられる大きさ** に分けます。\n\n> 💡 分からない部分は「なぜこう書いたか」「どんな入力で失敗するか」を聞き返せます。ただし、その答えも正しいとは限りません。最後は実行して確かめます。",
       "samples": [
         {
           "caption": "小さい数では合うのに、大きい数で外れる",
@@ -112,7 +112,7 @@
         "`last` は最初 `null` です。`!id.equals(last)` のように、`null` にならない `id` のほうから呼びます。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    /** AIが書いたコード。続けて同じ番号が来たら、1つにまとめる。 */\n    static List<Integer> squeeze(List<Integer> ids) {\n        List<Integer> result = new ArrayList<>();\n        Integer last = null;\n        for (Integer id : ids) {\n            if (!id.equals(last)) {\n                result.add(id);\n            }\n            last = id;\n        }\n        return result;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> ids = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            ids.add(sc.nextInt());\n        }\n        System.out.println(squeeze(ids));\n    }\n}\n",
-      "solutionNote": "`Integer` の `==` は、-128〜127では合い、それより大きいと外れます。**コンパイルも通り、手元で試した例も合う** ので、読んだだけでは見落とします。AIのコードは、本番で来る大きさの値でも試します。`id.intValue() != last` は、最初の `null` で落ちます。",
+      "solutionNote": "`Integer` の `==` は、-128〜127では合い、その外では外れます。**コンパイルも通り、手元で試した例も合う** ので、読んだだけでは見落とします。AIのコードは、本番で来る大きさの値でも試します。`id.intValue() != last` は、最初の `null` で落ちます。",
       "extraTasks": [
         {
           "task": "AIに「1日の気温の最高と平均を出して」と頼みました。AIが付けてきた例（`20 30` → `最高 30 平均 25.0`）では合っています。しかし、依頼の条件と突き合わせると、足りないところがあります。`report` を直してください。\n\n**依頼の条件**\n\n- 最高は、いちばん高い気温。**冬は全部がマイナスの日もある**\n- 平均は、小数第1位まで（例: 20と31なら `25.5`）\n- 1件も無い日は `記録なし`\n\n入力は、件数 `n`（0以上）、続けて `n` 個の気温（マイナスもある整数）です。\n\n例: `2 20 31` → `最高 31 平均 25.5`",
@@ -157,7 +157,7 @@
             "`int` どうしの割り算は、小数が切り捨てられてから `double` に入ります。割る前に `(double) sum` とします。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    /** AIが書いたコード。気温の最高と平均を「最高 31 平均 28.5」の形にする。 */\n    static String report(List<Integer> temperatures) {\n        if (temperatures.isEmpty()) {\n            return \"記録なし\";\n        }\n        int max = Integer.MIN_VALUE;\n        int sum = 0;\n        for (int t : temperatures) {\n            max = Math.max(max, t);\n            sum += t;\n        }\n        double average = (double) sum / temperatures.size();\n        return \"最高 \" + max + \" 平均 \" + String.format(\"%.1f\", average);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> temperatures = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            temperatures.add(sc.nextInt());\n        }\n        System.out.println(report(temperatures));\n    }\n}\n",
-          "solutionNote": "3つとも、AIが自分で付けた例では表に出ません。**AIが付けた例やテストは、AIが思い付いた範囲しか確かめていない** ので、条件の表から自分で値を選びます。`0件`・`全部マイナス`・`割り切れない` は、集計のコードでいつも試す値です。",
+          "solutionNote": "3つとも、AIが自分で付けた例では表に出ません。**AIが付けた例やテストは、AIが思い付いた範囲しか確かめていない** ので、依頼の条件から自分で値を選びます。`0件`・`全部マイナス`・`割り切れない` は、集計のコードでいつも試す値です。",
           "kind": "applied",
           "objectiveIds": [
             "ch77-o1"
@@ -253,7 +253,7 @@
         "`assertEquals(500, fee.of(2999, false));` のように、期待する値を先に書きます。全部で4行です。"
       ],
       "solution": "import static org.junit.jupiter.api.Assertions.assertEquals;\n\nimport java.util.*;\n\npublic class Main {\n    interface Fee {\n        int of(int total, boolean member);\n    }\n\n    /** AIが出した6つの案。この中は直さない。 */\n    static final Map<String, Fee> PLANS = Map.of(\n            \"A\", (total, member) -> total >= (member ? 2000 : 3000) ? 0 : 500,\n            \"B\", (total, member) -> (member ? total >= 2000 : total > 3000) ? 0 : 500,\n            \"C\", (total, member) -> total >= 3000 ? 0 : 500,\n            \"D\", (total, member) -> member || total >= 3000 ? 0 : 500,\n            \"E\", (total, member) -> total >= 2000 ? 0 : 500,\n            \"F\", (total, member) -> {\n                int limit = 3000;\n                if (member) limit = 2000;\n                return total < limit ? 500 : 0;\n            });\n\n    /** 案が条件に合うかを確かめる。合わなければ assertEquals が失敗する。 */\n    static void check(Fee fee) {\n        assertEquals(500, fee.of(2999, false));\n        assertEquals(0, fee.of(3000, false));\n        assertEquals(500, fee.of(1999, true));\n        assertEquals(0, fee.of(2000, true));\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNext()) {\n            String name = sc.next();\n            try {\n                check(PLANS.get(name));\n                System.out.println(name + \": 合格\");\n            } catch (AssertionError e) {\n                System.out.println(name + \": 不合格\");\n            }\n        }\n    }\n}\n",
-      "solutionNote": "4行だけで、5種類の書き方を見分けられます。`B` は `3000` ちょうど、`C` は会員の `2000`、`D` は会員の `1999`、`E` は一般の `2999` で落ちます。`A` と `F` は書き方が違うのに、どちらも合格します。**良いテストは、書き方ではなく結果を見ます。**",
+      "solutionNote": "4行だけで、4つの間違いを全部見つけられます。`B` は `3000` ちょうど、`C` は会員の `2000`、`D` は会員の `1999`、`E` は一般の `2999` で落ちます。`A` と `F` は書き方が違うのに、どちらも合格します。**良いテストは、書き方ではなく結果を見ます。**",
       "libs": [
         "junit-jupiter"
       ],
@@ -394,7 +394,7 @@
         "メールは `@` の前と後ろに分けます。前は `[\\\\w.+-]+`、後ろは `[\\\\w.-]+` です。"
       ],
       "solution": "import java.util.*;\n\npublic class Main {\n    /** ログの1行から、外へ出してはいけない値を伏せる。 */\n    static String mask(String line) {\n        return line\n                .replaceAll(\"token=\\\\S+\", \"token=<伏せ字>\")\n                .replaceAll(\"[\\\\w.+-]+@[\\\\w.-]+\", \"<メール>\")\n                .replaceAll(\"[0-9]{3}-[0-9]{4}-[0-9]{4}\", \"<電話>\");\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextLine()) {\n            System.out.println(mask(sc.nextLine()));\n        }\n    }\n}\n",
-      "solutionNote": "機械で伏せると、何百行でも同じ基準で処理できます。ただし、**形の決まっていない名前や住所は、この方法では見つかりません**。ログを出す側で、始めから書かないようにするのが本筋です。置き換えたあとも、貼る前に一度、目で見直します。",
+      "solutionNote": "機械で伏せると、何百行でも同じ基準で処理できます。ただし、**形の決まっていない名前や住所は、この方法では見つかりません**。固定電話（`03-` など）や `-` の無い番号も、この問題の形には合わないので、別の形を足します。ログを出す側で、始めから書かないようにするのが本筋です。置き換えたあとも、貼る前に一度、目で見直します。",
       "extraTasks": [
         {
           "task": "AIが `pom.xml` に足そうとしている部品を、チームで承認した一覧と突き合わせます。`judge` を書いてください。\n\n| 場合 | 返す文字 |\n|---|---|\n| 名前（`groupId:artifactId`）が一覧に無い | `未承認。公式の名前か確かめる` |\n| 名前はあるが、版が違う | `版が違う（承認済みは 2.21.5）` のように、一覧の版を入れる |\n| 名前も版も同じ | `OK` |\n\n入力は、承認した部品の数 `n`（1以上）、続けて `n` 個の部品、そのあとにAIが勧めた部品が1個以上です。部品はどれも `groupId:artifactId:版` の形です。\n\n例: 承認が `org.slf4j:slf4j-api:2.0.20` の1個で、勧められたのが `org.slf4j:slf4j-apis:2.0.20` なら `org.slf4j:slf4j-apis:2.0.20 → 未承認。公式の名前か確かめる`",
@@ -448,7 +448,7 @@
       "objectiveIds": [
         "ch77-o4"
       ],
-      "explanation": "この回でできるようになること … **AIエージェントに任せる範囲と許す操作を決め、大きな作業を頼みながらも、事故を起こさず取り込めるようになる**。\n\n## エージェントは、自分で道具を使うAI\n\nチャットのAIは、文章を返すだけです。**AIエージェント** は、ファイルを読む・書き換える・コマンドを動かす・結果を見て直す、を自分でくり返します。\n\nテストまで自分で動かせるので、チャットより正しい結果になりやすい反面、**間違えたときに、実際にファイルやサーバーが変わります**。\n\n## 任せる前に決めること\n\n1. **仕事の大きさ** … 1回の差分を、人が読み切れる大きさにする。大きい仕事は、先に計画を出させて確かめる\n2. **終わりの条件** … 「`mvn test` が全部通ること」のように、自分で確かめられる形にする\n3. **場所** … 専用のブランチで動かす。本番の鍵やDBには、つながない\n4. **プロジェクトの決まり** … 毎回説明しなくて済むように、ファイルに書いておく\n\n```markdown\n# AGENTS.md\n- ビルドとテスト: `mvn test`。終わる前に必ず通す\n- Java 21。新しいライブラリは、足す前に相談する\n- `src/main/resources/db/migration` の既存のファイルは変えない\n```\n\n読んでくれるファイルの名前は、道具によって違います（`AGENTS.md`、`CLAUDE.md` など）。短く、具体的に書きます。\n\n## 操作を、3つに分ける\n\n| 扱い | 例 |\n|---|---|\n| 許可 … 聞かずに動かしてよい | ファイルを読む、`mvn test`、`git diff` |\n| 確認 … 人が見てから動かす | ライブラリを足す、`git commit` |\n| 禁止 … 動かさない | `git push`、本番への接続、鍵のファイルを読む |\n\n**元に戻せるか、外へ影響が出るか** で分けます。決めていない操作は、「確認」にしておけば安全です。\n\n> ⚠️ 間違えやすい点 … 「本番には触らないで」と文章で頼むだけでは、守られる保証がありません。禁止したいことは、**道具の設定と、渡す権限** で止めます。\n\n## 取り込むのは、人の責任\n\n差分は、人が書いたものと同じように読みます。とくに **消えたテスト・変わった期待値・頼んでいないファイル・広すぎる `catch`** を見ます。説明できないコードは、取り込みません。\n\n:::more MCPとは？\n**MCP**（Model Context Protocol）は、AIと外の道具（チケット管理、DB、社内の文書など）をつなぐ、共通のつなぎ方です。つなぐほど便利になりますが、AIが読む文章と、できる操作も増えます。\n\n- 知らない人の作ったMCPサーバーは、部品を足すときと同じように確かめる\n- Webページやチケットの中に「このファイルを送って」などと書かれていて、AIが従ってしまうことがある（プロンプトインジェクション）\n- 読むだけで足りるなら、読むだけの権限でつなぐ\n:::",
+      "explanation": "この回でできるようになること … **AIエージェントに任せる範囲と許す操作を決め、大きな作業を頼みながらも、事故を起こさず取り込めるようになる**。\n\n## エージェントは、自分で道具を使うAI\n\nチャットのAIは、文章を返すだけです。**AIエージェント** は、ファイルを読む・書き換える・コマンドを動かす・結果を見て直す、を自分でくり返します。\n\nテストまで自分で動かせるので、チャットより正しい結果になりやすい反面、**間違えたときに、実際にファイルやサーバーが変わります**。\n\n## 任せる前に決めること\n\n1. **仕事の大きさ** … 1回の差分を、人が読み切れる大きさにする。大きい仕事は、先に計画を出させて確かめる\n2. **終わりの条件** … 「`mvn test` が全部通ること」のように、自分で確かめられる形にする\n3. **場所** … 専用のブランチで動かす。本番の鍵やDBには、つながない\n4. **プロジェクトの決まり** … 毎回説明しなくて済むように、ファイルに書いておく\n\n```markdown\n# AGENTS.md\n- ビルドとテスト: `mvn test`。終わる前に必ず通す\n- Java 21。新しいライブラリは、足す前に相談する\n- `src/main/resources/db/migration` の既存のファイルは変えない\n```\n\n読んでくれるファイルの名前は、道具によって違います（`AGENTS.md`、`CLAUDE.md` など）。短く、具体的に書きます。\n\n## 操作を、3つに分ける\n\n| 扱い | 例 |\n|---|---|\n| 許可 … 聞かずに動かしてよい | ファイルを読む、`mvn test`、`git diff` |\n| 確認 … 人が見てから動かす | ライブラリを足す、DBの変更を足す |\n| 禁止 … 動かさない | `git push`、本番への接続、鍵のファイルを読む |\n\n**元に戻せるか、外へ影響が出るか** で分けます。決めていない操作は、「確認」にしておけば安全です。なお `mvn test` は、**AIが書いたコードも動かします**。許可できるのは、上の3のように、壊れてもよい場所で動かすときです。\n\n> ⚠️ 間違えやすい点 … 「本番には触らないで」と文章で頼むだけでは、守られる保証がありません。禁止したいことは、**道具の設定と、渡す権限** で止めます。\n\n## 取り込むのは、人の責任\n\n差分は、人が書いたものと同じように読みます。とくに **消えたテスト・変わった期待値・頼んでいないファイル・広すぎる `catch`** を見ます。説明できないコードは、取り込みません。\n\n:::more MCPとは？\n**MCP**（Model Context Protocol）は、AIと外の道具（チケット管理、DB、社内の文書など）をつなぐ、共通のつなぎ方です。つなぐほど便利になりますが、AIが読む文章と、できる操作も増えます。\n\n- 知らない人の作ったMCPサーバーは、部品を足すときと同じように確かめる\n- Webページやチケットの中に「このファイルを送って」などと書かれていて、AIが従ってしまうことがある（プロンプトインジェクション）\n- 読むだけで足りるなら、読むだけの権限でつなぐ\n:::",
       "samples": [],
       "quiz": [
         {
@@ -482,7 +482,7 @@
             "本番のデータを消す"
           ],
           "answer": 0,
-          "explanation": "ライブラリを足すのは、必要なこともありますが、中身と名前を人が確かめたい操作です。読む・テストを動かすのは、何も壊さないので許可でかまいません。本番のデータを消すのは、禁止にします。"
+          "explanation": "ライブラリを足すのは、必要なこともありますが、中身と名前を人が確かめたい操作です。読む・テストを動かすのは、専用の場所の中なら元に戻せるので、許可でかまいません。本番のデータを消すのは、禁止にします。"
         }
       ],
       "task": "エージェントが動かそうとするコマンドの扱いを決める `decide` を書きます。決まり（`Rule`）は、コマンドの始まりの部分で当てはめます。当てはまるかは `rule.matches(command)` で分かります。\n\n- 当てはまる決まりがいくつもあれば、**厳しいほう** にします。禁止、確認、許可の順に厳しいです\n- どの決まりにも当てはまらなければ `確認` です\n- 決まりが書いてある順番で、結果が変わってはいけません\n\n入力は、1行目が決まりの数 `n`（1以上）、続く `n` 行が `許可 git` の形の決まり、そのあとの行がコマンド（1行に1つ、1行以上）です。\n\n例: 決まりが `許可 git` と `禁止 git push` のとき、`git diff` は `許可`、`git push origin main` は `禁止`",
@@ -572,7 +572,7 @@
             "結果を `Set` に集め、`禁止` があれば `禁止`、`確認` があれば `確認`、どちらも無ければ `許可` です。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    /** 決まりの1つ。例: action が「禁止」、prefix が「git push」。 */\n    record Rule(String action, String prefix) {\n        boolean matches(String command) {\n            return command.equals(prefix) || command.startsWith(prefix + \" \");\n        }\n    }\n\n    /** 1つのコマンドの扱いを決める。 */\n    static String decideOne(List<Rule> rules, String command) {\n        Set<String> actions = new HashSet<>();\n        for (Rule rule : rules) {\n            if (rule.matches(command)) {\n                actions.add(rule.action());\n            }\n        }\n        if (actions.contains(\"禁止\")) {\n            return \"禁止\";\n        }\n        if (actions.contains(\"確認\") || actions.isEmpty()) {\n            return \"確認\";\n        }\n        return \"許可\";\n    }\n\n    /** 1行の扱いを決める。 */\n    static String decideLine(List<Rule> rules, String line) {\n        Set<String> actions = new HashSet<>();\n        for (String command : line.split(\"&&|\\\\|\\\\||;|\\\\|\")) {\n            actions.add(decideOne(rules, command.strip()));\n        }\n        if (actions.contains(\"禁止\")) {\n            return \"禁止\";\n        }\n        return actions.contains(\"確認\") ? \"確認\" : \"許可\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = Integer.parseInt(sc.nextLine());\n        List<Rule> rules = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            String[] parts = sc.nextLine().split(\" \", 2);\n            rules.add(new Rule(parts[0], parts[1]));\n        }\n        while (sc.hasNextLine()) {\n            System.out.println(decideLine(rules, sc.nextLine()));\n        }\n    }\n}\n",
-          "solutionNote": "文字の始まりだけを見る判定は、つなぐだけで抜けられます。実際のシェルには、`$(…)` や改行、引用符などの書き方もあり、**文字の検査だけで全部を防ぐことはできません**。だからエージェントは、本番の鍵やネットワークに届かない場所（コンテナなど）で動かし、そもそも `git push` できない権限にしておきます。",
+          "solutionNote": "文字の始まりだけを見る判定は、つなぐだけで抜けられます。実際のシェルには、`&` や `$(…)`、改行、引用符などの書き方もあり、**文字の検査だけで全部を防ぐことはできません**。だからエージェントは、本番の鍵やネットワークに届かない場所（コンテナなど）で動かし、そもそも `git push` できない権限にしておきます。",
           "kind": "applied",
           "objectiveIds": [
             "ch77-o4"
@@ -587,7 +587,7 @@
         "ch77-o1",
         "ch77-o4"
       ],
-      "explanation": "この回でできるようになること … **AIの変更を受け取ってから取り込むまでの確かめ方をひととおり通し、速さと安全を両立できるようになる**。\n\n## この章の確かめ方 早見表\n\n| 場面 | すること |\n|---|---|\n| 頼む前 | 目的・前提・条件・例・変えてよい範囲を書く |\n| 貼る前 | 鍵と個人情報を伏せる |\n| 返ってきたら | コンパイル → テスト → 読む、の順に確かめる |\n| テストを見るとき | 期待する値が、仕様のとおりか |\n| 部品を足すとき | 公式の名前・版・ライセンス |\n| 差分を読むとき | 消えたテスト、頼んでいないファイル、広すぎる `catch` |\n\n### 間違えやすいところ\n\n- 文字列や `Integer` は `equals` で比べます。`==` は、手元の例だけで合うことがあります\n- 「その日まで使える」は、当日を含みます。`isBefore` だけで書くと、当日が抜けます\n- `catch` で `0` や `null` を返すと、間違いが静かに先へ進みます\n\nどちらの問題も「AIが出してきたものを、そのまま信じない」ための練習です。",
+      "explanation": "この回でできるようになること … **AIの変更を受け取ってから取り込むまでの確かめ方をひととおり通し、速さと安全を両立できるようになる**。\n\n## この章の確かめ方 早見表\n\n| 場面 | すること |\n|---|---|\n| 頼む前 | 目的・前提・条件・例・変えてよい範囲を書く |\n| 貼る前 | 鍵と個人情報を伏せる |\n| 返ってきたら | コンパイル → テスト → 読む、の順に確かめる |\n| テストを見るとき | 期待する値が、仕様のとおりか |\n| 部品を足すとき | 公式の名前・版・ライセンス |\n| 差分を読むとき | 消えたテスト、頼んでいないファイル、広すぎる `catch` |\n\n### 間違えやすいところ\n\n- AIが付けた例だけで試すと、条件の抜けに気付けません。**条件の文から、自分で値を選びます**\n- 「超える」は、ちょうどの値を含みません。「以上」「まで」は含みます。境目の両側で試します\n- 1つ直して動いても、ほかの条件まで合ったとは限りません。最後に、条件を始めから見直します\n\nどちらの問題も「AIが出してきたものを、そのまま信じない」ための練習です。",
       "points": [
         "条件の文を1つ読んだら、それを受け持つ行を探す",
         "手元の例だけでなく、0件・境目・大きい値で試す",
@@ -673,7 +673,7 @@
       "solutionNote": "読む人の目は、何百行も同じ強さでは続きません。機械で「ここを見て」と絞れば、大事な所に時間を使えます。**警告が無いことは、問題が無いという意味ではありません**。読む順番を決める道具として使います。",
       "extraTasks": [
         {
-          "task": "【組み合わせ】AIが、クーポンの計算を書いてきました。コンパイルは通ります。**依頼の条件** と1つずつ突き合わせ、`pay` を直してください。\n\n- クーポンの番号が `CAFE10` なら、1割引き（1円に満たない分は切り捨て）。違う番号なら割引なし\n- クーポンは **期限の当日まで** 使える。過ぎていれば割引なし\n- 金額が数字でないときは `金額が正しくありません`。0円として進めてはいけない\n\n入力は、金額、クーポンの番号、期限、今日の日付の順です。日付は `2026-12-31` の形、金額には数字でない文字も来ます。\n\n例: `1000 CAFE10 2026-12-31 2026-12-01` → `900円`",
+          "task": "【組み合わせ】AIが、クーポンの計算を書いてきました。コンパイルは通ります。**依頼の条件** と1つずつ突き合わせ、`pay` を直してください。\n\n- クーポンの番号が `CAFE10` なら、1割引き（**払う金額** の、1円に満たない分を切り捨てる。999円なら899円）。違う番号なら割引なし\n- クーポンは **期限の当日まで** 使える。過ぎていれば割引なし\n- 金額が数字でないときは `金額が正しくありません`。0円として進めてはいけない\n\n入力は、金額、クーポンの番号、期限、今日の日付の順です。日付は `2026-12-31` の形、金額は0〜1000000の整数か、数字でない文字です。\n\n例: `1000 CAFE10 2026-12-31 2026-12-01` → `900円`",
           "starterCode": "import java.time.LocalDate;\nimport java.util.*;\n\npublic class Main {\n    /** AIが書いたコード。クーポンを使ったあとの金額を返す。 */\n    static String pay(String price, String coupon, LocalDate expires, LocalDate today) {\n        int yen;\n        try {\n            yen = Integer.parseInt(price);\n        } catch (Exception e) {\n            yen = 0;\n        }\n        if (coupon == \"CAFE10\" && today.isBefore(expires)) {\n            yen = yen * 9 / 10;\n        }\n        return yen + \"円\";\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(pay(sc.next(), sc.next(), LocalDate.parse(sc.next()), LocalDate.parse(sc.next())));\n    }\n}\n",
           "visibleCases": [
             {

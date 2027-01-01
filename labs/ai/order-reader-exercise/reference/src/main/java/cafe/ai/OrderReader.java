@@ -30,7 +30,8 @@ public class OrderReader {
         } catch (OutputParsingException e) {
             return Optional.empty();
         }
-        boolean valid = menu.has(order.item())
+        boolean valid = order != null
+                && menu.has(order.item())
                 && order.size() != null
                 && order.count() >= 1 && order.count() <= 20;
         return valid ? Optional.of(order) : Optional.empty();

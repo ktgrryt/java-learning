@@ -16,3 +16,9 @@ mvn -q test
 | `resultGoesBackToTheModel` | ツールの結果が、モデルへ戻る |
 | `missingOrderIsExplained` | 無い注文は、無いと伝える |
 | `endlessCallsAreStopped` | モデルが呼び続けても、5往復で止まる |
+
+## よく出るエラー
+
+| 出るもの | 原因 |
+|---|---|
+| 自分のプロジェクトへ写すと、引数が `null` になる | `-parameters` を付けずにコンパイルしている。この演習の `pom.xml` には `<parameters>true</parameters>` がある。`@P(name = "…", value = "…")` で名前を書いてもよい |
