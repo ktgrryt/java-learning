@@ -33,7 +33,6 @@ tools/check-workload.sh から呼ばれる。
   3. 解説の文字数 … コードブロック・図・折りたたみ（`:::more`）の中は数えない
 
 上限は2段階ある。基礎編より後は、表で条件を渡す問題が多いぶん、少しだけ緩い。
-任意問題の先頭にある「【任意・…】」の段落（毎回同じ断り書き）は、課題文に数えない。
 artifact（設定ファイル・JSON・文書）は、決まった形を書き写す行が多いので、行数は見ない。
 
 ## 直し方
@@ -125,8 +124,7 @@ def main():
             for number, task in enumerate(tasks, start=1):
                 checked += 1
                 target = f"{lesson['id']}#{number}"
-                body = re.sub(r'\A【任意・.*?\n\n', '', task['task'], flags=re.S)
-                judge(data['id'], target, '課題文', len(body),
+                judge(data['id'], target, '課題文', len(task['task']),
                       TASK_PROJECT if task.get('type') in ('project', 'runtime-lab') else task_length, '字')
                 if not task.get('solution') or task.get('type') == 'artifact':
                     continue

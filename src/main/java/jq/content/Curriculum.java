@@ -101,7 +101,7 @@ public final class Curriculum {
                     continue;
                 }
                 for (Task t : l.tasks()) {
-                    if (t.required()) order.add(new TaskRef(l.id(), t.id()));
+                    order.add(new TaskRef(l.id(), t.id()));
                 }
             }
         }
@@ -189,7 +189,7 @@ public final class Curriculum {
                 continue;
             }
             for (Task task : lesson.tasks()) {
-                if (task.isOptional() || layerOf(task) != layer) {
+                if (layerOf(task) != layer) {
                     continue;
                 }
                 total++;
@@ -230,7 +230,7 @@ public final class Curriculum {
                 }
             }
             for (Task task : lesson.tasks()) {
-                if (task.isOptional() || !task.rubricDimensions().contains(dimension)) {
+                if (!task.rubricDimensions().contains(dimension)) {
                     continue;
                 }
                 total++;
@@ -261,7 +261,7 @@ public final class Curriculum {
             }
         }
         for (Task task : lesson.tasks()) {
-            if (task.isOptional() || !task.rubricDimensions().contains(dimension)) {
+            if (!task.rubricDimensions().contains(dimension)) {
                 continue;
             }
             total++;

@@ -88,12 +88,11 @@ dev modeのターミナルで表示される操作案内から継続テストを
 Hibernate Validator、SmallRye HealthのExtension、MicroProfile Config、実HTTP境界を`mvn test`で確認します。
 学習者が変更できない受け入れテストも正常JSON、Validation 400、readinessを確認します。
 
-『JVM・Native Imageと運用監視を選ぶ』の必須runtime-labでは`mvn package`で`target/quarkus-app`一式を作り、採点側の動的portで
+『JVM・Native Imageと運用監視を選ぶ』のruntime-labでは`mvn package`で`target/quarkus-app`一式を作り、採点側の動的portで
 `quarkus-run.jar`をJVM起動します。REST、Validation、Health、停止まで実測し、Dockerは使いません。
 
-Native Imageのcontainer buildは同じレッスン内の**任意発展問題**です。章クリアや★の分母には含まれず、
-Docker daemonと公式UBI 9 builder/micro imageがある場合だけ実行します。Linux executableをbuildして
-runtime containerへ格納し、Native REST、Health、cleanupを確認します。
+Native Imageのcontainer buildは採点しません。手元で試す手順とscriptを
+[`native-exercise/README.md`](native-exercise/README.md)に置いています。
 
 ## 5. Dev Servicesを試す（Docker/Podmanがある場合）
 
@@ -141,7 +140,7 @@ Native Imageはcold startと初期メモリを小さくしやすい一方、buil
 利用ライブラリ、障害調査に追加確認が必要です。Nativeを本番採用するならNative実行ファイルを対象にした
 テストも追加し、JVM版と起動、RSS、定常性能、build時間を同じ条件で比較します。
 
-採点付き任意演習の詳細と手動pullするimageは
+buildから起動・計測までを1回で試すscriptと、手動pullするimageは
 [`native-exercise/README.md`](native-exercise/README.md)を参照してください。Quarkus 3.19以降の既定builderは
 UBI 9系なので、最終runtime imageもUBI 9互換にそろえます。
 

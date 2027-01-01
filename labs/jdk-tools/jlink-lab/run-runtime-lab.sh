@@ -32,7 +32,7 @@ elif jlink --help 2>/dev/null | grep -q 'run-time image enabled'; then
   module_path='out/mods'
 fi
 if [ -z "$module_path" ]; then
-  message='このJDKにはjlinkの材料（jmods）が無いため縮小ランタイムを作れません。任意課題なので★には影響しません'
+  message='このJDKにはjlinkの材料（jmods）が無いため縮小ランタイムを作れません。jmodsを同梱したJDK 21以降で試してください'
   bad jlink-module-compile "$message"
   bad jlink-image "$message"
   bad jlink-modules "$message"

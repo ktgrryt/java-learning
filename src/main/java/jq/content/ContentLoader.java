@@ -33,10 +33,10 @@ public final class ContentLoader {
     /** libs に書ける名前。ディレクトリ区切りやドットを許さないので、content/lib の外へは出られない。 */
     private static final Pattern LIB_NAME = Pattern.compile("[A-Za-z0-9_-]+");
     private static final Pattern SAFE_PROJECT_PATH = Pattern.compile("[A-Za-z0-9._/-]+");
-    // `jcmd` と `jfr` はJDK付属の診断ツール。`jfr` は在るだけでは足りないので、
-    // PreflightRunner が短い記録を実際に作って確かめる（OpenJ9系は作れない）。
+    // `jcmd` `jfr` `jlink` はJDK付属のツール。`jfr` と `jlink` は在るだけでは足りないので、
+    // PreflightRunner が短い記録・小さな実行環境を実際に作って確かめる。
     private static final java.util.Set<String> PREFLIGHT_TOOLS = java.util.Set.of(
-            "java", "javac", "jcmd", "jfr", "maven", "gradle", "docker", "docker-or-podman");
+            "java", "javac", "jcmd", "jfr", "jlink", "maven", "gradle", "docker", "docker-or-podman");
     private static final java.util.Set<String> RUNTIME_CAPABILITIES = java.util.Set.of(
             "server", "db", "http", "jfr", "container", "jdk-tool", "build");
     private static final java.util.Set<String> RUNTIME_TOOLS = java.util.Set.of(
@@ -335,9 +335,9 @@ public final class ContentLoader {
                 if (!minimumVersion.isEmpty() && !minimumVersion.matches("[0-9]+(?:\\.[0-9]+){0,2}")) {
                     throw new IllegalStateException("事前確認 " + lessonId + " のminimumVersionが不正です");
                 }
-                // `jcmd` と `jfr` は版を表示しない。`jcmd -h` の使用方法に混ざる数字を版として
+                // `jcmd` と `jfr` は版を表示せず、`jlink` は版では使えるか分からない。`jcmd -h` の使用方法に混ざる数字を版として
                 // 読むと必ず不合格になるので、最低版を書けないようにしておく。
-                if (!minimumVersion.isEmpty() && (tool.equals("jcmd") || tool.equals("jfr"))) {
+                if (!minimumVersion.isEmpty() && (tool.equals("jcmd") || tool.equals("jfr") || tool.equals("jlink"))) {
                     throw new IllegalStateException("事前確認 " + lessonId + " の " + tool
                             + " にminimumVersionは書けません（版ではなく動くかどうかで判定します）");
                 }
@@ -525,15 +525,16 @@ public final class ContentLoader {
             throw new IllegalStateException(where + " の kind は practice / drill / applied "
                     + "のいずれかにしてください: " + kind);
         }
-        boolean required = raw.get("required") != Boolean.FALSE;
-        if (!required && !kind.equals("applied")) {
-            throw new IllegalStateException(where + " の任意問題はkindをappliedにしてください");
+        // 問題はすべて必須で、どれも★が付く。任意の問題は作らない（手元で試すだけの内容は解説へ書く）。
+        // 黙って読み飛ばすと、書いた人は任意になったと思い込むので、ここで断る。
+        if (raw.containsKey("required")) {
+            throw new IllegalStateException(where + " に required は書けません。"
+                    + "問題はすべて必須です。手元で試すだけの内容は、解説の「:::more」へ書いてください");
         }
 
         return new Task(
                 id,
                 kind,
-                required,
                 type,
                 MiniJson.str(raw, "task", ""),
                 type.equals("artifact") ? MiniJson.requireStr(raw, "starterContent")
@@ -689,10 +690,8 @@ public final class ContentLoader {
         }
         validateProjectCommand(sourceDir, command, solutionByPath.keySet(), where);
         int timeoutSeconds = MiniJson.intOf(spec, "timeoutSeconds", 30);
-        int maximumTimeout = raw.get("required") == Boolean.FALSE ? 600 : 60;
-        if (timeoutSeconds < 1 || timeoutSeconds > maximumTimeout) {
-            throw new IllegalStateException(where + " の timeoutSeconds は1〜"
-                    + maximumTimeout + "にしてください");
+        if (timeoutSeconds < 1 || timeoutSeconds > 60) {
+            throw new IllegalStateException(where + " の timeoutSeconds は1〜60にしてください");
         }
         int firstRunTimeoutSeconds = MiniJson.intOf(spec, "firstRunTimeoutSeconds", timeoutSeconds);
         if (firstRunTimeoutSeconds < timeoutSeconds || firstRunTimeoutSeconds > 600) {

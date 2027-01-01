@@ -40,6 +40,7 @@ public final class PreflightRunner {
     private static CheckResult checkTool(PreflightCheck check) {
         if (check.tool().equals("docker-or-podman")) return checkContainerRuntime(check);
         if (check.tool().equals("jfr")) return checkFlightRecorder(check);
+        if (check.tool().equals("jlink")) return checkRuntimeImage(check);
         if (check.tool().equals("jcmd")) return checkJdkCommand(check);
         return runTool(check, toolCommand(check.tool()));
     }
@@ -61,6 +62,18 @@ public final class PreflightRunner {
                             + "作れませんでした。OpenJ9系の配布物で起きます。");
         }
         return passed(check, "記録を作れます", "短い記録を実際に作って確かめました。");
+    }
+
+    /** jlinkも在るだけでは足りない。labと同じ判定で、小さな実行環境を実際に作って確かめる。 */
+    private static CheckResult checkRuntimeImage(PreflightCheck check) {
+        CheckResult attempt = runTool(check, toolCommand(check.tool()));
+        if (!attempt.pass()) return attempt;
+        if (!JdkCapability.canBuildRuntimeImage()) {
+            return failed(check, "このJDKでは小さな実行環境を作れません",
+                    "`jlink` コマンドはありますが、実行環境を作れませんでした。"
+                            + "材料のJMODを同梱しない配布物などで起きます。");
+        }
+        return passed(check, "小さな実行環境を作れます", "最小の実行環境を実際に作って確かめました。");
     }
 
     /**
@@ -212,6 +225,7 @@ public final class PreflightRunner {
             // JDK付属の診断ツール。--version を持たないので help の起動だけを見る。
             case "jcmd" -> List.of(javaTool("jcmd"), "-h");
             case "jfr" -> List.of(javaTool("jfr"), "help");
+            case "jlink" -> List.of(javaTool("jlink"), "--version");
             case "maven" -> List.of("mvn", "--version");
             case "gradle" -> List.of("gradle", "--version");
             case "docker" -> List.of("docker", "version", "--format", "{{.Server.Version}}");

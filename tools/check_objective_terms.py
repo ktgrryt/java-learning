@@ -108,7 +108,7 @@ def collect(data):
                     corpus[oid].append(body)
             continue
         for task in [lesson] + list(lesson.get('extraTasks') or []):
-            if not task.get('task') or task.get('required') is False:
+            if not task.get('task'):
                 continue
             body = '\n'.join([
                 task.get('task') or '', task.get('solution') or '',

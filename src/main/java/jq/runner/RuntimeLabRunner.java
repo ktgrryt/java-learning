@@ -71,7 +71,7 @@ public final class RuntimeLabRunner {
             if (tool.equals("jlink")) {
                 // jlinkは在るだけでは足りない。JMODを同梱しない配布物や、配布物側の
                 // module hashが合わない環境では縮小ランタイムを作れない。実際に作って確かめる。
-                if (!canBuildRuntimeImage()) missing.add(toolHelp(tool));
+                if (!JdkCapability.canBuildRuntimeImage()) missing.add(toolHelp(tool));
                 continue;
             }
             if (tool.equals("jfr")) {
@@ -176,38 +176,8 @@ public final class RuntimeLabRunner {
         return Files.isExecutable(candidate) ? candidate.toString() : name;
     }
 
-    /** 同一JVM稼働中は配布物の jlink / jpackage 能力が変わらないため、実測結果を保持する。 */
-    private static volatile Boolean cachedRuntimeImage;
+    /** 同一JVM稼働中は配布物の jpackage の能力が変わらないため、実測結果を保持する。 */
     private static volatile Boolean cachedAppImage;
-
-    /** 最小のimageを実際に作り、この配布物のjlinkが使えるかを確かめる（結果はキャッシュする）。 */
-    private static boolean canBuildRuntimeImage() {
-        Boolean cached = cachedRuntimeImage;
-        if (cached != null) return cached;
-        synchronized (RuntimeLabRunner.class) {
-            if (cachedRuntimeImage != null) return cachedRuntimeImage;
-            boolean result = probeRuntimeImage();
-            cachedRuntimeImage = result;
-            return result;
-        }
-    }
-
-    private static boolean probeRuntimeImage() {
-        Path probe;
-        try {
-            probe = Files.createTempDirectory("jq-jlink-probe-");
-        } catch (IOException e) {
-            return false;
-        }
-        try {
-            // --module-pathを省くと、このJDKのjmodsが既定の探索先になる。
-            return commandWorks(List.of(jdkTool("jlink"), "--add-modules", "java.base",
-                    "--output", probe.resolve("image").toString()),
-                    CAPABILITY_PROBE_TIMEOUT_SECONDS);
-        } finally {
-            deleteRecursively(probe);
-        }
-    }
 
     /**
      * 最小のapp-imageを実際に作り、この環境で{@code jpackage}が使えるかを確かめる（結果はキャッシュする）。
@@ -324,7 +294,8 @@ public final class RuntimeLabRunner {
                     + "HotSpot系のJDK 21以降で試してください。";
             case "jlink" -> "このJDKでは`jlink`で縮小ランタイムを作れません。"
                     + "JMODを同梱しない配布物や、配布物側のmodule hashが一致しない配布物では作成できません。"
-                    + "別のJDKなら試せます。縮小ランタイムは任意課題なので、★や章クリアには影響しません。";
+                    + "JMODを同梱したJDK 21以降を用意し、`JQ_JAVA_HOME=/path/to/jdk ./run.sh` で"
+                    + "指定して起動し直してください。";
             case "mvn" -> "Mavenを起動できません。Maven 3.9以降をインストールしてください。";
             case "gradle" -> "Gradleを起動できません。GradleまたはWrapperを準備してください。";
             case "docker" -> "Docker daemonへ接続できません。Docker Desktop等を起動してください。";

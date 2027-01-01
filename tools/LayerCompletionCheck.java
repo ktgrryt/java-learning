@@ -40,7 +40,7 @@ public final class LayerCompletionCheck {
         System.out.println("layer completion: すべて合格");
     }
 
-    /** 数え方が問題の種類から導かれ、任意問題を数えないこと。 */
+    /** 数え方が問題の種類から導かれること。 */
     private static void checkLayerCounting(Curriculum curriculum) {
         Chapter chapter = curriculum.chapters().stream()
                 .filter(ch -> hasPractice(ch))
@@ -54,18 +54,12 @@ public final class LayerCompletionCheck {
         check(practice.done() == 0, "何もクリアしていないのに達成数が0ではありません");
         check(!practice.complete(), "何もクリアしていないのに達成になっています");
 
-        // 任意問題（required:false）は分母へ入れない
-        long optional = chapter.lessons().stream()
-                .flatMap(l -> l.tasks().stream())
-                .filter(Task::isOptional)
-                .count();
         long required = chapter.lessons().stream()
                 .flatMap(l -> l.tasks().stream())
-                .filter(t -> !t.isOptional() && t.isMultiFile())
+                .filter(Task::isMultiFile)
                 .count();
         check(practice.total() == required,
-                "実践層の対象数が必須問題の数と一致しません: " + practice.total() + " != " + required
-                        + "（任意問題 " + optional + "件）");
+                "実践層の対象数が問題の数と一致しません: " + practice.total() + " != " + required);
 
         // すべてクリアすれば達成になる
         Set<String> allCleared = new HashSet<>();
@@ -139,7 +133,6 @@ public final class LayerCompletionCheck {
         }
         long codeTasks = chapter.lessons().stream()
                 .flatMap(l -> l.tasks().stream())
-                .filter(t -> !t.isOptional())
                 .count();
         check(codingAndPractice == codeTasks,
                 "概念レッスンの★がコード層・実践層へ混ざっています: " + chapter.id()
@@ -356,7 +349,7 @@ public final class LayerCompletionCheck {
     private static boolean hasPractice(Chapter chapter) {
         return chapter.lessons().stream()
                 .flatMap(l -> l.tasks().stream())
-                .anyMatch(t -> !t.isOptional() && t.isMultiFile());
+                .anyMatch(Task::isMultiFile);
     }
 
     private static void check(boolean ok, String message) {

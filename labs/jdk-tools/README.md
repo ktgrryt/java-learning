@@ -16,8 +16,8 @@ Java実践・開発基盤編『JDKの選定・互換性・標準ツール』の�
 
 | 課題 | 編集するファイル | 確認すること |
 |---|---|---|
-| 実機演習（必須） | `exercise/tools.options` `exercise/Menu.java` | `--release`で作った版、`javap`のメジャー版と命令、`jdeps`のモジュール依存、実行結果 |
-| 任意発展 | `jlink-lab/exercise/module-info.java` | `jlink`で作った縮小ランタイムのモジュール一覧と起動 |
+| 実機演習 | `exercise/tools.options` `exercise/Menu.java` | `--release`で作った版、`javap`のメジャー版と命令、`jdeps`のモジュール依存、実行結果 |
+| 縮小ランタイム | `jlink-lab/exercise/module-info.java` | `jlink`で作った縮小ランタイムのモジュール一覧と起動 |
 
 下の「手順」は同じ道具を手で動かすためのもので、採点とは独立している。
 
@@ -69,7 +69,7 @@ runtime/bin/java -m example.tools/example.tools.ToolDemo
 > `エラー: invalid section: __MACOSX` で止まりました（同じ手順が Semeru 25.0.3 では通ります）。
 > HotSpot 系（Homebrewの `openjdk` など）でも通ります。`jlink` を試すときはJDKを替えてください。
 > `jmods` を同梱しないJDKでは失敗します（JDK 24からは、同梱しなくても作れる配布物があります。
-> `jlink --help` の最後に `Linking from run-time image enabled` と出ます）。だから教材側でも任意発展として分けています。
+> `jlink --help` の最後に `Linking from run-time image enabled` と出ます）。使えるJDKかどうかは、章の最初の「事前確認」で実際に作って確かめます。
 
 ## 確認すること
 

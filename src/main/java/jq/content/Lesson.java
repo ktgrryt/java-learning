@@ -74,7 +74,7 @@ public record Lesson(
     }
 
     /**
-     * このレッスンで章クリアに必要な問題のキー。任意発展問題は含めない。
+     * このレッスンで章クリアに必要な問題のキー。教材の問題はすべて入る。
      *
      * 概念レッスンは問題を持たないので、クイズ全問正解で付く★のキーを1つだけ返す。
      * 章クリアも★の総数もここを数えているので、この1行で両方に入る。
@@ -85,7 +85,7 @@ public record Lesson(
         }
         List<String> keys = new ArrayList<>(tasks.size());
         for (Task t : tasks) {
-            if (t.required()) keys.add(taskKey(id, t.id()));
+            keys.add(taskKey(id, t.id()));
         }
         return keys;
     }
@@ -126,8 +126,7 @@ public record Lesson(
             taskList.add(t.toPublicJson());
         }
         m.put("tasks", taskList);
-        m.put("taskCount", tasks.stream().filter(Task::required).count());
-        m.put("optionalTaskCount", tasks.stream().filter(Task::isOptional).count());
+        m.put("taskCount", tasks.size());
 
         List<Object> quizList = new ArrayList<>();
         for (Quiz q : quizzes) {

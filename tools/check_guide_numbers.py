@@ -36,15 +36,8 @@ def task_type(task):
     return "single-file"
 
 
-def is_optional(task):
-    """Task#isOptional() と同じ。教材側は `"required": false` と書く（既定は必須）。"""
-    return task.get("required") is False
-
-
 def task_label(task):
-    """Task#label() と同じ。任意発展は kind より優先する。"""
-    if is_optional(task):
-        return "任意発展"
+    """Task#label() と同じ。"""
     return {"drill": "ドリル", "applied": "応用"}.get(task.get("kind"), "練習問題")
 
 
@@ -67,7 +60,7 @@ def case_counts(task):
 def measure():
     """content/ から、ガイドが書いている数を全部数える。"""
     m = {
-        "chapters": 0, "lessons": 0, "required": 0, "optional": 0,
+        "chapters": 0, "lessons": 0, "tasks": 0,
         "concept": 0, "preflight": 0, "quizzes": 0, "quiz_lessons": 0,
         "quiz_zero_lessons": 0, "quiz_one_lessons": 0, "quiz_multiple_lessons": 0,
         "objectives": 0, "source_checks": 0, "rubric_tasks": 0,
@@ -108,10 +101,7 @@ def measure():
             tasks = ([lesson] if lesson.get("task") is not None else []) \
                 + list(lesson.get("extraTasks") or [])
             for task in tasks:
-                if is_optional(task):
-                    m["optional"] += 1
-                else:
-                    m["required"] += 1
+                m["tasks"] += 1
                 labels[task_label(task)] = labels.get(task_label(task), 0) + 1
                 kind = task_type(task)
                 types[kind] = types.get(kind, 0) + 1
@@ -131,7 +121,7 @@ def measure():
     m["labels"] = labels
     m["types"] = types
     m["rubric_types"] = rubric_types
-    m["stars"] = m["required"] + m["concept"]     # 概念レッスンはクイズ全問正解で★1つ
+    m["stars"] = m["tasks"] + m["concept"]     # 概念レッスンはクイズ全問正解で★1つ
     m["quiz_min"] = min(q for q in quizzes_per_chapter if q)
     m["quiz_max"] = max(quizzes_per_chapter)
     m["multi_file_chapters"] = " ".join(str(n) for n in sorted(multi_file_chapters))
@@ -149,20 +139,17 @@ def checks(m):
     r = m["rubric_types"]
     return [
         ("カリキュラムの見出し",
-         r"## カリキュラム（全(\d+)章 / (\d+)レッスン / 必須(\d+)問 \+ 任意発展(\d+)問）",
-         [m["chapters"], m["lessons"], m["required"], m["optional"]]),
-        ("★は必須問題ごと",
-         r"★ は必須問題ごと（全(\d+)問）に付きます",
-         [m["required"]]),
-        ("任意発展問題の数（冒頭）",
-         r"このほかに章クリアへ影響しない任意発展問題が(\d+)問あります",
-         [m["optional"]]),
+         r"## カリキュラム（全(\d+)章 / (\d+)レッスン / (\d+)問）",
+         [m["chapters"], m["lessons"], m["tasks"]]),
+        ("★は問題ごと",
+         r"★ は問題ごと（全(\d+)問）に付きます",
+         [m["tasks"]]),
         ("★の総数の内訳",
          r"概念レッスン\*\*（(\d+)レッスン）",
          [m["concept"]]),
         ("★の総数の計算",
          r"★の総数は (\d+) \+ (\d+) = (\d+) です",
-         [m["required"], m["concept"], m["stars"]]),
+         [m["tasks"], m["concept"], m["stars"]]),
         ("完走時の★",
          r"全(\d+)★を取り終えると",
          [m["stars"]]),
@@ -182,11 +169,11 @@ def checks(m):
          [m["chapters"], m["objectives"]]),
         ("目標と紐づく問題・クイズ",
          r"- (\d+)問と(\d+)クイズが必ずどれかの目標へ解決される",
-         [m["required"], m["quizzes"]]),
+         [m["tasks"], m["quizzes"]]),
         ("rubricを書いた問題数と内訳",
-         r"現在は必須(\d+)問のうち\*\*(\d+)問\*\*へ書いてあります（`single-file` (\d+)・"
+         r"現在は全(\d+)問のうち\*\*(\d+)問\*\*へ書いてあります（`single-file` (\d+)・"
          r"`runtime-lab` (\d+)・`artifact` (\d+)・\n`project` (\d+)）",
-         [m["required"], m["rubric_tasks"], r.get("single-file", 0),
+         [m["tasks"], m["rubric_tasks"], r.get("single-file", 0),
           r.get("runtime-lab", 0), r.get("artifact", 0), r.get("project", 0)]),
         ("ホームの絵の章数",
          r"すべてを網羅的に v\s+全(\d+)編 (\d+)章",
@@ -202,13 +189,13 @@ def checks(m):
          r"加えて、各章に \*\*4択の確認クイズ\*\* が入っています（全(\d+)問）",
          [m["quizzes"]]),
         ("verify-solutionsが確かめる問題数",
-         r"必須(\d+)問と任意発展(\d+)問について次を確認します",
-         [m["required"], m["optional"]]),
+         r"全(\d+)問について次を確認します",
+         [m["tasks"]]),
         ("verify-solutionsの集計例",
          r"最後に「レッスン(\d+)件 / 問題(\d+)問（練習問題(\d+)問 / ドリル(\d+)問 / 応用(\d+)問）"
-         r" \+ 任意発展(\d+)問 /\nテストケース(\d+)件（うち隠し(\d+)件） / 確認クイズ(\d+)問",
-         [m["lessons"], m["required"], m["labels"].get("練習問題", 0),
-          m["labels"].get("ドリル", 0), m["labels"].get("応用", 0), m["optional"],
+         r" /\nテストケース(\d+)件（うち隠し(\d+)件） / 確認クイズ(\d+)問",
+         [m["lessons"], m["tasks"], m["labels"].get("練習問題", 0),
+          m["labels"].get("ドリル", 0), m["labels"].get("応用", 0),
           m["cases"], m["hidden_cases"], m["quizzes"]]),
         ("全件実行の件数（所要の説明）",
          r"(\d+)件のテストケース・構成検査・project/runtime実テストを実行するので",
@@ -333,7 +320,7 @@ def main():
 
     if "--list" in sys.argv:
         print("content/ から数え直した値:")
-        for key in ("chapters", "lessons", "required", "optional", "stars", "concept",
+        for key in ("chapters", "lessons", "tasks", "stars", "concept",
                     "preflight", "quizzes", "quiz_lessons", "quiz_zero_lessons",
                     "quiz_one_lessons", "quiz_multiple_lessons", "quiz_min", "quiz_max",
                     "objectives", "source_checks", "rubric_tasks", "cases", "hidden_cases"):

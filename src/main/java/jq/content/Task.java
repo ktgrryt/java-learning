@@ -15,7 +15,6 @@ import java.util.Map;
  *
  * @param id       レッスン内での連番（"1" が従来の練習問題、"2" 以降が追加問題）
  * @param kind     "practice"（レッスンの本題） / "drill"（直後の再現） / "applied"（応用）
- * @param required falseなら採点できる任意発展問題。章クリア・★・カフェ報酬の対象外
  * @param type     "single-file"（Javaコード） / "sql"（SQL） / "artifact"（設定などの1ファイル） /
  *                 "project"（既存labの複数ファイル） / "runtime-lab"（実環境を起動するlab）
  * @param cases    表示・隠しを合わせた全テストケース
@@ -31,7 +30,6 @@ import java.util.Map;
 public record Task(
         String id,
         String kind,
-        boolean required,
         String type,
         String task,
         String starterCode,
@@ -79,10 +77,6 @@ public record Task(
         return "sql".equals(type);
     }
 
-    public boolean isOptional() {
-        return !required;
-    }
-
     public boolean isProject() {
         return "project".equals(type);
     }
@@ -108,7 +102,6 @@ public record Task(
 
     /** 画面に出す種別ラベル。 */
     public String label() {
-        if (isOptional()) return "任意発展";
         return switch (kind) {
             case "drill" -> "ドリル";
             case "applied" -> "応用";
@@ -121,7 +114,6 @@ public record Task(
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id);
         m.put("kind", kind);
-        m.put("required", required);
         m.put("type", type);
         m.put("label", label());
         m.put("objectiveIds", objectiveIds);

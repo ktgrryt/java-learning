@@ -227,11 +227,8 @@ def main():
                 if any(wanted(l["id"]) for l in ch["lessons"])]
     lessons = [(ch, l) for ch in chapters for l in ch["lessons"] if wanted(l["id"])]
     tasks = [t for _, l in lessons for t in l["tasks"]]
-    required_tasks = [t for t in tasks if t.get("required", True)]
-    optional_tasks = [t for t in tasks if not t.get("required", True)]
     scope = f"（{' '.join(ONLY)} に絞って検査）" if ONLY else ""
-    optional_note = f" + 任意発展 {len(optional_tasks)}件" if optional_tasks else ""
-    print(f"問題 {len(required_tasks)}件{optional_note} / レッスン {len(lessons)}件 / 章 {len(chapters)}件 "
+    print(f"問題 {len(tasks)}件 / レッスン {len(lessons)}件 / 章 {len(chapters)}件 "
           f"を検査します{scope}\n")
     if not lessons:
         print(f"{RED}指定に一致するレッスンがありません: {' '.join(ONLY)}{RESET}")
@@ -336,16 +333,13 @@ def main():
                      if is_preflight else (f"{passed}/{total}ケース" if total else "ケース無し"))
             hidden_n = sum(t["hiddenCaseCount"] for t in lesson["tasks"])
             hidden = f" (隠し{hidden_n})" if hidden_n else ""
-            required_n = sum(1 for t in lesson["tasks"] if t.get("required", True))
-            optional_n = len(lesson["tasks"]) - required_n
-            optional_note = f" + 任意{optional_n}問" if optional_n else ""
             if is_preflight:
                 task_note = " / ★対象外"
             elif lesson.get("type") == "concept":
                 # 概念レッスンは提出課題を持たず、★はクイズ全問正解で付く
                 task_note = " / ★はクイズ"
             else:
-                task_note = f" / {required_n}問{optional_note}"
+                task_note = f" / {len(lesson['tasks'])}問"
             quiz_n = len(lesson.get("quizzes", []))
             quiz_note = f" / クイズ{quiz_n}問" if quiz_n else ""
             print(f"   {mark} {lid:4} {lesson['title'][:26]:28} "
@@ -372,11 +366,10 @@ def main():
     case_total = sum(t["totalCaseCount"] for t in tasks)
     quiz_total = sum(len(l.get("quizzes", [])) for _, l in lessons)
     kinds = {}
-    for t in required_tasks:
+    for t in tasks:
         kinds[t["label"]] = kinds.get(t["label"], 0) + 1
     breakdown = " / ".join(f"{k}{v}問" for k, v in kinds.items())
-    optional_summary = f" + 任意発展{len(optional_tasks)}問" if optional_tasks else ""
-    problem_summary = (f"問題{len(required_tasks)}問（{breakdown}）{optional_summary}" if breakdown
+    problem_summary = (f"問題{len(tasks)}問（{breakdown}）" if breakdown
                        else "問題0問（事前確認のみ）")
     print(f"{GREEN}すべて合格{RESET}  "
           f"レッスン{len(lessons)}件 / {problem_summary}"

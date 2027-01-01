@@ -380,7 +380,7 @@ public final class ApiHandler implements HttpHandler {
             ProgressStore.ReviewOutcome outcome =
                     progress.recordMasterySubmission(key, projectResult.allPass(), review);
             if (projectResult.allPass()) {
-                addClearRewards(result, c, lesson, task, lessonId, taskId, key, outcome);
+                addClearRewards(result, c, lesson, lessonId, taskId, key, outcome);
             }
             result.put("delta", statePresenter.delta(lessonId));
             return result;
@@ -395,7 +395,7 @@ public final class ApiHandler implements HttpHandler {
                 ProgressStore.ReviewOutcome outcome =
                         progress.recordMasterySubmission(key, runtimeResult.allPass(), review);
                 if (runtimeResult.allPass()) {
-                    addClearRewards(result, c, lesson, task, lessonId, taskId, key, outcome);
+                    addClearRewards(result, c, lesson, lessonId, taskId, key, outcome);
                 }
             }
             result.put("delta", statePresenter.delta(lessonId));
@@ -414,7 +414,7 @@ public final class ApiHandler implements HttpHandler {
             ProgressStore.ReviewOutcome outcome =
                     progress.recordMasterySubmission(key, validation.allPass(), review);
             if (validation.allPass()) {
-                addClearRewards(result, c, lesson, task, lessonId, taskId, key, outcome);
+                addClearRewards(result, c, lesson, lessonId, taskId, key, outcome);
             }
             result.put("delta", statePresenter.delta(lessonId));
             return result;
@@ -445,7 +445,7 @@ public final class ApiHandler implements HttpHandler {
             ProgressStore.ReviewOutcome outcome =
                     progress.recordMasterySubmission(key, allPass, review);
             if (allPass) {
-                addClearRewards(result, c, lesson, task, lessonId, taskId, key, outcome);
+                addClearRewards(result, c, lesson, lessonId, taskId, key, outcome);
             }
             result.put("delta", statePresenter.delta(lessonId));
             return result;
@@ -485,18 +485,11 @@ public final class ApiHandler implements HttpHandler {
                     progress.recordMasterySubmission(key, allPass, review);
 
             if (allPass) {
-                addClearRewards(result, c, lesson, task, lessonId, taskId, key, outcome);
+                addClearRewards(result, c, lesson, lessonId, taskId, key, outcome);
             }
         }
         result.put("delta", statePresenter.delta(lessonId));
         return result;
-    }
-
-    /** 問題形式に依存しない、初回クリア報酬と次問題の情報を応答へ加える。 */
-    private void addClearRewards(Map<String, Object> result, Curriculum c, Lesson lesson, Task task,
-                                 String lessonId, String taskId, String key,
-                                 ProgressStore.ReviewOutcome outcome) {
-        addClearRewards(result, c, lesson, task.isOptional(), lessonId, taskId, key, outcome);
     }
 
     /**
@@ -512,33 +505,19 @@ public final class ApiHandler implements HttpHandler {
      */
     private ProgressStore.CafeAward addClearRewards(
             Map<String, Object> result, Curriculum c, Lesson lesson,
-            boolean optional, String lessonId, String taskId, String key,
+            String lessonId, String taskId, String key,
             ProgressStore.ReviewOutcome outcome) {
         Set<String> before = progress.clearedIds();
         Chapter chapter = Objects.requireNonNull(
                 c.chapterOf(lessonId), "章が引けません: " + lessonId);
         boolean chapterWasCleared = c.isChapterCleared(chapter, before);
         // 通知に出す「クリアした」は表示と同じ条件（問題＋クイズ全部回答）で見る。
-        // ボーナスの支払いは下の chapterCompletedNow（必須問題だけ）で決める
+        // ボーナスの支払いは下の chapterCompletedNow（問題だけ）で決める
         boolean chapterWasComplete = statePresenter.chapterComplete(c, chapter, before);
         boolean lessonWasComplete = statePresenter.lessonComplete(c, lesson, before);
 
         boolean firstTime = progress.markCleared(key);
         Set<String> after = progress.clearedIds();
-        if (optional) {
-            result.put("newStar", false);
-            result.put("optionalComplete", firstTime);
-            result.put("lessonCleared", false);
-            result.put("chapterCleared", false);
-            result.put("chapterBonusCash", 0);
-            result.put("chapterTitle", chapter.title());
-            result.put("chapterNumber", chapter.partNumber());
-            result.put("cafeAward", CafeApi.awardJson(ProgressStore.CafeAward.NONE));
-            result.put("next", null);
-            result.put("allChaptersCleared",
-                    StatePresenter.currentCurriculumClearedTaskCount(c, after) == c.totalTaskCount());
-            return ProgressStore.CafeAward.NONE;
-        }
         ProgressStore.CafeLearningProgress cafeLearningAfter = CafeApi.learningProgress(c, after);
         boolean chapterCompletedNow = firstTime && !chapterWasCleared
                 && c.isChapterCleared(chapter, after);
@@ -747,7 +726,7 @@ public final class ApiHandler implements HttpHandler {
     private void addConceptClearRewards(Map<String, Object> m, Curriculum c, Lesson lesson,
                                         ProgressStore.CafeAward quizAward) {
         ProgressStore.CafeAward starAward = addClearRewards(
-                m, c, lesson, false, lesson.id(), Lesson.CONCEPT_TASK_ID, lesson.conceptKey(),
+                m, c, lesson, lesson.id(), Lesson.CONCEPT_TASK_ID, lesson.conceptKey(),
                 ProgressStore.ReviewOutcome.NONE);
         m.put("cafeAward", CafeApi.awardJson(quizAward.plus(starAward, "レッスンクリア")));
     }

@@ -346,9 +346,7 @@ public final class CafeBalanceSimulation {
             List<Step> own = new ArrayList<>();
             for (Lesson lesson : chapter.lessons()) {
                 for (Task task : lesson.tasks()) {
-                    if (task.required()) {
-                        own.add(new Step(chapter, lesson, Lesson.taskKey(lesson.id(), task.id())));
-                    }
+                    own.add(new Step(chapter, lesson, Lesson.taskKey(lesson.id(), task.id())));
                 }
                 if (lesson.concept()) {
                     own.add(new Step(chapter, lesson, lesson.conceptKey()));

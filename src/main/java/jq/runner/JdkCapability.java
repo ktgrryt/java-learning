@@ -26,6 +26,7 @@ public final class JdkCapability {
 
     /** 同一JVMプロセス中は配布物の能力が変わらないため、実測結果を1回だけ求める。 */
     private static volatile Boolean cachedFlight;
+    private static volatile Boolean cachedRuntimeImage;
 
     private JdkCapability() {
     }
@@ -64,6 +65,37 @@ public final class JdkCapability {
             return started && Files.size(recording) > 0;
         } catch (IOException recordingMissing) {
             return false;
+        } finally {
+            deleteRecursively(probe);
+        }
+    }
+
+    /**
+     * 最小の実行環境を実際に作り、この配布物の{@code jlink}が使えるかを確かめる。
+     *
+     * <p>JMODを同梱しない配布物や、配布物側のmodule hashが合わない配布物では、
+     * {@code jlink} コマンドが在っても必ず失敗する。結果はキャッシュする。</p>
+     */
+    public static boolean canBuildRuntimeImage() {
+        Boolean cached = cachedRuntimeImage;
+        if (cached != null) return cached;
+        synchronized (JdkCapability.class) {
+            if (cachedRuntimeImage == null) cachedRuntimeImage = probeRuntimeImage();
+            return cachedRuntimeImage;
+        }
+    }
+
+    private static boolean probeRuntimeImage() {
+        Path probe;
+        try {
+            probe = Files.createTempDirectory("jq-jlink-probe-");
+        } catch (IOException e) {
+            return false;
+        }
+        try {
+            // --module-pathを省くと、このJDKのjmodsが既定の探索先になる。
+            return commandWorks(List.of(jdkTool("jlink"), "--add-modules", "java.base",
+                    "--output", probe.resolve("image").toString()));
         } finally {
             deleteRecursively(probe);
         }

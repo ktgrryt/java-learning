@@ -389,7 +389,7 @@
       "objectiveIds": [
         "ch74-o5"
       ],
-      "explanation": "この回でできるようになること … **確かめていない要件を見つけ、出してよいかを理由を付けて判断できる**。\n\n## 「100件、全部合格」でも、出せないことがある\n\n試験が100件あり、全部合格しました。出してよいでしょうか。答えは**「要る試験が、全部あったなら」** です。書き忘れた試験は失敗もしません。\n\n| 数字 | 分かること | 分からないこと |\n|---|---|---|\n| 合格した割合 | 書いた試験が、通ったか | **書いていない試験があるか** |\n| カバレッジ | 試験が、コードのどこを通ったか | 足りない機能が無いか。結果が正しいか |\n\n確かめる処理そのものを書き忘れていても、カバレッジは下がりません。無いコードは数えられないからです。\n\n## 要件から、たどって確かめる\n\nそこで、試験の数からではなく、**要件の一覧** から見ます。要件に番号を振り、設計、試験、不具合に同じ番号を書いておくと、どちら向きにもたどれます。これを **トレーサビリティ** と呼びます。\n\n| たどる向き | 分かること |\n|---|---|\n| 要件 → 試験 | まだ確かめていない要件 |\n| 不具合 → 要件 → 試験 | 直したあと、もう一度動かす試験 |\n\n## 出してよいかを、決める順番\n\n最後の必須の課題では次の順に考えます。\n\n1. **試験が1件も無い要件は無いか** … あれば、どんな種類の要件かを見る。お金、他人の情報、消えるデータに関わるなら、止める\n2. **足す試験は何を確かめるか** … すでに通っている場合をもう一度試しても、分かることは増えない。**断られるはずの場合** を試し、断ったあとに何も変わっていないことまで見る\n3. **残っている問題は、どれくらい重いか** … 小さく、直す日も決めてあるものは、知っている問題として一覧に載せる。全部を0にするまで待つと、いつまでも出せない\n\n任意のJava課題2問は試験の無い工程を探すことと、出す条件に数を当てることを、自分で書く練習です。\n\n> ⚠️ 間違えやすい点 … 機械が `出荷不可` と答えても、それは「条件に届いていない」という **事実** です。待つのか、一部だけ出すのかは、人が決めて、理由を残します。",
+      "explanation": "この回でできるようになること … **確かめていない要件を見つけ、出してよいかを理由を付けて判断できる**。\n\n## 「100件、全部合格」でも、出せないことがある\n\n試験が100件あり、全部合格しました。出してよいでしょうか。答えは**「要る試験が、全部あったなら」** です。書き忘れた試験は失敗もしません。\n\n| 数字 | 分かること | 分からないこと |\n|---|---|---|\n| 合格した割合 | 書いた試験が、通ったか | **書いていない試験があるか** |\n| カバレッジ | 試験が、コードのどこを通ったか | 足りない機能が無いか。結果が正しいか |\n\n確かめる処理そのものを書き忘れていても、カバレッジは下がりません。無いコードは数えられないからです。\n\n## 要件から、たどって確かめる\n\nそこで、試験の数からではなく、**要件の一覧** から見ます。要件に番号を振り、設計、試験、不具合に同じ番号を書いておくと、どちら向きにもたどれます。これを **トレーサビリティ** と呼びます。\n\n| たどる向き | 分かること |\n|---|---|\n| 要件 → 試験 | まだ確かめていない要件 |\n| 不具合 → 要件 → 試験 | 直したあと、もう一度動かす試験 |\n\n## 出してよいかを、決める順番\n\n最後の課題では次の順に考えます。\n\n1. **試験が1件も無い要件は無いか** … あれば、どんな種類の要件かを見る。お金、他人の情報、消えるデータに関わるなら、止める\n2. **足す試験は何を確かめるか** … すでに通っている場合をもう一度試しても、分かることは増えない。**断られるはずの場合** を試し、断ったあとに何も変わっていないことまで見る\n3. **残っている問題は、どれくらい重いか** … 小さく、直す日も決めてあるものは、知っている問題として一覧に載せる。全部を0にするまで待つと、いつまでも出せない\n\nはじめのJava課題2問は試験の無い工程を探すことと、出す条件に数を当てることを、自分で書く練習です。\n\n> ⚠️ 間違えやすい点 … 機械が `出荷不可` と答えても、それは「条件に届いていない」という **事実** です。待つのか、一部だけ出すのかは、人が決めて、理由を残します。",
       "task": "要件ごとに、必要な試験が全部あるかを調べます。\n\n1. 試験を1件読むごとに、`要件ID>工程`（`REQ-01>単体` の形）を `covered` に入れる\n2. 要件を1つずつ見て、`phases`（必要な工程）のうち、`covered` に無いものを `missing` に入れる\n\n`missing` の出力は、ひな形にあります。\n\n入力は、要件の数と「要件ID 必要な工程」、試験の数と「試験ID 要件ID 工程」です。\n\n```\n2\nREQ-01 単体,結合,受入\nREQ-03 単体\n3\nT-01 REQ-01 単体\nT-02 REQ-01 結合\nT-04 REQ-03 単体\n```\n\nこの入力なら、出力はこうです。\n\n```\nREQ-01 未確認 受入\n確認済み 1/2\n```",
       "starterCode": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, String[]> needs = new TreeMap<>();   // 要件ID → 必要な工程\n        for (int i = 0; i < n; i++) {\n            needs.put(sc.next(), sc.next().split(\",\"));\n        }\n\n        int m = sc.nextInt();\n        Set<String> covered = new HashSet<>();           // 試験がある「要件ID>工程」\n        for (int i = 0; i < m; i++) {\n            String testId = sc.next();\n            String requirement = sc.next();\n            String phase = sc.next();\n            // ① 試験がある組を、covered に入れる\n        }\n\n        int complete = 0;\n        for (String requirement : needs.keySet()) {\n            String[] phases = needs.get(requirement);\n            List<String> missing = new ArrayList<>();\n            // ② 試験が無い工程を、missing に入れる\n\n            if (missing.isEmpty()) {\n                complete++;\n            } else {\n                System.out.println(requirement + \" 未確認 \" + String.join(\",\", missing));\n            }\n        }\n        System.out.println(\"確認済み \" + complete + \"/\" + n);\n    }\n}\n",
       "visibleCases": [
@@ -479,8 +479,7 @@
             "残りの3つは、どれも「0なら満たす」なので、`default -> value == 0;` にまとめられます。"
           ],
           "solution": "import java.util.*;\n\npublic class Main {\n    static boolean ok(String name, double value) {\n        return switch (name) {\n            case \"消化率\" -> value >= 95;\n            case \"バグ密度\" -> value <= 2.0;\n            default -> value == 0;\n        };\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> problems = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            String text = sc.next();      // 入力のままの文字\n            if (!ok(name, Double.parseDouble(text))) {\n                problems.add(\"NG \" + name + \" \" + text);\n            }\n        }\n\n        System.out.println(problems.isEmpty() ? \"出荷可\" : \"出荷不可\");\n        problems.forEach(System.out::println);\n        System.out.println(\"満たした条件 \" + (n - problems.size()) + \"/5\");\n    }\n}\n",
-          "solutionNote": "リリース判定（Exit Criteria）は感覚ではなく、消化率・バグ密度・重大不具合 0 件などの定量的ゲートをすべて満たすかで機械的に判定します。`switch` 式で項目ごとの閾値条件を一覧化すると基準の抜けを防げます。",
-          "required": false
+          "solutionNote": "リリース判定（Exit Criteria）は感覚ではなく、消化率・バグ密度・重大不具合 0 件などの定量的ゲートをすべて満たすかで機械的に判定します。`switch` 式で項目ごとの閾値条件を一覧化すると基準の抜けを防げます。"
         },
         {
           "kind": "applied",
@@ -534,7 +533,6 @@
           ]
         }
       ],
-      "required": false,
       "kind": "applied"
     }
   ]

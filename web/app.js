@@ -419,7 +419,7 @@
   function allTasks() {
     var list = [];
     allLessons().forEach(function (l) {
-      l.tasks.forEach(function (t) { if (t.required !== false) list.push(t); });
+      l.tasks.forEach(function (t) { list.push(t); });
     });
     return list;
   }
@@ -1294,7 +1294,7 @@
           return partChapter.lessons.some(function (l) { return l.id === focusId; });
         });
         var progress = partProgress(part);
-        // ✓ は章の「クリア済み」でそろえる（★と同じく必須問題で決まる）
+        // ✓ は章の「クリア済み」でそろえる（★と同じく問題で決まる）
         var partDone = progress.total > 0 && chaptersOfPart(part).every(function (x) {
           return x.cleared;
         });
@@ -2301,7 +2301,7 @@
     var list = [];
     allLessons().forEach(function (lesson) {
       lesson.tasks.forEach(function (task) {
-        if (!task.cleared || task.required === false) { return; }
+        if (!task.cleared) { return; }
         var dueDays = task.reviewDueDays == null ? 0 : Number(task.reviewDueDays);
         list.push({
           kind: 'task',
@@ -6212,7 +6212,7 @@
     }
     var steps = [{ key: 'read', label: '解説', done: lessonStarted(lesson) }];
     lesson.tasks.forEach(function (task, index) {
-      steps.push({ key: 'task-' + task.id, label: taskName(task, index), done: !!task.cleared });
+      steps.push({ key: 'task-' + task.id, label: taskName(index), done: !!task.cleared });
     });
     if ((lesson.quizzes || []).length) {
       steps.push({ key: 'quiz', label: 'クイズ', done: !quizPending(lesson) });
@@ -6220,9 +6220,9 @@
     return steps;
   }
 
-  /** 問題の呼び名。任意の発展課題は番号を持たない。 */
-  function taskName(task, index) {
-    return task.required === false ? '任意' : '問題' + (index + 1);
+  /** 問題の呼び名。 */
+  function taskName(index) {
+    return '問題' + (index + 1);
   }
 
   /** このレッスンに手を付けたか（1問でも通した・クイズに1つでも答えた）。 */
@@ -6238,7 +6238,7 @@
    */
   function resumeStep(lesson) {
     if (!lesson || lesson.cleared || !lessonStarted(lesson)) { return 'read'; }
-    var todo = lesson.tasks.find(function (task) { return task.required !== false && !task.cleared; });
+    var todo = lesson.tasks.find(function (task) { return !task.cleared; });
     if (todo) { return 'task-' + todo.id; }
     return quizPending(lesson) ? 'quiz' : 'read';
   }
@@ -6655,10 +6655,9 @@
    * 復習モードでは出さない。あの画面はクリア済みの問題しか出さないので、全部に
    * 「クリア済み」と付けても何も区別しない（復習での状態は苦手度チップと上の帯が担う）。
    */
-  function taskStatusHtml(task, cleared) {
+  function taskStatusHtml(cleared) {
     if (!cleared) { return ''; }
-    return '<b class="task-clear-chip">'
-      + (task.required === false ? '発展課題 完了' : 'クリア済み') + '</b>';
+    return '<b class="task-clear-chip">クリア済み</b>';
   }
 
   /**
@@ -6745,17 +6744,16 @@
     var cleared = !review && !!task.cleared;
 
     var block = document.createElement('section');
-    block.className = 'task-block' + (task.required === false ? ' task-block-optional' : '')
-      + (cleared ? ' is-cleared' : '');
+    block.className = 'task-block' + (cleared ? ' is-cleared' : '');
     block.id = 'task-' + n;
     block.innerHTML =
       '<div class="task-block-head">' +
-      '  <h2 class="task-no">' + (review ? '問題' : taskName(task, index)) + '</h2>' +
+      '  <h2 class="task-no">' + (review ? '問題' : taskName(index)) + '</h2>' +
       '  <span class="task-kind task-kind-' + esc(task.kind) + '">' + esc(task.label) + '</span>' +
       '  <span class="task-lesson">' + lessonPlaceHtml(lesson,
-           review && lesson.tasks.length > 1 ? taskName(task, index) : '') + '</span>' +
+           review && lesson.tasks.length > 1 ? taskName(index) : '') + '</span>' +
       '  <span class="task-head-status" id="taskStatus-' + n + '">' +
-           taskStatusHtml(task, cleared) +
+           taskStatusHtml(cleared) +
       '  </span>' +
       (review
         ? '  <span class="review-weight" id="reviewWeight-' + n + '" data-level="'
@@ -7056,10 +7054,10 @@
     var before = lesson.tasks[at - 1];
     var after = lesson.tasks[at + 1];
     if (before) {
-      add('task-focus-prev', '← ' + taskName(before, at - 1), function () { moveTaskFocus(before.id); });
+      add('task-focus-prev', '← ' + taskName(at - 1), function () { moveTaskFocus(before.id); });
     }
     if (after) {
-      add('task-focus-next', taskName(after, at + 1) + ' →', function () { moveTaskFocus(after.id); });
+      add('task-focus-next', taskName(at + 1) + ' →', function () { moveTaskFocus(after.id); });
     } else {
       var quiz = (lesson.quizzes || []).length > 0;
       add('task-focus-next', quiz ? 'クイズへ →' : nextLesson(lesson.id) ? '次のレッスンへ →' : 'カフェへ →', function () {
@@ -7938,7 +7936,7 @@
   /** 画面を移っているあいだに届いた採点の結果。報酬の通知が出る回は、それが正解を伝えるので重ねない。 */
   function notifyJudgedElsewhere(res, lesson, task) {
     if (res.allPass && res.cafeAward && res.cafeAward.cash > 0 && rewardToastOn) { return; }
-    var name = lesson.title + (lesson.tasks.length > 1 ? '（' + taskName(task, taskIndexOf(lesson, task)) + '）' : '');
+    var name = lesson.title + (lesson.tasks.length > 1 ? '（' + taskName(taskIndexOf(lesson, task)) + '）' : '');
     toast(res.allPass ? '「' + name + '」は正解でした。'
       : '「' + name + '」は通りませんでした。もう一度提出すると、くわしい結果を見られます。');
   }
@@ -8005,7 +8003,7 @@
     var status = document.getElementById('taskStatus-' + taskId);
     if (!task || !status) { return; }
     var cleared = currentView !== 'reviewTask' && !!task.cleared;
-    status.innerHTML = taskStatusHtml(task, cleared);
+    status.innerHTML = taskStatusHtml(cleared);
     var block = document.getElementById('task-' + taskId);
     if (block) { block.classList.toggle('is-cleared', cleared); }
   }
@@ -8025,8 +8023,7 @@
     var review = isReviewing();
     var notes = review ? [reviewClearedLead()] : [];
     if (lesson && lesson.cleared && !review) { notes.push(displayLessonId(lesson) + ' クリア'); }
-    if (res.optionalComplete) { notes.push('任意の発展課題です。章クリアの条件には入りません'); }
-    else if (res.allPass && !res.next && !review) { notes.push('これで全問完了です。おつかれさまでした'); }
+    if (res.allPass && !res.next && !review) { notes.push('これで全問完了です。おつかれさまでした'); }
     var next = review || !lesson ? null : nextLessonStep(lesson, 'task-' + taskId);
     var label = review ? '' : (next ? next.label + 'へ進む' : (lesson && nextLesson(lesson.id) ? '次のレッスンへ' : 'カフェへ'));
     var showSolBtn = !!(task && task.hasSolution);
@@ -10965,7 +10962,8 @@
             var at = key.indexOf('#');
             var lesson = findLesson(key.slice(0, at));
             var task = lesson && findTask(lesson, key.slice(at + 1));
-            return !task || task.required !== false;   // 任意発展の問題に★は無い
+            // 教材の改訂で無くなった問題は★に数えない（概念レッスンの★は tasks に無い）
+            return at < 0 || !!(lesson && (task || lesson.type === 'concept'));
           }).length : null;
         var summary = starCount !== null ? '（★ ' + starCount + ' 個）' : '';
         if (!window.confirm(

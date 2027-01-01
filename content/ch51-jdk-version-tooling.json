@@ -30,7 +30,7 @@
       "id": "51-0",
       "lessonType": "preflight",
       "title": "事前確認：JDK付属ツールを動かす準備",
-      "explanation": "この回でできるようになること … **この章で使うJDKの付属ツールが手元で動くかを確かめられる**。\n\n## 本題の前に、環境とコードの問題を分ける\n\nこの章では、ツールの名前を覚えるだけでなく、`javac` `javap` `jdeps` `jlink` を実際に動かして出力を読みます。環境不足を自分の誤りと取り違えないよう、先に確認します。この確認には★が付かず、章のクリア条件にも含まれません。\n\n```bash\njava --version\njavac --version\njavap -version\njdeps --version\n```\n\n`javap`や`jdeps`はJDKに同梱されるので、`javac`が動けば通常は一緒に使えます。JREだけでは足りません。\n\n`jlink`には追加の条件があります。縮小ランタイムの材料はふつうJDK同梱の**JMODファイル（JDKのモジュール部品ファイル）**です。JDK 24からはJMODを同梱せず、JDK自身を材料にして作れる配布物もあります。次のどちらかが出れば使えます。\n\n```bash\nls \"$(dirname \"$(dirname \"$(command -v javac)\")\")/jmods\" | head -3\njlink --help | grep \"run-time image enabled\"\n```\n\n無くてもこの章は修了できます。`jlink`を使う演習は任意発展として分けてあり、★・章クリア・カフェ報酬の対象外です。",
+      "explanation": "この回でできるようになること … **この章で使うJDKの付属ツールが手元で動くかを確かめられる**。\n\n## 本題の前に、環境とコードの問題を分ける\n\nこの章では、ツールの名前を覚えるだけでなく、`javac` `javap` `jdeps` `jlink` を実際に動かして出力を読みます。環境不足を自分の誤りと取り違えないよう、先に確認します。この確認には★が付かず、章のクリア条件にも含まれません。\n\n```bash\njava --version\njavac --version\njavap -version\njdeps --version\n```\n\n`javap`や`jdeps`はJDKに同梱されるので、`javac`が動けば通常は一緒に使えます。JREだけでは足りません。\n\n`jlink`には追加の条件があります。縮小ランタイムの材料はふつうJDK同梱の**JMODファイル（JDKのモジュール部品ファイル）**です。JDK 24からはJMODを同梱せず、JDK自身を材料にして作れる配布物もあります。次のどちらかが出れば使えます。\n\n```bash\nls \"$(dirname \"$(dirname \"$(command -v javac)\")\")/jmods\" | head -3\njlink --help | grep \"run-time image enabled\"\n```\n\nどちらも出ないときは、別のJDK 21以降を用意し、`JQ_JAVA_HOME=/path/to/jdk ./run.sh` で指定してアプリを起動し直してください。",
       "preflight": {
         "buttonLabel": "JDKを確認する",
         "checks": [
@@ -49,6 +49,13 @@
             "label": "Javaコンパイラと付属ツール",
             "minimumVersion": "21",
             "help": "JREではなくJDKが必要です。javac --versionを新しいターミナルで確認してください。javapとjdepsも同じJDKに含まれます。"
+          },
+          {
+            "id": "jdk-jlink",
+            "type": "tool",
+            "tool": "jlink",
+            "label": "jlinkで小さな実行環境を作れるか",
+            "help": "jlinkの材料（JMODファイル）を同梱したJDK 21以降か、`jlink --help` に `Linking from run-time image enabled` と出るJDKを用意し、`JQ_JAVA_HOME=/path/to/jdk ./run.sh` で指定して起動し直してください。"
           }
         ]
       }
@@ -331,9 +338,8 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "required": false,
           "type": "runtime-lab",
-          "task": "【任意・縮小ランタイム発展】このプログラムだけが動く、小さな実行環境を作ります。配布物の大きさを自分で決めたいときだけ進めてください。章クリア・★・カフェ報酬・復習の対象外です。\n\n`labs/jdk-tools/jlink-lab` の `exercise/module-info.java` に、`Menu.java` が使うJDKのモジュールを `requires モジュール名;` の形で宣言します。\n\n提出すると、`jlink` で実行環境を作り、入ったモジュールの一覧を確かめ、その中の `bin/java` だけでプログラムを起動します。`jlink` が使えないJDKもあります（確かめ方は、この章の事前確認にあります）。",
+          "task": "【縮小ランタイム】このプログラムだけが動く、小さな実行環境を作ります。\n\n`labs/jdk-tools/jlink-lab` の `exercise/module-info.java` に、`Menu.java` が使うJDKのモジュールを `requires モジュール名;` の形で宣言します。\n\n提出すると、`jlink` で実行環境を作り、入ったモジュールの一覧を確かめ、その中の `bin/java` だけでプログラムを起動します。`jlink` が使えないJDKもあります（確かめ方は、この章の事前確認にあります）。",
           "runtimeLab": {
             "name": "jlink custom runtime lab",
             "source": "labs/jdk-tools/jlink-lab",
@@ -343,7 +349,7 @@
             "command": [
               "./run-runtime-lab.sh"
             ],
-            "timeoutSeconds": 120,
+            "timeoutSeconds": 60,
             "verification": "モジュール宣言からjlinkで縮小ランタイムを作り、入ったモジュールと実行を確かめる",
             "capabilities": [
               "jdk-tool"

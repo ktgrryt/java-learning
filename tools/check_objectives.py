@@ -26,7 +26,7 @@ tools/check-objectives.sh から呼ばれる。
 
   1. `objectives` の形（id が「章のid + -oM」、重複なし、章あたり2〜5個）
   2. `objectiveIds` がその章の目標へ解決できること（`ContentLoader` も起動時に止める）
-  3. どの問題・クイズからも参照されていない目標、任意問題しか測っていない目標が無いこと
+  3. どの問題・クイズからも参照されていない目標が無いこと
   4. `objectiveIds` を持たないレッスンが無いこと（事前確認レッスンは対象外）
   5. 目標の文が可能形（「〜できる」「〜書ける」）で終わっていること
 
@@ -152,9 +152,6 @@ def check_links(chapter):
     problems = []
     known = {o.get('id') for o in chapter['objectives']}
     used = set()
-    # 任意発展問題（`required: false`）は章クリアの分母に入らないので、それだけが測っている
-    # 目標は「全員が通る問題では測られていない」ことになる。宣言と実態が合わないので落とす。
-    required_used = set()
     for lesson in chapter['lessons']:
         if lesson['preflight']:
             continue
@@ -167,23 +164,16 @@ def check_links(chapter):
                 problems.append(f'{lesson["id"]}: 解決できない objectiveIds: {oid}')
             else:
                 used.add(oid)
-                # 1問目はレッスンと同じ指定で、必須問題である
-                required_used.add(oid)
-        for index, (task_ids, required) in enumerate(lesson['tasks']):
+        for index, task_ids in enumerate(lesson['tasks']):
             for oid in task_ids:
                 if oid not in known:
                     problems.append(f'{lesson["id"]}#{index + 2}: 解決できない objectiveIds: {oid}')
                     continue
                 used.add(oid)
-                if required:
-                    required_used.add(oid)
     for oid in sorted(known):
         if oid not in used:
             problems.append(f'{chapter["id"]}: 目標 {oid} を測る問題・クイズがありません'
                             '（測らない目標は書かないでください）')
-        elif oid not in required_used:
-            problems.append(f'{chapter["id"]}: 目標 {oid} を測るのが任意発展問題だけです'
-                            '（章クリアの分母に入らないので、全員が通る問題で測ってください）')
     return problems
 
 
@@ -199,7 +189,7 @@ def load():
                 # 1問目はレッスンと同じJSONオブジェクトなので、レッスンの objectiveIds が
                 # そのまま1問目の指定になる（ContentLoader も同じ読み方をする）。
                 # 2問目以降だけが自分の objectiveIds を持ちうる。
-                tasks = [(t.get('objectiveIds', []), t.get('required', True) is not False)
+                tasks = [t.get('objectiveIds', [])
                          for t in lesson.get('extraTasks', [])]
                 lessons.append({
                     'id': lesson['id'],

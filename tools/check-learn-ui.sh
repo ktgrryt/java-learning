@@ -286,10 +286,9 @@ chapter = json.load(open('content/ch01-hello.json', encoding='utf-8'))
 keys = []
 for lesson in chapter['lessons']:
     tasks = ([lesson] if lesson.get('task') is not None else []) + list(lesson.get('extraTasks') or [])
-    keys += [f"{lesson['id']}#{index}" for index, task in enumerate(tasks, start=1)
-             if task.get('required') is not False]
+    keys += [f"{lesson['id']}#{index}" for index, task in enumerate(tasks, start=1)]
 if len(keys) < 5:
-    raise SystemExit('第1章の必須問題が5問未満です（検査の前提が崩れています）')
+    raise SystemExit('第1章の問題が5問未満です（検査の前提が崩れています）')
 cleared = {key: {'clearedAt': today if i else '2026-07-01', 'hintsUsed': 0, 'attempts': 1}
            for i, key in enumerate(keys[:5])}
 json.dump({'onboardingCompleted': True, 'cafeGuideCompleted': True, 'cleared': cleared,

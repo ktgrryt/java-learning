@@ -250,7 +250,7 @@ public final class ProgressLoadCheck {
         ProgressStore store = new ProgressStore(file);
         ok("旧実機演習の下書きは新1問目へ移る",
                 "// deadlock lab".equals(store.savedCode("37-2#1")));
-        ok("旧Java集計の下書きは任意の新2問目へ移る",
+        ok("旧Java集計の下書きは新2問目へ移る",
                 "// parser".equals(store.savedCode("37-2#2")));
         ok("ヒント記録も課題と一緒に入れ替わる", store.hintsRevealed("37-2#1") == 2);
         ok("ケース記録も課題と一緒に入れ替わる", store.bestPassed("37-2#1") == 6);

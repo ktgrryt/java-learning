@@ -65,6 +65,13 @@ public final class PreflightRunnerCheck {
                     "記録を作れない理由が学習者へ伝わりません: " + jfr.detail());
         }
 
+        // jlinkも在るだけでは足りない（JMODを同梱しない配布物がある）。labと同じ実測で答えること。
+        boolean canLink = JdkCapability.canBuildRuntimeImage();
+        PreflightRunner.Result link = runner.run(new PreflightSpec("確認", List.of(
+                tool("jlink", "jlink", "", true))));
+        require(link.checks().getFirst().pass() == canLink && link.ready() == canLink,
+                "jlinkの判定がruntime labの実測と食い違いました: " + link);
+
         // 任意にすれば、記録を作れない配布物でも準備完了を妨げない。
         PreflightRunner.Result optionalFlight = runner.run(new PreflightSpec("確認", List.of(
                 tool("optional-jfr", "jfr", "", false))));

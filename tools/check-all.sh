@@ -64,7 +64,7 @@ CHECKS=(
   check-mini-labels.sh
   check-content-quality.sh
   check-source-checks.sh
-  check-optional-task.sh
+  check-star-count.sh
   check-layer-completion.sh
   check-onboarding.sh
   check-progress-load.sh
