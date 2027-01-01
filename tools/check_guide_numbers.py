@@ -189,7 +189,7 @@ def checks(m):
          [m["required"], m["rubric_tasks"], r.get("single-file", 0),
           r.get("runtime-lab", 0), r.get("artifact", 0), r.get("project", 0)]),
         ("ホームの絵の章数",
-         r"すべてを網羅的に\s+(\d+)編 (\d+)章\s+変更",
+         r"すべてを網羅的に v\s+全(\d+)編 (\d+)章",
          [m["parts"], m["chapters"]]),
         ("章末演習を置いた章数",
          r"\*\*章末演習は全(\d+)章に、通常レッスンとは別に収録しています\*\*",

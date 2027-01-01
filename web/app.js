@@ -1688,7 +1688,7 @@
   /**
    * ルートを選ぶ段の選択肢。まだ選んでいない人には何も選ばずに出し、選ぶまで「決める」を押せなくする
    * （読まずに進むと、全編を選んだのか選び忘れたのかが分からないため）。
-   * 決めきれない人には「あとで選ぶ」がある。選ばないまま終わり、ホームにその旨が出る（→ renderRouteBar）。
+   * 決めきれない人には「あとで選ぶ」がある。選ばないまま終わり、ホームに「ルートを選ぶ」が出る（→ routeButtonHtml）。
    */
   function renderTourRoutes(step) {
     var chosen = chosenRoute();
@@ -1830,7 +1830,7 @@
   }
 
   /**
-   * 目的別ルート。最初の案内で1つ選び、あとは学習ホームの「現在のルート」から変える。
+   * 目的別ルート。最初の案内で1つ選び、あとは学習ホームの「カリキュラム」の横から変える。
    *
    * 選んだIDは進捗ファイルに入る（{@code learningRoute}）。端末ごとの localStorage に
    * しないのは、書き出し・取り込みで一緒に移り、リセットで選び直しになってほしいため。
@@ -2004,32 +2004,36 @@
   }
 
   /**
-   * いまのルートだけを出す。押すと、同じ枠が下へ伸びて選択肢が並ぶ。
-   * まだ選んでいない人には「すべてを網羅的に」とは書かず、選んでいないことを出す
+   * いまのルート。一度選んだらしばらく触らない物なので、見出しの横に名前だけを小さく出す。
+   * 押すと、見出しの下に選択肢が並ぶ。
+   * まだ選んでいない人には「すべてを網羅的に」とは書かず、選ぶよう促す
    * （中身は同じでも、全部やると決めた人と決めていない人は違うので）。
    */
-  function renderRouteBar() {
-    var host = document.getElementById('routeGuide');
+  function routeButtonHtml() {
     var chosen = chosenRoute();
-    var route = activeRoute();
-    host.innerHTML =
-      '<button type="button" class="route-now" id="routeBtn" aria-expanded="false" aria-controls="routeMenu">' +
-      '  <span class="route-now-copy"><small>現在のルート</small>' +
-      '  <strong>' + esc(chosen ? chosen.label : 'まだ選んでいません') + '</strong>' +
-      '  <span>' + esc(chosen ? chosen.desc : 'いまは、すべての編を表示しています。目的に合うルートを選ぶと、進む順番が決まります。') + '</span></span>' +
-         routeScopeHtml(route) +
-      '  <span class="route-now-change"><span>' + routeChangeLabel(false) + '</span>' + CHEVRON_ICON + '</span>' +
-      '</button>' +
-      '<div class="route-menu" id="routeMenu" role="group" aria-label="ルートを選ぶ" hidden>' +
-        routeChoicesHtml(chosen && chosen.id) + '</div>';
+    return '<button type="button" class="route-now' + (chosen ? '' : ' unset') + '" id="routeBtn"' +
+      ' aria-expanded="false" aria-controls="routeMenu">' +
+      '<span>' + (chosen ? '<span class="sr-only">現在のルート: </span>' + esc(chosen.label) : 'ルートを選ぶ') + '</span>' +
+      CHEVRON_ICON + '</button>';
+  }
 
+  function routeMenuHtml() {
+    var chosen = chosenRoute();
+    return '<div class="route-menu" id="routeMenu" role="group" aria-label="ルートを選ぶ" hidden>' +
+      routeChoicesHtml(chosen && chosen.id) + '</div>';
+  }
+
+  function bindRouteMenu() {
+    var chosen = chosenRoute();
     var btn = document.getElementById('routeBtn');
     var menu = document.getElementById('routeMenu');
     btn.addEventListener('click', function () { toggleRouteMenu(menu.hidden); });
-    host.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape' || menu.hidden) { return; }
-      e.preventDefault();
-      toggleRouteMenu(false);
+    [btn, menu].forEach(function (host) {
+      host.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' || menu.hidden) { return; }
+        e.preventDefault();
+        toggleRouteMenu(false);
+      });
     });
     menu.addEventListener('click', function (e) {
       var choice = e.target.closest('[data-route]');
@@ -2045,14 +2049,11 @@
     });
   }
 
-  function routeChangeLabel(open) { return open ? '閉じる' : (chosenRoute() ? '変更' : '選ぶ'); }
-
   function toggleRouteMenu(open) {
     var btn = document.getElementById('routeBtn');
     var menu = document.getElementById('routeMenu');
     menu.hidden = !open;
     btn.setAttribute('aria-expanded', String(open));
-    btn.querySelector('.route-now-change span').textContent = routeChangeLabel(open);
     (open ? menu.querySelector('.active') || menu.querySelector('button') : btn).focus({ preventScroll: true });
     if (open) { menu.scrollIntoView({ block: 'nearest' }); }
   }
@@ -2083,11 +2084,11 @@
       renderLearningHero(stars, done) +
       '  <section class="home-section">' +
       '    <header class="home-heading">' +
-      '      <h2 class="home-h2">カリキュラム</h2>' +
+      '      <div class="home-heading-title"><h2 class="home-h2">カリキュラム</h2>' + routeButtonHtml() + '</div>' +
       '      <p>全' + parts.length + '編 ' + state.chapters.length + '章' + (stars
                ? '　これまでに<strong>' + numberText(stars) + '問</strong>クリア' : '') + '</p>' +
       '    </header>' +
-      '    <div class="route-guide" id="routeGuide"></div>' +
+      routeMenuHtml() +
       '    <div class="part-grid" id="partTabs" role="tablist" aria-label="カリキュラムの編"></div>' +
       '    <button type="button" class="other-parts" id="otherPartsBtn" aria-controls="otherPartTabs"></button>' +
       '    <div class="part-grid" id="otherPartTabs" role="tablist" aria-label="このルート以外の編"></div>' +
@@ -2101,7 +2102,7 @@
       '  </section>' +
       '</div>';
 
-    renderRouteBar();
+    bindRouteMenu();
     renderChapterCards();
     document.getElementById('otherPartsBtn').addEventListener('click', toggleOtherParts);
 

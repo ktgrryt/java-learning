@@ -3321,8 +3321,7 @@ const HELPERS = `window.__t = {
     await window.__t.until(() => !document.getElementById('onboardingTour'));
     const progress = (await (await fetch('/api/state')).json()).progress;
     got.closed = !document.getElementById('onboardingTour') && !progress.onboardingRequired && !progress.learningRoute;
-    got.name = document.querySelector('#routeBtn strong').textContent;
-    got.change = document.querySelector('.route-now-change span').textContent;
+    got.name = document.getElementById('routeBtn').textContent;
     got.target = document.getElementById('continueBtn').dataset.target;
     got.others = document.getElementById('otherPartsBtn').hidden;
     document.getElementById('routeBtn').click();
@@ -3331,7 +3330,7 @@ const HELPERS = `window.__t = {
   })()`);
   check(later.steps === 6 && /6 \/ 6$/.test(later.count) && later.choices === 5 && later.picked === 0 && later.locked,
     'ルートは最初の案内の最後に選び、選ぶまでは決められない', later);
-  check(later.closed && later.name === 'まだ選んでいません' && later.change === '選ぶ' && later.target === '1-1' && later.others
+  check(later.closed && later.name === 'ルートを選ぶ' && later.target === '1-1' && later.others
     && later.menu.join() === 'false,0', '「あとで選ぶ」なら全部の編を出し、ホームから選べることを示す', later);
 
   await ev(reset);
@@ -3365,7 +3364,7 @@ const HELPERS = `window.__t = {
 
   await open('#menu');
   const route = await ev(`(async () => {
-    const name = () => document.querySelector('#routeBtn strong').textContent;
+    const name = () => document.getElementById('routeBtn').textContent.replace('現在のルート: ', '');
     const menu = () => document.getElementById('routeMenu');
     const press = id => document.querySelector('#routeMenu [data-route="' + id + '"]').click();
     const got = { name: name(), closed: menu().hidden };
@@ -3436,7 +3435,7 @@ const HELPERS = `window.__t = {
     const count = list => list.reduce((sum, tab) => sum + parseInt(tab.querySelector('.part-tab-progress').textContent, 10), 0);
     const got = { target: document.getElementById('continueBtn').dataset.target,
       listed: Array.from(document.querySelectorAll('#chGrid .chapter-list-item')).map(b => b.dataset.chapter),
-      scope: document.querySelector('#routeBtn .route-scope').textContent, own: [tabs('partTabs').length, count(tabs('partTabs'))] };
+      scope: document.querySelector('#routeMenu .active .route-scope').textContent, own: [tabs('partTabs').length, count(tabs('partTabs'))] };
     document.getElementById('otherPartsBtn').click();
     got.other = [tabs('otherPartTabs').length, count(tabs('otherPartTabs'))];
     tabs('otherPartTabs').find(tab => tab.textContent.indexOf('Java実践・開発基盤編') >= 0).click();
