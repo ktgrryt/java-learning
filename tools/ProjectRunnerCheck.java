@@ -34,6 +34,14 @@ public final class ProjectRunnerCheck {
                       *) echo "UTF-8のロケールで動いていません"; exit 1 ;;
                     esac
                     """);
+            write(source, "jvm-options.sh", """
+                    test -z "${JAVA_TOOL_OPTIONS:-}${_JAVA_OPTIONS:-}${JDK_JAVA_OPTIONS:-}" \\
+                      || { echo "JVMの共通オプションが残っています"; exit 1; }
+                    case "${MAVEN_OPTS:-}" in
+                      *-Djq.check=1*-Djq.check=2*) ;;
+                      *) echo "Mavenへ引き継いでいません: ${MAVEN_OPTS:-}"; exit 1 ;;
+                    esac
+                    """);
             write(source, "slow.sh", "sleep 3\n");
             write(source, "spawn.sh", """
                     (sleep 1; printf 'child survived' > "$1") &
@@ -47,7 +55,7 @@ public final class ProjectRunnerCheck {
                     "app/Main.txt", "text", "starter\n", true, "completed\n");
             ProjectSpec normal = new ProjectSpec(
                     "runner-check", source, List.of("reference"), List.of(editable),
-                    List.of("/bin/sh", "verify.sh"), 5, "Main.txtが完成していること");
+                    List.of("/bin/sh", "verify.sh"), 5, 5, "Main.txtが完成していること");
 
             ProjectRunner runner = new ProjectRunner();
             ProjectRunner.Result passed = runner.run(normal, Map.of("app/Main.txt", "completed\n"));
@@ -65,9 +73,17 @@ public final class ProjectRunnerCheck {
             // LANGの無い環境からアプリを起動しても、日本語の出力が ???? にならないこと。
             ProjectSpec locale = new ProjectSpec(
                     "locale-check", source, List.of("reference"), List.of(editable),
-                    List.of("/bin/sh", "locale.sh"), 5, "UTF-8で動くこと");
+                    List.of("/bin/sh", "locale.sh"), 5, 5, "UTF-8で動くこと");
             ProjectRunner.Result utf8 = runner.run(locale, Map.of("app/Main.txt", "completed\n"));
             require(utf8.started() && utf8.allPass(), "ロケールが引き継がれませんでした: " + utf8);
+
+            // JAVA_TOOL_OPTIONS の「Picked up …」が採点の出力へ混ざらず、Mavenの設定は残ること。
+            // 値は check-project-runner.sh が付ける。
+            ProjectSpec jvmOptions = new ProjectSpec(
+                    "jvm-options-check", source, List.of("reference"), List.of(editable),
+                    List.of("/bin/sh", "jvm-options.sh"), 5, 5, "共通オプションを渡さないこと");
+            ProjectRunner.Result cleaned = runner.run(jvmOptions, Map.of("app/Main.txt", "completed\n"));
+            require(cleaned.allPass(), "JVMの共通オプションの扱いが違います: " + cleaned);
 
             try {
                 runner.run(normal, Map.of("unknown.txt", "completed\n"));
@@ -78,17 +94,34 @@ public final class ProjectRunnerCheck {
 
             ProjectSpec slow = new ProjectSpec(
                     "timeout-check", source, List.of("reference"), List.of(editable),
-                    List.of("/bin/sh", "slow.sh"), 1, "時間内に終わること");
+                    List.of("/bin/sh", "slow.sh"), 1, 1, "時間内に終わること");
             ProjectRunner.Result timedOut = runner.run(slow, Map.of("app/Main.txt", "completed\n"));
             require(timedOut.started() && timedOut.timedOut() && !timedOut.allPass(),
                     "timeoutが検出されませんでした: " + timedOut);
+
+            // 初めて動かすときだけ、部品の取得を見込んだ長い上限を使う。一度動けば普段の上限へ戻る。
+            Path firstSource = Files.createTempDirectory("jq-project-first-run-");
+            try {
+                write(firstSource, "app/Main.txt", "starter\n");
+                write(firstSource, "slow.sh", "sleep 3\n");
+                ProjectSpec firstRun = new ProjectSpec(
+                        "first-run-check", firstSource, List.of(), List.of(editable),
+                        List.of("/bin/sh", "slow.sh"), 1, 20, "初回だけ長く待つこと");
+                ProjectRunner.Result first = runner.run(firstRun, Map.of("app/Main.txt", "completed\n"));
+                require(first.allPass() && !first.timedOut(),
+                        "初回の長い上限が使われませんでした: " + first);
+                ProjectRunner.Result second = runner.run(firstRun, Map.of("app/Main.txt", "completed\n"));
+                require(second.timedOut(), "2回目も長い上限のままです: " + second);
+            } finally {
+                deleteRecursively(firstSource);
+            }
 
             Path timeoutMarker = Files.createTempFile("jq-project-timeout-child-", ".marker");
             Files.delete(timeoutMarker);
             try {
                 ProjectSpec slowSpawn = new ProjectSpec(
                         "timeout-child-cleanup-check", source, List.of("reference"), List.of(editable),
-                        List.of("/bin/sh", "slow-spawn.sh", timeoutMarker.toString()), 1,
+                        List.of("/bin/sh", "slow-spawn.sh", timeoutMarker.toString()), 1, 1,
                         "timeout後に子プロセスを残さないこと");
                 ProjectRunner.Result timeoutWithChild = runner.run(
                         slowSpawn, Map.of("app/Main.txt", "completed\n"));
@@ -106,7 +139,7 @@ public final class ProjectRunnerCheck {
             try {
                 ProjectSpec spawn = new ProjectSpec(
                         "child-cleanup-check", source, List.of("reference"), List.of(editable),
-                        List.of("/bin/sh", "spawn.sh", marker.toString()), 5, "子プロセスを残さないこと");
+                        List.of("/bin/sh", "spawn.sh", marker.toString()), 5, 5, "子プロセスを残さないこと");
                 ProjectRunner.Result spawned = runner.run(spawn, Map.of("app/Main.txt", "completed\n"));
                 require(spawned.started() && spawned.allPass(),
                         "子プロセス検査用scriptが正常終了しませんでした: " + spawned);

@@ -17,10 +17,10 @@ import java.util.Base64;
 public final class PasswordHasher {
     static final String LEGACY_ID = "sha256";
     static final String ID = "pbkdf2-sha256";
-    static final int MINIMUM_ITERATIONS = 100_000;
+    static final int MINIMUM_ITERATIONS = 600_000;
 
     private static final String ALGORITHM = "PBKDF2WithHmacSHA256";
-    private static final int ITERATIONS = 210_000;
+    private static final int ITERATIONS = 600_000;
     private static final int SALT_BYTES = 16;
     private static final int KEY_BITS = 256;
     private static final SecureRandom RANDOM = new SecureRandom();

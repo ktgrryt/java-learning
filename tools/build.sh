@@ -22,22 +22,35 @@ JQ_TARGET_RELEASE=21
 # `-Werror` にはしない ― 学習者が起動できなくなるのは割に合わない。
 JQ_LINT=(-Xlint:all)
 
-# 2026-07-21のJava CPU（Critical Patch Update）で公開された最低security baseline。
-# 四半期ごとのCPUに合わせて更新する。非LTSの22〜24は現在の更新対象外なので受け付けない。
+# 更新が続いている版と、その最低security baseline。**版の数字を書くのはここだけにする**
+# （READMEやガイドへ書き写すと、四半期ごとのCPUのたびに必ず食い違う）。
+# 新しいCPU（Critical Patch Update。1月・4月・7月・10月）が出たら、この2行を直す。
+# 表に無い古い版は更新が終わったものとして警告し、表より新しい版はそのまま受け付ける。
+JQ_JDK_BASELINE_LABEL="2026年10月CPU"
+JQ_JDK_BASELINES=(21.0.13 25.0.5 27.0.1)
+
 jq_jdk_meets_security_baseline() {
-  local raw="$1" feature update minimum
+  local raw="$1" feature update baseline newest=0
   if [[ ! "$raw" =~ ^([0-9]+)(\.0\.([0-9]+))? ]]; then
     return 1
   fi
   feature="${BASH_REMATCH[1]}"
   update="${BASH_REMATCH[3]:-0}"
-  case "$feature" in
-    21) minimum=12 ;;
-    25) minimum=4 ;;
-    26) minimum=2 ;;
-    *) (( feature > 26 )) && return 0 || return 1 ;;
-  esac
-  (( update >= minimum ))
+  for baseline in "${JQ_JDK_BASELINES[@]}"; do
+    newest="${baseline%%.*}"
+    if (( feature == newest )); then
+      (( update >= ${baseline##*.} ))
+      return
+    fi
+  done
+  (( feature > newest ))
+}
+
+# `javac 21.0.13` の行だけを読む。JAVA_TOOL_OPTIONS や _JAVA_OPTIONS があると、JVMは先に
+# 「Picked up JAVA_TOOL_OPTIONS: …」を出す。先頭の行を版として読むと、JDKがあるのに
+# 「見つかりません」で止まる（監視ツールや社内の設定が入ったPCで起きる）。
+jq_javac_version() {
+  "$1" -version 2>&1 | awk '$1 == "javac" { print $2; exit }'
 }
 
 # ---- 使うJDKを1つ決める ----------------------------------------------------
@@ -54,8 +67,10 @@ jq_resolve_jdk() {
   # security update済みのJDKが既にあるのに古いApple側の既定だけを見る事態を避ける。
   for home in \
       /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home/bin \
+      /opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home/bin \
       /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home/bin \
       /usr/local/opt/openjdk/libexec/openjdk.jdk/Contents/Home/bin \
+      /usr/local/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home/bin \
       /usr/local/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home/bin; do
     [[ -d "$home" ]] && candidates+=("$home")
   done
@@ -66,14 +81,14 @@ jq_resolve_jdk() {
 
   for bin in "${candidates[@]}"; do
     [[ -x "$bin/javac" && -x "$bin/java" ]] || continue
-    full_version="$("$bin/javac" -version 2>&1 | awk '{print $2}')"
+    full_version="$(jq_javac_version "$bin/javac")"
     version="${full_version%%.*}"
     [[ "$version" =~ ^[0-9]+$ ]] || continue
     (( version >= JQ_TARGET_RELEASE )) || continue
 
     JQ_JAVAC="$bin/javac"
     JQ_JAVA="$bin/java"
-    JQ_JDK_LABEL="$("$bin/javac" -version 2>&1) (release $JQ_TARGET_RELEASE)"
+    JQ_JDK_LABEL="javac $full_version (release $JQ_TARGET_RELEASE)"
     if ! jq_jdk_meets_security_baseline "$full_version"; then
       JQ_JDK_SECURITY_WARNING="$full_version"
     else
@@ -88,7 +103,7 @@ if ! jq_resolve_jdk; then
   echo "エラー: 対応するJDK ${JQ_TARGET_RELEASE} 以降が見つかりません。" >&2
   echo "" >&2
   echo "  javac が必要です（JRE だけでは足りません。あなたのコードをコンパイルするため）。" >&2
-  echo "  例: brew install openjdk@21（インストール後もsecurity updateを適用してください）" >&2
+  echo "  例: brew install openjdk@25（インストール後もsecurity updateを適用してください）" >&2
   echo "" >&2
   echo "  すでに入っている場合は、そのJDKの場所を指定してください:" >&2
   echo "    JQ_JAVA_HOME=/path/to/jdk ./run.sh" >&2
@@ -97,7 +112,7 @@ fi
 
 if [[ -n "$JQ_JDK_SECURITY_WARNING" ]]; then
   echo "警告: 使用するJDK $JQ_JDK_SECURITY_WARNING はsecurity updateが古い可能性があります。" >&2
-  echo "      2026年7月CPUのbaselineは JDK 21.0.12 / 25.0.4 / 26.0.2 以降です。" >&2
+  echo "      ${JQ_JDK_BASELINE_LABEL}のbaselineは JDK ${JQ_JDK_BASELINES[*]} 以降です。" >&2
   echo "      起動は続けますが、同じfeature versionの最新security updateを推奨します。" >&2
 fi
 

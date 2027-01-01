@@ -7548,6 +7548,7 @@
 
   var SAVE_DELAY_MS = 800;
   var SAVE_RETRY_MS = 5000;
+  var FIRST_DOWNLOAD_NOTE_MS = 20000;
 
   function queueSave(payload, delay) {
     var key = payload.lessonId + '#' + payload.taskId;
@@ -7688,6 +7689,20 @@
       .then(function () { setBusy(taskId, false, null, 'try'); revealResult(taskId); });
   }
 
+  /**
+   * サーバーやライブラリを使う問題は、初めて動かすときだけ取得に数分かかる（Open Libertyで
+   * 約400MB）。止まったように見えるので、長引いたときだけ理由を出す。2回目からは短いので出ない。
+   */
+  function noteFirstDownload(result, workspace) {
+    if (!workspace || !workspace.downloadsOnFirstRun) { return; }
+    setTimeout(function () {
+      var spinner = result.querySelector('.spinner');
+      if (!spinner) { return; }   // もう終わっている
+      spinner.insertAdjacentHTML('afterend', '<p class="result-lead">初めて動かすときは、必要な部品を'
+        + 'ダウンロードするので、回線によっては数分かかります。このままお待ちください。</p>');
+    }, FIRST_DOWNLOAD_NOTE_MS);
+  }
+
   function submit(taskId) {
     if (busyTask) { return; }
     var review = isReviewing();
@@ -7705,6 +7720,7 @@
     };
     if (task && (task.type === 'project' || task.type === 'runtime-lab')) {
       payload.files = editors[taskId].getFiles();
+      noteFirstDownload(result, task.runtimeLab || task.project);
     } else {
       payload.code = editors[taskId].getValue();
     }

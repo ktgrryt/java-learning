@@ -9,6 +9,9 @@ import java.util.Map;
 /**
  * 既存labを一時コピーして、複数ファイルを編集・検証する問題の定義。
  * sourceDir と除外対象はサーバー側だけが使い、ブラウザへは渡さない。
+ *
+ * @param firstRunTimeoutSeconds まだ一度も終わりまで動いていないときの上限。サーバーやライブラリの
+ *                               取得（Open Libertyで約400MB）を、解答の時間切れと取り違えないため
  */
 public record ProjectSpec(
         String name,
@@ -17,6 +20,7 @@ public record ProjectSpec(
         List<ProjectFile> files,
         List<String> command,
         int timeoutSeconds,
+        int firstRunTimeoutSeconds,
         String verification) {
 
     public Map<String, Object> toPublicJson() {
@@ -29,6 +33,7 @@ public record ProjectSpec(
             publicFiles.add(file.toPublicJson());
         }
         json.put("files", publicFiles);
+        json.put("downloadsOnFirstRun", firstRunTimeoutSeconds > timeoutSeconds);
         json.put("fileCount", files.size());
         json.put("editableFileCount", editableFiles().size());
         return json;

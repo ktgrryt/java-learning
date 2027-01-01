@@ -13,7 +13,8 @@ show() {
   sed 's/^JQ_CHECK/JQ-CHECK/' "$2"
 }
 
-# jlinkはJDK同梱のJMODから縮小ランタイムを組み立てる。JMODを含まない配布物では作れない。
+# jlinkは、ふつうJDK同梱のJMODから縮小ランタイムを組み立てる。JDK 24からは、JMODを同梱せず
+# JDK自身を材料にできる配布物もある（jlink --help の最後に enabled と出る）。
 jdk_home=''
 if [ -n "${JAVA_HOME:-}" ] && [ -d "$JAVA_HOME/jmods" ]; then
   jdk_home="$JAVA_HOME"
@@ -24,8 +25,14 @@ else
     jdk_home="$(cd "$(dirname "$real_javac")/.." 2>/dev/null && pwd)"
   fi
 fi
-if [ -z "$jdk_home" ] || [ ! -d "$jdk_home/jmods" ]; then
-  message='このJDKにはjmodsが無いため縮小ランタイムを作れません。任意課題なので★には影響しません'
+module_path=''
+if [ -n "$jdk_home" ] && [ -d "$jdk_home/jmods" ]; then
+  module_path="$jdk_home/jmods:out/mods"
+elif jlink --help 2>/dev/null | grep -q 'run-time image enabled'; then
+  module_path='out/mods'
+fi
+if [ -z "$module_path" ]; then
+  message='このJDKにはjlinkの材料（jmods）が無いため縮小ランタイムを作れません。任意課題なので★には影響しません'
   bad jlink-module-compile "$message"
   bad jlink-image "$message"
   bad jlink-modules "$message"
@@ -46,7 +53,7 @@ fi
 # 2. 縮小ランタイムを組み立てる
 linked=0
 if [ "$compiled" -eq 1 ] \
-    && jlink --module-path "$jdk_home/jmods:out/mods" --add-modules example.tools \
+    && jlink --module-path "$module_path" --add-modules example.tools \
         --output out/runtime >out/jlink.log 2>&1 \
     && [ -x out/runtime/bin/java ]; then
   linked=1

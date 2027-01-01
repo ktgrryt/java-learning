@@ -68,7 +68,8 @@ runtime/bin/java -m example.tools/example.tools.ToolDemo
 > ⚠️ `jlink` はJDKによって失敗します。IBM Semeru 21 (OpenJ9) では
 > `エラー: invalid section: __MACOSX` で止まりました（同じ手順が Semeru 25.0.3 では通ります）。
 > HotSpot 系（Homebrewの `openjdk` など）でも通ります。`jlink` を試すときはJDKを替えてください。
-> `jmods` を同梱しないJDKでも失敗します。だから教材側でも任意発展として分けています。
+> `jmods` を同梱しないJDKでは失敗します（JDK 24からは、同梱しなくても作れる配布物があります。
+> `jlink --help` の最後に `Linking from run-time image enabled` と出ます）。だから教材側でも任意発展として分けています。
 
 ## 確認すること
 

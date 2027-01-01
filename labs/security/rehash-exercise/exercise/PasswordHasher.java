@@ -10,16 +10,16 @@ import java.security.NoSuchAlgorithmException;
  *
  * TODO 1: hash は PBKDF2（`PBKDF2WithHmacSHA256`）で導出し、利用者ごとのソルトを付ける。
  *         保存値は `pbkdf2-sha256$<反復回数>$<Base64のsalt>$<Base64の導出値>` の形にする。
- *         反復回数は100000以上にする。
+ *         反復回数は600000以上にする。
  * TODO 2: verify は新形式に加え、旧形式 `sha256$<hex>` も照合できるようにする。
  *         移行の途中でも既存利用者がログインできなくならないようにするため。
- * TODO 3: needsRehash は、旧形式か、反復回数が100000未満の新形式なら true を返す。
+ * TODO 3: needsRehash は、旧形式か、反復回数が600000未満の新形式なら true を返す。
  *         ログインに成功した利用者だけを新形式へ入れ替えるために使う。
  */
 public final class PasswordHasher {
     static final String LEGACY_ID = "sha256";
     static final String ID = "pbkdf2-sha256";
-    static final int MINIMUM_ITERATIONS = 100_000;
+    static final int MINIMUM_ITERATIONS = 600_000;
 
     private PasswordHasher() {
     }

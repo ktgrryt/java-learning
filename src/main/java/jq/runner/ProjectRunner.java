@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -27,6 +28,8 @@ public final class ProjectRunner {
     public static final int FILE_LIMIT_CHARS = 80_000;
     public static final int TOTAL_LIMIT_CHARS = 300_000;
     private static final int OUTPUT_LIMIT_BYTES = 60_000;
+    /** このアプリを起動してから、一度でも終わりまで動いたlab（→ {@link #timeoutSeconds}）。 */
+    private static final Set<Path> FINISHED_ONCE = ConcurrentHashMap.newKeySet();
 
     public Result run(ProjectSpec spec, Map<String, String> submittedFiles) {
         return run(spec, submittedFiles, Map.of());
@@ -136,6 +139,7 @@ public final class ProjectRunner {
         builder.environment().put("CI", "true");
         builder.environment().put("NO_COLOR", "1");
         useUtf8Locale(builder.environment());
+        JvmOptions.moveToMaven(builder.environment());
         builder.environment().putAll(environment);
         // 非対話bashの起動時hookを継承し、固定wrapperの外で任意scriptを実行しない。
         builder.environment().remove("BASH_ENV");
@@ -153,8 +157,9 @@ public final class ProjectRunner {
         boolean timedOut = false;
         int exitCode;
         try {
-            if (process.waitFor(spec.timeoutSeconds(), TimeUnit.SECONDS)) {
+            if (process.waitFor(timeoutSeconds(spec), TimeUnit.SECONDS)) {
                 exitCode = process.exitValue();
+                FINISHED_ONCE.add(spec.sourceDir());
             } else {
                 destroyRoot(process);
                 closeProcessOutput(process);
@@ -173,6 +178,18 @@ public final class ProjectRunner {
         pump.finish();
         return new Result(true, !timedOut && exitCode == 0, timedOut, exitCode,
                 pump.text(), pump.truncated(), "", elapsedMs(startedAt));
+    }
+
+    /**
+     * 今回の上限。初めて動かすときは部品の取得があるので、長いほうを使う。
+     *
+     * <p>取得済みかどうかはMavenの保存先を見ないと分からないため、「このアプリを起動してから、
+     * 一度でも終わりまで動いたか」で代える。取得済みなのに長いほうを使っても、早く終わる実行の
+     * 待ち時間は変わらない。
+     */
+    static int timeoutSeconds(ProjectSpec spec) {
+        return FINISHED_ONCE.contains(spec.sourceDir())
+                ? spec.timeoutSeconds() : spec.firstRunTimeoutSeconds();
     }
 
     private static String toolError(String executable, IOException e) {

@@ -694,6 +694,11 @@ public final class ContentLoader {
             throw new IllegalStateException(where + " の timeoutSeconds は1〜"
                     + maximumTimeout + "にしてください");
         }
+        int firstRunTimeoutSeconds = MiniJson.intOf(spec, "firstRunTimeoutSeconds", timeoutSeconds);
+        if (firstRunTimeoutSeconds < timeoutSeconds || firstRunTimeoutSeconds > 600) {
+            throw new IllegalStateException(where
+                    + " の firstRunTimeoutSeconds は timeoutSeconds〜600 にしてください");
+        }
         return new ProjectSpec(
                 MiniJson.str(spec, "name", sourceDir.getFileName().toString()),
                 sourceDir,
@@ -701,6 +706,7 @@ public final class ContentLoader {
                 List.copyOf(files),
                 List.copyOf(command),
                 timeoutSeconds,
+                firstRunTimeoutSeconds,
                 MiniJson.requireStr(spec, "verification"));
     }
 

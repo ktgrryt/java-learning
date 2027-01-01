@@ -95,7 +95,8 @@ def main():
                   f'  {" ".join(d["files"])}')
 
     print()
-    for feature, want in zip((21, 25, 26), baseline):
+    for want in baseline:
+        feature = int(want.split('.')[0])
         latest = fetch_jdk(feature)
         if latest is None:
             print(f'  JDK {feature} の最新GA: 取得できません（通信）')
@@ -221,8 +222,10 @@ def resolve(version, properties):
 
 def collect_jdk_baseline():
     text = pathlib.Path('tools/build.sh').read_text(encoding='utf-8')
-    m = re.search(r'baselineは JDK ([\d.]+) / ([\d.]+) / ([\d.]+)', text)
-    return list(m.groups()) if m else []
+    m = re.search(r'^JQ_JDK_BASELINES=\(([\d. ]+)\)', text, re.MULTILINE)
+    if not m:
+        sys.exit('tools/build.sh に JQ_JDK_BASELINES が見つかりません')
+    return m.group(1).split()
 
 
 def fetch_versions(coord):

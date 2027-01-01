@@ -97,7 +97,10 @@ public final class PreflightRunner {
     static CheckResult runTool(PreflightCheck check, List<String> command) {
         Process process;
         try {
-            process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
+            // 「Picked up JAVA_TOOL_OPTIONS: …」の中の数字を、道具の版として読まないため
+            JvmOptions.remove(builder.environment());
+            process = builder.start();
         } catch (IOException e) {
             return failed(check, "見つかりません", command.get(0) + " を起動できませんでした。");
         }
