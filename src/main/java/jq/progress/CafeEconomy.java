@@ -919,7 +919,7 @@ final class CafeEconomy {
             return afterAnswer(CafeAward.NONE, taskKey, false);
         }
         if (cafeReviewEarlyPaid >= REVIEW_EARLY_REWARD_TASKS_PER_DAY) {
-            // 早めの復習の枠は使い切っても、寄せ書きは届く。先に印を付けるのは、寄せ書きがあるときだけ
+            // 早めの復習の枠は使い切っても、感謝の手紙のコインは届く。先に印を付けるのは、手紙があるときだけ
             return afterAnswer(CafeAward.NONE, taskKey,
                     thanksCash() > 0 && cafeReviewPaidTasks.add(taskKey));
         }
@@ -946,16 +946,16 @@ final class CafeEconomy {
                 ? CafeCatalog.FRONTIER.get(cafeFrontierOpened) : null;
     }
 
-    /** 常連さんの寄せ書きが、正解1問ごとに届ける額。まだ無ければ0。 */
+    /** 感謝の手紙が、正解1問ごとに届ける額。まだ無ければ0。 */
     private double thanksCash() {
         CafeItem letter = ownedItemWithEffect("thanks_trillion");
         return letter == null ? 0 : letter.effectValue("thanks_trillion") * 1e12;
     }
 
     /**
-     * 問題に正解したあとの、全問制覇のお楽しみ。寄せ書きのコインを足し、次の店の工事を進める。
+     * 問題に正解したあとの、全問制覇のお楽しみ。感謝の手紙のコインを足し、次の店の工事を進める。
      *
-     * <p>寄せ書きは倍率の外で足し、初めて解いた問題にも復習にも同じだけ付ける。復習だけに付けると、
+     * <p>手紙のコインは倍率の外で足し、初めて解いた問題にも復習にも同じだけ付ける。復習だけに付けると、
      * 新しい問題が増えたときに、解くより復習を回すほうが得になってしまう。</p>
      *
      * @param firstToday きょうこの問題で受け取るのが初めてか

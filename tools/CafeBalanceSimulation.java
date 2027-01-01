@@ -115,7 +115,7 @@ public final class CafeBalanceSimulation {
         }
 
         /**
-         * 完走した時点で買えるスペシャルアイテム数（全問制覇で自動で届く「常連さんの寄せ書き」を除く25種）。
+         * 完走した時点で買えるスペシャルアイテム数（全問制覇で自動で届く「感謝の手紙」を除く25種）。
          * 復習なし・1日完走（plain）では復習専用の3種（思い出しのマドレーヌ／復習ブーストブレンド／復習ノート）以外の22種。
          * 復習あり・7日連続（reviewer）では25種すべて。
          */
@@ -594,7 +594,7 @@ public final class CafeBalanceSimulation {
      * 全問制覇したときにコインを使い切っていた人でも、復習だけで次の店を開ける。
      *
      * <p>いちばん届きにくい形で数える: 残高は0、期限の来た復習は1問も無く、早めの復習の枠も使い切っている。
-     * それでも寄せ書きだけで着工でき、違う問題の正解で開店する。</p>
+     * それでも感謝の手紙のコインだけで着工でき、違う問題の正解で開店する。</p>
      */
     private static void verifyFrontierReachable(Curriculum curriculum, Path finished,
                                                 ProgressStore.CafeLearningProgress learning) throws Exception {

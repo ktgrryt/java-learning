@@ -4900,7 +4900,7 @@
     return !!(cafe.frontier && cafe.allCleared && !cafe.frontier.building && cafe.cash >= cafe.frontier.cost);
   }
 
-  /** 正解1問ごとに、寄せ書きから届くコイン。まだ持っていなければ0。 */
+  /** 正解1問ごとに、感謝の手紙で届くコイン。まだ持っていなければ0。 */
   function thanksCash() {
     return (cafeState().items || []).reduce(function (sum, item) {
       return sum + (item.owned ? item.effects || [] : []).reduce(function (each, effect) {
@@ -4934,7 +4934,7 @@
         : cafe.allCleared
           ? '<button class="primary-btn" id="cafeFrontierBtn"' + (short > 0 ? ' disabled' : '') + '>' + cafeNumberText(site.cost) + 'コインで着工する</button>'
             + (short > 0 ? '<p class="cafe-frontier-short">あと ' + cafeNumberText(short) + 'コイン'
-              + (gift > 0 ? '。寄せ書きのコインだけでも、あと' + numberText(Math.ceil(short / gift)) + '問の正解で届きます' : '') + '</p>' : '')
+              + (gift > 0 ? '。感謝の手紙のコインだけでも、あと' + numberText(Math.ceil(short / gift)) + '問の正解で届きます' : '') + '</p>' : '')
           : '') +
       '</div></section>';
   }
@@ -9712,7 +9712,7 @@
   }
 
   /**
-   * 全問制覇した人への手紙。達成した瞬間に出し、あとからは「スペシャルアイテム」の寄せ書きのカードで読み返せる。
+   * 全問制覇した人への手紙。達成した瞬間に出し、あとからは「スペシャルアイテム」の「感謝の手紙」のカードで読み返せる。
    * 章数・問題数はカリキュラムから取る（章を足しても文言が古びないように）。あとで問題が増えた人が読み返したときは、数を出さない。
    */
   function showThanksLetter() {
@@ -9727,7 +9727,7 @@
       + 'ここまで書いてきたコードは、もうあなたの力です。</p>'
       + '<p>最初の小さな屋台から、ここまで一緒に歩いてくださって、本当にありがとうございました。</p>'
       + '<p class="letter-sign">Java Café 店員・常連一同</p>'
-      + '<div class="letter-gift"><b>お礼の贈り物「常連さんの寄せ書き」</b>問題に正解するたび、常連さんから'
+      + '<div class="letter-gift"><b>この手紙は、お店の棚に飾っておきます</b>これからは問題に正解するたび、常連さんから'
       + cafeNumberText(thanksCash()) + 'コインが届きます。復習でも届きます（同じ問題は1日1回）。'
       + (site && !site.building ? '<br>新しい星に、次の店も建てられるようになりました。とっておきの飾りも増えています。' : '') + '</div>',
       site ? [{ label: '次の店を見る', run: function () {

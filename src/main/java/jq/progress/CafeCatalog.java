@@ -76,11 +76,11 @@ final class CafeCatalog {
      * {@link #LEVELS} の続きの店。売れる杯数は、前の店と同じにしてある。ここで増やすと、あとで足す教材の
      * 報酬までふくらみ、価格の調整が追いつかなくなる。
      *
-     * <p>着工の費用は、コインを使い切った人でも「常連さんの寄せ書き」の60問ぶんで届く額。</p>
+     * <p>着工の費用は、コインを使い切った人でも「感謝の手紙」の100問ぶんで届く額。</p>
      */
     static final List<FrontierShop> FRONTIER = List.of(
             new FrontierShop(new CafeLevel(17, "未踏の星の開拓カフェ", 655, 256_000),
-                    300_000_000_000_000_000L, 100, 3));
+                    100_000_000_000_000_000L, 100, 3));
 
     /** 公開中の問題を全部解いた印。一度付いたら、あとで問題が増えても消さない。 */
     static final String ALL_CLEARED = "complete_all";
@@ -428,11 +428,12 @@ final class CafeCatalog {
                     15_000_000_000_000_000L, 0, 0L, "part:business-capstone",
                     List.of(fx("part_reward_percent_3", 100))),
             // ── 全問制覇の贈り物。自動で届く ──
-            // 額は倍率を掛けずに足す。コインを使い切った人も、たくさん残した人も、同じ歩みで次の店に届く
-            new CafeItem("thanks_letter", "常連さんの寄せ書き", "💌",
-                    "全問制覇のお祝い · 問題に正解するたび、常連さんから5,000兆コイン（復習は同じ問題につき1日1回）",
+            // 額は、終盤の復習1問（約330兆）の3倍ほど。これより大きいと、コンボや大当たりのうれしさが埋もれる。
+            // 倍率を掛けずに足す。コインを使い切った人も、たくさん残した人も、同じ歩みで次の店に届く
+            new CafeItem("thanks_letter", "感謝の手紙", "💌",
+                    "全問制覇のお祝い · 問題に正解するたび、常連さんから1,000兆コイン（復習は同じ問題につき1日1回）",
                     0L, 0, 0L, "complete_all",
-                    List.of(fx("thanks_trillion", 5_000))));
+                    List.of(fx("thanks_trillion", 1_000))));
 
     /** 達成型アイテムの解放条件。画面のカードや未発見図鑑のヒントにそのまま出す。 */
     static final Map<String, String> ACHIEVEMENT_NOTES = Map.ofEntries(

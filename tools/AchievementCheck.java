@@ -252,11 +252,11 @@ public final class AchievementCheck {
         System.out.println((expected ? "解放された  " : "まだ出ない  ") + label);
     }
 
-    /** ── 13. 全問制覇のあと: 寄せ書きが届き、次の店を自分で建てられる。一度できるようになったことは、教材が増えても変わらない ── */
+    /** ── 13. 全問制覇のあと: 感謝の手紙が届き、次の店を自分で建てられる。一度できるようになったことは、教材が増えても変わらない ── */
     private static void afterAllCleared() throws Exception {
         int all = 680;
         Path file = Files.createTempDirectory("jq-frontier-").resolve("progress.json");
-        Files.writeString(file, lookProgress(all, "").replace("\"cash\":1000000", "\"cash\":300000000000000000"));
+        Files.writeString(file, lookProgress(all, "").replace("\"cash\":1000000", "\"cash\":100000000000000000"));
         ProgressStore p = new ProgressStore(file);
         check("最高ランクでも、次の店の名前は一覧の外で「これから」になっている",
                 number(cafeOf(p).get("level")) == 16L && frontier(p) != null && !(boolean) cafeOf(p).get("allCleared"), true);
@@ -269,15 +269,15 @@ public final class AchievementCheck {
         check("まだ1問残っていれば、全問制覇にならない", p.ensureCafeCompletionCatchUp(all, all + 1) == 0
                 && !(boolean) cafeOf(p).get("allCleared"), true);
         p.ensureCafeCompletionCatchUp(all, all);
-        check("全問制覇で、寄せ書きが自動で届く", ownsLetter(p), true);
+        check("全問制覇で、感謝の手紙が自動で届く", ownsLetter(p), true);
         ProgressStore.CafeAward fresh = p.rewardTask(ZERO, "t0#1");
-        check("寄せ書きは、新しい問題の正解にも付く", fresh.itemEvents().stream().anyMatch(e -> e.contains("寄せ書き")), true);
+        check("感謝の手紙は、新しい問題の正解にも付く", fresh.itemEvents().stream().anyMatch(e -> e.contains("感謝の手紙")), true);
         double before = cafeCash(p);
         ProgressStore.CafeAward review = p.rewardReview(ZERO, "t1#1", true);
-        check("寄せ書きは、復習に 5,000兆コインを足す", review.cash() >= 5e15 && Math.abs(cafeCash(p) - before - review.cash()) <= 64, true);
+        check("感謝の手紙は、復習に 1,000兆コインを足す", review.cash() >= 1e15 && Math.abs(cafeCash(p) - before - review.cash()) <= 64, true);
         check("同じ問題の復習は、1日に1回だけ", p.rewardEarlyReview(ZERO, "t1#1", true).cash() == 0, true);
         for (int i = 2; i < 12; i++) {
-            check("早めの復習の枠を使い切っても、寄せ書きは届く", p.rewardEarlyReview(ZERO, "t" + i + "#1", true).cash() >= 5e15, true);
+            check("早めの復習の枠を使い切っても、感謝の手紙は届く", p.rewardEarlyReview(ZERO, "t" + i + "#1", true).cash() >= 1e15, true);
         }
 
         // 教材が増えても、できるようになったことは取り消さない
@@ -554,7 +554,7 @@ public final class AchievementCheck {
             check("未完走では記念品を贈らない",
                     catchUp.ensureCafeCompletionCatchUp(474, 475) == 0, true);
             int granted = catchUp.ensureCafeCompletionCatchUp(475, 475);
-            check("完走時に節目型5アイテムと、常連さんの寄せ書きを贈る", granted == MILESTONE_ITEMS.size() + 1, true);
+            check("完走時に節目型5アイテムと、感謝の手紙を贈る", granted == MILESTONE_ITEMS.size() + 1, true);
             check("完走記念品は重複しない",
                     catchUp.ensureCafeCompletionCatchUp(475, 475) == 0, true);
 

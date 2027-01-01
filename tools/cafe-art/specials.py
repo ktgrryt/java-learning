@@ -405,32 +405,33 @@ def notebook(g):
 
 
 def thanks(g):
-    """常連さんの寄せ書き。全問制覇のお祝いに、みんなのことばを書いた大きな色紙。"""
+    """感謝の手紙。封筒から便せんがのぞき、赤いハートの封ろうが付く。"""
     P = plinth(at(RT, 3.5, 60, 0), .3, .6)
     wd = wood('#8a5b3a', 'z')
-    box(P, (0, .02, .05), (.5, .2, .07), wd, .015)
-    B = P @ T((0, .0, .56)) @ R(-12, 'X')
-    box(B, (0, .02, 0), (1.06, .05, .98), gold(), .012)
-    box(B, (0, -.006, 0), (.98, .03, .9), mat('#fffaf0', .8, var=.02), .008)
-    cs = ('#d9584a', '#2f8f86', '#4f6fb0', '#b0603a', '#7a5aa8', '#d9862f', '#3f8a5a', '#c04a78')
-    for i, c in enumerate(cs):          # まわりに8人ぶんのことば
-        a = math.radians(i * 45 + 22)
-        Q = B @ T((.34 * math.cos(a), -.026, .31 * math.sin(a))) @ R(-10 + 7 * (i % 4), 'Y')
-        m = mat(c, .7, var=0, ao=0)
-        boxes([((.01 * (j % 2), 0, .045 - .04 * j), (.2 - .05 * ((i + j) % 3), .006, .017)) for j in range(3)], m, Q, 0)
-    def heart(M, s, m):
-        p = [(s * .058 * 16 * math.sin(u) ** 3 / 16, s * .058 * (13 * math.cos(u) - 5 * math.cos(2 * u) - 2 * math.cos(3 * u) - math.cos(4 * u)) / 16) for u in (2 * math.pi * i / 36 for i in range(36))]
-        kit.prism(p[::-1], 0, .014, m, M @ R(90, 'X'), .002)
-    cup(B @ T((0, -.05, -.11)) @ R(20), .24, '#d9604a', saucer=False, seg=24)
-    heart(B @ T((0, -.03, .1)), 1.9, mat('#e9466a', .4, coat=.5, emit=.25))
-    for x, z, s in ((-.43, .38, .8), (.43, -.38, .8), (-.42, -.39, .6), (.42, .39, .6)):
-        heart(B @ T((x, -.026, z)), s, mat('#f08aa4', .5, emit=.15))
-    R_ = B @ T((.4, -.05, .46))         # 角のリボン
-    rd = mat('#d9463a', .5, coat=.3)
-    for s in (-1, 1):
-        ball(R_ @ R(s * 24, 'Y') @ T((s * .1, 0, 0)), .1, rd, 2, (1.05, .4, .62))
-        box(R_ @ R(s * 22, 'Y') @ T((s * .02, -.01, -.14)), (0, 0, 0), (.05, .012, .22), rd, .003)
-    ball(R_ @ T((0, -.02, 0)), .045, rd, 2)
+    box(P, (0, .02, .05), (.6, .24, .07), wd, .015)
+    B = P @ T((0, 0, .1)) @ R(-10, 'X')
+
+    def sheet(pts, y, thick, m):        # 正面を向いた板。y が小さいほど手前
+        kit.prism(pts, 0, thick, m, B @ T((0, y, 0)) @ R(90, 'X'), .004)
+
+    def heart(x, z, y, s, m):
+        p = [(x + s * .058 * math.sin(u) ** 3, z + s * .058 * (13 * math.cos(u) - 5 * math.cos(2 * u) - 2 * math.cos(3 * u) - math.cos(4 * u)) / 16)
+             for u in (2 * math.pi * i / 36 for i in range(36))]
+        sheet(p[::-1], y, .03, m)
+    env, fold, lining = mat('#f0c9a0', .75, var=.02), mat('#e2b184', .75, var=.02), mat('#d9584a', .7, var=0)
+    W, H = .54, .62
+    sheet([(-W, H), (W, H), (0, 1.06)], .06, .02, lining)       # 開いたふたの裏
+    sheet([(-W, 0), (W, 0), (W, H), (-W, H)], .05, .02, env)
+    sheet([(-.44, .1), (.44, .1), (.44, 1.14), (-.44, 1.14)], .02, .02, mat('#fffaf0', .8, var=.01))       # 便せん
+    ink = mat('#8a6a52', .7, var=0, ao=0)
+    for k, w in enumerate((.5, .64, .58)):
+        box(B, (-.34 + w / 2, -.004, .86 - .1 * k), (w, .008, .03), ink, 0)
+    heart(.0, 1.0, .004, 1.5, mat('#e9466a', .4, coat=.5, emit=.2))
+    sheet([(-W, 0), (0, .36), (-W, H)], -.01, .02, fold)
+    sheet([(W, 0), (W, H), (0, .36)], -.01, .02, fold)
+    sheet([(-W, 0), (W, 0), (.0, .42)], -.03, .02, env)
+    cyl(B @ T((0, -.05, .36)) @ R(90, 'X'), .13, 0, .035, mat('#c43a32', .35, coat=.6), 28)       # 封ろう
+    heart(0, .36, -.08, 1.25, mat('#f2a08c', .4, coat=.4, emit=.1))
 
 
 def hq(g):
