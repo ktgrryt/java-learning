@@ -758,7 +758,11 @@ public final class AchievementCheck {
                     "review.json", "parts.json", "catch-up.json" }) {
                 Files.deleteIfExists(dir.resolve(name));
             }
-            Files.deleteIfExists(dir);
+            try {
+                Files.deleteIfExists(dir);
+            } catch (java.nio.file.DirectoryNotEmptyException ignored) {
+                // 裏の自動保存が、消した直後に書き戻すことがある。一時ディレクトリの残りは判定に関係ない
+            }
         }
     }
 }

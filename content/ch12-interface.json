@@ -520,61 +520,36 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "できることを1つ足します。**`implements` は、あとからいくつでも増やせます。** 「研修に関われる」という約束 `Trainable` は、ひな形にあります。\n\n1. `Manager` … `implements` に `Trainable` を足し、`train()` を実装する（`田中は研修を企画` の形を返す）\n2. `Senior` … `implements Trainable` を足し、`train()` を実装する（`佐藤は研修を担当` の形を返す）\n\n`Staff` は変えません。`main` は、`Trainable` である人だけ `train()` の結果を出力します。\n\n入力は、1行目に人数 `k`（`1` 以上）、続く `k` 行に「種類 名前 給与」（`M` が Manager、`E` が Senior、`S` が Staff。給与は `0` 以上の整数）です。`3` / `M 田中 500000` / `E 佐藤 400000` / `S 鈴木 300000` なら、出力はこうです。\n\n```\n田中 管理職 支給 550000\n田中は研修を企画\n佐藤 先輩 支給 400000\n佐藤は研修を担当\n鈴木 一般 支給 300000\n合計 1250000\n研修できる人 2人\n```",
-          "starterCode": "import java.util.Scanner;\n\nabstract class Employee {\n    protected final String name;\n    protected final int salary;\n\n    Employee(String name, int salary) {\n        this.name = name;\n        this.salary = salary;\n    }\n\n    abstract String role();\n}\n\ninterface Bonusable {\n    int bonus();\n}\n\ninterface Trainable {\n    String train();\n}\n\n// ① implements に Trainable を足す\nclass Manager extends Employee implements Bonusable {\n    Manager(String name, int salary) {\n        super(name, salary);\n    }\n\n    @Override\n    String role() {\n        return \"管理職\";\n    }\n\n    @Override\n    public int bonus() {\n        return salary / 10;\n    }\n\n    // ① train() を実装する\n}\n\n// ② implements Trainable を足す\nclass Senior extends Employee {\n    Senior(String name, int salary) {\n        super(name, salary);\n    }\n\n    @Override\n    String role() {\n        return \"先輩\";\n    }\n\n    // ② train() を実装する\n}\n\nclass Staff extends Employee {\n    Staff(String name, int salary) {\n        super(name, salary);\n    }\n\n    @Override\n    String role() {\n        return \"一般\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        Employee[] list = new Employee[k];\n\n        for (int i = 0; i < k; i++) {\n            String type = sc.next();\n            String name = sc.next();\n            int salary = sc.nextInt();\n            if (type.equals(\"M\")) {\n                list[i] = new Manager(name, salary);\n            } else if (type.equals(\"E\")) {\n                list[i] = new Senior(name, salary);\n            } else {\n                list[i] = new Staff(name, salary);\n            }\n        }\n\n        int sum = 0;\n        int count = 0;\n\n        for (Employee e : list) {\n            int pay = e.salary;\n            if (e instanceof Bonusable b) {\n                pay += b.bonus();\n            }\n            System.out.println(e.name + \" \" + e.role() + \" 支給 \" + pay);\n            sum += pay;\n\n            if (e instanceof Trainable t) {\n                System.out.println(t.train());\n                count++;\n            }\n        }\n\n        System.out.println(\"合計 \" + sum);\n        System.out.println(\"研修できる人 \" + count + \"人\");\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "3人",
-              "stdin": "3\nM 田中 500000\nE 佐藤 400000\nS 鈴木 300000",
-              "expected": "田中 管理職 支給 550000\n田中は研修を企画\n佐藤 先輩 支給 400000\n佐藤は研修を担当\n鈴木 一般 支給 300000\n合計 1250000\n研修できる人 2人"
-            },
-            {
-              "label": "一般だけ",
-              "stdin": "1\nS x 100",
-              "expected": "x 一般 支給 100\n合計 100\n研修できる人 0人"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "賞与が切り捨てられる",
-              "stdin": "1\nM A 105",
-              "expected": "A 管理職 支給 115\nAは研修を企画\n合計 115\n研修できる人 1人"
-            },
-            {
-              "label": "給与 0",
-              "stdin": "2\nM B 0\nE C 0",
-              "expected": "B 管理職 支給 0\nBは研修を企画\nC 先輩 支給 0\nCは研修を担当\n合計 0\n研修できる人 2人"
-            },
-            {
-              "label": "賞与が 0 になる",
-              "stdin": "1\nM D 9",
-              "expected": "D 管理職 支給 9\nDは研修を企画\n合計 9\n研修できる人 1人"
-            },
-            {
-              "label": "先輩が2人",
-              "stdin": "3\nE p 1\nE q 2\nS r 3",
-              "expected": "p 先輩 支給 1\npは研修を担当\nq 先輩 支給 2\nqは研修を担当\nr 一般 支給 3\n合計 6\n研修できる人 2人"
-            },
-            {
-              "label": "4人",
-              "stdin": "4\nS a 1000\nM b 1000\nE c 500\nM d 505",
-              "expected": "a 一般 支給 1000\nb 管理職 支給 1100\nbは研修を企画\nc 先輩 支給 500\ncは研修を担当\nd 管理職 支給 555\ndは研修を企画\n合計 3155\n研修できる人 3人"
-            }
-          ],
+          "type": "project",
+          "task": "できることを1つ足します。**`implements` は、あとからいくつでも増やせます。** 「研修に関われる」という約束は、`src/Trainable.java` にあります。\n\n編集する2つのファイルで、`implements` に `Trainable` を足して、`train()` を実装してください。\n\n| ファイル | `train()` が返す文字列 |\n|---|---|\n| `src/Manager.java` | `田中は研修を企画` の形 |\n| `src/Senior.java` | `佐藤は研修を担当` の形 |\n\n`Main` は、`Trainable` である人だけ `train()` の結果を出力します。\n\n入力は、1行目に人数 `k`（`1` 以上）、続く `k` 行に「種類 名前 給与」（`M` が Manager、`E` が Senior、`S` が Staff。給与は `0` 以上の整数）です。`3` / `M 田中 500000` / `E 佐藤 400000` / `S 鈴木 300000` なら、出力はこうです。\n\n```\n田中 管理職 支給 550000\n田中は研修を企画\n佐藤 先輩 支給 400000\n佐藤は研修を担当\n鈴木 一般 支給 300000\n合計 1250000\n研修できる人 2人\n```",
+          "project": {
+            "name": "training-role-exercise",
+            "source": "labs/basics/training-role-exercise",
+            "exclude": [
+              "reference"
+            ],
+            "command": [
+              "./run-tests.sh"
+            ],
+            "timeoutSeconds": 60,
+            "verification": "研修できる人だけが数えられ、支給額はこれまでと変わらない",
+            "editableFiles": [
+              {
+                "path": "src/Manager.java",
+                "solutionPath": "reference/src/Manager.java"
+              },
+              {
+                "path": "src/Senior.java",
+                "solutionPath": "reference/src/Senior.java"
+              }
+            ]
+          },
           "hints": [
             "`Manager` は `implements Bonusable, Trainable` と、カンマで区切って並べます。",
             "`train()` は `@Override` を付けて `public String train() { return name + \"は研修を企画\"; }` です。",
             "`Senior` は `class Senior extends Employee implements Trainable {` です。`extends` が先になります。"
           ],
-          "solution": "import java.util.Scanner;\n\nabstract class Employee {\n    protected final String name;\n    protected final int salary;\n\n    Employee(String name, int salary) {\n        this.name = name;\n        this.salary = salary;\n    }\n\n    abstract String role();\n}\n\ninterface Bonusable {\n    int bonus();\n}\n\ninterface Trainable {\n    String train();\n}\n\nclass Manager extends Employee implements Bonusable, Trainable {\n    Manager(String name, int salary) {\n        super(name, salary);\n    }\n\n    @Override\n    String role() {\n        return \"管理職\";\n    }\n\n    @Override\n    public int bonus() {\n        return salary / 10;\n    }\n\n    @Override\n    public String train() {\n        return name + \"は研修を企画\";\n    }\n}\n\nclass Senior extends Employee implements Trainable {\n    Senior(String name, int salary) {\n        super(name, salary);\n    }\n\n    @Override\n    String role() {\n        return \"先輩\";\n    }\n\n    @Override\n    public String train() {\n        return name + \"は研修を担当\";\n    }\n}\n\nclass Staff extends Employee {\n    Staff(String name, int salary) {\n        super(name, salary);\n    }\n\n    @Override\n    String role() {\n        return \"一般\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        Employee[] list = new Employee[k];\n\n        for (int i = 0; i < k; i++) {\n            String type = sc.next();\n            String name = sc.next();\n            int salary = sc.nextInt();\n            if (type.equals(\"M\")) {\n                list[i] = new Manager(name, salary);\n            } else if (type.equals(\"E\")) {\n                list[i] = new Senior(name, salary);\n            } else {\n                list[i] = new Staff(name, salary);\n            }\n        }\n\n        int sum = 0;\n        int count = 0;\n\n        for (Employee e : list) {\n            int pay = e.salary;\n            if (e instanceof Bonusable b) {\n                pay += b.bonus();\n            }\n            System.out.println(e.name + \" \" + e.role() + \" 支給 \" + pay);\n            sum += pay;\n\n            if (e instanceof Trainable t) {\n                System.out.println(t.train());\n                count++;\n            }\n        }\n\n        System.out.println(\"合計 \" + sum);\n        System.out.println(\"研修できる人 \" + count + \"人\");\n    }\n}\n",
-          "solutionNote": "あとから新しい役割（`Trainable`）が増えても、継承階層を壊さずに `implements` を1つ足すだけで拡張できます。",
-          "sourceChecks": [
-            {
-              "pattern": "extends\\s+Employee\\s+implements\\s+(?:Bonusable\\s*,\\s*Trainable|Trainable\\s*,\\s*Bonusable)",
-              "minimum": 1,
-              "message": "`Manager` の `implements` に `Bonusable` と `Trainable` の両方を並べてください。"
-            }
-          ]
+          "solutionNote": "あとから新しい役割（`Trainable`）が増えても、継承階層を壊さずに `implements` を1つ足すだけで拡張できます。"
         }
       ],
       "quiz": [

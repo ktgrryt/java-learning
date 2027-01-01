@@ -573,61 +573,36 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "集計を **メソッドに切り出し** ます。引数は親の型の配列 `Shape[]` なので、どんな図形が入っていても使えます。クラスと出力はひな形にあります。\n\n1. `totalArea` … 面積の合計を返す\n2. `smallest` … 面積がいちばん小さい図形を返す（同じ面積なら **先に出てきた方**）\n3. `main` のループの中で、`Triangle` の数を数える（`instanceof` を使う）\n\n入力は、1行目に個数 `k`（`1` 以上）、続く `k` 行に `R 幅 高さ` / `S 一辺` / `T 底辺 高さ`（どれも `0` 以上の整数）です。`3` / `R 3 4` / `S 3` / `T 3 3` なら、出力はこうです（平均は切り捨て）。\n\n```\n合計 25\n平均 8\n最小 三角形\n三角形の数 1\n```",
-          "starterCode": "import java.util.Scanner;\n\nabstract class Shape {\n    private final String name;\n\n    Shape(String name) {\n        this.name = name;\n    }\n\n    String getName() {\n        return name;\n    }\n\n    abstract int area();\n}\n\nclass Rect extends Shape {\n    private int w;\n    private int h;\n\n    Rect(int w, int h) {\n        super(\"四角形\");\n        this.w = w;\n        this.h = h;\n    }\n\n    @Override\n    int area() {\n        return w * h;\n    }\n}\n\nclass Square extends Shape {\n    private int s;\n\n    Square(int s) {\n        super(\"正方形\");\n        this.s = s;\n    }\n\n    @Override\n    int area() {\n        return s * s;\n    }\n}\n\nclass Triangle extends Shape {\n    private int b;\n    private int h;\n\n    Triangle(int b, int h) {\n        super(\"三角形\");\n        this.b = b;\n        this.h = h;\n    }\n\n    @Override\n    int area() {\n        return b * h / 2;\n    }\n}\n\npublic class Main {\n\n    static int totalArea(Shape[] shapes) {\n        int total = 0;\n        // TODO ① 全部の面積を total に足す\n        return total;\n    }\n\n    static Shape smallest(Shape[] shapes) {\n        // TODO ② 面積がいちばん小さい図形を返す\n        return shapes[0];   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        Shape[] shapes = new Shape[k];\n\n        for (int i = 0; i < k; i++) {\n            String type = sc.next();\n            if (type.equals(\"S\")) {\n                int side = sc.nextInt();\n                shapes[i] = new Square(side);\n            } else {\n                int a = sc.nextInt();\n                int b = sc.nextInt();\n                if (type.equals(\"R\")) {\n                    shapes[i] = new Rect(a, b);\n                } else {\n                    shapes[i] = new Triangle(a, b);\n                }\n            }\n        }\n\n        int total = totalArea(shapes);\n        int triangles = 0;\n        for (Shape s : shapes) {\n            // ③ s が Triangle なら triangles を増やす\n        }\n\n        System.out.println(\"合計 \" + total);\n        System.out.println(\"平均 \" + (total / k));\n        System.out.println(\"最小 \" + smallest(shapes).getName());\n        System.out.println(\"三角形の数 \" + triangles);\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "3種類",
-              "stdin": "3\nR 3 4\nS 3\nT 3 3",
-              "expected": "合計 25\n平均 8\n最小 三角形\n三角形の数 1"
-            },
-            {
-              "label": "1つだけ",
-              "stdin": "1\nS 5",
-              "expected": "合計 25\n平均 25\n最小 正方形\n三角形の数 0"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "同じ面積が並ぶ（先が勝つ）",
-              "stdin": "2\nS 4\nR 2 8",
-              "expected": "合計 32\n平均 16\n最小 正方形\n三角形の数 0"
-            },
-            {
-              "label": "三角形だけ",
-              "stdin": "2\nT 5 5\nT 4 3",
-              "expected": "合計 18\n平均 9\n最小 三角形\n三角形の数 2"
-            },
-            {
-              "label": "全部 面積 0",
-              "stdin": "3\nR 0 9\nS 0\nT 0 5",
-              "expected": "合計 0\n平均 0\n最小 四角形\n三角形の数 1"
-            },
-            {
-              "label": "平均が切り捨てられる",
-              "stdin": "3\nT 2 2\nS 2\nR 10 10",
-              "expected": "合計 106\n平均 35\n最小 三角形\n三角形の数 1"
-            },
-            {
-              "label": "5つ",
-              "stdin": "5\nR 1 1\nS 2\nT 6 3\nR 2 3\nS 1",
-              "expected": "合計 21\n平均 4\n最小 四角形\n三角形の数 1"
-            }
-          ],
+          "type": "project",
+          "task": "集計を **メソッドに切り出し** ます。図形のクラスは、それぞれのファイルに書いてあります。編集するのは2つです。\n\n| ファイル | 書くこと |\n|---|---|\n| `src/Shapes.java` | ① `totalArea` … 面積の合計を返す |\n| `src/Shapes.java` | ② `smallest` … 面積がいちばん小さい図形を返す（同じ面積なら **先に出てきた方**） |\n| `src/Main.java` | ③ ループの中で、`Triangle` の数を数える（`instanceof` を使う） |\n\nメソッドの引数は親の型の配列 `Shape[]` なので、どんな図形が入っていても使えます。\n\n入力は、1行目に個数 `k`（`1` 以上）、続く `k` 行に `R 幅 高さ` / `S 一辺` / `T 底辺 高さ`（どれも `0` 以上の整数）です。`3` / `R 3 4` / `S 3` / `T 3 3` なら、出力はこうです（平均は切り捨て）。\n\n```\n合計 25\n平均 8\n最小 三角形\n三角形の数 1\n```",
+          "project": {
+            "name": "shape-total-exercise",
+            "source": "labs/basics/shape-total-exercise",
+            "exclude": [
+              "reference"
+            ],
+            "command": [
+              "./run-tests.sh"
+            ],
+            "timeoutSeconds": 60,
+            "verification": "合計・平均・最小・三角形の数が、どの入力でも正しい",
+            "editableFiles": [
+              {
+                "path": "src/Shapes.java",
+                "solutionPath": "reference/src/Shapes.java"
+              },
+              {
+                "path": "src/Main.java",
+                "solutionPath": "reference/src/Main.java"
+              }
+            ]
+          },
           "hints": [
             "①は `for (Shape s : shapes)` で1つずつ取り出し、`total += s.area();` で足します。",
             "②は `Shape min = shapes[0];` を仮の1位にして、`if (s.area() < min.area()) { min = s; }` で入れ替えていきます。",
             "③は `if (s instanceof Triangle) { triangles++; }` です。変数に受ける必要がなければ、型の名前だけで構いません。"
           ],
-          "solution": "import java.util.Scanner;\n\nabstract class Shape {\n    private final String name;\n\n    Shape(String name) {\n        this.name = name;\n    }\n\n    String getName() {\n        return name;\n    }\n\n    abstract int area();\n}\n\nclass Rect extends Shape {\n    private int w;\n    private int h;\n\n    Rect(int w, int h) {\n        super(\"四角形\");\n        this.w = w;\n        this.h = h;\n    }\n\n    @Override\n    int area() {\n        return w * h;\n    }\n}\n\nclass Square extends Shape {\n    private int s;\n\n    Square(int s) {\n        super(\"正方形\");\n        this.s = s;\n    }\n\n    @Override\n    int area() {\n        return s * s;\n    }\n}\n\nclass Triangle extends Shape {\n    private int b;\n    private int h;\n\n    Triangle(int b, int h) {\n        super(\"三角形\");\n        this.b = b;\n        this.h = h;\n    }\n\n    @Override\n    int area() {\n        return b * h / 2;\n    }\n}\n\npublic class Main {\n\n    static int totalArea(Shape[] shapes) {\n        int total = 0;\n        for (Shape s : shapes) {\n            total += s.area();\n        }\n        return total;\n    }\n\n    static Shape smallest(Shape[] shapes) {\n        Shape min = shapes[0];\n        for (Shape s : shapes) {\n            if (s.area() < min.area()) {\n                min = s;\n            }\n        }\n        return min;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n        Shape[] shapes = new Shape[k];\n\n        for (int i = 0; i < k; i++) {\n            String type = sc.next();\n            if (type.equals(\"S\")) {\n                int side = sc.nextInt();\n                shapes[i] = new Square(side);\n            } else {\n                int a = sc.nextInt();\n                int b = sc.nextInt();\n                if (type.equals(\"R\")) {\n                    shapes[i] = new Rect(a, b);\n                } else {\n                    shapes[i] = new Triangle(a, b);\n                }\n            }\n        }\n\n        int total = totalArea(shapes);\n        int triangles = 0;\n        for (Shape s : shapes) {\n            if (s instanceof Triangle) {\n                triangles++;\n            }\n        }\n\n        System.out.println(\"合計 \" + total);\n        System.out.println(\"平均 \" + (total / k));\n        System.out.println(\"最小 \" + smallest(shapes).getName());\n        System.out.println(\"三角形の数 \" + triangles);\n    }\n}\n",
-          "solutionNote": "メソッドの引数を具体的な配列ではなく親クラス型 `Shape[]` にすると、将来 `Triangle` など新しい図形が増えても集計メソッドを1行も変えずにそのまま使えます。",
-          "sourceChecks": [
-            {
-              "pattern": "\\binstanceof\\b",
-              "minimum": 1,
-              "message": "種類ごとの数は `instanceof` で数えてください。"
-            }
-          ]
+          "solutionNote": "メソッドの引数を具体的な配列ではなく親クラス型 `Shape[]` にすると、将来 `Triangle` など新しい図形が増えても集計メソッドを1行も変えずにそのまま使えます。"
         }
       ],
       "sourceChecks": [

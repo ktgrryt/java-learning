@@ -298,8 +298,8 @@ AIの変更を確かめて取り込むために入れています。生成AIを�
 | `decide` | 制約のもとで候補から選び、理由を示す | 出力がverdictでも、規則の当てはめなら書かない |
 | `test` | テストそのものを書く／テストの範囲を決める | テスト対象の実装を書くだけ |
 
-現在は全755問のうち**86問**へ書いてあります（`single-file` 32・`runtime-lab` 33・`artifact` 9・
-`project` 12）。**全600問を1度は見ているので、`rubric` が無いことは「見たうえで実装のみ」を意味します。**
+現在は全755問のうち**86問**へ書いてあります（`single-file` 31・`runtime-lab` 33・`artifact` 9・
+`project` 13）。**全600問を1度は見ているので、`rubric` が無いことは「見たうえで実装のみ」を意味します。**
 
 そのため、**問題を足すときは実装以外の軸を測るかどうかを必ず判断してください。** 書き忘れると、
 その能力は集計から抜けます（既定は「実装」だけを主張します）。
@@ -1687,9 +1687,9 @@ macOS以外では `⌘` が `Ctrl` になる。`web/app.js` の `.shortcut-note`
 | 章 | 内容 | レッスン | 問 |
 |---|---|---|---|
 | 11 継承 | `extends`、オーバーライドと `@Override`、`super` とコンストラクタの連鎖、`toString` / `equals` | 6 | 13 |
-| 12 ポリモーフィズムと抽象クラス | 親の型で受ける、キャストと `instanceof`、`abstract`、総合問題（図形） | 5 | 11 |
-| 13 インターフェース | `implements`、多重実装、`default` と `static` メソッド、抽象クラスとの使い分け | 5 | 11 |
-| 14 例外処理 | `try-catch`、`catch` の順序、`finally`、自分で投げる例外と `Objects.requireNonNull`、検査例外と `throws`、try-with-resources | 7 | 17 |
+| 12 ポリモーフィズムと抽象クラス | 親の型で受ける、キャストと `instanceof`、`abstract`、総合問題（図形。集計は**複数ファイルのlab**） | 5 | 11 |
+| 13 インターフェース | `implements`、多重実装、`default` と `static` メソッド、抽象クラスとの使い分け（**複数ファイルのlab**） | 5 | 11 |
+| 14 例外処理 | `try-catch`、`catch` の順序、`finally`、自分で投げる例外と `Objects.requireNonNull`、検査例外と `throws`（**複数ファイルのlab**）、try-with-resources | 7 | 17 |
 
 **第15〜18章：ライブラリを使いこなす**
 
@@ -1707,7 +1707,7 @@ macOS以外では `⌘` が `Ctrl` になる。`web/app.js` の `.shortcut-note`
 | 19 モダンな書き方 | `var`、switch式と `yield`、テキストブロック、`record`、`enum` | 6 | 13 |
 | 20 日付と時刻 | `LocalDate` / `LocalDateTime`、不変性と月末の丸め、`Period` と `ChronoUnit`、`DateTimeFormatter` | 5 | 11 |
 | 21 ファイル入出力 | `Path` と `Files`、UTF-8などの文字コード、全件を載せない行処理、ディレクトリ、パストラバーサル対策、一時ファイルからの安全な置換 | 7 | 16 |
-| 22 総仕上げ | `import static` とモジュール（**複数ファイルのlab**で `module-info` を書く）、自分のPCでの動かし方、総合演習3問（在庫・単語集計・成績処理） | 7 | 12 |
+| 22 総仕上げ | `import static` とモジュール（**複数ファイルのlab**で `module-info` を書く）、自分のPCでの動かし方、総合演習3問（在庫・単語集計・成績処理。最後の1問は**複数ファイルのlab**） | 7 | 12 |
 
 **Java実践・開発基盤編 第1〜14章：標準APIからチーム開発まで**
 
@@ -1888,7 +1888,7 @@ JDK配布物、migration/outbox、CI/container、TLS/OIDC/OpenAPIを実測でき
 `labs/logging-investigation`では安全な記録と障害報告へ、
 `labs/operations-capstone`では運用の立て直しと判断の記録へつなげます。
 
-テストケースと、artifact・project・runtime-labの実テストは全3707件で、そのうち **2194件が隠しテスト**です（`sourceChecks` の829件はこの数に入りません。`Task.totalCaseCount` が数えるのはケースと実テストだけです）。
+テストケースと、artifact・project・runtime-labの実テストは全3680件で、そのうち **2172件が隠しテスト**です（`sourceChecks` の824件はこの数に入りません。`Task.totalCaseCount` が数えるのはケースと実テストだけです）。
 `0`、負の数、境界値（「80点ちょうど」「残高とちょうど同じ額の出金」「教材環境での `Integer.valueOf` の `127` と `128`」
 「1月31日の1か月後」など）が仕込まれているので、たまたま通るコードではクリアできません。
 
@@ -2748,13 +2748,21 @@ SQLを書いて、本物のデータベースで動かす問題です。`content
 事前確認へは渡しません。渡すとJVMが「Picked up JAVA_TOOL_OPTIONS: …」を毎回書き、出力を比べる演習で正答が不合格に
 なるためです。labでは消さずに `MAVEN_OPTS` へ移します（proxyや証明書の指定が入っていると、Mavenの取得に要るため）。
 
+**Java基礎編の複数ファイル問題は、問題を足さずに、長い1ファイルの問題を置き換えて作ります**（2026-12-31）。
+クラスが5つも6つも並ぶ問題は、ファイルを分けるほうが、読む所と書く所がはっきりします。いまは第9章から第22章に7題あります。
+
+- **第8章までは入れない。** 1つのファイルで文法を覚える段階なので、ファイルの一覧は負担にしかならない
+- 編集するのは2ファイルまで。書く量は、置き換える前の問題より増やさない
+- 課題文では、**どのファイルに何を書くか** を2列の表で示す（3列にすると、狭い画面で右端が隠れる）
+- 失敗の詳細は最初の1件だけを出す。全部出すと、初心者はどこから直せばよいか分からない
+
 `mvn` / `gradle` を使うproject問題は、実行環境に対応するコマンドと依存関係が必要です。server、DB、
 HTTP、JFR、containerを実際に起動し、その生存期間やポートを管理する演習は `project` に詰め込まず、
 次の `runtime-lab` として扱います。`labs/` 直下の分類と接続先は次のとおりです。
 
 | 種類 | `labs/` 直下 |
 |---|---|
-| `project` | `basics`（package-boundary / module-first。**JDKだけで動く**）、`text-locale`（receipt。同じく**JDKだけ**）、`business-app-capstone`、`logging-investigation`、`operations-capstone`、`testing-maven`、`frameworks`（spring-boot / quarkus）、`ai`（LangChain4jの6題。モデルは偽物なので、**APIキーも利用料も要らない**） |
+| `project` | `basics`（Java基礎編の7題。**JDKだけで動く**。一覧は `labs/basics/README.md`）、`text-locale`（receipt。同じく**JDKだけ**）、`business-app-capstone`、`logging-investigation`、`operations-capstone`、`testing-maven`、`frameworks`（spring-boot / quarkus）、`ai`（LangChain4jの6題。モデルは偽物なので、**APIキーも利用料も要らない**） |
 | `runtime-lab` | `platform`、`jdk-tools`、`modules`、`testing-maven`、`diagnostics`、`concurrency`、`resilience`、`sql`、`jdbc`、`transactions`、`jpa`、`http-client`、`jakarta-web`、`jakarta-ee11`、`security`、`security-platform`、`integration-data`、`delivery`、`frameworks`（comparison / spring-boot / open-liberty / quarkus） |
 
 ### runtime-lab問題を書く
@@ -3498,8 +3506,8 @@ Python側 `is_compact` の**両方**にあります。片方だけ直すと、�
 - 確認クイズの **正解がちょうど1つ** あり、解説が書かれているか（全選択肢を実際に投げて確かめます）
 
 最後に「レッスン417件 / 問題755問（練習問題313問 / ドリル87問 / 応用355問） /
-テストケース3707件（うち隠し2194件） / 確認クイズ801問」のように集計が出ます。
-3707件のテストケース・構成検査・project/runtime実テストを実行するので、20〜30分かかります。コンテナを使う課題は
+テストケース3680件（うち隠し2172件） / 確認クイズ801問」のように集計が出ます。
+3680件のテストケース・構成検査・project/runtime実テストを実行するので、20〜30分かかります。コンテナを使う課題は
 Docker／Podmanまたは必要imageがなければ環境不足として省略します。
 
 **環境をそろえれば省略0件で完走します**（2026-08-15に確認。HotSpotのJDKとPodman、Quarkusの
@@ -3507,14 +3515,14 @@ builder imageを用意した状態で「注意」が1件も出なかった）。
 
 ### どこまで検証するか（毎回フル回帰はしない）
 
-全件実行は3707件のテストケースとproject/runtimeの実テストを回すので20〜30分かかります。毎回通す
+全件実行は3680件のテストケースとproject/runtimeの実テストを回すので20〜30分かかります。毎回通す
 必要はありません。**変更が影響する範囲で選びます。**
 
 | 変更したもの | 走らせるもの | なぜそれで足りるか |
 |---|---|---|
 | 1つの章のJSON（問題・解説・クイズ） | `--only 52` のようにレッスンIDの先頭を渡す | `ContentLoader` は `content/` が変わっていれば全manifestを読み直すので、他章のJSON崩れは章限定の実行でも即座に出る（読み直すかの判定は更新時刻と大きさ。編集すれば必ず読み直しになる） |
 | labのscriptや `exercise/` `reference/` | そのlabを直接実行し、続けて `--only <レッスンIDの先頭>` | 影響がそのlabと、それを参照する問題に閉じる |
-| `ContentLoader`・各`Runner`・`Judge`などengine | 対応する `tools/check-*.sh` と、非single-file問題を持つ章（9 20 22 23 24 25 26 27 28 29 30 32 34 37 38 45 46 47 48 50 51 52 53 54 55 56 58 59 60 61 62 63 66 68 70 71 72 73 74 75 78） | 639問の `single-file` は `JavaRunner` と `Judge` にしか依存しない。章の一覧は増えるので、`content` から機械的に出すとよい（この一覧は `/api/state` の `tasks[].type` を数え直したもの。手で足すと今回のように漏れる） |
+| `ContentLoader`・各`Runner`・`Judge`などengine | 対応する `tools/check-*.sh` と、非single-file問題を持つ章（8 9 11 12 13 20 22 23 24 25 26 27 28 29 30 32 34 37 38 45 46 47 48 50 51 52 53 54 55 56 58 59 60 61 62 63 66 68 70 71 72 73 74 75 78） | 634問の `single-file` は `JavaRunner` と `Judge` にしか依存しない。章の一覧は増えるので、`content` から機械的に出すとよい（この一覧は `/api/state` の `tasks[].type` を数え直したもの。手で足すと今回のように漏れる） |
 | `web/` だけ | `node --check web/app.js`・`node tools/check-cafe-scene.js`・`./tools/check-learn-ui.sh` | 採点はサーバー側で行うため、模範解答の合否は変わらない。ただし**採点結果の描き方・`applyDelta` の上書き・通知（と消えたあとに読み返す獲得の履歴）・復習の出題・サイドバーの検索は画面にしか無い**ので、最後の1本で1問を解き切る経路と検索を通す |
 | `web/editor.js`・`web/complete.js`（コードを書く欄）、および**キー割り当てを足したとき**（`app.js` の `⌘K` のような画面全体の近道も含む） | `./tools/check-editor-ui.sh` | 打鍵に対する補助（かっこと引用符の自動補完・閉じ記号の打ち抜け・候補の移動・Tabの字下げ）は、**キーを送らないと動かない**ので他の検査では出ない。とくに打ち抜けは位置の記憶（`_autoClosed`）に頼っており、ずれると「打った `)` が消える」か「`)` が重なる」のどちらかになる。キー割り当てを足したときは、**窓が閉じているときに横取りしていないか**（`defaultPrevented`）も見る ― 合成キーイベントではOS側の行移動が起きないので、カーソル位置では測れない。画面全体の近道は `document` で受けるので、コード欄の打鍵を奪っていないかを同じ形で確かめる（macOSの `Ctrl+K` は入力欄では「行末まで削除」） |
 | カフェの規則・価格・アイテム（`CafeEconomy` / `CafeCatalog`） | `./tools/simulate-cafe.sh`・`check-achievements.sh`・`check-review-economy.sh`・`check-cafe-ui.sh` | 前3本が数（投資率・解放条件・上限）を、最後の1本が画面（タブの描画・購入で残高が価格ぶん減る・通知・自動売上）を見る。学習の採点には影響しないので `verify-solutions.sh` は要らない |

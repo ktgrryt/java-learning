@@ -749,61 +749,36 @@
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "今度は、受け止めずに **上へ流す** メソッドを作ります。`check` と2つの例外クラスはひな形にあります。\n\n1. `static int relay(int n) throws TooBigException` を作る … `check(n)` の結果を2倍して返す。`try-catch` は書かない\n2. `main` で `relay(n)` を呼び、`catch` を2つ書く\n\n| 結果 | 出力 |\n|---|---|\n| 成功 | `OK ` + 戻り値 |\n| `TooBigException`（検査例外） | `検査 ` + `e.getMessage()` |\n| `NegativeException`（非検査例外） | `非検査 ` + `e.getMessage()` |\n\n`relay` の `throws` に `NegativeException` が要らないのは、非検査例外だからです。\n\n入力は、1行目に個数 `k`（1以上）、2行目に `k` 個の整数です。`3` / `5 200 -3` なら、出力はこうです。\n\n```\nOK 10\n検査 大きすぎます: 200\n非検査 マイナスです: -3\n```",
-          "starterCode": "import java.util.Scanner;\n\nclass TooBigException extends Exception {\n    TooBigException(String message) {\n        super(message);\n    }\n}\n\nclass NegativeException extends RuntimeException {\n    NegativeException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n\n    static int check(int n) throws TooBigException {\n        if (n > 100) {\n            throw new TooBigException(\"大きすぎます: \" + n);\n        }\n        if (n < 0) {\n            throw new NegativeException(\"マイナスです: \" + n);\n        }\n        return n;\n    }\n\n    // ① static int relay(int n) を書く（受け止めずに throws で流す）\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            int n = sc.nextInt();\n            // ② relay(n) を呼び、catch を2つ書く\n        }\n    }\n}\n",
-          "visibleCases": [
-            {
-              "label": "3通り",
-              "stdin": "3\n5 200 -3",
-              "expected": "OK 10\n検査 大きすぎます: 200\n非検査 マイナスです: -3"
-            },
-            {
-              "label": "境界",
-              "stdin": "2\n100 101",
-              "expected": "OK 200\n検査 大きすぎます: 101"
-            }
-          ],
-          "hiddenCases": [
-            {
-              "label": "0 は成功",
-              "stdin": "1\n0",
-              "expected": "OK 0"
-            },
-            {
-              "label": "-1（境界の失敗）",
-              "stdin": "1\n-1",
-              "expected": "非検査 マイナスです: -1"
-            },
-            {
-              "label": "2倍される",
-              "stdin": "1\n50",
-              "expected": "OK 100"
-            },
-            {
-              "label": "4件まぜる",
-              "stdin": "4\n1 2 -100 1000",
-              "expected": "OK 2\nOK 4\n非検査 マイナスです: -100\n検査 大きすぎます: 1000"
-            },
-            {
-              "label": "境界を並べる",
-              "stdin": "3\n0 100 -100",
-              "expected": "OK 0\nOK 200\n非検査 マイナスです: -100"
-            }
-          ],
+          "type": "project",
+          "task": "今度は、受け止めずに **上へ流す** メソッドを作ります。投げる側と受け止める側で、ファイルが分かれています。\n\n| 編集するファイル | 書くこと |\n|---|---|\n| `src/Checker.java` | `static int relay(int n) throws TooBigException` … `check(n)` の結果を2倍して返す。`try-catch` は書かない |\n| `src/Main.java` | `Checker.relay(n)` を呼び、`catch` を2つ書く |\n\n| 結果 | 出力 |\n|---|---|\n| 成功 | `OK ` + 戻り値 |\n| `TooBigException`（検査例外） | `検査 ` + `e.getMessage()` |\n| `NegativeException`（非検査例外） | `非検査 ` + `e.getMessage()` |\n\n`relay` の `throws` に `NegativeException` が要らないのは、非検査例外だからです。\n\n入力は、1行目に個数 `k`（1以上）、2行目に `k` 個の整数です。`3` / `5 200 -3` なら、出力はこうです。\n\n```\nOK 10\n検査 大きすぎます: 200\n非検査 マイナスです: -3\n```",
+          "project": {
+            "name": "relay-exception-exercise",
+            "source": "labs/basics/relay-exception-exercise",
+            "exclude": [
+              "reference"
+            ],
+            "command": [
+              "./run-tests.sh"
+            ],
+            "timeoutSeconds": 60,
+            "verification": "成功・検査例外・非検査例外の3通りを、正しく表示し分ける",
+            "editableFiles": [
+              {
+                "path": "src/Checker.java",
+                "solutionPath": "reference/src/Checker.java"
+              },
+              {
+                "path": "src/Main.java",
+                "solutionPath": "reference/src/Main.java"
+              }
+            ]
+          },
           "hints": [
             "`relay` の中身は `return check(n) * 2;` の1行です。`check` が検査例外を投げうるので、`throws TooBigException` が無いとコンパイルできません。",
-            "②は `try { System.out.println(\"OK \" + relay(n)); } catch (TooBigException e) { ... } catch (NegativeException e) { ... }` です。",
+            "`Main.java` は `try { System.out.println(\"OK \" + Checker.relay(n)); } catch (TooBigException e) { ... } catch (NegativeException e) { ... }` です。",
             "2つの例外に親子関係は無いので、`catch` の順番はどちらが先でも構いません。"
           ],
-          "solution": "import java.util.Scanner;\n\nclass TooBigException extends Exception {\n    TooBigException(String message) {\n        super(message);\n    }\n}\n\nclass NegativeException extends RuntimeException {\n    NegativeException(String message) {\n        super(message);\n    }\n}\n\npublic class Main {\n\n    static int check(int n) throws TooBigException {\n        if (n > 100) {\n            throw new TooBigException(\"大きすぎます: \" + n);\n        }\n        if (n < 0) {\n            throw new NegativeException(\"マイナスです: \" + n);\n        }\n        return n;\n    }\n\n    static int relay(int n) throws TooBigException {\n        return check(n) * 2;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int k = sc.nextInt();\n\n        for (int i = 0; i < k; i++) {\n            int n = sc.nextInt();\n            try {\n                System.out.println(\"OK \" + relay(n));\n            } catch (TooBigException e) {\n                System.out.println(\"検査 \" + e.getMessage());\n            } catch (NegativeException e) {\n                System.out.println(\"非検査 \" + e.getMessage());\n            }\n        }\n    }\n}\n",
-          "solutionNote": "その場で回復できない検査例外は無理に握りつぶさず `throws` で上位へ伝播させ、判断できる層でまとめて扱うのが原則です。",
-          "sourceChecks": [
-            {
-              "pattern": "relay\\s*\\(\\s*int\\s+\\w+\\s*\\)\\s*throws\\s+TooBigException",
-              "minimum": 1,
-              "message": "検査例外は受け止めずに、`throws TooBigException` を書いて呼び出し元へ投げてください。"
-            }
-          ]
+          "solutionNote": "その場で回復できない検査例外は無理に握りつぶさず `throws` で上位へ伝播させ、判断できる層でまとめて扱うのが原則です。"
         }
       ],
       "quiz": [
