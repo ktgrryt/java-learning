@@ -38,7 +38,7 @@ import java.util.function.UnaryOperator;
  *
  * <p>v40 大刷新:
  * <ul>
- *   <li>全8編（672★〜）の最後までインフレが止まらない16段構成（店構え16段・設備5系統×16段・自動営業16段・最大2,048店舗）。</li>
+ *   <li>全8編の最後までインフレが止まらない16段構成（店構え16段・設備5系統×16段・自動営業16段・最大2,048店舗）。</li>
  *   <li>複利ブランド倍率＋全5系統バランス覚醒により、500コインから京（10^16〜10^17）レンジまで痛快に成長。</li>
  *   <li>満席ラッシュ、VIP客、復習ブースト、同時発動ボーナス、超大当たり昇格、全8編制覇レリックなど全26種のスペシャルアイテム。</li>
  *   <li>「放置が学習を追い越さない」「復習が新規を追い越さない」「取り返しのつかない要素を作らない」の教育原則はすべて維持。</li>
@@ -625,7 +625,6 @@ final class CafeEconomy {
         cafe.put("taskRewardCount", cafeTaskRewardCount);
         cafe.put("cupPrice", CUP_PRICE);
         cafe.put("level", level.level());
-        cafe.put("maxLevel", CafeCatalog.LEVELS.size() + CafeCatalog.FRONTIER.size());
         cafe.put("levelTitle", level.title());
         cafe.put("levelThreshold", level.threshold());
         cafe.put("nextLevelStars", nextLevel == null ? null : nextLevel.threshold());
@@ -717,7 +716,6 @@ final class CafeEconomy {
         cafe.put("nextStoreCount", canExpandNetwork ? cafeStores + nextStoreGain : null);
         cafe.put("expansionCost", canExpandNetwork ? nextCafeExpansionCost() : null);
         cafe.put("investmentLevel", cafeInvestmentLevel);
-        cafe.put("investmentAvailableLevel", currentCafeInvestmentAvailableLevel());
         CafeInvestment nextInvestment = nextCafeInvestment();
         cafe.put("endgameInvestment", cafeInvestmentVisible() && nextInvestment != null
                 ? cafeInvestmentToClientJson(nextInvestment)
@@ -2127,11 +2125,6 @@ final class CafeEconomy {
         return limit;
     }
 
-    private int currentCafeInvestmentAvailableLevel() {
-        int starsPastStart = learningRecord.clearedTaskCount() - ENDGAME_INVESTMENT_START_STARS;
-        return starsPastStart <= 0 ? 0 : starsPastStart / ENDGAME_INVESTMENT_STAR_INTERVAL;
-    }
-
     private boolean cafeInvestmentVisible() {
         return cafeInvestmentLevel > 0
                 || learningRecord.clearedTaskCount() >= ENDGAME_INVESTMENT_START_STARS
@@ -2224,9 +2217,6 @@ final class CafeEconomy {
         value.put("cost", investment.cost());
         value.put("available", learningRecord.clearedTaskCount() >= investment.requiredStars());
         value.put("completedLevel", cafeInvestmentLevel);
-        value.put("availableLevel", currentCafeInvestmentAvailableLevel());
-        value.put("rewardEffect", true);
-        value.put("bonusPercentPerLevel", cafeInvestmentLevelBonusPercent(investment.level()));
         return value;
     }
 

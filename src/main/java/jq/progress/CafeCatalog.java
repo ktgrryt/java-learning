@@ -53,7 +53,7 @@ final class CafeCatalog {
     record CashMilestone(double threshold, String label) {
     }
 
-    /** 全8編（672★〜）の最後まで段階的に進化する16段階の店構え。 */
+    /** 全8編の最後まで段階的に進化する16段階の店構え。 */
     static final List<CafeLevel> LEVELS = List.of(
             new CafeLevel(1, "屋台カフェ", 0, 500),
             new CafeLevel(2, "街角のコーヒースタンド", 6, 1_000),
@@ -431,7 +431,7 @@ final class CafeCatalog {
             // 額は、終盤の復習1問（約330兆）の3倍ほど。これより大きいと、コンボや大当たりのうれしさが埋もれる。
             // 倍率を掛けずに足す。コインを使い切った人も、たくさん残した人も、同じ歩みで次の店に届く
             new CafeItem("thanks_letter", "感謝の手紙", "💌",
-                    "全問制覇のお祝い · 問題に正解するたび、常連さんから1,000兆コイン（復習は同じ問題につき1日1回）",
+                    "全問制覇のお祝い · 問題に正解するたび、お祝いに1,000兆コイン（復習は同じ問題につき1日1回）",
                     0L, 0, 0L, "complete_all",
                     List.of(fx("thanks_trillion", 1_000))));
 
@@ -535,31 +535,32 @@ final class CafeCatalog {
      * <p>id は絵の名前（tools/cafe-art/decor.py の ITEMS）と同じにする。</p>
      */
     static final List<CafeDecor> DECOR = List.of(
+            // true が付くのは、全問制覇のあとに選べるようになる、とっておき。完走で残る額は人によって39京〜1,000京超と開くので、
+            // 5つは、少なく残った人でも次の店を着工したあとで4つまで買える額にし、木だけを長い目標にする
             new CafeDecor("painting", "夕暮れの港の絵", "🖼️", "眺めていると、旅に出たくなります。", 30_000L, "wall"),
             new CafeDecor("cuckoo", "からくり時計", "🕰️", "毎正時に、小鳥が顔を出します。", 420_000_000L, "wall"),
             new CafeDecor("stainedglass", "カップのステンドグラス", "🪟", "差しこむ光まで、コーヒー色に。", 26_000_000_000_000L, "wall"),
+            new CafeDecor("astroclock", "星座の天文時計", "🌌", "星のめぐりで、時刻を知らせます。", 80_000_000_000_000_000L, "wall", true),
             new CafeDecor("striperug", "しましまの敷物", "🧶", "足もとから明るい気分に。", 4_500L, "rug"),
             new CafeDecor("persian", "手織りの絨毯", "🟥", "何年もかけて織り上げた一枚。", 2_200_000_000L, "rug"),
             new CafeDecor("starrug", "星空の敷物", "🌙", "夜空の上を歩いているみたい。", 5_800_000_000_000_000L, "rug"),
+            new CafeDecor("mosaicfloor", "コーヒー豆のモザイク床", "🟤", "小さな石を、1つずつ手で。", 120_000_000_000_000_000L, "rug", true),
             new CafeDecor("gramophone", "ラッパの蓄音機", "📯", "少しかすれた音が、店になじみます。", 120_000L, "floor"),
             new CafeDecor("aquarium", "熱帯魚の水そう", "🐠", "待ち時間も、あっという間。", 180_000_000_000L, "floor"),
             new CafeDecor("grandpiano", "グランドピアノ", "🎹", "週末は、生演奏の夜。", 800_000_000_000_000_000L, "floor"),
+            new CafeDecor("bigtree", "店の中の大きな木", "🌳", "この木かげが、みんなの待ち合わせ場所。", 1_000_000_000_000_000_000L, "floor", true),
             new CafeDecor("boardsign", "黒板の立て看板", "🪧", "今日のおすすめを手書きで。", 8_000L, "sign"),
             new CafeDecor("cupsign", "カップの看板", "☕", "遠くからでも見つかる大きなカップ。", 700_000L, "sign"),
             new CafeDecor("neonsign", "ネオンの看板", "💡", "暗くなるほどよく光ります。", 17_000_000_000L, "sign"),
+            new CafeDecor("balloonsign", "気球の看板", "🎈", "空の上からでも見つかります。", 50_000_000_000_000_000L, "sign", true),
             new CafeDecor("woodbench", "木のベンチ", "🪑", "焼き上がりを待つ人の特等席。", 3_000L, "seat"),
             new CafeDecor("terrace", "パラソルのテラス席", "⛱️", "晴れた日は外で一杯。", 8_000_000L, "seat"),
             new CafeDecor("swing", "ブランコのベンチ", "🎠", "ゆらゆら揺れて、つい長居。", 2_500_000_000_000L, "seat"),
+            new CafeDecor("rosearbor", "つるバラのあずまや", "🌹", "花の香りの下で、もう一杯。", 60_000_000_000_000_000L, "seat", true),
             new CafeDecor("flowerbed", "れんがの花壇", "🌷", "季節の花でお出迎え。", 14_000L, "yard"),
             new CafeDecor("doghouse", "看板犬の小屋", "🐕", "おすわりして、お客さんを待っています。", 82_000_000L, "yard"),
             new CafeDecor("fountain", "小さな噴水", "⛲", "水音の聞こえる店先に。", 270_000_000_000_000L, "yard"),
-            // 全問制覇のあとに選べるようになる、とっておき
-            new CafeDecor("balloonsign", "気球の看板", "🎈", "空の上からでも見つかります。", 100_000_000_000_000_000L, "sign", true),
-            new CafeDecor("rosearbor", "つるバラのあずまや", "🌹", "花の香りの下で、もう一杯。", 150_000_000_000_000_000L, "seat", true),
-            new CafeDecor("astroclock", "星座の天文時計", "🌌", "星のめぐりで、時刻を知らせます。", 200_000_000_000_000_000L, "wall", true),
-            new CafeDecor("carousel", "小さな回転木馬", "🎡", "大人も、こっそり乗っています。", 250_000_000_000_000_000L, "yard", true),
-            new CafeDecor("mosaicfloor", "コーヒー豆のモザイク床", "🟤", "小さな石を、1つずつ手で。", 300_000_000_000_000_000L, "rug", true),
-            new CafeDecor("bigtree", "店の中の大きな木", "🌳", "この木かげが、みんなの待ち合わせ場所。", 1_000_000_000_000_000_000L, "floor", true));
+            new CafeDecor("carousel", "小さな回転木馬", "🎡", "大人も、こっそり乗っています。", 100_000_000_000_000_000L, "yard", true));
 
     static CafeDecor decorOf(String id) {
         for (CafeDecor decor : DECOR) {

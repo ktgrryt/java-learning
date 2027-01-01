@@ -629,7 +629,7 @@
       storeLimit: 1, nextStoreUnlockStars: 4,
       expansionCost: null, lifetimeCash: 0, ownedItems: [], items: [], lockedItems: [],
       totalItemCount: 25,
-      investmentLevel: 0, investmentAvailableLevel: 0, endgameInvestment: null,
+      investmentLevel: 0, endgameInvestment: null,
       unseenItemCount: 0,
       ownedUpgrades: [], upgrades: [], ownedAutomation: [], automation: [],
       passiveCashPerMinute: 0, passiveRateBasisPoints: 0,
@@ -9726,9 +9726,9 @@
       + '<p>すぐに解けた問題も、何度も考え直した問題もあったと思います。その1問1問が、このカフェをここまで大きくしてくれました。'
       + 'ここまで書いてきたコードは、もうあなたの力です。</p>'
       + '<p>最初の小さな屋台から、ここまで一緒に歩いてくださって、本当にありがとうございました。</p>'
-      + '<p class="letter-sign">Java Café 店員・常連一同</p>'
-      + '<div class="letter-gift"><b>この手紙は、お店の棚に飾っておきます</b>これからは問題に正解するたび、常連さんから'
-      + cafeNumberText(thanksCash()) + 'コインが届きます。復習でも届きます（同じ問題は1日1回）。'
+      + '<p class="letter-sign">Java Café 店長より</p>'
+      + '<div class="letter-gift"><b>この手紙は、お店の棚に飾っておきます</b>これからは問題に正解するたび、お祝いに'
+      + cafeNumberText(thanksCash()) + 'コインをお贈りします。復習でもお贈りします（同じ問題は1日1回）。'
       + (site && !site.building ? '<br>新しい星に、次の店も建てられるようになりました。とっておきの飾りも増えています。' : '') + '</div>',
       site ? [{ label: '次の店を見る', run: function () {
         if (currentView !== 'cafe') { goCafe(); }
