@@ -57,6 +57,7 @@ SHELL = {
     14: (4.3, 'plaster', 'port', [(-2.0, .65, 3.0, 3.0)], -3.0, 'mirror'),
     15: (4.6, 'plaster', 'port', [(-1.7, 1.9, 2.0, 2.0)], -3.0, 'books'),
     16: (4.7, 'marble', 'stained', [(-4.1, .55, 1.6, 3.4), (-1.7, .55, 1.6, 3.4), (.7, .55, 1.6, 3.4)], -3.0, 'mirror'),
+    17: (4.0, 'board', 'arch', [(-3.6, .6, 2.5, 2.7), (-.3, .6, 2.5, 2.7)], -3.0, 'shelves'),
 }
 
 # 客席に置く設備の中心。sales・tips は大きな記念品やソファだけで、小さな物は place() がカウンターまわりへ寄せる
@@ -79,8 +80,9 @@ SPOTS = {
     14: dict(tips=(-4.0, .3), sales=(-1.9, -4.13)),
     15: dict(tips=(-2.42, -.6), sales=(-1.5, -4.13)),
     16: dict(tips=(-3.9, .3), sales=(-2.0, -4.13)),
+    17: dict(tips=(-3.9, .4), sales=(-1.35, -4.1)),
 }
-for _n in range(2, 17):
+for _n in range(2, 18):
     SPOTS[_n]['floor'] = (-2.45, 2.35)      # 幅の広い抽出の設備と、グランドピアノの間を空ける
 
 
@@ -123,11 +125,11 @@ def slabtop(n, t):
     return (wood(('#a5764a', '#a5683c', '#8a4f2e', '#a5683c')[n - 2], 'x', .4) if n < 6 else marble() if n in (6, 7, 9, 16) else
             mat('#232c33', .08, coat=1, var=.02) if n == 8 else mat('#a8281e', .15, coat=.9, var=.03) if n == 10 else
             mat('#3d2f66', .1, coat=1, var=.05) if n == 11 else mat('#f4f6f8', .2, coat=.6, var=.02) if n == 12 else
-            marble('#fbe6d4') if n == 13 else mat('#2c2768', .12, coat=1, var=.06) if n == 14 else wood('#5a3524', 'x', .22))
+            marble('#fbe6d4') if n == 13 else wood('#c08a58', 'x', .35) if n == 17 else mat('#2c2768', .12, coat=1, var=.06) if n == 14 else wood('#5a3524', 'x', .22))
 
 
 def frameof(n, t):
-    return (wood('#6b3f26', 'z') if n < 5 else mat('#2b2a2e', .4, .6) if n in (5, 8) else gold() if n in (6, 7, 9, 14, 16) else
+    return (wood('#6b3f26', 'z') if n < 5 or n == 17 else mat('#2b2a2e', .4, .6) if n in (5, 8) else gold() if n in (6, 7, 9, 14, 16) else
             mat('#241a1a', .2, coat=.8, var=.03) if n == 10 else mat('#c9ccce', .24, .9) if n in (11, 12) else
             mat('#c57f4e', .24, .7) if n == 13 else wood('#4a2c1e', 'z', .3))
 
@@ -997,5 +999,51 @@ def hall(n, t, g, B, S):
         ball(S @ T((y, -.14, 4.04)), .09, gd, 2)
 
 
+def pioneer(n, t, g, B, S):
+    """17: 未踏の星の1軒目。温室で育てた木を囲み、船から下ろした荷と望遠鏡が並ぶ開拓小屋。"""
+    from frontier import CORAL, LILAC, MINT, bulb, spiral
+    with group(-4.1, -3.9) as P:            # この星で根づいた、最初のコーヒーの木
+        lathe(P, [(0, 0), (1.42, 0), (1.5, .08), (1.5, .42), (1.4, .46), (0, .46)], wood('#a8703f', 'z', .5), 44)
+        for z in (.1, .36):
+            ring(P @ T((0, 0, z)), 1.505, .025, mat('#8b939d', .35, .9), 60)
+        lathe(P, [(0, .4), (1.38, .47), (0, .49)], mat('#8a5f48', .95, var=.2, scale=4, bump=.5), 40)
+        Q = P @ T((-.1, .1, .46))
+        tree(Q, .86, FRESH)
+        for i in range(44):
+            a, z = random.uniform(0, 6.283), random.uniform(1.5, 2.55)
+            ball(Q @ T((math.cos(a) * .76, math.sin(a) * .76, z)), .065, mat('#e9463a', .35, coat=.5), 2)
+        for a, pal in ((-80, MINT), (-30, LILAC), (-130, CORAL), (20, MINT), (190, LILAC)):
+            bush(P @ R(a) @ T((1.08, 0, .46)), .24, pal, ['#fff', '#ffe08a'])
+        bulb(P @ R(-56) @ T((1.05, 0, .46)), .62, '#7ad8e0', .6 * g)
+    tableset(-1.1, .35, n, t, (45, 180, 315))
+    nook(-1.6, n, t, 6, 7)
+    tableset(-1.5, -2.1, n, t, (90, 270), ((0, 4),))
+    doorside(n, t, (), ((1, 2),))
+    with group(5.01, 1.2) as P:             # 船の荷箱と、次の星を探す望遠鏡
+        w = wood('#c99a62', 'x', .6)
+        for x, y, z, s in ((0, .42, 0, .62), (.02, -.3, 0, .56), (.02, .4, .62, .46)):
+            box(P, (x, y, z + s / 2), (s, s, s), w, .02)
+            boxes([((x + q * s / 2, y, z + s / 2), (.03, s + .02, .07)) for q in (-1, 1)] + [((x, y + q * s / 2, z + e), (s + .03, .03, .07)) for q in (-1, 1) for e in (.05, s - .05)], wood('#8a5636', 'x', .6), P, .006)
+        K = P @ T((.02, -.3, .56))
+        k, br = mat('#35302d', .5, .6), mat('#c9904a', .25, .95)
+        for a in range(3):
+            tube([(0, 0, .42), (.2, 0, 0)], .018, k, K @ R(a * 120 + 20), res=1)
+        V = K @ T((0, 0, .46)) @ R(205) @ R(62, 'X')
+        cyl(V, .075, -.34, .1, br, 24)
+        cyl(V, .1, .06, .42, br, 24)
+        for z in (-.34, .08, .42):
+            ring(V @ T((0, 0, z)), .1 if z > 0 else .078, .014, mat('#2f8f86', .4), 28)
+    for x in (-2.75, -2.1, -1.45):          # 棚とカウンターの間に、この星の草を吊るす
+        N = B @ T((x, -.35, 3.0))
+        tube([(0, 0, .1), (0, 0, .85)], .008, mat('#6b4a32', .8), N)
+        lathe(N, [(0, -.16), (.12, -.14), (.17, .02), (0, .02)], mat('#bf6b45', .8), 18)
+        bush(N @ T((0, 0, .02)), .22, (MINT, LILAC, CORAL)[round((x + 2.75) / .65)])
+    with group(-5.1, 1.85) as P:
+        pot(P, .8, None)
+        spiral(P @ T((0, 0, .3)), .62, glow=.6 * g)
+    bunting((-5.4, 5.45, 3.85), (5.4, 5.45, 3.85), (t['seat'], '#fdf1da', '#2f8f86', '#ffd48a'), .3, 22)
+    bunting((-5.45, -5.3, 3.85), (-5.45, 5.3, 3.85), (t['seat'], '#fdf1da', '#2f8f86', '#ffd48a'), .3, 22)
+
+
 ROOMS = {2: stand, 3: cozy, 4: popular, 5: roastery, 6: diner, 7: paris, 8: tech, 9: union, 10: tatami, 11: neon, 12: orbit, 13: planet_,
-         14: galaxy, 15: archive, 16: hall}
+         14: galaxy, 15: archive, 16: hall, 17: pioneer}

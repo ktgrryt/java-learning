@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * スペシャルアイテム25種（達成型・天井付き抽選・節目型5種・全8編制覇レリック）の解放条件と
+ * スペシャルアイテム26種（達成型・天井付き抽選・節目型5種・全8編制覇レリック）の解放条件と
  * 新メカニクス（満席ラッシュ・VIP客・連鎖・復習ブースト・同時発動ボーナス・1枚1効果）を確かめる。
  */
 public final class AchievementCheck {
@@ -151,7 +151,7 @@ public final class AchievementCheck {
         return new ProgressStore(file);
     }
 
-    /** 全25種が見えている状態を作る。 */
+    /** 全26種が見えている状態を作る。 */
     private static ProgressStore everything() throws Exception {
         Path dir = Files.createTempDirectory("jq-all-items-");
         Path file = dir.resolve("progress.json");
@@ -250,6 +250,86 @@ public final class AchievementCheck {
             throw new IllegalStateException("NG " + label + ": expected=" + expected);
         }
         System.out.println((expected ? "解放された  " : "まだ出ない  ") + label);
+    }
+
+    /** ── 13. 全問制覇のあと: 寄せ書きが届き、次の店を自分で建てられる。一度できるようになったことは、教材が増えても変わらない ── */
+    private static void afterAllCleared() throws Exception {
+        int all = 680;
+        Path file = Files.createTempDirectory("jq-frontier-").resolve("progress.json");
+        Files.writeString(file, lookProgress(all, "").replace("\"cash\":1000000", "\"cash\":300000000000000000"));
+        ProgressStore p = new ProgressStore(file);
+        check("最高ランクでも、次の店の名前は一覧の外で「これから」になっている",
+                number(cafeOf(p).get("level")) == 16L && frontier(p) != null && !(boolean) cafeOf(p).get("allCleared"), true);
+        check("全問制覇の前は着工できない", p.startCafeFrontier().started(), false);
+        check("全問制覇の前は、とっておきの飾りに印が付く",
+                decorOf(p).stream().filter(d -> Boolean.TRUE.equals(d.get("afterAll"))).count() == 6, true);
+        check("とっておきの飾りは買えない",
+                p.purchaseCafeDecor("balloonsign").error().contains("すべてクリア"), true);
+
+        check("まだ1問残っていれば、全問制覇にならない", p.ensureCafeCompletionCatchUp(all, all + 1) == 0
+                && !(boolean) cafeOf(p).get("allCleared"), true);
+        p.ensureCafeCompletionCatchUp(all, all);
+        check("全問制覇で、寄せ書きが自動で届く", ownsLetter(p), true);
+        ProgressStore.CafeAward fresh = p.rewardTask(ZERO, "t0#1");
+        check("寄せ書きは、新しい問題の正解にも付く", fresh.itemEvents().stream().anyMatch(e -> e.contains("寄せ書き")), true);
+        double before = cafeCash(p);
+        ProgressStore.CafeAward review = p.rewardReview(ZERO, "t1#1", true);
+        check("寄せ書きは、復習に 5,000兆コインを足す", review.cash() >= 5e15 && Math.abs(cafeCash(p) - before - review.cash()) <= 64, true);
+        check("同じ問題の復習は、1日に1回だけ", p.rewardEarlyReview(ZERO, "t1#1", true).cash() == 0, true);
+        for (int i = 2; i < 12; i++) {
+            check("早めの復習の枠を使い切っても、寄せ書きは届く", p.rewardEarlyReview(ZERO, "t" + i + "#1", true).cash() >= 5e15, true);
+        }
+
+        // 教材が増えても、できるようになったことは取り消さない
+        p.ensureCafeCompletionCatchUp(all, all + 50);
+        p.flushNow();
+        p = new ProgressStore(file);
+        check("問題が増えたあとも、読み直したあとも、着工できる", (boolean) cafeOf(p).get("allCleared")
+                && p.startCafeFrontier().started(), true);
+        check("2度は着工できない", p.startCafeFrontier().started(), false);
+        check("着工すると工事中になり、絵は1枚目から", number(frontier(p).get("done")) == 0L
+                && number(frontier(p).get("site")) == 1L && Boolean.TRUE.equals(frontier(p).get("building")), true);
+        for (int i = 0; i < 60; i++) {
+            p.rewardReview(ZERO, "t" + i + "#1", true);
+            p.rewardReview(ZERO, "t" + i + "#1", true);
+        }
+        check("工事は、違う問題の正解だけを数える", number(frontier(p).get("done")) == 60L
+                && number(frontier(p).get("site")) == 2L, true);
+        p.flushNow();
+        p = new ProgressStore(file);
+        check("工事の途中から続けられる", number(frontier(p).get("done")) == 60L, true);
+        for (int i = 60; i < 99; i++) {
+            p.rewardReview(ZERO, "t" + i + "#1", true);
+        }
+        check("99問ではまだ開かず、絵は3枚目", number(cafeOf(p).get("level")) == 16L
+                && number(frontier(p).get("site")) == 3L, true);
+        double order = number(cafeOf(p).get("cupsPerOrder"));
+        p.rewardReview(ZERO, "t99#1", true);
+        check("100問で開店する", number(cafeOf(p).get("level")) == 17L && frontier(p) == null, true);
+        check("店が変わっても、売れる杯数は変わらない", number(cafeOf(p).get("cupsPerOrder")) == order, true);
+        check("次に建てる店が無ければ、着工できない", p.startCafeFrontier().started(), false);
+        check("開店した店の見た目と前の店を選べる", p.chooseCafeLook("shop", 16) == null
+                && p.chooseCafeLook("shop", 17) == null, true);
+        p.ensureCafeCompletionCatchUp(all, all + 200);
+        p.flushNow();
+        p = new ProgressStore(file);
+        check("開いた店は、問題が増えても読み直しても閉じない", number(cafeOf(p).get("level")) == 17L, true);
+        p.resetAll();
+        check("リセットで最初の店へ戻る", number(cafeOf(p).get("level")) == 1L
+                && !(boolean) cafeOf(p).get("allCleared"), true);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> frontier(ProgressStore p) {
+        return (Map<String, Object>) cafeOf(p).get("frontier");
+    }
+
+    private static double cafeCash(ProgressStore p) {
+        return ((Number) cafeOf(p).get("cash")).doubleValue();
+    }
+
+    private static boolean ownsLetter(ProgressStore p) {
+        return ((List<?>) cafeOf(p).get("ownedItems")).contains("thanks_letter");
     }
 
     public static void main(String[] args) throws Exception {
@@ -474,15 +554,15 @@ public final class AchievementCheck {
             check("未完走では記念品を贈らない",
                     catchUp.ensureCafeCompletionCatchUp(474, 475) == 0, true);
             int granted = catchUp.ensureCafeCompletionCatchUp(475, 475);
-            check("完走時に節目型5アイテムを贈る", granted == MILESTONE_ITEMS.size(), true);
+            check("完走時に節目型5アイテムと、常連さんの寄せ書きを贈る", granted == MILESTONE_ITEMS.size() + 1, true);
             check("完走記念品は重複しない",
                     catchUp.ensureCafeCompletionCatchUp(475, 475) == 0, true);
 
-            // ── 10. 全25種が出揃い、1枚1効果（ラッキーのみ2）を守る ────────
+            // ── 10. 全26種が出揃い、1枚1効果（ラッキーのみ2）を守る ────────
             ProgressStore all = everything();
             List<Map<String, Object>> allItems = items(all,
                     new ProgressStore.CafeLearningProgress(69, 400, ALL_PARTS));
-            check("全25種が揃う（" + allItems.size() + "）", allItems.size() == 25, true);
+            check("全26種が揃う（" + allItems.size() + "）", allItems.size() == 26, true);
             for (Map<String, Object> item : allItems) {
                 @SuppressWarnings("unchecked")
                 List<Map<String, Object>> effects =
@@ -566,7 +646,9 @@ public final class AchievementCheck {
             risen.resetAll();
             check("リセットで模様替えも消える", looks(risen).equals("1,0,0,0,0,0,0"), true);
 
-            System.out.println("\nACHIEVEMENTS OK: 全25種の解放条件・天井付き抽選・編制覇レリック・新メカニクス・飾り・模様替えを確認しました");
+            afterAllCleared();
+
+            System.out.println("\nACHIEVEMENTS OK: 全26種の解放条件・天井付き抽選・編制覇レリック・新メカニクス・飾り・模様替え・全問制覇のあとを確認しました");
         } finally {
             for (String name : new String[] {
                     "progress.json", "lucky.json", "exhausted.json",

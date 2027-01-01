@@ -559,11 +559,11 @@ def reliefs(n, a):
 
 # 外観の建物の広さ (左の壁x, 右の壁x, 手前の壁y, 奥の壁y)。shops.py の Plan と同じ値
 FOOT_ = {2: (-4.1, 2.3, -2.3, 4.1), 3: (-3.9, 2.3, -2.3, 3.9), 4: (-4.9, 2.3, -2.3, 4.9), **{n: (-5.0, 2.3, -2.3, 5.0) for n in (5, 6, 7, 8, 9, 11)},
-         10: (-4.7, 2.2, -2.2, 4.7), 12: (-4.4, 2.3, -2.3, 4.4), 13: (-4.4, 2.3, -2.3, 4.4), 14: (-4.6, 2.3, -2.3, 4.6), 15: (-4.8, 2.3, -2.3, 4.8), 16: (-4.9, 2.3, -2.3, 4.9)}
+         10: (-4.7, 2.2, -2.2, 4.7), 12: (-4.4, 2.3, -2.3, 4.4), 13: (-4.4, 2.3, -2.3, 4.4), 14: (-4.6, 2.3, -2.3, 4.6), 15: (-4.8, 2.3, -2.3, 4.8), 16: (-4.9, 2.3, -2.3, 4.9), 17: (-5.0, 2.3, -2.3, 5.0)}
 # 扉 (幅, 高さ, 敷居の高さ, 両開きか)。shops.py の door() と同じ値。画面はこの枠の中だけで扉を開け、人を出入りさせる
 DOORS = {2: (1.15, 2.15, .1, 0), 3: (1.15, 2.15, .1, 0), 4: (1.2, 2.2, .08, 0), 5: (1.35, 2.3, .08, 1), 6: (1.35, 2.35, .08, 1), 7: (1.35, 2.3, .08, 1), 8: (1.6, 2.6, .06, 1),
          9: (1.45, 2.6, .08, 1), 10: (1.45, 2.4, .08, 1), 11: (1.6, 2.45, .06, 1), 12: (1.4, 2.35, .06, 1), 13: (1.4, 2.3, .06, 1),
-         14: (1.4, 2.3, .06, 1), 15: (1.4, 2.3, .06, 1), 16: (1.5, 2.4, .02, 1)}
+         14: (1.4, 2.3, .06, 1), 15: (1.4, 2.3, .06, 1), 16: (1.5, 2.4, .02, 1), 17: (1.35, 2.3, .08, 1)}
 ROOM = (-rooms.A - .2, rooms.A, -rooms.A, rooms.A + .2)
 
 
@@ -874,7 +874,7 @@ def thumb(n, a):
     # 背の高い店は少し引いて、煙突や後光の先まで入れる
     # 屋台は敷地いっぱいに席があるので、柵の端まで入れる
     stage.camera(*((17.2, (-1.0, 1.0, 4.3)) if n in (5, 7, 16) else (17.4, (-.6, 1.5, 2.6)) if n == 1 else (15.5, (-1.0, 1.0, 3.6))))
-    g = stage.lights('day' if n <= 11 else 'space')['glow']
+    g = stage.lights('day' if n <= 11 or n == 17 else 'space')['glow']
     if n == 1:
         g = 1
     # 店から離れて立つ物は枠の端で切れるので、この絵では置かない
@@ -888,6 +888,24 @@ def thumb(n, a):
     p = os.path.join(a.work, 'thumb-%02d.png' % n)
     stage.render(p)
     Image.open(p).save(os.path.join(a.out, 'thumb-%02d.webp' % n), quality=82, method=6)
+
+
+def site(k, a):
+    """ランク17の店を建てている途中の絵（frontier.site の3つの段階）。成長記録のカードに出す。"""
+    from PIL import Image
+    kit.reset(17 * 11)
+    stage.config(a.samples, .8 * a.scale, True)
+    stage.camera()
+    g = stage.lights('dusk')['glow']
+    back = frontier.surroundings(g)
+    frontier.site(k, g)
+    stage.spill('dusk')
+    p = os.path.join(a.work, 'site-17-%d.png' % k)
+    stage.render(p)
+    stage.finish(p, p[:-3] + 'webp', back, tilt=False, light='dusk')
+    im = Image.open(p[:-3] + 'webp').convert('RGB')
+    w, h = im.size
+    im.crop((int(w * .1), int(h * .05), int(w * .9), int(h * .85))).resize((960, 540), Image.LANCZOS).save(os.path.join(a.out, 'site-17-%d.webp' % k), quality=84, method=6)
 
 
 def far_floor():
@@ -1207,7 +1225,7 @@ def goods(lt, a):
 ICON, ICON_COLS = 160, 8
 # スペシャルアイテムの品。並びは CafeCatalog と同じで、コレクション棚の左上からの並びにもなる
 ITEMS = ('drip_statue tamper stampbook luckycoin madeleine megaphone rushbell boostblend truck holecake '
-         'mapboard invitation toolbox droplet goldencoin notebook lifetrophy ooroaster pipeline threads hq triblend ctltower blueprint crown').split()
+         'mapboard invitation toolbox droplet goldencoin notebook lifetrophy ooroaster pipeline threads hq triblend ctltower blueprint crown thanks').split()
 # 買い物の画面に出す品。名前は props.SETS と specials.ITEMS のもの。ここに無い品は、画面では絵文字のまま出る
 ICONS = [k for t in GEAR.values() for k in t] + ITEMS
 
@@ -1502,9 +1520,9 @@ def index(a):
         return ',\n'.join('    %s: {\n%s\n    }' % (lt, ',\n'.join('      %s: %s' % (k, json.dumps(v)) for k, v in t.items())) for lt, t in at.items())
     props_, decor_ = rows('props'), rows('decor')
     # ランク → 系統（か品の名前） → 絵のシートの位置から動かす量
-    slots = dict(rug=(decor.RUG, 'striperug persian starrug'), floor=(decor.FLOOR, 'gramophone aquarium grandpiano'), mat=(AWAY['mat'][0], 'mat'))
+    slots = dict(rug=(decor.RUG, 'striperug persian starrug mosaicfloor'), floor=(decor.FLOOR, 'gramophone aquarium grandpiano bigtree'), mat=(AWAY['mat'][0], 'mat'))
     shift = {}
-    for n in range(1, 17):
+    for n in range(1, 18):
         o = stage.project(0, 0)
         shift[n] = {}
         for t, was, names, p in ([(t, *slots[t], p) for t, p in interiors.SPOTS[n].items() if t in slots]
@@ -1512,11 +1530,11 @@ def index(a):
             q = stage.project(p[0] - was[0], p[1] - was[1], stall.GROUND.translation.z if n == 1 else 0)     # 絵は店内の床の高さで描いてある
             shift[n].update({k: [round(v - w) for v, w in zip(q, o)] for k in names.split()})
     fronts_ = {}
-    for n in range(1, 17):
+    for n in range(1, 18):
         p = os.path.join(a.work, 'front-%02d.json' % n)
         fronts_[n] = json.load(open(p)) if os.path.exists(p) else old.get('fronts', {}).get(str(n), [])
     seats_ = {}
-    for n in range(1, 17):
+    for n in range(1, 18):
         p = os.path.join(a.work, 'seats-%02d.json' % n)
         at = json.load(open(p)) if os.path.exists(p) else [q[:7] for q in old.get('seats', {}).get(str(n), [])]
         rows_ = json.load(open(SEATS)).get(str(n), [])
@@ -1524,13 +1542,13 @@ def index(a):
         seats_[n] = [q + [round(x - far * math.sin(math.radians(turn)), 3), round(y + far * math.cos(math.radians(turn)), 3), round(turn / 45) % 8, come, leave, round(up, 3), int(stand_)]
                      for q, ((x, y), turn, far, up, stand_, come, leave) in zip(at, rows_)]
     shelves = {}
-    for n in range(1, 17):
+    for n in range(1, 18):
         b = shelf_box(n)
         shelves[n] = [*(round(v, 1) for v in foot(n)), round(stage.project(*showcase.SPOT[n][:2], 0)[1]), b[0], b[1], b[2] - b[0], b[3] - b[1]]
     lines = lambda d: ',\n'.join('    %d: %s' % (k, json.dumps(v)) for k, v in d.items())
     folk_ = ',\n'.join('    "%s": %s' % (k, json.dumps(v)) for k, v in json.load(open(FOLK)).items() if v)
     touch_ = ',\n'.join('    "%s": %s' % (k, json.dumps(v)) for k, v in sorted(touchable(a).items()) if v)
-    enter = ',\n'.join('    %d: %s' % (n, json.dumps(nearer(n))) for n in range(1, 17))
+    enter = ',\n'.join('    %d: %s' % (n, json.dumps(nearer(n))) for n in range(1, 18))
     doors = {}
     for n in DOORS:
         doors[n] = [*(round(v, 1) for v in door_box(n)), 2 if DOORS[n][3] else 1, *doorway_box(n)]
@@ -1558,7 +1576,7 @@ def index(a):
 
 if __name__ == '__main__':
     q = argparse.ArgumentParser()
-    q.add_argument('what', choices=['shop', 'room', 'shelf', 'goods', 'seats', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index', 'paths', 'folk', 'touch', 'doorway'])
+    q.add_argument('what', choices=['shop', 'room', 'shelf', 'goods', 'seats', 'relief', 'casts', 'thumb', 'network', 'props', 'decor', 'actors', 'coin', 'icons', 'index', 'paths', 'folk', 'touch', 'doorway', 'site'])
     q.add_argument('ids', nargs='*', help='shop/room/shelf/thumb はランク、goods/props/decor/casts/actors は day dusk night space、icons は空か decor')
     q.add_argument('--crop', type=float, nargs=4, help='確認用: 左 上 右 下（0〜1）だけを描く')
     q.add_argument('--put', default='', help='確認用: 店と一緒に置く小物（カンマ区切り）')
@@ -1582,6 +1600,6 @@ if __name__ == '__main__':
     if a.what == 'index':
         index(a)
     if a.what == 'paths':
-        paths([int(i) for i in a.ids] or range(1, 17), a)
+        paths([int(i) for i in a.ids] or range(1, 18), a)
     for i in a.ids if a.what not in ('icons', 'paths') else ():
-        dict(shop=one_shop, room=one_room, shelf=shelf, goods=goods, seats=seats, relief=reliefs, folk=both, touch=both, doorway=one_shop, thumb=thumb, network=net, props=one_prop, decor=one_decor, casts=casts, actors=actors)[a.what](int(i) if i.isdigit() else i, a)
+        dict(shop=one_shop, room=one_room, shelf=shelf, goods=goods, seats=seats, relief=reliefs, folk=both, touch=both, doorway=one_shop, thumb=thumb, site=site, network=net, props=one_prop, decor=one_decor, casts=casts, actors=actors)[a.what](int(i) if i.isdigit() else i, a)

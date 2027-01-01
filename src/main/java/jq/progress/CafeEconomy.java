@@ -15,6 +15,7 @@ import jq.progress.ProgressStore.CafeUpgrade;
 import jq.progress.ProgressStore.Cleared;
 import jq.progress.ProgressStore.DecorResult;
 import jq.progress.ProgressStore.ExpansionResult;
+import jq.progress.ProgressStore.FrontierResult;
 import jq.progress.ProgressStore.InvestmentPurchaseResult;
 import jq.progress.ProgressStore.ItemPurchaseResult;
 import jq.progress.ProgressStore.PassiveSalesResult;
@@ -39,7 +40,7 @@ import java.util.function.UnaryOperator;
  * <ul>
  *   <li>全8編（672★〜）の最後までインフレが止まらない16段構成（店構え16段・設備5系統×16段・自動営業16段・最大2,048店舗）。</li>
  *   <li>複利ブランド倍率＋全5系統バランス覚醒により、500コインから京（10^16〜10^17）レンジまで痛快に成長。</li>
- *   <li>満席ラッシュ、VIP客、復習ブースト、同時発動ボーナス、超大当たり昇格、全8編制覇レリックなど全25種のスペシャルアイテム。</li>
+ *   <li>満席ラッシュ、VIP客、復習ブースト、同時発動ボーナス、超大当たり昇格、全8編制覇レリックなど全26種のスペシャルアイテム。</li>
  *   <li>「放置が学習を追い越さない」「復習が新規を追い越さない」「取り返しのつかない要素を作らない」の教育原則はすべて維持。</li>
  * </ul></p>
  */
@@ -209,6 +210,10 @@ final class CafeEconomy {
     /** 店の見た目を最後に選んだときの、実際のランク。これより上がったら、新しい店を一度見せる。 */
     private int cafeShopLookRank;
     private final Set<String> cafeAchievements = new LinkedHashSet<>();
+    /** 全問制覇のあとに開いた店の数と、工事中かどうか、着工してから正解した（違う）問題。 */
+    private int cafeFrontierOpened;
+    private boolean cafeFrontierBuilding;
+    private final Set<String> cafeFrontierTasks = new LinkedHashSet<>();
     private int cafeQuizFirstStreak;
     private final Set<String> cafeMasteryTaskRun = new LinkedHashSet<>();
     private final Set<String> cafeQuizMasteryRun = new LinkedHashSet<>();
@@ -421,6 +426,14 @@ final class CafeEconomy {
                 cafeAchievements.add(s);
             }
         }
+        cafeFrontierOpened = Math.max(0, Math.min(CafeCatalog.FRONTIER.size(),
+                MiniJson.intOf(cafe, "frontierOpened", 0)));
+        cafeFrontierBuilding = Boolean.TRUE.equals(cafe.get("frontierBuilding")) && nextFrontier() != null;
+        for (Object o : MiniJson.list(cafe, "frontierTasks")) {
+            if (o instanceof String s) {
+                cafeFrontierTasks.add(taskKeyMigration.apply(s));
+            }
+        }
         cafeQuizFirstStreak = MiniJson.intOf(cafe, "quizFirstStreak", 0);
         for (Object o : MiniJson.list(cafe, "masteryTaskRun")) {
             if (o instanceof String s) {
@@ -515,6 +528,9 @@ final class CafeEconomy {
         cafe.put("looks", new LinkedHashMap<>(cafeLooks));
         cafe.put("shopLookRank", cafeShopLookRank);
         cafe.put("achievements", new ArrayList<>(cafeAchievements));
+        cafe.put("frontierOpened", cafeFrontierOpened);
+        cafe.put("frontierBuilding", cafeFrontierBuilding);
+        cafe.put("frontierTasks", new ArrayList<>(cafeFrontierTasks));
         cafe.put("quizFirstStreak", cafeQuizFirstStreak);
         cafe.put("masteryTaskRun", new ArrayList<>(cafeMasteryTaskRun));
         cafe.put("quizMasteryRun", new ArrayList<>(cafeQuizMasteryRun));
@@ -558,6 +574,9 @@ final class CafeEconomy {
         cafeLooks.clear();
         cafeShopLookRank = 0;
         cafeAchievements.clear();
+        cafeFrontierOpened = 0;
+        cafeFrontierBuilding = false;
+        cafeFrontierTasks.clear();
         cafeQuizFirstStreak = 0;
         cafeMasteryTaskRun.clear();
         cafeQuizMasteryRun.clear();
@@ -585,7 +604,7 @@ final class CafeEconomy {
         if (syncPartAchievements(learning) | settleMissingQuizTips(learning)) {
             saver.soon();
         }
-        CafeCatalog.CafeLevel level = CafeCatalog.levelFor(learningRecord.clearedTaskCount());
+        CafeCatalog.CafeLevel level = currentShop();
         CafeCatalog.CafeLevel nextLevel = level.level() < CafeCatalog.LEVELS.size()
                 ? CafeCatalog.LEVELS.get(level.level())
                 : null;
@@ -606,7 +625,7 @@ final class CafeEconomy {
         cafe.put("taskRewardCount", cafeTaskRewardCount);
         cafe.put("cupPrice", CUP_PRICE);
         cafe.put("level", level.level());
-        cafe.put("maxLevel", CafeCatalog.LEVELS.size());
+        cafe.put("maxLevel", CafeCatalog.LEVELS.size() + CafeCatalog.FRONTIER.size());
         cafe.put("levelTitle", level.title());
         cafe.put("levelThreshold", level.threshold());
         cafe.put("nextLevelStars", nextLevel == null ? null : nextLevel.threshold());
@@ -615,7 +634,12 @@ final class CafeEconomy {
         for (CafeCatalog.CafeLevel each : CafeCatalog.LEVELS) {
             levels.add(Map.of("level", each.level(), "title", each.title(), "threshold", each.threshold()));
         }
+        for (CafeCatalog.FrontierShop each : CafeCatalog.FRONTIER) {     // ★では開かないので、必要★は渡さない
+            levels.add(Map.of("level", each.shop().level(), "title", each.shop().title(), "frontier", true));
+        }
         cafe.put("levels", levels);
+        cafe.put("allCleared", allCleared());
+        cafe.put("frontier", frontierToClientJson());
         cafe.put("cupsPerOrder", level.cupsPerOrder());
         cafe.put("orderCups", orderCups);
         double nextOrderCash = cafeCashForCups(orderCups, learning);
@@ -759,6 +783,7 @@ final class CafeEconomy {
             boolean revealed = cafeDecorRevealed(each);
             value.put("id", each.id());
             value.put("revealed", revealed);
+            value.put("afterAll", each.afterAll() && !allCleared());
             // まだ影だけの品は、名前も値段も渡さない
             if (revealed) {
                 value.put("name", each.name());
@@ -873,27 +898,140 @@ final class CafeEconomy {
         cafeQuizTips.put(lessonIdOf(taskKey), quizTipWorth(learning));
         long cups = cupsPerNetworkOrderWithUpgrades();
         double cash = cafeCashForCups(cups, learning);
-        return addCafeReward("task", cash, cups, taskKey, false, taskKey.equals(cafeJustOvercame));
+        return afterAnswer(
+                addCafeReward("task", cash, cups, taskKey, false, taskKey.equals(cafeJustOvercame)),
+                taskKey, true);
     }
 
     CafeAward rewardReview(CafeLearningProgress learning, String taskKey, boolean cleanRecall) {
         syncPartAchievements(learning);
         rollReviewPayDay();
-        cafeReviewPaidTasks.add(taskKey);
-        return payReview(learning, REVIEW_REWARD_PERCENT, cleanRecall, taskKey);
+        boolean firstToday = cafeReviewPaidTasks.add(taskKey);
+        return afterAnswer(payReview(learning, REVIEW_REWARD_PERCENT, cleanRecall, taskKey),
+                taskKey, firstToday);
     }
 
     CafeAward rewardEarlyReview(
             CafeLearningProgress learning, String taskKey, boolean cleanRecall) {
         syncPartAchievements(learning);
         rollReviewPayDay();
-        if (cafeReviewPaidTasks.contains(taskKey)
-                || cafeReviewEarlyPaid >= REVIEW_EARLY_REWARD_TASKS_PER_DAY) {
-            return CafeAward.NONE;
+        if (cafeReviewPaidTasks.contains(taskKey)) {
+            return afterAnswer(CafeAward.NONE, taskKey, false);
+        }
+        if (cafeReviewEarlyPaid >= REVIEW_EARLY_REWARD_TASKS_PER_DAY) {
+            // 早めの復習の枠は使い切っても、寄せ書きは届く。先に印を付けるのは、寄せ書きがあるときだけ
+            return afterAnswer(CafeAward.NONE, taskKey,
+                    thanksCash() > 0 && cafeReviewPaidTasks.add(taskKey));
         }
         cafeReviewEarlyPaid++;
         cafeReviewPaidTasks.add(taskKey);
-        return payReview(learning, REVIEW_EARLY_REWARD_PERCENT, cleanRecall, taskKey);
+        return afterAnswer(payReview(learning, REVIEW_EARLY_REWARD_PERCENT, cleanRecall, taskKey),
+                taskKey, true);
+    }
+
+    // ------------------------------------------------- 全問制覇のあと
+
+    /** 公開中の問題を、一度でも全部解いたか。 */
+    private boolean allCleared() {
+        return cafeAchievements.contains(CafeCatalog.ALL_CLEARED);
+    }
+
+    private CafeCatalog.CafeLevel currentShop() {
+        return CafeCatalog.shopFor(learningRecord.clearedTaskCount(), cafeFrontierOpened);
+    }
+
+    /** これから建てる（建てている）店。もう無ければ null。 */
+    private CafeCatalog.FrontierShop nextFrontier() {
+        return cafeFrontierOpened < CafeCatalog.FRONTIER.size()
+                ? CafeCatalog.FRONTIER.get(cafeFrontierOpened) : null;
+    }
+
+    /** 常連さんの寄せ書きが、正解1問ごとに届ける額。まだ無ければ0。 */
+    private double thanksCash() {
+        CafeItem letter = ownedItemWithEffect("thanks_trillion");
+        return letter == null ? 0 : letter.effectValue("thanks_trillion") * 1e12;
+    }
+
+    /**
+     * 問題に正解したあとの、全問制覇のお楽しみ。寄せ書きのコインを足し、次の店の工事を進める。
+     *
+     * <p>寄せ書きは倍率の外で足し、初めて解いた問題にも復習にも同じだけ付ける。復習だけに付けると、
+     * 新しい問題が増えたときに、解くより復習を回すほうが得になってしまう。</p>
+     *
+     * @param firstToday きょうこの問題で受け取るのが初めてか
+     */
+    private CafeAward afterAnswer(CafeAward award, String taskKey, boolean firstToday) {
+        List<String> events = new ArrayList<>(award.itemEvents());
+        List<ProgressStore.RewardStep> steps = new ArrayList<>(award.steps());
+        double cash = award.cash();
+        double startCash = award.startCash();
+        double thanks = firstToday ? thanksCash() : 0;
+        if (thanks > 0) {
+            CafeItem letter = ownedItemWithEffect("thanks_trillion");
+            cash = coins(cash + thanks);
+            events.add(letter.emoji() + " " + letter.name() + "から +"
+                    + String.format(java.util.Locale.ROOT, "%,d", letter.effectValue("thanks_trillion")) + "兆コイン");
+            String event = events.get(events.size() - 1);
+            if (award.cash() > 0) {
+                steps.add(new ProgressStore.RewardStep(letter.name(), 0, cash, event));
+            } else {
+                startCash = cash;
+            }
+            earn(thanks, events);
+            saver.soon();
+        }
+        CafeCatalog.FrontierShop site = cafeFrontierBuilding ? nextFrontier() : null;
+        if (site != null && cafeFrontierTasks.add(taskKey)) {
+            events.add("🏗️ 次の店の工事 " + cafeFrontierTasks.size() + " / " + site.tasks() + "問");
+            if (cafeFrontierTasks.size() >= site.tasks()) {
+                cafeFrontierOpened++;
+                cafeFrontierBuilding = false;
+                cafeFrontierTasks.clear();
+            }
+            saver.soon();
+        }
+        return new CafeAward(cash, award.cups(), award.baseCash(), List.copyOf(events),
+                startCash, List.copyOf(steps));
+    }
+
+    FrontierResult startFrontier() {
+        CafeCatalog.FrontierShop next = nextFrontier();
+        if (next == null) {
+            return new FrontierResult(false, "次に建てられる店はまだありません", 0, "");
+        }
+        if (!allCleared()) {
+            return new FrontierResult(false, "公開中の問題をすべてクリアすると着工できます", 0, "");
+        }
+        if (cafeFrontierBuilding) {
+            return new FrontierResult(false, "もう工事が始まっています", 0, "");
+        }
+        if (cafeCash < next.cost()) {
+            return new FrontierResult(false, "コインが足りません", 0, "");
+        }
+        cafeCash -= next.cost();
+        cafeFrontierBuilding = true;
+        cafeFrontierTasks.clear();
+        saver.soon();
+        return new FrontierResult(true, null, next.shop().level(), next.shop().title());
+    }
+
+    /** 次の店の様子。★で開く店がまだ残っているときと、もう次が無いときは null。 */
+    private Map<String, Object> frontierToClientJson() {
+        CafeCatalog.FrontierShop next = nextFrontier();
+        if (next == null || currentShop().level() != next.shop().level() - 1) {
+            return null;
+        }
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("level", next.shop().level());
+        value.put("title", next.shop().title());
+        value.put("cost", next.cost());
+        value.put("tasks", next.tasks());
+        value.put("building", cafeFrontierBuilding);
+        value.put("done", cafeFrontierBuilding ? cafeFrontierTasks.size() : 0);
+        // 工事中の絵の番号（1から）。問題数を絵の枚数で等分する
+        value.put("site", cafeFrontierBuilding
+                ? 1 + cafeFrontierTasks.size() * next.site() / next.tasks() : 0);
+        return value;
     }
 
     private void rollReviewPayDay() {
@@ -1230,6 +1368,9 @@ final class CafeEconomy {
         if (cafeDecor.contains(decor.id())) {
             return true;
         }
+        if (decor.afterAll() && !allCleared()) {
+            return false;
+        }
         CafeDecor before = null;
         for (CafeDecor each : CafeCatalog.DECOR) {
             if (each.id().equals(decor.id())) {
@@ -1252,7 +1393,9 @@ final class CafeEconomy {
             return new DecorResult(false, "その飾りは購入済みです", decor);
         }
         if (!cafeDecorRevealed(decor)) {
-            return new DecorResult(false, "同じ場所の1つ前の飾りを買うと選べます", null);
+            return new DecorResult(false, decor.afterAll() && !allCleared()
+                    ? "公開中の問題をすべてクリアすると選べます"
+                    : "同じ場所の1つ前の飾りを買うと選べます", null);
         }
         if (cafeCash < decor.cost()) {
             return new DecorResult(false, "コインが足りません", decor);
@@ -1290,7 +1433,7 @@ final class CafeEconomy {
     /** その場所で選べる、いちばん新しい見た目（店のランクか設備のLv.）。設備がまだ無ければ0。 */
     private int newestLook(String slot) {
         if (slot.equals(CafeCatalog.SHOP_LOOK)) {
-            return CafeCatalog.levelFor(learningRecord.clearedTaskCount()).level();
+            return currentShop().level();
         }
         if (slot.equals(CafeCatalog.AUTO_LOOK)) {
             CafeAutomation automation = currentCafeAutomation();
@@ -1560,17 +1703,8 @@ final class CafeEconomy {
                     + "で全報酬+" + trophyBonusPercent() + "%（" + cafeItems.size() + "個所持）");
         }
 
-        double lifetimeBefore = cafeLifetimeCash;
-        cafeCash = coins(cafeCash + rewardedCash);
-        cafeLifetimeCash = coins(cafeLifetimeCash + rewardedCash);
+        earn(rewardedCash, itemEvents);
         cafeCups = saturatedAdd(cafeCups, cups);
-
-        // 累計売上の桁突破マイルストーンをお祝い
-        for (CafeCatalog.CashMilestone milestone : CafeCatalog.CASH_MILESTONES) {
-            if (lifetimeBefore < milestone.threshold() && cafeLifetimeCash >= milestone.threshold()) {
-                itemEvents.add("🎉 累計売上 " + milestone.label() + "突破！");
-            }
-        }
 
         saver.soon();
         boosts.addAll(luckyBoosts);
@@ -1579,6 +1713,18 @@ final class CafeEconomy {
         }
         return new CafeAward(rewardedCash, cups, baseCash, List.copyOf(itemEvents),
                 startCash(rewardedCash, boosts), rewardSteps(rewardedCash, boosts));
+    }
+
+    /** 学習の報酬を受け取り、累計売上の桁を突破したらお祝いを足す。 */
+    private void earn(double cash, List<String> events) {
+        double lifetimeBefore = cafeLifetimeCash;
+        cafeCash = coins(cafeCash + cash);
+        cafeLifetimeCash = coins(cafeLifetimeCash + cash);
+        for (CafeCatalog.CashMilestone milestone : CafeCatalog.CASH_MILESTONES) {
+            if (lifetimeBefore < milestone.threshold() && cafeLifetimeCash >= milestone.threshold()) {
+                events.add("🎉 累計売上 " + milestone.label() + "突破！");
+            }
+        }
     }
 
     /** この回だけ掛かった倍率1つ。いつも掛かる倍率（クイズのメガホン・トロフィーなど）は入れない。 */
@@ -1657,15 +1803,16 @@ final class CafeEconomy {
         if (totalTaskCount <= 0 || currentCurriculumClearedTasks < totalTaskCount) {
             return 0;
         }
+        boolean first = cafeAchievements.add(CafeCatalog.ALL_CLEARED);
         int added = 0;
         for (CafeItem item : CafeCatalog.ITEMS) {
-            if (!item.byAchievement()
-                    && currentCurriculumClearedTasks >= item.unlockStars()
-                    && cafeItems.add(item.id())) {
+            boolean gift = item.unlockAchievement().equals(CafeCatalog.ALL_CLEARED);
+            boolean reached = !item.byAchievement() && currentCurriculumClearedTasks >= item.unlockStars();
+            if ((gift || reached) && cafeItems.add(item.id())) {
                 added++;
             }
         }
-        if (added > 0) {
+        if (first || added > 0) {
             saver.soon();
         }
         return added;
@@ -1903,7 +2050,7 @@ final class CafeEconomy {
     }
 
     private long cupsPerOrderWithUpgrades() {
-        long base = CafeCatalog.levelFor(learningRecord.clearedTaskCount()).cupsPerOrder()
+        long base = currentShop().cupsPerOrder()
                 + (long) cafeExtraCups();
         CafeItem streamPipe = ownedItemWithEffect("cups_multiplier");
         return streamPipe == null ? base : saturatedMultiply(base, streamPipe.effectValue("cups_multiplier"));

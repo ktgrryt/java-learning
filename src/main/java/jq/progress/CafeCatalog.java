@@ -33,6 +33,18 @@ final class CafeCatalog {
     record CafeLevel(int level, String title, int threshold, int cupsPerOrder) {
     }
 
+    /**
+     * 全問制覇のあとに、自分で着工して開く店。
+     *
+     * <p>★の数では開かない。公開中の問題を一度でも全部解けば、コインを払って着工でき、そこから違う問題に
+     * {@code tasks} 問正解すると開店する。着工も開店も取り消されないので、教材が増えても条件は変わらない。
+     * 次の章のカフェを作るときは、{@link #FRONTIER} の後ろへ足す。</p>
+     *
+     * @param site 工事中の絵の枚数（web/cafe/site-ランク-番号.webp）
+     */
+    record FrontierShop(CafeLevel shop, double cost, int tasks, int site) {
+    }
+
     /** 全5系統の最低ランクが一定に達したときの「系統バランス覚醒」倍率（basis points: 10,000 = ×1.0）。 */
     record SynergyTier(int minRank, int multiplierBasisPoints) {
     }
@@ -59,6 +71,19 @@ final class CafeCatalog {
             new CafeLevel(14, "銀河Javaロースタリー", 570, 200_000),
             new CafeLevel(15, "時空アーカイブカフェ", 620, 230_000),
             new CafeLevel(16, "Java Café 永遠の殿堂", 655, 256_000));
+
+    /**
+     * {@link #LEVELS} の続きの店。売れる杯数は、前の店と同じにしてある。ここで増やすと、あとで足す教材の
+     * 報酬までふくらみ、価格の調整が追いつかなくなる。
+     *
+     * <p>着工の費用は、コインを使い切った人でも「常連さんの寄せ書き」の60問ぶんで届く額。</p>
+     */
+    static final List<FrontierShop> FRONTIER = List.of(
+            new FrontierShop(new CafeLevel(17, "未踏の星の開拓カフェ", 655, 256_000),
+                    300_000_000_000_000_000L, 100, 3));
+
+    /** 公開中の問題を全部解いた印。一度付いたら、あとで問題が増えても消さない。 */
+    static final String ALL_CLEARED = "complete_all";
 
     /** 全5系統の最低Rankが揃うと発動するバランス覚醒。横並び育成のご褒美。 */
     static final List<SynergyTier> SYNERGY_TIERS = List.of(
@@ -293,7 +318,7 @@ final class CafeCatalog {
                     "決して忘れない学びの頂点 · 復習報酬 +88%", 76_000_000_000_000_000L, 16, "review", 88));
 
     /**
-     * スペシャルアイテム25種。序盤〜全8編制覇の最後まで空白なく登場し、
+     * スペシャルアイテム26種。序盤〜全8編制覇の最後まで空白なく登場し、
      * ラッシュ・VIP客・同時発動ボーナス・各編制覇レリックなど、学習行動と連動して爆発的な面白さを作る。
      */
     static final List<CafeItem> ITEMS = List.of(
@@ -401,7 +426,13 @@ final class CafeCatalog {
             new CafeItem("part_business_capstone", "Javaマイスターの王冠", "👑",
                     "総合演習制覇の証 · すべての学習報酬が×2倍！",
                     15_000_000_000_000_000L, 0, 0L, "part:business-capstone",
-                    List.of(fx("part_reward_percent_3", 100))));
+                    List.of(fx("part_reward_percent_3", 100))),
+            // ── 全問制覇の贈り物。自動で届く ──
+            // 額は倍率を掛けずに足す。コインを使い切った人も、たくさん残した人も、同じ歩みで次の店に届く
+            new CafeItem("thanks_letter", "常連さんの寄せ書き", "💌",
+                    "全問制覇のお祝い · 問題に正解するたび、常連さんから5,000兆コイン（復習は同じ問題につき1日1回）",
+                    0L, 0, 0L, "complete_all",
+                    List.of(fx("thanks_trillion", 5_000))));
 
     /** 達成型アイテムの解放条件。画面のカードや未発見図鑑のヒントにそのまま出す。 */
     static final Map<String, String> ACHIEVEMENT_NOTES = Map.ofEntries(
@@ -426,7 +457,8 @@ final class CafeCatalog {
             Map.entry("part:professional-java", "「業務フレームワーク編」を全章制覇する"),
             Map.entry("part:production-java", "「本番運用・セキュリティ編」を全章制覇する"),
             Map.entry("part:sdlc", "「システム開発ライフサイクル編」を全章制覇する"),
-            Map.entry("part:business-capstone", "「業務アプリ総合演習編」を全章制覇する"));
+            Map.entry("part:business-capstone", "「業務アプリ総合演習編」を全章制覇する"),
+            Map.entry("complete_all", "公開中の問題をすべてクリアする"));
 
     /**
      * アプリ画面を表示している間だけ動く自動営業設備（全16段）。
@@ -519,7 +551,14 @@ final class CafeCatalog {
             new CafeDecor("swing", "ブランコのベンチ", "🎠", "ゆらゆら揺れて、つい長居。", 2_500_000_000_000L, "seat"),
             new CafeDecor("flowerbed", "れんがの花壇", "🌷", "季節の花でお出迎え。", 14_000L, "yard"),
             new CafeDecor("doghouse", "看板犬の小屋", "🐕", "おすわりして、お客さんを待っています。", 82_000_000L, "yard"),
-            new CafeDecor("fountain", "小さな噴水", "⛲", "水音の聞こえる店先に。", 270_000_000_000_000L, "yard"));
+            new CafeDecor("fountain", "小さな噴水", "⛲", "水音の聞こえる店先に。", 270_000_000_000_000L, "yard"),
+            // 全問制覇のあとに選べるようになる、とっておき
+            new CafeDecor("balloonsign", "気球の看板", "🎈", "空の上からでも見つかります。", 100_000_000_000_000_000L, "sign", true),
+            new CafeDecor("rosearbor", "つるバラのあずまや", "🌹", "花の香りの下で、もう一杯。", 150_000_000_000_000_000L, "seat", true),
+            new CafeDecor("astroclock", "星座の天文時計", "🌌", "星のめぐりで、時刻を知らせます。", 200_000_000_000_000_000L, "wall", true),
+            new CafeDecor("carousel", "小さな回転木馬", "🎡", "大人も、こっそり乗っています。", 250_000_000_000_000_000L, "yard", true),
+            new CafeDecor("mosaicfloor", "コーヒー豆のモザイク床", "🟤", "小さな石を、1つずつ手で。", 300_000_000_000_000_000L, "rug", true),
+            new CafeDecor("bigtree", "店の中の大きな木", "🌳", "この木かげが、みんなの待ち合わせ場所。", 1_000_000_000_000_000_000L, "floor", true));
 
     static CafeDecor decorOf(String id) {
         for (CafeDecor decor : DECOR) {
@@ -548,6 +587,11 @@ final class CafeCatalog {
             }
         }
         return null;
+    }
+
+    /** 開拓した店を含めた、いまの店。{@code opened} は開店した {@link #FRONTIER} の数。 */
+    static CafeLevel shopFor(int stars, int opened) {
+        return opened > 0 ? FRONTIER.get(Math.min(opened, FRONTIER.size()) - 1).shop() : levelFor(stars);
     }
 
     /** ★の数に見合う店のレベル。最初のレベルは★0から。 */

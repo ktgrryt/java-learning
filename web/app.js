@@ -187,6 +187,9 @@
   var cafeSceneNode = null;
   /** 最後にカフェ画面で見た店のランク。次に開いたときの建て替え演出に使う。 */
   var CAFE_SEEN_LEVEL_KEY = 'jq-cafe-seen-level';
+  var THANKS_ITEM = 'thanks_letter';
+  var THANKS_READ_KEY = 'jq-thanks-read';   // 全問制覇の手紙を、もう見せたか
+  var thanksDue = false;                    // いまの1問で全問制覇した。お祝いを出すまでの印
 
   // ---------------------------------------------------------------- 通信
 
@@ -530,6 +533,7 @@
       if (prevCafe && delta.progress.cafe) {
         prevIds = {};
         (prevCafe.items || []).forEach(function (item) { prevIds[item.id] = true; });
+        if (delta.progress.cafe.allCleared && !prevCafe.allCleared) { thanksDue = true; }
       }
       state.progress = delta.progress;
       renderSaveAlert();
@@ -720,6 +724,11 @@
       next: cafe.nextLevelStars == null ? null : cafe.nextLevelStars,
       cupsPerOrder: cafe.cupsPerOrder || 500
     };
+  }
+
+  /** 公開中の問題のうち、まだ解いていない数。 */
+  function tasksLeft() {
+    return state.chapters.reduce(function (sum, ch) { return sum + Math.max(0, ch.taskCount - ch.clearedCount); }, 0);
   }
 
   // ------------------------------------------------------------ ヘッダ描画
@@ -2181,7 +2190,12 @@
    */
   function homeCafeHtml(stars) {
     var level = cafeLevel();
-    var next = level.next == null ? '店構えは最高です' : '次の店まで' + numberText(Math.max(0, level.next - stars)) + '問';
+    var site = cafeState().frontier;
+    var next = level.next != null ? '次の店まで' + numberText(Math.max(0, level.next - stars)) + '問'
+      : !site ? '店構えは最高です'
+        : site.building ? '次の店の工事 ' + numberText(site.done) + ' / ' + numberText(site.tasks) + '問'
+          : cafeCanBuild() ? '次の店を建てられます'
+            : cafeState().allCleared ? '次の店の着工まで あと' + cafeNumberText(site.cost - cafeState().cash) + 'コイン' : '次の店まで' + numberText(tasksLeft()) + '問';
     return '<button class="next-cafe" id="homeCafeBtn" type="button" title="店に入る">' +
       '<span class="next-cafe-enter">店に入る' + ARROW_ICON + '</span>' +
       '<span class="next-cafe-tag"><strong>' + esc(level.title) + '</strong>' + next + '</span>' +
@@ -4272,7 +4286,10 @@
     cafeTrying = !!cafeState().shopLookAsk && (entering || cafeTrying);
     paintCafe();
     paintCafeScene(entering);
-    if (entering) { reportAwaySales(); }
+    if (entering) {
+      reportAwaySales();
+      greetFinisher();
+    }
   }
 
   /** 開いているパネル内の要素まで滑らかに移動し、一瞬だけ光らせる。 */
@@ -4312,6 +4329,10 @@
       expandCafeNetwork();
     } else if (button.id === 'cafeInvestmentBtn') {
       purchaseCafeInvestment();
+    } else if (button.id === 'cafeFrontierBtn') {
+      startCafeFrontier();
+    } else if (button.classList.contains('cafe-item-letter')) {
+      showThanksLetter();
     } else if (button.dataset.lookSlot) {
       cafeLookSlot = button.dataset.lookSlot;
       paintCafe();
@@ -4652,7 +4673,7 @@
         }).length, cafe.unseenItemCount > 0)
         : '') +
       (cafeLookChoices().length ? button('look', CafeScene.icon('painting'), '模様替え') : '') +
-      button('record', CafeScene.icon('memoboard'), '成長記録');
+      button('record', CafeScene.icon('memoboard'), '成長記録', 0, cafeCanBuild());
   }
 
   /** 店の飾りの段階（0〜8）。全80設備に合わせ、終盤まで伸びが残るようにしてある。 */
@@ -4709,7 +4730,7 @@
     function nameOf(item) { return item.name; }
     return {
       level: level.level,
-      toNext: level.next ? level.next - stars : 0,
+      toNext: level.next ? level.next - stars : cafe.frontier && !cafe.allCleared ? tasksLeft() : 0,
       // いま店に立っている品の名前（模様替えで選んだ見た目のほう）
       gear: view.inside || view.level === 1 ? (cafe.upgrades || []).filter(function (item) { return view.tiers[item.effectType] === item.tier; })
         .concat((cafe.automation || []).filter(function (item) { return view.tiers.auto === item.tier; })).map(nameOf) : [],
@@ -4748,6 +4769,19 @@
     var levelPct = level.next
       ? Math.round((stars - level.threshold) / (level.next - level.threshold) * 100)
       : 100;
+    var site = cafe.frontier;
+    var siteText = '';
+    if (site && site.building) {
+      levelPct = Math.round(site.done / site.tasks * 100);
+      siteText = '次の店の工事 <b>' + numberText(site.done) + '</b> / ' + numberText(site.tasks) + '問';
+    } else if (site && cafe.allCleared) {
+      levelPct = Math.round(cafe.cash / site.cost * 100);
+      siteText = cafeCanBuild() ? '「成長記録」から、次の店を建てられます'
+        : '次の店の着工まで あと <b>' + cafeNumberText(site.cost - cafe.cash) + '</b>コイン';
+    } else if (site) {
+      levelPct = Math.round((stars - level.threshold) / (stars - level.threshold + tasksLeft()) * 100);
+      siteText = '次の店まで あと <b>★' + numberText(tasksLeft()) + '</b>';
+    }
     levelPct = Math.max(0, Math.min(100, levelPct));
     var passiveCapped = cafe.passiveCashPerMinute > 0
       && !(cafe.passiveCashRemaining > 0);
@@ -4799,7 +4833,7 @@
       '  <div class="cafe-level-label">Lv.' + level.level + '</div>' +
       '  <h1 class="hero-title">' + esc(level.title) + '</h1>' +
       '  <p class="cafe-next-level">' + (level.next
-        ? '次の店まで あと <b>★' + numberText(level.next - stars) + '</b>' : finalLevelMessage) + '</p>' +
+        ? '次の店まで あと <b>★' + numberText(level.next - stars) + '</b>' : siteText || finalLevelMessage) + '</p>' +
       '  <div class="cafe-level-progress"><i style="width:' + levelPct + '%"></i></div>' +
       '</div>' +
       // 広い画面では残高はヘッダに出ている。ヘッダに入らない狭い画面だけ、ここに出す
@@ -4823,6 +4857,7 @@
       return '<span' + (title ? ' title="' + title + '"' : '') + '><small>' + label + '</small><b>' + value + '</b></span>';
     }
     return '<section class="cafe-section" id="cafePanelrecord">' +
+      renderCafeFrontier() +
       renderCafeJourney(cafeLevel(), stars) +
       '<h3 class="cafe-subheading">店の成績</h3>' +
       '<div class="cafe-meta-row">' +
@@ -4846,7 +4881,7 @@
    */
   function renderCafeJourney(level, stars) {
     var cards = (cafeState().levels || []).filter(function (each) {
-      return each.level <= level.level + 1;
+      return each.level <= level.level + (each.frontier ? 0 : 1);      // 自分で建てる店は、上の札（renderCafeFrontier）で見せる
     }).reverse().map(function (each) {
       var current = each.level === level.level;
       var next = each.level > level.level;
@@ -4857,6 +4892,64 @@
         + (next ? '次の店' : current ? 'いまの店' : 'Lv.' + each.level) + '</small><b>' + esc(title) + '</b></li>';
     }).join('');
     return cards ? '<ol class="cafe-journey" aria-label="これまでの店と次の店">' + cards + '</ol>' : '';
+  }
+
+  /** いますぐ次の店を建て始められるか。 */
+  function cafeCanBuild() {
+    var cafe = cafeState();
+    return !!(cafe.frontier && cafe.allCleared && !cafe.frontier.building && cafe.cash >= cafe.frontier.cost);
+  }
+
+  /** 正解1問ごとに、寄せ書きから届くコイン。まだ持っていなければ0。 */
+  function thanksCash() {
+    return (cafeState().items || []).reduce(function (sum, item) {
+      return sum + (item.owned ? item.effects || [] : []).reduce(function (each, effect) {
+        return each + (effect.type === 'thanks_trillion' ? Number(effect.value) * 1e12 : 0);
+      }, 0);
+    }, 0);
+  }
+
+  /**
+   * 全問制覇のあとに、自分で建てる次の店。まだの人・着工前・工事中の3つの姿がある。
+   * 名前と完成した姿は、開店するまで出さない（影だけ）。工事中は、進むほど形になっていく絵を見せる。
+   */
+  function renderCafeFrontier() {
+    var cafe = cafeState();
+    var site = cafe.frontier;
+    if (!site) { return ''; }
+    var short = site.cost - cafe.cash;
+    var left = tasksLeft();
+    var done = site.building ? site.done / site.tasks : cafe.allCleared ? cafe.cash / site.cost : 1 - left / (state.totalTasks || 1);
+    var title = site.building ? '次の店を建てています' : '新しい星に、次の店を建てる';
+    var rule = '着工してから' + numberText(site.tasks) + '問に正解すると開店します。復習の問題も数えます（同じ問題は1回まで）。';
+    var text = site.building ? 'あと<b>' + numberText(site.tasks - site.done) + '問</b>の正解で開店します。復習の問題も数えます（同じ問題は1回まで）。'
+      : cafe.allCleared ? rule : '公開中の問題をすべてクリアすると、建て始められます。あと<b>★' + numberText(left) + '</b>です。';
+    var gift = thanksCash();
+    return '<section class="cafe-frontier' + (site.building ? ' building' : '') + '">' +
+      '<span class="cafe-frontier-pic"><img src="' + (site.building ? CafeScene.site(site.level, site.site) : CafeScene.thumb(site.level))
+        + '" alt="" decoding="sync"></span>' +
+      '<div class="cafe-frontier-copy"><small>次の店</small><h3>' + title + '</h3><p>' + text + '</p>' +
+      '<div class="cafe-frontier-progress"><i style="width:' + Math.round(Math.max(0, Math.min(1, done)) * 100) + '%"></i></div>' +
+      (site.building ? '<p class="cafe-frontier-count"><b>' + numberText(site.done) + '</b> / ' + numberText(site.tasks) + '問</p>'
+        : cafe.allCleared
+          ? '<button class="primary-btn" id="cafeFrontierBtn"' + (short > 0 ? ' disabled' : '') + '>' + cafeNumberText(site.cost) + 'コインで着工する</button>'
+            + (short > 0 ? '<p class="cafe-frontier-short">あと ' + cafeNumberText(short) + 'コイン'
+              + (gift > 0 ? '。寄せ書きのコインだけでも、あと' + numberText(Math.ceil(short / gift)) + '問の正解で届きます' : '') + '</p>' : '')
+          : '') +
+      '</div></section>';
+  }
+
+  /** 次の店の工事を始める。 */
+  function startCafeFrontier() {
+    api('cafe/frontier/start', {})
+      .then(function (res) {
+        var was = cafeState();
+        applyDelta(res.delta);
+        renderHeader();
+        renderCafe();
+        shopToast('🏗️ 新しい星で、次の店の工事が始まりました', was);
+      })
+      .catch(toastError);
   }
 
   /**
@@ -5084,9 +5177,11 @@
           + (item.unlockNote
             ? '<p class="cafe-item-unlock">達成：' + esc(item.unlockNote) + '</p>' : '')
           + '</div>' +
-        '<div class="cafe-item-action"><button class="cafe-buy cafe-item-buy" data-id="'
+        '<div class="cafe-item-action">' + (item.id === THANKS_ITEM && item.owned
+          ? '<button class="cafe-buy cafe-item-letter" data-id="' + esc(item.id) + '">手紙を読む</button>'
+          : '<button class="cafe-buy cafe-item-buy" data-id="'
           + esc(item.id) + '"' + ((!affordable || item.owned) ? ' disabled' : '') + '>'
-          + esc(buttonText) + '</button>' + shortage + '</div>' +
+          + esc(buttonText) + '</button>' + shortage) + '</div>' +
         '</article>';
     }).join('');
 
@@ -5413,7 +5508,8 @@
             if (!item.revealed) {
               return '<div class="cafe-decor-card secret" data-id="' + esc(item.id) + '">'
                 + '<span class="cafe-decor-pic" aria-hidden="true">' + CafeScene.icon(item.id) + '</span>'
-                + '<strong aria-label="まだ分からない飾り">？？？</strong></div>';
+                + '<strong aria-label="まだ分からない飾り">？？？</strong>'
+                + (item.afterAll ? '<small>全問制覇すると選べます</small>' : '') + '</div>';
             }
             var short = !item.owned && cafe.cash < item.cost;
             var status = item.placed ? '置いています' : item.owned ? 'これに替える' : cafeNumberText(item.cost) + '<i>コイン</i>';
@@ -7743,7 +7839,8 @@
           maybeShowSolutionButton(wasCurrent, taskId);
           if (review) {
             rememberReviewAnswer(wasCurrent, taskId, payload, res);
-            notifyReviewReward(res, wasCurrent, taskId, unlocked);
+            notifyReviewReward(res, wasCurrent, taskId, unlocked, cafeBefore);
+            if (cafeLevelSnapshot().level > cafeBefore.level) { dropConfetti(); }      // 工事が終わって、次の店が開いた
             onReviewCleared(wasCurrent, taskId, res, submittedSession);
           } else {
             notifyTaskReward(res, wasCurrent, taskId, cafeBefore, unlocked);
@@ -8569,9 +8666,11 @@
    * 0の回に額を出すと「もらえる」という約束と食い違うが、逆に入った回を黙ると
    * 復習の実入りが画面のどこにも出ない。
    */
-  function notifyReviewReward(res, lessonId, taskId, unlockedItems) {
+  function notifyReviewReward(res, lessonId, taskId, unlockedItems, cafeBefore) {
     unlockedItems = unlockedItems || [];
-    if (!res.cafeAward || !(res.cafeAward.cash > 0)) {
+    var cafeAfter = cafeLevelSnapshot();
+    // コインの入らない回でも、次の店の工事が進んだなら知らせる
+    if (!res.cafeAward || !(res.cafeAward.cash > 0 || (res.cafeAward.itemEvents || []).length)) {
       if (unlockedItems.length && !showUnlockedItemsInPanel(taskId, unlockedItems)) {
         showUnlockedItemsNotification(unlockedItems);
       }
@@ -8587,6 +8686,7 @@
       title: '思い出せました',
       label: label,
       balance: cafeState().cash,
+      levelUp: cafeAfter.level > cafeBefore.level ? { before: cafeBefore, after: cafeAfter } : null,
       unlockedItems: unlockedItems
     });
   }
@@ -8728,7 +8828,7 @@
       lines.push({ text: unlockedItemText(item), unlock: true });
     });
     copy.insertAdjacentHTML('beforeend',
-      '<div class="pass-reward">' + amounts.join('') + '</div>' + rewardStepsHtml(notification)
+      (amounts.length ? '<div class="pass-reward">' + amounts.join('') + '</div>' : '') + rewardStepsHtml(notification)
       + (lines.length ? '<ul class="pass-reward-notes">' + lines.map(function (line) {
         return '<li' + (line.unlock ? ' class="pass-reward-unlock"' : '') + '>' + esc(line.text) + '</li>';
       }).join('') + '</ul>' : ''));
@@ -9601,17 +9701,49 @@
    */
   function celebrate(res, lessonId) {
     var route = routeJustDone(res, lessonId);
-    // 全問制覇は、最後の1問を初めてクリアした瞬間だけ祝う（クリア後の再提出では出さない）
-    if (res.allChaptersCleared && res.newStar) {
-      // 章数・問題数はカリキュラムから取る（章を足しても文言が古びないように）
-      showOverlay('🏆', '全問制覇！',
-        '全' + state.chapters.length + '章 ' + state.totalTasks + '問、すべてクリアです。'
-        + 'ここまで自分の手で書いてきたことが、そのまま力になっています。');
+    // 全問制覇は、初めて達成した瞬間だけ祝う（あとで問題が増えて解き終えたときは、章のお祝いだけにする）
+    if (thanksDue) {
+      showThanksLetter();
     } else if (route) {
       showRouteDone(route);
     } else if (res.chapterCleared) {
       dropConfetti();
     }
+  }
+
+  /**
+   * 全問制覇した人への手紙。達成した瞬間に出し、あとからは「スペシャルアイテム」の寄せ書きのカードで読み返せる。
+   * 章数・問題数はカリキュラムから取る（章を足しても文言が古びないように）。あとで問題が増えた人が読み返したときは、数を出さない。
+   */
+  function showThanksLetter() {
+    thanksDue = false;
+    try { localStorage.setItem(THANKS_READ_KEY, '1'); } catch (e) { /* 次にカフェへ入ったとき、もう一度出るだけ */ }
+    var site = cafeState().frontier;
+    var close = { label: '閉じる', run: function () { /* いまの画面に残る */ } };
+    showOverlay(CafeScene.icon('thanks') || '💌', '全問制覇、おめでとうございます！',
+      '<p>' + (tasksLeft() ? 'そのとき公開していたすべての問題を、' : '全' + numberText(state.chapters.length) + '章 ' + numberText(state.totalTasks) + '問。')
+      + '最後まで、自分の手で解ききりましたね。</p>'
+      + '<p>すぐに解けた問題も、何度も考え直した問題もあったと思います。その1問1問が、このカフェをここまで大きくしてくれました。'
+      + 'ここまで書いてきたコードは、もうあなたの力です。</p>'
+      + '<p>最初の小さな屋台から、ここまで一緒に歩いてくださって、本当にありがとうございました。</p>'
+      + '<p class="letter-sign">Java Café 店員・常連一同</p>'
+      + '<div class="letter-gift"><b>お礼の贈り物「常連さんの寄せ書き」</b>問題に正解するたび、常連さんから'
+      + cafeNumberText(thanksCash()) + 'コインが届きます。復習でも届きます（同じ問題は1日1回）。'
+      + (site && !site.building ? '<br>新しい星に、次の店も建てられるようになりました。とっておきの飾りも増えています。' : '') + '</div>',
+      site ? [{ label: '次の店を見る', run: function () {
+        if (currentView !== 'cafe') { goCafe(); }
+        openCafePanel('record');
+      } }, close] : [close], true);
+  }
+
+  /** この手紙ができる前に全問制覇していた人には、次にカフェへ入ったときに1度だけ出す。 */
+  function greetFinisher() {
+    var read = null;
+    try { read = localStorage.getItem(THANKS_READ_KEY); } catch (e) { read = '1'; }
+    if (!cafeState().allCleared || read) { return; }
+    setTimeout(function () {
+      if (currentView === 'cafe' && !onboardingTour && document.getElementById('overlay').hidden) { showThanksLetter(); }
+    }, 1400);
   }
 
   /**
@@ -9636,13 +9768,14 @@
       ]);
   }
 
-  /** 全画面のお祝い。choices は押せる行き先（先頭が主役）。渡さなければ「閉じる」だけ。 */
-  function showOverlay(emoji, title, body, choices) {
+  /** 全画面のお祝い。choices は押せる行き先（先頭が主役）。渡さなければ「閉じる」だけ。letter なら、絵と本文を HTML で受け取る手紙にする。 */
+  function showOverlay(emoji, title, body, choices, letter) {
     var overlay = document.getElementById('overlay');
+    overlay.classList.toggle('letter', !!letter);
     choices = choices || [{ label: '閉じる', run: function () { /* いまの画面に残る */ } }];
-    document.getElementById('overlayEmoji').textContent = emoji;
+    document.getElementById('overlayEmoji')[letter ? 'innerHTML' : 'textContent'] = emoji;
     document.getElementById('overlayTitle').textContent = title;
-    document.getElementById('overlayBody').textContent = body;
+    document.getElementById('overlayBody')[letter ? 'innerHTML' : 'textContent'] = body;
 
     var close = function (choice) {
       overlay.hidden = true;
@@ -9667,7 +9800,7 @@
     };
     setOnboardingBackgroundInert(true);
     overlay.hidden = false;
-    host.firstChild.focus();
+    host.firstChild.focus({ preventScroll: true });
     dropConfetti();
   }
 

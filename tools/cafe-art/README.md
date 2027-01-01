@@ -25,25 +25,26 @@ $P render.py shop 4 --scale .8 --samples 12 --out /tmp/cafe-art --put roaster,lo
 $P render.py shop 4 --crop .3 .3 .7 .7 --out /tmp/cafe-art                                     # 一部だけ
 
 # 本番（web/cafe へ書き出す）
-$P render.py shop 4 --samples 56          # 店（1〜16）
-$P render.py room 4 --samples 56          # 店内（2〜16）。外観と同じ場所で、屋根と手前の壁を外した姿
-$P render.py thumb 4 --samples 64         # 「お店の成長記録」用の小さな絵（1〜16）
+$P render.py shop 4 --samples 56          # 店（1〜17）
+$P render.py room 4 --samples 56          # 店内（2〜17）。外観と同じ場所で、屋根と手前の壁を外した姿
+$P render.py thumb 4 --samples 64         # 「お店の成長記録」用の小さな絵（1〜17）
 $P render.py network 0 11 --samples 48    # 店舗網（0〜11 = 1, 2, 4, … 2048店）
 $P render.py props day --samples 40       # 小物（day / dusk / night / space）
 $P render.py decor day --samples 64       # コインで買う飾り。店内と店の外（同上）
 $P render.py actors day --samples 20      # 人・影・車と、宇宙の転送ゲート（同上）。--only body,carry,shadow,sit で人だけ
-$P render.py shelf 4 --samples 20         # コレクション棚に寄ったときの絵（1〜16）。舞台の5倍の細かさで、棚のまわりだけを描く
+$P render.py site 1 2 3 --samples 48      # 次の店（ランク17）の工事中の絵。1 足場 / 2 骨組み / 3 壁と屋根。画面には site-17-番号.webp で出る
+$P render.py shelf 4 --samples 20         # コレクション棚に寄ったときの絵（1〜17）。舞台の5倍の細かさで、棚のまわりだけを描く
 $P render.py goods day --samples 32       # コレクション棚に並ぶ品（day / dusk / night / space）。棚に落ちる影ごと、1品ずつ
 $P render.py coin --samples 48
 $P render.py icons --samples 64           # 買い物の画面に出す品の絵（props と同じ形を1つずつ）
 $P render.py icons decor --samples 64     # 飾りの、買い物の画面に出す絵
 $P render.py room 4 --fine --samples 8    # 寄ったときに使う2倍の絵（web/cafe/2x）。shop・room・props・decor にある
-$P render.py relief 2                     # 店の絵の、画素ごとの高さと日の当たり方（1〜16。外観と店内の2枚で2分ほど）。影を柵や街灯に沿って曲げる
+$P render.py relief 2                     # 店の絵の、画素ごとの高さと日の当たり方（1〜17。外観と店内の2枚で2分ほど）。影を柵や街灯に沿って曲げる
 $P render.py casts day                    # 設備と飾りの、画素ごとの高さ・日の当たり方・床に落ちる影（同上。1つの光で10分ほど。--only で一部だけ）
-$P render.py paths 4                      # 席への道を引き直し、seats.json に書く（1〜16、省くと全部。1分ほど）
-$P render.py folk $(seq 1 16)             # 店の絵に描き込まれた、動かない人の位置を folk.json に書く（全部で1分ほど。絵は描かない）
-$P render.py touch $(seq 1 16)            # 店の絵に描き込まれた木・街灯などの形を touch-….webp に切り出す（1ランク20秒ほど。店の絵は描き直さない）
-$P render.py doorway $(seq 2 16)          # 店の扉が開くときの絵 door-….webp（1ランク1分ほど。閉まった扉の色を店の絵に合わせるので、shop --fine のあとに）
+$P render.py paths 4                      # 席への道を引き直し、seats.json に書く（1〜17、省くと全部。1分ほど）
+$P render.py folk $(seq 1 17)             # 店の絵に描き込まれた、動かない人の位置を folk.json に書く（全部で1分ほど。絵は描かない）
+$P render.py touch $(seq 1 17)            # 店の絵に描き込まれた木・街灯などの形を touch-….webp に切り出す（1ランク20秒ほど。店の絵は描き直さない）
+$P render.py doorway $(seq 2 17)          # 店の扉が開くときの絵 door-….webp（1ランク1分ほど。閉まった扉の色を店の絵に合わせるので、shop --fine のあとに）
 $P render.py index                        # 最後に必ず。小物の位置と絵の版を web/cafe/art.js へ書く
 ```
 
@@ -110,11 +111,12 @@ $P render.py index                        # 最後に必ず。小物の位置と
 | `stage.py` | カメラ・光・道路・まわりの街・宇宙の足場と背景・仕上げ（にじみ・ぼけ・色） |
 | `building.py` | 角を落とした建物の壁と階、窓の奥の店内（`inside`）、看板、屋上の部品 |
 | `shops.py` | ランク1〜16の店 |
+| `frontier.py` | ランク17「未踏の星の開拓カフェ」の店と星、工事中の3段階（`site`） |
 | `interiors.py` | 間取り。壁と窓の仕立て（`SHELL`）、席と家具（`ROOMS`）、設備の置き場所（`place()` と `SPOTS`） |
 | `walkways.py` | 入れ替わる席への道を、家具と設備をよけて引く。結果は `seats.json` |
 | `rooms.py` | 店内の壁・床・窓・カウンターを建て、`interiors.py` の間取りを並べる。ランク1の部屋は無い |
 | `stall.py` | ランク1の屋台。荷車・席・飾りの板塀を並べた1枚で、画面はこれに近づくだけにする（外観と中を別の絵にすると、切り替えた途端に配置が変わって見える） |
-| `furniture.py` | 店内のいす・テーブル・長いす・照明・敷物。ランク1の木箱からランク16の金の席まで、16段階 |
+| `furniture.py` | 店内のいす・テーブル・長いす・照明・敷物。ランク1の木箱からランク16の金の席、ランク17の開拓の木の席まで、17段階 |
 | `props.py` | 店内に立つ設備と、店の外の飾り |
 | `decor.py` | コインで買って置く飾り。店内（壁・足もと・フロア）と店の外（看板・くつろぎ・庭） |
 | `grand.py` | ランク6〜16の設備（`props.py` の続き） |

@@ -1,6 +1,6 @@
 """スペシャルアイテムの品。店のコレクション棚（showcase.py）に並べ、アイテム画面のカードにも icons.webp の絵を出す。
 
-棚のほかには置かない（全25種を店じゅうへ足すとごちゃついて、設備で店が育つ様子が見えなくなる）。
+棚のほかには置かない（全26種を店じゅうへ足すとごちゃついて、設備で店が育つ様子が見えなくなる）。
 小さな道具は実寸だと分かりにくいので、台座に載せた「大きな記念品」として作る。
 """
 import math
@@ -404,6 +404,35 @@ def notebook(g):
     cyl(Q, .031, -.26, -.2, mat('#f08a9a', .6), 12)
 
 
+def thanks(g):
+    """常連さんの寄せ書き。全問制覇のお祝いに、みんなのことばを書いた大きな色紙。"""
+    P = plinth(at(RT, 3.5, 60, 0), .3, .6)
+    wd = wood('#8a5b3a', 'z')
+    box(P, (0, .02, .05), (.5, .2, .07), wd, .015)
+    B = P @ T((0, .0, .56)) @ R(-12, 'X')
+    box(B, (0, .02, 0), (1.06, .05, .98), gold(), .012)
+    box(B, (0, -.006, 0), (.98, .03, .9), mat('#fffaf0', .8, var=.02), .008)
+    cs = ('#d9584a', '#2f8f86', '#4f6fb0', '#b0603a', '#7a5aa8', '#d9862f', '#3f8a5a', '#c04a78')
+    for i, c in enumerate(cs):          # まわりに8人ぶんのことば
+        a = math.radians(i * 45 + 22)
+        Q = B @ T((.34 * math.cos(a), -.026, .31 * math.sin(a))) @ R(-10 + 7 * (i % 4), 'Y')
+        m = mat(c, .7, var=0, ao=0)
+        boxes([((.01 * (j % 2), 0, .045 - .04 * j), (.2 - .05 * ((i + j) % 3), .006, .017)) for j in range(3)], m, Q, 0)
+    def heart(M, s, m):
+        p = [(s * .058 * 16 * math.sin(u) ** 3 / 16, s * .058 * (13 * math.cos(u) - 5 * math.cos(2 * u) - 2 * math.cos(3 * u) - math.cos(4 * u)) / 16) for u in (2 * math.pi * i / 36 for i in range(36))]
+        kit.prism(p[::-1], 0, .014, m, M @ R(90, 'X'), .002)
+    cup(B @ T((0, -.05, -.11)) @ R(20), .24, '#d9604a', saucer=False, seg=24)
+    heart(B @ T((0, -.03, .1)), 1.9, mat('#e9466a', .4, coat=.5, emit=.25))
+    for x, z, s in ((-.43, .38, .8), (.43, -.38, .8), (-.42, -.39, .6), (.42, .39, .6)):
+        heart(B @ T((x, -.026, z)), s, mat('#f08aa4', .5, emit=.15))
+    R_ = B @ T((.4, -.05, .46))         # 角のリボン
+    rd = mat('#d9463a', .5, coat=.3)
+    for s in (-1, 1):
+        ball(R_ @ R(s * 24, 'Y') @ T((s * .1, 0, 0)), .1, rd, 2, (1.05, .4, .62))
+        box(R_ @ R(s * 22, 'Y') @ T((s * .02, -.01, -.14)), (0, 0, 0), (.05, .012, .22), rd, .003)
+    ball(R_ @ T((0, -.02, 0)), .045, rd, 2)
+
+
 def hq(g):
     """エンタープライズ総本店の模型。"""
     N = at(RT, 4.95, 90, 0)
@@ -553,4 +582,5 @@ ITEMS = dict(
     toolbox=(toolbox, (-3.75, L), 0), triblend=(triblend, (-4.5, L), 0), lifetrophy=(lifetrophy, (4.4, L), 0), crown=(crown, (RT, -4.4), 0),
     notebook=(notebook, (RT, 3.5), 0), hq=(hq, (RT, 4.95), 0), blueprint=(blueprint, (RT, 5.85), 0),
     ooroaster=(ooroaster, (SIDE, -5.25), 0), pipeline=(pipeline, (SIDE, -4.15), 0), threads=(threads, (SIDE, -3.05), 0), ctltower=(ctltower, (SIDE, -1.95), 0),
+    thanks=(thanks, (RT, 3.5), 0),
 )

@@ -18,12 +18,14 @@ BOARD = .035
 TOP = FOOT + ROWS * GAP
 ROOM = (.35, .29, .305)                  # 品1つが使ってよい幅・奥行き・高さ
 # 棚の足元の真ん中 (x, y, 床の高さ)。ランク1は屋台の左手前の空き地、ほかは奥の角で壁に背をつける
-SPOT = {1: (-3.7, -2.95, .06), **{n: (-4.42, 5.33, .16) for n in range(2, 17)}}
+SPOT = {1: (-3.7, -2.95, .06), **{n: (-4.42, 5.33, .16) for n in range(2, 18)}}
 LED = (8, 11, 12, 13)                   # 光る縁取りの店（interiors.LIT と同じ）
 
 
 def slot(i):
-    """i 番目の品が立つ所。棚の座標系で、左上から右へ順に並ぶ。"""
+    """i 番目の品が立つ所。棚の座標系で、左上から右へ順に並ぶ。棚に入りきらない最後の品（全問制覇の贈り物）は、天板の上の真ん中に飾る。"""
+    if i >= COLS * ROWS:
+        return .1 + (i - COLS * ROWS) * PITCH, -.02, TOP + .07
     r, c = divmod(i, COLS)
     return (c - (COLS - 1) / 2) * PITCH + .02, -.035, FOOT + (ROWS - 1 - r) * GAP
 
@@ -40,7 +42,7 @@ def materials(n, t):
         return mat('#eef2f6' if n == 12 else '#c57f4e', .25, .1 if n == 12 else .6, coat=.5), mat(back, .6, var=.03), glow(t, 3.2)
     if n == 10:
         return mat('#5a1f18', .22, coat=.8, var=.05), mat(back, .8, var=.04), gold()
-    return wood({6: '#5a3a26', 7: '#5a2f28', 9: '#33406b', 14: '#3b3480', 15: '#4a2c1e', 16: '#6b2a52'}[n], 'x', .3), mat(back, .75, var=.04), gold()
+    return wood({6: '#5a3a26', 7: '#5a2f28', 9: '#33406b', 14: '#3b3480', 15: '#4a2c1e', 16: '#6b2a52', 17: '#8a5636'}[n], 'x', .3), mat(back, .75, var=.04), gold()
 
 
 def build(M, n, t, g=1):

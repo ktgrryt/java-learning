@@ -1070,6 +1070,82 @@ function connect(url) {
   check(gains.shelf.said.indexOf(gains.shelf.name) >= 0 && gains.shelf.shook, '棚の品を押すと揺れて、名前と効果を吹き出しで出す', gains.shelf);
   check(gains.shelf.wide && gains.shelf.reopened, '閉じると店全体に戻って棚には品が残り、店の中の棚を押すとまた開く', gains.shelf);
 
+  // ── 全問制覇のあと: 感謝の手紙と、自分で建てる次の店 ───────────────
+  //
+  // 全問を解く代わりに、応答のカフェの部分だけを差し替えて、まだの人・制覇した直後・着工できる・工事中の画面を出す。
+  // 規則そのもの（着工・開店・寄せ書き）は check-achievements.sh と simulate-cafe.sh が本物で確かめる。
+  // 読み直すと例外の控えも消えるので、そのつど移しておく
+  const caught = [];
+  const keepErrors = async () => caught.push(...await ev(`window.__jqErrors || []`));
+  const finished = async (over, letterRead) => {
+    await keepErrors();
+    const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+      const over = ${JSON.stringify(over)};
+      ${letterRead ? `localStorage.setItem('jq-thanks-read', '1');` : `localStorage.removeItem('jq-thanks-read');`}
+      const real = window.fetch;
+      const letter = { id: 'thanks_letter', name: '常連さんの寄せ書き', emoji: '💌', description: '', cost: 0, owned: true, effects: [{ type: 'thanks_trillion', value: 5000 }] };
+      window.__posted = [];
+      window.fetch = async function (url, options) {
+        window.__posted.push(String(url));
+        if (/frontier/.test(String(url))) { return new Response('{}', { headers: { 'Content-Type': 'application/json' } }); }
+        const res = await real.apply(this, arguments);
+        if (!/json/.test(res.headers.get('Content-Type') || '')) { return res; }
+        const body = await res.json();
+        const progress = body.progress || (body.delta || {}).progress;
+        if (progress && progress.cafe) {
+          Object.assign(progress.cafe, { level: 16, levelTitle: 'Java Café 永遠の殿堂', levelThreshold: 0, nextLevelStars: null }, over);
+          if (over.allCleared) { progress.cafe.items = (progress.cafe.items || []).concat(letter); }
+        }
+        if (over.allCleared && body.chapters) { body.chapters.forEach(c => { c.clearedCount = c.taskCount; }); }
+        return new Response(JSON.stringify(body), { status: res.status, headers: { 'Content-Type': 'application/json' } });
+      };
+    })()` });
+    await ev(`location.hash = '#cafe'`);
+    await send('Page.reload');
+    await sleep(3600);
+    const got = await ev(`(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const overlay = document.getElementById('overlay');
+      const letter = overlay.hidden ? '' : overlay.textContent.replace(/\\s+/g, ' ');
+      const text = (document.querySelector('.cafe-next-level') || {}).textContent;
+      if (letter) { overlay.querySelector('#overlayActions button').click(); } else { document.getElementById('cafeTabrecord').click(); }
+      await wait(400);
+      const card = document.querySelector('.cafe-frontier');
+      const button = document.getElementById('cafeFrontierBtn');
+      const out = { letter, text, closed: overlay.hidden, panel: !!document.getElementById('cafePanelrecord'), card: card && card.textContent.replace(/\\s+/g, ' '),
+        pic: card && card.querySelector('img').getAttribute('src'), drawn: card && card.querySelector('img').naturalWidth > 0,
+        button: button && !button.disabled, shops: document.querySelectorAll('.cafe-journey .next').length };
+      if (out.button) { button.click(); await wait(300); out.posted = window.__posted.some(url => /cafe[/]frontier[/]start/.test(url)); }
+      const again = document.getElementById('cafeTabitems');
+      if (again) {
+        again.click(); await wait(300);
+        const read = document.querySelector('.cafe-item-letter');
+        if (read) { read.click(); await wait(200); out.reread = !overlay.hidden; }
+      }
+      return out;
+    })()`);
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+    return got;
+  };
+  const site = { level: 17, title: '未踏の星の開拓カフェ', cost: 3e17, tasks: 100, building: false, done: 0, site: 0 };
+  const yet = await finished({ allCleared: false, cash: 5e17, frontier: site }, false);
+  check(!yet.letter && /次の店まで あと ★\d+/.test(yet.text) && /すべてクリアすると、建て始められます/.test(yet.card) && yet.button === null
+    && yet.shops === 0 && yet.card.indexOf('未踏の星') < 0 && /thumb-17/.test(yet.pic) && yet.drawn,
+    '最高ランクの店で全問制覇がまだなら、残りの★と影だけの次の店が出て、手紙はまだ出ない', yet);
+  const broke = await finished({ allCleared: true, cash: 0, frontier: site }, false);
+  check(/全問制覇、おめでとうございます.*本当にありがとうございました.*5,000兆コイン/.test(broke.letter) && broke.closed && broke.panel && broke.reread,
+    '全問制覇した人がカフェに入ると感謝の手紙が届き、「次の店を見る」で成長記録が開き、あとから読み返せる', broke);
+  check(broke.button === false && /あと 30京コイン.*あと60問の正解で届きます/.test(broke.card),
+    'コインを使い切っていても、あと何問で着工できるかが分かる', broke);
+  const ready = await finished({ allCleared: true, cash: 5e17, frontier: site }, true);
+  check(!ready.letter && ready.button && ready.posted, '手紙は1度だけで、コインが足りれば着工できる', ready);
+  const midway = await finished({ allCleared: true, cash: 2e17, frontier: Object.assign({}, site, { building: true, done: 41, site: 2 }) }, true);
+  check(/次の店の工事 41 \/ 100問/.test(midway.text) && /site-17-2/.test(midway.pic) && midway.drawn && /あと59問の正解で開店/.test(midway.card),
+    '工事中は、進んだ問題数と、その段階の工事の絵が出る', midway);
+  await keepErrors();
+  await send('Page.reload');
+  await sleep(1500);
+
   // ── 学習画面へ戻れるか（振り分けが壊れていないか）──────────
   await ev(`location.hash = '#1-1'`);
   await sleep(1500);
@@ -1080,7 +1156,7 @@ function connect(url) {
   }))()`);
   check(lesson.hash === '#1-1' && lesson.editors > 0, 'レッスン画面とエディタが描ける', lesson);
 
-  const errors = await ev(`window.__jqErrors || []`);
+  const errors = caught.concat(await ev(`window.__jqErrors || []`));
   check(errors.length === 0, '画面のJavaScriptが例外を出していない', errors);
 
   close();
@@ -1088,7 +1164,7 @@ function connect(url) {
     console.log(`\n${RED}カフェ画面の検査に失敗しました（${failures}件）${RESET}`);
     process.exit(1);
   }
-  console.log(`\n${GREEN}CAFE UI OK: 描画・一画面の構成・外観と店内・成長記録・購入・自動売上・復習手当・期限ぶんの復習報酬（通知と履歴）・学習画面への復帰を確認しました${RESET}`);
+  console.log(`\n${GREEN}CAFE UI OK: 描画・一画面の構成・外観と店内・成長記録・購入・自動売上・復習手当・期限ぶんの復習報酬（通知と履歴）・全問制覇の手紙と次の店・学習画面への復帰を確認しました${RESET}`);
 })().catch(e => {
   console.error(`${RED}検査を実行できませんでした: ${e.message}${RESET}`);
   process.exit(1);

@@ -235,7 +235,7 @@ gear.forEach(function (each) {
   used[prop] = true;
 });
 var itemIds = listed(/new CafeItem\("(\w+)", "([^"]+)"/g).map(function (m) { return m[1]; });
-ok('スペシャルアイテムを25種とも読めた（この検査の前提）', itemIds.length === 25);
+ok('スペシャルアイテムを26種とも読めた（この検査の前提）', itemIds.length === 26);
 itemIds.forEach(function (id) {
   var prop = scene.propOf('item', { id: id });
   ok('アイテム ' + id + ' の絵があり、持っているときだけ棚に並ぶ（' + prop + '）',
@@ -249,7 +249,7 @@ ok('アイテムの絵の対応表に、実在しないアイテムのidが無�
 var goodNames = itemIds.map(function (id) { return scene.itemProps[id]; });
 LIGHTS.forEach(function (light) {
   var sheet = size('goods-' + light);
-  ok(light + 'の棚の品が25種ともあり、シートに収まる', goodNames.every(function (name) {
+  ok(light + 'の棚の品が26種ともあり、シートに収まる', goodNames.every(function (name) {
     var g = index.goods[light][name];
     return g && g.length === 6 && g.every(isFinite) && g[0] >= 0 && g[1] >= 0 && g[0] + g[4] * 5 <= sheet[0] && g[1] + g[5] * 5 <= sheet[1];
   }));
@@ -265,7 +265,7 @@ ok('棚の品は、左上から右へ・上の段から下の段へ、アイテ�
 for (var shop = 1; shop <= scene.maxLevel; shop++) {
   var s = index.shelves[shop];
   var piece = index.fronts[shop].filter(function (f) { return f[6] === s[2] && f[2] < s[0] && f[2] + f[4] > s[0]; });
-  ok('ランク' + shop + 'の店に棚が1つ立ち、寄ったときの絵があって、25種の品がすべて棚の中に収まる', piece.length === 1
+  ok('ランク' + shop + 'の店に棚が1つ立ち、寄ったときの絵があって、26種の品がすべて棚の中に収まる', piece.length === 1
     && Math.abs(size('shelf-' + two(shop))[0] - s[5] * 5) <= 1 && Math.abs(size('shelf-' + two(shop))[1] - s[6] * 5) <= 1 && s[3] >= 0 && s[4] >= 0 && s[3] + s[5] <= 1920 && s[4] + s[6] <= 1080
     && goodNames.every(function (name) {
       var g = scene.shelved(name, scene.lightOf(shop), shop);

@@ -40,6 +40,7 @@ THEMES = {n: dict(zip(KEYS, v)) for n, v in {
     14: ('checker', '#8d84c4', '#4b448c', '#332c6e', '#e2b04a', '#3b3480', '#c9c0ee', '#6a4fc0', '#7a5fd8', '#b9a0ff'),
     15: ('weave', '#7a5236', '#5a6c8c', '#33455f', '#a8743c', '#5a3a26', '#c99a58', '#2f6a78', '#2f6a78', '#ffd07a'),
     16: ('checker', '#d8c8a4', '#e3cfa4', '#7a2f5a', '#d9a441', '#6b2a52', '#f0d9a0', '#7a2f5a', '#8a3a78', '#ffe2a0'),
+    17: ('plank', '#c99a66', '#f0dcb8', '#5fa08a', '#7a4c30', '#8a5636', '#e0b680', '#2f8f86', '#e0764a', '#ffd48a'),
 }.items()}
 
 

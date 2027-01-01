@@ -71,6 +71,7 @@ import java.util.function.Supplier;
  *   <li>{@code POST /api/cafe/items/seen} … 解放済みアイテムの通知を既読にする</li>
  *   <li>{@code POST /api/cafe/expand} … カフェの店舗網を拡大</li>
  *   <li>{@code POST /api/cafe/investment/purchase} … 終盤の任意改装へ投資</li>
+ *   <li>{@code POST /api/cafe/frontier/start} … 全問制覇のあとの、次の店を着工</li>
  *   <li>{@code GET  /api/progress/export} … 現在の進捗JSONを書き出す（ダウンロード用）</li>
  *   <li>{@code POST /api/progress/import} … 進捗JSONを取り込んで現在の進捗を置き換える</li>
  *   <li>{@code POST /api/reset}    … 進捗を全消去</li>
@@ -242,6 +243,7 @@ public final class ApiHandler implements HttpHandler {
                 case "/api/cafe/look" -> sendJson(exchange, 200, cafeApi.chooseLook(body));
                 case "/api/cafe/items/seen" -> sendJson(exchange, 200, cafeApi.markItemsSeen());
                 case "/api/cafe/expand" -> sendJson(exchange, 200, cafeApi.expand());
+                case "/api/cafe/frontier/start" -> sendJson(exchange, 200, cafeApi.startFrontier());
                 case "/api/cafe/investment/purchase" ->
                         sendJson(exchange, 200, cafeApi.purchaseInvestment());
                 case "/api/reset" -> {

@@ -222,6 +222,17 @@ final class CafeApi {
         return m;
     }
 
+    /** 全問制覇のあとの、次の店を着工する。 */
+    Object startFrontier() {
+        ProgressStore.FrontierResult result = progress.startCafeFrontier();
+        if (!result.started()) {
+            throw new BadRequest(result.error());
+        }
+        return Map.of("frontier", Map.of("level", result.level(), "name", result.name()),
+                "delta", Map.of("progress", progress.toClientJson(
+                        learningProgress(curriculum.get(), progress.clearedIds()))));
+    }
+
     Object purchaseItem(Map<String, Object> body) {
         String id = ApiHandler.requireString(body, "id");
         Curriculum c = curriculum.get();
@@ -285,4 +296,5 @@ final class CafeApi {
         ProgressStore.CafeLearningProgress cafeLearning =
                 learningProgress(c, progress.clearedIds());
         return Map.of("delta", Map.of("progress", progress.toClientJson(cafeLearning)));
-    }}
+    }
+}

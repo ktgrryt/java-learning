@@ -25,7 +25,7 @@ import java.util.stream.IntStream;
  * 全教材を順番に初回クリアし、買える経営要素を購入していく経済回帰テスト。
  *
  * <p>v40 大刷新にあわせ、全8編の最後までインフレと成長が途切れないこと、
- * 16段の設備・自動営業・2,048店舗・25種のスペシャルアイテム・終盤大型プロジェクトへ
+ * 16段の設備・自動営業・2,048店舗・26種のスペシャルアイテム・終盤大型プロジェクトへ
  * すべて到達できること、そして教育上の不変条件（放置・復習が新規学習を追い越さない）を検証する。</p>
  */
 public final class CafeBalanceSimulation {
@@ -115,9 +115,9 @@ public final class CafeBalanceSimulation {
         }
 
         /**
-         * 到達できるスペシャルアイテム数（全25種）。
+         * 完走した時点で買えるスペシャルアイテム数（全問制覇で自動で届く「常連さんの寄せ書き」を除く25種）。
          * 復習なし・1日完走（plain）では復習専用の3種（思い出しのマドレーヌ／復習ブーストブレンド／復習ノート）以外の22種。
-         * 復習あり・7日連続（reviewer）では全25種。
+         * 復習あり・7日連続（reviewer）では25種すべて。
          */
         int expectedItems() {
             return reviewMode ? 25 : 22;
@@ -197,7 +197,7 @@ public final class CafeBalanceSimulation {
                 facilitiesAt(plain.earlyFacilities(),
                         curriculum.taskCount(curriculum.chapters().get(0))
                                 + curriculum.taskCount(curriculum.chapters().get(1))));
-        System.out.println("BALANCE OK: 16段構成・25種アイテム・系統覚醒・複利ブランド・全8編通しのインフレ成長と教育原則を確認しました");
+        System.out.println("BALANCE OK: 16段構成・26種アイテム・系統覚醒・複利ブランド・全8編通しのインフレ成長と教育原則を確認しました");
     }
 
     /** 当たり方だけを変えて、同じ進み方を {@link #DRAWS} 通り試す。 */
@@ -312,6 +312,9 @@ public final class CafeBalanceSimulation {
             if (label.indexOf('#') < 0) System.out.printf("FINAL[%s] spend=%,.0f (%.2f%%) cash=%,.0f lifetime=%,.0f%n",
                     label, lifetime - cash, spendPercent, cash, lifetime);
             progress.flushNow();
+            if (label.equals("plain")) {
+                verifyFrontierReachable(curriculum, progressFile, learning);
+            }
             return new Outcome(label, cafe, spendPercent,
                     progress.clearedIds().size(), expectedInvestments, review && streakDays >= 3,
                     List.copyOf(earlyFacilities), decorByStar, biggest);
@@ -566,7 +569,8 @@ public final class CafeBalanceSimulation {
         String at = "[" + outcomes.get(0).label() + "] ";
         for (Outcome outcome : outcomes) {
             Map<String, Object> cafe = outcome.cafe();
-            int total = list(cafe.get("decor")).size();
+            // 全問制覇のあとに選べるようになる飾りは、ここでは数えない（verifyFrontierReachable で見る）
+            int total = (int) list(cafe.get("decor")).stream().filter(d -> !bool(d.get("afterAll"))).count();
             require(ownedDecor(cafe) == total, at + "飾りを全部は買えません (" + ownedDecor(cafe) + "/" + total + ")");
             require(number(cafe.get("comfortPercent")) == total * number(cafe.get("comfortPercentPerDecor")),
                     at + "居心地が、持っている飾りの数と合いません");
@@ -583,6 +587,43 @@ public final class CafeBalanceSimulation {
         for (int part = 1; part < 6; part++) {
             require(seen[part + 1] > seen[part],
                     at + "飾りの楽しみが途切れます（★" + stars * part / 6 + "〜" + stars * (part + 1) / 6 + "で1つも増えない）");
+        }
+    }
+
+    /**
+     * 全問制覇したときにコインを使い切っていた人でも、復習だけで次の店を開ける。
+     *
+     * <p>いちばん届きにくい形で数える: 残高は0、期限の来た復習は1問も無く、早めの復習の枠も使い切っている。
+     * それでも寄せ書きだけで着工でき、違う問題の正解で開店する。</p>
+     */
+    private static void verifyFrontierReachable(Curriculum curriculum, Path finished,
+                                                ProgressStore.CafeLearningProgress learning) throws Exception {
+        Path file = Files.createTempFile("java-cafe-frontier-", ".json");
+        try {
+            String json = Files.readString(finished);
+            String broke = json.replaceFirst("\"cash\":[0-9.Ee+]+", "\"cash\":0");
+            require(!broke.equals(json), "残高を0にできません");
+            Files.writeString(file, broke);
+            ProgressStore progress = new ProgressStore(file);
+            progress.ensureCafeCompletionCatchUp(curriculum.totalTaskCount(), curriculum.totalTaskCount());
+            int answers = 0;
+            int started = 0;
+            for (String key : progress.clearedIds()) {
+                if (started == 0 && progress.startCafeFrontier().started()) {
+                    started = answers;
+                }
+                if (number(cafe(progress, learning).get("level")) > 16) {
+                    break;
+                }
+                progress.rewardEarlyReview(learning, key, true);
+                answers++;
+            }
+            System.out.printf("  残高0から復習だけで: %d問で着工、%d問で次の店が開店%n", started, answers);
+            require(number(cafe(progress, learning).get("level")) == 17, "残高0の人は、ひと回りの復習では次の店を開けません");
+            require(started >= 20, "次の店の着工が早すぎます（" + started + "問）");
+            require(answers <= 200, "残高0の人が次の店を開くまでに、" + answers + "問もかかります（上限200問）");
+        } finally {
+            Files.deleteIfExists(file);
         }
     }
 

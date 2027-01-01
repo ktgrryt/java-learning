@@ -407,10 +407,204 @@ def grandpiano(g):
     boxes([((sx * .3, sy * .12, .2), (.045, .045, .42)) for sx in (-1, 1) for sy in (-1, 1)], bk, B, .008)
 
 
+# ---- 全問制覇のあとのお楽しみ。6か所に1つずつ。同じ場所のほかの飾りより広くしない（広げると、客の道＝seats.json が変わる）
+def balloonsign(g):
+    """しま模様の気球をつないだ看板。"""
+    M = at(*SIGN)
+    cs = ('#e0604a', '#fbf0d8', '#2f8f86', '#fbf0d8', '#e6b04e', '#fbf0d8')
+    n, r = 24, .74
+    prof = [(.13, 1.62), (.3, 1.82), (.55, 2.12), (.7, 2.42), (.74, 2.66), (.68, 2.94), (.5, 3.18), (.26, 3.32), (.02, 3.37)]
+    for k in range(6):          # 縦の布を、6色のくり返しで張る
+        v, f = [], []
+        for p in range(2):
+            b = len(v)
+            for a in range(5):
+                u = math.radians((k + 6 * p) * 30 + a * 7.5)
+                puff = 1 + .035 * math.sin(math.pi * a / 4)
+                v += [(q * puff * math.cos(u), q * puff * math.sin(u), z) for q, z in prof]
+            m = len(prof)
+            f += [(b + a * m + j, b + (a + 1) * m + j, b + (a + 1) * m + j + 1, b + a * m + j + 1) for a in range(4) for j in range(m - 1)]
+        obj(v, f, mat(cs[k], .7, emit=.12 * g, var=.05), M, 0, True)
+    ring(M @ T((0, 0, 1.64)), .15, .025, gold(), 30)
+    ring(M @ T((0, 0, 2.62)), .745, .018, gold(), 60)
+    w = mat('#b98a52', .9, var=.2, scale=22, bump=.8)
+    for i in range(4):
+        a = math.radians(45 + i * 90)
+        tube([(.27 * math.cos(a), .27 * math.sin(a), .98), (.14 * math.cos(a), .14 * math.sin(a), 1.64)], .012, mat('#6b4a32', .8), M, res=1)
+    box(M, (0, 0, .74), (.52, .52, .5), w, .05)
+    boxes([((0, s * .265, .98), (.58, .05, .06)) for s in (-1, 1)] + [((s * .265, 0, .98), (.05, .58, .06)) for s in (-1, 1)], wood('#7a4a2c', 'x'), M, .015)
+    ball(M @ T((0, 0, 1.28)), .07, mat('#ffb04a', .4, emit=2 + g), 2, (1, 1, 1.5))
+    box(M, (0, 0, .07), (1.1, 1.1, .14), mat('#b9b2a6', .8, var=.08, bump=.2), .03)
+    cyl(M, .1, .14, .5, wood(DECK, 'z'), 20)
+    N = M @ T((0, -.33, .76))
+    box(N, (0, 0, 0), (1.12, .06, .4), wood('#5b3823', 'x'), .03)
+    text(N @ T((0, -.045, -.02)), 'Java Café', .25, mat('#ffe9b8', .5, emit=.4 * g), .008)
+    for s in (-1, 1):
+        bush(M @ T((s * .4, -.36, .12)), .16, (GREEN, FRESH)[s > 0], ['#fff', '#ffd95e'])
+
+
+def rosearbor(g):
+    """つるバラの巻きついた、白いあずまや。"""
+    M = at(*SEAT, 90)
+    w = mat('#f6f0e2', .5, var=.04)
+    boxes([((-.95 + i * .19, 0, .05), (.175, 1.9, .1)) for i in range(11)], wood('#c79a68', 'y', .5), M, .01, .12)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box(M, (sx * .92, sy * .8, 1.1), (.09, .09, 2.1), w, .012)
+            ball(M @ T((sx * .92, sy * .8, 2.2)), .065, gold(), 2)
+    boxes([((0, s * .8, 2.08), (2.0, .08, .09)) for s in (-1, 1)] + [((s * .92, 0, 2.02), (.07, 1.7, .08)) for s in (-1, 1)], w, M, .012)
+    for y in (-.8, -.27, .27, .8):      # 弓形の屋根の骨
+        tube([(.95 * math.cos(math.radians(a)), y, 2.1 + .5 * math.sin(math.radians(a))) for a in range(0, 181, 12)], .03, w, M)
+    for a in range(20, 161, 20):
+        box(M, (.95 * math.cos(math.radians(a)), 0, 2.1 + .5 * math.sin(math.radians(a))), (.045, 1.72, .03), w, .006)
+    boxes([((-.62 + i * .31, .8, 1.3), (.025, .03, 1.5)) for i in range(5)] + [((0, .8, .7 + i * .3), (1.8, .03, .025)) for i in range(5)], w, M, .004)
+    box(M, (0, .5, .46), (1.5, .42, .07), wood('#c79a68', 'x', .5), .015)
+    boxes([((s * .66, .5, .26), (.07, .36, .34)) for s in (-1, 1)], w, M, .01)
+    for s in (-1, 1):
+        box(M @ T((s * .42, .62, .66)) @ R(-16, 'X'), (0, 0, 0), (.36, .12, .33), mat(('#e9a0b0', '#f6ead0')[s > 0], .9, var=.1), .05)
+    rose = ('#f08aa4', '#fbd0da', '#e9607e')
+    it = [(sx * .92, sy * .8, z) for sx in (-1, 1) for sy in (-1, 1) for z in (.35, .8, 1.25, 1.7)]
+    it += [(.97 * math.cos(math.radians(a)), y, 2.14 + .52 * math.sin(math.radians(a))) for y in (-.72, -.1, .5) for a in range(8, 175, 26)]
+    it += [(x, .8, 2.02) for x in (-.55, 0, .55)]
+    link(bpy.data.objects.new('lf', leaves([((x, y, z), .2 if z > 1.9 else .14) for x, y, z in it], FRESH, .05, 420)), M)
+    for x, y, z in it:          # 遠目にもバラと分かるよう、大きめの花を葉の外へ出す
+        for j in range(5 if z > 1.9 else 3):
+            d = kit.Vector((random.gauss(0, 1), random.gauss(-.5, 1), random.gauss(.5, .8))).normalized() * (.21 if z > 1.9 else .15)
+            ball(M @ T((x + d.x, y + d.y, z + d.z)), random.uniform(.045, .07), mat(rose[j % 3], .7), 2, (1, 1, .8))
+    lantern(M @ T((0, 0, 2.06)), .55, '#ffd9a0', 2.2)
+
+
+def carousel(g):
+    """木馬が3頭まわる、小さな回転木馬。"""
+    M = at(*YARD)
+    gd, cr = gold(), mat('#fbf0d8', .5, var=.04)
+    lathe(M, [(0, 0), (1.06, 0), (1.08, .05), (1.08, .2), (1.0, .24), (0, .24)], mat('#b5483c', .5, coat=.3), 48)
+    ring(M @ T((0, 0, .2)), 1.085, .022, gd, 60)
+    lathe(M, [(0, .245), (1.0, .245)], wood('#d3a672', 'x', .5), 48)
+    lathe(M, [(0, .24), (.24, .24), (.22, .34), (.18, .5), (.18, 1.6), (.26, 1.75), (0, 1.75)], cr, 28)
+    for i in range(6):
+        box(M @ R(i * 60) @ T((.185, 0, 1.02)), (0, 0, 0), (.02, .1, .8), mat('#9fd3d8', .15, .4, emit=.1 * g), .01)
+    n = 12                      # 縞の屋根
+    for i in range(n):
+        v = []
+        for a in range(4):
+            u = math.radians(i * 30 + a * 10)
+            v += [(q * math.cos(u), q * math.sin(u), z) for q, z in ((.03, 2.52), (.34, 2.2), (.74, 1.95), (1.1, 1.8), (1.1, 1.66 - .05 * math.sin(math.pi * a / 3)))]
+        o = obj(v, [(a * 5 + j, a * 5 + j + 1, a * 5 + j + 6, a * 5 + j + 5) for a in range(3) for j in range(4)], mat(('#d9584a', '#fbf0d8')[i % 2], .7, var=.05), M, 0, True)
+        o.modifiers.new('s', 'SOLIDIFY').thickness = .015
+        ball(M @ R(i * 30) @ T((1.1, 0, 1.8)), .035, mat('#ffe2a0', .4, emit=2 + 2 * g), 2)
+    ring(M @ T((0, 0, 1.8)), 1.1, .022, gd, 60)
+    ball(M @ T((0, 0, 2.56)), .07, gd, 2)
+    obj([(0, 0, 2.6), (0, 0, 2.9), (.26, 0, 2.8)], [(0, 1, 2)], mat('#2f8f86', .8), M @ R(-45)).modifiers.new('s', 'SOLIDIFY').thickness = .012
+    for i, (c, mane, sad, up) in enumerate((('#fbf4e8', '#e6b04e', '#d9584a', .12), ('#f3d9c2', '#8a4f34', '#2f8f86', 0), ('#dfe4f2', '#7a6fb0', '#e6a23c', .06), ('#fbf4e8', '#e88aa0', '#5f7fc0', .1))):
+        a = -75 + i * 90
+        H = M @ R(a) @ T((.68, 0, .62 + up)) @ R(90) @ S(.9)      # 輪に沿って進む向き
+        m, hm, sm = mat(c, .35, coat=.4), mat(mane, .6), mat(sad, .5, coat=.3)
+        cyl(M @ R(a) @ T((.68, 0, 0)), .02, .24, 1.75, gd, 12)
+        ball(H, .17, m, 3, (1.55, .85, .95))
+        tube([(.2, 0, .04), (.3, 0, .2), (.34, 0, .33)], .085, m, H)
+        ball(H @ T((.41, 0, .36)) @ R(28, 'Y'), .09, m, 3, (1.55, .85, .9))
+        for s in (-1, 1):
+            ball(H @ T((.35, s * .045, .47)), .03, m, 2, (.7, .7, 1.8))
+            ball(H @ T((.42, s * .07, .385)), .016, mat('#2a1c16', .3), 1)
+        for j in range(5):
+            ball(H @ T((.17 + .04 * j, 0, .14 + .075 * j)), .055, hm, 2, (1, .7, 1))
+        tube([(-.24, 0, .06), (-.36, 0, .02), (-.4, 0, -.14)], .04, hm, H)
+        ball(H @ T((0, 0, .1)), .13, sm, 2, (1.15, 1.05, .55))
+        for x, k in ((.17, 1), (-.17, -1)):
+            for s in (-1, 1):
+                tube([(x, s * .07, -.06), (x + .1 * k, s * .075, -.2), (x + (.02 if s > 0 else .12) * k, s * .075, -.33)], .032, m, H)
+
+
+def astroclock(g):
+    """星座の輪がめぐる、大きな天文時計。"""
+    F = on_wall(2.2)
+    gd, nv = gold(), mat('#1f2c5c', .4, coat=.4, var=.08)
+    lit = mat('#ffe6a8', .4, emit=.9 + .4 * g)
+    X = F @ R(90, 'X')
+    cyl(X, .98, 0, .07, wood('#5b3420', 'x', .4), 72)
+    cyl(X, .9, .07, .085, nv, 72)
+    for r, t in ((.96, .04), (.9, .018), (.64, .014)):
+        ring(X @ T((0, 0, .085)), r, t, gd, 80)
+    for i in range(12):         # 外の輪に12の星座
+        a = math.radians(i * 30 + 15)
+        for j, (u, v) in enumerate(((-.055, .03), (0, -.035), (.06, .02), (.02, .055))[:3 + i % 2]):
+            c, s = math.cos(a), math.sin(a)
+            ball(F @ T(((.77 + v) * c - u * s, -.095, (.77 + v) * s + u * c)), .017 if j else .024, lit, 1)
+        box(F @ T((0, -.09, 0)) @ R(i * 30, 'Y'), (0, 0, .77), (.01, .012, .25), gd, 0)
+    cyl(X, .63, .085, .1, mat('#33457f', .4, coat=.4), 60)
+    for i in range(12):
+        box(F @ T((0, -.105, 0)) @ R(i * 30, 'Y'), (0, 0, .55), (.035 if i % 3 == 0 else .02, .012, .1), gd, .003)
+    for r, a, q, c in ((.24, 200, .05, '#e07a5a'), (.36, 65, .07, '#8fd0d8'), (.46, 310, .05, '#d8b0e8')):     # めぐる惑星
+        ring(X @ T((0, 0, .102)), r, .006, gd, 50)
+        ball(F @ T((r * math.cos(math.radians(a)), -.13, r * math.sin(math.radians(a)))), q, mat(c, .4, emit=.25 * g, coat=.4), 3)
+    ball(F @ T((0, -.14, 0)), .12, mat('#ffc24a', .4, emit=1.0 + .5 * g), 3, (1, .6, 1))
+    for i in range(8):
+        box(F @ T((0, -.11, 0)) @ R(i * 45, 'Y'), (0, 0, .16), (.03, .02, .08), gd, .004)
+    for a, l, w in ((-58, .36, .04), (34, .54, .028)):
+        box(F @ T((0, -.16, 0)) @ R(a, 'Y'), (0, 0, l / 2), (w, .014, l), mat('#fbf0d8', .4), .004)
+    ball(F @ T((.8, -.13, -.8)), .17, mat('#f2e6c0', .5, emit=.35 * g), 3, (1, .45, 1))     # 月の満ち欠け
+    ring(F @ T((.8, -.06, -.8)) @ R(90, 'X'), .2, .025, gd, 36)
+
+
+def mosaicfloor(g):
+    """コーヒー豆とカップの模様を敷きつめた、石のモザイク床。"""
+    M = T((*RUG, rooms.Z)) @ kit.Matrix.Diagonal((1.35, 1, 1, 1))
+    r = .96
+    lathe(M, [(0, .02), (r, .02), (r + .02, 0)], mat('#8a7c6c', .9), 72)
+    c = lambda h: mat(h, .3, coat=.5, var=.1)
+    tiles = {}
+    step = .062
+    k = int(r / step) + 1
+    for ring_ in range(1, k):
+        q = ring_ * step
+        n = max(6, round(2 * math.pi * q / step))
+        for i in range(n):
+            a = 2 * math.pi * (i + .5 * (ring_ % 2)) / n
+            x, y = q * math.cos(a), q * math.sin(a)
+            if q > r - .075:
+                col = '#d9a441'
+            elif q > r - .2:
+                col = ('#1f4f5c', '#2f8f86')[int(a / (math.pi / 12)) % 2]
+            elif q > r - .26:
+                col = '#f4e8cc'
+            else:               # 中は、斜めに置いた大きな豆
+                u, v = (x + y) * .7071, (y - x) * .7071
+                bean = (u / .56) ** 2 + (v / .38) ** 2
+                if bean < 1:
+                    col = '#f0d3a0' if abs(v - .07 * math.sin(u * 7.5)) < .034 else ('#6a3820', '#7d4528', '#5a2e1a')[(i * 7 + ring_ * 3) % 3]
+                else:
+                    col = ('#f2c48a', '#f6d8a8', '#ecb478')[(i * 5 + ring_) % 3]
+            tiles.setdefault(col, []).append(((x, y, .026), (step - .008, step - .008, .016), R(math.degrees(a))))
+    for col, it in tiles.items():
+        boxes(it, c(col), M, .003, .16)
+
+
+def bigtree(g):
+    """天窓へ枝を広げる、室内の大きな木。まるいベンチで囲む。"""
+    M = T((*FLOOR, rooms.Z))
+    st, sl = wood('#8a5636', 'z', .5), wood('#c79a68', 'x', .5)
+    lathe(M, [(0, 0), (.5, 0), (.54, .04), (.54, .5), (.48, .56), (0, .56)], mat('#e9dfcc', .6, var=.08, bump=.2), 40)
+    lathe(M, [(.5, .36), (.7, .36), (.72, .39), (.7, .43), (.5, .43)], sl, 40)
+    for i in range(6):
+        box(M @ R(i * 60 + 30) @ T((.62, 0, .18)), (0, 0, 0), (.06, .1, .36), st, .01)
+    lathe(M, [(0, .57), (.47, .57)], mat('#5a3d2a', .95, var=.2, scale=8, bump=.4), 30)
+    for i in range(7):
+        bush(M @ R(i * 51) @ T((.36, 0, .5)), .13, (GREEN, FRESH)[i % 2], (['#fff', '#ffe08a'], ['#f49ab0', '#fff'])[i % 2])
+    tree(M @ T((0, 0, .5)), .78, FRESH)
+    for i in range(9):          # 枝に下げた、小さな灯り
+        a = i * 2.4
+        x, y, z = .66 * math.cos(a), .66 * math.sin(a), 1.72 + .1 * (i % 4)
+        tube([(x * .8, y * .8, z + .5), (x, y, z + .3), (x, y, z + .08)], .006, mat('#4a3426', .8), M, res=1)
+        ball(M @ T((x, y, z)), .05, mat('#ffe2a0', .4, emit=2.4 + g), 2)
+
+
 ITEMS = dict(boardsign=(boardsign, SIGN), cupsign=(cupsign, SIGN), neonsign=(neonsign, SIGN),
              woodbench=(woodbench, SEAT), terrace=(terrace, SEAT), swing=(swing, SEAT),
              flowerbed=(flowerbed, YARD), fountain=(fountain, YARD), doghouse=(doghouse, YARD),
              painting=(painting, BACK, None), cuckoo=(cuckoo, BACK, None), stainedglass=(stainedglass, BACK, None),
              striperug=(striperug, BACK, rooms.Z), persian=(persian, BACK, rooms.Z), starrug=(starrug, BACK, rooms.Z),
-             gramophone=(gramophone, FLOOR, rooms.Z), aquarium=(aquarium, FLOOR, rooms.Z), grandpiano=(grandpiano, FLOOR, rooms.Z))
+             gramophone=(gramophone, FLOOR, rooms.Z), aquarium=(aquarium, FLOOR, rooms.Z), grandpiano=(grandpiano, FLOOR, rooms.Z),
+             balloonsign=(balloonsign, SIGN), rosearbor=(rosearbor, SEAT), carousel=(carousel, YARD),
+             astroclock=(astroclock, BACK, None), mosaicfloor=(mosaicfloor, BACK, rooms.Z), bigtree=(bigtree, FLOOR, rooms.Z))
 INSIDE = [k for k, v in ITEMS.items() if len(v) > 2]        # 店内の明かりで描く物

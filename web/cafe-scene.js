@@ -17,7 +17,8 @@
   var H = 1080;
   var CAM = { ortho: 27, elev: Math.PI / 6, x: 0.3, y: -0.3, z: 2.4 };
   var K = W / CAM.ortho;
-  var MAX_LEVEL = 16;
+  var MAX_LEVEL = 17;        // 店構えのランク
+  var MAX_TIER = 16;         // 設備のランク
   var DOOR = [1.45, -1.45];
 
   /** 絵の置き場所。中身を差し替えたら版（v）が変わり、古い控えは使われない。 */
@@ -50,7 +51,7 @@
 
   /** 店のランクで変わる光。小物・人・車も同じ光で描いた組を使う。 */
   function lightOf(level) {
-    return level <= 5 ? 'day' : level <= 7 ? 'dusk' : level <= 11 ? 'night' : 'space';
+    return level <= 5 ? 'day' : level <= 7 ? 'dusk' : level <= 11 ? 'night' : level <= 16 ? 'space' : 'dusk';
   }
 
   // ------------------------------------------------------------ 設備 → 小物
@@ -71,7 +72,7 @@
   /* 店の外の飾り。設備が増えるごとに花や街灯が加わり、外の絵（トップページ）に出る。 */
   var INTERIOR = ['pots', 'planters', 'hedge', 'lights', 'lamps', 'topiary', 'arch', 'cats'];
   /* スペシャルアイテムのid → 品の絵。床には置かず、店に1つあるコレクション棚に並べる
-     （全25種を店じゅうへ散らすとごちゃついて、設備で店が育つ様子が見えなくなるため）。
+     （全26種を店じゅうへ散らすとごちゃついて、設備で店が育つ様子が見えなくなるため）。
      棚は店の絵に描いてあり（tools/cafe-art/showcase.py）、買った品だけをここで自分の升に重ねる。 */
   var ITEM_PROPS = {
     persistence_dripper: 'drip_statue', first_try_tamper: 'tamper', golden_bean: 'stampbook', lucky_coin: 'luckycoin',
@@ -79,7 +80,7 @@
     food_truck: 'truck', fortune_cat: 'holecake', fever_bell: 'mapboard', vip_guest_card: 'invitation', java_relic: 'toolbox',
     espresso_synergy: 'droplet', golden_lucky_coin: 'goldencoin', quiz_festival_pass: 'notebook', lifelong_trophy: 'lifetrophy',
     part_java_se: 'ooroaster', part_advanced_java: 'pipeline', part_practical_java: 'threads', part_jakarta_ee: 'hq',
-    part_professional_java: 'triblend', part_production_java: 'ctltower', part_sdlc: 'blueprint', part_business_capstone: 'crown'
+    part_professional_java: 'triblend', part_production_java: 'ctltower', part_sdlc: 'blueprint', part_business_capstone: 'crown', thanks_letter: 'thanks'
   };
   var FIREWORK_TIER = 13;
 
@@ -97,7 +98,7 @@
     var outside = INTERIOR.slice(0, tiers.interior).concat(view.decor || []);
     if (!view.inside && !openAir(view.level)) { return outside; }
     var gear = Object.keys(TRACKS).map(function (track) {
-      return TRACKS[track][Math.min(tiers[track], MAX_LEVEL) - 1];
+      return TRACKS[track][Math.min(tiers[track], MAX_TIER) - 1];
     }).filter(Boolean).concat(view.decorInside || []);
     // 屋台には自前の柵があるので、生垣は植えない（席と重なる）
     return openAir(view.level) ? outside.filter(function (name) { return name !== 'hedge'; }).concat(gear) : gear;
@@ -249,7 +250,8 @@
     13: [[-5.4, 5.4, 0.5, 1.6]],
     14: [],
     15: [],
-    16: [[-1.3, 1.3, 9.0, 1.4]]
+    16: [[-1.3, 1.3, 9.0, 1.4]],
+    17: [[1.35, -1.35, 4.9, 1.2]]
   };
 
   var STEAM_INSIDE = [[1.1, 5.2, 1.95, 0.6]];   // カウンターのエスプレッソマシン
@@ -1133,18 +1135,18 @@
   var RISE = 1.7;            // 人の影が上る高さの上限（人の背の高さ）
   /* 影のシートと、品の絵に一緒に描いてある影の色 [赤, 緑, 青]。 */
   var DARK = { day: [34, 31, 51], dusk: [41, 21, 50], night: [8, 10, 30], space: [13, 13, 35] };
-  /* 日なたと比べた、背景の絵に描き込まれた影の明るさ [赤, 緑, 青]（%）。ランク1〜16の順で、家具や座っている客の影を実際に測った値。
+  /* 日なたと比べた、背景の絵に描き込まれた影の明るさ [赤, 緑, 青]（%）。ランク1〜17の順で、家具や座っている客の影を実際に測った値。
      影のシートを DARK の色のまま重ねると、木の床では家具の影が茶色いのに、歩く人の影だけ青い灰色になる（2026-12・利用者の指摘）。
      そこで、下の色を残したまま暗くする重ね方（multiply）にして、濃さと色をこの値へ合わせる。店の床・街・光を描き直したら測り直す。
        floor: 店内の床、street: 店内の絵の外の地面、outside: 外観の絵の地面（宇宙の外観は比べる影が無いので street と同じ）。
      夜は月あかりが灯りに負けて影がほとんど出ない。街の夜の値は建物の陰で、人の影とは比べられないので、床に合わせてある。 */
   var TONES = {
     floor: [[68, 67, 66], [93, 84, 75], [91, 80, 64], [91, 74, 54], [86, 68, 46], [89, 88, 87], [86, 78, 49], [88, 85, 79],
-      [88, 85, 87], [90, 86, 80], [84, 77, 79], [76, 79, 90], [83, 64, 51], [65, 56, 73], [55, 49, 71], [86, 67, 66]],
+      [88, 85, 87], [90, 86, 80], [84, 77, 79], [76, 79, 90], [83, 64, 51], [65, 56, 73], [55, 49, 71], [86, 67, 66], [89, 80, 66]],
     street: [[68, 67, 66], [80, 79, 78], [80, 73, 70], [80, 73, 69], [80, 70, 65], [80, 80, 89], [81, 81, 91], [85, 85, 87],
-      [85, 85, 87], [85, 85, 87], [85, 85, 87], [50, 52, 80], [58, 41, 53], [34, 35, 67], [32, 37, 64], [70, 62, 73]],
+      [85, 85, 87], [85, 85, 87], [85, 85, 87], [50, 52, 80], [58, 41, 53], [34, 35, 67], [32, 37, 64], [70, 62, 73], [80, 80, 88]],
     outside: [[68, 67, 66], [68, 67, 66], [69, 67, 67], [69, 68, 67], [69, 67, 67], [50, 53, 61], [52, 55, 64], [85, 85, 87],
-      [85, 85, 87], [85, 85, 87], [85, 85, 87], [50, 52, 80], [58, 41, 53], [34, 35, 67], [32, 37, 64], [70, 62, 73]]
+      [85, 85, 87], [85, 85, 87], [85, 85, 87], [50, 52, 80], [58, 41, 53], [34, 35, 67], [32, 37, 64], [70, 62, 73], [77, 76, 86]]
   };
   var DEEP = 1 / 0.66;       // シートの影は、いちばん濃い所（足元）でも 0.66 までしか無い（stage.py の layer）。1 まで使えるように濃くする
   var CORE = { day: 0.36, dusk: 0.3, night: 0.1, space: 0.43 };      // 影の芯の、シートでの濃さ。夜は高さの絵の日光の強さ（0.27）を掛けたあと
@@ -3381,6 +3383,9 @@
   /** 店だけを切り抜いた小さな絵の置き場所。 */
   function thumb(level) { return src('thumb-' + two(clamp(level, 1, MAX_LEVEL))); }
 
+  /** 工事中の店の絵。step は1から、進むほど形になっていく。 */
+  function site(level, step) { return src('site-' + two(level) + '-' + step); }
+
   /** 店の絵の置き場所。 */
   function picture(level, inside) { return src(backdrop(clamp(level, 1, MAX_LEVEL), inside)); }
 
@@ -3402,6 +3407,7 @@
     icon: icon,
     networkMap: networkMap,
     thumb: thumb,
+    site: site,
     maxLevel: MAX_LEVEL,
     // 検査用（tools/check-cafe-scene.js）
     propsFor: propsFor,

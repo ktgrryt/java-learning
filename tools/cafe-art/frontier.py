@@ -153,26 +153,6 @@ def pod_house(M, c, g=1, s=.8):
         cyl(W, .24, -.05, .03, mat('#ffcf8c', .3, emit=1.0 * g), 24)
 
 
-def frame_house(M, s=.74):
-    """建てかけの家。柱と梁だけで、足場が組んである。"""
-    N = M @ S(s)
-    k = wood('#e0b27a', 'z', .6)
-    w, d, h = 3.2, 2.6, 2.0
-    it = [((0, 0, .08), (w + .2, d + .2, .16))]
-    it += [((x, y, h / 2 + .1), (.14, .14, h)) for x in (-w / 2, -w / 6, w / 6, w / 2) for y in (-d / 2, d / 2)] + [((x, 0, h / 2 + .1), (.14, .14, h)) for x in (-w / 2, w / 2)]
-    it += [((0, y, h + .1), (w + .2, .14, .14)) for y in (-d / 2, d / 2)] + [((x, 0, h + .1), (.14, d + .1, .14)) for x in (-w / 2, w / 2)] + [((0, 0, h + 1.25), (w + .3, .12, .14))]
-    a = math.degrees(math.atan2(1.15, d / 2))
-    it += [((x, q * d / 4, h + .66), (.1, math.hypot(1.15, d / 2) + .2, .1), R(-q * a, 'X')) for x in (-w / 2, -w / 6, w / 6, w / 2) for q in (-1, 1)]
-    boxes(it, k, N, .012)
-    boxes([((-w / 2 + .5, -d / 2, .5 + i * .2), (.9, .05, .17)) for i in range(5)], wood('#d9b184', 'x', .7), N, .01)
-    m = mat('#8b939d', .4, .7)
-    for x in (-1.7, 0, 1.7):
-        for y in (-d / 2 - .25, -d / 2 - .85):
-            tube([(x, y, 0), (x, y, 2.5)], .03, m, N)
-    for z in (1.1, 2.1):
-        box(N, (0, -d / 2 - .55, z), (3.6, .6, .05), wood('#c99a62', 'x', .7), .01)
-
-
 def windmill(M, s=1.0):
     N = M @ S(s)
     w = wood('#c99a62', 'z', .7)
@@ -233,7 +213,6 @@ def world(g):
     # 町。put は画面での (右, 奥) で置き場所を決める
     put = lambda q, d: at((q - d) / math.sqrt(2), (q + d) / math.sqrt(2))
     cabin(put(-9.0, 7.3) @ R(4), '#c9604a', '#dcb78c', g)
-    frame_house(put(-11.0, 11.6) @ R(6), .84)
     pod_house(put(-5.9, 10.4) @ R(10), '#e8743b', g)
     cabin(put(-5.0, 14.6) @ R(8), '#8a6fb0', '#d9b184', g, .66)
     windmill(put(4.0, 13.0), .9)
@@ -246,7 +225,7 @@ def world(g):
         parasol_tree(put(q, d), s, c)
     for q, d, s in ((-8.2, 1.7, .78), (6.3, 4.6, .9), (-7.6, 9.4, .8), (8.1, -12.3, .85), (-13.3, -7.6, .8), (4.3, 9.6, .7), (13, 7.4, .8)):
         spiral(put(q, d), s, glow=.8 * g)
-    for q, d, s in ((-6.6, 3.0, .9), (-3.2, 8.6, .8), (7.5, 2.4, .9), (4.6, 7.4, .9), (9.9, -10.3, .9), (-11.9, -9.5, 1.0), (-7.0, 5.9, .8), (11.5, -6.2, 1.0)):
+    for q, d, s in ((-10.9, 10.2, .9), (-6.6, 3.0, .9), (-3.2, 8.6, .8), (7.5, 2.4, .9), (4.6, 7.4, .9), (9.9, -10.3, .9), (-11.9, -9.5, 1.0), (-7.0, 5.9, .8), (11.5, -6.2, 1.0)):
         bulb(put(q, d), s, random.choice(('#b79be8', '#f08ab0', '#7ad8e0')), .35 * g)
     for q, d, r in ((-6.0, 4.7, .4), (8.5, 1.6, .5), (7.0, 6.6, .45), (11.0, -10.1, .6), (-10.7, -7.0, .5), (-2.4, 12.4, .5)):
         boulder(put(q, d), r)
@@ -273,7 +252,7 @@ def shop(g):
     wm = mat('#c98d58', .75)
     prism(P.poly(.14), 0, .22, st)
     hs = shops.even(LA, 2, 2.05, .8, 1.75, .35)
-    A, B, C = storey(P, 0, H, hs, hs, wm, g, '#f0dcb8', 3, pattern=('board', '#d9a06a', .7, H), hb=[(1.7 * .707, .1, 1.35, 2.3)], fl=['#ffc2d8', '#fff', '#c9b2ff'], inn=4)
+    A, B, C = storey(P, 0, H, hs, hs, wm, g, '#f0dcb8', 3, pattern=('board', '#d9a06a', .7, H), hb=[(1.7 * .707, .1, 1.35, 2.3)], fl=['#ffc2d8', '#fff', '#c9b2ff'], inn=17)
     beam = wood('#8a5636', 'z')
     for M, L in (A, C):
         wall(M @ T((0, -.001, 0)), L, .7, [], st, pattern=('stone', '#b8acbf', .2, .7))
@@ -324,3 +303,143 @@ def shop(g):
         V = W @ T((0, 0, .72)) @ R(45) @ R(32, 'X')
         box(V, (0, 0, 0), (1.5, .95, .05), mat('#23408c', .15, .4, coat=1, var=0), .01)
         boxes([((-.75 + i * .375, 0, .03), (.025, .95, .02)) for i in range(5)] + [((0, q, .03), (1.5, .025, .02)) for q in (-.47, 0, .47)], mat('#e6e9ec', .3, .8), V, 0)
+
+
+# ------------------------------------------------------------------ 工事中（着工してから開店まで）
+
+def scaffold(M, L, h, out=.75, lift=1.35):
+    """壁に沿った足場。M は壁の座標系（手前が -y）。"""
+    p, w = mat('#c9ced4', .35, .8), wood('#d3a672', 'x', .5)
+    k = max(2, round(L / 1.6))
+    xs = [.15 + i * (L - .3) / k for i in range(k + 1)]
+    for x in xs:
+        for y in (-.35, -out - .35):
+            tube([(x, y, 0), (x, y, h + .75)], .035, p, M, res=1)
+    for z in [lift * (i + 1) for i in range(int(h / lift))] + [h + .7]:
+        for y in (-.35, -out - .35):
+            tube([(xs[0] - .15, y, z), (xs[-1] + .15, y, z)], .028, p, M, res=1)
+    for i in range(int(h / lift)):
+        boxes([(((xs[0] + xs[-1]) / 2, -.35 - out * (q + .5) / 3, lift * (i + 1) + .05), (L, out / 3 - .03, .05)) for q in range(3)], w, M, .008, .14)
+    for i in range(k):          # 筋交い
+        a, b = (xs[i], xs[i + 1]) if i % 2 else (xs[i + 1], xs[i])
+        tube([(a, -out - .37, .05), (b, -out - .37, lift * int(h / lift))], .02, p, M, res=1)
+
+
+def lumber(M, n=3, L=2.6, col='#d9a873'):
+    """積んだ角材。"""
+    boxes([((0, -.3 + i * .2, .16 + j * .19), (L - .2 * (j % 2), .17, .16)) for j in range(n) for i in range(4 - (j == n - 1))], wood(col, 'x', .5), M, .012, .18)
+    boxes([((s * L * .32, 0, .04), (.12, .8, .08)) for s in (-1, 1)], wood('#8a5636', 'y'), M, .01)
+
+
+def builder(M, i, **k):
+    """黄色いヘルメットの大工さん。"""
+    from people import person
+    person(M, **{**dict(shirt=('#e8743b', '#2f8f86', '#4f6fb0', '#d9a441')[i % 4], pants='#4a5570', hair='#3a2720', style='short', skin=('#eebc92', '#c98d62', '#f3c9a4')[i % 3], top='shirt'), **k})
+    hy = mat('#f6c340', .35, coat=.5)
+    H = M @ T((0, -.01, 1.66))
+    lathe(H, [(0, .2), (.1, .18), (.17, .1), (.2, 0), (.24, -.015), (.24, -.03), (0, -.03)], hy, 24)
+
+
+def site(k, g):
+    """工事の3つの段階。1: 土台と資材、2: 骨組み、3: 壁が付き、屋根と温室を仕上げている所。"""
+    import shops
+    from interiors import sack
+    P = Plan(-5.0, 2.3, -2.3, 5.0, 1.7)
+    H = 3.15
+    LA = 5.0 + 2.3 - 1.7
+    st, dirt = mat('#a79bb0', .9, var=.12, scale=5, bump=.3), mat('#b98a66', .95, var=.2, bump=.4)
+    bm, bx = wood('#c98d58', 'z', .5), wood('#c98d58', 'x', .5)
+    prism(P.poly(.14), 0, .22, st)
+    prism(P.poly(-.25), .2, .25, wood('#d9b184', 'x', .7) if k > 1 else dirt)
+    A, B, C = P.faces(.22)
+    if k == 1:                  # 柱の位置に、杭と水糸だけ
+        for M, L in (A, B, C):
+            for x in (.1, L / 2, L - .1):
+                box(M, (x, .12, .22), (.3, .3, .44), st, .03)
+                box(M, (x, .12, .75), (.1, .1, .7), bm, .01)
+            tube([(.1, .12, 1.0), (L - .1, .12, 1.0)], .012, mat('#e8743b', .6, emit=.3), M, res=1)
+        for i, (x, y) in enumerate(((-4.6, 4.6), (-4.6, 1.2), (-4.6, -1.9), (1.9, 4.6), (-1.35, 4.6))):
+            box(T((x, y, .22)), (0, 0, .22), (.3, .3, .44), st, .03)
+            box(T((x, y, .22)), (0, 0, .9), (.16, .16, 1.0), bm, .012)
+    if k == 2:                  # 柱と梁。屋根の垂木を半分まで渡した所
+        posts = [(M, x) for M, L in (A, C) for x in (.15, L * .36, L * .68, L - .15)] + [(B[0], .15), (B[0], B[1] - .15)]
+        for M, x in posts:
+            box(M, (x, .12, H / 2), (.2, .2, H), bm, .02)
+        for M, L in (A, B, C):
+            boxes([((L / 2, .12, H - .1), (L, .22, .24)), ((L / 2, .12, .1), (L, .18, .16))], bx, M, .015)
+            if L > 3:
+                for a, b in ((.15, L * .36), (L - .15, L * .68)):
+                    tube([(a, .12, .25), (b, .12, H - .25)], .05, bm, M, res=1)
+                box(M, (L * .52, .12, 1.0), (L * .34, .12, .12), bx, .01)
+        for x, y in ((-4.8, 4.8), (-4.8, 1.3), (2.1, 4.8), (-1.35, 4.8), (-1.35, 1.35)):
+            box(T((x, y, .22)), (0, 0, H / 2), (.2, .2, H), bm, .02)
+        boxes([((-4.8, 1.25, .22 + H - .1), (.2, 7.1, .22)), ((-1.35, 4.8, .22 + H - .1), (7.1, .2, .22)), ((-1.35, 1.35, .22 + H - .1), (7.0, .18, .2))], bx, I, .015)
+        for i in range(9):
+            x = -4.5 + i * .72
+            y0 = max(-2.2, x - 2.75)
+            box(I, (x, (y0 + 4.8) / 2, .22 + H + .08), (.1, 4.8 - y0, .16), bm, .01)
+        boxes([((-4.3 + .24 * j, 3.4, .22 + H + .19), (.22, 2.9, .05)) for j in range(9)], wood('#e0b680', 'y', .5), I, .006, .15)
+    if k == 3:
+        hs = shops.even(LA, 2, 2.05, .8, 1.75, .35)
+        A, B, C = storey(P, 0, H, hs, hs, mat('#c98d58', .75), g, '#f0dcb8', 3, pattern=('board', '#d9a06a', .7, H), hb=[(1.7 * .707, .1, 1.35, 2.3)], inn=17)
+        beam = wood('#8a5636', 'z')
+        for M, L in (A, C):
+            wall(M @ T((0, -.001, 0)), L, .7, [], st, pattern=('stone', '#b8acbf', .2, .7))
+            boxes([((x, -.07, H / 2), (.26, .18, H)) for x in (.12, L / 2, L - .12)], beam, M, .03)
+        boxes([((x, -.06, H / 2), (.24, .16, H)) for x in (.1, B[1] - .1)], beam, B[0], .03)
+        door(B[0] @ T((0, 0, .08)), B[1] / 2, 1.35, 2.3, '#2f8f86', double=True, frame='#8a5636')
+        shops.steps(B, '#b8acbf')
+        prism(P.poly(.3), H, H + .3, wood('#8a5636', 'x'), I, .04)
+        prism(P.poly(.16), H + .28, H + .42, dirt, I, .03)
+        grass(-5.05, .6, 1.2, 5.05, H + .42, 130, TURF, hole=lambda x, y: np.hypot(x + 1.35, y - 1.35) < 2.4, h=(.09, .2))      # 草は奥から半分まで
+        M = T((-1.35, 1.35, H + .42))
+        cyl(M, 2.35, 0, .55, mat('#eef0f2', .35, .05, coat=.3), 64)
+        ring(M @ T((0, 0, .3)), 2.36, .06, mat('#e8743b', .4), 64)
+        cyl(M, 2.1, .5, .6, dirt, 48)
+        N = M @ T((0, 0, .58))
+        fr = mat('#e6e9ec', .3, .6)
+        for i in range(12):     # ガラスをはめる前の、温室の骨
+            a = math.radians(i * 30)
+            tube([(2.25 * math.cos(q) * math.cos(a), 2.25 * math.cos(q) * math.sin(a), 2.25 * 1.28 * math.sin(q)) for q in (math.radians(b) for b in range(0, 91 if i % 3 else 62, 10))], .045, fr, N)
+        for q in (22, 48):
+            b = math.radians(q)
+            ring(N @ T((0, 0, 2.88 * math.sin(b))), 2.25 * math.cos(b), .035, fr, 60)
+        tree(N, .5, FRESH)
+        for p, c in (((-3.4, -1.5), '#86bf6c'), ((-2.5, -1.6), '#9bcf7c')):       # 巻いた芝
+            cyl(T((*p, H + .62)) @ R(30) @ R(90, 'X'), .2, -.45, .45, mat(c, .95, var=.25, scale=20), 20)
+        builder(T((.7, 3.7, H + .42)) @ R(-60), 3)
+    if k > 1:
+        for M, L in (A, C):
+            scaffold(M @ T((0, 0, -.22 if k == 2 else 0)), L if k == 2 else L * .5, H)
+        builder(A[0] @ T((1.1, -.75, 1.42)) @ R(150 if k == 2 else 180), 1)
+        if k == 2:
+            builder(C[0] @ T((2.9, -.75, 2.75)) @ R(170), 2)
+            builder(T((-.2, .6, .25)) @ R(40), 3)
+    # 資材と大工さん。店の前の石畳に置く
+    lumber(at(-3.9, -4.6) @ R(8), 4 - k if k < 3 else 1)
+    if k < 3:
+        lumber(at(4.9, 1.6) @ R(82), 3)
+        for i in range(3):
+            sack(at(3.5 + .5 * (i % 2), -2.4 - .45 * i), .34)
+    W = at(-.9, -5.1)           # 予告の看板
+    for s in (-1, 1):
+        box(W, (s * .62, 0, .55), (.08, .08, 1.1), bm, .01)
+    box(W, (0, -.05, .98), (1.75, .06, .82), wood('#6b4329', 'x'), .02)
+    text(W @ T((0, -.09, 1.1)), 'Java Café', .32, mat('#fff2d4', .5, emit=.5), .006)
+    text(W @ T((0, -.09, .76)), 'Coming soon', .2, mat('#ffd98a', .5, emit=.5), .004)
+    for x, y in ((1.2, -5.6), (2.3, -5.4), (5.6, -1.0), (5.5, -2.2)):       # 三角の目印
+        Q = at(x, y)
+        box(Q, (0, 0, .03), (.34, .34, .05), mat('#e8743b', .5), .01)
+        lathe(Q, [(.13, .05), (.09, .2)], mat('#e8743b', .5), 20)
+        lathe(Q, [(.09, .2), (.065, .31)], mat('#fff', .5), 20)
+        lathe(Q, [(.065, .31), (.03, .46), (0, .47)], mat('#e8743b', .5), 20)
+    D = at(3.3, -4.1) @ R(38)   # 図面をひろげた作業台
+    for s in (-1, 1):
+        for q in (-1, 1):
+            tube([(s * .55, q * .3, 0), (s * .5, 0, .78)], .03, bm, D, res=1)
+    box(D, (0, 0, .8), (1.5, .8, .05), wood('#e0b680', 'x', .5), .01)
+    box(D, (0, 0, .832), (1.0, .6, .008), mat('#3f6fb0', .7), 0)
+    boxes([((0, s * .2, .839), (.7, .012, .004)) for s in (-1, 0, 1)] + [((q * .35, 0, .839), (.012, .4, .004)) for q in (-1, 0, 1)], mat('#dfeaff', .7, emit=.3), D, 0)
+    builder(at(2.5, -3.9) @ R(70), 0)
+    builder(at(-2.5, -5.2) @ R(160) if k < 3 else at(-2.6, -4.9) @ R(20), 2)
+    lamp((-1.35, 1.35, 2.2), '#ffdca0', 160 if k < 3 else 60, .6)

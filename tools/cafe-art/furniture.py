@@ -13,6 +13,7 @@ SETS = {
     5: ('metal', 'iron', 'vase'), 6: ('cushion', 'marble', 'vase'), 7: ('tub', 'marble', 'cake'), 8: ('shell', 'slim', 'light'),
     9: ('tub', 'cloth', 'candle'), 10: ('lattice', 'lacquer', 'lantern'), 11: ('tub', 'neon', 'light'), 12: ('egg', 'tulip', 'light'),
     13: ('egg', 'copper', 'light'), 14: ('wing', 'star', 'candle'), 15: ('wing', 'walnut', 'candle'), 16: ('royal', 'royal', 'candle'),
+    17: ('cushion', 'iron', 'lantern'),
 }
 
 

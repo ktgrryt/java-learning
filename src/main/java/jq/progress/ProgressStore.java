@@ -497,9 +497,21 @@ public final class ProgressStore {
     public record CafeItemEffect(String type, int value) {
     }
 
-    /** 店の飾り。slot は置く場所（{@link CafeCatalog#DECOR_SLOTS}）。 */
+    /**
+     * 店の飾り。slot は置く場所（{@link CafeCatalog#DECOR_SLOTS}）。
+     *
+     * @param afterAll 全問制覇するまで選べないか
+     */
     public record CafeDecor(
-            String id, String name, String emoji, String description, double cost, String slot) {
+            String id, String name, String emoji, String description, double cost, String slot,
+            boolean afterAll) {
+        CafeDecor(String id, String name, String emoji, String description, double cost, String slot) {
+            this(id, name, emoji, description, cost, slot, false);
+        }
+    }
+
+    /** 全問制覇のあとの店の着工。level と name は、着工した店のもの（見つからないときは0と空）。 */
+    public record FrontierResult(boolean started, String error, int level, String name) {
     }
 
     /** 飾りの購入・付け替えの結果。decor は、外したときと見つからないときは null。 */
@@ -977,8 +989,13 @@ public final class ProgressStore {
         return cafe.purchaseCafeInvestment();
     }
 
+    /** 全問制覇のあとの、次の店を着工する。 */
+    public synchronized FrontierResult startCafeFrontier() {
+        return cafe.startFrontier();
+    }
+
     /**
-     * 全問を終えてからカフェを開いた人へ、節目型アイテムの未所持分を贈る。
+     * 全問を終えた人へ、お祝いの品と、節目型アイテムの未所持分を贈る。
      *
      * @return 今回贈ったアイテム数。追加がなければ0
      */
