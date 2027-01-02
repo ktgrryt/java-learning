@@ -10,7 +10,7 @@
     },
     {
       "id": "38-o2",
-      "text": "バックプレッシャーとサーキットブレーカーで過負荷を押し戻せる"
+      "text": "利用者ごとの受け付ける速さを制限し、サーキットブレーカーと合わせて過負荷を押し戻せる"
     },
     {
       "id": "38-o3",
@@ -170,6 +170,137 @@
         }
       ],
       "solutionNote": "再試行には必ず回数上限（`maxAttempts`）を設け、失敗原因が再試行で直る一時障害かどうかも意識して設計します。"
+    },
+    {
+      "id": "38-4",
+      "title": "受ける側の速さを制限する（レート制限）",
+      "objectiveIds": [
+        "38-o2"
+      ],
+      "explanation": "この回でできるようになること … **利用者ごとに、要求を受け付ける速さの上限を決められる（トークンバケット）。断るときに `429` と `Retry-After` で、いつ送り直せばよいかを伝えられる**。\n\n## 1人の要求で、全員が遅くなる\n\nある利用者のプログラムが、間違って同じAPIを1秒に500回呼び始めました。攻撃のつもりはなくても、ほかの全員の画面が遅くなります。\n\n前の回の `Semaphore` は、**同時に** 動く数の上限でした。早く終わる処理なら、1人が1秒に何百回も通れます。ここで決めたいのは、**利用者ごとに、どれくらいの速さまで受け付けるか** です。これを **レート制限** と呼びます。\n\n## トークンバケット：ためられる券を1枚ずつ使う\n\n遊園地の券で考えます。利用者ごとに、券を入れる箱（バケット）があります。\n\n- 要求が来るたびに、券を1枚使う。無ければ断る\n- 券は、決まった間隔で1枚ずつ増える\n- 箱に入る枚数には上限がある。いっぱいのときは増えない\n\n```svg 券が残っていれば通し、無ければ断る\n<svg viewBox=\"0 0 740 180\">\n  <text class=\"fig-t fig-small\" x=\"250\" y=\"18\">1秒に1枚増える</text>\n  <line class=\"fig-line-accent\" x1=\"300\" y1=\"30\" x2=\"300\" y2=\"54\" marker-end=\"arrow-accent\"/>\n  <rect class=\"fig-box-accent\" x=\"230\" y=\"60\" width=\"140\" height=\"80\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"248\" y=\"82\">箱（最大3枚）</text>\n  <rect class=\"fig-fill-accent\" x=\"248\" y=\"100\" width=\"26\" height=\"26\" rx=\"3\"/>\n  <rect class=\"fig-fill-accent\" x=\"284\" y=\"100\" width=\"26\" height=\"26\" rx=\"3\"/>\n  <rect class=\"fig-box-dim\" x=\"320\" y=\"100\" width=\"26\" height=\"26\" rx=\"3\"/>\n  <text class=\"fig-t\" x=\"30\" y=\"100\">要求</text>\n  <line class=\"fig-line\" x1=\"80\" y1=\"100\" x2=\"222\" y2=\"100\" marker-end=\"arrow\"/>\n  <line class=\"fig-line-ok\" x1=\"376\" y1=\"84\" x2=\"470\" y2=\"56\" marker-end=\"arrow-ok\"/>\n  <text class=\"fig-t-ok\" x=\"480\" y=\"54\">券がある → 1枚使って通す</text>\n  <line class=\"fig-line-ng\" x1=\"376\" y1=\"116\" x2=\"470\" y2=\"140\" marker-end=\"arrow-ng\"/>\n  <text class=\"fig-t-ng\" x=\"480\" y=\"142\">券が無い → 429 で断る</text>\n</svg>\n```\n\n決めるのは2つの数字です。**増える間隔** が長い目で見た速さを、**箱の大きさ** が一度に続けて送れる数を決めます。画面を開いた瞬間に要求が5つ飛ぶアプリなら、箱は5枚以上にします。\n\n券を増やすために、タイマーで動き続ける必要はありません。**要求が来たときに、前回からの時間で何枚増えたかを計算** すれば足ります。\n\n> ⚠️ 間違えやすい点 … 1枚に1000ミリ秒かかるとき、1500ミリ秒たっていれば増えるのは1枚で、残りの500ミリ秒は次の分です。「最後に計算した時刻」を今の時刻にすると、**この500ミリ秒が毎回捨てられ**、決めた速さより遅くなります。時刻は、増えた枚数ぶんだけ進めます。\n\n## 断るときは、いつならよいかを伝える\n\n| 状態コード | 意味 |\n|---|---|\n| `429 Too Many Requests` | **あなたの** 要求が多すぎる |\n| `503 Service Unavailable` | サーバーが、今は受けられない |\n\n`429` には `Retry-After` というヘッダーを付け、あと何秒待てばよいかを書きます。秒の単位なので、端数は切り上げます。切り捨てると、言われたとおりに待った利用者をもう一度断ってしまいます。\n\n呼ぶ側は、この値があれば従います。自分で決めた間隔（前の回のバックオフ）より優先します。\n\n:::more サーバーが3台あると、上限はどうなるのか（確認クイズに1問出ます）\n箱をそれぞれのサーバーのメモリに置くと、要求が3台に振り分けられるので、1人が **上限の3倍まで** 通れます。正確に守りたいなら、箱を全員が見られる場所（RedisやDB）に置くか、サーバーの手前にあるゲートウェイで数えます。\n\n「誰の要求か」を何で決めるかも大切です。IPアドレスだけで数えると、同じ会社から使う全員が1人に数えられます。ログインした利用者のIDや、APIキーで数えるのが基本です。\n:::",
+      "samples": [
+        {
+          "caption": "箱が空になり、時間がたつと1枚増える",
+          "code": "public class Main {\n    public static void main(String[] args) {\n        int capacity = 2;              // 箱に入る枚数\n        long refillMillis = 1000;      // 1枚増えるのにかかる時間\n        int tokens = capacity;\n        long last = 0;\n\n        for (long now : new long[] {0, 100, 200, 1300}) {\n            long added = (now - last) / refillMillis;      // 前回から増えた枚数\n            tokens = (int) Math.min(capacity, tokens + added);\n            last += added * refillMillis;                  // 増えたぶんだけ時刻を進める\n\n            boolean ok = tokens > 0;\n            if (ok) {\n                tokens--;\n            }\n            System.out.println(now + \"ms: \" + (ok ? \"通す\" : \"断る\") + \" 残り\" + tokens);\n        }\n    }\n}\n",
+          "stdin": "",
+          "expected": "0ms: 通す 残り1\n100ms: 通す 残り0\n200ms: 断る 残り0\n1300ms: 通す 残り0"
+        }
+      ],
+      "task": "券の箱を表す `TokenBucket` を完成させてください。`tryTake(now)` は、`now`（ミリ秒）に届いた要求を通してよければ `true` を返します。\n\n1. 前回（`last`）から `now` までに増えた枚数を、`refillMillis` ごとに1枚として計算する\n2. `tokens` に足す。ただし `capacity` を超えない\n3. `last` を、**増えた枚数ぶんだけ** 進める（端数の時間は捨てない）\n4. `tokens` が1以上なら、1枚減らして `true`、無ければ `false`\n\n箱は、はじめ `capacity` 枚でいっぱいです。\n\n入力は、1行目に `capacity` と `refillMillis`、2行目に要求が届いた時刻です（どれも整数で、時刻は `0` 以上の小さい順）。次の入力なら、\n\n```\n2 1000\n0 100 200 1300\n```\n\n出力はこうです。\n\n```\n0ms: 通す\n100ms: 通す\n200ms: 断る\n1300ms: 通す\n```",
+      "starterCode": "import java.util.Scanner;\n\nclass TokenBucket {\n    private final int capacity;\n    private final long refillMillis;   // 1枚増えるのにかかる時間\n    private long tokens;\n    private long last;                 // ここまでの時間は、もう枚数に直した\n\n    TokenBucket(int capacity, long refillMillis) {\n        this.capacity = capacity;\n        this.refillMillis = refillMillis;\n        this.tokens = capacity;\n    }\n\n    boolean tryTake(long now) {\n        // TODO: 増えた枚数を足してから、1枚使えたかを返す\n        return false;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        TokenBucket bucket = new TokenBucket(sc.nextInt(), sc.nextLong());\n        while (sc.hasNextLong()) {\n            long now = sc.nextLong();\n            System.out.println(now + \"ms: \" + (bucket.tryTake(now) ? \"通す\" : \"断る\"));\n        }\n    }\n}\n",
+      "solution": "import java.util.Scanner;\n\nclass TokenBucket {\n    private final int capacity;\n    private final long refillMillis;   // 1枚増えるのにかかる時間\n    private long tokens;\n    private long last;                 // ここまでの時間は、もう枚数に直した\n\n    TokenBucket(int capacity, long refillMillis) {\n        this.capacity = capacity;\n        this.refillMillis = refillMillis;\n        this.tokens = capacity;\n    }\n\n    boolean tryTake(long now) {\n        long added = (now - last) / refillMillis;\n        tokens = Math.min(capacity, tokens + added);\n        last += added * refillMillis;\n        if (tokens == 0) {\n            return false;\n        }\n        tokens--;\n        return true;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        TokenBucket bucket = new TokenBucket(sc.nextInt(), sc.nextLong());\n        while (sc.hasNextLong()) {\n            long now = sc.nextLong();\n            System.out.println(now + \"ms: \" + (bucket.tryTake(now) ? \"通す\" : \"断る\"));\n        }\n    }\n}\n",
+      "solutionNote": "時刻を引数で受け取るので、実際に待たずに確かめられます。サーバーで使うときは、複数のスレッドから同時に呼ばれます。`tokens` を読んでから減らすまでに割り込まれないよう、`tryTake` を `synchronized` にします。",
+      "visibleCases": [
+        {
+          "label": "空になって、1枚増える",
+          "stdin": "2 1000\n0 100 200 1300",
+          "expected": "0ms: 通す\n100ms: 通す\n200ms: 断る\n1300ms: 通す"
+        },
+        {
+          "label": "端数の時間も、次に回す",
+          "stdin": "1 1000\n0 1500 2000 2500",
+          "expected": "0ms: 通す\n1500ms: 通す\n2000ms: 通す\n2500ms: 断る"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "長く空いても、箱の大きさまでしか増えない",
+          "stdin": "2 1000\n0 10 60000 60001 60002",
+          "expected": "0ms: 通す\n10ms: 通す\n60000ms: 通す\n60001ms: 通す\n60002ms: 断る"
+        },
+        {
+          "label": "ちょうど1枚増える時刻と、その直前",
+          "stdin": "1 500\n0 499 500 999 1000",
+          "expected": "0ms: 通す\n499ms: 断る\n500ms: 通す\n999ms: 断る\n1000ms: 通す"
+        },
+        {
+          "label": "断られても、券は減らない",
+          "stdin": "1 1000\n0 200 400 600 800 1000",
+          "expected": "0ms: 通す\n200ms: 断る\n400ms: 断る\n600ms: 断る\n800ms: 断る\n1000ms: 通す"
+        }
+      ],
+      "hints": [
+        "増えた枚数は `long added = (now - last) / refillMillis;` です。整数のわり算なので、端数は切り捨てられます。",
+        "足すときは `tokens = Math.min(capacity, tokens + added);`、時刻は `last += added * refillMillis;` です。`last = now;` にすると、端数の時間が消えます。",
+        "最後に `tokens` が `0` なら `false`、そうでなければ1枚減らして `true` を返します。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "利用者ごとに箱を分け、断るときは **あと何秒待てばよいか** を返します。`handle(user, now)` を書いてください。\n\n- 利用者ごとに1つの `TokenBucket` を使う。初めての利用者なら、3枚入り・10秒（`10_000` ミリ秒）に1枚の箱を作る\n- 通してよければ `200` を返す\n- 断るなら `429 Retry-After: 秒` を返す。秒は、次の券が増えるまでの時間を **切り上げた整数**\n\n次の券が増えるまでのミリ秒は、`bucket.waitMillis(now)` で分かります（`1` 以上です）。`TokenBucket` は完成しています。\n\n入力は、1行に利用者の名前と、届いた時刻（ミリ秒）が並び、何行か続きます。次の5行なら、\n\n```\naki 0\naki 100\naki 200\naki 1500\nren 1500\n```\n\n出力はこうです。`8500` ミリ秒を切り上げて `9` 秒になります。\n\n```\naki 200\naki 200\naki 200\naki 429 Retry-After: 9\nren 200\n```",
+          "starterCode": "import java.util.HashMap;\nimport java.util.Map;\nimport java.util.Scanner;\n\nclass TokenBucket {\n    private final int capacity;\n    private final long refillMillis;\n    private long tokens;\n    private long last;\n\n    TokenBucket(int capacity, long refillMillis, long now) {\n        this.capacity = capacity;\n        this.refillMillis = refillMillis;\n        this.tokens = capacity;\n        this.last = now;\n    }\n\n    boolean tryTake(long now) {\n        long added = (now - last) / refillMillis;\n        tokens = Math.min(capacity, tokens + added);\n        last += added * refillMillis;\n        if (tokens == 0) {\n            return false;\n        }\n        tokens--;\n        return true;\n    }\n\n    /** 次の券が増えるまでの時間（ミリ秒）。 */\n    long waitMillis(long now) {\n        return last + refillMillis - now;\n    }\n}\n\npublic class Main {\n    static final Map<String, TokenBucket> BUCKETS = new HashMap<>();\n\n    static String handle(String user, long now) {\n        // TODO: 利用者の箱から1枚使い、200 か 429 Retry-After: 秒 を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNext()) {\n            String user = sc.next();\n            System.out.println(user + \" \" + handle(user, sc.nextLong()));\n        }\n    }\n}\n",
+          "solution": "import java.util.HashMap;\nimport java.util.Map;\nimport java.util.Scanner;\n\nclass TokenBucket {\n    private final int capacity;\n    private final long refillMillis;\n    private long tokens;\n    private long last;\n\n    TokenBucket(int capacity, long refillMillis, long now) {\n        this.capacity = capacity;\n        this.refillMillis = refillMillis;\n        this.tokens = capacity;\n        this.last = now;\n    }\n\n    boolean tryTake(long now) {\n        long added = (now - last) / refillMillis;\n        tokens = Math.min(capacity, tokens + added);\n        last += added * refillMillis;\n        if (tokens == 0) {\n            return false;\n        }\n        tokens--;\n        return true;\n    }\n\n    /** 次の券が増えるまでの時間（ミリ秒）。 */\n    long waitMillis(long now) {\n        return last + refillMillis - now;\n    }\n}\n\npublic class Main {\n    static final Map<String, TokenBucket> BUCKETS = new HashMap<>();\n\n    static String handle(String user, long now) {\n        TokenBucket bucket = BUCKETS.computeIfAbsent(user, u -> new TokenBucket(3, 10_000, now));\n        if (bucket.tryTake(now)) {\n            return \"200\";\n        }\n        long seconds = (bucket.waitMillis(now) + 999) / 1000;\n        return \"429 Retry-After: \" + seconds;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNext()) {\n            String user = sc.next();\n            System.out.println(user + \" \" + handle(user, sc.nextLong()));\n        }\n    }\n}\n",
+          "solutionNote": "`aki` が断られても、`ren` は通ります。箱は利用者の数だけ増えるので、長く動かすサーバーでは、しばらく使われていない箱を消すか、数に上限を付けます。断った回数も記録しておくと、上限が厳しすぎないかを後から見直せます。",
+          "visibleCases": [
+            {
+              "label": "1人が断られても、ほかの人は通る",
+              "stdin": "aki 0\naki 100\naki 200\naki 1500\nren 1500",
+              "expected": "aki 200\naki 200\naki 200\naki 429 Retry-After: 9\nren 200"
+            },
+            {
+              "label": "ちょうど割り切れる秒",
+              "stdin": "aki 0\naki 0\naki 0\naki 1000",
+              "expected": "aki 200\naki 200\naki 200\naki 429 Retry-After: 9"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "待つ時間が1秒より短い",
+              "stdin": "mei 0\nmei 0\nmei 0\nmei 9999\nmei 10000",
+              "expected": "mei 200\nmei 200\nmei 200\nmei 429 Retry-After: 1\nmei 200"
+            },
+            {
+              "label": "途中から来た利用者",
+              "stdin": "sota 50000\nsota 50000\nsota 50000\nsota 50001\nsota 60000",
+              "expected": "sota 200\nsota 200\nsota 200\nsota 429 Retry-After: 10\nsota 200"
+            },
+            {
+              "label": "言われた秒だけ待てば通る",
+              "stdin": "aki 0\naki 10\naki 20\naki 30\naki 10030",
+              "expected": "aki 200\naki 200\naki 200\naki 429 Retry-After: 10\naki 200"
+            }
+          ],
+          "hints": [
+            "箱は `BUCKETS.computeIfAbsent(user, u -> new TokenBucket(3, 10_000, now))` で取り出します。無ければ作って入れてくれます。",
+            "切り上げは `(ミリ秒 + 999) / 1000` です。`Math.ceil(ミリ秒 / 1000.0)` でも書けます。"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "1分に60回までのAPIを、トークンバケットで守ります。画面を開いた瞬間に、要求が10個続けて飛びます。どう決めるとよいでしょう。",
+          "choices": [
+            "1秒に1枚増やし、箱の大きさは1枚にする",
+            "1秒に1枚増やし、箱の大きさは10枚以上にする",
+            "1秒に10枚増やし、箱の大きさは1枚にする",
+            "1分に1枚増やし、箱の大きさは60枚にする"
+          ],
+          "answer": 1,
+          "explanation": "長い目で見た速さは、増える間隔で決まります。1分に60回なら、1秒に1枚です。10枚ずつ増やすと1分に600回、1分に1枚だと、はじめの60回のあとは1分に1回になります。続けて送れる数は箱の大きさなので、1枚では10個のうち9個が断られます。"
+        },
+        {
+          "question": "`Retry-After` を付けて断りました。次の券が増えるまで、あと2.3秒です。何秒と書くのがよいでしょう。",
+          "choices": [
+            "0秒。すぐに試してもらい、だめならまた断る",
+            "2秒。端数は切り捨てて、短いほうにそろえる",
+            "60秒。余裕を見て、いつも同じ長さにする",
+            "3秒。端数は切り上げて、通る時刻を過ぎさせる"
+          ],
+          "answer": 3,
+          "explanation": "2秒と書くと、言われたとおりに待った利用者を、もう一度断ることになります。0秒だとすぐに送り直され、要求が減りません。60秒は必要よりずっと長く待たせます。切り上げて3秒にすると、次は通ります。"
+        },
+        {
+          "question": "1人に1分60回までと決め、箱を各サーバーのメモリに置きました。サーバーは3台で、要求は順に振り分けられます。1人が1分に通れるのは、およそ何回でしょう。",
+          "choices": [
+            "20回。1台の分が、3つに分けられる",
+            "60回。サーバーが自動で数を合わせる",
+            "180回。1台ずつ別々に数えてしまう",
+            "上限なし。台数が増えると数えられない"
+          ],
+          "answer": 2,
+          "explanation": "メモリの中の箱は、ほかのサーバーから見えません。自動で数を合わせる仕組みも無いので、3台がそれぞれ60回まで通し、合わせて180回になります。数えられなくなるわけではありません。全体で60回にするには、共有の場所に置くか、手前のゲートウェイで数えます。"
+        }
+      ]
     },
     {
       "id": "29-3",

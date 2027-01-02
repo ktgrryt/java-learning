@@ -14,6 +14,7 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
@@ -26,6 +27,8 @@ import org.eclipse.microprofile.health.HealthCheck;
 import org.eclipse.microprofile.health.HealthCheckResponse;
 import org.eclipse.microprofile.health.Liveness;
 import org.eclipse.microprofile.health.Readiness;
+import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
+import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.AnnotatedElement;
@@ -105,7 +108,8 @@ public final class MiniJakarta {
     }
 
     private static boolean isBean(Class<?> type) {
-        return List.of(Path.class, Provider.class, ApplicationScoped.class, RequestScoped.class, Dependent.class,
+        // Rest Clientのインターフェースにも @Path が付くが、要求を受け持つ側ではない
+        return !type.isAnnotationPresent(RegisterRestClient.class) && List.of(Path.class, Provider.class, ApplicationScoped.class, RequestScoped.class, Dependent.class,
                 Liveness.class, Readiness.class, ConfigMapping.class).stream().anyMatch(type::isAnnotationPresent);
     }
 
@@ -207,11 +211,25 @@ public final class MiniJakarta {
 
     private Object injected(AnnotatedElement at, Class<?> type, Class<?> owner) {
         ConfigProperty config = at.getAnnotation(ConfigProperty.class);
+        if (at.isAnnotationPresent(RestClient.class)) {
+            return shared.computeIfAbsent(type, this::restClient);
+        }
         if (config == null) {
             return beanOf(type, owner.getSimpleName());
         }
         boolean none = config.defaultValue().equals(ConfigProperty.UNCONFIGURED);
         return setting(config.name(), none ? null : config.defaultValue(), type);
+    }
+
+    /** インターフェースから、外のAPIを呼ぶ部品を作る。 */
+    private Object restClient(Class<?> type) {
+        RegisterRestClient register = type.getAnnotation(RegisterRestClient.class);
+        if (register == null) {
+            throw new StartupFailure(type.getSimpleName() + " に @RegisterRestClient がありません");
+        }
+        String key = register.configKey().isEmpty() ? type.getName() : register.configKey();
+        String fallback = register.baseUri().isEmpty() ? null : register.baseUri();
+        return MiniRestClient.create(type, (String) setting(key + "/mp-rest/url", fallback, String.class));
     }
 
     // ---------------------------------------------------------------- 設定
@@ -247,6 +265,10 @@ public final class MiniJakarta {
     // ---------------------------------------------------------------- 要求に答える
 
     private void handle(Request request) {
+        if (request.method().equals("WAIT")) {   // 要求ではなく、時間を進める印
+            MiniRestClient.waitMillis(Long.parseLong(request.path()));
+            return;
+        }
         if (request.path().matches("(/q)?/health(/ready|/live)?")) {
             health(request.path());
             return;
@@ -340,7 +362,9 @@ public final class MiniJakarta {
                 }
             }
         }
-        if (best == null) {
+        if (best == null && error instanceof WebApplicationException e) {
+            respond(e.getResponse());
+        } else if (best == null) {
             MiniApp.answerWithReason(500, error.toString());
         } else {
             respond(((ExceptionMapper) instance(best)).toResponse(error));

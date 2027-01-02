@@ -22,7 +22,7 @@
     },
     {
       "id": "ch46-o5",
-      "text": "あいまい検索・上位の取り出し・サブクエリ・`CASE`・ウィンドウ関数を使って、画面で求められる条件をSQLで書ける"
+      "text": "あいまい検索・上位の取り出し・続きからの取り出し・サブクエリ・`CASE`・ウィンドウ関数を使って、画面で求められる条件をSQLで書ける"
     }
   ],
   "lessons": [
@@ -1319,6 +1319,173 @@
           ],
           "answer": 0,
           "explanation": "SQLキーワードの大小文字、主キーの列名、`SELECT` 句の改行はいずれも実行計画の行数見積もりには影響しません。推定行数と実測行数の大きな差は、統計情報の古さやデータ分布の偏り、条件の見積もりのずれを調べる手がかりです。"
+        }
+      ]
+    },
+    {
+      "id": "46-13",
+      "title": "続きから取り出す一覧（カーソル方式のページング）",
+      "objectiveIds": [
+        "ch46-o5"
+      ],
+      "explanation": "この回でできるようになること … **前のページの最後の行を手がかりにして、続きの行だけを取り出せる（カーソル方式）。`OFFSET` を使うページングの弱点が分かる**。\n\n## ページが進むほど、遅くなる\n\n注文の一覧を10件ずつ出します。`46-10` で見た `LIMIT` と `OFFSET` なら、こう書けます。\n\n```sql\nSELECT id, ordered_on FROM orders\nORDER BY ordered_on DESC, id DESC\nLIMIT 10 OFFSET 1500;\n```\n\nこの書き方には弱点が2つあります。\n\n- **奥のページほど遅い** … `OFFSET 1500` は1500行へ飛ぶのではなく、**1500行を読んで捨てます**\n- **行がずれる** … 1ページ目を見ている間に新しい注文が1件入ると、全体が1行ずつ後ろへ動きます。2ページ目の先頭に、さっき見た行がもう一度出ます\n\n## 「何行目から」ではなく「どの行の続きか」で指定する\n\n本を読むとき、ページ番号を数え直さずに、しおりを挟んだ所から読み始めるのと同じです。前のページの **最後の行** を覚えておき、その続きを取り出します。\n\n```sql\nSELECT id, ordered_on FROM orders\nWHERE (ordered_on, id) < ('2026-03-20', 1780)     -- 前のページの最後の行\nORDER BY ordered_on DESC, id DESC\nLIMIT 10;\n```\n\nこの書き方を **カーソル方式**（キーセット方式とも）と呼びます。\n\nかっこで2つの列をまとめると、**左の列から順に** 比べます。「日付が前か、日付が同じなら番号が小さいもの」という意味です。新しい順に並べているので、続きは `<` です。古い順なら `>` にします。\n\n```svg OFFSETは手前を全部読む。カーソル方式は続きから読む\n<svg viewBox=\"0 0 740 150\">\n  <text class=\"fig-t\" x=\"20\" y=\"36\">OFFSET</text>\n  <rect class=\"fig-fill-ng\" x=\"130\" y=\"20\" width=\"450\" height=\"32\" rx=\"4\"/>\n  <text class=\"fig-t fig-small\" x=\"150\" y=\"36\">読んで捨てる（1500行）</text>\n  <rect class=\"fig-fill-ok\" x=\"584\" y=\"20\" width=\"60\" height=\"32\" rx=\"4\"/>\n  <text class=\"fig-t fig-small\" x=\"596\" y=\"36\">10行</text>\n  <text class=\"fig-t\" x=\"20\" y=\"96\">カーソル</text>\n  <rect class=\"fig-box-dim\" x=\"130\" y=\"80\" width=\"450\" height=\"32\" rx=\"4\"/>\n  <text class=\"fig-t-dim fig-small\" x=\"150\" y=\"96\">索引で飛ばす（読まない）</text>\n  <rect class=\"fig-fill-ok\" x=\"584\" y=\"80\" width=\"60\" height=\"32\" rx=\"4\"/>\n  <text class=\"fig-t fig-small\" x=\"596\" y=\"96\">10行</text>\n  <line class=\"fig-line-accent\" x1=\"582\" y1=\"138\" x2=\"582\" y2=\"118\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t-accent fig-small\" x=\"596\" y=\"136\">前のページの最後の行</text>\n</svg>\n```\n\n## 守ることは2つ\n\n- **並びを1通りに決める** … 日付だけで並べると、同じ日の行の順番が決まりません。最後に主キーの `id` を足します。比べる列と並べる列は、同じ順にします\n- **並びと同じ列のインデックスを作る** … `(ordered_on DESC, id DESC)` です。無いと、続きを探すために全部の行を読みます（`46-3`）\n\n> ⚠️ 間違えやすい点 … `WHERE ordered_on < '2026-03-20'` だけで続きを取ると、**同じ日の残りの行が抜けます**。エラーは出ず、一覧の途中から何件か消えるだけです。`<=` にすると、今度は見た行がまた出ます。\n\n## できないこともある\n\nカーソル方式では「37ページ目へ飛ぶ」ができません。前のページの最後の行が分からないからです。\n\n| 画面 | 向いている方式 |\n|---|---|\n| 「もっと見る」、スクロールで続きを読む、APIで全件を順に取る | カーソル方式 |\n| ページ番号を選ぶ、件数の少ない管理画面 | `OFFSET` |\n\n:::more APIでは、カーソルをどう渡すのか（確認クイズに1問出ます）\n応答に「次はここから」という文字列を入れて返し、利用者は次の要求にそのまま付けます。\n\n```text\nGET /api/orders?limit=10                          → 本文と \"next\":\"MjAyNi0wMy0yMF8xNzgw\"\nGET /api/orders?limit=10&cursor=MjAyNi0wMy0yMF8xNzgw\n```\n\n中身は日付と `id` をつないで、読みにくい形（Base64など）に変えたものです。こうしておくと、利用者が中身を自分で組み立てることが減り、並べる列を後から変えられます。\n\n次のページがあるかを知るには、`LIMIT` を1つ多くして取り、11行返ってきたら「まだある」とします。全部の件数は数えません。\n:::",
+      "samples": [
+        {
+          "caption": "読んだ行の数を比べる",
+          "language": "sql",
+          "code": "CREATE INDEX idx_orders_page ON orders (ordered_on DESC, id DESC);\n\nEXPLAIN ANALYZE SELECT id, ordered_on FROM orders\nORDER BY ordered_on DESC, id DESC\nLIMIT 10 OFFSET 1500;\n\nEXPLAIN ANALYZE SELECT id, ordered_on FROM orders\nWHERE (ordered_on, id) < ('2025-06-01', 600)\nORDER BY ordered_on DESC, id DESC\nLIMIT 10;\n",
+          "setup": "CREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, ordered_on)\nSELECT n, MOD(n, 50) + 1, DATE '2025-01-01' + CAST(n / 4 AS INTEGER)\nFROM GENERATE_SERIES(1, 2000) AS g(n);",
+          "expected": "CREATE: 実行しました\n\norders: インデックス idx_orders_page で探す（読んだ行: 1509）\n\norders: インデックス idx_orders_page で探す（読んだ行: 13）"
+        }
+      ],
+      "kind": "practice",
+      "type": "sql",
+      "task": "注文の一覧を、**新しい順に3件ずつ** 出します。1ページ目は、もう表示しました。\n\n| id | ordered_on |\n|---|---|\n| 9 | 2026-08-12 |\n| 8 | 2026-08-11 |\n| 7 | 2026-08-10 |\n\n最後の行は、日付が `2026-08-10`、`id` が `7` です。**この行の続きの3件** を取り出すSQLを書いてください。\n\n- 列は `id`、`ordered_on` の順\n- `ordered_on` の新しい順に並べ、同じ日なら `id` の大きい順にする\n- `OFFSET` は使わない\n\n2026-08-10の注文は、ほかにもあります。また、1ページ目を見ている間に新しい注文が入っても、続きは変わらないようにします。",
+      "setup": "CREATE TABLE orders (\n  id         BIGINT PRIMARY KEY,\n  ordered_on DATE NOT NULL\n);\nINSERT INTO orders (id, ordered_on) VALUES\n  (1, '2026-08-07'), (2, '2026-08-08'), (3, '2026-08-10'), (4, '2026-08-09'),\n  (5, '2026-08-10'), (6, '2026-08-09'), (7, '2026-08-10'), (8, '2026-08-11'),\n  (9, '2026-08-12');",
+      "starterCode": "-- (2026-08-10, 7) の続きを3件取り出す\n",
+      "solution": "SELECT id, ordered_on\nFROM orders\nWHERE (ordered_on, id) < ('2026-08-10', 7)\nORDER BY ordered_on DESC, id DESC\nLIMIT 3;\n",
+      "solutionNote": "`(ordered_on, id) < ('2026-08-10', 7)` は、`ordered_on < '2026-08-10' OR (ordered_on = '2026-08-10' AND id < 7)` と同じ意味です。行の組で比べられない製品（SQL Serverなど）では、こちらの形で書きます。",
+      "visibleCases": [
+        {
+          "label": "2ページ目",
+          "expected": "id | ordered_on\n5 | 2026-08-10\n3 | 2026-08-10\n6 | 2026-08-09"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "見ている間に、新しい注文が2件入った",
+          "data": "INSERT INTO orders (id, ordered_on) VALUES (10, '2026-08-12'), (11, '2026-08-13');",
+          "expected": "id | ordered_on\n5 | 2026-08-10\n3 | 2026-08-10\n6 | 2026-08-09"
+        },
+        {
+          "label": "同じ日の注文が、もっとある",
+          "data": "INSERT INTO orders (id, ordered_on) VALUES (12, '2026-08-10'), (0, '2026-08-10');",
+          "expected": "id | ordered_on\n5 | 2026-08-10\n3 | 2026-08-10\n0 | 2026-08-10"
+        },
+        {
+          "label": "続きが1件しかない",
+          "data": "DELETE FROM orders WHERE id IN (1, 2, 3, 4, 5);",
+          "expected": "id | ordered_on\n6 | 2026-08-09"
+        }
+      ],
+      "hints": [
+        "`WHERE (ordered_on, id) < ('2026-08-10', 7)` で、最後の行より後ろに並ぶ行だけに絞れます。",
+        "並べるのは `ORDER BY ordered_on DESC, id DESC`、件数は `LIMIT 3` です。"
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "\\bOFFSET\\b",
+          "minimum": 0,
+          "maximum": 0,
+          "message": "`OFFSET` を使わず、最後の行と比べて続きを取り出してください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "type": "sql",
+          "task": "`orders` には、2000件の注文が入っています。列は `id`・`customer_id`・`ordered_on` です。一覧の続きを取り出すこのSQLが、毎回2000件を全部読んでいます。\n\n```sql\nSELECT id, ordered_on FROM orders\nWHERE customer_id = 20 AND (ordered_on, id) < ('2026-01-01', 1470)\nORDER BY ordered_on DESC, id DESC\nLIMIT 10;\n```\n\n1人の顧客の注文を、新しい順に10件ずつ出すためのSQLです。\n\nこのSQLに合う **複合インデックス** を1つ作ってください。名前は `idx_orders_customer_page` にします。`=` で比べる列、並べる列の順に考えます。",
+          "setup": "CREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, ordered_on)\nSELECT n, MOD(n, 50) + 1, DATE '2025-01-01' + CAST(n / 4 AS INTEGER)\nFROM GENERATE_SERIES(1, 2000) AS g(n);",
+          "starterCode": "-- ここに CREATE INDEX を書く\n",
+          "solution": "CREATE INDEX idx_orders_customer_page ON orders (customer_id, ordered_on DESC, id DESC);\n",
+          "solutionNote": "`customer_id` を先頭に置いたので、20番の顧客の行だけが、新しい順に並んで固まっています。2000行を読んでいたのが、その人の残りの注文だけで済みました。PostgreSQLなら並び順もそのまま使うので、10件ほど読んだところで終われます。",
+          "visibleCases": [
+            {
+              "label": "続きの10件と、読んだ行",
+              "after": "-- 読んだ行\nEXPLAIN ANALYZE SELECT id, ordered_on FROM orders WHERE customer_id = 20 AND (ordered_on, id) < ('2026-01-01', 1470) ORDER BY ordered_on DESC, id DESC LIMIT 10;",
+              "expected": "【読んだ行】\norders: インデックス idx_orders_customer_page で探す（読んだ行: 29）"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "もっと奥のページ",
+              "after": "-- 読んだ行\nEXPLAIN ANALYZE SELECT id, ordered_on FROM orders WHERE customer_id = 20 AND (ordered_on, id) < ('2025-05-01', 500) ORDER BY ordered_on DESC, id DESC LIMIT 10;",
+              "expected": "【読んだ行】\norders: インデックス idx_orders_customer_page で探す（読んだ行: 10）"
+            }
+          ],
+          "hints": [
+            "`CREATE INDEX 名前 ON 表 (列, 列 DESC, 列 DESC);` の形です。",
+            "先頭は `=` で比べる `customer_id`、続けて、並べる列の `ordered_on DESC`、`id DESC` です。"
+          ],
+          "sourceChecks": [
+            {
+              "pattern": "\\(\\s*customer_id(\\s+(ASC|DESC))?\\s*,\\s*ordered_on(\\s+(ASC|DESC))?\\s*,\\s*id\\b",
+              "minimum": 1,
+              "message": "同じ日の注文も並ぶように、`customer_id`、`ordered_on`、`id` の3列を、この順で入れてください。"
+            }
+          ]
+        },
+        {
+          "kind": "applied",
+          "type": "sql",
+          "task": "「前のページ」ボタンを作ります。今見ているページの **最初の行** は、日付が `2026-08-10`、`id` が `5` です。この行の **1つ前のページ** の3件を取り出してください。\n\n- 列は `id`、`ordered_on` の順\n- 画面の並びは同じで、`ordered_on` の新しい順、同じ日なら `id` の大きい順\n\n`(2026-08-10, 5)` より新しい側の行は、3件より多くあります。新しい順に並べて3件取ると、**一番新しい3件** になってしまい、1つ前のページになりません。\n\n近い3件を **古い順** で取り出してから、かっこで囲んで、新しい順に並べ直します。\n\n```sql\nSELECT … FROM (\n  近い3件を取り出すSQL\n) AS p\nORDER BY …;\n```",
+          "setup": "CREATE TABLE orders (\n  id         BIGINT PRIMARY KEY,\n  ordered_on DATE NOT NULL\n);\nINSERT INTO orders (id, ordered_on) VALUES\n  (1, '2026-08-07'), (2, '2026-08-08'), (3, '2026-08-10'), (4, '2026-08-09'),\n  (5, '2026-08-10'), (6, '2026-08-09'), (7, '2026-08-10'), (8, '2026-08-11'),\n  (9, '2026-08-12'), (10, '2026-08-13');",
+          "starterCode": "-- (2026-08-10, 5) の1つ前のページの3件を取り出す\n",
+          "solution": "SELECT id, ordered_on\nFROM (\n  SELECT id, ordered_on\n  FROM orders\n  WHERE (ordered_on, id) > ('2026-08-10', 5)\n  ORDER BY ordered_on, id\n  LIMIT 3\n) AS p\nORDER BY ordered_on DESC, id DESC;\n",
+          "solutionNote": "内側は「今のページに近い順」、外側は「画面に出す順」です。並びを2回決めるのは無駄に見えますが、外側が並べるのは3行だけなので、負担になりません。",
+          "visibleCases": [
+            {
+              "label": "1つ前のページ",
+              "expected": "id | ordered_on\n9 | 2026-08-12\n8 | 2026-08-11\n7 | 2026-08-10"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "見ている間に、新しい注文が入った",
+              "data": "INSERT INTO orders (id, ordered_on) VALUES (11, '2026-08-14'), (12, '2026-08-14');",
+              "expected": "id | ordered_on\n9 | 2026-08-12\n8 | 2026-08-11\n7 | 2026-08-10"
+            },
+            {
+              "label": "前のページが2件しかない",
+              "data": "DELETE FROM orders WHERE id IN (9, 10);",
+              "expected": "id | ordered_on\n8 | 2026-08-11\n7 | 2026-08-10"
+            },
+            {
+              "label": "同じ日の注文が、もっとある",
+              "data": "INSERT INTO orders (id, ordered_on) VALUES (20, '2026-08-10'), (21, '2026-08-10');",
+              "expected": "id | ordered_on\n21 | 2026-08-10\n20 | 2026-08-10\n7 | 2026-08-10"
+            }
+          ],
+          "hints": [
+            "内側は `WHERE (ordered_on, id) > ('2026-08-10', 5)` です。新しい側なので、`>` になります。",
+            "内側の並びは `ORDER BY ordered_on, id`、そのあとに `LIMIT 3` です。いちばん近い3件が取れます。",
+            "外側で `ORDER BY ordered_on DESC, id DESC` とし、画面の並びに戻します。"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`LIMIT 10 OFFSET 100000` が遅いのは、なぜでしょう。",
+          "choices": [
+            "10万件の結果を、利用者の画面まで送っているから",
+            "`OFFSET` を使うと、インデックスを作れなくなるから",
+            "10万行を読んでから捨て、そのあとの10行を返すから",
+            "10万行に1行ずつ、ロックをかけて読んでいるから"
+          ],
+          "answer": 2,
+          "explanation": "返すのは10行だけなので、画面まで送られるのも10行です。`OFFSET` を使っていてもインデックスは作れ、並べ替えの手間は減らせます。ふつうの `SELECT` は、行にロックをかけません。時間がかかるのは、並びの先頭から10万行を数えて捨てているためです。"
+        },
+        {
+          "question": "一覧の続きを `WHERE ordered_on < '2026-08-10'` だけで取り出しています。前のページの最後の行は、8月10日の注文でした。どうなるでしょう。",
+          "choices": [
+            "8月10日の、まだ見ていない注文が抜ける",
+            "8月10日の、もう見た注文がまた出てくる",
+            "8月10日より新しい注文が、先に出てくる",
+            "日付だけでは比べられず、エラーになる"
+          ],
+          "answer": 0,
+          "explanation": "`<` なので、8月10日の行は1件も入りません。もう見た行が出るのは `<=` にしたとき、新しい注文が出るのは `>` にしたときです。日付どうしの比較はエラーになりません。同じ日の残りが、気づかないまま抜けます。`id` も一緒に比べると防げます。"
+        },
+        {
+          "question": "APIの一覧で、次のページを指す `cursor` を返します。中身の扱いとして適切なのはどれでしょう。",
+          "choices": [
+            "中身の作り方を公開し、利用者に組み立ててもらう",
+            "次のページの番号を入れ、1ずつ増やしてもらう",
+            "全部の件数を入れ、残りのページ数を計算してもらう",
+            "受け取った文字列を、そのまま次の要求に付けてもらう"
+          ],
+          "answer": 3,
+          "explanation": "作り方を公開すると、並べる列を変えたときに利用者のプログラムが動かなくなります。ページの番号では、`OFFSET` と同じように行がずれます。全部の件数を毎回数えると、件数が多いほど重くなります。中身を意識せずにそのまま返してもらうと、作る側が後から変えられます。"
         }
       ]
     },

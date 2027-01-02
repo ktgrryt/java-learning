@@ -18,7 +18,7 @@
     },
     {
       "id": "ch61-o4",
-      "text": "MicroProfile Configで設定を外へ出し、HealthのLiveness/Readinessを判定できる"
+      "text": "MicroProfile Configで設定を外へ出し、HealthのLiveness/Readinessを判定し、Rest Clientの呼び出しに時間切れ・再試行・遮断の備えを付けられる"
     },
     {
       "id": "ch61-o5",
@@ -551,6 +551,167 @@
           }
         ]
       }
+    },
+    {
+      "id": "61-9",
+      "title": "外のAPIを呼び、失敗に備える（Rest Client / Fault Tolerance）",
+      "objectiveIds": [
+        "ch61-o4"
+      ],
+      "explanation": "この回でできるようになること … **外のAPIの呼び出しを、インターフェースの宣言だけで書ける（Rest Client）。時間切れ、再試行、代わりの値、遮断を注釈で付けられる（Fault Tolerance）**。\n\n## 外のAPIを呼ぶコードは、似た作業のくり返し\n\n注文アプリが、値段を別の「メニューのサービス」に聞くとします。`HttpClient`（第47章）で書くと、URLを組み立て、送り、状態を調べ、JSONを直す作業を、呼ぶたびに書きます。\n\n**Rest Client** は逆の向きで考えます。**相手のAPIの形をインターフェースに書くと、呼び出す実装を作ってくれます**。注釈は、APIを作るとき（`61-3`）と同じです。\n\n```java\n@RegisterRestClient(configKey = \"menu\")   // 設定の名前は menu で始まる\n@Path(\"/items\")\ninterface MenuClient {\n    // GET …/items/latte を呼ぶ\n    @GET\n    @Path(\"/{name}\")\n    Item find(@PathParam(\"name\") String name);\n}\n```\n\n受け取る側には、`@Inject` に加えて `@RestClient` を付けます。\n\n```java\n@Inject\n@RestClient\nMenuClient menu;\n```\n\n相手の場所は設定に書きます。名前は `configKey` に `/mp-rest/url` をつなげた形です。\n\n```properties\nmenu/mp-rest/url=http://menu:9081\n```\n\n相手が `400` 以上を返すと、メソッドは `WebApplicationException` を投げます。つながらないときは `ProcessingException` です。\n\n## 失敗への備えを、注釈で付ける\n\n相手が遅いと、待っている自分まで遅くなります。`38-1` で扱う備えを、メソッドに付ける注釈で書けるのが **Fault Tolerance** です。\n\n| 注釈 | すること |\n|---|---|\n| `@Timeout(500)` | 500ミリ秒で待つのをやめ、失敗にする |\n| `@Retry(maxRetries = 2)` | 失敗したら、**あと** 2回まで試す。最初の1回を入れて、全部で3回 |\n| `@Fallback(fallbackMethod = \"unknown\")` | 最後まで失敗したら、`unknown` を代わりに呼ぶ |\n| `@CircuitBreaker(…)` | 失敗が続いたら、しばらく相手を呼ばずに失敗にする |\n\n`@Fallback` のメソッドは、元のメソッドと **引数も戻り値も同じ** にします。インターフェースの中なら `default` メソッドで書きます。\n\n```java\ndefault Item unknown(String name) {\n    return new Item(name, 0);\n}\n```\n\n何を付けても、外側から `@Fallback`、`@Retry`、`@CircuitBreaker`、`@Timeout` の順で働きます。だから、`@Timeout` は **1回ごと** の時間です。500ミリ秒を3回試せば、利用者は1.5秒ほど待ちます。\n\n> ⚠️ 間違えやすい点 … `@Retry` は何も指定しないと、**どの例外でも** 試し直します。相手の中で処理が終わっていて、返事だけが届かなかったときも同じです。注文の登録のように、2回動くと困る呼び出しには付けません。\n\n## サーキットブレーカーの数字を読む\n\n```java\n@CircuitBreaker(requestVolumeThreshold = 4, failureRatio = 0.5, delay = 5000)\n```\n\n「直近の4回のうち、半分以上が失敗したら開く。5秒たったら1回だけ試し、うまくいけば元に戻す」と読みます。開いている間は相手を呼ばず、`CircuitBreakerOpenException` になります。\n\n:::more 代わりの値を返してはいけない場面（確認クイズに1問出ます）\n`@Fallback` は失敗を隠します。おすすめ商品が空になるくらいなら、画面が出ないより親切です。\n\nでも、**値段や在庫、決済の結果** を「たぶんこう」という値で返すと、間違った注文がそのまま通ります。こういう所では代わりの値を使わず、失敗したことを利用者に伝えます。代わりの値を使うときも、使った回数は記録しておき、増えたら気づけるようにします。\n:::\n\n:::more この回で動かす `MiniJakarta` と、Open Libertyの違い\n- 通信はしません。入力の `[相手の応答]` に書いた行を、上から順に返します。最後の1行は何度でも使います\n- 時間は計算するだけで、実際には待ちません。相手を呼ぶたびに、`→` で始まる行を出します\n- Fault Toleranceの注釈は、Rest Clientのインターフェースでだけ働きます。本物では、CDIの部品のメソッドにも付けられます\n\nOpen Libertyでは、`server.xml` で `mpRestClient-4.0` と `mpFaultTolerance-4.1` を有効にします。\n:::",
+      "kind": "practice",
+      "task": "値段を、外の「メニューのサービス」に聞くAPIを作ります。次の2か所を書いてください。\n\n1. `MenuClient` … `GET /items/{name}` を呼ぶRest Clientにする。設定の名前（`configKey`）は `menu`、メソッドは `find`、戻り値は `Item`\n2. `PriceResource` … `MenuClient` を、Rest Clientとして注入で受け取る\n\n入力は、設定、相手の応答、要求の順です。\n\n```\n[microprofile-config.properties]\nmenu/mp-rest/url=http://menu:9081\n[相手の応答]\nGET http://menu:9081/items/latte 200 {\"name\":\"latte\",\"price\":450}\n[要求]\nGET /api/prices/latte\n```\n\n出力は、こうなります。`→` の行は、相手を呼ぶと自動で出ます。\n\n```\n  → GET http://menu:9081/items/latte … 200\n200 OK {\"name\":\"latte\",\"price\":450}\n```",
+      "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport org.eclipse.microprofile.rest.client.inject.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord Item(String name, int price) { }\n\n// ① 注釈を付け、find を書く\ninterface MenuClient {\n}\n\n@Path(\"/prices\")\n@Produces(MediaType.APPLICATION_JSON)\nclass PriceResource {\n    // ② 注釈を付ける\n    MenuClient menu;\n\n    @GET\n    @Path(\"/{name}\")\n    public Item price(@PathParam(\"name\") String name) {\n        // TODO: menu の find を呼んで、その結果を返す\n        return null;   // 仮の値。書けたら消す\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+      "solution": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport org.eclipse.microprofile.rest.client.inject.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord Item(String name, int price) { }\n\n@RegisterRestClient(configKey = \"menu\")\n@Path(\"/items\")\ninterface MenuClient {\n    @GET\n    @Path(\"/{name}\")\n    Item find(@PathParam(\"name\") String name);\n}\n\n@Path(\"/prices\")\n@Produces(MediaType.APPLICATION_JSON)\nclass PriceResource {\n    @Inject\n    @RestClient\n    MenuClient menu;\n\n    @GET\n    @Path(\"/{name}\")\n    public Item price(@PathParam(\"name\") String name) {\n        return menu.find(name);\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+      "solutionNote": "`MenuClient` を実装したクラスは、どこにも書いていません。注釈を読んで動く代理を、実行中に作っています（`25-5`）。相手の場所は設定にあるので、テスト用のサーバーへ向けるときも、コードは変えません。",
+      "visibleCases": [
+        {
+          "label": "値段を聞く",
+          "stdin": "[microprofile-config.properties]\nmenu/mp-rest/url=http://menu:9081\n[相手の応答]\nGET http://menu:9081/items/latte 200 {\"name\":\"latte\",\"price\":450}\n[要求]\nGET /api/prices/latte",
+          "expected": "  → GET http://menu:9081/items/latte … 200\n200 OK {\"name\":\"latte\",\"price\":450}"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "別の場所にある相手",
+          "stdin": "[microprofile-config.properties]\nmenu/mp-rest/url=http://localhost:9999\n[相手の応答]\nGET http://localhost:9999/items/tea 200 {\"name\":\"tea\",\"price\":300}\nGET http://localhost:9999/items/cake 200 {\"name\":\"cake\",\"price\":520}\n[要求]\nGET /api/prices/cake\nGET /api/prices/tea",
+          "expected": "  → GET http://localhost:9999/items/cake … 200\n200 OK {\"name\":\"cake\",\"price\":520}\n  → GET http://localhost:9999/items/tea … 200\n200 OK {\"name\":\"tea\",\"price\":300}"
+        },
+        {
+          "label": "相手に無い商品",
+          "stdin": "[microprofile-config.properties]\nmenu/mp-rest/url=http://menu:9081\n[相手の応答]\nGET http://menu:9081/items/ramen 404\n[要求]\nGET /api/prices/ramen",
+          "expected": "  → GET http://menu:9081/items/ramen … 404\n404 Not Found"
+        }
+      ],
+      "hints": [
+        "①のインターフェースには `@RegisterRestClient(configKey = \"menu\")` と `@Path(\"/items\")` を付けます。",
+        "メソッドは `Item find(@PathParam(\"name\") String name);` です。上に `@GET` と `@Path(\"/{name}\")` を付けます。",
+        "②には `@Inject` と `@RestClient` の2つを付けます。`price` の中は `return menu.find(name);` です。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "メニューのサービスが、ときどき遅くなったり、`503` を返したりします。`MenuClient.find` に備えを付けてください。\n\n1. 1回の呼び出しは、**500ミリ秒** で待つのをやめる\n2. 失敗したら、**あと2回** まで試す\n3. 最後まで失敗したら、値段が `0` の `Item` を返す。`unknown` という `default` メソッドで書く\n\n入力は、相手の応答、要求の順です。`[相手の応答]` は上から順に使われ、`800ms` は返事に800ミリ秒かかるという意味です。\n\n```\n[相手の応答]\nGET http://menu:9081/items/latte 800ms 200 {\"name\":\"latte\",\"price\":450}\nGET http://menu:9081/items/latte 503\nGET http://menu:9081/items/latte 200 {\"name\":\"latte\",\"price\":450}\n[要求]\nGET /api/prices/latte\n```\n\n出力は、こうなります。\n\n```\n  → GET http://menu:9081/items/latte … 500msで待つのをやめた\n  → GET http://menu:9081/items/latte … 503\n  → GET http://menu:9081/items/latte … 200\n200 OK {\"name\":\"latte\",\"price\":450}\n```",
+          "starterCode": "import jakarta.inject.Inject;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport org.eclipse.microprofile.faulttolerance.*;\nimport org.eclipse.microprofile.rest.client.inject.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord Item(String name, int price) { }\n\n@RegisterRestClient(configKey = \"menu\", baseUri = \"http://menu:9081\")\n@Path(\"/items\")\ninterface MenuClient {\n    // ①②③ 備えの注釈を付ける\n    @GET\n    @Path(\"/{name}\")\n    Item find(@PathParam(\"name\") String name);\n\n    // ③ 代わりの値を返す unknown を書く\n}\n\n@Path(\"/prices\")\n@Produces(MediaType.APPLICATION_JSON)\nclass PriceResource {\n    @Inject\n    @RestClient\n    MenuClient menu;\n\n    @GET\n    @Path(\"/{name}\")\n    public Item price(@PathParam(\"name\") String name) {\n        return menu.find(name);\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+          "solution": "import jakarta.inject.Inject;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport org.eclipse.microprofile.faulttolerance.*;\nimport org.eclipse.microprofile.rest.client.inject.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord Item(String name, int price) { }\n\n@RegisterRestClient(configKey = \"menu\", baseUri = \"http://menu:9081\")\n@Path(\"/items\")\ninterface MenuClient {\n    @Timeout(500)\n    @Retry(maxRetries = 2)\n    @Fallback(fallbackMethod = \"unknown\")\n    @GET\n    @Path(\"/{name}\")\n    Item find(@PathParam(\"name\") String name);\n\n    default Item unknown(String name) {\n        return new Item(name, 0);\n    }\n}\n\n@Path(\"/prices\")\n@Produces(MediaType.APPLICATION_JSON)\nclass PriceResource {\n    @Inject\n    @RestClient\n    MenuClient menu;\n\n    @GET\n    @Path(\"/{name}\")\n    public Item price(@PathParam(\"name\") String name) {\n        return menu.find(name);\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+          "solutionNote": "読むだけの `GET` なので、くり返しても困りません。値段の `0` は「分からなかった」という印で、画面では「価格を確認中」のように見せ、そのまま注文には進ませません。相手が `404` を返したときも、この書き方では3回試します。試しても直らない失敗を除くには、`@Retry` の `abortOn` に例外の種類を書きます。",
+          "visibleCases": [
+            {
+              "label": "遅い、503、成功",
+              "stdin": "[相手の応答]\nGET http://menu:9081/items/latte 800ms 200 {\"name\":\"latte\",\"price\":450}\nGET http://menu:9081/items/latte 503\nGET http://menu:9081/items/latte 200 {\"name\":\"latte\",\"price\":450}\n[要求]\nGET /api/prices/latte",
+              "expected": "  → GET http://menu:9081/items/latte … 500msで待つのをやめた\n  → GET http://menu:9081/items/latte … 503\n  → GET http://menu:9081/items/latte … 200\n200 OK {\"name\":\"latte\",\"price\":450}"
+            },
+            {
+              "label": "3回とも失敗",
+              "stdin": "[相手の応答]\nGET http://menu:9081/items/tea 503\n[要求]\nGET /api/prices/tea",
+              "expected": "  → GET http://menu:9081/items/tea … 503\n  → GET http://menu:9081/items/tea … 503\n  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "1回で成功",
+              "stdin": "[相手の応答]\nGET http://menu:9081/items/cake 120ms 200 {\"name\":\"cake\",\"price\":520}\n[要求]\nGET /api/prices/cake",
+              "expected": "  → GET http://menu:9081/items/cake … 200（120ms）\n200 OK {\"name\":\"cake\",\"price\":520}"
+            },
+            {
+              "label": "500ミリ秒ちょうど",
+              "stdin": "[相手の応答]\nGET http://menu:9081/items/mocha 500ms 200 {\"name\":\"mocha\",\"price\":480}\n[要求]\nGET /api/prices/mocha",
+              "expected": "  → GET http://menu:9081/items/mocha … 200（500ms）\n200 OK {\"name\":\"mocha\",\"price\":480}"
+            },
+            {
+              "label": "ずっと遅い",
+              "stdin": "[相手の応答]\nGET http://menu:9081/items/scone 501ms 200 {\"name\":\"scone\",\"price\":260}\n[要求]\nGET /api/prices/scone",
+              "expected": "  → GET http://menu:9081/items/scone … 500msで待つのをやめた\n  → GET http://menu:9081/items/scone … 500msで待つのをやめた\n  → GET http://menu:9081/items/scone … 500msで待つのをやめた\n200 OK {\"name\":\"scone\",\"price\":0}"
+            },
+            {
+              "label": "つながらない",
+              "stdin": "[要求]\nGET /api/prices/latte",
+              "expected": "  → GET http://menu:9081/items/latte … つながらない\n  → GET http://menu:9081/items/latte … つながらない\n  → GET http://menu:9081/items/latte … つながらない\n200 OK {\"name\":\"latte\",\"price\":0}"
+            }
+          ],
+          "hints": [
+            "`find` の上に、`@Timeout(500)`、`@Retry(maxRetries = 2)`、`@Fallback(fallbackMethod = \"unknown\")` を並べます。",
+            "`maxRetries` は、最初の1回を数えません。全部で3回なら `2` です。",
+            "`unknown` は `default Item unknown(String name) { return new Item(name, 0); }` です。引数も戻り値も `find` にそろえます。"
+          ]
+        },
+        {
+          "kind": "applied",
+          "task": "メニューのサービスが止まっている間も、注文のたびに呼んでいます。**サーキットブレーカー** を付けて、止まっている相手を休ませてください。\n\n`MenuClient.find` を、次のように動かします。\n\n- 直近の **4回** のうち、**半分以上** が失敗したら、相手を呼ばなくする\n- **5秒** たったら1回だけ試し、うまくいけば元に戻す\n- 相手が失敗したときも、呼ばなかったときも、`unknown` の値を返す\n\n入力は、相手の応答、要求の順です。要求の中の `WAIT 5000` は、5秒たったという印です。相手が `503` を4回返し、そのあと直る場合、5件の要求に対する出力の終わりは、こうなります。\n\n```\n  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  （回路が開いているので、相手を呼ばない）\n200 OK {\"name\":\"tea\",\"price\":0}\n```\n\n再試行（`@Retry`）は付けません。",
+          "starterCode": "import jakarta.inject.Inject;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport org.eclipse.microprofile.faulttolerance.*;\nimport org.eclipse.microprofile.rest.client.inject.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord Item(String name, int price) { }\n\n@RegisterRestClient(configKey = \"menu\", baseUri = \"http://menu:9081\")\n@Path(\"/items\")\ninterface MenuClient {\n    // TODO: 備えの注釈を付ける\n    @GET\n    @Path(\"/{name}\")\n    Item find(@PathParam(\"name\") String name);\n\n    default Item unknown(String name) {\n        return new Item(name, 0);\n    }\n}\n\n@Path(\"/prices\")\n@Produces(MediaType.APPLICATION_JSON)\nclass PriceResource {\n    @Inject\n    @RestClient\n    MenuClient menu;\n\n    @GET\n    @Path(\"/{name}\")\n    public Item price(@PathParam(\"name\") String name) {\n        return menu.find(name);\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+          "solution": "import jakarta.inject.Inject;\nimport jakarta.ws.rs.*;\nimport jakarta.ws.rs.core.*;\nimport org.eclipse.microprofile.faulttolerance.*;\nimport org.eclipse.microprofile.rest.client.inject.*;\n\n@ApplicationPath(\"/api\")\nclass CafeApplication extends Application { }\n\nrecord Item(String name, int price) { }\n\n@RegisterRestClient(configKey = \"menu\", baseUri = \"http://menu:9081\")\n@Path(\"/items\")\ninterface MenuClient {\n    @CircuitBreaker(requestVolumeThreshold = 4, failureRatio = 0.5, delay = 5000)\n    @Fallback(fallbackMethod = \"unknown\")\n    @GET\n    @Path(\"/{name}\")\n    Item find(@PathParam(\"name\") String name);\n\n    default Item unknown(String name) {\n        return new Item(name, 0);\n    }\n}\n\n@Path(\"/prices\")\n@Produces(MediaType.APPLICATION_JSON)\nclass PriceResource {\n    @Inject\n    @RestClient\n    MenuClient menu;\n\n    @GET\n    @Path(\"/{name}\")\n    public Item price(@PathParam(\"name\") String name) {\n        return menu.find(name);\n    }\n}\n\n/** 練習用の起動役。本物のサーバーでは、main は要らない。 */\npublic class Main {\n    public static void main(String[] args) {\n        MiniJakarta.run(Main.class);\n    }\n}\n",
+          "solutionNote": "開いている間は通信しないので、答えがすぐに返り、止まった相手にも負担をかけません。本番で何も指定しないと、直近20回で調べます。要求の少ないサービスでは20回たまるまでに時間がかかるので、実際の件数を見て決めます。",
+          "visibleCases": [
+            {
+              "label": "4回失敗して開く",
+              "stdin": "[相手の応答]\nGET http://menu:9081/items/tea 503\n[要求]\nGET /api/prices/tea\nGET /api/prices/tea\nGET /api/prices/tea\nGET /api/prices/tea\nGET /api/prices/tea",
+              "expected": "  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  （回路が開いているので、相手を呼ばない）\n200 OK {\"name\":\"tea\",\"price\":0}"
+            },
+            {
+              "label": "5秒後に試して、元に戻る",
+              "stdin": "[相手の応答]\nGET http://menu:9081/items/tea 503\nGET http://menu:9081/items/tea 503\nGET http://menu:9081/items/tea 503\nGET http://menu:9081/items/tea 503\nGET http://menu:9081/items/tea 200 {\"name\":\"tea\",\"price\":300}\n[要求]\nGET /api/prices/tea\nGET /api/prices/tea\nGET /api/prices/tea\nGET /api/prices/tea\nGET /api/prices/tea\nWAIT 5000\nGET /api/prices/tea\nGET /api/prices/tea",
+              "expected": "  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  （回路が開いているので、相手を呼ばない）\n200 OK {\"name\":\"tea\",\"price\":0}\n  → GET http://menu:9081/items/tea … 200\n200 OK {\"name\":\"tea\",\"price\":300}\n  → GET http://menu:9081/items/tea … 200\n200 OK {\"name\":\"tea\",\"price\":300}"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "4回のうち2回が失敗",
+              "stdin": "[相手の応答]\nGET http://menu:9081/items/tea 200 {\"name\":\"tea\",\"price\":300}\nGET http://menu:9081/items/tea 503\nGET http://menu:9081/items/tea 200 {\"name\":\"tea\",\"price\":300}\nGET http://menu:9081/items/tea 503\nGET http://menu:9081/items/tea 200 {\"name\":\"tea\",\"price\":300}\n[要求]\nGET /api/prices/tea\nGET /api/prices/tea\nGET /api/prices/tea\nGET /api/prices/tea\nGET /api/prices/tea",
+              "expected": "  → GET http://menu:9081/items/tea … 200\n200 OK {\"name\":\"tea\",\"price\":300}\n  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  → GET http://menu:9081/items/tea … 200\n200 OK {\"name\":\"tea\",\"price\":300}\n  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  （回路が開いているので、相手を呼ばない）\n200 OK {\"name\":\"tea\",\"price\":0}"
+            },
+            {
+              "label": "失敗が4回のうち1回なら開かない",
+              "stdin": "[相手の応答]\nGET http://menu:9081/items/tea 503\nGET http://menu:9081/items/tea 200 {\"name\":\"tea\",\"price\":300}\n[要求]\nGET /api/prices/tea\nGET /api/prices/tea\nGET /api/prices/tea\nGET /api/prices/tea\nGET /api/prices/tea",
+              "expected": "  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  → GET http://menu:9081/items/tea … 200\n200 OK {\"name\":\"tea\",\"price\":300}\n  → GET http://menu:9081/items/tea … 200\n200 OK {\"name\":\"tea\",\"price\":300}\n  → GET http://menu:9081/items/tea … 200\n200 OK {\"name\":\"tea\",\"price\":300}\n  → GET http://menu:9081/items/tea … 200\n200 OK {\"name\":\"tea\",\"price\":300}"
+            },
+            {
+              "label": "5秒たつ前は試さない",
+              "stdin": "[相手の応答]\nGET http://menu:9081/items/tea 503\n[要求]\nGET /api/prices/tea\nGET /api/prices/tea\nGET /api/prices/tea\nGET /api/prices/tea\nWAIT 4999\nGET /api/prices/tea\nWAIT 1\nGET /api/prices/tea\nGET /api/prices/tea",
+              "expected": "  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  （回路が開いているので、相手を呼ばない）\n200 OK {\"name\":\"tea\",\"price\":0}\n  → GET http://menu:9081/items/tea … 503\n200 OK {\"name\":\"tea\",\"price\":0}\n  （回路が開いているので、相手を呼ばない）\n200 OK {\"name\":\"tea\",\"price\":0}"
+            }
+          ],
+          "hints": [
+            "付けるのは `@CircuitBreaker` と `@Fallback` の2つです。",
+            "`@CircuitBreaker(requestVolumeThreshold = 4, failureRatio = 0.5, delay = 5000)` です。`delay` はミリ秒で書きます。",
+            "呼ばなかったときの `CircuitBreakerOpenException` も失敗なので、`@Fallback` が受け取ります。"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`@Timeout(1000)` と `@Retry(maxRetries = 3)` を付けました。相手がずっと返事をしないと、利用者はどれくらい待つでしょう。",
+          "choices": [
+            "1秒ほど。時間切れになると、再試行はしない",
+            "3秒ほど。最初の1回も、3回の中に入っている",
+            "4秒ほど。最初の1回に加えて、あと3回試す",
+            "決まらない。試すたびに、上限が2倍に延びる"
+          ],
+          "answer": 2,
+          "explanation": "時間切れも失敗なので、`@Retry` は試し直します。`maxRetries` は最初の1回のあとに試す回数なので、全部で4回です。上限の時間は毎回同じで、自動では延びません。1回が1秒で打ち切られ、それが4回で4秒ほどになります。"
+        },
+        {
+          "question": "Rest Clientの `placeOrder`（注文を登録する `POST`）に `@Retry` を付けようとしています。まず確かめることはどれでしょう。",
+          "choices": [
+            "同じ注文が2回届いても、1件で済む仕組みがあるか",
+            "相手のサービスが、`GET` にも対応しているか",
+            "応答のJSONが、recordの項目と同じ順か",
+            "再試行のたびに、別のスレッドで動かせるか"
+          ],
+          "answer": 0,
+          "explanation": "返事が届かなかっただけで、相手では登録が終わっていることがあります。そのまま送り直すと、注文が2件になります。`GET` に対応しているか、JSONの項目の順、どのスレッドで動くかは、二重の登録を防ぐこととは関係がありません。冪等性キーなどで防げると分かってから付けます。"
+        },
+        {
+          "question": "失敗したときに、代わりの値を返してよいのはどれでしょう。",
+          "choices": [
+            "決済のサービスが失敗したら、「支払い済み」を返す",
+            "在庫のサービスが失敗したら、「在庫10個」を返す",
+            "認可のサービスが失敗したら、「許可する」を返す",
+            "おすすめのサービスが失敗したら、空の一覧を返す"
+          ],
+          "answer": 3,
+          "explanation": "支払い済み、在庫あり、許可する、はどれも事実と違うかもしれず、そのまま処理が進んでしまいます。おすすめが空でも、利用者は注文を続けられます。代わりの値は、間違っていても困らない所にだけ使います。"
+        }
+      ]
     },
     {
       "id": "61-5",

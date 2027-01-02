@@ -35,7 +35,9 @@ import java.util.regex.Pattern;
  * app.greeting.prefix=Hello
  * [環境変数]                         … 環境変数（省略できる）
  * APP_GREETING_PREFIX=Hi
- * [要求]                            … 1行が1つの要求。上の2つが無ければ、この行も省略できる
+ * [相手の応答]                       … 外のAPIが返すもの（省略できる。MiniRestClient が使う）
+ * GET http://menu:9081/items/tea 200 {"name":"tea","price":300}
+ * [要求]                            … 1行が1つの要求。上のどれも無ければ、この行も省略できる
  * GET /api/greetings?name=Java
  * POST /api/orders {"item":"coffee","quantity":2}
  * </pre>
@@ -75,6 +77,7 @@ public final class MiniApp {
     private final Map<String, String> file = new LinkedHashMap<>();
     private final Map<String, String> env = new LinkedHashMap<>();
     private final List<Request> requests = new ArrayList<>();
+    private final List<String> remote = new ArrayList<>();
 
     private MiniApp() {
     }
@@ -101,6 +104,8 @@ public final class MiniApp {
                     section = text;
                 } else if (section.equals("[要求]")) {
                     requests.add(parseRequest(text));
+                } else if (section.equals("[相手の応答]")) {
+                    remote.add(text);
                 } else {
                     int eq = text.indexOf('=');
                     if (eq < 0) {
@@ -139,6 +144,11 @@ public final class MiniApp {
 
     public List<Request> requests() {
         return requests;
+    }
+
+    /** 外のAPIが返す応答の行。 */
+    public List<String> remote() {
+        return remote;
     }
 
     public Map<String, String> file() {
