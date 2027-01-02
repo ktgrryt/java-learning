@@ -736,24 +736,24 @@
     },
     {
       "id": "76-7",
-      "title": "テストの無いコードに、継ぎ目を作る",
+      "title": "テストの無いコードに継ぎ目を作る",
       "objectiveIds": [
         "ch76-o5"
       ],
-      "explanation": "この回でできるようになること … **時刻や外部の通信を中で使うコードに、テスト用のものへ差し替える場所（継ぎ目）を作れる。今の動きを記録するテスト（特性テスト）を書ける**。\n\n## 直したいのに、直せない\n\n前の回の手順は「今の動きを、テストで固定する」から始まりました。ところが、仕事で渡される古いコードには、テストが無いことがよくあります。書こうとしても、次のような行で止まります。\n\n```java\nString text() {\n    int hour = LocalTime.now().getHour();      // 動かす時刻で、結果が変わる\n    …\n    new MailServer(\"mail.example\").send(…);    // テストのたびに、本当に送ってしまう\n}\n```\n\nテストが無いから、こわくて直せません。でも、**直さないとテストが書けません**。そこで、次の順で進めます。\n\n1. テストが書けるだけの、小さな **継ぎ目** を作る\n2. 今の動きを記録する **特性テスト** を書く\n3. テストに守られながら、本当にしたい直しをする\n\n## ① 継ぎ目：中身を変えずに、差し替えられる場所\n\n**継ぎ目** は、本番では今までどおり動き、テストのときだけ別のものを入れられる場所です。作り方は主に2つあります。\n\n| 作り方 | 向いているとき |\n|---|---|\n| **外から受け取る** … コンストラクタに引数を足す | 時計や部品を1つ差し替えたい |\n| **メソッドに切り出す** … テスト用の子クラスで上書きする | 直す範囲が広く、中の1行だけを差し替えたい |\n\n外から受け取る形にするときは、**前からあるコンストラクタも残します**。\n\n```java\nclass Receipt {\n    private final Clock clock;\n\n    Receipt() {                          // 前からの呼び方。本番の時計を渡す\n        this(Clock.systemDefaultZone());\n    }\n\n    Receipt(Clock clock) {               // テスト用の入り口\n        this.clock = clock;\n    }\n}\n```\n\n`new Receipt()` と書いている場所が100か所あっても、1つも直さずに済みます。テストが無い間の変更は、これくらい小さく、機械的な作業に留めます。\n\n## ② 特性テスト：正しい値ではなく、今の値を書く\n\nふつうのテストは、仕様から決めた正しい値を期待値にします。特性テストは違います。**動かして出た値を、そのまま期待値にします**。目的は正しさを確かめることではなく、直したときに動きが変わったら気づくことだからです。\n\n入力は、コードの `if` を読んで選びます。`total >= 3000` があるなら、`2999` と `3000` の両方が要ります。\n\n> ⚠️ 間違えやすい点 … 書いていると、おかしな動きが見つかります。**ここでは直さず、おかしいまま記録します**。その値を前提に動いている画面や請求書があるかもしれません。直すかどうかは、使っている人に確かめてから、別の変更として決めます。\n\n:::more 差し替えた部品で、何を確かめるか（確認クイズに1問出ます）\n継ぎ目に入れるテスト用の部品は、受け取ったものを **覚えておくだけ** で足ります。「メールが送られたか」は、覚えた一覧の中身と件数で調べられます。\n\n継ぎ目を通らない部分は、このテストでは確かめていません。本物のメールサーバーにつながるかどうかは、別の試験が受け持ちます。\n:::",
+      "explanation": "この回でできるようになること … **時刻や外部の通信を中で使うコードにテスト用のものへ差し替える場所（継ぎ目）を作れる。今の動きを記録するテスト（特性テスト）を書ける**。\n\n## 直したいのに直せない\n\n前の回の手順は「今の動きをテストで固定する」から始まりました。ところが仕事で渡される古いコードにはテストが無いことがよくあります。書こうとしても、次のような行で止まります。\n\n```java\nString text() {\n    int hour = LocalTime.now().getHour();      // 動かす時刻で、結果が変わる\n    …\n    new MailServer(\"mail.example\").send(…);    // テストのたびに、本当に送ってしまう\n}\n```\n\nテストが無いからこわくて直せません。でも **直さないとテストが書けません**。そこで次の順で進めます。\n\n1. テストが書けるだけの小さな **継ぎ目** を作る\n2. 今の動きを記録する **特性テスト** を書く\n3. テストに守られながら本当にしたい修正をする\n\n## ① 継ぎ目：中身を変えずに差し替えられる場所\n\n**継ぎ目** は本番では今までどおり動き、テストのときだけ別のものを入れられる場所です。作り方は主に2つあります。\n\n| 作り方 | 向いているとき |\n|---|---|\n| **外から受け取る** … コンストラクタに引数を足す | 時計や部品を1つ差し替えたい |\n| **メソッドに切り出す** … テスト用の子クラスで上書きする | 直す範囲が広く、中の1行だけを差し替えたい |\n\n外から受け取る形にするときは、**前からあるコンストラクタも残します**。\n\n```java\nclass Receipt {\n    private final Clock clock;\n\n    Receipt() {                          // 前からの呼び方。本番の時計を渡す\n        this(Clock.systemDefaultZone());\n    }\n\n    Receipt(Clock clock) {               // テスト用の入り口\n        this.clock = clock;\n    }\n}\n```\n\n`new Receipt()` と書いている場所が100か所あっても1つも直さずに済みます。テストが無い間の変更はこれくらい小さく機械的な作業に留めます。\n\n## ② 特性テスト：正しい値ではなく今の値を書く\n\nふつうのテストは仕様から決めた正しい値を期待値にします。特性テストは違います。**動かして出た値をそのまま期待値にします**。目的は正しさを確かめることではなく、直したときに動きが変わったら気づくことだからです。\n\n入力はコードの `if` を読んで選びます。`total >= 3000` があるなら、`2999` と `3000` の両方が要ります。\n\n> ⚠️ 間違えやすい点 … 書いているとおかしな動きが見つかります。**ここでは直さず、おかしいまま記録します**。その値を前提に動いている画面や請求書があるかもしれません。直すかどうかは使っている人に確かめてから別の変更として決めます。\n\n:::more 差し替えた部品で何を確かめるか（確認クイズに1問出ます）\n継ぎ目に入れるテスト用の部品は受け取ったものを **覚えておくだけ** で足ります。「メールが送られたか」は覚えた一覧の中身と件数で調べられます。\n\n継ぎ目を通らない部分はこのテストでは確かめていません。本物のメールサーバーにつながるかどうかは別の試験が受け持ちます。\n:::",
       "samples": [
         {
-          "caption": "入り口を足して、時刻を止める",
+          "caption": "コンストラクタを足して時刻を止める",
           "code": "import java.time.Clock;\nimport java.time.Instant;\nimport java.time.LocalDate;\nimport java.time.ZoneOffset;\n\nclass Receipt {\n    private final Clock clock;\n\n    Receipt() {                        // 前からの呼び方は、そのまま使える\n        this(Clock.systemDefaultZone());\n    }\n\n    Receipt(Clock clock) {\n        this.clock = clock;\n    }\n\n    String title() {\n        return LocalDate.now(clock) + \" の領収書\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Clock fixed = Clock.fixed(Instant.parse(\"2026-12-31T23:59:00Z\"), ZoneOffset.UTC);\n        System.out.println(new Receipt(fixed).title());   // いつ動かしても同じ結果になる\n    }\n}\n",
           "stdin": "",
           "expected": "2026-12-31 の領収書"
         }
       ],
       "kind": "practice",
-      "task": "`CafeSign.text` は、今の時刻を見て看板の文字を決めます。動かす時間で結果が変わるので、テストが書けません。時計を外から渡せるようにしてください。\n\n1. `Clock` を受け取るコンストラクタを足し、フィールドに入れる\n2. 引数の無いコンストラクタも **残す**。中では `Clock.systemDefaultZone()` を渡す\n3. `text` は受け取った時計で時刻を読む。`LocalTime.now(clock)` と書けます\n\n看板の文字の決め方は変えません。\n\n入力は、時計を止める時刻です（`2026-08-13T10:59:00Z` のような形）。書けたら、`main` のコメントを外してください。この時刻なら、出力はこうです。\n\n```\nモーニング\n前からの呼び方も使える\n```",
+      "task": "`CafeSign.text` は今の時刻を見て看板の文字を決めます。動かす時間で結果が変わるのでテストが書けません。時計を外から渡せるようにしてください。\n\n1. `Clock` を受け取るコンストラクタを足し、フィールドに入れる\n2. 引数の無いコンストラクタも **残す**。中では `Clock.systemDefaultZone()` を渡す\n3. `text` は受け取った時計で時刻を読む。`LocalTime.now(clock)` と書けます\n\n看板の文字の決め方は変えません。\n\n入力は、時計を止める時刻です（`2026-08-13T10:59:00Z` のような形）。書けたら `main` のコメントを外してください。この時刻なら出力はこうです。\n\n```\nモーニング\n前からの呼び方も使える\n```",
       "starterCode": "import java.time.Clock;\nimport java.time.Instant;\nimport java.time.LocalTime;\nimport java.time.ZoneOffset;\nimport java.util.Scanner;\n\nclass CafeSign {\n    // ① 時計を受け取る  ② 引数の無いコンストラクタも残す\n\n    String text() {\n        int hour = LocalTime.now().getHour();   // TODO: 受け取った時計で読む\n        if (hour < 11) {\n            return \"モーニング\";\n        }\n        if (hour < 17) {\n            return \"カフェタイム\";\n        }\n        return \"準備中\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Instant now = Instant.parse(new Scanner(System.in).next());\n        Clock fixed = Clock.fixed(now, ZoneOffset.UTC);\n\n        /* ①と②が書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(new CafeSign(fixed).text());\n        if (!new CafeSign().text().isEmpty()) {\n            System.out.println(\"前からの呼び方も使える\");\n        }\n        ここまで */\n    }\n}\n",
       "solution": "import java.time.Clock;\nimport java.time.Instant;\nimport java.time.LocalTime;\nimport java.time.ZoneOffset;\nimport java.util.Scanner;\n\nclass CafeSign {\n    private final Clock clock;\n\n    CafeSign() {\n        this(Clock.systemDefaultZone());\n    }\n\n    CafeSign(Clock clock) {\n        this.clock = clock;\n    }\n\n    String text() {\n        int hour = LocalTime.now(clock).getHour();\n        if (hour < 11) {\n            return \"モーニング\";\n        }\n        if (hour < 17) {\n            return \"カフェタイム\";\n        }\n        return \"準備中\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Instant now = Instant.parse(new Scanner(System.in).next());\n        Clock fixed = Clock.fixed(now, ZoneOffset.UTC);\n\n        System.out.println(new CafeSign(fixed).text());\n        if (!new CafeSign().text().isEmpty()) {\n            System.out.println(\"前からの呼び方も使える\");\n        }\n    }\n}\n",
-      "solutionNote": "変えたのは、時計の出どころだけです。`if` には触っていないので、看板の文字が変わる心配はありません。引数の無いコンストラクタが `this(…)` でもう一方を呼ぶと、フィールドに入れる行が1か所で済みます。",
+      "solutionNote": "変えたのは時計の出どころだけです。`if` には触っていないので、看板の文字が変わる心配はありません。引数の無いコンストラクタが `this(…)` でもう一方を呼ぶと、フィールドに入れる行が1か所で済みます。",
       "visibleCases": [
         {
           "label": "11時の1分前",
@@ -795,10 +795,10 @@
       "extraTasks": [
         {
           "kind": "practice",
-          "task": "送料を決める `fee` には、テストがありません。今の動きを記録する **特性テスト** を `TESTS` に書いてください。\n\n1つのテストは `new Case(合計, 会員か, 今の結果)` です。**`fee` は直しません**。おかしな結果が出ても、その値を書きます。\n\n`main` は、あなたのテストを使って2つのことを調べます。\n\n- `今のコード` … `fee` の結果と、書いた値が全部合うか\n- `間違い1` から `間違い4` … 書き直すときに起きやすい間違いを、どれかのテストが見つけられるか\n\nテストの数は自由です。`if` の境目を読み、4つの間違いを全部見つけられるまで足してください。\n\n入力は、調べる間違いの番号（1〜4の整数）が1つ以上、空白区切りで並びます。`1 2` なら、出力はこうです。\n\n```\n今のコード: 全部合う\n間違い1: 見つけた\n間違い2: 見つけた\n```",
+          "task": "送料を決める `fee` にはテストがありません。今の動きを記録する **特性テスト** を `TESTS` に書いてください。\n\n1つのテストは `new Case(合計, 会員か, 今の結果)` です。**`fee` は直しません**。おかしな結果が出ても、その値を書きます。\n\n`main` はあなたのテストを使って2つのことを調べます。\n\n- `今のコード` … `fee` の結果と書いた値が全部合うか\n- `間違い1` から `間違い4` … 書き直すときに起きやすい間違いをどれかのテストが見つけられるか\n\nテストの数は自由です。`if` の境目を読み、4つの間違いを全部見つけられるまで足してください。\n\n入力は、調べる間違いの番号（1〜4の整数）が1つ以上、空白区切りで並びます。`1 2` なら出力はこうです。\n\n```\n今のコード: 全部合う\n間違い1: 見つけた\n間違い2: 見つけた\n```",
           "starterCode": "import java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    record Case(int total, boolean member, int expected) { }\n\n    interface Fee {\n        int of(int total, boolean member);\n    }\n\n    /** 送料を決める。何年も前からあり、テストは無い。 */\n    static int fee(int total, boolean member) {\n        int fee = 500;\n        if (total >= 3000) {\n            fee = 0;\n        }\n        if (member) {\n            fee = fee - 200;\n        }\n        return fee;\n    }\n\n    // ここに、今の動きを記録するテストを足す\n    static final List<Case> TESTS = List.of(\n            new Case(1000, false, 500)\n    );\n\n    static boolean allMatch(Fee fee) {\n        return TESTS.stream().allMatch(c -> fee.of(c.total(), c.member()) == c.expected());\n    }\n\n    public static void main(String[] args) {\n        // 書き直すときに起きやすい間違い\n        List<Fee> mistakes = List.of(\n                (t, m) -> (t > 3000 ? 0 : 500) - (m ? 200 : 0),\n                (t, m) -> (t >= 2900 ? 0 : 500) - (m ? 200 : 0),\n                (t, m) -> t >= 3000 ? 0 : 500,\n                (t, m) -> t >= 3000 ? 0 : m ? 300 : 500);\n\n        System.out.println(\"今のコード: \" + (allMatch(Main::fee) ? \"全部合う\" : \"合わないテストがある\"));\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextInt()) {\n            int number = sc.nextInt();\n            System.out.println(\"間違い\" + number + \": \"\n                    + (allMatch(mistakes.get(number - 1)) ? \"見逃した\" : \"見つけた\"));\n        }\n    }\n}\n",
           "solution": "import java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    record Case(int total, boolean member, int expected) { }\n\n    interface Fee {\n        int of(int total, boolean member);\n    }\n\n    /** 送料を決める。何年も前からあり、テストは無い。 */\n    static int fee(int total, boolean member) {\n        int fee = 500;\n        if (total >= 3000) {\n            fee = 0;\n        }\n        if (member) {\n            fee = fee - 200;\n        }\n        return fee;\n    }\n\n    static final List<Case> TESTS = List.of(\n            new Case(2999, false, 500),\n            new Case(3000, false, 0),\n            new Case(2999, true, 300),\n            new Case(3000, true, -200)   // おかしいが、今の動きとして残す\n    );\n\n    static boolean allMatch(Fee fee) {\n        return TESTS.stream().allMatch(c -> fee.of(c.total(), c.member()) == c.expected());\n    }\n\n    public static void main(String[] args) {\n        // 書き直すときに起きやすい間違い\n        List<Fee> mistakes = List.of(\n                (t, m) -> (t > 3000 ? 0 : 500) - (m ? 200 : 0),\n                (t, m) -> (t >= 2900 ? 0 : 500) - (m ? 200 : 0),\n                (t, m) -> t >= 3000 ? 0 : 500,\n                (t, m) -> t >= 3000 ? 0 : m ? 300 : 500);\n\n        System.out.println(\"今のコード: \" + (allMatch(Main::fee) ? \"全部合う\" : \"合わないテストがある\"));\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextInt()) {\n            int number = sc.nextInt();\n            System.out.println(\"間違い\" + number + \": \"\n                    + (allMatch(mistakes.get(number - 1)) ? \"見逃した\" : \"見つけた\"));\n        }\n    }\n}\n",
-          "solutionNote": "会員が3000円以上買うと、送料が `-200` 円になります。たぶん間違いですが、特性テストには `-200` と書きました。間違い4は、これを「つい直した」コードです。直すこと自体は正しいかもしれませんが、気づかないうちに変わるのがこわいのです。テストがあれば「ここが変わる」と分かったうえで、別の変更として相談できます。",
+          "solutionNote": "会員が3000円以上買うと送料が `-200` 円になります。たぶん間違いですが、特性テストには `-200` と書きました。間違い4はこれを「つい直した」コードです。直すこと自体は正しいかもしれませんが、気づかないうちに変わるのがこわいのです。テストがあれば「ここが変わる」と分かったうえで別の変更として相談できます。",
           "visibleCases": [
             {
               "label": "境目がずれた間違い",
@@ -830,16 +830,16 @@
           ],
           "hints": [
             "`fee` の中で結果が分かれるのは、`3000` の手前と先、会員かどうかです。組み合わせると4通りになります。",
-            "合計は、`1000` や `5000` ではなく、境目の両側の `2999` と `3000` にします。間違い1と2は、境目の近くでだけ結果が変わります。",
-            "会員で `3000` のとき、`fee` は `0 - 200` で `-200` を返します。おかしくても、`new Case(3000, true, -200)` と書きます。"
+            "合計は `1000` や `5000` ではなく境目の両側の `2999` と `3000` にします。間違い1と2は境目の近くでだけ結果が変わります。",
+            "会員で `3000` のとき、`fee` は `0 - 200` で `-200` を返します。おかしくても `new Case(3000, true, -200)` と書きます。"
           ]
         },
         {
           "kind": "applied",
-          "task": "予約の前日に知らせる `ReminderJob` は、途中で本物のメールサーバーにつなぎます。テスト用の環境では、`run` を呼ぶと例外で止まります。**メソッドに切り出す** 継ぎ目を作ってください。\n\n1. `ReminderJob` … メールを送る1行を、`void send(String to, String body)` というメソッドに切り出す。`run` はそれを呼ぶ\n2. `RecordingJob` … `ReminderJob` を継承し、`send` を上書きする。送らずに、`sent` というリストへ `宛先: 本文` の形で足す\n\n人数で本文を変える決まりは、今のまま残します。\n\n入力は、予約の件数 `n`（`0` 以上）と、`n` 組の「宛先 人数」です。書けたら、`main` のコメントを外してください。`2 aki 2 ren 5` なら、出力はこうです。\n\n```\naki: 明日お待ちしています\nren: 明日お待ちしています（広いお席をご用意します）\n2件\n```",
+          "task": "予約の前日に知らせる `ReminderJob` は途中で本物のメールサーバーにつなぎます。テスト用の環境では `run` を呼ぶと例外で止まります。**メソッドに切り出す** 継ぎ目を作ってください。\n\n1. `ReminderJob` … メールを送る1行を `void send(String to, String body)` というメソッドに切り出す。`run` はそれを呼ぶ\n2. `RecordingJob` … `ReminderJob` を継承し、`send` を上書きする。送らずに `sent` というリストへ `宛先: 本文` の形で足す\n\n人数で本文を変える決まりは今のまま残します。\n\n入力は、予約の件数 `n`（`0` 以上）と `n` 組の「宛先 人数」です。書けたら `main` のコメントを外してください。`2 aki 2 ren 5` なら出力はこうです。\n\n```\naki: 明日お待ちしています\nren: 明日お待ちしています（広いお席をご用意します）\n2件\n```",
           "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\nrecord Booking(String name, int people) { }\n\nclass MailServer {\n    void send(String to, String body) {\n        throw new IllegalStateException(\"本物のメールサーバーにつながりません\");\n    }\n}\n\nclass ReminderJob {\n    void run(List<Booking> bookings) {\n        for (Booking b : bookings) {\n            String body = \"明日お待ちしています\";\n            if (b.people() >= 5) {\n                body += \"（広いお席をご用意します）\";\n            }\n            new MailServer().send(b.name(), body);   // TODO: ① メソッドに切り出す\n        }\n    }\n}\n\n// ② RecordingJob を書く\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Booking> bookings = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            bookings.add(new Booking(sc.next(), sc.nextInt()));\n        }\n\n        /* ①と②が書けたら、この行と、下の「ここまで」の行を消す\n        RecordingJob job = new RecordingJob();\n        job.run(bookings);\n        job.sent.forEach(System.out::println);\n        System.out.println(job.sent.size() + \"件\");\n        ここまで */\n    }\n}\n",
           "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\nrecord Booking(String name, int people) { }\n\nclass MailServer {\n    void send(String to, String body) {\n        throw new IllegalStateException(\"本物のメールサーバーにつながりません\");\n    }\n}\n\nclass ReminderJob {\n    void run(List<Booking> bookings) {\n        for (Booking b : bookings) {\n            String body = \"明日お待ちしています\";\n            if (b.people() >= 5) {\n                body += \"（広いお席をご用意します）\";\n            }\n            send(b.name(), body);\n        }\n    }\n\n    void send(String to, String body) {\n        new MailServer().send(to, body);\n    }\n}\n\nclass RecordingJob extends ReminderJob {\n    final List<String> sent = new ArrayList<>();\n\n    @Override\n    void send(String to, String body) {\n        sent.add(to + \": \" + body);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Booking> bookings = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            bookings.add(new Booking(sc.next(), sc.nextInt()));\n        }\n\n        RecordingJob job = new RecordingJob();\n        job.run(bookings);\n        job.sent.forEach(System.out::println);\n        System.out.println(job.sent.size() + \"件\");\n    }\n}\n",
-          "solutionNote": "`run` の中身は、1行を移しただけです。本番の `ReminderJob` は今までどおり送ります。この継ぎ目は急いで作れますが、`private` や `final` のメソッドでは上書きできません。テストがそろって余裕ができたら、`MailServer` をコンストラクタで受け取る形へ直すと、子クラスが要らなくなります。",
+          "solutionNote": "`run` の中身は1行を移しただけです。本番の `ReminderJob` は今までどおり送ります。この継ぎ目は急いで作れますが、`private` や `final` のメソッドでは上書きできません。テストがそろって余裕ができたら `MailServer` をコンストラクタで受け取る形へ直すと子クラスが要らなくなります。",
           "visibleCases": [
             {
               "label": "4人以下と5人以上",
@@ -872,7 +872,7 @@
       ],
       "quiz": [
         {
-          "question": "テストの無い古いメソッドに、特性テストを書いています。割引の結果が、仕様書と違うことに気づきました。どうするのがよいでしょう。",
+          "question": "テストの無い古いメソッドに特性テストを書いています。割引の結果が仕様書と違うことに気づきました。どうするのがよいでしょう。",
           "choices": [
             "仕様書の値を期待値に書き、失敗するまま残しておく",
             "その場で計算を直し、直した後の値を期待値に書く",
@@ -880,29 +880,29 @@
             "正しい値が決まらないので、その入力は書かずにおく"
           ],
           "answer": 2,
-          "explanation": "失敗するテストを残すと、ほかの直しで壊したのか見分けられません。その場で直すと、形の直しと動きの変更が混ざります。入力を省くと、そこが変わっても気づけません。今の値をそのまま記録して守りを作り、直すかどうかは使っている人に確かめてから、別の変更にします。"
+          "explanation": "失敗するテストを残すとほかの修正で壊したのか見分けられません。その場で直すと構造の整理と動きの変更が混ざります。入力を省くとそこが変わっても気づけません。今の値をそのまま記録してテストを固め、直すかどうかは使っている人に確かめてから別の変更にします。"
         },
         {
-          "question": "`new Report()` と書いた場所が、アプリの中に80か所あります。`Report` に時計を渡せるようにするとき、はじめの一歩としてよいのはどれでしょう。",
+          "question": "`new Report()` と書いた場所がアプリの中に80か所あります。`Report` に時計を渡せるようにするとき、はじめの一歩としてよいのはどれでしょう。",
           "choices": [
             "時計を受け取るコンストラクタを足し、引数の無いものも残す",
             "引数の無いコンストラクタを消し、80か所をまとめて直す",
-            "`Report` の中に、テスト中かどうかを調べる `if` を足す",
+            "`Report` の中にテスト中かどうかを調べる `if` を足す",
             "`static` の時計を `public` にし、テストから書き換える"
           ],
           "answer": 0,
-          "explanation": "80か所をまとめて直すと、テストが無いまま広い範囲に触ることになります。テスト中かどうかの `if` は、本番と違う道をテストすることになります。`static` の時計を書き換えると、ほかのテストにも影響します。入り口を1つ足して前の呼び方を残すと、呼び出す側に触らずに継ぎ目だけを作れます。"
+          "explanation": "80か所をまとめて直すと、テストが無いまま広い範囲に触ることになります。テスト中かどうかの `if` は本番と違う道をテストすることになります。`static` の時計を書き換えるとほかのテストにも影響します。コンストラクタを1つ足して前の呼び方を残すと、呼び出す側に触らずに継ぎ目だけを作れます。"
         },
         {
-          "question": "メールを送る部分を、覚えておくだけの部品に差し替えてテストしました。このテストで分かるのはどれでしょう。",
+          "question": "メールを送る部分を覚えておくだけの部品に差し替えてテストしました。このテストで分かるのはどれでしょう。",
           "choices": [
-            "メールサーバーの接続先と、パスワードが合っているか",
+            "メールサーバーの接続先とパスワードが合っているか",
             "誰に、どんな本文で、何件送ろうとしたか",
-            "送ったメールが、相手に届くまでの時間はどれくらいか",
-            "本番のメールサーバーが、1日に何件まで送れるか"
+            "送ったメールが相手に届くまでの時間はどれくらいか",
+            "本番のメールサーバーが1日に何件まで送れるか"
           ],
           "answer": 1,
-          "explanation": "接続先、届くまでの時間、送れる件数の上限は、どれも本物のサーバーとやり取りして初めて分かります。差し替えた部品が覚えているのは、渡された宛先と本文です。だから、誰に何を何件送ろうとしたかまでを確かめられます。つながるかどうかは、別の試験で見ます。"
+          "explanation": "接続先、届くまでの時間、送れる件数の上限はどれも本物のサーバーとやり取りして初めて分かります。差し替えた部品が覚えているのは渡された宛先と本文です。だから誰に何を何件送ろうとしたかまでを確かめられます。つながるかどうかは別の試験で見ます。"
         }
       ]
     },

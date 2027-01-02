@@ -177,7 +177,7 @@
       "objectiveIds": [
         "ch81-o1"
       ],
-      "explanation": "この回でできるようになること … **前のページの最後の行を手がかりにして、続きの行だけを取り出せる（カーソル方式）。`OFFSET` を使うページングの弱点が分かる**。\n\n## ページが進むほど、遅くなる\n\n注文の一覧を10件ずつ出します。`46-10` で見た `LIMIT` と `OFFSET` なら、こう書けます。\n\n```sql\nSELECT id, ordered_on FROM orders\nORDER BY ordered_on DESC, id DESC\nLIMIT 10 OFFSET 1500;\n```\n\nこの書き方には弱点が2つあります。\n\n- **奥のページほど遅い** … `OFFSET 1500` は1500行へ飛ぶのではなく、**1500行を読んで捨てます**\n- **行がずれる** … 1ページ目を見ている間に新しい注文が1件入ると、全体が1行ずつ後ろへ動きます。2ページ目の先頭に、さっき見た行がもう一度出ます\n\n## 「何行目から」ではなく「どの行の続きか」で指定する\n\n本を読むとき、ページ番号を数え直さずに、しおりを挟んだ所から読み始めるのと同じです。前のページの **最後の行** を覚えておき、その続きを取り出します。\n\n```sql\nSELECT id, ordered_on FROM orders\nWHERE (ordered_on, id) < ('2026-03-20', 1780)     -- 前のページの最後の行\nORDER BY ordered_on DESC, id DESC\nLIMIT 10;\n```\n\nこの書き方を **カーソル方式**（キーセット方式とも）と呼びます。\n\nかっこで2つの列をまとめると、**左の列から順に** 比べます。「日付が前か、日付が同じなら番号が小さいもの」という意味です。新しい順に並べているので、続きは `<` です。古い順なら `>` にします。\n\n```svg OFFSETは手前を全部読む。カーソル方式は続きから読む\n<svg viewBox=\"0 0 740 150\">\n  <text class=\"fig-t\" x=\"20\" y=\"36\">OFFSET</text>\n  <rect class=\"fig-box-ng\" x=\"130\" y=\"20\" width=\"450\" height=\"32\" rx=\"4\"/>\n  <text class=\"fig-t fig-small\" x=\"150\" y=\"36\">読んで捨てる（1500行）</text>\n  <rect class=\"fig-box-ok\" x=\"584\" y=\"20\" width=\"60\" height=\"32\" rx=\"4\"/>\n  <text class=\"fig-t fig-small\" x=\"596\" y=\"36\">10行</text>\n  <text class=\"fig-t\" x=\"20\" y=\"96\">カーソル</text>\n  <rect class=\"fig-box-dim\" x=\"130\" y=\"80\" width=\"450\" height=\"32\" rx=\"4\"/>\n  <text class=\"fig-t-dim fig-small\" x=\"150\" y=\"96\">索引で飛ばす（読まない）</text>\n  <rect class=\"fig-box-ok\" x=\"584\" y=\"80\" width=\"60\" height=\"32\" rx=\"4\"/>\n  <text class=\"fig-t fig-small\" x=\"596\" y=\"96\">10行</text>\n  <line class=\"fig-line-accent\" x1=\"582\" y1=\"138\" x2=\"582\" y2=\"118\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t-accent fig-small\" x=\"596\" y=\"136\">前のページの最後の行</text>\n</svg>\n```\n\n## 守ることは2つ\n\n- **並びを1通りに決める** … 日付だけで並べると、同じ日の行の順番が決まりません。最後に主キーの `id` を足します。比べる列と並べる列は、同じ順にします\n- **並びと同じ列のインデックスを作る** … `(ordered_on DESC, id DESC)` です。無いと、続きを探すために全部の行を読みます（`46-3`）\n\n> ⚠️ 間違えやすい点 … `WHERE ordered_on < '2026-03-20'` だけで続きを取ると、**同じ日の残りの行が抜けます**。エラーは出ず、一覧の途中から何件か消えるだけです。`<=` にすると、今度は見た行がまた出ます。\n\n## できないこともある\n\nカーソル方式では「37ページ目へ飛ぶ」ができません。前のページの最後の行が分からないからです。\n\n| 画面 | 向いている方式 |\n|---|---|\n| 「もっと見る」、スクロールで続きを読む、APIで全件を順に取る | カーソル方式 |\n| ページ番号を選ぶ、件数の少ない管理画面 | `OFFSET` |\n\n:::more APIでは、カーソルをどう渡すのか（確認クイズに1問出ます）\n応答に「次はここから」という文字列を入れて返し、利用者は次の要求にそのまま付けます。\n\n```text\nGET /api/orders?limit=10                          → 本文と \"next\":\"MjAyNi0wMy0yMF8xNzgw\"\nGET /api/orders?limit=10&cursor=MjAyNi0wMy0yMF8xNzgw\n```\n\n中身は日付と `id` をつないで、読みにくい形（Base64など）に変えたものです。こうしておくと、利用者が中身を自分で組み立てることが減り、並べる列を後から変えられます。\n\n次のページがあるかを知るには、`LIMIT` を1つ多くして取り、11行返ってきたら「まだある」とします。全部の件数は数えません。\n:::",
+      "explanation": "この回でできるようになること … **前のページの最後の行を手がかりにして、続きの行だけを取り出せる（カーソル方式）。`OFFSET` を使うページングの弱点が分かる**。\n\n## ページが進むほど遅くなる\n\n注文の一覧を10件ずつ出します。`46-10` で見た `LIMIT` と `OFFSET` ならこう書けます。\n\n```sql\nSELECT id, ordered_on FROM orders\nORDER BY ordered_on DESC, id DESC\nLIMIT 10 OFFSET 1500;\n```\n\nこの書き方には弱点が2つあります。\n\n- **奥のページほど遅い** … `OFFSET 1500` は1500行へ飛ぶのではなく **1500行を読んで捨てます**\n- **行がずれる** … 1ページ目を見ている間に新しい注文が1件入ると、全体が1行ずつ後ろへ動きます。2ページ目の先頭にさっき見た行がもう一度出ます\n\n## どの行の続きかを指定する\n\n本を読むとき、ページ番号を数え直さずにしおりを挟んだ所から読み始めるのと同じです。前のページの **最後の行** を覚えておき、その続きを取り出します。\n\n```sql\nSELECT id, ordered_on FROM orders\nWHERE (ordered_on, id) < ('2026-03-20', 1780)     -- 前のページの最後の行\nORDER BY ordered_on DESC, id DESC\nLIMIT 10;\n```\n\nこの書き方を **カーソル方式**（キーセット方式とも）と呼びます。\n\nかっこで2つの列をまとめると **左の列から順に** 比べます。「日付が前か、日付が同じなら番号が小さいもの」という意味です。新しい順に並べているので続きは `<` です。古い順なら `>` にします。\n\n```svg OFFSETは手前を全部読む。カーソル方式は続きから読む\n<svg viewBox=\"0 0 740 150\">\n  <text class=\"fig-t\" x=\"20\" y=\"36\">OFFSET</text>\n  <rect class=\"fig-box-ng\" x=\"130\" y=\"20\" width=\"450\" height=\"32\" rx=\"4\"/>\n  <text class=\"fig-t fig-small\" x=\"150\" y=\"36\">読んで捨てる（1500行）</text>\n  <rect class=\"fig-box-ok\" x=\"584\" y=\"20\" width=\"60\" height=\"32\" rx=\"4\"/>\n  <text class=\"fig-t fig-small\" x=\"596\" y=\"36\">10行</text>\n  <text class=\"fig-t\" x=\"20\" y=\"96\">カーソル</text>\n  <rect class=\"fig-box-dim\" x=\"130\" y=\"80\" width=\"450\" height=\"32\" rx=\"4\"/>\n  <text class=\"fig-t-dim fig-small\" x=\"150\" y=\"96\">索引で飛ばす（読まない）</text>\n  <rect class=\"fig-box-ok\" x=\"584\" y=\"80\" width=\"60\" height=\"32\" rx=\"4\"/>\n  <text class=\"fig-t fig-small\" x=\"596\" y=\"96\">10行</text>\n  <line class=\"fig-line-accent\" x1=\"582\" y1=\"138\" x2=\"582\" y2=\"118\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t-accent fig-small\" x=\"596\" y=\"136\">前のページの最後の行</text>\n</svg>\n```\n\n## 守ることは2つ\n\n- **並びを1通りに決める** … 日付だけで並べると、同じ日の行の順番が決まりません。最後に主キーの `id` を足します。比べる列と並べる列は同じ順にします\n- **並びと同じ列のインデックスを作る** … `(ordered_on DESC, id DESC)` です。無いと、続きを探すために全部の行を読みます（`46-3`）\n\n> ⚠️ 間違えやすい点 … `WHERE ordered_on < '2026-03-20'` だけで続きを取ると **同じ日の残りの行が抜けます**。エラーは出ず、一覧の途中から何件か消えるだけです。`<=` にすると、今度は見た行がまた出ます。\n\n## できないこともある\n\nカーソル方式では「37ページ目へ飛ぶ」ができません。前のページの最後の行が分からないからです。\n\n| 画面 | 向いている方式 |\n|---|---|\n| 「もっと見る」、スクロールで続きを読む、APIで全件を順に取る | カーソル方式 |\n| ページ番号を選ぶ、件数の少ない管理画面 | `OFFSET` |\n\n:::more APIでカーソルをどう渡すか（確認クイズに1問出ます）\n応答に「次はここから」という文字列を入れて返し、利用者は次の要求にそのまま付けます。\n\n```text\nGET /api/orders?limit=10                          → 本文と \"next\":\"MjAyNi0wMy0yMF8xNzgw\"\nGET /api/orders?limit=10&cursor=MjAyNi0wMy0yMF8xNzgw\n```\n\n中身は日付と `id` をつないで読みにくい形（Base64など）に変えたものです。こうしておくと、利用者が中身を自分で組み立てることが減り、並べる列を後から変えられます。\n\n次のページがあるかを知るには `LIMIT` を1つ多くして取り、11行返ってきたら「まだある」とします。全部の件数は数えません。\n:::",
       "samples": [
         {
           "caption": "読んだ行の数を比べる",
@@ -189,11 +189,11 @@
       ],
       "kind": "practice",
       "type": "sql",
-      "task": "注文の一覧を、**新しい順に3件ずつ** 出します。1ページ目は、もう表示しました。\n\n| id | ordered_on |\n|---|---|\n| 9 | 2026-08-12 |\n| 8 | 2026-08-11 |\n| 7 | 2026-08-10 |\n\n最後の行は、日付が `2026-08-10`、`id` が `7` です。**この行の続きの3件** を取り出すSQLを書いてください。\n\n- 列は `id`、`ordered_on` の順\n- `ordered_on` の新しい順に並べ、同じ日なら `id` の大きい順にする\n- `OFFSET` は使わない\n\n2026-08-10の注文は、ほかにもあります。また、1ページ目を見ている間に新しい注文が入っても、続きは変わらないようにします。",
+      "task": "注文の一覧を **新しい順に3件ずつ** 出します。1ページ目はもう表示しました。\n\n| id | ordered_on |\n|---|---|\n| 9 | 2026-08-12 |\n| 8 | 2026-08-11 |\n| 7 | 2026-08-10 |\n\n最後の行は日付が `2026-08-10`、`id` が `7` です。**この行の続きの3件** を取り出すSQLを書いてください。\n\n- 列は `id`、`ordered_on` の順\n- `ordered_on` の新しい順に並べ、同じ日なら `id` の大きい順にする\n- `OFFSET` は使わない\n\n2026-08-10の注文はほかにもあります。また、1ページ目を見ている間に新しい注文が入っても続きは変わらないようにします。",
       "setup": "CREATE TABLE orders (\n  id         BIGINT PRIMARY KEY,\n  ordered_on DATE NOT NULL\n);\nINSERT INTO orders (id, ordered_on) VALUES\n  (1, '2026-08-07'), (2, '2026-08-08'), (3, '2026-08-10'), (4, '2026-08-09'),\n  (5, '2026-08-10'), (6, '2026-08-09'), (7, '2026-08-10'), (8, '2026-08-11'),\n  (9, '2026-08-12');",
       "starterCode": "-- (2026-08-10, 7) の続きを3件取り出す\n",
       "solution": "SELECT id, ordered_on\nFROM orders\nWHERE (ordered_on, id) < ('2026-08-10', 7)\nORDER BY ordered_on DESC, id DESC\nLIMIT 3;\n",
-      "solutionNote": "`(ordered_on, id) < ('2026-08-10', 7)` は、`ordered_on < '2026-08-10' OR (ordered_on = '2026-08-10' AND id < 7)` と同じ意味です。行の組で比べられない製品（SQL Serverなど）では、こちらの形で書きます。",
+      "solutionNote": "`(ordered_on, id) < ('2026-08-10', 7)` は `ordered_on < '2026-08-10' OR (ordered_on = '2026-08-10' AND id < 7)` と同じ意味です。行の組で比べられない製品（SQL Serverなど）ではこちらの形で書きます。",
       "visibleCases": [
         {
           "label": "2ページ目",
@@ -202,12 +202,12 @@
       ],
       "hiddenCases": [
         {
-          "label": "見ている間に、新しい注文が2件入った",
+          "label": "見ている間に新しい注文が2件入った",
           "data": "INSERT INTO orders (id, ordered_on) VALUES (10, '2026-08-12'), (11, '2026-08-13');",
           "expected": "id | ordered_on\n5 | 2026-08-10\n3 | 2026-08-10\n6 | 2026-08-09"
         },
         {
-          "label": "同じ日の注文が、もっとある",
+          "label": "同じ日の注文がもっとある",
           "data": "INSERT INTO orders (id, ordered_on) VALUES (12, '2026-08-10'), (0, '2026-08-10');",
           "expected": "id | ordered_on\n5 | 2026-08-10\n3 | 2026-08-10\n0 | 2026-08-10"
         },
@@ -218,7 +218,7 @@
         }
       ],
       "hints": [
-        "`WHERE (ordered_on, id) < ('2026-08-10', 7)` で、最後の行より後ろに並ぶ行だけに絞れます。",
+        "`WHERE (ordered_on, id) < ('2026-08-10', 7)` で最後の行より後ろに並ぶ行だけに絞れます。",
         "並べるのは `ORDER BY ordered_on DESC, id DESC`、件数は `LIMIT 3` です。"
       ],
       "sourceChecks": [
@@ -233,14 +233,14 @@
         {
           "kind": "applied",
           "type": "sql",
-          "task": "`orders` には、2000件の注文が入っています。列は `id`・`customer_id`・`ordered_on` です。一覧の続きを取り出すこのSQLが、毎回2000件を全部読んでいます。\n\n```sql\nSELECT id, ordered_on FROM orders\nWHERE customer_id = 20 AND (ordered_on, id) < ('2026-01-01', 1470)\nORDER BY ordered_on DESC, id DESC\nLIMIT 10;\n```\n\n1人の顧客の注文を、新しい順に10件ずつ出すためのSQLです。\n\nこのSQLに合う **複合インデックス** を1つ作ってください。名前は `idx_orders_customer_page` にします。`=` で比べる列、並べる列の順に考えます。",
+          "task": "`orders` には2000件の注文が入っています。列は `id`・`customer_id`・`ordered_on` です。一覧の続きを取り出すこのSQLが毎回2000件を全部読んでいます。\n\n```sql\nSELECT id, ordered_on FROM orders\nWHERE customer_id = 20 AND (ordered_on, id) < ('2026-01-01', 1470)\nORDER BY ordered_on DESC, id DESC\nLIMIT 10;\n```\n\n1人の顧客の注文を新しい順に10件ずつ出すためのSQLです。\n\nこのSQLに合う **複合インデックス** を1つ作ってください。名前は `idx_orders_customer_page` にします。`=` で比べる列、並べる列の順に考えます。",
           "setup": "CREATE TABLE orders (\n  id          BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL,\n  ordered_on  DATE NOT NULL\n);\nINSERT INTO orders (id, customer_id, ordered_on)\nSELECT n, MOD(n, 50) + 1, DATE '2025-01-01' + CAST(n / 4 AS INTEGER)\nFROM GENERATE_SERIES(1, 2000) AS g(n);",
           "starterCode": "-- ここに CREATE INDEX を書く\n",
           "solution": "CREATE INDEX idx_orders_customer_page ON orders (customer_id, ordered_on DESC, id DESC);\n",
-          "solutionNote": "`customer_id` を先頭に置いたので、20番の顧客の行だけが、新しい順に並んで固まっています。2000行を読んでいたのが、その人の残りの注文だけで済みました。PostgreSQLなら並び順もそのまま使うので、10件ほど読んだところで終われます。",
+          "solutionNote": "`customer_id` を先頭に置いたので、20番の顧客の行だけが新しい順に並んで固まっています。2000行を読んでいたのが、その人の残りの注文だけで済みました。PostgreSQLなら並び順もそのまま使うので、10件ほど読んだところで終われます。",
           "visibleCases": [
             {
-              "label": "続きの10件と、読んだ行",
+              "label": "続きの10件と読んだ行",
               "after": "-- 読んだ行\nEXPLAIN ANALYZE SELECT id, ordered_on FROM orders WHERE customer_id = 20 AND (ordered_on, id) < ('2026-01-01', 1470) ORDER BY ordered_on DESC, id DESC LIMIT 10;",
               "expected": "【読んだ行】\norders: インデックス idx_orders_customer_page で探す（読んだ行: 29）"
             }
@@ -254,24 +254,24 @@
           ],
           "hints": [
             "`CREATE INDEX 名前 ON 表 (列, 列 DESC, 列 DESC);` の形です。",
-            "先頭は `=` で比べる `customer_id`、続けて、並べる列の `ordered_on DESC`、`id DESC` です。"
+            "先頭は `=` で比べる `customer_id`、続けて並べる列の `ordered_on DESC`、`id DESC` です。"
           ],
           "sourceChecks": [
             {
               "pattern": "\\(\\s*customer_id(\\s+(ASC|DESC))?\\s*,\\s*ordered_on(\\s+(ASC|DESC))?\\s*,\\s*id\\b",
               "minimum": 1,
-              "message": "同じ日の注文も並ぶように、`customer_id`、`ordered_on`、`id` の3列を、この順で入れてください。"
+              "message": "同じ日の注文も並ぶように `customer_id`、`ordered_on`、`id` の3列をこの順で入れてください。"
             }
           ]
         },
         {
           "kind": "applied",
           "type": "sql",
-          "task": "「前のページ」ボタンを作ります。今見ているページの **最初の行** は、日付が `2026-08-10`、`id` が `5` です。この行の **1つ前のページ** の3件を取り出してください。\n\n- 列は `id`、`ordered_on` の順\n- 画面の並びは同じで、`ordered_on` の新しい順、同じ日なら `id` の大きい順\n\n`(2026-08-10, 5)` より新しい側の行は、3件より多くあります。新しい順に並べて3件取ると、**一番新しい3件** になってしまい、1つ前のページになりません。\n\n近い3件を **古い順** で取り出してから、かっこで囲んで、新しい順に並べ直します。\n\n```sql\nSELECT … FROM (\n  近い3件を取り出すSQL\n) AS p\nORDER BY …;\n```",
+          "task": "「前のページ」ボタンを作ります。今見ているページの **最初の行** は日付が `2026-08-10`、`id` が `5` です。この行の **1つ前のページ** の3件を取り出してください。\n\n- 列は `id`、`ordered_on` の順\n- 画面の並びは同じで、`ordered_on` の新しい順、同じ日なら `id` の大きい順\n\n`(2026-08-10, 5)` より新しい側の行は3件より多くあります。新しい順に並べて3件取ると **一番新しい3件** になってしまい、1つ前のページになりません。\n\n近い3件を **古い順** で取り出してから、かっこで囲んで新しい順に並べ直します。\n\n```sql\nSELECT … FROM (\n  近い3件を取り出すSQL\n) AS p\nORDER BY …;\n```",
           "setup": "CREATE TABLE orders (\n  id         BIGINT PRIMARY KEY,\n  ordered_on DATE NOT NULL\n);\nINSERT INTO orders (id, ordered_on) VALUES\n  (1, '2026-08-07'), (2, '2026-08-08'), (3, '2026-08-10'), (4, '2026-08-09'),\n  (5, '2026-08-10'), (6, '2026-08-09'), (7, '2026-08-10'), (8, '2026-08-11'),\n  (9, '2026-08-12'), (10, '2026-08-13');",
           "starterCode": "-- (2026-08-10, 5) の1つ前のページの3件を取り出す\n",
           "solution": "SELECT id, ordered_on\nFROM (\n  SELECT id, ordered_on\n  FROM orders\n  WHERE (ordered_on, id) > ('2026-08-10', 5)\n  ORDER BY ordered_on, id\n  LIMIT 3\n) AS p\nORDER BY ordered_on DESC, id DESC;\n",
-          "solutionNote": "内側は「今のページに近い順」、外側は「画面に出す順」です。並びを2回決めるのは無駄に見えますが、外側が並べるのは3行だけなので、負担になりません。",
+          "solutionNote": "内側は「今のページに近い順」、外側は「画面に出す順」です。並びを2回決めるのは無駄に見えますが、外側が並べるのは3行だけなので負担になりません。",
           "visibleCases": [
             {
               "label": "1つ前のページ",
@@ -280,7 +280,7 @@
           ],
           "hiddenCases": [
             {
-              "label": "見ている間に、新しい注文が入った",
+              "label": "見ている間に新しい注文が入った",
               "data": "INSERT INTO orders (id, ordered_on) VALUES (11, '2026-08-14'), (12, '2026-08-14');",
               "expected": "id | ordered_on\n9 | 2026-08-12\n8 | 2026-08-11\n7 | 2026-08-10"
             },
@@ -290,13 +290,13 @@
               "expected": "id | ordered_on\n8 | 2026-08-11\n7 | 2026-08-10"
             },
             {
-              "label": "同じ日の注文が、もっとある",
+              "label": "同じ日の注文がもっとある",
               "data": "INSERT INTO orders (id, ordered_on) VALUES (20, '2026-08-10'), (21, '2026-08-10');",
               "expected": "id | ordered_on\n21 | 2026-08-10\n20 | 2026-08-10\n7 | 2026-08-10"
             }
           ],
           "hints": [
-            "内側は `WHERE (ordered_on, id) > ('2026-08-10', 5)` です。新しい側なので、`>` になります。",
+            "内側は `WHERE (ordered_on, id) > ('2026-08-10', 5)` です。新しい側なので `>` になります。",
             "内側の並びは `ORDER BY ordered_on, id`、そのあとに `LIMIT 3` です。いちばん近い3件が取れます。",
             "外側で `ORDER BY ordered_on DESC, id DESC` とし、画面の並びに戻します。"
           ]
@@ -304,37 +304,37 @@
       ],
       "quiz": [
         {
-          "question": "`LIMIT 10 OFFSET 100000` が遅いのは、なぜでしょう。",
+          "question": "`LIMIT 10 OFFSET 100000` が遅いのはなぜでしょう。",
           "choices": [
-            "10万件の結果を、利用者の画面まで送っているから",
-            "`OFFSET` を使うと、インデックスを作れなくなるから",
+            "10万件の結果を利用者の画面まで送っているから",
+            "`OFFSET` を使うとインデックスを作れなくなるから",
             "10万行を読んでから捨て、そのあとの10行を返すから",
-            "10万行に1行ずつ、ロックをかけて読んでいるから"
+            "10万行に1行ずつロックをかけて読んでいるから"
           ],
           "answer": 2,
-          "explanation": "返すのは10行だけなので、画面まで送られるのも10行です。`OFFSET` を使っていてもインデックスは作れ、並べ替えの手間は減らせます。ふつうの `SELECT` は、行にロックをかけません。時間がかかるのは、並びの先頭から10万行を数えて捨てているためです。"
+          "explanation": "返すのは10行だけなので、画面まで送られるのも10行です。`OFFSET` を使っていてもインデックスは作れ、並べ替えの手間は減らせます。ふつうの `SELECT` は行にロックをかけません。時間がかかるのは、並びの先頭から10万行を数えて捨てているためです。"
         },
         {
-          "question": "一覧の続きを `WHERE ordered_on < '2026-08-10'` だけで取り出しています。前のページの最後の行は、8月10日の注文でした。どうなるでしょう。",
+          "question": "一覧の続きを `WHERE ordered_on < '2026-08-10'` だけで取り出しています。前のページの最後の行は8月10日の注文でした。どうなるでしょう。",
           "choices": [
-            "8月10日の、まだ見ていない注文が抜ける",
-            "8月10日の、もう見た注文がまた出てくる",
-            "8月10日より新しい注文が、先に出てくる",
-            "日付だけでは比べられず、エラーになる"
+            "8月10日のまだ見ていない注文が抜ける",
+            "8月10日のもう見た注文がまた出てくる",
+            "8月10日より新しい注文が先に出てくる",
+            "日付だけでは比べられずエラーになる"
           ],
           "answer": 0,
-          "explanation": "`<` なので、8月10日の行は1件も入りません。もう見た行が出るのは `<=` にしたとき、新しい注文が出るのは `>` にしたときです。日付どうしの比較はエラーになりません。同じ日の残りが、気づかないまま抜けます。`id` も一緒に比べると防げます。"
+          "explanation": "`<` なので8月10日の行は1件も入りません。もう見た行が出るのは `<=` にしたとき、新しい注文が出るのは `>` にしたときです。日付どうしの比較はエラーになりません。同じ日の残りが気づかないまま抜けます。`id` も一緒に比べると防げます。"
         },
         {
-          "question": "APIの一覧で、次のページを指す `cursor` を返します。中身の扱いとして適切なのはどれでしょう。",
+          "question": "APIの一覧で次のページを指す `cursor` を返します。中身の扱いとして適切なのはどれでしょう。",
           "choices": [
             "中身の作り方を公開し、利用者に組み立ててもらう",
             "次のページの番号を入れ、1ずつ増やしてもらう",
             "全部の件数を入れ、残りのページ数を計算してもらう",
-            "受け取った文字列を、そのまま次の要求に付けてもらう"
+            "受け取った文字列をそのまま次の要求に付けてもらう"
           ],
           "answer": 3,
-          "explanation": "作り方を公開すると、並べる列を変えたときに利用者のプログラムが動かなくなります。ページの番号では、`OFFSET` と同じように行がずれます。全部の件数を毎回数えると、件数が多いほど重くなります。中身を意識せずにそのまま返してもらうと、作る側が後から変えられます。"
+          "explanation": "作り方を公開すると、並べる列を変えたときに利用者のプログラムが動かなくなります。ページの番号では `OFFSET` と同じように行がずれます。全部の件数を毎回数えると、件数が多いほど重くなります。中身を意識せずにそのまま返してもらうと、作る側が後から変えられます。"
         }
       ]
     },
@@ -500,10 +500,10 @@
       "objectiveIds": [
         "ch81-o4"
       ],
-      "explanation": "この回でできるようになること … **1つの大きな表を、くり返しの無い形に分けられる（正規化）。どちらからも複数つながる関係を、間の表で表せる。表のつながりをER図で読める**。\n\n## 1枚の表に全部入れると、困ること\n\n表計算ソフトで付けていた注文の控えを、そのままDBの表にしたとします。\n\n| order_id | customer_id | customer | item | count |\n|---|---|---|---|---|\n| 1 | 7 | 山田 | ラテ | 2 |\n| 1 | 7 | 山田 | ケーキ | 1 |\n| 2 | 7 | 山田 | 紅茶 | 1 |\n\n山田さんの名前が3回出てきます。同じことを何か所にも書くと、3つの困りごとが起きます。\n\n- **直し忘れる** … 名字が変わったのに、1行だけ古い名前が残る。どれが正しいか分からない\n- **消すと、ほかのことまで消える** … 注文を全部消すと、山田さんがいたことも消える\n- **先に入れられない** … まだ注文していない人を、登録できない\n\n## 「これが決まれば、あれも決まる」で分ける\n\n分ける手がかりは、**何が決まると、何が決まるか** です。\n\n| これが決まると | これも1つに決まる |\n|---|---|\n| 顧客の番号 | 名前 |\n| 注文の番号 | 顧客の番号 |\n| 注文の番号と、商品 | 個数 |\n\n左が同じものを、1つの表にします。左が、その表の主キーになります。\n\n- `customers`（**id**、name）\n- `orders`（**id**、customer_id）\n- `order_items`（**order_id**、**item**、count）\n\nこれで、名前が書いてあるのは1か所だけです。このように分けることを **正規化** と呼びます。一覧で見たいときは、`JOIN` でつなぎ直します（`46-6`）。\n\n## 表のつながりを、図にする（ER図）\n\n表が増えると、SQLだけでは全体が見えません。表を箱に、外部キーを線にした図を **ER図** と呼びます。線の端の形が、つながる数を表します。\n\n```svg ER図。1人の顧客に注文がいくつも、商品とアレルゲンは間の表でつながる\n<svg viewBox=\"0 0 740 200\">\n  <rect class=\"fig-box\" x=\"10\" y=\"14\" width=\"150\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"24\" y=\"38\">customers</text>\n  <text class=\"fig-t-dim fig-small\" x=\"24\" y=\"58\">id、name</text>\n  <line class=\"fig-line\" x1=\"160\" y1=\"43\" x2=\"290\" y2=\"43\"/>\n  <line class=\"fig-line\" x1=\"172\" y1=\"33\" x2=\"172\" y2=\"53\"/>\n  <line class=\"fig-line\" x1=\"276\" y1=\"43\" x2=\"290\" y2=\"31\"/>\n  <line class=\"fig-line\" x1=\"276\" y1=\"43\" x2=\"290\" y2=\"55\"/>\n  <rect class=\"fig-box\" x=\"290\" y=\"14\" width=\"170\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"304\" y=\"38\">orders</text>\n  <text class=\"fig-t-dim fig-small\" x=\"304\" y=\"58\">id、customer_id</text>\n  <text class=\"fig-t-dim fig-small\" x=\"176\" y=\"26\">1</text>\n  <text class=\"fig-t-dim fig-small\" x=\"222\" y=\"26\">いくつも</text>\n\n  <rect class=\"fig-box\" x=\"10\" y=\"126\" width=\"150\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"24\" y=\"150\">menu_items</text>\n  <text class=\"fig-t-dim fig-small\" x=\"24\" y=\"170\">id、name</text>\n  <line class=\"fig-line\" x1=\"160\" y1=\"155\" x2=\"290\" y2=\"155\"/>\n  <line class=\"fig-line\" x1=\"172\" y1=\"145\" x2=\"172\" y2=\"165\"/>\n  <line class=\"fig-line\" x1=\"276\" y1=\"155\" x2=\"290\" y2=\"143\"/>\n  <line class=\"fig-line\" x1=\"276\" y1=\"155\" x2=\"290\" y2=\"167\"/>\n  <rect class=\"fig-box-accent\" x=\"290\" y=\"126\" width=\"170\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"304\" y=\"150\">menu_allergens</text>\n  <text class=\"fig-t-dim fig-small\" x=\"304\" y=\"170\">menu_id、allergen_id</text>\n  <line class=\"fig-line\" x1=\"460\" y1=\"155\" x2=\"580\" y2=\"155\"/>\n  <line class=\"fig-line\" x1=\"474\" y1=\"155\" x2=\"460\" y2=\"143\"/>\n  <line class=\"fig-line\" x1=\"474\" y1=\"155\" x2=\"460\" y2=\"167\"/>\n  <line class=\"fig-line\" x1=\"568\" y1=\"145\" x2=\"568\" y2=\"165\"/>\n  <rect class=\"fig-box\" x=\"580\" y=\"126\" width=\"150\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"594\" y=\"150\">allergens</text>\n  <text class=\"fig-t-dim fig-small\" x=\"594\" y=\"170\">id、name</text>\n</svg>\n```\n\n短い縦の線は「1つ」、鳥の足のように開いた形は「いくつも」です。外部キーの列は、**いくつもある側** の表に置きます。\n\n## どちらからも複数なら、間に表を置く（多対多）\n\n1つの商品に、アレルゲンがいくつもあります。1つのアレルゲンも、いくつもの商品に入っています。このときは、どちらの表に外部キーを置いても足りません。**組み合わせを1行に持つ表** を、間に作ります。\n\n```sql\nCREATE TABLE menu_allergens (\n  menu_id     BIGINT NOT NULL REFERENCES menu_items(id),\n  allergen_id BIGINT NOT NULL REFERENCES allergens(id),\n  PRIMARY KEY (menu_id, allergen_id)     -- 2つの組で、1つの行に決まる\n);\n```\n\n`'卵,乳,小麦'` のように、1つの列へカンマ区切りで詰めてはいけません。「乳を含む商品」を正しく探せず、外部キーの守りも効きません。\n\n> ⚠️ 間違えやすい点 … **そのときの値を残すための列は、くり返しではありません**。注文の明細に `products` の値段を写さず、いつも `JOIN` で計算すると、値上げした日に、去年の注文の金額まで変わります。注文したときの単価は、明細に持ちます。\n\n:::more 主キーの番号は、何で振るか（確認クイズに1問出ます）\n| 振り方 | 向いているとき |\n|---|---|\n| DBの連番（`GENERATED ALWAYS AS IDENTITY`） | ふだんはこれ。小さくて、並べると登録した順になる |\n| UUID（`550e8400-e29b-…` の形） | いくつものシステムで、相談せずに番号を作りたい。URLに出しても件数を推測されない |\n| 業務の番号（社員番号など） | 変わらないと言い切れるときだけ |\n\nメールアドレスや電話番号は変わることがあるので、主キーにしません。主キーは別に作り、メールには `UNIQUE` を付けます。\n\n連番は、途中で失敗した分が抜けることがあります。抜けてはいけない請求書の番号などは、別の列で管理します。\n:::\n\n:::more 消した行を、残しておきたいとき（論理削除）（確認クイズに1問出ます）\n`deleted_at` のような列を足し、消す代わりに日時を入れる方法を **論理削除** と呼びます。間違えて消しても戻せますが、**全部の `SELECT` に `WHERE deleted_at IS NULL` が要ります**。1か所忘れると、消したはずの行が画面に出ます。`UNIQUE` も、消した行とぶつかります。\n\n「退会した」「取り消した」のように業務の意味があるなら、`status` の列で表すほうが分かりやすくなります。調べるために残すだけなら、履歴の表へ移してから消します（第73章）。\n:::",
+      "explanation": "この回でできるようになること … **1つの大きな表をくり返しの無い形に分けられる（正規化）。どちらからも複数つながる関係を間の表で表せる。表のつながりをER図で読める**。\n\n## 1枚の表に全部入れると困ること\n\n表計算ソフトで付けていた注文の控えを、そのままDBの表にしたとします。\n\n| order_id | customer_id | customer | item | count |\n|---|---|---|---|---|\n| 1 | 7 | 山田 | ラテ | 2 |\n| 1 | 7 | 山田 | ケーキ | 1 |\n| 2 | 7 | 山田 | 紅茶 | 1 |\n\n山田さんの名前が3回出てきます。同じことを何か所にも書くと3つの困りごとが起きます。\n\n- **直し忘れる** … 名字が変わったのに1行だけ古い名前が残る。どれが正しいか分からない\n- **消すとほかのことまで消える** … 注文を全部消すと、山田さんがいたことも消える\n- **先に入れられない** … まだ注文していない人を登録できない\n\n## 「これが決まれば、あれも決まる」で分ける\n\n分ける手がかりは **何が決まると何が決まるか** です。\n\n| これが決まると | これも1つに決まる |\n|---|---|\n| 顧客の番号 | 名前 |\n| 注文の番号 | 顧客の番号 |\n| 注文の番号と商品 | 個数 |\n\n左が同じものを1つの表にします。左がその表の主キーになります。\n\n- `customers`（**id**、name）\n- `orders`（**id**、customer_id）\n- `order_items`（**order_id**、**item**、count）\n\nこれで名前が書いてあるのは1か所だけです。このように分けることを **正規化** と呼びます。一覧で見たいときは `JOIN` でつなぎ直します（`46-6`）。\n\n## 表のつながりを図にする（ER図）\n\n表が増えるとSQLだけでは全体が見えません。表を箱に、外部キーを線にした図を **ER図** と呼びます。線の端の形がつながる数を表します。\n\n```svg ER図。1人の顧客に注文がいくつも、商品とアレルゲンは間の表でつながる\n<svg viewBox=\"0 0 740 200\">\n  <rect class=\"fig-box\" x=\"10\" y=\"14\" width=\"150\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"24\" y=\"38\">customers</text>\n  <text class=\"fig-t-dim fig-small\" x=\"24\" y=\"58\">id、name</text>\n  <line class=\"fig-line\" x1=\"160\" y1=\"43\" x2=\"290\" y2=\"43\"/>\n  <line class=\"fig-line\" x1=\"172\" y1=\"33\" x2=\"172\" y2=\"53\"/>\n  <line class=\"fig-line\" x1=\"276\" y1=\"43\" x2=\"290\" y2=\"31\"/>\n  <line class=\"fig-line\" x1=\"276\" y1=\"43\" x2=\"290\" y2=\"55\"/>\n  <rect class=\"fig-box\" x=\"290\" y=\"14\" width=\"170\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"304\" y=\"38\">orders</text>\n  <text class=\"fig-t-dim fig-small\" x=\"304\" y=\"58\">id、customer_id</text>\n  <text class=\"fig-t-dim fig-small\" x=\"176\" y=\"26\">1</text>\n  <text class=\"fig-t-dim fig-small\" x=\"222\" y=\"26\">いくつも</text>\n\n  <rect class=\"fig-box\" x=\"10\" y=\"126\" width=\"150\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"24\" y=\"150\">menu_items</text>\n  <text class=\"fig-t-dim fig-small\" x=\"24\" y=\"170\">id、name</text>\n  <line class=\"fig-line\" x1=\"160\" y1=\"155\" x2=\"290\" y2=\"155\"/>\n  <line class=\"fig-line\" x1=\"172\" y1=\"145\" x2=\"172\" y2=\"165\"/>\n  <line class=\"fig-line\" x1=\"276\" y1=\"155\" x2=\"290\" y2=\"143\"/>\n  <line class=\"fig-line\" x1=\"276\" y1=\"155\" x2=\"290\" y2=\"167\"/>\n  <rect class=\"fig-box-accent\" x=\"290\" y=\"126\" width=\"170\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"304\" y=\"150\">menu_allergens</text>\n  <text class=\"fig-t-dim fig-small\" x=\"304\" y=\"170\">menu_id、allergen_id</text>\n  <line class=\"fig-line\" x1=\"460\" y1=\"155\" x2=\"580\" y2=\"155\"/>\n  <line class=\"fig-line\" x1=\"474\" y1=\"155\" x2=\"460\" y2=\"143\"/>\n  <line class=\"fig-line\" x1=\"474\" y1=\"155\" x2=\"460\" y2=\"167\"/>\n  <line class=\"fig-line\" x1=\"568\" y1=\"145\" x2=\"568\" y2=\"165\"/>\n  <rect class=\"fig-box\" x=\"580\" y=\"126\" width=\"150\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"594\" y=\"150\">allergens</text>\n  <text class=\"fig-t-dim fig-small\" x=\"594\" y=\"170\">id、name</text>\n</svg>\n```\n\n短い縦の線は「1つ」、鳥の足のように開いた形は「いくつも」です。外部キーの列は **いくつもある側** の表に置きます。\n\n## どちらからも複数なら間に表を置く（多対多）\n\n1つの商品にアレルゲンがいくつもあります。1つのアレルゲンもいくつもの商品に入っています。このときはどちらの表に外部キーを置いても足りません。**組み合わせを1行に持つ表** を間に作ります。\n\n```sql\nCREATE TABLE menu_allergens (\n  menu_id     BIGINT NOT NULL REFERENCES menu_items(id),\n  allergen_id BIGINT NOT NULL REFERENCES allergens(id),\n  PRIMARY KEY (menu_id, allergen_id)     -- 2つの組で、1つの行に決まる\n);\n```\n\n`'卵,乳,小麦'` のように1つの列へカンマ区切りで詰めてはいけません。「乳を含む商品」を正しく探せず、外部キー制約も使えません。\n\n> ⚠️ 間違えやすい点 … **そのときの値を残すための列はくり返しではありません**。注文の明細に `products` の値段を写さずいつも `JOIN` で計算すると、値上げした日に去年の注文の金額まで変わります。注文したときの単価は明細に持ちます。\n\n:::more 主キーの番号を何で振るか（確認クイズに1問出ます）\n| 振り方 | 向いているとき |\n|---|---|\n| DBの連番（`GENERATED ALWAYS AS IDENTITY`） | ふだんはこれ。小さくて並べると登録した順になる |\n| UUID（`550e8400-e29b-…` の形） | いくつものシステムで相談せずに番号を作りたい。URLに出しても件数を推測されない |\n| 業務の番号（社員番号など） | 変わらないと言い切れるときだけ |\n\nメールアドレスや電話番号は変わることがあるので主キーにしません。主キーは別に作り、メールには `UNIQUE` を付けます。\n\n連番は途中で失敗した分が抜けることがあります。抜けてはいけない請求書の番号などは別の列で管理します。\n:::\n\n:::more 消した行を残しておきたいとき（論理削除）（確認クイズに1問出ます）\n`deleted_at` のような列を足し、消す代わりに日時を入れる方法を **論理削除** と呼びます。間違えて消しても戻せますが、**全部の `SELECT` に `WHERE deleted_at IS NULL` が要ります**。1か所忘れると、消したはずの行が画面に出ます。`UNIQUE` も消した行とぶつかります。\n\n「退会した」「取り消した」のように業務の意味があるなら、`status` の列で表すほうが分かりやすくなります。調べるために残すだけなら、履歴の表へ移してから消します（第73章）。\n:::",
       "samples": [
         {
-          "caption": "分けた表を、つなぎ直して見る",
+          "caption": "分けた表をつなぎ直して見る",
           "language": "sql",
           "code": "SELECT o.id AS order_id, c.name AS customer, i.item, i.count\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nJOIN order_items i ON i.order_id = o.id\nORDER BY o.id, i.item;\n\n-- 名前を直すのは、1か所だけ\nUPDATE customers SET name = '山本' WHERE id = 7;\n\nSELECT o.id AS order_id, c.name AS customer\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nORDER BY o.id;\n",
           "setup": "CREATE TABLE customers (id BIGINT PRIMARY KEY, name VARCHAR(40) NOT NULL);\nCREATE TABLE orders (id BIGINT PRIMARY KEY, customer_id BIGINT NOT NULL REFERENCES customers(id));\nCREATE TABLE order_items (\n  order_id BIGINT NOT NULL REFERENCES orders(id),\n  item     VARCHAR(40) NOT NULL,\n  count    INTEGER NOT NULL CHECK (count > 0),\n  PRIMARY KEY (order_id, item)\n);\nINSERT INTO customers VALUES (7, '山田'), (8, '佐藤');\nINSERT INTO orders VALUES (1, 7), (2, 7), (3, 8);\nINSERT INTO order_items VALUES (1, 'ラテ', 2), (1, 'ケーキ', 1), (2, '紅茶', 1), (3, 'ラテ', 1);",
@@ -512,21 +512,21 @@
       ],
       "kind": "practice",
       "type": "sql",
-      "task": "貸し出しの控え `loan_sheet` を、2つの表に分けます。今は、本の題名が貸し出しのたびに書いてあります。\n\n| loan_id | book_id | title | member |\n|---|---|---|---|\n| 1 | 10 | Java入門 | aoi |\n| 2 | 11 | SQLの本 | ren |\n| 3 | 10 | Java入門 | mei |\n\n1. `books` を作る … `id`（`BIGINT`、主キー）、`title`（`VARCHAR(100)`、必ず入れる）\n2. `loans` を作る … `id`（`BIGINT`、主キー）、`book_id`（`BIGINT`、必ず入れる。`books` にある番号だけ）、`member`（`VARCHAR(40)`、必ず入れる）\n3. `loan_sheet` の中身を、2つの表へ写す\n\n表から表へ写すには、`VALUES` の代わりに `SELECT` を書きます。\n\n```sql\nINSERT INTO 写す先 (列, 列) SELECT DISTINCT 列, 列 FROM 元の表;\n```\n\n同じ本は1行だけにします。`loan_sheet` は消さずに残します。",
+      "task": "貸し出しの控え `loan_sheet` を2つの表に分けます。今は本の題名が貸し出しのたびに書いてあります。\n\n| loan_id | book_id | title | member |\n|---|---|---|---|\n| 1 | 10 | Java入門 | aoi |\n| 2 | 11 | SQLの本 | ren |\n| 3 | 10 | Java入門 | mei |\n\n1. `books` を作る … `id`（`BIGINT`、主キー）、`title`（`VARCHAR(100)`、必ず入れる）\n2. `loans` を作る … `id`（`BIGINT`、主キー）、`book_id`（`BIGINT`、必ず入れる。`books` にある番号だけ）、`member`（`VARCHAR(40)`、必ず入れる）\n3. `loan_sheet` の中身を2つの表へ写す\n\n表から表へ写すには `VALUES` の代わりに `SELECT` を書きます。\n\n```sql\nINSERT INTO 写す先 (列, 列) SELECT DISTINCT 列, 列 FROM 元の表;\n```\n\n同じ本は1行だけにします。`loan_sheet` は消さずに残します。",
       "setup": "CREATE TABLE loan_sheet (loan_id BIGINT, book_id BIGINT, title VARCHAR(100), member VARCHAR(40));\nINSERT INTO loan_sheet VALUES (1, 10, 'Java入門', 'aoi'), (2, 11, 'SQLの本', 'ren'), (3, 10, 'Java入門', 'mei');",
       "starterCode": "-- ① books を作る\n\n-- ② loans を作る\n\n-- ③ loan_sheet から写す\n",
       "solution": "CREATE TABLE books (\n  id BIGINT PRIMARY KEY,\n  title VARCHAR(100) NOT NULL\n);\nCREATE TABLE loans (\n  id BIGINT PRIMARY KEY,\n  book_id BIGINT NOT NULL REFERENCES books(id),\n  member VARCHAR(40) NOT NULL\n);\nINSERT INTO books (id, title) SELECT DISTINCT book_id, title FROM loan_sheet;\nINSERT INTO loans (id, book_id, member) SELECT loan_id, book_id, member FROM loan_sheet;\n",
-      "solutionNote": "題名は、貸し出しではなく本の番号で決まります。だから `books` に移しました。写す順番は、外部キーの相手になる `books` が先です。本物の控えでは、同じ番号なのに題名の書き方が違う行が見つかります。そのまま写すと主キーがぶつかって止まるので、どちらが正しいかを決めてから写します。",
+      "solutionNote": "題名は貸し出しではなく本の番号で決まります。だから `books` に移しました。写す順番は外部キーの相手になる `books` が先です。本物の控えでは、同じ番号なのに題名の書き方が違う行が見つかります。そのまま写すと主キーがぶつかって止まるので、どちらが正しいかを決めてから写します。",
       "visibleCases": [
         {
-          "label": "写した中身と、表の決まり",
+          "label": "写した中身と表の決まり",
           "after": "-- 本\nSELECT id, title FROM books ORDER BY id;\n-- 貸し出し\nSELECT id, book_id, member FROM loans ORDER BY id;\n-- 無い本の貸し出し\nINSERT INTO loans (id, book_id, member) VALUES (9, 99, 'aoi');",
           "expected": "【本】\nid | title\n10 | Java入門\n11 | SQLの本\n【貸し出し】\nid | book_id | member\n1 | 10 | aoi\n2 | 11 | ren\n3 | 10 | mei\n無い本の貸し出し → 拒否（FOREIGN KEY）"
         }
       ],
       "hiddenCases": [
         {
-          "label": "貸し出しが増えても、本は1行ずつ",
+          "label": "貸し出しが増えても本は1行ずつ",
           "data": "INSERT INTO loan_sheet VALUES (4, 11, 'SQLの本', 'aoi'), (5, 10, 'Java入門', 'aoi'), (6, 12, '設計の本', 'ren');",
           "after": "-- 本\nSELECT id, title FROM books ORDER BY id;\n-- 貸し出しの数\nSELECT COUNT(*) AS loans FROM loans;\n-- 題名の無い本\nINSERT INTO books (id, title) VALUES (20, NULL);\n-- 借りた人の無い貸し出し\nINSERT INTO loans (id, book_id, member) VALUES (21, 10, NULL);",
           "expected": "【本】\nid | title\n10 | Java入門\n11 | SQLの本\n12 | 設計の本\n【貸し出しの数】\nloans\n6\n題名の無い本 → 拒否（NOT NULL）\n借りた人の無い貸し出し → 拒否（NOT NULL）"
@@ -534,17 +534,17 @@
       ],
       "hints": [
         "`books` を先に作ります。`loans` の `book_id` は `BIGINT NOT NULL REFERENCES books(id)` です。",
-        "本は `INSERT INTO books (id, title) SELECT DISTINCT book_id, title FROM loan_sheet;` で、1冊が1行になります。"
+        "本は `INSERT INTO books (id, title) SELECT DISTINCT book_id, title FROM loan_sheet;` で1冊が1行になります。"
       ],
       "extraTasks": [
         {
           "kind": "drill",
           "type": "sql",
-          "task": "社員と資格をつなぐ表 `employee_skills` を作ってください。1人がいくつもの資格を持ち、1つの資格を何人もが持っています。\n\n| 列 | 型 | 決まり |\n|---|---|---|\n| `employee_id` | `BIGINT` | 必ず入れる。`employees` の `id` にある番号だけ |\n| `skill_id` | `BIGINT` | 必ず入れる。`skills` の `id` にある番号だけ |\n| `acquired_on` | `DATE` | 必ず入れる。取った日 |\n\n**同じ人に、同じ資格は1回だけ** 登録できるようにします。主キーは、2つの列の組で作ります。`employees` と `skills` は、もうあります。",
+          "task": "社員と資格をつなぐ表 `employee_skills` を作ってください。1人がいくつもの資格を持ち、1つの資格を何人もが持っています。\n\n| 列 | 型 | 決まり |\n|---|---|---|\n| `employee_id` | `BIGINT` | 必ず入れる。`employees` の `id` にある番号だけ |\n| `skill_id` | `BIGINT` | 必ず入れる。`skills` の `id` にある番号だけ |\n| `acquired_on` | `DATE` | 必ず入れる。取った日 |\n\n**同じ人に同じ資格は1回だけ** 登録できるようにします。主キーは2つの列の組で作ります。`employees` と `skills` はもうあります。",
           "setup": "CREATE TABLE employees (id BIGINT PRIMARY KEY, name VARCHAR(40) NOT NULL);\nCREATE TABLE skills (id BIGINT PRIMARY KEY, name VARCHAR(40) NOT NULL);\nINSERT INTO employees VALUES (1, 'aoi'), (2, 'ren');\nINSERT INTO skills VALUES (100, 'Java'), (200, 'SQL');",
           "starterCode": "-- ここに、employee_skills を作る CREATE TABLE を書く\n",
           "solution": "CREATE TABLE employee_skills (\n  employee_id BIGINT NOT NULL REFERENCES employees(id),\n  skill_id BIGINT NOT NULL REFERENCES skills(id),\n  acquired_on DATE NOT NULL,\n  PRIMARY KEY (employee_id, skill_id)\n);\n",
-          "solutionNote": "取った日は、社員だけでも資格だけでも決まらず、**2つの組** で決まります。だから間の表に置きます。`PRIMARY KEY (employee_id, skill_id)` は「2つとも同じ行は1つだけ」という意味で、片方だけが同じ行は何行でも入ります。",
+          "solutionNote": "取った日は社員だけでも資格だけでも決まらず、**2つの組** で決まります。だから間の表に置きます。`PRIMARY KEY (employee_id, skill_id)` は「2つとも同じ行は1つだけ」という意味で、片方だけが同じ行は何行でも入ります。",
           "visibleCases": [
             {
               "label": "決まりを1つずつ試す",
@@ -560,20 +560,20 @@
             }
           ],
           "hints": [
-            "列を3つ書いたあとに、`PRIMARY KEY (employee_id, skill_id)` を1行足します。列の後ろに `PRIMARY KEY` を2つ書くことはできません。"
+            "列を3つ書いたあとに `PRIMARY KEY (employee_id, skill_id)` を1行足します。列の後ろに `PRIMARY KEY` を2つ書くことはできません。"
           ]
         },
         {
           "kind": "applied",
           "type": "sql",
-          "task": "ラテを値上げしたら、先月の注文の合計まで変わりました。`order_items` が単価を持たず、いつも今の `products.price` で計算しているからです。\n\n`products` … `id` `name` `price`。`order_items` … `order_id` `product_id` `count`。\n\n**注文したときの単価** を、明細に持たせてください。まだ値上げの前なので、今の値段を写せば足ります。\n\n1. `order_items` に、列 `unit_price`（`INTEGER`）を足す\n2. 今ある行に、`products` の `price` を写す\n3. `unit_price` を「必ず入れる」に変える\n\n採点では、このあとラテを値上げして、前の注文の合計が変わらないかを確かめます。",
+          "task": "ラテを値上げしたら、先月の注文の合計まで変わりました。`order_items` が単価を持たず、いつも今の `products.price` で計算しているからです。\n\n`products` … `id` `name` `price`。`order_items` … `order_id` `product_id` `count`。\n\n**注文したときの単価** を明細に持たせてください。まだ値上げの前なので、今の値段を写せば足ります。\n\n1. `order_items` に列 `unit_price`（`INTEGER`）を足す\n2. 今ある行に `products` の `price` を写す\n3. `unit_price` を「必ず入れる」に変える\n\n採点では、このあとラテを値上げして前の注文の合計が変わらないかを確かめます。",
           "setup": "CREATE TABLE products (id BIGINT PRIMARY KEY, name VARCHAR(40) NOT NULL, price INTEGER NOT NULL);\nCREATE TABLE order_items (\n  order_id   BIGINT NOT NULL,\n  product_id BIGINT NOT NULL REFERENCES products(id),\n  count      INTEGER NOT NULL,\n  PRIMARY KEY (order_id, product_id)\n);\nINSERT INTO products VALUES (1, 'ラテ', 500), (2, 'ケーキ', 420);\nINSERT INTO order_items VALUES (1, 1, 2), (1, 2, 1), (2, 1, 1);",
           "starterCode": "-- ① 列を足す\n\n-- ② products の値段を写す\n\n-- ③ 「必ず入れる」に変える\n",
           "solution": "ALTER TABLE order_items ADD COLUMN unit_price INTEGER;\nUPDATE order_items SET unit_price = (\n  SELECT price FROM products WHERE products.id = order_items.product_id\n);\nALTER TABLE order_items ALTER COLUMN unit_price SET NOT NULL;\n",
-          "solutionNote": "`products.price` は「今の値段」、`order_items.unit_price` は「注文したときの値段」です。値は同じでも意味が違うので、同じことを2か所に書いたことにはなりません。本番では、値上げの前に写し終える必要があります。値上げしたあとでは、もとの値段を調べる手がかりが残っていないかもしれません。",
+          "solutionNote": "`products.price` は「今の値段」、`order_items.unit_price` は「注文したときの値段」です。値は同じでも意味が違うので、同じことを2か所に書いたことにはなりません。本番では値上げの前に写し終える必要があります。値上げしたあとではもとの値段を調べる手がかりが残っていないかもしれません。",
           "visibleCases": [
             {
-              "label": "値上げしても、前の注文は変わらない",
+              "label": "値上げしても前の注文は変わらない",
               "after": "-- 値上げ\nUPDATE products SET price = 600 WHERE id = 1;\n-- 注文ごとの合計\nSELECT order_id, SUM(unit_price * count) AS total FROM order_items GROUP BY order_id ORDER BY order_id;\n-- 単価の無い明細\nINSERT INTO order_items (order_id, product_id, count) VALUES (3, 1, 1);",
               "expected": "値上げ → 受け付けた\n【注文ごとの合計】\norder_id | total\n1 | 1420\n2 | 500\n単価の無い明細 → 拒否（NOT NULL）"
             }
@@ -587,14 +587,14 @@
             }
           ],
           "hints": [
-            "②は `UPDATE order_items SET unit_price = (SELECT price FROM products WHERE products.id = order_items.product_id);` です。行ごとに、その商品の値段を探します。",
+            "②は `UPDATE order_items SET unit_price = (SELECT price FROM products WHERE products.id = order_items.product_id);` です。行ごとにその商品の値段を探します。",
             "①と③は `46-9` と同じ形です。先に空の列を足し、値を入れてから `SET NOT NULL` にします。"
           ]
         }
       ],
       "quiz": [
         {
-          "question": "1つの注文にはいくつもの商品が入り、1つの商品はいくつもの注文に出てきます。商品の個数は、どこに置きますか？",
+          "question": "1つの注文にはいくつもの商品が入り、1つの商品はいくつもの注文に出てきます。商品の個数はどこに置きますか？",
           "choices": [
             "`orders` に `count` の列を置く",
             "`products` に `count` の列を置く",
@@ -602,29 +602,29 @@
             "注文と商品の組を1行に持つ表に置く"
           ],
           "answer": 3,
-          "explanation": "個数は、注文だけでも商品だけでも決まらず、2つの組で決まります。`orders` に1つだけ置くと、商品が2種類のときに足りません。`products` に置くと、全部の注文で同じ個数になります。カンマでつないだ文字は、合計を計算できず、どの数がどの商品かも分からなくなります。"
+          "explanation": "個数は注文だけでも商品だけでも決まらず、2つの組で決まります。`orders` に1つだけ置くと商品が2種類のときに足りません。`products` に置くと全部の注文で同じ個数になります。カンマでつないだ文字は合計を計算できず、どの数がどの商品かも分からなくなります。"
         },
         {
-          "question": "利用者の表の主キーに、メールアドレスを使おうという案が出ました。いちばん困ることはどれですか？",
+          "question": "利用者の表の主キーにメールアドレスを使おうという案が出ました。いちばん困ることはどれですか？",
           "choices": [
-            "文字列の列は、主キーにできない",
-            "変わると、参照している表まで全部直すことになる",
-            "同じメールの人が、2人登録できてしまう",
-            "主キーにした列は、画面に表示できない"
+            "文字列の列は主キーにできない",
+            "変わると参照している表まで全部直すことになる",
+            "同じメールの人が2人登録できてしまう",
+            "主キーにした列は画面に表示できない"
           ],
           "answer": 1,
-          "explanation": "メールは変わることがあり、そのたびに注文などの外部キーも直さなければなりません。変わらない番号を主キーにし、メールには `UNIQUE` を付けます。文字列でも主キーにはできます。主キーは重なりを断るので、2人登録されることはありません。表示できるかどうかも関係ありません。"
+          "explanation": "メールは変わることがあり、そのたびに注文などの外部キーも直さなければなりません。変わらない番号を主キーにし、メールには `UNIQUE` を付けます。文字列でも主キーにはできます。主キーは重なりを断るので2人登録されることはありません。表示できるかどうかも関係ありません。"
         },
         {
-          "question": "商品を消すとき、行は残して `deleted_at` に日時を入れる形にしました。このあと、必ず要ることはどれですか？",
+          "question": "商品を消すとき、行は残して `deleted_at` に日時を入れる形にしました。このあと必ず要ることはどれですか？",
           "choices": [
             "商品を読むSQLに、消していない行だけを選ぶ条件を付ける",
-            "`deleted_at` を主キーに足して、同じ商品を区別する",
-            "1日に1回、`deleted_at` の入った行をアプリで読み直す",
-            "外部キーを全部外して、残った行とぶつからないようにする"
+            "`deleted_at` を主キーに足して同じ商品を区別する",
+            "1日に1回 `deleted_at` の入った行をアプリで読み直す",
+            "外部キーを全部外して残った行とぶつからないようにする"
           ],
           "answer": 0,
-          "explanation": "行は残っているので、条件を付けない `SELECT` には、消した商品も出てきます。画面や集計のSQLの全部に、`deleted_at IS NULL` が要ります。主キーは `id` のままで足ります。読み直しても表示は変わりません。外部キーは、行が残っているので外さなくても困りません。"
+          "explanation": "行は残っているので、条件を付けない `SELECT` には消した商品も出てきます。画面や集計のSQLの全部に `deleted_at IS NULL` が要ります。主キーは `id` のままで足ります。読み直しても表示は変わりません。外部キーは行が残っているので外さなくても困りません。"
         }
       ]
     },
@@ -635,35 +635,35 @@
         "ch81-o4",
         "ch81-o1"
       ],
-      "explanation": "この回でできるようになること … **会議室の予約を題材に、二重の予約を防ぐ表を作り、動かしたまま列を足し、件数が増えても速い一覧を作れる**。\n\n## 会議室の予約を、壊れない・遅くならない形にする\n\n登場する表は2つです。\n\n| 表 | 1行が表すもの |\n|---|---|\n| `rooms` | 会議室1つ |\n| `bookings` | 予約1件。どの部屋を、どの日の、どの時間帯に、だれが使うか |\n\n時間帯 `slot` は、`1`（午前）、`2`（午後）、`3`（夜）の番号です。\n\n## この章の書き方 早見表\n\n| やりたいこと | 書き方 |\n|---|---|\n| 2つの列の組を、重ならないようにする | `UNIQUE (列, 列)` |\n| 検索に合うインデックスを作る | `CREATE INDEX 名前 ON 表 (=で比べる列, 並べる列 DESC)` |\n| 読んだ行の数を見る | `EXPLAIN ANALYZE SELECT …` |\n| 一覧の続きを取り出す | `WHERE (日付, id) < ('最後の日付', 最後のid)` |\n| 読んだときのままなら変える | `UPDATE … SET …, version = version + 1 WHERE id = … AND version = …` |\n| 後から「必ず入れる」列を足す | 空の列を足す → 値を入れる → `SET NOT NULL` |\n\n### 守りは、アプリだけに任せない\n\n「空いているかを `SELECT` で調べて、空いていれば `INSERT`」だけでは、2人が同時に調べたときに両方とも「空き」になります。**同じ部屋・同じ日・同じ時間帯は1件だけ** という決まりを表に持たせておけば、あとの1件をDBが断ってくれます。\n\n### 間違えやすいところ\n\n- `UNIQUE` を列ごとに3つ付けると、「同じ部屋は1回しか予約できない」という別の決まりになります\n- インデックスは、先頭の列で絞れないと効きません\n- 楽観ロックの `UPDATE` は、ぶつかってもエラーになりません。**変わった行が0行か** をアプリが確かめます",
+      "explanation": "この回でできるようになること … **会議室の予約を題材に、二重の予約を防ぐ表を作り、動かしたまま列を足し、件数が増えても速い一覧を作れる**。\n\n## 会議室の予約を二重予約なし・速く動く形にする\n\n登場する表は2つです。\n\n| 表 | 1行が表すもの |\n|---|---|\n| `rooms` | 会議室1つ |\n| `bookings` | 予約1件。どの部屋を、どの日の、どの時間帯に、だれが使うか |\n\n時間帯 `slot` は `1`（午前）、`2`（午後）、`3`（夜）の番号です。\n\n## この章の書き方 早見表\n\n| やりたいこと | 書き方 |\n|---|---|\n| 2つの列の組を重ならないようにする | `UNIQUE (列, 列)` |\n| 検索に合うインデックスを作る | `CREATE INDEX 名前 ON 表 (=で比べる列, 並べる列 DESC)` |\n| 読んだ行の数を見る | `EXPLAIN ANALYZE SELECT …` |\n| 一覧の続きを取り出す | `WHERE (日付, id) < ('最後の日付', 最後のid)` |\n| 読んだときのままなら変える | `UPDATE … SET …, version = version + 1 WHERE id = … AND version = …` |\n| 後から「必ず入れる」列を足す | 空の列を足す → 値を入れる → `SET NOT NULL` |\n\n### 制約はアプリだけに任せない\n\n「空いているかを `SELECT` で調べて、空いていれば `INSERT`」だけでは、2人が同時に調べたときに両方とも「空き」になります。**同じ部屋・同じ日・同じ時間帯は1件だけ** という決まりを表に持たせておけば、あとの1件をDBが断ってくれます。\n\n### 間違えやすいところ\n\n- `UNIQUE` を列ごとに3つ付けると、「同じ部屋は1回しか予約できない」という別の決まりになります\n- インデックスは先頭の列で絞れないと使われません\n- 楽観ロックの `UPDATE` はぶつかってもエラーになりません。**変わった行が0行か** をアプリが確かめます",
       "kind": "applied",
       "type": "sql",
-      "task": "【基本】会議室の予約の表 `bookings` を作ってください。`rooms`（番号 `1`〜`3`）は、もうあります。\n\n| 列 | 型 | 決まり |\n|---|---|---|\n| `id` | `BIGINT` | 主キー |\n| `room_id` | `BIGINT` | 必ず入れる。`rooms` にある番号だけ |\n| `booked_on` | `DATE` | 必ず入れる |\n| `slot` | `INTEGER` | 必ず入れる。`1` から `3` まで |\n| `member` | `VARCHAR(40)` | 必ず入れる |\n\n1. 上の表のとおりに作り、**同じ部屋・同じ日・同じ時間帯の予約は1件だけ** にする\n2. 「自分の予約」の画面のために、`member` で探すインデックスを作る。名前は `idx_bookings_member` にする",
+      "task": "【基本】会議室の予約の表 `bookings` を作ってください。`rooms`（番号 `1`〜`3`）はもうあります。\n\n| 列 | 型 | 決まり |\n|---|---|---|\n| `id` | `BIGINT` | 主キー |\n| `room_id` | `BIGINT` | 必ず入れる。`rooms` にある番号だけ |\n| `booked_on` | `DATE` | 必ず入れる |\n| `slot` | `INTEGER` | 必ず入れる。`1` から `3` まで |\n| `member` | `VARCHAR(40)` | 必ず入れる |\n\n1. 上の表のとおりに作り、**同じ部屋・同じ日・同じ時間帯の予約は1件だけ** にする\n2. 「自分の予約」の画面のために `member` で探すインデックスを作る。名前は `idx_bookings_member` にする",
       "setup": "CREATE TABLE rooms (id BIGINT PRIMARY KEY, name VARCHAR(40) NOT NULL);\nINSERT INTO rooms (id, name) VALUES (1, '桜'), (2, '楓'), (3, '杉');",
       "starterCode": "-- ① bookings を作る\n\n-- ② member で探すインデックスを作る\n",
       "solution": "CREATE TABLE bookings (\n  id        BIGINT PRIMARY KEY,\n  room_id   BIGINT NOT NULL REFERENCES rooms(id),\n  booked_on DATE NOT NULL,\n  slot      INTEGER NOT NULL CHECK (slot >= 1 AND slot <= 3),\n  member    VARCHAR(40) NOT NULL,\n  UNIQUE (room_id, booked_on, slot)\n);\nCREATE INDEX idx_bookings_member ON bookings (member);\n",
-      "solutionNote": "`UNIQUE (room_id, booked_on, slot)` は「3つとも同じ行は1つだけ」という決まりです。2人が同時に空きを確かめても、あとから入れたほうが断られるので、二重の予約は残りません。アプリは断られたことを受け取り、「ほかの人が先に予約しました」と知らせます。",
+      "solutionNote": "`UNIQUE (room_id, booked_on, slot)` は「3つとも同じ行は1つだけ」という決まりです。2人が同時に空きを確かめても、あとから入れたほうが断られるので二重の予約は残りません。アプリは断られたことを受け取り、「ほかの人が先に予約しました」と知らせます。",
       "visibleCases": [
         {
-          "label": "二重の予約と、無い部屋",
+          "label": "二重の予約と無い部屋",
           "after": "-- 桜の午前\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES (1, 1, '2026-09-01', 1, 'aoi');\n-- 同じ部屋・同じ日・同じ時間帯\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES (2, 1, '2026-09-01', 1, 'ren');\n-- 同じ部屋の午後\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES (3, 1, '2026-09-01', 2, 'ren');\n-- 無い部屋\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES (4, 9, '2026-09-01', 1, 'mei');",
           "expected": "桜の午前 → 受け付けた\n同じ部屋・同じ日・同じ時間帯 → 拒否（UNIQUE）\n同じ部屋の午後 → 受け付けた\n無い部屋 → 拒否（FOREIGN KEY）"
         }
       ],
       "hiddenCases": [
         {
-          "label": "部屋か日が違えば、予約できる",
+          "label": "部屋か日が違えば予約できる",
           "after": "-- 桜\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES (1, 1, '2026-09-01', 1, 'aoi');\n-- 別の部屋\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES (2, 2, '2026-09-01', 1, 'aoi');\n-- 別の日\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES (3, 1, '2026-09-02', 1, 'aoi');\n-- 時間帯の下の外\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES (4, 1, '2026-09-03', 0, 'aoi');\n-- 時間帯の上の端\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES (5, 1, '2026-09-03', 3, 'aoi');\n-- 時間帯の上の外\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES (6, 1, '2026-09-04', 4, 'aoi');",
           "expected": "桜 → 受け付けた\n別の部屋 → 受け付けた\n別の日 → 受け付けた\n時間帯の下の外 → 拒否（CHECK）\n時間帯の上の端 → 受け付けた\n時間帯の上の外 → 拒否（CHECK）"
         },
         {
-          "label": "空の値と、自分の予約の探し方",
+          "label": "空の値と自分の予約の探し方",
           "after": "-- 部屋なし\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES (1, NULL, '2026-09-01', 1, 'aoi');\n-- 日なし\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES (2, 1, NULL, 1, 'aoi');\n-- 時間帯なし\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES (3, 1, '2026-09-01', NULL, 'aoi');\n-- 名前なし\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES (4, 1, '2026-09-01', 1, NULL);\n-- 自分の予約の探し方\nEXPLAIN SELECT id FROM bookings WHERE member = 'aoi';",
           "expected": "部屋なし → 拒否（NOT NULL）\n日なし → 拒否（NOT NULL）\n時間帯なし → 拒否（NOT NULL）\n名前なし → 拒否（NOT NULL）\n【自分の予約の探し方】\nbookings: インデックス idx_bookings_member で探す"
         }
       ],
       "hints": [
-        "列を5つ書いたあとに、`UNIQUE (room_id, booked_on, slot)` を1行足します。列ごとに `UNIQUE` を付けるのとは、意味が違います。",
+        "列を5つ書いたあとに `UNIQUE (room_id, booked_on, slot)` を1行足します。列ごとに `UNIQUE` を付けるのとは意味が違います。",
         "時間帯の範囲は `CHECK (slot >= 1 AND slot <= 3)` です。インデックスは `CREATE INDEX idx_bookings_member ON bookings (member);` と書きます。"
       ],
       "extraTasks": [
@@ -674,11 +674,11 @@
             "ch81-o2",
             "ch81-o3"
           ],
-          "task": "【組み合わせ】予約の部屋を変える画面を作ります。2人が同時に同じ予約を変えても上書きしないように、楽観ロックの列 `version` を足します。\n\n`bookings`（予約。もう使われています）\n\n| id | room_id | booked_on | slot | member |\n|---|---|---|---|---|\n| 1 | 1 | 2026-09-01 | 1 | aoi |\n| 2 | 1 | 2026-09-01 | 2 | ren |\n| 3 | 2 | 2026-09-02 | 1 | mei |\n\n1. `bookings` に、列 `version`（`INTEGER`）を足す。まだ `NOT NULL` は付けない\n2. 値の入っていない行の `version` を、`1` にする\n3. `version` に `NOT NULL` を付ける\n4. `2` 番の予約の部屋を `3` に変え、`version` を1つ進める。画面を開いたときの `version` は `1` だったので、**`1` のまま変わっていないときだけ** 変える",
+          "task": "【組み合わせ】予約の部屋を変える画面を作ります。2人が同時に同じ予約を変えても上書きしないように、楽観ロックの列 `version` を足します。\n\n`bookings`（予約。もう使われています）\n\n| id | room_id | booked_on | slot | member |\n|---|---|---|---|---|\n| 1 | 1 | 2026-09-01 | 1 | aoi |\n| 2 | 1 | 2026-09-01 | 2 | ren |\n| 3 | 2 | 2026-09-02 | 1 | mei |\n\n1. `bookings` に列 `version`（`INTEGER`）を足す。まだ `NOT NULL` は付けない\n2. 値の入っていない行の `version` を `1` にする\n3. `version` に `NOT NULL` を付ける\n4. `2` 番の予約の部屋を `3` に変え、`version` を1つ進める。画面を開いたときの `version` は `1` だったので、**`1` のまま変わっていないときだけ** 変える",
           "setup": "CREATE TABLE rooms (id BIGINT PRIMARY KEY, name VARCHAR(40) NOT NULL);\nINSERT INTO rooms (id, name) VALUES (1, '桜'), (2, '楓'), (3, '杉');\nCREATE TABLE bookings (\n  id        BIGINT PRIMARY KEY,\n  room_id   BIGINT NOT NULL REFERENCES rooms(id),\n  booked_on DATE NOT NULL,\n  slot      INTEGER NOT NULL,\n  member    VARCHAR(40) NOT NULL,\n  UNIQUE (room_id, booked_on, slot)\n);\nINSERT INTO bookings (id, room_id, booked_on, slot, member) VALUES\n  (1, 1, '2026-09-01', 1, 'aoi'),\n  (2, 1, '2026-09-01', 2, 'ren'),\n  (3, 2, '2026-09-02', 1, 'mei');",
           "starterCode": "-- ① 列を足す\n\n-- ② 今ある行に値を入れる\n\n-- ③ 「必ず入れる」を付ける\n\n-- ④ 2番の部屋を変える\n",
           "solution": "ALTER TABLE bookings ADD COLUMN version INTEGER;\nUPDATE bookings SET version = 1 WHERE version IS NULL;\nALTER TABLE bookings ALTER COLUMN version SET NOT NULL;\nUPDATE bookings\nSET room_id = 3, version = version + 1\nWHERE id = 2 AND version = 1;\n",
-          "solutionNote": "④のあと、同じ画面を開いていた別の人が `WHERE id = 2 AND version = 1` で保存しても、`version` はもう `2` なので0行の変更で終わります。アプリは0行だったことを見て、「ほかの人が先に変えました」と伝えます。足したばかりの列なので、古いアプリが `version` を書かずに `INSERT` すると断られます。両方を同時に動かす期間があるなら、`DEFAULT 1` も付けておきます。",
+          "solutionNote": "④のあと、同じ画面を開いていた別の人が `WHERE id = 2 AND version = 1` で保存しても、`version` はもう `2` なので0行の変更で終わります。アプリは0行だったことを見て「ほかの人が先に変えました」と伝えます。足したばかりの列なので、古いアプリが `version` を書かずに `INSERT` すると断られます。両方を同時に動かす期間があるなら `DEFAULT 1` も付けておきます。",
           "visibleCases": [
             {
               "label": "2番だけが変わる",
@@ -696,13 +696,13 @@
           ],
           "hints": [
             "①は `ALTER TABLE bookings ADD COLUMN version INTEGER;`、③は `ALTER TABLE bookings ALTER COLUMN version SET NOT NULL;` です。",
-            "④は `SET room_id = 3, version = version + 1` と、`WHERE id = 2 AND version = 1` を組み合わせます。"
+            "④は `SET room_id = 3, version = version + 1` と `WHERE id = 2 AND version = 1` を組み合わせます。"
           ],
           "sourceChecks": [
             {
               "pattern": "(?i)\\bid\\s*=\\s*2\\s+AND\\s+version\\s*=\\s*1\\b|\\bversion\\s*=\\s*1\\s+AND\\s+id\\s*=\\s*2\\b",
               "minimum": 1,
-              "message": "ほかの人が先に変えていたら何もしないように、`WHERE` に `version = 1` も入れてください。"
+              "message": "ほかの人が先に変えていたら何もしないように `WHERE` に `version = 1` も入れてください。"
             }
           ]
         },
@@ -712,7 +712,7 @@
           "objectiveIds": [
             "ch81-o1"
           ],
-          "task": "【実践】予約が2000件に増え、部屋ごとの履歴の画面が遅くなりました。今は `OFFSET` を使い、全部の行を読んでいます。\n\n```sql\nSELECT id, booked_on FROM bookings\nWHERE room_id = 3\nORDER BY booked_on DESC, id DESC\nLIMIT 5 OFFSET 5;\n```\n\n1ページ目の最後の行は、日付が `2026-07-16`、`id` が `1969` です。\n\n1. このSQLに合う複合インデックスを作る。名前は `idx_bookings_room_page` にする\n2. `OFFSET` を使わず、**1ページ目の最後の行の続きの5件** を取り出すSQLを書く\n\n列は `id`、`booked_on` の順で、並びは今と同じ（日付の新しい順、同じ日なら `id` の大きい順）にします。",
+          "task": "【実践】予約が2000件に増え、部屋ごとの履歴の画面が遅くなりました。今は `OFFSET` を使い、全部の行を読んでいます。\n\n```sql\nSELECT id, booked_on FROM bookings\nWHERE room_id = 3\nORDER BY booked_on DESC, id DESC\nLIMIT 5 OFFSET 5;\n```\n\n1ページ目の最後の行は日付が `2026-07-16`、`id` が `1969` です。\n\n1. このSQLに合う複合インデックスを作る。名前は `idx_bookings_room_page` にする\n2. `OFFSET` を使わず **1ページ目の最後の行の続きの5件** を取り出すSQLを書く\n\n列は `id`、`booked_on` の順で、並びは今と同じ（日付の新しい順、同じ日なら `id` の大きい順）にします。",
           "setup": "CREATE TABLE bookings (\n  id        BIGINT PRIMARY KEY,\n  room_id   BIGINT NOT NULL,\n  booked_on DATE NOT NULL\n);\nINSERT INTO bookings (id, room_id, booked_on)\nSELECT n, MOD(n, 7) + 1, DATE '2026-01-01' + CAST(n / 10 AS INTEGER)\nFROM GENERATE_SERIES(1, 2000) AS g(n);",
           "starterCode": "-- ① インデックスを作る\n\n-- ② 続きの5件を取り出す\n",
           "solution": "CREATE INDEX idx_bookings_room_page ON bookings (room_id, booked_on DESC, id DESC);\nSELECT id, booked_on\nFROM bookings\nWHERE room_id = 3 AND (booked_on, id) < ('2026-07-16', 1969)\nORDER BY booked_on DESC, id DESC\nLIMIT 5;\n",
@@ -725,12 +725,12 @@
           ],
           "hiddenCases": [
             {
-              "label": "続きを探すときに、インデックスを使う",
+              "label": "続きを探すときにインデックスを使う",
               "after": "-- 探し方\nEXPLAIN SELECT id, booked_on FROM bookings WHERE room_id = 3 AND (booked_on, id) < ('2026-07-16', 1969) ORDER BY booked_on DESC, id DESC LIMIT 5;",
               "expected": "【探し方】\nbookings: インデックス idx_bookings_room_page で探す"
             },
             {
-              "label": "見ている間に、新しい予約が入った",
+              "label": "見ている間に新しい予約が入った",
               "data": "INSERT INTO bookings (id, room_id, booked_on) VALUES (3001, 3, '2026-07-25'), (3002, 3, '2026-07-24');",
               "expected": "id | booked_on\n1962 | 2026-07-16\n1955 | 2026-07-15\n1948 | 2026-07-14\n1941 | 2026-07-14\n1934 | 2026-07-13"
             },
@@ -741,7 +741,7 @@
             }
           ],
           "hints": [
-            "インデックスの列は、`=` で比べる `room_id`、並べる列の `booked_on DESC`、`id DESC` の順です。",
+            "インデックスの列は `=` で比べる `room_id`、並べる列の `booked_on DESC`、`id DESC` の順です。",
             "続きは `WHERE room_id = 3 AND (booked_on, id) < ('2026-07-16', 1969)` で絞り、同じ並びのまま `LIMIT 5` を付けます。"
           ],
           "sourceChecks": [
@@ -754,14 +754,14 @@
             {
               "pattern": "(?i)\\(\\s*room_id(\\s+(ASC|DESC))?\\s*,\\s*booked_on(\\s+(ASC|DESC))?\\s*,\\s*id\\b",
               "minimum": 1,
-              "message": "インデックスには、`room_id`、`booked_on`、`id` の3列を、この順で入れてください。"
+              "message": "インデックスには `room_id`、`booked_on`、`id` の3列をこの順で入れてください。"
             }
           ]
         },
         {
           "kind": "applied",
           "type": "runtime-lab",
-          "task": "【本物のPostgreSQLで確かめる】`labs/sql` の4つのファイルを完成させてください。制約と集計は、SQLの基本の章で学んだものです。上から順に進めると、少しずつ確かめられます。\n\n| ファイル | 書くこと |\n|---|---|\n| `schema.sql` | 主キー・外部キー・`NOT NULL`・`UNIQUE`・`CHECK` の制約（46-1） |\n| `paid_totals.sql` | 顧客ごとの `PAID` の合計。注文の無い顧客も `0` で残す（46-7） |\n| `high_value_customers.sql` | `PAID` の合計が `1000` 以上の顧客だけ（46-7） |\n| `explain.sql` | `(status, created_at)` の複合インデックスを作り、`EXPLAIN ANALYZE` を実行する（46-3） |\n\n- `paid_totals.sql` は、`LEFT JOIN` の `ON` で `PAID` に絞ります\n- `high_value_customers.sql` は、`HAVING` で絞ります\n\n提出すると、DockerまたはPodmanで一時的なPostgreSQL 16を起動し、2万件のデータを入れて確かめ、最後にコンテナを消します。",
+          "task": "【本物のPostgreSQLで確かめる】`labs/sql` の4つのファイルを完成させてください。制約と集計はSQLの基本の章で学んだものです。上から順に進めると少しずつ確かめられます。\n\n| ファイル | 書くこと |\n|---|---|\n| `schema.sql` | 主キー・外部キー・`NOT NULL`・`UNIQUE`・`CHECK` の制約（46-1） |\n| `paid_totals.sql` | 顧客ごとの `PAID` の合計。注文の無い顧客も `0` で残す（46-7） |\n| `high_value_customers.sql` | `PAID` の合計が `1000` 以上の顧客だけ（46-7） |\n| `explain.sql` | `(status, created_at)` の複合インデックスを作り、`EXPLAIN ANALYZE` を実行する（46-3） |\n\n- `paid_totals.sql` は `LEFT JOIN` の `ON` で `PAID` に絞ります\n- `high_value_customers.sql` は `HAVING` で絞ります\n\n提出すると、DockerまたはPodmanで一時的なPostgreSQL 16を起動し、2万件のデータを入れて確かめ、最後にコンテナを消します。",
           "runtimeLab": {
             "name": "PostgreSQLでのSQL基礎の実機演習",
             "source": "labs/sql",
@@ -833,9 +833,9 @@
             ]
           },
           "hints": [
-            "制約はJavaのifではなく、PRIMARY KEY・FOREIGN KEY・NOT NULL・UNIQUE・CHECKとしてDBへ定義します。",
-            "注文のない顧客を残すにはcustomersを左側にし、`o.status = 'PAID'`をWHEREではなくLEFT JOINのON句へ置きます。",
-            "行の絞り込みはWHERE、SUM後の絞り込みはHAVINGです。実行計画には`EXPLAIN (ANALYZE, FORMAT JSON)`を使います。"
+            "制約はJavaの `if` ではなく `PRIMARY KEY`・`FOREIGN KEY`・`NOT NULL`・`UNIQUE`・`CHECK` としてDBに書きます。",
+            "注文の無い顧客を残すには `customers` を左側にし、`o.status = 'PAID'` を `WHERE` ではなく `LEFT JOIN` の `ON` に置きます。",
+            "行の絞り込みは `WHERE`、合計のあとの絞り込みは `HAVING` です。実行計画には `EXPLAIN (ANALYZE, FORMAT JSON)` を使います。"
           ],
           "rubric": [
             "implement",
@@ -845,7 +845,7 @@
             "ch81-o1",
             "ch81-o4"
           ],
-          "solutionNote": "実PostgreSQL上でスキーマ設計・制約・インデックス・ロック・移行を一通り動かして `EXPLAIN` と挙動を確認することで、SQLの理論が実務の勘所として定着します。"
+          "solutionNote": "本物のPostgreSQLで制約・`LEFT JOIN` と `HAVING` の集計・複合インデックス・`EXPLAIN ANALYZE` を通して動かしました。2万件のデータで実行計画を比べると、インデックスを足す前と後で読んだ行数の違いが数字で分かります。"
         }
       ],
       "quiz": []

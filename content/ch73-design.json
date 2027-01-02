@@ -387,16 +387,16 @@
     },
     {
       "id": "73-6",
-      "title": "アプリの分け方と、依存の向きを決める",
+      "title": "アプリの分け方と依存の向きを決める",
       "objectiveIds": [
         "ch73-o5"
       ],
-      "explanation": "この回でできるようになること … **モノリスとマイクロサービスの違いを、得るものと払うもので比べられる。業務の決まりがDBや画面に引きずられない依存の向きを決め、守られているかを調べられる**。\n\n## 分ける前に、くっつき具合を見る\n\nアプリが大きくなると、「1か所直しただけなのに、関係のない画面が壊れた」ということが増えます。分け方のよしあしは、2つの言葉で見ます。\n\n- **凝集度**（ぎょうしゅうど） … 1つの部品の中身が、どれだけ同じ目的にそろっているか。高いほうがよい\n- **結合度**（けつごうど） … 部品どうしが、相手の中身をどれだけ知っているか。低いほうがよい\n\nたとえば「注文」が「在庫」の表を直接 `UPDATE` しているなら、結合度が高い状態です。在庫の表の列を変えると、注文まで直すことになります。在庫のメソッドを呼ぶだけにすれば、表の形は在庫の中だけの話になります。\n\n**業務のまとまり** で分けます。「画面」「計算」「保存」のような技術で分けると、1つの変更がいつも全部にまたがります。\n\n## 分け方は3つ\n\n| 分け方 | 得るもの | 払うもの |\n|---|---|---|\n| **モノリス** … 1つのアプリで、中も分けない | 作り始めが速い。動かすのも調べるのも簡単 | 大きくなると、どこに影響するか分からなくなる |\n| **モジュラーモノリス** … 1つのアプリの中を、業務ごとに区切る | 区切りがはっきりする。配るのも、DBの取り消しも1回で済む | 区切りを守っているかを、調べ続ける必要がある |\n| **マイクロサービス** … 業務ごとに別のアプリにし、DBも分ける | 別々のチームが、別々の日に配れる。混む所だけ増やせる | 呼び出しが通信になる。動かすもの、見張るものが増える |\n\nマイクロサービスで、いちばん重いのは **通信** と **DBの分かれ目** です。\n\n- メソッドの呼び出しなら失敗しなかった所が、タイムアウトする（第38章）\n- 注文と在庫を、1つのトランザクションで取り消せない。少し遅れてそろえばよい、という形（**結果整合**）に業務を合わせる（第54章）\n- 1つの不具合を、いくつものアプリのログをつないで追う（第55章）\n\n迷ったら、**モジュラーモノリスから始めます**。中の区切りが守られていれば、必要になった業務だけを、あとから外へ出せます。区切りの無いまま分けると、通信だらけのモノリスになります。\n\n## 依存の向き：業務の決まりを、いちばん内側に置く\n\n「どちらがどちらを知っているか」を **依存の向き** と呼びます。`import` を書いた側が、相手を知っている側です。\n\n```svg 矢印は「知っている」向き。業務の決まりは、だれのことも知らない\n<svg viewBox=\"0 0 740 130\">\n  <rect class=\"fig-box\" x=\"10\" y=\"12\" width=\"170\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"28\" y=\"39\">画面・API</text>\n  <rect class=\"fig-box\" x=\"10\" y=\"76\" width=\"170\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"28\" y=\"103\">DB・外部の通信</text>\n  <line class=\"fig-line\" x1=\"182\" y1=\"38\" x2=\"276\" y2=\"58\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"182\" y1=\"94\" x2=\"276\" y2=\"74\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"280\" y=\"44\" width=\"180\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"300\" y=\"71\">手順（Service）</text>\n  <line class=\"fig-line-accent\" x1=\"462\" y1=\"66\" x2=\"536\" y2=\"66\" marker-end=\"arrow-accent\"/>\n  <rect class=\"fig-box-accent\" x=\"540\" y=\"44\" width=\"190\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"560\" y=\"71\">業務の決まり</text>\n</svg>\n```\n\n画面の作りやDBの製品は、10年の間に変わります。「送料は3000円以上で無料」という決まりは、それとは関係なく続きます。だから、**変わりやすい側が、変わりにくい側を知る** 形にします。\n\n手順がDBを使うときは、必要なことを手順の側でインターフェースとして決め、DBの側がそれを実装します（`21-2`）。矢印が逆になり、手順はDBの製品を知らずに済みます。`ヘキサゴナル` や `クリーンアーキテクチャ` と呼ばれる形も、中心はこの向きの決まりです。\n\n> ⚠️ 間違えやすい点 … 決めただけの向きは、忙しい日に破られます。`import` を1行足せば動いてしまうからです。**ArchUnit** のような道具でテストにして、破ったらビルドが失敗するようにします。この回の問題で、同じ検査を小さく作ります。\n\n:::more 呼ぶ代わりに、出来事を知らせる（イベント駆動）（確認クイズに1問出ます）\n注文が確定したら、在庫を減らし、メールを送り、ポイントを付ける。注文がこの3つを順に呼ぶと、注文は3つ全部を知ることになります。\n\n「注文が確定した」という **出来事** だけを知らせ、関心のある側が受け取る形にすると、注文は相手を知らずに済みます。あとから相手を増やしても、注文は変わりません（`76-4` の形を、アプリ全体に広げたものです）。\n\n払うものもあります。処理の順番がコードを読んでも分からなくなり、受け取る側の失敗に、注文した人はすぐに気づけません。**注文の確定に必ず要ること**（在庫の確保など）は直接呼び、あとからでよいことを知らせる形にします。\n:::",
+      "explanation": "この回でできるようになること … **モノリスとマイクロサービスの違いを得るものと払うもので比べられる。業務の決まりがDBや画面に引きずられない依存の向きを決め、守られているかを調べられる**。\n\n## 分ける前にくっつき具合を見る\n\nアプリが大きくなると、「1か所直しただけなのに関係のない画面が動かなくなった」ということが増えます。分け方のよしあしは2つの言葉で見ます。\n\n- **凝集度**（ぎょうしゅうど） … 1つの部品の中身がどれだけ同じ目的にそろっているか。高いほうがよい\n- **結合度**（けつごうど） … 部品どうしが相手の中身をどれだけ知っているか。低いほうがよい\n\nたとえば「注文」が「在庫」の表を直接 `UPDATE` しているなら結合度が高い状態です。在庫の表の列を変えると注文まで直すことになります。在庫のメソッドを呼ぶだけにすれば、表の形は在庫の中だけの話になります。\n\n**業務のまとまり** で分けます。「画面」「計算」「保存」のような技術で分けると、1つの変更がいつも全部にまたがります。\n\n## 分け方は3つ\n\n| 分け方 | 得るもの | 払うもの |\n|---|---|---|\n| **モノリス** … 1つのアプリで中も分けない | 作り始めが速い。動かすのも調べるのも簡単 | 大きくなるとどこに影響するか分からなくなる |\n| **モジュラーモノリス** … 1つのアプリの中を業務ごとに区切る | 区切りがはっきりする。配るのもDBの取り消しも1回で済む | 区切りを守っているかを調べ続ける必要がある |\n| **マイクロサービス** … 業務ごとに別のアプリにし、DBも分ける | 別々のチームが別々の日に配れる。混む所だけ増やせる | 呼び出しが通信になる。動かすものや監視するものが増える |\n\nマイクロサービスでいちばん重いのは **通信** と **DBの分かれ目** です。\n\n- メソッドの呼び出しなら失敗しなかった所がタイムアウトする（第38章）\n- 注文と在庫を1つのトランザクションで取り消せない。少し遅れてそろえばよいという形（**結果整合**）に業務を合わせる（第54章）\n- 1つの不具合をいくつものアプリのログをつないで追う（第55章）\n\n迷ったら **モジュラーモノリスから始めます**。中の区切りが守られていれば、必要になった業務だけをあとから外へ出せます。区切りの無いまま分けると通信だらけのモノリスになります。\n\n## 依存の向き：業務の決まりをいちばん内側に置く\n\n「どちらがどちらを知っているか」を **依存の向き** と呼びます。`import` を書いた側が相手を知っている側です。\n\n```svg 矢印は「知っている」向き。業務の決まりは、だれのことも知らない\n<svg viewBox=\"0 0 740 130\">\n  <rect class=\"fig-box\" x=\"10\" y=\"12\" width=\"170\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"28\" y=\"39\">画面・API</text>\n  <rect class=\"fig-box\" x=\"10\" y=\"76\" width=\"170\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"28\" y=\"103\">DB・外部の通信</text>\n  <line class=\"fig-line\" x1=\"182\" y1=\"38\" x2=\"276\" y2=\"58\" marker-end=\"arrow\"/>\n  <line class=\"fig-line\" x1=\"182\" y1=\"94\" x2=\"276\" y2=\"74\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"280\" y=\"44\" width=\"180\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"300\" y=\"71\">手順（Service）</text>\n  <line class=\"fig-line-accent\" x1=\"462\" y1=\"66\" x2=\"536\" y2=\"66\" marker-end=\"arrow-accent\"/>\n  <rect class=\"fig-box-accent\" x=\"540\" y=\"44\" width=\"190\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"560\" y=\"71\">業務の決まり</text>\n</svg>\n```\n\n画面の作りやDBの製品は10年の間に変わります。「送料は3000円以上で無料」という決まりはそれとは関係なく続きます。そのため **変わりやすい側が変わりにくい側を知る** 形にします。\n\n手順がDBを使うときは、必要なことを手順の側でインターフェースとして決め、DBの側がそれを実装します（`21-2`）。矢印が逆になり、手順はDBの製品を知らずに済みます。`ヘキサゴナル` や `クリーンアーキテクチャ` と呼ばれる形も中心はこの向きの決まりです。\n\n> ⚠️ 間違えやすい点 … 決めただけの向きは忙しい日に破られます。`import` を1行足せば動いてしまうからです。**ArchUnit** のような道具でテストにして、破ったらビルドが失敗するようにします。この回の問題で同じ検査を小さく作ります。\n\n:::more 呼ぶ代わりに出来事を知らせる（イベント駆動）（確認クイズに1問出ます）\n注文が確定したら在庫を減らし、メールを送り、ポイントを付ける。注文がこの3つを順に呼ぶと注文は3つ全部を知ることになります。\n\n「注文が確定した」という **出来事** だけを知らせ、関心のある側が受け取る形にすると注文は相手を知らずに済みます。あとから相手を増やしても注文は変わりません（`76-4` の形をアプリ全体に広げたものです）。\n\n払うものもあります。処理の順番がコードを読んでも分からなくなり、受け取る側の失敗に注文した人はすぐに気づけません。**注文の確定に必ず要ること**（在庫の確保など）は直接呼び、あとからでよいことを知らせる形にします。\n:::",
       "kind": "practice",
-      "task": "依存の向きの決まりが守られているかを調べます。部品には、内側から順に番号が付いています。\n\n| 番号 | 部品 |\n|---|---|\n| 0 | `domain`（業務の決まり） |\n| 1 | `service`（手順） |\n| 2 | `web` `db`（画面とDB） |\n\n決まりは2つです。**どちらかを破る `import` が違反** です。\n\n- 内側の部品は、自分より外側の部品を知らない\n- 同じ番号の別の部品どうしも、知らない（`web` と `db` など）\n\n`violations` を完成させ、違反しているものを、入力の順に `web -> db` の形で返してください。同じ部品の中は違反ではありません。\n\n入力は、1行に1つずつ「知っている側 知られている側」です。部品は上の4つだけで、入力の終わりまで続きます。\n\n```\nweb service\nservice db\nweb db\n```\n\nなら、出力は次の2行です。違反が無ければ `違反なし` と出ます。\n\n```\nservice -> db\nweb -> db\n```",
+      "task": "依存の向きの決まりが守られているかを調べます。部品には内側から順に番号が付いています。\n\n| 番号 | 部品 |\n|---|---|\n| 0 | `domain`（業務の決まり） |\n| 1 | `service`（手順） |\n| 2 | `web` `db`（画面とDB） |\n\n決まりは2つです。**どちらかを破る `import` が違反** です。\n\n- 内側の部品は自分より外側の部品を知らない\n- 同じ番号の別の部品どうしも知らない（`web` と `db` など）\n\n`violations` を完成させ、違反しているものを入力の順に `web -> db` の形で返してください。同じ部品の中は違反ではありません。\n\n入力は、1行に1つずつ「知っている側 知られている側」です。部品は上の4つだけで入力の終わりまで続きます。\n\n```\nweb service\nservice db\nweb db\n```\n\nなら出力は次の2行です。違反が無ければ `違反なし` と出ます。\n\n```\nservice -> db\nweb -> db\n```",
       "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.Scanner;\n\npublic class Main {\n    record Use(String from, String to) { }\n\n    static final Map<String, Integer> LEVEL = Map.of(\"domain\", 0, \"service\", 1, \"web\", 2, \"db\", 2);\n\n    static List<String> violations(List<Use> uses) {\n        List<String> result = new ArrayList<>();\n        // TODO: 違反している Use を \"from -> to\" の形で足す\n\n        return result;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<Use> uses = new ArrayList<>();\n        while (sc.hasNext()) {\n            uses.add(new Use(sc.next(), sc.next()));\n        }\n        List<String> result = violations(uses);\n        System.out.println(result.isEmpty() ? \"違反なし\" : String.join(\"\\n\", result));\n    }\n}\n",
       "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.Scanner;\n\npublic class Main {\n    record Use(String from, String to) { }\n\n    static final Map<String, Integer> LEVEL = Map.of(\"domain\", 0, \"service\", 1, \"web\", 2, \"db\", 2);\n\n    static List<String> violations(List<Use> uses) {\n        List<String> result = new ArrayList<>();\n        for (Use use : uses) {\n            boolean same = use.from().equals(use.to());\n            if (!same && LEVEL.get(use.from()) <= LEVEL.get(use.to())) {\n                result.add(use.from() + \" -> \" + use.to());\n            }\n        }\n        return result;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<Use> uses = new ArrayList<>();\n        while (sc.hasNext()) {\n            uses.add(new Use(sc.next(), sc.next()));\n        }\n        List<String> result = violations(uses);\n        System.out.println(result.isEmpty() ? \"違反なし\" : String.join(\"\\n\", result));\n    }\n}\n",
-      "solutionNote": "`service -> db` は、直すときに消すのではなく向きを変えます。`service` の側に `OrderStore` のようなインターフェースを置き、`db` がそれを実装すれば、`import` は `db -> service` になります。`web -> db` は、手順を飛ばして表を直接読んでいる印です。画面だけの都合に見えても、権限の確認などを通らなくなります。",
+      "solutionNote": "`service -> db` は直すときに消すのではなく向きを変えます。`service` の側に `OrderStore` のようなインターフェースを置き、`db` がそれを実装すれば `import` は `db -> service` になります。`web -> db` は手順を飛ばして表を直接読んでいる印です。画面だけの都合に見えても権限の確認などを通らなくなります。",
       "visibleCases": [
         {
           "label": "違反が2つ",
@@ -422,16 +422,16 @@
         }
       ],
       "hints": [
-        "違反になるのは、知っている側の番号が、知られている側の番号 **以下** のときです。",
+        "違反になるのは知っている側の番号が知られている側の番号 **以下** のときです。",
         "同じ部品の中も番号が同じなので、先に `use.from().equals(use.to())` で外します。"
       ],
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "業務ごとに区切った部品が、ぐるぐると知り合っていないかを調べます。たとえば `order` が `stock` を知り、`stock` が `order` を知っていると、片方だけを直すことも、片方だけを外へ出すこともできません。\n\n`reaches(uses, from, goal, seen)` を完成させてください。**`from` から矢印をたどって、`goal` に着けるなら `true`** を返します。\n\n- `uses` … 部品 → その部品が知っている部品の一覧\n- `seen` … もう調べた部品。同じ所を何度も調べないために使う\n\n`main` は、部品ごとに「自分から出て、自分に戻れるか」を調べて表示します。\n\n入力は、1行に1つずつ「知っている側 知られている側」で、入力の終わりまで続きます。\n\n```\norder stock\nstock item\nitem order\nmail order\n```\n\nなら、出力は次のとおりです。1つも無ければ `輪はありません` と出ます。\n\n```\n輪の中: item\n輪の中: order\n輪の中: stock\n```",
+          "task": "業務ごとに区切った部品がぐるぐると知り合っていないかを調べます。たとえば `order` が `stock` を知り、`stock` が `order` を知っていると、片方だけを直すことも片方だけを外へ出すこともできません。\n\n`reaches(uses, from, goal, seen)` を完成させてください。**`from` から矢印をたどって `goal` に着けるなら `true`** を返します。\n\n- `uses` … 部品 → その部品が知っている部品の一覧\n- `seen` … もう調べた部品。同じ所を何度も調べないために使う\n\n`main` は部品ごとに「自分から出て自分に戻れるか」を調べて表示します。\n\n入力は、1行に1つずつ「知っている側 知られている側」で入力の終わりまで続きます。\n\n```\norder stock\nstock item\nitem order\nmail order\n```\n\nなら出力は次のとおりです。1つも無ければ `輪はありません` と出ます。\n\n```\n輪の中: item\n輪の中: order\n輪の中: stock\n```",
           "starterCode": "import java.util.ArrayList;\nimport java.util.HashSet;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.Scanner;\nimport java.util.Set;\nimport java.util.TreeMap;\n\npublic class Main {\n    static boolean reaches(Map<String, List<String>> uses, String from, String goal, Set<String> seen) {\n        for (String next : uses.getOrDefault(from, List.of())) {\n            // TODO: next が goal か、next からたどって goal に着けるなら true を返す\n        }\n        return false;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, List<String>> uses = new TreeMap<>();\n        while (sc.hasNext()) {\n            uses.computeIfAbsent(sc.next(), k -> new ArrayList<>()).add(sc.next());\n        }\n        boolean found = false;\n        for (String module : uses.keySet()) {\n            if (reaches(uses, module, module, new HashSet<>())) {\n                System.out.println(\"輪の中: \" + module);\n                found = true;\n            }\n        }\n        if (!found) {\n            System.out.println(\"輪はありません\");\n        }\n    }\n}\n",
           "solution": "import java.util.ArrayList;\nimport java.util.HashSet;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.Scanner;\nimport java.util.Set;\nimport java.util.TreeMap;\n\npublic class Main {\n    static boolean reaches(Map<String, List<String>> uses, String from, String goal, Set<String> seen) {\n        for (String next : uses.getOrDefault(from, List.of())) {\n            if (next.equals(goal)) {\n                return true;\n            }\n            if (seen.add(next) && reaches(uses, next, goal, seen)) {\n                return true;\n            }\n        }\n        return false;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, List<String>> uses = new TreeMap<>();\n        while (sc.hasNext()) {\n            uses.computeIfAbsent(sc.next(), k -> new ArrayList<>()).add(sc.next());\n        }\n        boolean found = false;\n        for (String module : uses.keySet()) {\n            if (reaches(uses, module, module, new HashSet<>())) {\n                System.out.println(\"輪の中: \" + module);\n                found = true;\n            }\n        }\n        if (!found) {\n            System.out.println(\"輪はありません\");\n        }\n    }\n}\n",
-          "solutionNote": "`seen.add(next)` は、初めてのときだけ `true` を返します。これが無いと、`goal` を通らない輪に入ったときに、いつまでも回り続けます。`mail` は `order` を知っていますが、だれからも知られていないので輪の中ではありません。輪を切るには、2つが共通で使うものを3つ目の部品に移すか、片方を「出来事を知らせる」形に変えます。",
+          "solutionNote": "`seen.add(next)` は初めてのときだけ `true` を返します。これが無いと `goal` を通らない輪に入ったときにいつまでも回り続けます。`mail` は `order` を知っていますが、だれからも知られていないので輪の中ではありません。輪を切るには2つが共通で使うものを3つ目の部品に移すか、片方を「出来事を知らせる」形に変えます。",
           "visibleCases": [
             {
               "label": "3つで輪になる",
@@ -462,44 +462,44 @@
             }
           ],
           "hints": [
-            "`next.equals(goal)` なら、着いたので `true` です。",
-            "着いていなければ、`seen.add(next)` が `true` のときだけ、`reaches(uses, next, goal, seen)` で先を調べます。"
+            "`next.equals(goal)` なら着いたので `true` です。",
+            "着いていなければ `seen.add(next)` が `true` のときだけ `reaches(uses, next, goal, seen)` で先を調べます。"
           ]
         }
       ],
       "quiz": [
         {
-          "question": "5人のチームで、新しい業務アプリを作り始めます。業務の範囲は、まだ固まっていません。最初の分け方として、いちばん合うものはどれですか？",
+          "question": "5人のチームで新しい業務アプリを作り始めます。業務の範囲はまだ固まっていません。最初の分け方としていちばん合うものはどれですか？",
           "choices": [
-            "1つのアプリにして、中を業務ごとに区切っておく",
-            "業務ごとに別のアプリにして、DBも最初から分ける",
-            "画面・計算・保存の3つを、別々のアプリにする",
-            "区切りは作らず、大きくなってから考える"
+            "1つのアプリにして中を業務ごとに区切っておく",
+            "業務ごとに別のアプリにしてDBも最初から分ける",
+            "画面・計算・保存の3つを別々のアプリにする",
+            "区切りは作らず大きくなってから考える"
           ],
           "answer": 0,
-          "explanation": "範囲が固まらないうちは、区切りの位置が何度も変わります。1つのアプリの中なら、区切りの引き直しはファイルの移動で済みます。別のアプリにしてからだと、APIとDBの引っ越しになります。技術で3つに分けると、1つの変更が毎回3つにまたがります。区切りを作らないと、あとで分けようとしたときに、どこで切れるのか分かりません。"
+          "explanation": "範囲が固まらないうちは区切りの位置が何度も変わります。1つのアプリの中なら区切りの引き直しはファイルの移動で済みます。別のアプリにしてからだとAPIとDBの引っ越しになります。技術で3つに分けると1つの変更が毎回3つにまたがります。区切りを作らないとあとで分けようとしたときにどこで切れるのか分かりません。"
         },
         {
           "question": "注文と在庫を別のアプリに分け、DBも分けました。今までと変わることはどれですか？",
           "choices": [
-            "在庫のアプリが止まっても、注文は今までどおり確定できる",
-            "通信が増えるので、今までより応答が速くなる",
-            "注文の保存と在庫の引き当てを、1回の取り消しで戻せなくなる",
-            "在庫の表を、注文の側から直接 `JOIN` するようになる"
+            "在庫のアプリが止まっても注文は今までどおり確定できる",
+            "通信が増えるので今までより応答が速くなる",
+            "注文の保存と在庫の引き当てを1回の取り消しで戻せなくなる",
+            "在庫の表を注文の側から直接 `JOIN` するようになる"
           ],
           "answer": 2,
-          "explanation": "DBが分かれると、2つの更新を1つのトランザクションに入れられません。片方だけ成功したときの打ち消しや、あとからそろえる仕組みが要ります。在庫が止まったときに注文をどうするかは、設計で決めることです。通信は、メソッドの呼び出しより遅くなります。表を直接つなぐと、分けた意味が無くなります。"
+          "explanation": "DBが分かれると2つの更新を1つのトランザクションに入れられません。片方だけ成功したときの打ち消しやあとからそろえる仕組みが要ります。在庫が止まったときに注文をどうするかは設計で決めることです。通信はメソッドの呼び出しより遅くなります。表を直接つなぐと分けた意味が無くなります。"
         },
         {
           "question": "「注文が確定した」という出来事を知らせ、ほかの部品が受け取る形を考えています。この形に **向かない** ものはどれですか？",
           "choices": [
             "お礼のメールを送る",
-            "在庫を確かめて、押さえる",
+            "在庫を確かめて押さえる",
             "買い物のポイントを付ける",
-            "売上の集計の表に、1件足す"
+            "売上の集計の表に1件足す"
           ],
           "answer": 1,
-          "explanation": "在庫が無ければ注文は確定できないので、結果を待たずに進むと、売り切れの商品を売ってしまいます。答えが要ることは、直接呼んで確かめます。メール、ポイント、集計は、少し遅れても、失敗してやり直しても、注文そのものは成り立ちます。"
+          "explanation": "在庫が無ければ注文は確定できないので、結果を待たずに進むと売り切れの商品を売ってしまいます。答えが要ることは直接呼んで確かめます。メール、ポイント、集計は少し遅れても失敗してやり直しても注文そのものは成り立ちます。"
         }
       ]
     },

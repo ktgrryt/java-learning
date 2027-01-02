@@ -1,6 +1,6 @@
 {
   "id": "ch79",
-  "title": "古いシステムを読んで、移す",
+  "title": "古いシステムを読んで移す",
   "subtitle": "Java 8・JSP・Struts・MyBatisを読み、動きを変えずに新しい形へ移す",
   "emoji": "🏚️",
   "objectives": [
@@ -30,7 +30,7 @@
       "id": "79-0",
       "lessonType": "preflight",
       "title": "事前確認：MyBatis演習を動かす準備",
-      "explanation": "この回でできるようになること … **MyBatisの演習に必要な、JDKとMavenが動くかを確かめられる**。\n\n## Mavenを使うのは、1問だけ\n\nこの章の `79-4` では、本物のMyBatisをMavenのテストで動かします。**JDK 21以上とMaven 3.9以上** が要ります。データベースはメモリの上で動くので、Dockerは要りません。\n\nほかの演習に必要なのはJDKだけです。確認には★が付かず、章のクリア条件にも含まれません。そろっていなくても、ほかの問題は先に進められます。\n\n```bash\njava --version\njavac --version\nmvn --version\n```\n\nここで調べるのは、ツールの有無とバージョンだけです。初めて提出したときに、Mavenが必要な部品をダウンロードします。ネットワークにつながる場所で始めてください。",
+      "explanation": "この回でできるようになること … **MyBatisの演習に必要なJDKとMavenが動くかを確かめられる**。\n\n## Mavenを使うのは1問だけ\n\nこの章の `79-4` では、本物のMyBatisをMavenのテストで動かします。**JDK 21以上とMaven 3.9以上** が要ります。データベースはメモリの上で動くので、Dockerは要りません。\n\nほかの演習に必要なのはJDKだけです。確認には★が付かず、章のクリア条件にも含まれません。そろっていなくても、ほかの問題は先に進められます。\n\n```bash\njava --version\njavac --version\nmvn --version\n```\n\nここで調べるのはツールの有無とバージョンだけです。初めて提出したときに、Mavenが必要な部品をダウンロードします。ネットワークにつながる場所で始めてください。",
       "preflight": {
         "buttonLabel": "MyBatis演習の準備を確認する",
         "checks": [
@@ -63,24 +63,24 @@
     },
     {
       "id": "79-1",
-      "title": "古い書き方を、今の書き方へ直す",
+      "title": "古い書き方を今の書き方へ直す",
       "objectiveIds": [
         "ch79-o1"
       ],
-      "explanation": "この回でできるようになること … **`Vector` `Hashtable` `SimpleDateFormat` などの古いクラスを読み、今のクラスへ置き換えられる。置き換えると動きが変わる所を見分けられる**。\n\n## 見慣れないクラスが出てくる\n\n10年、20年と動いてきたコードには、この教材で使ってこなかったクラスが出てきます。\n\n```java\nVector names = new Vector();                     // <String> が無い\nnames.addElement(\"山田\");\nEnumeration e = names.elements();\nwhile (e.hasMoreElements()) {\n    String name = (String) e.nextElement();      // 取り出すたびにキャストする\n}\n```\n\nどれも、今のクラスに **役割の近い相手** があります。\n\n| 古い書き方 | 今の書き方 |\n|---|---|\n| `Vector`、`<>` の無い `List` | `List<String>` と `ArrayList` |\n| `Hashtable` | `Map<K, V>` と `HashMap` |\n| `Enumeration` | 拡張for文 |\n| `StringBuffer` | `StringBuilder`、`String.join` |\n| `Date` `Calendar` | `LocalDate` `LocalDateTime` `Instant` |\n| `SimpleDateFormat` | `DateTimeFormatter` |\n\n`Vector` `Hashtable` `StringBuffer` は、メソッドごとに `synchronized` が付いています。1人で使うなら、その分は要りません。複数のスレッドが共有しているなら、`ConcurrentHashMap` などを選びます（第32章）。\n\n## 置き換えると、動きが変わる所\n\n名前だけを機械的に変えると、次の所で結果が変わります。**コンパイルは通るので、気づきにくい** 違いです。\n\n| 古いクラスの動き | 今のクラスの動き |\n|---|---|\n| `Hashtable` に `null` を入れると例外 | `HashMap` は `null` をそのまま入れる |\n| `Calendar` の月は **0から** 始まる（8月は `7`） | `LocalDate` の月は1から（8月は `8`） |\n| `SimpleDateFormat` は2月30日を3月2日と読む | `LocalDate.parse` は例外を出す |\n\nどちらが正しいかではなく、**今の動きに頼っているコードがあるか** を調べます。たとえば `Hashtable` の例外を「未入力のチェック」の代わりに使っているコードは、`HashMap` に変えたとたん、未入力を通すようになります。\n\n> ⚠️ 間違えやすい点 … `SimpleDateFormat` は、**複数のスレッドで使い回すと壊れます**。`static` のフィールドに1つだけ置いてあると、同時に使われたときだけ、別の人の日付が出ます。`DateTimeFormatter` は中身が変わらないので、`static final` で使い回せます。\n\n## 直す順番\n\n1. 今の動きをテストで記録する（`76-7` の特性テスト）\n2. 型引数（`<String>`）を付ける。違う型が混ざっていれば、ここでコンパイルエラーになって見つかる\n3. クラスを置き換える。1回に1種類だけにする\n4. 記録した結果と同じかを確かめる\n\n全部のファイルを直す必要はありません。**ほかの用事で触る所から** 直していきます。動いていて、だれも触らないコードは、そのままにしておくのも正しい判断です。\n\n:::more `Date` を受け渡す古いメソッドが残っているとき（確認クイズに1問出ます）\n呼ぶ相手がまだ `Date` を使っていても、自分の側は新しい型で書けます。境目で `Instant` を通して変えます。\n\n```java\nInstant instant = date.toInstant();                          // Date → Instant\nLocalDate day = instant.atZone(ZoneId.of(\"Asia/Tokyo\")).toLocalDate();\n\nDate back = Date.from(day.atStartOfDay(ZoneId.of(\"Asia/Tokyo\")).toInstant());\n```\n\n`Date` には「どの地域の日付か」が入っていません。`ZoneId` を省くと動かすサーバーの設定で日付がずれるので、必ず書きます。\n:::",
+      "explanation": "この回でできるようになること … **`Vector` `Hashtable` `SimpleDateFormat` などの古いクラスを読み、今のクラスへ置き換えられる。置き換えると動きが変わる所を見分けられる**。\n\n## 見慣れないクラスが出てくる\n\n10年、20年と動いてきたコードには、この教材で使ってこなかったクラスが出てきます。\n\n```java\nVector names = new Vector();                     // <String> が無い\nnames.addElement(\"山田\");\nEnumeration e = names.elements();\nwhile (e.hasMoreElements()) {\n    String name = (String) e.nextElement();      // 取り出すたびにキャストする\n}\n```\n\nどれも今のクラスに **役割の近い相手** があります。\n\n| 古い書き方 | 今の書き方 |\n|---|---|\n| `Vector`、`<>` の無い `List` | `List<String>` と `ArrayList` |\n| `Hashtable` | `Map<K, V>` と `HashMap` |\n| `Enumeration` | 拡張for文 |\n| `StringBuffer` | `StringBuilder`、`String.join` |\n| `Date` `Calendar` | `LocalDate` `LocalDateTime` `Instant` |\n| `SimpleDateFormat` | `DateTimeFormatter` |\n\n`Vector` `Hashtable` `StringBuffer` はメソッドごとに `synchronized` が付いています。1人で使うならその分は要りません。複数のスレッドが共有しているなら、`ConcurrentHashMap` などを選びます（第32章）。\n\n## 置き換えると動きが変わる所\n\n名前だけを機械的に変えると、次の所で結果が変わります。**コンパイルは通るので、気づきにくい** 違いです。\n\n| 古いクラスの動き | 今のクラスの動き |\n|---|---|\n| `Hashtable` に `null` を入れると例外 | `HashMap` は `null` をそのまま入れる |\n| `Calendar` の月は **0から** 始まる（8月は `7`） | `LocalDate` の月は1から（8月は `8`） |\n| `SimpleDateFormat` は2月30日を3月2日と読む | `LocalDate.parse` は例外を出す |\n\nどちらが正しいかではなく、**今の動きに頼っているコードがあるか** を調べます。たとえば `Hashtable` の例外を「未入力のチェック」の代わりに使っているコードは、`HashMap` に変えたとたん未入力を通すようになります。\n\n> ⚠️ 間違えやすい点 … `SimpleDateFormat` は **複数のスレッドで使い回すと結果が混ざったり例外が出たりします**。`static` のフィールドに1つだけ置いてあると、同時に使われたときだけ別の人の日付が出ます。`DateTimeFormatter` は中身が変わらないので、`static final` で使い回せます。\n\n## 直す順番\n\n1. 今の動きをテストで記録する（`76-7` の特性テスト）\n2. 型引数（`<String>`）を付ける。違う型が混ざっていれば、ここでコンパイルエラーになって見つかる\n3. クラスを置き換える。1回に1種類だけにする\n4. 記録した結果と同じかを確かめる\n\n全部のファイルを直す必要はありません。**ほかの用事で触る所から** 直していきます。動いていてだれも触らないコードは、そのままにしておくのも正しい判断です。\n\n:::more `Date` を受け渡す古いメソッドが残っているとき（確認クイズに1問出ます）\n呼ぶ相手がまだ `Date` を使っていても、自分の側は新しい型で書けます。境目で `Instant` を通して変えます。\n\n```java\nInstant instant = date.toInstant();                          // Date → Instant\nLocalDate day = instant.atZone(ZoneId.of(\"Asia/Tokyo\")).toLocalDate();\n\nDate back = Date.from(day.atStartOfDay(ZoneId.of(\"Asia/Tokyo\")).toInstant());\n```\n\n`Date` には「どの地域の日付か」が入っていません。`ZoneId` を省くと動かすサーバーの設定で日付がずれるので、必ず書きます。\n:::",
       "samples": [
         {
-          "caption": "同じ2月30日を、新旧で読む",
+          "caption": "同じ2月30日を新旧で読む",
           "code": "import java.text.SimpleDateFormat;\nimport java.time.LocalDate;\nimport java.time.format.DateTimeParseException;\nimport java.util.HashMap;\nimport java.util.Hashtable;\nimport java.util.Map;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        // 古いほう: はみ出した日数を、次の月へ送る\n        SimpleDateFormat old = new SimpleDateFormat(\"yyyy-MM-dd\");\n        System.out.println(old.format(old.parse(\"2026-02-30\")));\n\n        // 今のほう: 無い日付は断る\n        try {\n            LocalDate.parse(\"2026-02-30\");\n        } catch (DateTimeParseException e) {\n            System.out.println(\"読めません\");\n        }\n\n        Map<String, Integer> now = new HashMap<>();\n        now.put(\"latte\", null);                     // エラーにならない\n        System.out.println(now);\n\n        try {\n            new Hashtable<String, Integer>().put(\"latte\", null);\n        } catch (NullPointerException e) {\n            System.out.println(\"nullは入れられません\");\n        }\n    }\n}\n",
           "stdin": "",
           "expected": "2026-03-02\n読めません\n{latte=null}\nnullは入れられません"
         }
       ],
       "kind": "practice",
-      "task": "`names` は、古い書き方で担当者の名前をつなぐメソッドです。結果を変えずに、今の書き方へ直してください。\n\n1. 引数の型を `List<String>` にする\n2. `Enumeration` の代わりに、拡張for文か `String.join` を使う\n3. `main` で作る入れ物も、`Vector` から型引数付きの `ArrayList` にする\n\n入力は、人数 `n`（`1` 以上の整数）と、`n` 人の名前です。`3 aoi ren mei` なら、出力はこうです。\n\n```\n担当: aoi / ren / mei\n```",
+      "task": "`names` は古い書き方で担当者の名前をつなぐメソッドです。結果を変えずに、今の書き方へ直してください。\n\n1. 引数の型を `List<String>` にする\n2. `Enumeration` の代わりに、拡張for文か `String.join` を使う\n3. `main` で作る入れ物も `Vector` から型引数付きの `ArrayList` にする\n\n入力は、人数 `n`（`1` 以上の整数）と `n` 人の名前です。`3 aoi ren mei` なら、出力はこうです。\n\n```\n担当: aoi / ren / mei\n```",
       "starterCode": "import java.util.Enumeration;\nimport java.util.Scanner;\nimport java.util.Vector;\n\npublic class Main {\n    static String names(Vector staff) {\n        StringBuffer buffer = new StringBuffer();\n        Enumeration e = staff.elements();\n        while (e.hasMoreElements()) {\n            String name = (String) e.nextElement();\n            if (buffer.length() > 0) {\n                buffer.append(\" / \");\n            }\n            buffer.append(name);\n        }\n        return buffer.toString();\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Vector staff = new Vector();\n        for (int i = 0; i < n; i++) {\n            staff.addElement(sc.next());\n        }\n        System.out.println(\"担当: \" + names(staff));\n    }\n}\n",
       "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    static String names(List<String> staff) {\n        return String.join(\" / \", staff);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<String> staff = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            staff.add(sc.next());\n        }\n        System.out.println(\"担当: \" + names(staff));\n    }\n}\n",
-      "solutionNote": "`addElement` は `Vector` にしか無いので、`add` に変えます。引数を `List<String>` にしておくと、呼ぶ側がまだ `Vector` を渡していても動きます。`Vector` も `List` を実装しているからです。1か所ずつ直せるので、大きなプログラムでは、先に受け取る側の型を広げておきます。",
+      "solutionNote": "`addElement` は `Vector` にしか無いので `add` に変えます。引数を `List<String>` にしておくと、呼ぶ側がまだ `Vector` を渡していても動きます。`Vector` も `List` を実装しているからです。1か所ずつ直せるので、大きなプログラムでは先に受け取る側の型を広げておきます。",
       "visibleCases": [
         {
           "label": "3人",
@@ -106,7 +106,7 @@
         }
       ],
       "hints": [
-        "`String.join(\" / \", staff)` は、リストの文字列を区切り文字でつなぎます。最初の1つの前に区切りを付けない `if` は、要らなくなります。",
+        "`String.join(\" / \", staff)` はリストの文字列を区切り文字でつなぎます。最初の1つの前に区切りを付けない `if` は要らなくなります。",
         "`main` は `List<String> staff = new ArrayList<>();` と `staff.add(sc.next());` にします。"
       ],
       "sourceChecks": [
@@ -125,10 +125,10 @@
       "extraTasks": [
         {
           "kind": "practice",
-          "task": "受付日から `days` 日後の発送日を出す `shipDate` を、`java.time` で書き直してください。返す文字列の形は、今と同じ `2026/08/16(日)` です。\n\nただし1つだけ、動きを変えます。今のコードは `2026-02-30` を3月2日と読んで、発送日を出してしまいます。これからは **無い日付を受け付けません**。`日付が正しくありません` を返してください。\n\n入力は、受付日（`2026-08-13` の形）と、`0` 以上の整数 `days` の2つです。\n\n| 入力 | 出力 |\n|---|---|\n| `2026-08-13 3` | `2026/08/16(日)` |\n| `2026-02-30 3` | `日付が正しくありません` |",
+          "task": "受付日から `days` 日後の発送日を出す `shipDate` を `java.time` で書き直してください。返す文字列の形は今と同じ `2026/08/16(日)` です。\n\nただし1つだけ動きを変えます。今のコードは `2026-02-30` を3月2日と読んで発送日を出してしまいます。これからは **無い日付を受け付けません**。`日付が正しくありません` を返してください。\n\n入力は、受付日（`2026-08-13` の形）と `0` 以上の整数 `days` の2つです。\n\n| 入力 | 出力 |\n|---|---|\n| `2026-08-13 3` | `2026/08/16(日)` |\n| `2026-02-30 3` | `日付が正しくありません` |",
           "starterCode": "import java.text.SimpleDateFormat;\nimport java.time.LocalDate;\nimport java.time.format.DateTimeFormatter;\nimport java.time.format.DateTimeParseException;\nimport java.util.Calendar;\nimport java.util.Locale;\nimport java.util.Scanner;\n\npublic class Main {\n    // TODO: java.time で書き直す\n    static String shipDate(String accepted, int days) throws Exception {\n        Calendar calendar = Calendar.getInstance();\n        calendar.setTime(new SimpleDateFormat(\"yyyy-MM-dd\").parse(accepted));\n        calendar.add(Calendar.DATE, days);\n        return new SimpleDateFormat(\"yyyy/MM/dd(E)\", Locale.JAPANESE).format(calendar.getTime());\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(shipDate(sc.next(), sc.nextInt()));\n    }\n}\n",
           "solution": "import java.time.LocalDate;\nimport java.time.format.DateTimeFormatter;\nimport java.time.format.DateTimeParseException;\nimport java.util.Locale;\nimport java.util.Scanner;\n\npublic class Main {\n    private static final DateTimeFormatter OUT =\n            DateTimeFormatter.ofPattern(\"yyyy/MM/dd(E)\", Locale.JAPANESE);\n\n    static String shipDate(String accepted, int days) {\n        try {\n            return LocalDate.parse(accepted).plusDays(days).format(OUT);\n        } catch (DateTimeParseException e) {\n            return \"日付が正しくありません\";\n        }\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(shipDate(sc.next(), sc.nextInt()));\n    }\n}\n",
-          "solutionNote": "`plusDays` は新しい `LocalDate` を返すので、`Calendar` のように中身を書き換えません。`DateTimeFormatter` は使い回しても壊れないので、`static final` に置けます。動きを変えるときは、今回のように「どこを変えるか」を先に決めます。書き換えたらたまたま変わっていた、という形にはしません。",
+          "solutionNote": "`plusDays` は新しい `LocalDate` を返すので、`Calendar` のように中身を書き換えません。`DateTimeFormatter` は使い回しても結果が混ざらないので、`static final` に置けます。動きを変えるときは、今回のように「どこを変えるか」を先に決めます。書き換えたらたまたま変わっていた、という形にはしません。",
           "visibleCases": [
             {
               "label": "3日後",
@@ -164,16 +164,16 @@
             }
           ],
           "hints": [
-            "`LocalDate.parse(accepted).plusDays(days)` で、発送日が作れます。",
+            "`LocalDate.parse(accepted).plusDays(days)` で発送日が作れます。",
             "形を決めるのは `DateTimeFormatter.ofPattern(\"yyyy/MM/dd(E)\", Locale.JAPANESE)`、無い日付で出る例外は `DateTimeParseException` です。"
           ]
         },
         {
           "kind": "applied",
-          "task": "値段の一覧を持つ `PriceTable` は、`Hashtable` を使っています。`Map` へ置き換えてください。**値段の無い商品を断る動きは、今のまま残します**。\n\n- `add` … 登録できたら `true`。`price` が `null` なら登録せずに `false`\n- `lines` … `名前 値段` の一覧。順番は **登録した順** にする（`Hashtable` は順番を守らないので、ここは良くなる所です）\n- 同じ名前をもう一度登録したら、値段だけを新しくする\n\n入力は、件数 `n`（`1` 以上の整数）と、`n` 組の「名前 値段」です。値段は整数で、`-` は未入力（`null`）です。`3 latte 500 tea - cake 420` なら、出力はこうです。\n\n```\ntea: 値段がありません\nlatte 500\ncake 420\n```",
+          "task": "値段の一覧を持つ `PriceTable` は `Hashtable` を使っています。`Map` へ置き換えてください。**値段の無い商品を断る動きは今のまま残します**。\n\n- `add` … 登録できたら `true`。`price` が `null` なら登録せずに `false`\n- `lines` … `名前 値段` の一覧。順番は **登録した順** にする（`Hashtable` は順番を守らないので、ここは良くなる所です）\n- 同じ名前をもう一度登録したら、値段だけを新しくする\n\n入力は、件数 `n`（`1` 以上の整数）と `n` 組の「名前 値段」です。値段は整数で、`-` は未入力（`null`）です。`3 latte 500 tea - cake 420` なら、出力はこうです。\n\n```\ntea: 値段がありません\nlatte 500\ncake 420\n```",
           "starterCode": "import java.util.ArrayList;\nimport java.util.Hashtable;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.Scanner;\n\nclass PriceTable {\n    private final Hashtable<String, Integer> prices = new Hashtable<>();   // TODO: 登録した順を守るMapにする\n\n    boolean add(String name, Integer price) {\n        try {\n            prices.put(name, price);\n            return true;\n        } catch (NullPointerException e) {\n            return false;\n        }\n    }\n\n    List<String> lines() {\n        List<String> lines = new ArrayList<>();\n        for (Map.Entry<String, Integer> entry : prices.entrySet()) {\n            lines.add(entry.getKey() + \" \" + entry.getValue());\n        }\n        return lines;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        PriceTable table = new PriceTable();\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            String text = sc.next();\n            Integer price = text.equals(\"-\") ? null : Integer.valueOf(text);\n            if (!table.add(name, price)) {\n                System.out.println(name + \": 値段がありません\");\n            }\n        }\n        table.lines().forEach(System.out::println);\n    }\n}\n",
           "solution": "import java.util.ArrayList;\nimport java.util.LinkedHashMap;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.Scanner;\n\nclass PriceTable {\n    private final Map<String, Integer> prices = new LinkedHashMap<>();\n\n    boolean add(String name, Integer price) {\n        if (price == null) {\n            return false;\n        }\n        prices.put(name, price);\n        return true;\n    }\n\n    List<String> lines() {\n        List<String> lines = new ArrayList<>();\n        for (Map.Entry<String, Integer> entry : prices.entrySet()) {\n            lines.add(entry.getKey() + \" \" + entry.getValue());\n        }\n        return lines;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        PriceTable table = new PriceTable();\n        int n = sc.nextInt();\n        for (int i = 0; i < n; i++) {\n            String name = sc.next();\n            String text = sc.next();\n            Integer price = text.equals(\"-\") ? null : Integer.valueOf(text);\n            if (!table.add(name, price)) {\n                System.out.println(name + \": 値段がありません\");\n            }\n        }\n        table.lines().forEach(System.out::println);\n    }\n}\n",
-          "solutionNote": "`Hashtable` を `LinkedHashMap` に変えただけだと、`catch` はもう働きません。`null` の値段が登録され、`tea null` と表示されます。元のコードは、例外を条件分岐の代わりに使っていました。`if (price == null)` と書けば、断っていることが読む人にも伝わり、入れ物を変えても動きが変わりません。",
+          "solutionNote": "`Hashtable` を `LinkedHashMap` に変えただけだと、`catch` はもう働きません。`null` の値段が登録され、`tea null` と表示されます。元のコードは例外を条件分岐の代わりに使っていました。`if (price == null)` と書けば、断っていることが読む人にも伝わり、入れ物を変えても動きが変わりません。",
           "visibleCases": [
             {
               "label": "値段の無い商品がある",
@@ -205,21 +205,21 @@
           ],
           "hints": [
             "登録した順を守るのは `LinkedHashMap` です。`HashMap` では順番が決まりません。",
-            "`LinkedHashMap` の `put` は、`null` でも例外を出しません。`put` の前に `if (price == null) { return false; }` と自分で調べます。"
+            "`LinkedHashMap` の `put` は `null` でも例外を出しません。`put` の前に `if (price == null) { return false; }` と自分で調べます。"
           ]
         }
       ],
       "quiz": [
         {
-          "question": "複数のスレッドで動くWebアプリに、`static final SimpleDateFormat` が1つあり、全員で使い回しています。起きることはどれですか？",
+          "question": "複数のスレッドで動くWebアプリに `static final SimpleDateFormat` が1つあり、全員で使い回しています。起きることはどれですか？",
           "choices": [
-            "2人目が使おうとした時点で、コンパイラがエラーを出す",
-            "たまに、ほかの人の日付が混ざったり例外が出たりする",
+            "2人目が使おうとした時点でコンパイラがエラーを出す",
+            "たまにほかの人の日付が混ざったり例外が出たりする",
             "`final` が付いているので、何人で使っても正しく動く",
             "1人ずつ順番に待つので、遅くなるが結果は正しい"
           ],
           "answer": 1,
-          "explanation": "`SimpleDateFormat` は読み書きの途中の値を中に持つので、同時に使われると混ざります。コンパイラはスレッドの使い方までは調べません。`final` が守るのは「別のものに差し替えられないこと」だけで、中身の変化は止めません。自動で順番に待つ仕組みも入っていません。`DateTimeFormatter` は中身が変わらないので、使い回せます。"
+          "explanation": "`SimpleDateFormat` は読み書きの途中の値を中に持つので、同時に使われると混ざります。コンパイラはスレッドの使い方までは調べません。`final` が守るのは「別のものに差し替えられないこと」だけで、中身の変化は止めません。自動で順番に待つ仕組みも入っていません。`DateTimeFormatter` は中身が変わらないので使い回せます。"
         },
         {
           "question": "`new GregorianCalendar(2026, 8, 13)` が表す日付はどれですか？",
@@ -227,13 +227,13 @@
             "2026年8月13日",
             "2026年7月13日",
             "2026年9月13日",
-            "月が範囲の外なので、例外になる"
+            "月が範囲の外なので例外になる"
           ],
           "answer": 2,
-          "explanation": "`Calendar` の月は `0` から数えるので、`8` は9月です。書いたとおりの8月にも、1つ前の7月にもなりません。`0` から `11` が正しい範囲なので、`8` では例外も出ません。`LocalDate.of(2026, 8, 13)` なら、そのまま8月13日です。"
+          "explanation": "`Calendar` の月は `0` から数えるので、`8` は9月です。書いたとおりの8月にも、1つ前の7月にもなりません。`0` から `11` が正しい範囲なので、`8` では例外も出ません。`LocalDate.of(2026, 8, 13)` ならそのまま8月13日です。"
         },
         {
-          "question": "`Date` を返す古いメソッドの結果を、`LocalDate` に変えたいとします。`date.toInstant()` のあとに必要なものはどれですか？",
+          "question": "`Date` を返す古いメソッドの結果を `LocalDate` に変えたいとします。`date.toInstant()` のあとに必要なものはどれですか？",
           "choices": [
             "どの地域の日付として読むかを決める `ZoneId`",
             "日付の形を決める `DateTimeFormatter`",
@@ -241,20 +241,20 @@
             "スレッドごとに分けるための `ThreadLocal`"
           ],
           "answer": 0,
-          "explanation": "同じ瞬間でも、東京とロンドンでは日付が違うことがあります。だから `atZone(ZoneId.of(\"Asia/Tokyo\"))` のように、地域を決めてから日付にします。文字列にはしないので、形の指定は要りません。月がずれるのは `Calendar` の数字を直接使うときの話です。`Date` から変えるだけなら、スレッドの工夫も関係ありません。"
+          "explanation": "同じ瞬間でも、東京とロンドンでは日付が違うことがあります。だから `atZone(ZoneId.of(\"Asia/Tokyo\"))` のように地域を決めてから日付にします。文字列にはしないので形の指定は要りません。月がずれるのは `Calendar` の数字を直接使うときの話です。`Date` から変えるだけならスレッドの工夫も関係ありません。"
         }
       ]
     },
     {
       "id": "79-2",
-      "title": "Java 8のアプリを、Java 21で動かす",
+      "title": "Java 8のアプリをJava 21で動かす",
       "objectiveIds": [
         "ch79-o2"
       ],
-      "explanation": "この回でできるようになること … **Java 8のアプリを新しいJavaで動かしたときのエラーを、原因ごとに分けて直せる。`jdeps` で、動かす前に問題を探せる**。\n\n## 9から先で、JDKの中が整理された\n\nJavaは古い書き方を残しながら増えてきました。ただし、Java 9から先では **JDKの中身が整理され**、8で動いていたアプリが止まることがあります。原因は、だいたい次の5つです。\n\n| 見える症状 | 原因 | 直し方 |\n|---|---|---|\n| `パッケージjavax.xml.bindは存在しません` | 11で、JDKから外された（JAXBなど） | 依存として足す |\n| `シンボル: クラス BASE64Encoder` | 内部のクラス（`sun.misc`）が消えた | 公開されたクラス `java.util.Base64` にする |\n| `InaccessibleObjectException` | 16から、JDKの内部をリフレクションでのぞけない | ライブラリを新しくする。自分のコードなら公開メソッドで書く |\n| 例外は出ずに文字化けする | 18から、既定の文字コードがUTF-8になった | 読み書きの所に文字コードを書く |\n| `Unsupported class file major version 65` | 古いライブラリが、新しいクラスファイルを読めない | LombokやMockitoなどを新しくする |\n\n上の2つは **コンパイルで** 見つかります。次の2つは、**その行が動くまで** 分かりません。文字化けは動いても気づきにくいので、テストで結果を比べます。\n\n## 動かす前に、道具で探す\n\n`jdeps` は、JARが何を使っているかを調べるJDKの道具です（第51章）。\n\n```bash\njdeps --jdk-internals order-app.jar\n```\n\n```text\norder-app.jar -> JDK removed internal API\n   cafe.old.TicketCode     -> sun.misc.BASE64Encoder     JDK removed internal API\n\nJDK Internal API                         Suggested Replacement\n----------------                         ---------------------\nsun.misc.BASE64Encoder                   Use java.util.Base64 @since 1.8\n```\n\n右下に、代わりに使うものまで出ます。非推奨のものは `jdeprscan` が探します。どちらも、リフレクションで名前を文字列から作っている所は見つけられません。\n\n## 進める順番\n\n```text\n1. ライブラリとビルドの道具を、新しいJavaに対応したバージョンへ上げる（動かすのはJava 8のまま）\n2. 動かすJDKだけを21にする          → 消えたクラス・閉じた内部・文字コードの問題が出る\n3. 本番が全部21になったら、コンパイルの対象も21にする（--release 21）\n```\n\n1つずつ進めるのは、**止まったときに原因を1つに絞るため** です。2と3を分ける理由は `51-6` で見ました。Java EEの `javax` を `jakarta` に変える作業（`48-6`）は、これとは別の変更として進めます。\n\n> ⚠️ 間違えやすい点 … `InaccessibleObjectException` は、起動のときに `--add-opens java.base/java.lang=ALL-UNNAMED` を付けると消えます。これは **新しくするまでの時間を稼ぐもの** です。付けたままにするなら、どのライブラリのためか、いつ外すかを書いて残します。\n\n:::more 古いライブラリに、脆弱性が見つかったとき（確認クイズに1問出ます）\n公開された弱点には、`CVE-2021-44228` のような番号が付きます。この番号は、ログを書くLog4j 2に見つかったものです。**文字列をログに書いただけで、外から送り込まれたコードが動く** 弱点でした。\n\n見つかったときは、次の順に進めます。\n\n1. 使っているかを調べる … `mvn dependency:tree`（第52章）。自分で書いていなくても、ほかのライブラリが連れてくる\n2. 影響を受けるバージョンか、自分の使い方で当たるかを、公式の説明で確かめる\n3. 直ったバージョンへ上げる。すぐに上げられなければ、公式が示す一時的な対策を入れ、期限を決める\n\n古いシステムでは、ライブラリもJDKも **もう直しが出ない** ことがあります。「動いているから触らない」と決めるときは、この危険も一緒に考えます。\n:::",
+      "explanation": "この回でできるようになること … **Java 8のアプリを新しいJavaで動かしたときのエラーを原因ごとに分けて直せる。`jdeps` で動かす前に問題を探せる**。\n\n## Java 9以降でJDKの中が整理された\n\nJavaは古い書き方を残しながら増えてきました。ただし、Java 9から先では **JDKの中身が整理され**、8で動いていたアプリが止まることがあります。原因はだいたい次の5つです。\n\n| 見える症状 | 原因 | 直し方 |\n|---|---|---|\n| `パッケージjavax.xml.bindは存在しません` | Java 11でJDKから外された（JAXBなど） | 依存として足す |\n| `シンボル: クラス BASE64Encoder` | 内部のクラス（`sun.misc`）が消えた | 公開されたクラス `java.util.Base64` にする |\n| `InaccessibleObjectException` | Java 16からJDKの内部をリフレクションでのぞけない | ライブラリを新しくする。自分のコードなら公開メソッドで書く |\n| 例外は出ずに文字化けする | Java 18から既定の文字コードがUTF-8になった | 読み書きの所に文字コードを書く |\n| `Unsupported class file major version 65` | 古いライブラリが新しいクラスファイルを読めない | LombokやMockitoなどを新しくする |\n\n上の2つは **コンパイルで** 見つかります。次の2つは **その行が動くまで** 分かりません。文字化けは動いても気づきにくいので、テストで結果を比べます。\n\n## 動かす前にツールで探す\n\n`jdeps` はJARが何を使っているかを調べるJDK付属のツールです（第51章）。\n\n```bash\njdeps --jdk-internals order-app.jar\n```\n\n```text\norder-app.jar -> JDK removed internal API\n   cafe.old.TicketCode     -> sun.misc.BASE64Encoder     JDK removed internal API\n\nJDK Internal API                         Suggested Replacement\n----------------                         ---------------------\nsun.misc.BASE64Encoder                   Use java.util.Base64 @since 1.8\n```\n\n右下に、代わりに使うものまで出ます。非推奨のものは `jdeprscan` が探します。どちらも、リフレクションで名前を文字列から作っている所は見つけられません。\n\n## 進める順番\n\n```text\n1. ライブラリとビルドの道具を、新しいJavaに対応したバージョンへ上げる（動かすのはJava 8のまま）\n2. 動かすJDKだけを21にする          → 消えたクラス・閉じた内部・文字コードの問題が出る\n3. 本番が全部21になったら、コンパイルの対象も21にする（--release 21）\n```\n\n1つずつ進めるのは、**止まったときに原因を1つに絞るため** です。2と3を分ける理由は `51-6` で見ました。Java EEの `javax` を `jakarta` に変える作業（`48-6`）は、これとは別の変更として進めます。\n\n> ⚠️ 間違えやすい点 … `InaccessibleObjectException` は起動のときに `--add-opens java.base/java.lang=ALL-UNNAMED` を付けると消えます。これは **新しくするまでの時間を稼ぐもの** です。付けたままにするなら、どのライブラリのためか、いつ外すかを書いて残します。\n\n:::more 古いライブラリに脆弱性が見つかったとき（確認クイズに1問出ます）\n公開された脆弱性には `CVE-2021-44228` のような番号が付きます。この番号はログを書くLog4j 2に見つかったものです。**文字列をログに書いただけで、外から送り込まれたコードが動く** 脆弱性でした。\n\n見つかったときは、次の順に進めます。\n\n1. 使っているかを調べる … `mvn dependency:tree`（第52章）。自分で書いていなくても、ほかのライブラリが連れてくる\n2. 影響を受けるバージョンか、自分の使い方で当たるかを、公式の説明で確かめる\n3. 直ったバージョンへ上げる。すぐに上げられなければ、公式が示す一時的な対策を入れ、期限を決める\n\n古いシステムでは、ライブラリもJDKも **もう修正版が出ない** ことがあります。「動いているから触らない」と決めるときは、この危険も一緒に考えます。\n:::",
       "kind": "practice",
       "type": "artifact",
-      "task": "Java 8で作ったアプリの `pom.xml` を、Java 21で動くように直してください。\n\n- コンパイルの対象を `8` から **`21`** にする（`maven.compiler.release`）\n- JAXBがJDKから外れたので、依存を2つ足す\n\n| groupId | artifactId | version | scope |\n|---|---|---|---|\n| `javax.xml.bind` | `jaxb-api` | `2.3.1` | 書かない |\n| `org.glassfish.jaxb` | `jaxb-runtime` | `2.3.9` | `runtime` |\n\n- `log4j-core` の `2.14.1` には、公開された弱点がある。**`2.26.1`** に上げる\n\n`jaxb-api` はコンパイルで使う宣言だけで、`jaxb-runtime` が実際に動く中身です。アプリのコードは `javax.xml.bind` のまま変えないので、`jakarta` のものは足しません。",
+      "task": "Java 8で作ったアプリの `pom.xml` をJava 21で動くように直してください。\n\n- コンパイルの対象を `8` から **`21`** にする（`maven.compiler.release`）\n- JAXBがJDKから外れたので、依存を2つ足す\n\n| groupId | artifactId | version | scope |\n|---|---|---|---|\n| `javax.xml.bind` | `jaxb-api` | `2.3.1` | 書かない |\n| `org.glassfish.jaxb` | `jaxb-runtime` | `2.3.9` | `runtime` |\n\n- `log4j-core` の `2.14.1` には公開された脆弱性がある。**`2.26.1`** に上げる\n\n`jaxb-api` はコンパイルで使う宣言だけで、`jaxb-runtime` が実際に動く中身です。アプリのコードは `javax.xml.bind` のまま変えないので、`jakarta` のものは足しません。",
       "starterContent": "<project>\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>cafe</groupId>\n    <artifactId>order-app</artifactId>\n    <version>1.0.0</version>\n\n    <properties>\n        <maven.compiler.release>8</maven.compiler.release>\n    </properties>\n\n    <dependencies>\n        <dependency>\n            <groupId>org.apache.logging.log4j</groupId>\n            <artifactId>log4j-core</artifactId>\n            <version>2.14.1</version>\n        </dependency>\n        <!-- ここに、JAXBの依存を2つ足す -->\n    </dependencies>\n</project>\n",
       "artifact": {
         "path": "pom.xml",
@@ -283,16 +283,16 @@
         ]
       },
       "solution": "<project>\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>cafe</groupId>\n    <artifactId>order-app</artifactId>\n    <version>1.0.0</version>\n\n    <properties>\n        <maven.compiler.release>21</maven.compiler.release>\n    </properties>\n\n    <dependencies>\n        <dependency>\n            <groupId>org.apache.logging.log4j</groupId>\n            <artifactId>log4j-core</artifactId>\n            <version>2.26.1</version>\n        </dependency>\n        <dependency>\n            <groupId>javax.xml.bind</groupId>\n            <artifactId>jaxb-api</artifactId>\n            <version>2.3.1</version>\n        </dependency>\n        <dependency>\n            <groupId>org.glassfish.jaxb</groupId>\n            <artifactId>jaxb-runtime</artifactId>\n            <version>2.3.9</version>\n            <scope>runtime</scope>\n        </dependency>\n    </dependencies>\n</project>\n",
-      "solutionNote": "`jaxb-runtime` を忘れると、コンパイルは通り、動かしたときに「JAXBの実装が見つからない」という例外が出ます。バージョン3からは `jakarta.xml.bind` に名前が変わるので、`javax` のコードのままなら2.3系を選びます。実際の仕事では、3つの変更を別々のコミットにすると、問題が起きたときに原因を探しやすくなります。",
+      "solutionNote": "`jaxb-runtime` を忘れるとコンパイルは通り、動かしたときに「JAXBの実装が見つからない」という例外が出ます。バージョン3からは `jakarta.xml.bind` に名前が変わるので、`javax` のコードのままなら2.3系を選びます。実際の仕事では、3つの変更を別々のコミットにすると、問題が起きたときに原因を探しやすくなります。",
       "hints": [
-        "`<dependency>` の中に、`groupId` `artifactId` `version` を書きます。形は `log4j-core` と同じです。",
+        "`<dependency>` の中に `groupId` `artifactId` `version` を書きます。形は `log4j-core` と同じです。",
         "`jaxb-runtime` だけに `<scope>runtime</scope>` を足します。コンパイルには使わず、動かすときに要るという意味です。"
       ],
       "extraTasks": [
         {
           "kind": "applied",
           "type": "project",
-          "task": "Java 8では動いていた3つのクラスが、今のJavaでは別々の形で失敗します。**前と同じ結果になるように** 直してください。\n\n| ファイル | すること |\n|---|---|\n| `TicketCode.java` | 予約番号をBase64にする。消えた `sun.misc.BASE64Encoder` を、`java.util.Base64` に変える |\n| `NameCheck.java` | 名前の中の全角の空白を数える。`String` の中身をのぞくのをやめ、公開されたメソッドで書く |\n| `MenuFile.java` | メニューのファイルを読む。文字コードが `Windows-31J` だと書く |\n\nクラスとメソッドの名前、引数は変えません。`throws Exception` は、要らなくなったら外してかまいません。\n\nまず何も直さずに提出して、3つがどう失敗するかを見比べるのがおすすめです。必要なのはJDKだけです。",
+          "task": "Java 8では動いていた3つのクラスが、今のJavaでは別々の形で失敗します。**前と同じ結果になるように** 直してください。\n\n| ファイル | すること |\n|---|---|\n| `TicketCode.java` | 予約番号をBase64にする。消えた `sun.misc.BASE64Encoder` を `java.util.Base64` に変える |\n| `NameCheck.java` | 名前の中の全角の空白を数える。`String` の中身をのぞくのをやめ、公開されたメソッドで書く |\n| `MenuFile.java` | メニューのファイルを読む。文字コードが `Windows-31J` だと書く |\n\nクラスとメソッドの名前、引数は変えません。`throws Exception` は要らなくなったら外してかまいません。\n\nまず何も直さずに提出して、3つがどう失敗するかを見比べるのがおすすめです。必要なのはJDKだけです。",
           "project": {
             "name": "java8-upgrade-exercise",
             "source": "labs/legacy/java8-upgrade-exercise",
@@ -319,47 +319,47 @@
               }
             ]
           },
-          "solutionNote": "3つとも、気づくのが遅い順に危険です。`TicketCode` はコンパイルで止まり、`NameCheck` は動かせば例外が出ます。`MenuFile` は何も言わずに文字化けした名前を返すので、結果を見比べるまで分かりません。`BASE64Encoder` は76文字ごとに改行を入れていました。同じ改行が要る相手がいるなら、`Base64.getMimeEncoder()` を選びます（改行の文字は少し違います）。",
+          "solutionNote": "3つとも、気づくのが遅い順に危険です。`TicketCode` はコンパイルで止まり、`NameCheck` は動かせば例外が出ます。`MenuFile` は例外を出さずに文字化けした名前を返すので、結果を見比べるまで分かりません。`BASE64Encoder` は76文字ごとに改行を入れていました。同じ改行が要る相手がいるなら `Base64.getMimeEncoder()` を選びます（改行の文字は少し違います）。",
           "hints": [
-            "`Base64.getEncoder().encodeToString(バイト列)` で、改行の入らないBase64の文字列になります。`import java.util.Base64;` が要ります。",
-            "`String` を1文字ずつ見るには、`name.toCharArray()` か `name.charAt(i)` を使います。",
-            "`new FileReader(file, Charset.forName(\"Windows-31J\"))` と、2つ目の引数で文字コードを渡せます。"
+            "`Base64.getEncoder().encodeToString(バイト列)` で改行の入らないBase64の文字列になります。`import java.util.Base64;` が要ります。",
+            "`String` を1文字ずつ見るには `name.toCharArray()` か `name.charAt(i)` を使います。",
+            "`new FileReader(file, Charset.forName(\"Windows-31J\"))` と2つ目の引数で文字コードを渡せます。"
           ]
         }
       ],
       "quiz": [
         {
-          "question": "Java 8からJava 21に上げたら、起動のときに、使っているライブラリの中から `InaccessibleObjectException` が出ました。最初に考えることはどれですか？",
+          "question": "Java 8からJava 21に上げたら、起動のときに使っているライブラリの中から `InaccessibleObjectException` が出ました。最初に考えることはどれですか？",
           "choices": [
-            "JDKの内部のクラスを、依存として `pom.xml` に足す",
-            "`--release 8` でコンパイルし直して、元の動きに戻す",
-            "そのライブラリを、Java 21に対応したバージョンへ上げる",
-            "例外を `catch` して、何もせずに続ける"
+            "JDKの内部のクラスを依存として `pom.xml` に足す",
+            "`--release 8` でコンパイルし直して元の動きに戻す",
+            "そのライブラリをJava 21に対応したバージョンへ上げる",
+            "例外を `catch` して何もせずに続ける"
           ],
           "answer": 2,
-          "explanation": "この例外は、ライブラリがJDKの内部をリフレクションでのぞこうとして断られた印です。多くのライブラリは、のぞかない形に直したバージョンを出しています。内部のクラスは依存として足せません。断るのは動かすJVMなので、`--release` を下げても変わりません。握りつぶすと、そのライブラリの設定が終わらないまま動きます。"
+          "explanation": "この例外は、ライブラリがJDKの内部をリフレクションでのぞこうとして断られた印です。多くのライブラリはのぞかない形に直したバージョンを出しています。内部のクラスは依存として足せません。断るのは動かすJVMなので、`--release` を下げても変わりません。握りつぶすと、そのライブラリの設定が終わらないまま動きます。"
         },
         {
           "question": "Java 8では読めていた取引先のファイルが、Java 21では文字化けします。コードは `new FileReader(file)` です。正しい説明はどれですか？",
           "choices": [
             "以前はサーバーの設定に合わせて読んでいたが、今はUTF-8として読む",
-            "21の `FileReader` は、UTF-8のほかの文字コードを読めない",
-            "21では、ファイルを開く前に文字コードの変換が要る",
-            "ファイルを書いた側も、Java 21に上げないと読めない"
+            "Java 21の `FileReader` はUTF-8以外の文字コードを読めない",
+            "Java 21ではファイルを開く前に文字コードの変換が要る",
+            "ファイルを書いた側もJava 21に上げないと読めない"
           ],
           "answer": 0,
-          "explanation": "文字コードを書かないと既定のものが使われ、その既定が18からUTF-8に変わりました。読めなくなったのではなく、`new FileReader(file, Charset.forName(\"Windows-31J\"))` と書けば今までどおり読めます。ファイルを先に変換する必要も、相手のJavaを上げる必要もありません。"
+          "explanation": "文字コードを書かないと既定のものが使われ、その既定がJava 18からUTF-8に変わりました。読めなくなったのではなく、`new FileReader(file, Charset.forName(\"Windows-31J\"))` と書けば今までどおり読めます。ファイルを先に変換する必要も、相手のJavaを上げる必要もありません。"
         },
         {
-          "question": "使っているライブラリに、外からコードを動かされる弱点が公表されました。自分の `pom.xml` には、その名前が書かれていません。次にすることはどれですか？",
+          "question": "使っているライブラリに、外からコードを動かされる脆弱性が公表されました。自分の `pom.xml` にはその名前が書かれていません。次にすることはどれですか？",
           "choices": [
-            "書いていないなら使っていないので、何もしない",
-            "弱点の番号が、アプリのログに出ていないかを探す",
-            "次の定期的な更新まで待って、まとめて上げる",
-            "依存の木を出して、間接的に入っていないか調べる"
+            "書いていないなら使っていないので何もしない",
+            "脆弱性の番号がアプリのログに出ていないかを探す",
+            "次の定期的な更新まで待ってまとめて上げる",
+            "依存の木を出して間接的に入っていないか調べる"
           ],
           "answer": 3,
-          "explanation": "ライブラリは別のライブラリを連れてくるので、自分で書いていなくても入っていることがあります。だから、まず `mvn dependency:tree` で依存の木を調べます。弱点の番号は公表された側の整理番号で、アプリのログには出ません。外からコードを動かされる弱点は、見つけた人がすぐに試せるので、定期の更新を待ちません。"
+          "explanation": "ライブラリは別のライブラリを連れてくるので、自分で書いていなくても入っていることがあります。だから、まず `mvn dependency:tree` で依存の木を調べます。脆弱性の番号は公表された側の整理番号で、アプリのログには出ません。外からコードを動かされる脆弱性は見つけた人がすぐに試せるので、定期の更新を待ちません。"
         }
       ]
     },
@@ -369,10 +369,10 @@
       "objectiveIds": [
         "ch79-o3"
       ],
-      "explanation": "この回でできるようになること … **JSPのファイルを、HTML・Javaのコード・値の埋め込みに分けて読める。Strutsの設定から、URLで動くクラスと次に出る画面をたどれる**。\n\n## JSPは、HTMLの中にJavaが入ったファイル\n\n**JSP** は、画面を作るための古い仕組みです。サーバーが最初に使うときにサーブレットのコードへ変換し、コンパイルして動かします。中身は第22章のサーブレットと同じものです。\n\n```jsp\n<%@ taglib prefix=\"c\" uri=\"http://java.sun.com/jsp/jstl/core\" %>\n<h1><%= request.getAttribute(\"title\") %></h1>\n<% if (orders.isEmpty()) { %>\n  <p>注文はありません</p>\n<% } %>\n<c:forEach var=\"order\" items=\"${orders}\">\n  <li><c:out value=\"${order.customer}\"/> ${order.total}円</li>\n</c:forEach>\n```\n\n| 形 | 意味 |\n|---|---|\n| `<% … %>` | Javaのコードがそのまま動く（スクリプトレット） |\n| `<%= … %>` | 式の値を、その場所に出す |\n| `${…}` | リクエストなどに入れた値を出す（EL） |\n| `<c:forEach>` `<c:if>` `<c:out>` | くり返し・条件・出力のタグ（JSTL） |\n\n> ⚠️ 間違えやすい点 … `<%= … %>` も `${…}` も、**HTMLの記号を安全な形に変えません**。利用者が入力した名前に `<script>` が入っていると、そのまま動きます（第22章のXSS）。入力された値は `<c:out>` で出します。\n\n## Strutsは、URLと画面のつながりを設定ファイルに書く\n\n**Struts 1** は、JSPと組み合わせてよく使われたフレームワークです。どのURLで何が動くかは、Javaのコードではなく `struts-config.xml` に書いてあります。\n\n```xml\n<action path=\"/order/cancel\" name=\"cancelForm\"\n        type=\"cafe.web.CancelAction\">\n  <forward name=\"done\"  path=\"/WEB-INF/jsp/cancelDone.jsp\"/>\n  <forward name=\"error\" path=\"/WEB-INF/jsp/order.jsp\"/>\n</action>\n```\n\n```java\npublic ActionForward execute(ActionMapping mapping, ActionForm form,\n        HttpServletRequest request, HttpServletResponse response) {\n    CancelForm f = (CancelForm) form;          // 画面の入力が入っている\n    …\n    return mapping.findForward(\"done\");        // 設定の forward の名前\n}\n```\n\nたどる順番は、いつも同じです。\n\n```svg URLから画面まで。名前を頼りに、設定とコードを行き来する\n<svg viewBox=\"0 0 740 150\">\n  <rect class=\"fig-box\" x=\"10\" y=\"45\" width=\"140\" height=\"50\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"24\" y=\"66\">① URL</text>\n  <text class=\"fig-t-dim fig-small\" x=\"24\" y=\"84\">/order/cancel.do</text>\n  <line class=\"fig-line\" x1=\"152\" y1=\"70\" x2=\"192\" y2=\"70\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-accent\" x=\"196\" y=\"45\" width=\"160\" height=\"50\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"210\" y=\"66\">② struts-config.xml</text>\n  <text class=\"fig-t-dim fig-small\" x=\"210\" y=\"84\">path → type</text>\n  <line class=\"fig-line\" x1=\"358\" y1=\"70\" x2=\"398\" y2=\"70\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"402\" y=\"45\" width=\"150\" height=\"50\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"416\" y=\"66\">③ CancelAction</text>\n  <text class=\"fig-t-dim fig-small\" x=\"416\" y=\"84\">findForward(\"done\")</text>\n  <line class=\"fig-line\" x1=\"554\" y1=\"70\" x2=\"594\" y2=\"70\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"598\" y=\"45\" width=\"136\" height=\"50\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"610\" y=\"66\">④ cancelDone.jsp</text>\n  <text class=\"fig-t-dim fig-small\" x=\"610\" y=\"84\">画面を作る</text>\n  <path class=\"fig-line-accent\" d=\"M476 98 L476 126 L276 126 L276 100\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t-accent fig-small\" x=\"290\" y=\"142\">forwardの名前を、もう一度②で引く</text>\n</svg>\n```\n\n`cancel.do` の `.do` は、Strutsに渡すURLの印です。`web.xml` で決めるので、別の形のこともあります。\n\n## 移す前に、判断を取り出す\n\n古い画面では、業務の決まりが `Action` やJSPの中に直接書かれています。画面の仕組みごと書き直すと、決まりまで一緒に失いがちです。そこで、**先に決まりだけを、ふつうのJavaのクラスへ取り出します**。\n\n- `HttpServletRequest` や `ActionForm` を引数に取らない。値だけを受け取る\n- 結果は、画面の名前ではなく業務の言葉で返す\n- 元の `Action` は、そのクラスを呼ぶだけにする\n\n取り出したクラスにはテストを書けます。画面を新しくするときも、そのまま持っていけます。\n\n:::more Struts 1を使い続けてよいか（確認クイズに1問出ます）\nStruts 1の開発は2013年に終わり、弱点が見つかっても公式の直しは出ません。Struts 2は名前が似ていますが、作りが違う別のものです。差し替えるだけでは動かず、2のほうにも過去に大きな弱点が何度も見つかっているので、使うなら更新を続けます。\n\nすぐに移せないときは、使える人を社内に絞る、入力をサーブレットのフィルタで調べる、といった守りを外側に置きます。守りは時間を稼ぐもので、移さなくてよい理由にはなりません。\n:::",
+      "explanation": "この回でできるようになること … **JSPのファイルをHTML・Javaのコード・値の埋め込みに分けて読める。Strutsの設定からURLで動くクラスと次に出る画面をたどれる**。\n\n## JSPはHTMLの中にJavaが入ったファイル\n\n**JSP** は画面を作るための古い仕組みです。サーバーが最初に使うときにサーブレットのコードへ変換し、コンパイルして動かします。中身は第22章のサーブレットと同じものです。\n\n```jsp\n<%@ taglib prefix=\"c\" uri=\"http://java.sun.com/jsp/jstl/core\" %>\n<h1><%= request.getAttribute(\"title\") %></h1>\n<% if (orders.isEmpty()) { %>\n  <p>注文はありません</p>\n<% } %>\n<c:forEach var=\"order\" items=\"${orders}\">\n  <li><c:out value=\"${order.customer}\"/> ${order.total}円</li>\n</c:forEach>\n```\n\n| 形 | 意味 |\n|---|---|\n| `<% … %>` | Javaのコードがそのまま動く（スクリプトレット） |\n| `<%= … %>` | 式の値をその場所に出す |\n| `${…}` | リクエストなどに入れた値を出す（EL） |\n| `<c:forEach>` `<c:if>` `<c:out>` | くり返し・条件・出力のタグ（JSTL） |\n\n> ⚠️ 間違えやすい点 … `<%= … %>` も `${…}` も **HTMLの記号を安全な形に変えません**。利用者が入力した名前に `<script>` が入っていると、そのまま動きます（第22章のXSS）。入力された値は `<c:out>` で出します。\n\n## StrutsはURLと画面のつながりを設定ファイルに書く\n\n**Struts 1** はJSPと組み合わせてよく使われたフレームワークです。どのURLで何が動くかはJavaのコードではなく `struts-config.xml` に書いてあります。\n\n```xml\n<action path=\"/order/cancel\" name=\"cancelForm\"\n        type=\"cafe.web.CancelAction\">\n  <forward name=\"done\"  path=\"/WEB-INF/jsp/cancelDone.jsp\"/>\n  <forward name=\"error\" path=\"/WEB-INF/jsp/order.jsp\"/>\n</action>\n```\n\n```java\npublic ActionForward execute(ActionMapping mapping, ActionForm form,\n        HttpServletRequest request, HttpServletResponse response) {\n    CancelForm f = (CancelForm) form;          // 画面の入力が入っている\n    …\n    return mapping.findForward(\"done\");        // 設定の forward の名前\n}\n```\n\nたどる順番はいつも同じです。\n\n```svg URLから画面まで。名前を頼りに、設定とコードを行き来する\n<svg viewBox=\"0 0 740 150\">\n  <rect class=\"fig-box\" x=\"10\" y=\"45\" width=\"140\" height=\"50\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"24\" y=\"66\">① URL</text>\n  <text class=\"fig-t-dim fig-small\" x=\"24\" y=\"84\">/order/cancel.do</text>\n  <line class=\"fig-line\" x1=\"152\" y1=\"70\" x2=\"192\" y2=\"70\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-accent\" x=\"196\" y=\"45\" width=\"160\" height=\"50\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"210\" y=\"66\">② struts-config.xml</text>\n  <text class=\"fig-t-dim fig-small\" x=\"210\" y=\"84\">path → type</text>\n  <line class=\"fig-line\" x1=\"358\" y1=\"70\" x2=\"398\" y2=\"70\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"402\" y=\"45\" width=\"150\" height=\"50\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"416\" y=\"66\">③ CancelAction</text>\n  <text class=\"fig-t-dim fig-small\" x=\"416\" y=\"84\">findForward(\"done\")</text>\n  <line class=\"fig-line\" x1=\"554\" y1=\"70\" x2=\"594\" y2=\"70\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box\" x=\"598\" y=\"45\" width=\"136\" height=\"50\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"610\" y=\"66\">④ cancelDone.jsp</text>\n  <text class=\"fig-t-dim fig-small\" x=\"610\" y=\"84\">画面を作る</text>\n  <path class=\"fig-line-accent\" d=\"M476 98 L476 126 L276 126 L276 100\" marker-end=\"arrow-accent\"/>\n  <text class=\"fig-t-accent fig-small\" x=\"290\" y=\"142\">forwardの名前を、もう一度②で引く</text>\n</svg>\n```\n\n`cancel.do` の `.do` はStrutsに渡すURLの印です。`web.xml` で決めるので、別の形のこともあります。\n\n## 移す前に判断を取り出す\n\n古い画面では、業務の決まりが `Action` やJSPの中に直接書かれています。画面の仕組みごと書き直すと、決まりまで一緒に失いがちです。そこで、**先に決まりだけをふつうのJavaのクラスへ取り出します**。\n\n- `HttpServletRequest` や `ActionForm` を引数に取らない。値だけを受け取る\n- 結果は画面の名前ではなく業務の言葉で返す\n- 元の `Action` はそのクラスを呼ぶだけにする\n\n取り出したクラスにはテストを書けます。画面を新しくするときもそのまま持っていけます。\n\n:::more Struts 1を使い続けてよいか（確認クイズに1問出ます）\nStruts 1の開発は2013年に終わり、脆弱性が見つかっても公式の修正は出ません。Struts 2は名前が似ていますが、作りが違う別のものです。差し替えるだけでは動かず、2のほうにも過去に大きな脆弱性が何度も見つかっているので、使うなら更新を続けます。\n\nすぐに移せないときは、使える人を社内に絞る、入力をサーブレットのフィルタで調べる、といった対策を外側に置きます。こうした対策は時間を稼ぐもので、移さなくてよい理由にはなりません。\n:::",
       "kind": "practice",
       "type": "artifact",
-      "task": "予約の画面の、今の動きをメモに残します。下の設定とコードを読み、`survey.json` の空の所を埋めてください。\n\n```xml\n<action path=\"/reserve\" type=\"cafe.web.ReserveAction\" name=\"reserveForm\">\n  <forward name=\"ok\"   path=\"/WEB-INF/jsp/thanks.jsp\"/>\n  <forward name=\"full\" path=\"/WEB-INF/jsp/retry.jsp\"/>\n</action>\n```\n\n```java\n// ReserveAction の execute の中\nif (seats.left(f.getDay()) < f.getPeople()) {\n    return mapping.findForward(\"full\");\n}\n```\n\n```jsp\n<%-- retry.jsp --%>\n<p><c:out value=\"${reserveForm.name}\"/>様、満席です</p>\n<p>ご要望: ${reserveForm.memo}</p>\n```\n\n- `actionClass` … `/reserve.do` で動くクラス（パッケージも）\n- `screenWhenFull` … 席が足りないとき（JSPのパス）\n- `screenWhenExactlyFilled` … 残りの席と人数が **同じ** とき\n- `unsafeOutput` … 安全な形に変えずに出している項目（`name` か `memo`）",
+      "task": "予約画面の今の動きをメモに残します。下の設定とコードを読み、`survey.json` の空の所を埋めてください。\n\n```xml\n<action path=\"/reserve\" type=\"cafe.web.ReserveAction\" name=\"reserveForm\">\n  <forward name=\"ok\"   path=\"/WEB-INF/jsp/thanks.jsp\"/>\n  <forward name=\"full\" path=\"/WEB-INF/jsp/retry.jsp\"/>\n</action>\n```\n\n```java\n// ReserveAction の execute の中\nif (seats.left(f.getDay()) < f.getPeople()) {\n    return mapping.findForward(\"full\");\n}\n```\n\n```jsp\n<%-- retry.jsp --%>\n<p><c:out value=\"${reserveForm.name}\"/>様、満席です</p>\n<p>ご要望: ${reserveForm.memo}</p>\n```\n\n- `actionClass` … `/reserve.do` で動くクラス（パッケージも）\n- `screenWhenFull` … 席が足りないとき（JSPのパス）\n- `screenWhenExactlyFilled` … 残りの席と人数が **同じ** とき\n- `unsafeOutput` … 安全な形に変えずに出している項目（`name` か `memo`）",
       "starterContent": "{\n  \"url\": \"/reserve.do\",\n  \"actionClass\": \"\",\n  \"screenWhenFull\": \"\",\n  \"screenWhenExactlyFilled\": \"\",\n  \"unsafeOutput\": \"\"\n}\n",
       "artifact": {
         "path": "survey.json",
@@ -382,13 +382,13 @@
             "type": "jsonPointer",
             "expression": "/actionClass",
             "expected": "cafe.web.ReserveAction",
-            "message": "/reserve.do で動くクラスを、パッケージから書く"
+            "message": "/reserve.do で動くクラスをパッケージから書く"
           },
           {
             "type": "jsonPointer",
             "expression": "/screenWhenFull",
             "expected": "/WEB-INF/jsp/retry.jsp",
-            "message": "forwardの名前 full を、設定で引き直したJSPのパスを書く"
+            "message": "forwardの名前 full を設定で引き直したJSPのパスを書く"
           },
           {
             "type": "jsonPointer",
@@ -405,18 +405,18 @@
         ]
       },
       "solution": "{\n  \"url\": \"/reserve.do\",\n  \"actionClass\": \"cafe.web.ReserveAction\",\n  \"screenWhenFull\": \"/WEB-INF/jsp/retry.jsp\",\n  \"screenWhenExactlyFilled\": \"/WEB-INF/jsp/thanks.jsp\",\n  \"unsafeOutput\": \"memo\"\n}\n",
-      "solutionNote": "条件は `残り < 人数` なので、同じ数なら成り立たず、予約できます。このような境目は画面の説明書に書かれていないことが多いので、コードから読んで残します。`memo` は利用者が自由に書ける欄です。`<c:out value=\"${reserveForm.memo}\"/>` に直す必要があります。",
+      "solutionNote": "条件は `残り < 人数` なので、同じ数なら成り立たず予約できます。このような境目は画面の説明書に書かれていないことが多いので、コードから読んで残します。`memo` は利用者が自由に書ける欄です。`<c:out value=\"${reserveForm.memo}\"/>` に直す必要があります。",
       "hints": [
-        "`type` が動くクラスです。`findForward(\"full\")` の `full` を、`<forward name=\"full\" …>` で引きます。",
+        "`type` が動くクラスです。`findForward(\"full\")` の `full` を `<forward name=\"full\" …>` で引きます。",
         "残りが `4`、人数が `4` のとき、`4 < 4` は `false` です。`if` の中には入りません。"
       ],
       "extraTasks": [
         {
           "kind": "practice",
-          "task": "注文の取り消しを受け付ける `CancelAction` には、業務の決まりが直接書いてあります。**決まりだけを `CancelRule.check` に取り出してください**。\n\n- `CancelRule.check(String status, int hoursSinceOrder)` を作る。引数に `Request` や `CancelForm` は使わない\n- 返すのは、下の `Result` のどれか\n- `CancelAction.execute` は `check` を呼び、結果に合う画面の名前を返すだけにする。**画面の名前は今と同じ**\n\n| 今の決まり | `Result` | 画面 |\n|---|---|---|\n| 状態が `SHIPPED` | `SHIPPED` | `error` |\n| 注文から24時間を過ぎた | `TOO_LATE` | `error` |\n| どちらでもない | `OK` | `done` |\n\n両方に当たるときは、上の行を優先します。\n\n入力は、状態と、注文からの時間（`0` 以上の整数）です。書けたら、`main` のコメントを外してください。`PAID 30` なら、出力はこうです。\n\n```\n画面: error\n判断: TOO_LATE\n```",
+          "task": "注文の取り消しを受け付ける `CancelAction` には業務の決まりが直接書いてあります。**決まりだけを `CancelRule.check` に取り出してください**。\n\n- `CancelRule.check(String status, int hoursSinceOrder)` を作る。引数に `Request` や `CancelForm` は使わない\n- 返すのは下の `Result` のどれか\n- `CancelAction.execute` は `check` を呼び、結果に合う画面の名前を返すだけにする。**画面の名前は今と同じ**\n\n| 今の決まり | `Result` | 画面 |\n|---|---|---|\n| 状態が `SHIPPED` | `SHIPPED` | `error` |\n| 注文から24時間を過ぎた | `TOO_LATE` | `error` |\n| どちらでもない | `OK` | `done` |\n\n両方に当たるときは上の行を優先します。\n\n入力は、状態と注文からの時間（`0` 以上の整数）です。書けたら `main` のコメントを外してください。`PAID 30` なら、出力はこうです。\n\n```\n画面: error\n判断: TOO_LATE\n```",
           "starterCode": "import java.util.Scanner;\n\n// 練習用の、小さな代わりのクラス。本物はStrutsとサーブレットが用意する\nrecord CancelForm(String orderId) { }\n\nrecord Request(String status, int hours) {\n    Object getAttribute(String name) {\n        return name.equals(\"status\") ? status : hours;\n    }\n}\n\nenum Result { OK, SHIPPED, TOO_LATE }\n\n// ① class CancelRule に、static の check を書く\n\nclass CancelAction {\n    String execute(CancelForm form, Request request) {\n        // ② check を呼ぶ形に直す\n        String status = (String) request.getAttribute(\"status\");\n        int hours = (Integer) request.getAttribute(\"hours\");\n        if (status.equals(\"SHIPPED\")) {\n            return \"error\";\n        }\n        if (hours > 24) {\n            return \"error\";\n        }\n        return \"done\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String status = sc.next();\n        int hours = sc.nextInt();\n\n        String screen = new CancelAction().execute(new CancelForm(\"A-1\"), new Request(status, hours));\n        System.out.println(\"画面: \" + screen);\n        /* ①が書けたら、この行と、下の「ここまで」の行を消す\n        System.out.println(\"判断: \" + CancelRule.check(status, hours));\n        ここまで */\n    }\n}\n",
           "solution": "import java.util.Scanner;\n\n// 練習用の、小さな代わりのクラス。本物はStrutsとサーブレットが用意する\nrecord CancelForm(String orderId) { }\n\nrecord Request(String status, int hours) {\n    Object getAttribute(String name) {\n        return name.equals(\"status\") ? status : hours;\n    }\n}\n\nenum Result { OK, SHIPPED, TOO_LATE }\n\nclass CancelRule {\n    static Result check(String status, int hoursSinceOrder) {\n        if (status.equals(\"SHIPPED\")) {\n            return Result.SHIPPED;\n        }\n        if (hoursSinceOrder > 24) {\n            return Result.TOO_LATE;\n        }\n        return Result.OK;\n    }\n}\n\nclass CancelAction {\n    String execute(CancelForm form, Request request) {\n        String status = (String) request.getAttribute(\"status\");\n        int hours = (Integer) request.getAttribute(\"hours\");\n        Result result = CancelRule.check(status, hours);\n        return result == Result.OK ? \"done\" : \"error\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String status = sc.next();\n        int hours = sc.nextInt();\n\n        String screen = new CancelAction().execute(new CancelForm(\"A-1\"), new Request(status, hours));\n        System.out.println(\"画面: \" + screen);\n        System.out.println(\"判断: \" + CancelRule.check(status, hours));\n    }\n}\n",
-          "solutionNote": "`CancelRule` は、Strutsもサーブレットも知りません。だから、サーバーを立てずにテストでき、REST APIに作り直すときも1文字も変えずに使えます。今の画面は理由を区別せず `error` に進みますが、取り出した側では `SHIPPED` と `TOO_LATE` を分けておきました。新しい画面で理由を出したくなったときに、決まりを読み直さずに済みます。",
+          "solutionNote": "`CancelRule` はStrutsやサーブレットの型に依存していません。だから、サーバーを立てずにテストでき、REST APIに作り直すときも1文字も変えずに使えます。今の画面は理由を区別せず `error` に進みますが、取り出した側では `SHIPPED` と `TOO_LATE` を分けておきました。新しい画面で理由を出したくなったときに、決まりを読み直さずに済みます。",
           "visibleCases": [
             {
               "label": "24時間を過ぎた",
@@ -452,30 +452,30 @@
             }
           ],
           "hints": [
-            "`check` の中身は、今の2つの `if` を移して、返すものを `Result.SHIPPED` などに変えます。",
+            "`check` の中身は、今の2つの `if` を移して返すものを `Result.SHIPPED` などに変えます。",
             "`execute` の最後は `return result == Result.OK ? \"done\" : \"error\";` と書けます。"
           ]
         }
       ],
       "quiz": [
         {
-          "question": "JSPに `<p>${param.keyword} の検索結果</p>` とあります。`keyword` は、利用者が検索欄に入れた文字です。正しい説明はどれですか？",
+          "question": "JSPに `<p>${param.keyword} の検索結果</p>` とあります。`keyword` は利用者が検索欄に入れた文字です。正しい説明はどれですか？",
           "choices": [
             "ELは自動で安全な形に変えるので、このままでよい",
-            "`<%= … %>` に書き換えれば、安全な形に変わる",
-            "`<c:out>` を通さないと、入力した `<script>` が動く",
+            "`<%= … %>` に書き換えれば安全な形に変わる",
+            "`<c:out>` を通さないと入力した `<script>` が動く",
             "JSPはサーバーで動くので、入力したタグは消える"
           ],
           "answer": 2,
-          "explanation": "JSPの `${…}` は、値をそのままHTMLへ書き出します。`<%= … %>` も同じで、書き換えても変わりません。JSPが動くのはサーバーでも、できたHTMLを読むのはブラウザなので、タグは届いた先で動きます。`<c:out value=\"${param.keyword}\"/>` なら、`<` が `&lt;` に変わります。"
+          "explanation": "JSPの `${…}` は値をそのままHTMLへ書き出します。`<%= … %>` も同じで、書き換えても変わりません。JSPが動くのはサーバーでも、できたHTMLを読むのはブラウザなので、タグは届いた先で動きます。`<c:out value=\"${param.keyword}\"/>` なら `<` が `&lt;` に変わります。"
         },
         {
           "question": "Struts 1の画面で、あるボタンを押すと何が動くのかを調べます。最初に見る所はどれですか？",
           "choices": [
-            "押したときのURLを、`struts-config.xml` の `path` から探す",
-            "JSPの名前と同じ名前の、Javaのクラスを探す",
-            "名前が `Action` で終わるクラスを、上から順に全部読む",
-            "データベースの表から、更新された列を探す"
+            "押したときのURLを `struts-config.xml` の `path` から探す",
+            "JSPの名前と同じ名前のJavaのクラスを探す",
+            "名前が `Action` で終わるクラスを上から順に全部読む",
+            "データベースの表から更新された列を探す"
           ],
           "answer": 0,
           "explanation": "URLとクラスのつながりは `struts-config.xml` に書いてあるので、`path` を引けば `type` に動くクラスが出ています。JSPとクラスの名前が同じである決まりはありません。クラスを全部読むと、関係のない画面まで読むことになります。表を見れば更新の結果は分かりますが、どのコードが変えたかは分かりません。"
@@ -483,13 +483,13 @@
         {
           "question": "社内の画面がStruts 1で動いています。今年は作り直す予算がありません。いちばんよい扱いはどれですか？",
           "choices": [
-            "動いているので、そのままにして記録もしない",
-            "ライブラリのファイルだけを、Struts 2に差し替える",
-            "直しは公式が出してくれるので、更新を待つ",
-            "使える人を絞るなどの守りを置き、移す計画を残す"
+            "動いているのでそのままにして記録もしない",
+            "ライブラリのファイルだけをStruts 2に差し替える",
+            "修正は公式が出してくれるので更新を待つ",
+            "使える人を絞るなどの対策を置き、移す計画を残す"
           ],
           "answer": 3,
-          "explanation": "Struts 1の開発は終わっているので、弱点が見つかっても公式の直しは出ません。だから、使える範囲を絞って危険を減らし、いつ移すかを決めておきます。Struts 2は作りが違い、差し替えても動きません。何も残さないと、次に担当する人が危険に気づけません。"
+          "explanation": "Struts 1の開発は終わっているので、脆弱性が見つかっても公式の修正は出ません。だから使える範囲を絞って危険を減らし、いつ移すかを決めておきます。Struts 2は作りが違い、差し替えても動きません。何も残さないと、次に担当する人が危険に気づけません。"
         }
       ]
     },
@@ -499,10 +499,10 @@
       "objectiveIds": [
         "ch79-o4"
       ],
-      "explanation": "この回でできるようになること … **MyBatisのインターフェースとXMLを対応させて読める。`#{}` と `${}` の違いが分かり、入力された条件だけを付けた検索を安全に書ける**。\n\n## SQLを、XMLに分けて書く\n\n**MyBatis** は、SQLを自分で書き、結果をオブジェクトに詰める所だけを任せるライブラリです。JPA（第26章）のようにSQLを作ってはくれません。日本の業務システムでは、今もよく使われています。\n\nJavaの側には、メソッドの形だけがあります。\n\n```java\npublic interface OrderMapper {\n    List<Order> findByCustomer(String customer);\n}\n```\n\n中身のSQLは、同じ名前のXMLにあります。**`namespace` がインターフェース、`id` がメソッド** に対応します。\n\n```xml\n<mapper namespace=\"cafe.legacy.OrderMapper\">\n  <select id=\"findByCustomer\" resultType=\"cafe.legacy.Order\">\n    SELECT id, customer, total FROM orders\n    WHERE customer = #{customer}\n  </select>\n</mapper>\n```\n\n画面の動きを調べるときは、呼んでいるメソッドの名前でXMLを検索します。\n\n## `#{}` は値、`${}` はSQLの文字\n\n| 書き方 | 起きること | 使う所 |\n|---|---|---|\n| `#{customer}` | `?` に変わり、値として渡る（第24章の `PreparedStatement`） | 入力された値は、全部こちら |\n| `${customer}` | 文字が、そのままSQLに埋め込まれる | 利用者の入力には使わない |\n\n`${}` に入力を渡すと、`' OR '1'='1` のような文字がSQLの一部になります（SQLインジェクション）。名前に `'` が入っているだけの人も、検索でエラーになります。\n\nあいまい検索は、`%` をSQLの側でつなぎます。\n\n```xml\ncustomer LIKE CONCAT('%', #{customer}, '%')\n```\n\n> ⚠️ 間違えやすい点 … `ORDER BY` の列の名前は `?` にできないので、`${sort}` と書かれていることがよくあります。画面から届いた文字を、そこへ渡してはいけません。下のように、**使ってよい並べ方を並べておき、その中から選びます**。\n\n## 入力された条件だけを付ける\n\n検索画面では、どの欄が埋まるか決まっていません。MyBatisでは、タグで条件を組み立てます。\n\n```xml\nSELECT id, customer, total FROM orders\n<where>\n  <if test=\"customer != null and customer != ''\">\n    customer = #{customer}\n  </if>\n  <if test=\"minTotal != null\">\n    AND total >= #{minTotal}\n  </if>\n</where>\nORDER BY\n<choose>\n  <when test=\"sort == 'total'\">total DESC, id</when>\n  <otherwise>id</otherwise>\n</choose>\n```\n\n- `<if>` … 条件が成り立つときだけ、中の文字を足す\n- `<where>` … 中身があれば `WHERE` を付け、先頭に余った `AND` を消す。中身が無ければ何も書かない\n- `<foreach>` … リストの要素を並べて、`(?, ?, ?)` を作る\n- `<choose>` … 最初に当てはまった1つだけを使う\n\n画面の空欄は、`null` ではなく **空文字** で届くことが多いので、文字列は両方を調べます。リストは、空だと `IN` のあとが無くなってSQLが壊れるので、`<if>` で包みます。\n\nXMLの中では `<` をそのまま書けません。`&lt;` にします。`>` はそのまま書けます。\n\n:::more ストアドプロシージャを呼んでいたら（確認クイズに1問出ます）\n業務の決まりが、Javaではなくデータベースの中のプログラム（**ストアドプロシージャ**）に書いてあるシステムもあります。\n\n```xml\n<update id=\"closeMonth\" statementType=\"CALLABLE\">\n  {call close_month(#{month})}\n</update>\n```\n\nJDBCでは `connection.prepareCall(\"{call close_month(?)}\")` と書きます。この形を見たら、**Javaだけを読んでも動きの全部は分かりません**。データベースの側の中身も、管理しているSQLのファイルか、DBの管理画面から読みます。\n\n移すときは、1つずつJavaへ書き直して、結果を比べます（次の回）。大量の行を1回で処理しているものは、Javaに移すと1行ずつのやりとりになって遅くなることがあります。\n:::",
+      "explanation": "この回でできるようになること … **MyBatisのインターフェースとXMLを対応させて読める。`#{}` と `${}` の違いが分かり、入力された条件だけを付けた検索を安全に書ける**。\n\n## SQLをXMLに分けて書く\n\n**MyBatis** は、SQLを自分で書き、結果をオブジェクトに詰める所だけを任せるライブラリです。JPA（第26章）のようにSQLを作ってはくれません。日本の業務システムでは今もよく使われています。\n\nJavaの側にはメソッドの形だけがあります。\n\n```java\npublic interface OrderMapper {\n    List<Order> findByCustomer(String customer);\n}\n```\n\n中身のSQLは同じ名前のXMLにあります。**`namespace` がインターフェース、`id` がメソッド** に対応します。\n\n```xml\n<mapper namespace=\"cafe.legacy.OrderMapper\">\n  <select id=\"findByCustomer\" resultType=\"cafe.legacy.Order\">\n    SELECT id, customer, total FROM orders\n    WHERE customer = #{customer}\n  </select>\n</mapper>\n```\n\n画面の動きを調べるときは、呼んでいるメソッドの名前でXMLを検索します。\n\n## `#{}` は値、`${}` はSQLの文字\n\n| 書き方 | 起きること | 使う所 |\n|---|---|---|\n| `#{customer}` | `?` に変わり、値として渡る（第24章の `PreparedStatement`） | 入力された値は全部こちら |\n| `${customer}` | 文字がそのままSQLに埋め込まれる | 利用者の入力には使わない |\n\n`${}` に入力を渡すと、`' OR '1'='1` のような文字がSQLの一部になります（SQLインジェクション）。名前に `'` が入っているだけの人も検索でエラーになります。\n\nあいまい検索は `%` をSQLの側でつなぎます。\n\n```xml\ncustomer LIKE CONCAT('%', #{customer}, '%')\n```\n\n> ⚠️ 間違えやすい点 … `ORDER BY` の列の名前は `?` にできないので、`${sort}` と書かれていることがよくあります。画面から届いた文字をそこへ渡してはいけません。下のように、**使ってよい並べ方を並べておき、その中から選びます**。\n\n## 入力された条件だけを付ける\n\n検索画面ではどの欄が埋まるか決まっていません。MyBatisではタグで条件を組み立てます。\n\n```xml\nSELECT id, customer, total FROM orders\n<where>\n  <if test=\"customer != null and customer != ''\">\n    customer = #{customer}\n  </if>\n  <if test=\"minTotal != null\">\n    AND total >= #{minTotal}\n  </if>\n</where>\nORDER BY\n<choose>\n  <when test=\"sort == 'total'\">total DESC, id</when>\n  <otherwise>id</otherwise>\n</choose>\n```\n\n- `<if>` … 条件が成り立つときだけ中の文字を足す\n- `<where>` … 中身があれば `WHERE` を付け、先頭に余った `AND` を消す。中身が無ければ何も書かない\n- `<foreach>` … リストの要素を並べて `(?, ?, ?)` を作る\n- `<choose>` … 最初に当てはまった1つだけを使う\n\n画面の空欄は `null` ではなく **空文字** で届くことが多いので、文字列は両方を調べます。リストは空だと `IN` のあとが無くなってSQLの構文エラーになるので、`<if>` で包みます。\n\nXMLの中では `<` をそのまま書けません。`&lt;` にします。`>` はそのまま書けます。\n\n:::more ストアドプロシージャを呼んでいたら（確認クイズに1問出ます）\n業務の決まりがJavaではなくデータベースの中のプログラム（**ストアドプロシージャ**）に書いてあるシステムもあります。\n\n```xml\n<update id=\"closeMonth\" statementType=\"CALLABLE\">\n  {call close_month(#{month})}\n</update>\n```\n\nJDBCでは `connection.prepareCall(\"{call close_month(?)}\")` と書きます。この形を見たら、**Javaだけを読んでも動きの全部は分かりません**。データベースの側の中身も、管理しているSQLのファイルかDBの管理画面から読みます。\n\n移すときは1つずつJavaへ書き直して結果を比べます（次の回）。大量の行を1回で処理しているものは、Javaに移すと1行ずつのやりとりになって遅くなることがあります。\n:::",
       "kind": "practice",
       "type": "project",
-      "task": "注文の検索を、**本物のMyBatis** で動かします。データベースはメモリ上のH2なので、Dockerは要りません。JDK 21以上とMavenを使います。\n\n`OrderMapper.xml` の、TODOの3か所を直してください。\n\n1. `${customer}` をやめ、値として渡す。名前の一部で探す動きは残す\n2. **入力された条件だけを付ける**。`customer` は `null` か空文字、`minTotal` は `null`、`statuses` は空のリストのときに、条件を付けない。1つも無ければ全件を返す\n3. 並べ方を、`sort` の値で選ぶ\n\n| `sort` | 並べ方 |\n|---|---|\n| `total` | 金額の高い順。同じ金額なら `id` の順 |\n| ほか（`null` も） | `id` の順 |\n\n条件の項目は `OrderSearch.java` にあります。列の名前は `id` `customer` `status` `total` です。",
+      "task": "注文の検索を **本物のMyBatis** で動かします。データベースはメモリ上のH2なので、Dockerは要りません。JDK 21以上とMavenを使います。\n\n`OrderMapper.xml` のTODOの3か所を直してください。\n\n1. `${customer}` をやめ、値として渡す。名前の一部で探す動きは残す\n2. **入力された条件だけを付ける**。`customer` は `null` か空文字、`minTotal` は `null`、`statuses` は空のリストのときに条件を付けない。1つも無ければ全件を返す\n3. 並べ方を `sort` の値で選ぶ\n\n| `sort` | 並べ方 |\n|---|---|\n| `total` | 金額の高い順。同じ金額なら `id` の順 |\n| ほか（`null` も） | `id` の順 |\n\n条件の項目は `OrderSearch.java` にあります。列の名前は `id` `customer` `status` `total` です。",
       "project": {
         "name": "mybatis-exercise",
         "source": "labs/legacy/mybatis-exercise",
@@ -525,7 +525,7 @@
           }
         ]
       },
-      "solutionNote": "`<where>` が先頭の `AND` を消してくれるので、どの条件が最初になっても同じ書き方で済みます。`<choose>` の中には、自分で書いたSQLの文字しか出てきません。画面から何が届いても、SQLになるのは `total DESC, id` か `id` のどちらかです。",
+      "solutionNote": "`<where>` が先頭の `AND` を消してくれるので、どの条件が最初になっても同じ書き方で済みます。`<choose>` の中には自分で書いたSQLの文字しか出てきません。画面から何が届いても、SQLになるのは `total DESC, id` か `id` のどちらかです。",
       "hints": [
         "名前の条件は `<if test=\"customer != null and customer != ''\">` の中に `customer LIKE CONCAT('%', #{customer}, '%')` と書きます。",
         "`status IN <foreach …>` の全体を `<if test=\"statuses != null and !statuses.isEmpty()\">` で包みます。",
@@ -534,10 +534,10 @@
       "extraTasks": [
         {
           "kind": "practice",
-          "task": "MyBatisを使っていないシステムでは、同じことをJavaで書きます。`build` を完成させ、`PreparedStatement` に渡すSQLと値を作ってください。\n\n- 始まりは `SELECT id FROM orders`\n- 入力された条件だけを、`name` `minTotal` `maxTotal` の順に ` AND ` でつなぐ。1つも無ければ `WHERE` を付けない\n\n| 入力 | 足す条件 | 値 |\n|---|---|---|\n| `name` が空でない | `customer = ?` | `name` |\n| `minTotal` が `null` でない | `total >= ?` | `minTotal` |\n| `maxTotal` が `null` でない | `total <= ?` | `maxTotal` |\n\n値は、`?` と同じ順番で `params` に入れます。**入力の文字を、SQLにつなげてはいけません。**\n\n入力は `name minTotal maxTotal` の順で、`-` は入力なしです。`yamada - 3000` なら、出力はこうです。\n\n```\nSELECT id FROM orders WHERE customer = ? AND total <= ?\n[yamada, 3000]\n```",
+          "task": "MyBatisを使っていないシステムでは同じことをJavaで書きます。`build` を完成させ、`PreparedStatement` に渡すSQLと値を作ってください。\n\n- 始まりは `SELECT id FROM orders`\n- 入力された条件だけを `name` `minTotal` `maxTotal` の順に ` AND ` でつなぐ。1つも無ければ `WHERE` を付けない\n\n| 入力 | 足す条件 | 値 |\n|---|---|---|\n| `name` が空でない | `customer = ?` | `name` |\n| `minTotal` が `null` でない | `total >= ?` | `minTotal` |\n| `maxTotal` が `null` でない | `total <= ?` | `maxTotal` |\n\n値は `?` と同じ順番で `params` に入れます。**入力の文字をSQLにつなげてはいけません。**\n\n入力は `name minTotal maxTotal` の順で、`-` は入力なしです。`yamada - 3000` なら、出力はこうです。\n\n```\nSELECT id FROM orders WHERE customer = ? AND total <= ?\n[yamada, 3000]\n```",
           "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    record Query(String sql, List<Object> params) { }\n\n    static Query build(String name, Integer minTotal, Integer maxTotal) {\n        String sql = \"SELECT id FROM orders\";\n        List<String> conditions = new ArrayList<>();\n        List<Object> params = new ArrayList<>();\n        // TODO: 入力された条件だけを conditions と params に足し、sql につなぐ\n\n        return new Query(sql, params);\n    }\n\n    static Integer number(String text) {\n        return text.equals(\"-\") ? null : Integer.valueOf(text);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        Query query = build(name.equals(\"-\") ? \"\" : name, number(sc.next()), number(sc.next()));\n        System.out.println(query.sql());\n        System.out.println(query.params());\n    }\n}\n",
           "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    record Query(String sql, List<Object> params) { }\n\n    static Query build(String name, Integer minTotal, Integer maxTotal) {\n        String sql = \"SELECT id FROM orders\";\n        List<String> conditions = new ArrayList<>();\n        List<Object> params = new ArrayList<>();\n        if (!name.isEmpty()) {\n            conditions.add(\"customer = ?\");\n            params.add(name);\n        }\n        if (minTotal != null) {\n            conditions.add(\"total >= ?\");\n            params.add(minTotal);\n        }\n        if (maxTotal != null) {\n            conditions.add(\"total <= ?\");\n            params.add(maxTotal);\n        }\n        if (!conditions.isEmpty()) {\n            sql += \" WHERE \" + String.join(\" AND \", conditions);\n        }\n        return new Query(sql, params);\n    }\n\n    static Integer number(String text) {\n        return text.equals(\"-\") ? null : Integer.valueOf(text);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String name = sc.next();\n        Query query = build(name.equals(\"-\") ? \"\" : name, number(sc.next()), number(sc.next()));\n        System.out.println(query.sql());\n        System.out.println(query.params());\n    }\n}\n",
-          "solutionNote": "SQLにつなぐのは、自分で書いた `customer = ?` のような決まった文字だけです。入力は全部 `params` に入ります。実行するときは、`params` を前から順に `setObject(1, …)`、`setObject(2, …)` と渡します。条件と値を同じ `if` の中で足しておけば、`?` の数と値の数がずれません。",
+          "solutionNote": "SQLにつなぐのは自分で書いた `customer = ?` のような決まった文字だけです。入力は全部 `params` に入ります。実行するときは `params` を前から順に `setObject(1, …)`、`setObject(2, …)` と渡します。条件と値を同じ `if` の中で足しておけば、`?` の数と値の数がずれません。",
           "visibleCases": [
             {
               "label": "名前と上限",
@@ -573,22 +573,22 @@
             }
           ],
           "hints": [
-            "1つの条件につき、`conditions.add(\"customer = ?\");` と `params.add(name);` の2つを足します。",
-            "最後に、`conditions` が空でなければ `\" WHERE \" + String.join(\" AND \", conditions)` を `sql` に足します。"
+            "1つの条件につき `conditions.add(\"customer = ?\");` と `params.add(name);` の2つを足します。",
+            "最後に `conditions` が空でなければ `\" WHERE \" + String.join(\" AND \", conditions)` を `sql` に足します。"
           ]
         }
       ],
       "quiz": [
         {
-          "question": "MyBatisのXMLに `WHERE email = '${email}'` とあります。利用者が入力欄に `' OR '1'='1` と入れると、どうなりますか？",
+          "question": "MyBatisのXMLに `WHERE email = '${email}'` とあります。利用者が入力欄に `' OR '1'='1` と入れるとどうなりますか？",
           "choices": [
             "引用符で囲んであるので、ただの文字として探す",
-            "MyBatisが `?` に変えるので、0件になる",
+            "MyBatisが `?` に変えるので0件になる",
             "条件がいつも成り立ち、全員の行が返る",
-            "XMLの形が壊れて、アプリが起動しなくなる"
+            "XMLの形が壊れてアプリが起動しなくなる"
           ],
           "answer": 2,
-          "explanation": "`${}` は文字をそのまま埋め込むので、SQLは `WHERE email = '' OR '1'='1'` になり、全部の行に当てはまります。引用符で囲んでも、入力の中の `'` で閉じられてしまいます。`?` に変わるのは `#{}` のほうです。XMLは入力の前に読み終わっているので、形は壊れません。"
+          "explanation": "`${}` は文字をそのまま埋め込むので、SQLは `WHERE email = '' OR '1'='1'` になり、全部の行に当てはまります。引用符で囲んでも入力の中の `'` で閉じられてしまいます。`?` に変わるのは `#{}` のほうです。XMLは入力の前に読み終わっているので、形は壊れません。"
         },
         {
           "question": "`<where>` の中に `<if>` が3つあり、3つとも条件が成り立ちませんでした。できるSQLはどれですか？",
@@ -599,33 +599,33 @@
             "SQLは作られず、空のリストが返る"
           ],
           "answer": 0,
-          "explanation": "`<where>` は、中身があるときだけ `WHERE` を書きます。中身が無ければ何も書かないので、エラーにはならず、全件を探します。0件にする条件も足されませんし、SQLの実行も止まりません。件数の多い表では、条件が1つも無いときに断るか、上限を付けるかを決めておきます。"
+          "explanation": "`<where>` は中身があるときだけ `WHERE` を書きます。中身が無ければ何も書かないので、エラーにはならず全件を探します。0件にする条件も足されませんし、SQLの実行も止まりません。件数の多い表では、条件が1つも無いときに断るか上限を付けるかを決めておきます。"
         },
         {
           "question": "画面の動きを調べていたら、Mapperに `{call close_month(#{month})}` とありました。次に読むものはどれですか？",
           "choices": [
-            "`close_month` という名前の、Javaのメソッド",
-            "データベースに置いてある、`close_month` の中身",
-            "MyBatisが自動で作った、`close_month` のSQL",
-            "`web.xml` にある、`close_month` のURLの設定"
+            "`close_month` という名前のJavaのメソッド",
+            "データベースに置いてある `close_month` の中身",
+            "MyBatisが自動で作った `close_month` のSQL",
+            "`web.xml` にある `close_month` のURLの設定"
           ],
           "answer": 1,
-          "explanation": "`{call …}` は、データベースの中のプログラム（ストアドプロシージャ）を呼ぶ書き方です。中身はJavaの側には無く、データベースに置いてあります。MyBatisは呼び出すだけで、中身を作りません。URLの設定とも関係ありません。"
+          "explanation": "`{call …}` はデータベースの中のプログラム（ストアドプロシージャ）を呼ぶ書き方です。中身はJavaの側には無く、データベースに置いてあります。MyBatisは呼び出すだけで中身を作りません。URLの設定とも関係ありません。"
         }
       ]
     },
     {
       "id": "79-5",
-      "title": "止めずに、少しずつ置き換える",
+      "title": "止めずに少しずつ置き換える",
       "objectiveIds": [
         "ch79-o5"
       ],
-      "explanation": "この回でできるようになること … **機能ごとに少しずつ新しいシステムへ移す形を作れる。新旧の結果を並べて比べ、利用者の一部から切り替えられる**。\n\n## 全部を作り直してから切り替えると、失敗が大きい\n\n古いシステムを2年かけて全部作り直し、ある日まとめて切り替える。分かりやすい進め方ですが、危ない所が3つあります。\n\n- 切り替えるまで、作ったものが役に立つか分からない\n- 作っている間も古いほうに変更が入り、追いかけ続けることになる\n- 当日に問題が出ると、**何が原因か分からないまま** 全部を戻すことになる\n\nそこで、入り口を1つ作り、**機能を1つずつ** 新しいほうへ移します。古い木につるが巻き付いて、やがて入れ替わる様子にたとえて、**ストラングラーパターン** と呼びます。\n\n```svg 入り口で、機能ごとに新旧へ振り分ける\n<svg viewBox=\"0 0 740 160\">\n  <rect class=\"fig-box\" x=\"10\" y=\"55\" width=\"110\" height=\"50\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"38\" y=\"85\">利用者</text>\n  <line class=\"fig-line\" x1=\"122\" y1=\"80\" x2=\"172\" y2=\"80\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-accent\" x=\"176\" y=\"50\" width=\"150\" height=\"60\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"212\" y=\"76\">入り口</text>\n  <text class=\"fig-t-dim fig-small\" x=\"196\" y=\"96\">URLを見て分ける</text>\n  <line class=\"fig-line-accent\" x1=\"328\" y1=\"68\" x2=\"420\" y2=\"36\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line\" x1=\"328\" y1=\"92\" x2=\"420\" y2=\"124\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-ok\" x=\"424\" y=\"12\" width=\"300\" height=\"48\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"440\" y=\"32\">新しいシステム</text>\n  <text class=\"fig-t-dim fig-small\" x=\"440\" y=\"50\">/menu は移した。/orders を一部の人から</text>\n  <rect class=\"fig-box\" x=\"424\" y=\"100\" width=\"300\" height=\"48\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"440\" y=\"120\">古いシステム</text>\n  <text class=\"fig-t-dim fig-small\" x=\"440\" y=\"138\">/orders の残り、/invoices など</text>\n</svg>\n```\n\n入り口は、リバースプロキシやAPIゲートウェイの設定で作れます。全部を古いほうへ流す入り口を先に置き、動くことを確かめてから、移し始めます。\n\n## 1つの機能を移す順番\n\n1. 今の動きを記録する（`76-7`）。見るだけの機能から始める\n2. 新しいほうを作る\n3. **並べて動かす** … 利用者には古い結果を返し、裏で新しい結果と比べる\n4. 違いが無くなったら、**一部の利用者だけ** 新しいほうへ切り替える\n5. 割合を広げ、全員になったら、古いほうの機能を消す\n\n5の「消す」までが1つの仕事です。残しておくと、両方を直し続けることになります。\n\n## 並べて動かすときの決まり\n\n新しいほうは、まだ信用できません。利用者に迷惑をかけない形にします。\n\n- 返すのは **いつも古い結果**。新しいほうが例外を出しても、遅くても、利用者には影響させない\n- 違いは、入力と一緒に記録する。秘密の値は伏せる（`29-3`）\n- **書き込む機能は、そのまま並べない**。注文や請求が2回起きる。書く手前の、計算の結果だけを比べる\n\n> ⚠️ 間違えやすい点 … 一部の人だけを切り替えるときは、毎回くじを引いてはいけません。同じ人が押すたびに、新旧の画面を行ったり来たりします。**利用者の番号から決めれば**、同じ人はいつも同じ側になります。割合を上げたときも、前から新しい側にいた人はそのままです。\n\n## データの持ち主は、1つにする\n\n新旧の両方が同じ表を書き換えると、片方の決まりを守らない行が入ります。機能を移すときは、**その表を書き換えるのはどちらか** を決めます。もう一方は、読むだけか、APIで頼みます。表の形を変えるなら、足して、両方書いて、読み替えて、消す順です（第54章）。\n\n本番で切り替える当日の手順と、戻す条件の決め方は、第75章で学びます。\n\n:::more 違いが見つかったら、新しいほうの間違いとは限らない（確認クイズに1問出ます）\n違いには、3つの種類があります。\n\n| 種類 | 例 | すること |\n|---|---|---|\n| 新しいほうの間違い | 割引の対象が1つ抜けた | 直して、もう一度比べる |\n| 古いほうの間違い | 2月29日だけ料金がずれていた | 使っている人に確かめて、どちらに合わせるか決める |\n| 比べ方の問題 | 並び順が違うだけ、時刻が1秒違う | 比べる前に形をそろえる |\n\n全部を「新しいほうが悪い」と決めて直すと、古い間違いまで引き継ぎます。反対に「古いほうの間違いだろう」と勝手に決めると、だれかが頼っていた動きを壊します。\n:::",
+      "explanation": "この回でできるようになること … **機能ごとに少しずつ新しいシステムへ移す形を作れる。新旧の結果を並べて比べ、利用者の一部から切り替えられる**。\n\n## 全部を作り直してから切り替えると失敗が大きい\n\n古いシステムを2年かけて全部作り直し、ある日まとめて切り替える。分かりやすい進め方ですが、危ない所が3つあります。\n\n- 切り替えるまで、作ったものが役に立つか分からない\n- 作っている間も古いほうに変更が入り、追いかけ続けることになる\n- 当日に問題が出ると、**何が原因か分からないまま** 全部を戻すことになる\n\nそこで、通信を振り分けるリバースプロキシやAPIゲートウェイを1つ手前に置き、**機能を1つずつ** 新しいほうへ移します。古い木につるが巻き付いてやがて入れ替わる様子にたとえて、**ストラングラーパターン** と呼びます。\n\n```svg 手前の振り分け役で、機能ごとに新旧へ振り分ける\n<svg viewBox=\"0 0 740 160\">\n  <rect class=\"fig-box\" x=\"10\" y=\"55\" width=\"110\" height=\"50\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"38\" y=\"85\">利用者</text>\n  <line class=\"fig-line\" x1=\"122\" y1=\"80\" x2=\"172\" y2=\"80\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-accent\" x=\"176\" y=\"50\" width=\"150\" height=\"60\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"202\" y=\"76\">プロキシ</text>\n  <text class=\"fig-t-dim fig-small\" x=\"196\" y=\"96\">URLを見て分ける</text>\n  <line class=\"fig-line-accent\" x1=\"328\" y1=\"68\" x2=\"420\" y2=\"36\" marker-end=\"arrow-accent\"/>\n  <line class=\"fig-line\" x1=\"328\" y1=\"92\" x2=\"420\" y2=\"124\" marker-end=\"arrow\"/>\n  <rect class=\"fig-box-ok\" x=\"424\" y=\"12\" width=\"300\" height=\"48\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"440\" y=\"32\">新しいシステム</text>\n  <text class=\"fig-t-dim fig-small\" x=\"440\" y=\"50\">/menu は移した。/orders を一部の人から</text>\n  <rect class=\"fig-box\" x=\"424\" y=\"100\" width=\"300\" height=\"48\" rx=\"6\"/>\n  <text class=\"fig-t fig-small\" x=\"440\" y=\"120\">古いシステム</text>\n  <text class=\"fig-t-dim fig-small\" x=\"440\" y=\"138\">/orders の残り、/invoices など</text>\n</svg>\n```\n\nまずは全部を古いほうへ流す状態でプロキシやゲートウェイを置き、動くことを確かめてから移し始めます。\n\n## 1つの機能を移す順番\n\n1. 今の動きを記録する（`76-7`）。見るだけの機能から始める\n2. 新しいほうを作る\n3. **並べて動かす** … 利用者には古い結果を返し、裏で新しい結果と比べる\n4. 違いが無くなったら、**一部の利用者だけ** 新しいほうへ切り替える\n5. 割合を広げ、全員になったら古いほうの機能を消す\n\n5の「消す」までが1つの仕事です。残しておくと両方を直し続けることになります。\n\n## 並べて動かすときの決まり\n\n新しいほうはまだ信用できません。利用者に迷惑をかけない形にします。\n\n- 返すのは **いつも古い結果**。新しいほうが例外を出しても遅くても、利用者には影響させない\n- 違いは入力と一緒に記録する。秘密の値は伏せる（`29-3`）\n- **書き込む機能はそのまま並べない**。注文や請求が2回起きる。書く手前の計算の結果だけを比べる\n\n> ⚠️ 間違えやすい点 … 一部の人だけを切り替えるときは、毎回くじを引いてはいけません。同じ人が押すたびに新旧の画面を行ったり来たりします。**利用者の番号から決めれば**、同じ人はいつも同じ側になります。割合を上げたときも、前から新しい側にいた人はそのままです。\n\n## データの持ち主は1つにする\n\n新旧の両方が同じ表を書き換えると、片方の決まりを守らない行が入ります。機能を移すときは **その表を書き換えるのはどちらか** を決めます。もう一方は読むだけか、APIで頼みます。表の形を変えるなら、足して、両方書いて、読み替えて、消す順です（第54章）。\n\n本番で切り替える当日の手順と、戻す条件の決め方は第75章で学びます。\n\n:::more 違いが見つかったら、新しいほうの間違いとは限らない（確認クイズに1問出ます）\n違いには3つの種類があります。\n\n| 種類 | 例 | すること |\n|---|---|---|\n| 新しいほうの間違い | 割引の対象が1つ抜けた | 直してもう一度比べる |\n| 古いほうの間違い | 2月29日だけ料金がずれていた | 使っている人に確かめて、どちらに合わせるか決める |\n| 比べ方の問題 | 並び順が違うだけ、時刻が1秒違う | 比べる前に形をそろえる |\n\n全部を「新しいほうが悪い」と決めて直すと、古い間違いまで引き継ぎます。反対に「古いほうの間違いだろう」と勝手に決めると、だれかが頼っていた動きを壊します。\n:::",
       "kind": "practice",
-      "task": "注文の画面を、利用者の一部から新しいシステムへ切り替えます。行き先を決める `Router.route` を書いてください。\n\n| 条件（上から順に見る） | 返す値 |\n|---|---|\n| `path` が `moved` に入っている（全員を移し終えた） | `new` |\n| `path` が `trying` ではない（まだ移していない） | `old` |\n| 利用者の番号を100で割った余りが `percent` より小さい | `new` |\n| ほか | `old` |\n\n`percent` は、切り替える割合です。`0` なら全員が古いほう、`100` なら全員が新しいほうになります。\n\n入力は、1行目に `percent`（`0` から `100` の整数）、2行目からは1行に1件ずつ「パス 利用者の番号」です。番号は `0` 以上の整数です。入力の終わりまで続きます。\n\n入力が次の3行なら、\n\n```\n20\n/orders 119\n/orders 120\n```\n\n出力はこうです。\n\n```\n/orders 119 -> new\n/orders 120 -> old\n```",
+      "task": "注文の画面を、利用者の一部から新しいシステムへ切り替えます。行き先を決める `Router.route` を書いてください。\n\n| 条件（上から順に見る） | 返す値 |\n|---|---|\n| `path` が `moved` に入っている（全員を移し終えた） | `new` |\n| `path` が `trying` ではない（まだ移していない） | `old` |\n| 利用者の番号を100で割った余りが `percent` より小さい | `new` |\n| ほか | `old` |\n\n`percent` は切り替える割合です。`0` なら全員が古いほう、`100` なら全員が新しいほうになります。\n\n入力は、1行目に `percent`（`0` から `100` の整数）、2行目からは1行に1件ずつ「パス 利用者の番号」です。番号は `0` 以上の整数です。入力の終わりまで続きます。\n\n入力が次の3行なら、\n\n```\n20\n/orders 119\n/orders 120\n```\n\n出力はこうです。\n\n```\n/orders 119 -> new\n/orders 120 -> old\n```",
       "starterCode": "import java.util.Scanner;\nimport java.util.Set;\n\nrecord Router(Set<String> moved, String trying, int percent) {\n    String route(String path, long userId) {\n        // TODO: 行き先（\"new\" か \"old\"）を返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Router router = new Router(Set.of(\"/menu\"), \"/orders\", sc.nextInt());\n        while (sc.hasNext()) {\n            String path = sc.next();\n            long userId = sc.nextLong();\n            System.out.println(path + \" \" + userId + \" -> \" + router.route(path, userId));\n        }\n    }\n}\n",
       "solution": "import java.util.Scanner;\nimport java.util.Set;\n\nrecord Router(Set<String> moved, String trying, int percent) {\n    String route(String path, long userId) {\n        if (moved.contains(path)) {\n            return \"new\";\n        }\n        if (!path.equals(trying)) {\n            return \"old\";\n        }\n        return userId % 100 < percent ? \"new\" : \"old\";\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Router router = new Router(Set.of(\"/menu\"), \"/orders\", sc.nextInt());\n        while (sc.hasNext()) {\n            String path = sc.next();\n            long userId = sc.nextLong();\n            System.out.println(path + \" \" + userId + \" -> \" + router.route(path, userId));\n        }\n    }\n}\n",
-      "solutionNote": "余りで決めているので、同じ人は何度来ても同じ側です。割合を20から50へ上げると、余りが `0` から `19` の人は新しいほうに残り、`20` から `49` の人が加わります。問題が出たら `percent` を `0` にするだけで、全員が古いほうに戻ります。ただし、余りの小さい人は、どの機能でも最初に試す人になります。気になるときは、番号に機能の名前を混ぜてから割合を決めます。",
+      "solutionNote": "余りで決めているので、同じ人は何度来ても同じ側です。割合を20から50へ上げると、余りが `0` から `19` の人は新しいほうに残り、`20` から `49` の人が加わります。問題が出たら `percent` を `0` にするだけで全員が古いほうに戻ります。ただし余りの小さい人はどの機能でも最初に試す人になります。気になるときは、番号に機能の名前を混ぜてから割合を決めます。",
       "visibleCases": [
         {
           "label": "20％だけ切り替える",
@@ -656,16 +656,16 @@
         }
       ],
       "hints": [
-        "上の2行は、`moved.contains(path)` と `path.equals(trying)` で調べます。",
-        "割合は `userId % 100 < percent` です。`<=` にすると、`0` のときにも余り `0` の人が新しいほうへ行きます。"
+        "上の2行は `moved.contains(path)` と `path.equals(trying)` で調べます。",
+        "割合は `userId % 100 < percent` です。`<=` にすると `0` のときにも余り `0` の人が新しいほうへ行きます。"
       ],
       "extraTasks": [
         {
           "kind": "applied",
-          "task": "送料の計算を、新旧で並べて動かします。`SideBySide.fee` を書いてください。**利用者に返すのは、いつも古い結果** です。\n\n1. 古い計算 `old` の結果を求める\n2. 新しい計算 `next` を動かし、古い結果と比べる。違ったら `log` に `違い 入力 旧=… 新=…` を足す\n3. `next` が例外を出したら、`log` に `例外 入力 例外のクラスの短い名前` を足す。**例外を外へ出さない**\n\n`old` が例外を出したときは、今までどおり外へ出します（古いほうの動きは変えません）。\n\n入力は、合計金額（`0` 以上の整数）が1つ以上、空白区切りで並びます。`1000 3000 9999` なら、出力はこうです。\n\n```\n1000円 -> 送料500円\n3000円 -> 送料0円\n9999円 -> 送料0円\n違い 3000 旧=0 新=500\n例外 9999 IllegalStateException\n```\n\nひな形の新しい計算には、わざと間違いを入れてあります。**計算のほうは直しません**。",
+          "task": "送料の計算を新旧で並べて動かします。`SideBySide.fee` を書いてください。**利用者に返すのはいつも古い結果** です。\n\n1. 古い計算 `old` の結果を求める\n2. 新しい計算 `next` を動かし、古い結果と比べる。違ったら `log` に `違い 入力 旧=… 新=…` を足す\n3. `next` が例外を出したら `log` に `例外 入力 例外のクラスの短い名前` を足す。**例外を外へ出さない**\n\n`old` が例外を出したときは今までどおり外へ出します（古いほうの動きは変えません）。\n\n入力は、合計金額（`0` 以上の整数）が1つ以上、空白区切りで並びます。`1000 3000 9999` なら、出力はこうです。\n\n```\n1000円 -> 送料500円\n3000円 -> 送料0円\n9999円 -> 送料0円\n違い 3000 旧=0 新=500\n例外 9999 IllegalStateException\n```\n\nひな形の新しい計算にはわざと間違いを入れてあります。**計算のほうは直しません**。",
           "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.function.IntUnaryOperator;\n\nclass SideBySide {\n    private final IntUnaryOperator old;\n    private final IntUnaryOperator next;\n    final List<String> log = new ArrayList<>();\n\n    SideBySide(IntUnaryOperator old, IntUnaryOperator next) {\n        this.old = old;\n        this.next = next;\n    }\n\n    int fee(int total) {\n        int oldFee = old.applyAsInt(total);\n        // TODO: next を動かして比べる。返すのは oldFee のまま\n\n        return oldFee;\n    }\n}\n\npublic class Main {\n    static int oldFee(int total) {\n        return total >= 3000 ? 0 : 500;\n    }\n\n    static int newFee(int total) {\n        if (total == 9999) {\n            throw new IllegalStateException(\"料金表がありません\");\n        }\n        return total > 3000 ? 0 : 500;\n    }\n\n    public static void main(String[] args) {\n        SideBySide both = new SideBySide(Main::oldFee, Main::newFee);\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextInt()) {\n            int total = sc.nextInt();\n            System.out.println(total + \"円 -> 送料\" + both.fee(total) + \"円\");\n        }\n        both.log.forEach(System.out::println);\n    }\n}\n",
           "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport java.util.function.IntUnaryOperator;\n\nclass SideBySide {\n    private final IntUnaryOperator old;\n    private final IntUnaryOperator next;\n    final List<String> log = new ArrayList<>();\n\n    SideBySide(IntUnaryOperator old, IntUnaryOperator next) {\n        this.old = old;\n        this.next = next;\n    }\n\n    int fee(int total) {\n        int oldFee = old.applyAsInt(total);\n        try {\n            int newFee = next.applyAsInt(total);\n            if (newFee != oldFee) {\n                log.add(\"違い \" + total + \" 旧=\" + oldFee + \" 新=\" + newFee);\n            }\n        } catch (RuntimeException e) {\n            log.add(\"例外 \" + total + \" \" + e.getClass().getSimpleName());\n        }\n        return oldFee;\n    }\n}\n\npublic class Main {\n    static int oldFee(int total) {\n        return total >= 3000 ? 0 : 500;\n    }\n\n    static int newFee(int total) {\n        if (total == 9999) {\n            throw new IllegalStateException(\"料金表がありません\");\n        }\n        return total > 3000 ? 0 : 500;\n    }\n\n    public static void main(String[] args) {\n        SideBySide both = new SideBySide(Main::oldFee, Main::newFee);\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextInt()) {\n            int total = sc.nextInt();\n            System.out.println(total + \"円 -> 送料\" + both.fee(total) + \"円\");\n        }\n        both.log.forEach(System.out::println);\n    }\n}\n",
-          "solutionNote": "`old` を `try` の外に置いたので、古いほうの例外は今までどおり外へ出ます。記録を見ると、ちょうど3000円の人だけ送料が変わることが分かります。自分で作ったテストに3000円が無くても、本番の注文が見つけてくれました。このコードでは、新しいほうが遅いと利用者も待ちます。本番では、比べる処理を別のスレッドに渡し、待つ時間にも上限を付けます。",
+          "solutionNote": "`old` を `try` の外に置いたので、古いほうの例外は今までどおり外へ出ます。記録を見ると、ちょうど3000円の人だけ送料が変わることが分かります。自分で作ったテストに3000円が無くても、本番の注文データから見つかりました。このコードでは、新しいほうが遅いと利用者も待ちます。本番では、比べる処理を別のスレッドに渡し、待つ時間にも上限を付けます。",
           "visibleCases": [
             {
               "label": "違いと例外がある",
@@ -691,59 +691,59 @@
             }
           ],
           "hints": [
-            "`try` の中に、`next.applyAsInt(total)` と、`oldFee` と比べる `if` を入れます。",
+            "`try` の中に `next.applyAsInt(total)` と `oldFee` と比べる `if` を入れます。",
             "例外は `catch (RuntimeException e)` で受け、名前は `e.getClass().getSimpleName()` で取り出します。"
           ]
         }
       ],
       "quiz": [
         {
-          "question": "新旧を並べて動かしたら、2月29日生まれの人の料金だけが違いました。調べると、古いほうの計算が規約と合っていません。最初にすることはどれですか？",
+          "question": "新旧を並べて動かしたら、2月29日生まれの人の料金だけが違いました。調べると古いほうの計算が規約と合っていません。最初にすることはどれですか？",
           "choices": [
             "新しいほうを古いほうの結果に合わせて直し、先へ進む",
-            "規約が正しいので、だれにも言わずに新しいほうで切り替える",
-            "該当する人が少ないので、違いの記録から外す",
+            "規約が正しいのでだれにも言わずに新しいほうで切り替える",
+            "該当する人が少ないので違いの記録から外す",
             "業務の担当の人に確かめ、どちらに合わせるかを決めて残す"
           ],
           "answer": 3,
-          "explanation": "古いほうの間違いでも、その金額で請求し、問い合わせに答えてきた人がいます。どちらにするかは、業務の担当の人と決めることです。黙って合わせると間違いを引き継ぎ、黙って変えると料金が急に変わった理由をだれも説明できません。記録から外すと、ほかの違いを見落とすもとになります。"
+          "explanation": "古いほうの間違いでも、その金額で請求し問い合わせに答えてきた人がいます。どちらにするかは業務の担当の人と決めることです。確認せずに合わせると間違いを引き継ぎ、相談せずに変えると料金が急に変わった理由をだれも説明できません。記録から外すと、ほかの違いを見落とすもとになります。"
         },
         {
           "question": "「注文を確定する」機能を移します。新旧を並べて動かして比べるとき、正しい形はどれですか？",
           "choices": [
             "新旧の両方で確定し、あとで片方の注文を消す",
-            "確定する手前の、金額や在庫の計算の結果だけを比べる",
+            "確定する手前の金額や在庫の計算の結果だけを比べる",
             "新しいほうで確定し、古いほうは画面だけを出す",
             "本番では比べず、テスト環境だけで確かめる"
           ],
           "answer": 1,
-          "explanation": "両方で確定すると、代金の請求や発送の指示が2回出ます。あとから消しても、外へ送ったものは戻りません。新しいほうで確定するのは、比べる段階ではなく切り替えたあとの形です。テスト環境だけだと、本番にしか無い珍しい注文を試せません。"
+          "explanation": "両方で確定すると代金の請求や発送の指示が2回出ます。あとから消しても外へ送ったものは戻りません。新しいほうで確定するのは比べる段階ではなく切り替えたあとの形です。テスト環境だけだと、本番にしか無い珍しい注文を試せません。"
         },
         {
           "question": "新しい画面を10％の人に出します。アクセスのたびに乱数を引き、0.1より小さければ新しい画面にしました。困ることはどれですか？",
           "choices": [
             "10％ちょうどにならず、切り替えの効果を測れない",
             "乱数を作るのが遅く、画面が出るまで待たされる",
-            "同じ人が、押すたびに新旧の画面を行き来する",
-            "古い画面の利用者がいなくなり、比べられない"
+            "同じ人が押すたびに新旧の画面を行き来する",
+            "古い画面の利用者がいなくなり比べられない"
           ],
           "answer": 2,
-          "explanation": "毎回引き直すと、同じ人でも当たりと外れが入れ替わります。入力の途中で画面が変わると、続きができないこともあります。人数が多ければ割合はほぼ10％になり、乱数を作る時間も気になりません。残りの90％は古い画面です。利用者の番号から決めれば、同じ人はいつも同じ側になります。"
+          "explanation": "毎回引き直すと、同じ人でも当たりと外れが入れ替わります。入力の途中で画面が変わると続きができないこともあります。人数が多ければ割合はほぼ10％になり、乱数を作る時間も気になりません。残りの90％は古い画面です。利用者の番号から決めれば、同じ人はいつも同じ側になります。"
         }
       ]
     },
     {
       "id": "79-6",
-      "title": "章末演習：古いシステムを読んで、移す",
+      "title": "章末演習：古いシステムを読んで移す",
       "objectiveIds": [
         "ch79-o1"
       ],
-      "explanation": "この回では、章で学んだことを組み合わせて3問を解きます。3問目は、仕様書の無い古い請求書を、**結果を1件も変えずに** 書き直します。\n\n## この章の書き方 早見表\n\n| したいこと | 書き方・見る所 |\n|---|---|\n| 古い入れ物を置き換える | `Vector` → `ArrayList`、`Hashtable` → `HashMap`（`null` の扱いが変わる） |\n| 古い日付を置き換える | `SimpleDateFormat` → `DateTimeFormatter`、`Calendar` → `LocalDate`（月の数え方、無い日付の扱いが変わる） |\n| Java 8からの問題を探す | `jdeps --jdk-internals app.jar` |\n| 文字コードを決めて読む | `new FileReader(file, Charset.forName(\"Windows-31J\"))` |\n| Strutsの画面をたどる | URL → `struts-config.xml` の `path` と `type` → `findForward` の名前 → JSP |\n| MyBatisで値を渡す | `#{}`。`${}` は入力に使わない |\n| 条件が増減する検索 | `<where>` と `<if>`、並べ方は `<choose>` |\n| 一部の人から切り替える | `userId % 100 < percent` |\n\n## 間違えやすいところ\n\n- **「直す」と「動きを変える」を、同じ変更に混ぜません。** 書き直している途中で古い間違いに気づいたら、記録して、別の変更にします\n- 新しいクラスの名前に変えてコンパイルが通っても、終わりではありません。`null`、無い日付、月の端、並び順を、新旧で比べます\n- 金額の端数は、**どこで切り捨てているか** まで同じにします。明細ごとと合計だけとでは、数円ずれます\n- 古い例外の扱いには意味があることがあります。空の `catch` を消す前に、何が起きたときに通るのかを調べます",
+      "explanation": "この回でできるようになること … **古い日付やコレクションの書き換え、新旧の結果の差分比較、仕様書の無いコードの移行を通して行える**。\n\nこの回では章で学んだことを組み合わせて3問を解きます。3問目は、仕様書の無い古い請求書を **結果を1件も変えずに** 書き直します。\n\n## この章の書き方 早見表\n\n| したいこと | 書き方・見る所 |\n|---|---|\n| 古い入れ物を置き換える | `Vector` → `ArrayList`、`Hashtable` → `HashMap`（`null` の扱いが変わる） |\n| 古い日付を置き換える | `SimpleDateFormat` → `DateTimeFormatter`、`Calendar` → `LocalDate`（月の数え方、無い日付の扱いが変わる） |\n| Java 8からの問題を探す | `jdeps --jdk-internals app.jar` |\n| 文字コードを決めて読む | `new FileReader(file, Charset.forName(\"Windows-31J\"))` |\n| Strutsの画面をたどる | URL → `struts-config.xml` の `path` と `type` → `findForward` の名前 → JSP |\n| MyBatisで値を渡す | `#{}`。`${}` は入力に使わない |\n| 条件が増減する検索 | `<where>` と `<if>`、並べ方は `<choose>` |\n| 一部の人から切り替える | `userId % 100 < percent` |\n\n## 間違えやすいところ\n\n- **「書き直し」と「動きの変更」を同じ変更に混ぜません。** 書き直している途中で古い間違いに気づいたら、記録して別の変更にします\n- 新しいクラスの名前に変えてコンパイルが通っても終わりではありません。`null`、無い日付、月の端、並び順を新旧で比べます\n- 金額の端数は **どこで切り捨てているか** まで同じにします。明細ごとと合計だけとでは数円ずれます\n- 古い例外の扱いには意味があることがあります。空の `catch` を消す前に、何が起きたときに通るのかを調べます",
       "kind": "practice",
-      "task": "【基本】勤務時間を分で返す `minutes` を、`SimpleDateFormat` を使わずに書き直してください。**結果は今と同じにします**。\n\n今のコードには、残しておく動きが2つあります。\n\n- 終わりが始まりより小さければ、次の日とみなす（`22:30` から `01:15` は165分）\n- `25:00` のような書き方も読める（`22:30` から `25:00` は150分）。深夜までの店が使っています\n\n入力は、始まりと終わりの2つです。どちらも `時:分` の形で、時は `0` から `29`、分は `00` から `59` です。`22:30 01:15` なら、`165分` と出力します。",
+      "task": "【基本】勤務時間を分で返す `minutes` を `SimpleDateFormat` を使わずに書き直してください。**結果は今と同じにします**。\n\n今のコードには残しておく動きが2つあります。\n\n- 終わりが始まりより小さければ次の日とみなす（`22:30` から `01:15` は165分）\n- `25:00` のような書き方も読める（`22:30` から `25:00` は150分）。深夜までの店が使っています\n\n入力は、始まりと終わりの2つです。どちらも `時:分` の形で、時は `0` から `29`、分は `00` から `59` です。`22:30 01:15` なら `165分` と出力します。",
       "starterCode": "import java.text.SimpleDateFormat;\nimport java.util.Scanner;\n\npublic class Main {\n    static long minutes(String start, String end) throws Exception {\n        SimpleDateFormat format = new SimpleDateFormat(\"HH:mm\");\n        long millis = format.parse(end).getTime() - format.parse(start).getTime();\n        if (millis < 0) {\n            millis += 24 * 60 * 60 * 1000;\n        }\n        return millis / 60000;\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(minutes(sc.next(), sc.next()) + \"分\");\n    }\n}\n",
       "solution": "import java.util.Scanner;\n\npublic class Main {\n    static long minutes(String start, String end) {\n        int minutes = ofDay(end) - ofDay(start);\n        if (minutes < 0) {\n            minutes += 24 * 60;\n        }\n        return minutes;\n    }\n\n    /** 0時から数えた分。25:00 なら1500。 */\n    static int ofDay(String text) {\n        String[] parts = text.split(\":\");\n        return Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1]);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(minutes(sc.next(), sc.next()) + \"分\");\n    }\n}\n",
-      "solutionNote": "`LocalTime.parse(\"25:00\")` は例外になります。`LocalTime` が表すのは1日の中の時刻で、`23:59` までだからです。新しいクラスのほうがいつも合うとは限りません。この店の「25時」は時刻ではなく、始まりの日から数えた長さなので、分の数にして引き算するのが合っています。",
+      "solutionNote": "`LocalTime.parse(\"25:00\")` は例外になります。`LocalTime` が表すのは1日の中の時刻で、`23:59` までだからです。新しいクラスのほうがいつも合うとは限りません。この店の「25時」は時刻ではなく始まりの日から数えた長さなので、分の数にして引き算するのが合っています。",
       "visibleCases": [
         {
           "label": "日をまたぐ",
@@ -779,7 +779,7 @@
         }
       ],
       "hints": [
-        "`LocalTime` では `25:00` を読めません。`:` で分けて、`時 * 60 + 分` の数にします。",
+        "`LocalTime` では `25:00` を読めません。`:` で分けて `時 * 60 + 分` の数にします。",
         "始まりと終わりの両方に同じ計算を使うので、`static int ofDay(String text)` に切り出すと短くなります。"
       ],
       "sourceChecks": [
@@ -796,10 +796,10 @@
           "objectiveIds": [
             "ch79-o5"
           ],
-          "task": "【組み合わせ】新旧の一覧を比べます。**並び順の違いは、違いとして数えません**。`differences` を書いてください。\n\n- 古いほうにだけある行は、`足りない: 行` にする\n- 新しいほうにだけある行は、`余分: 行` にする\n- 同じ行が2回あれば、2件と数える。古いほうに2件、新しいほうに1件なら、`足りない` が1件\n- 返す順番は、`足りない` を古いほうの並び順で全部、そのあとに `余分` を新しいほうの並び順で全部\n\n入力は、件数 `n` と `n` 個の行、続けて件数 `m` と `m` 個の行です。件数は `0` 以上で、行に空白は入りません。出力は違いの一覧で、1件も無ければ `同じ` です。\n\n`3 a b b 3 b c a` なら、出力はこうです。\n\n```\n足りない: b\n余分: c\n```",
+          "task": "【組み合わせ】新旧の一覧を比べます。**並び順の違いは違いとして数えません**。`differences` を書いてください。\n\n- 古いほうにだけある行は `足りない: 行` にする\n- 新しいほうにだけある行は `余分: 行` にする\n- 同じ行が2回あれば2件と数える。古いほうに2件、新しいほうに1件なら `足りない` が1件\n- 返す順番は、`足りない` を古いほうの並び順で全部、そのあとに `余分` を新しいほうの並び順で全部\n\n入力は、件数 `n` と `n` 個の行、続けて件数 `m` と `m` 個の行です。件数は `0` 以上で、行に空白は入りません。出力は違いの一覧で、1件も無ければ `同じ` です。\n\n`3 a b b 3 b c a` なら、出力はこうです。\n\n```\n足りない: b\n余分: c\n```",
           "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    static List<String> differences(List<String> old, List<String> next) {\n        List<String> result = new ArrayList<>();\n        // TODO: 足りない行と、余分な行を result に足す\n\n        return result;\n    }\n\n    static List<String> read(Scanner sc) {\n        int n = sc.nextInt();\n        List<String> rows = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            rows.add(sc.next());\n        }\n        return rows;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> result = differences(read(sc), read(sc));\n        if (result.isEmpty()) {\n            System.out.println(\"同じ\");\n        }\n        result.forEach(System.out::println);\n    }\n}\n",
           "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    static List<String> differences(List<String> old, List<String> next) {\n        List<String> result = new ArrayList<>();\n        List<String> rest = new ArrayList<>(next);   // まだ相手の見つからない、新しい行\n        for (String row : old) {\n            if (!rest.remove(row)) {\n                result.add(\"足りない: \" + row);\n            }\n        }\n        for (String row : rest) {\n            result.add(\"余分: \" + row);\n        }\n        return result;\n    }\n\n    static List<String> read(Scanner sc) {\n        int n = sc.nextInt();\n        List<String> rows = new ArrayList<>();\n        for (int i = 0; i < n; i++) {\n            rows.add(sc.next());\n        }\n        return rows;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<String> result = differences(read(sc), read(sc));\n        if (result.isEmpty()) {\n            System.out.println(\"同じ\");\n        }\n        result.forEach(System.out::println);\n    }\n}\n",
-          "solutionNote": "`remove(行)` は、見つけた1件だけを消して `true` を返します。だから、同じ行が何件あっても1件ずつ組にできます。`contains` だけで調べると、2件と1件の違いを見逃します。何十万行もある一覧では、`remove` が毎回先頭から探すので遅くなります。そのときは、行ごとの件数を `HashMap` に数えて比べます。",
+          "solutionNote": "`remove(行)` は見つけた1件だけを消して `true` を返します。だから同じ行が何件あっても1件ずつ組にできます。`contains` だけで調べると、2件と1件の違いを見逃します。何十万行もある一覧では、`remove` が毎回先頭から探すので遅くなります。そのときは行ごとの件数を `HashMap` に数えて比べます。",
           "visibleCases": [
             {
               "label": "1件ずつ違う",
@@ -836,7 +836,7 @@
           ],
           "hints": [
             "`next` を写した `rest` を用意します。古い行を1つずつ見て、`rest` にあれば消し、無ければ `足りない` にします。",
-            "`rest.remove(row)` は、消せたときに `true`、見つからなければ `false` を返します。最後に `rest` に残ったものが `余分` です。"
+            "`rest.remove(row)` は消せたときに `true`、見つからなければ `false` を返します。最後に `rest` に残ったものが `余分` です。"
           ]
         },
         {
@@ -846,7 +846,7 @@
             "ch79-o1",
             "ch79-o5"
           ],
-          "task": "【実践】15年前から動いている請求書 `OldInvoice.java` を、今の書き方の `NewInvoice.java` に書き直してください。**仕様書はありません。`OldInvoice` の動きが、そのまま仕様です**。\n\n提出すると、同じ注文900件を新旧の両方に渡し、結果を比べます。違いがあれば、1件目の注文と新旧の文字列が表示されます。最後に、8人が同時に使っても結果が変わらないかも調べます。\n\n- `OldInvoice` は直さない。`NewInvoice` から呼ぶこともしない\n- `NewInvoice` では、`SimpleDateFormat` `Calendar` `Vector` `Hashtable` `StringBuffer` を使わない\n- `text` の名前と引数は変えない。メソッドやフィールドは足してよい\n\n読むときは、次の3つを先に確かめます。\n\n1. 支払期限は、受付日からどう決まるか\n2. 割引は、明細ごとか、合計からか。端数はどこで切り捨てるか\n3. 文字列の最後に、改行はあるか\n\n必要なのはJDKだけです。",
+          "task": "【実践】15年前から動いている請求書 `OldInvoice.java` を今の書き方の `NewInvoice.java` に書き直してください。**仕様書はありません。`OldInvoice` の動きがそのまま仕様です**。\n\n提出すると、同じ注文900件を新旧の両方に渡し、結果を比べます。違いがあれば、1件目の注文と新旧の文字列が表示されます。最後に、8人が同時に使っても結果が変わらないかも調べます。\n\n- `OldInvoice` は直さない。`NewInvoice` から呼ぶこともしない\n- `NewInvoice` では `SimpleDateFormat` `Calendar` `Vector` `Hashtable` `StringBuffer` を使わない\n- `text` の名前と引数は変えない。メソッドやフィールドは足してよい\n\n読むときは次の3つを先に確かめます。\n\n1. 支払期限は受付日からどう決まるか\n2. 割引は明細ごとか合計からか。端数はどこで切り捨てるか\n3. 文字列の最後に改行はあるか\n\n必要なのはJDKだけです。",
           "project": {
             "name": "invoice-rewrite-exercise",
             "source": "labs/legacy/invoice-rewrite-exercise",
@@ -865,10 +865,10 @@
               }
             ]
           },
-          "solutionNote": "割引は明細ごとに `金額 * 率 / 100` を切り捨ててから引いています。合計にまとめて掛けると、明細の多い注文で数円ずれます。支払期限は、`Calendar` が「1日にする、2か月進める、1日戻す」で作っていた翌月の末日です。`YearMonth` なら `plusMonths(1).atEndOfMonth()` と、意味のとおりに書けます。`DateTimeFormatter` は使い回しても壊れないので、`static final` に置いても8人分の結果が変わりません。",
+          "solutionNote": "割引は明細ごとに `金額 * 率 / 100` を切り捨ててから引いています。合計にまとめて掛けると、明細の多い注文で数円ずれます。支払期限は `Calendar` が「1日にする、2か月進める、1日戻す」で作っていた翌月の末日です。`YearMonth` なら `plusMonths(1).atEndOfMonth()` と意味のとおりに書けます。`DateTimeFormatter` は使い回しても結果が混ざらないので、`static final` に置いても8人分の結果が変わりません。",
           "hints": [
             "支払期限は `YearMonth.from(LocalDate.parse(date)).plusMonths(1).atEndOfMonth()` で作れます。形は `uuuu/MM/dd` です。",
-            "割引の率は `Map<String, Integer>` に入れます。会員でない注文の `rank` は `null` です。`Map.of` で作った入れ物は `get(null)` で例外になるので、先に調べます。",
+            "割引の率は `Map<String, Integer>` に入れます。会員でない注文の `rank` は `null` です。`Map.of` で作った入れ物は `get(null)` で例外になるので先に調べます。",
             "行を `List<String>` に集めて `String.join(\"\\n\", lines)` でつなぐと、最後に余分な改行が付きません。"
           ]
         }

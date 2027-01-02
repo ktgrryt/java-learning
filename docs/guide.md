@@ -1840,7 +1840,7 @@ READMEに沿って開発モード、設定変更、テスト、成果物、運�
 | 4 設定・コンテナ・可観測性 | 外部設定とsecret、JVM資源、health/安全な停止/rollout、log/metrics/trace/SLO、章末演習3問 | 6 | 9 |
 | 5 本番セキュリティとAPI契約 | TLS、OAuth 2.0/OIDC/JWT、object認可、Webhookの署名、直列化の危険、OpenAPI/versioning、供給網security、章末演習3問 | 6 | 12 |
 | 6 生成AIをアプリに組み込む | LangChain4jでの呼び出し、構造化出力と値の確認、ツールと認可、RAG、プロンプトインジェクションへの備え、評価・予算・代わりの道、章末演習2問 | 8 | 14 |
-| 7 古いシステムを読んで、移す | 壊さずに変える順番と動きを固めるテスト、古いJavaからの更新（project）、JSP・Struts・Springのコードの読み方、MyBatisとSQLファイル（本物のMyBatisとH2のproject）、データの移行と切り替え、章末演習（project） | 7 | 14 |
+| 7 古いシステムを読んで移す | 古いクラス（`Vector`・`Hashtable`・`SimpleDateFormat` など）の置き換え、Java 8からの更新（project）、JSP・Strutsの画面の読み方、MyBatisのSQL（本物のMyBatisとH2のproject）、止めずに少しずつ置き換える移行、章末演習（project） | 7 | 14 |
 
 **システム開発ライフサイクル編 第1〜6章：企画から保守までを工程と成果物で追う**
 

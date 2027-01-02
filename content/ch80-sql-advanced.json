@@ -492,7 +492,7 @@
       "objectiveIds": [
         "ch80-o1"
       ],
-      "explanation": "この回でできるようになること … **映画の感想サイトの画面に出す一覧を、それぞれ1つのSQLで取り出せる**。\n\n## 感想サイトの画面を、SQLで作る\n\n登場する表は2つです。\n\n| 表 | 1行が表すもの |\n|---|---|\n| `movies` | 映画1本。題名 `title` と、分類 `genre` |\n| `reviews` | 感想1件。どの映画か `movie_id` と、星の数 `stars`（1〜5） |\n\n感想が1件も無い映画もあります。**その映画を残すのか、外すのか** を、問題ごとに確かめてください。\n\n## この章の書き方 早見表\n\n| やりたいこと | 書き方 |\n|---|---|\n| 題名に「猫」を含む | `title LIKE '%猫%'` |\n| 別の表に、相手が1件も無い | `NOT EXISTS (SELECT 1 FROM 表 別名 WHERE …)` |\n| 条件に合う行だけを数える | `SUM(CASE WHEN 条件 THEN 1 ELSE 0 END)` |\n| 途中の結果に名前を付ける | `WITH 名前 AS (SELECT …)` |\n| 名前を2つ付ける | `WITH a AS (…), b AS (…)` |\n| まとまりの中で、順番の番号を振る | `ROW_NUMBER() OVER (PARTITION BY 列 ORDER BY 列)` |\n\n## 長いSQLは、下の段から組み立てる\n\n1. いちばん内側の `SELECT` だけを動かし、1行が何を表すかを見る\n2. 正しければ `WITH` で名前を付ける\n3. その名前を表のように使って、次の `SELECT` を書く\n\n### 間違えやすいところ\n\n- ウィンドウ関数の結果は、同じ `SELECT` の `WHERE` では使えません。`WITH` で名前を付けてから絞ります\n- `LEFT JOIN` のあとで数えるときは `COUNT(*)` ではなく `COUNT(r.id)` です。`COUNT(*)` だと、感想の無い映画も1件と数えます\n- 同じ件数のときの順番も決めておきます。決めないと、動かすたびに選ばれる行が変わるかもしれません",
+      "explanation": "この回でできるようになること … **映画の感想サイトの画面に出す一覧を、それぞれ1つのSQLで取り出せる**。\n\n## 感想サイトの画面をSQLで作る\n\n登場する表は2つです。\n\n| 表 | 1行が表すもの |\n|---|---|\n| `movies` | 映画1本。題名 `title` と分類 `genre` |\n| `reviews` | 感想1件。どの映画か `movie_id` と星の数 `stars`（1〜5） |\n\n感想が1件も無い映画もあります。**その映画を残すのか外すのか** を問題ごとに確かめてください。\n\n## この章の書き方 早見表\n\n| やりたいこと | 書き方 |\n|---|---|\n| 題名に「猫」を含む | `title LIKE '%猫%'` |\n| 別の表に相手が1件も無い | `NOT EXISTS (SELECT 1 FROM 表 別名 WHERE …)` |\n| 条件に合う行だけを数える | `SUM(CASE WHEN 条件 THEN 1 ELSE 0 END)` |\n| 途中の結果に名前を付ける | `WITH 名前 AS (SELECT …)` |\n| 名前を2つ付ける | `WITH a AS (…), b AS (…)` |\n| まとまりの中で順番の番号を振る | `ROW_NUMBER() OVER (PARTITION BY 列 ORDER BY 列)` |\n\n## 長いSQLは下の段から組み立てる\n\n1. いちばん内側の `SELECT` だけを動かし、1行が何を表すかを見る\n2. 正しければ `WITH` で名前を付ける\n3. その名前を表のように使って次の `SELECT` を書く\n\n### 間違えやすいところ\n\n- ウィンドウ関数の結果は同じ `SELECT` の `WHERE` では使えません。`WITH` で名前を付けてから絞ります\n- `LEFT JOIN` のあとで数えるときは `COUNT(*)` ではなく `COUNT(r.id)` です。`COUNT(*)` だと感想の無い映画も1件と数えます\n- 同じ件数のときの順番も決めておきます。決めないと、動かすたびに選ばれる行が変わるかもしれません",
       "kind": "applied",
       "type": "sql",
       "task": "【基本】感想を募集する映画を探します。**題名に `猫` を含み、感想が1件も無い映画** を出してください。\n\n`movies`（映画）\n\n| id | title | genre |\n|---|---|---|\n| 1 | 猫の駅長 | ドラマ |\n| 2 | 銀河の猫 | SF |\n| 3 | 遠い星 | SF |\n| 4 | 黒猫探偵 | ドラマ |\n| 5 | 雨の街 | ドラマ |\n\n`reviews`（感想）\n\n| id | movie_id | stars |\n|---|---|---|\n| 1 | 1 | 5 |\n| 2 | 1 | 4 |\n| 3 | 3 | 2 |\n| 4 | 5 | 3 |\n| 5 | 5 | 5 |\n| 6 | 1 | 2 |\n\n- 列は `id`、`title` の順\n- 映画の番号の小さい順",
@@ -535,11 +535,11 @@
             "ch80-o2",
             "ch80-o3"
           ],
-          "task": "【組み合わせ】映画の一覧画面に、感想の数と、ひとことの評価を出します。\n\n`movies`（映画）\n\n| id | title | genre |\n|---|---|---|\n| 1 | 猫の駅長 | ドラマ |\n| 2 | 銀河の猫 | SF |\n| 3 | 遠い星 | SF |\n| 4 | 黒猫探偵 | ドラマ |\n| 5 | 雨の街 | ドラマ |\n\n`reviews`（感想）\n\n| id | movie_id | stars |\n|---|---|---|\n| 1 | 1 | 5 |\n| 2 | 1 | 4 |\n| 3 | 3 | 2 |\n| 4 | 5 | 3 |\n| 5 | 5 | 5 |\n| 6 | 1 | 2 |\n\n1. 映画ごとに、感想の数 `reviews` と、星が `4` 以上の感想の数 `good` を数え、`WITH` で `tally` と名前を付ける\n2. `tally` から、`title`、`reviews`、`good`、評価 `mark` を、映画の番号の小さい順に出す\n\n| 条件（上から調べる） | `mark` |\n|---|---|\n| 感想が0件 | `まだ` |\n| `good` が感想の半分以上 | `好評` |\n| それ以外 | `ふつう` |\n\n感想の無い映画も、`0` で残します。",
+          "task": "【組み合わせ】映画の一覧画面に、感想の数とひとことの評価を出します。\n\n`movies`（映画）\n\n| id | title | genre |\n|---|---|---|\n| 1 | 猫の駅長 | ドラマ |\n| 2 | 銀河の猫 | SF |\n| 3 | 遠い星 | SF |\n| 4 | 黒猫探偵 | ドラマ |\n| 5 | 雨の街 | ドラマ |\n\n`reviews`（感想）\n\n| id | movie_id | stars |\n|---|---|---|\n| 1 | 1 | 5 |\n| 2 | 1 | 4 |\n| 3 | 3 | 2 |\n| 4 | 5 | 3 |\n| 5 | 5 | 5 |\n| 6 | 1 | 2 |\n\n1. 映画ごとに感想の数 `reviews` と星が `4` 以上の感想の数 `good` を数え、`WITH` で `tally` と名前を付ける\n2. `tally` から `title`、`reviews`、`good`、評価 `mark` を映画の番号の小さい順に出す\n\n| 条件（上から調べる） | `mark` |\n|---|---|\n| 感想が0件 | `まだ` |\n| `good` が感想の半分以上 | `好評` |\n| それ以外 | `ふつう` |\n\n感想の無い映画も `0` で残します。",
           "setup": "CREATE TABLE movies (\n  id    BIGINT PRIMARY KEY,\n  title VARCHAR(100) NOT NULL,\n  genre VARCHAR(20) NOT NULL\n);\nINSERT INTO movies (id, title, genre) VALUES\n  (1, '猫の駅長', 'ドラマ'),\n  (2, '銀河の猫', 'SF'),\n  (3, '遠い星',   'SF'),\n  (4, '黒猫探偵', 'ドラマ'),\n  (5, '雨の街',   'ドラマ');\nCREATE TABLE reviews (\n  id       BIGINT PRIMARY KEY,\n  movie_id BIGINT NOT NULL REFERENCES movies(id),\n  stars    INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5)\n);\nINSERT INTO reviews (id, movie_id, stars) VALUES\n  (1, 1, 5), (2, 1, 4), (3, 3, 2), (4, 5, 3), (5, 5, 5), (6, 1, 2);",
           "starterCode": "-- ① 映画ごとに数えた結果に、tally という名前を付ける\n\n-- ② tally から、評価を付けて取り出す\n",
           "solution": "WITH tally AS (\n    SELECT m.id, m.title,\n           COUNT(r.id) AS reviews,\n           SUM(CASE WHEN r.stars >= 4 THEN 1 ELSE 0 END) AS good\n    FROM movies m\n    LEFT JOIN reviews r ON r.movie_id = m.id\n    GROUP BY m.id, m.title\n)\nSELECT title, reviews, good,\n       CASE\n           WHEN reviews = 0 THEN 'まだ'\n           WHEN good * 2 >= reviews THEN '好評'\n           ELSE 'ふつう'\n       END AS mark\nFROM tally\nORDER BY id;\n",
-          "solutionNote": "先に数えて名前を付けたので、`CASE` の中では `reviews` と `good` をそのまま比べられます。`WITH` を使わないと、同じ `COUNT` と `SUM` を `CASE` の中にもう一度書くことになります。半分以上かどうかは、割り算ではなく `good * 2 >= reviews` で比べると、整数の割り算で端数が消える心配がありません。",
+          "solutionNote": "先に数えて名前を付けたので、`CASE` の中では `reviews` と `good` をそのまま比べられます。`WITH` を使わないと、同じ `COUNT` と `SUM` を `CASE` の中にもう一度書くことになります。半分以上かどうかは割り算ではなく `good * 2 >= reviews` で比べると、整数の割り算で端数が消える心配がありません。",
           "visibleCases": [
             {
               "label": "用意してある感想",
@@ -567,7 +567,7 @@
             {
               "pattern": "(?i)\\bWITH\\b",
               "minimum": 1,
-              "message": "映画ごとに数えた結果に、`WITH tally AS (…)` で名前を付けてください。"
+              "message": "映画ごとに数えた結果に `WITH tally AS (…)` で名前を付けてください。"
             }
           ]
         },
@@ -577,11 +577,11 @@
           "objectiveIds": [
             "ch80-o3"
           ],
-          "task": "【実践】トップ画面に「分類ごとの人気の2本」を出します。**感想の多い映画を、分類ごとに2本まで** 取り出してください。\n\n`movies`（映画）\n\n| id | title | genre |\n|---|---|---|\n| 1 | 猫の駅長 | ドラマ |\n| 2 | 銀河の猫 | SF |\n| 3 | 遠い星 | SF |\n| 4 | 黒猫探偵 | ドラマ |\n| 5 | 雨の街 | ドラマ |\n\n`reviews`（感想）\n\n| id | movie_id | stars |\n|---|---|---|\n| 1 | 1 | 5 |\n| 2 | 1 | 4 |\n| 3 | 3 | 2 |\n| 4 | 5 | 3 |\n| 5 | 5 | 5 |\n| 6 | 1 | 2 |\n\n映画ごとに感想の数を数えた `counts` は、ひな形にあります（列は `id`・`genre`・`title`・`reviews`）。\n\n- 列は `genre`、分類の中の順番 `place`（`1` から）、`title`、感想の数 `reviews` の順\n- 感想の数が同じなら、映画の番号の小さいほうを先にする。感想が0件の映画も選ばれることがある\n- `genre` の順、同じ分類なら `place` の順に並べる",
+          "task": "【実践】トップ画面に「分類ごとの人気の2本」を出します。**感想の多い映画を分類ごとに2本まで** 取り出してください。\n\n`movies`（映画）\n\n| id | title | genre |\n|---|---|---|\n| 1 | 猫の駅長 | ドラマ |\n| 2 | 銀河の猫 | SF |\n| 3 | 遠い星 | SF |\n| 4 | 黒猫探偵 | ドラマ |\n| 5 | 雨の街 | ドラマ |\n\n`reviews`（感想）\n\n| id | movie_id | stars |\n|---|---|---|\n| 1 | 1 | 5 |\n| 2 | 1 | 4 |\n| 3 | 3 | 2 |\n| 4 | 5 | 3 |\n| 5 | 5 | 5 |\n| 6 | 1 | 2 |\n\n映画ごとに感想の数を数えた `counts` はひな形にあります（列は `id`・`genre`・`title`・`reviews`）。\n\n- 列は `genre`、分類の中の順番 `place`（`1` から）、`title`、感想の数 `reviews` の順\n- 感想の数が同じなら映画の番号の小さいほうを先にする。感想が0件の映画も選ばれることがある\n- `genre` の順、同じ分類なら `place` の順に並べる",
           "setup": "CREATE TABLE movies (\n  id    BIGINT PRIMARY KEY,\n  title VARCHAR(100) NOT NULL,\n  genre VARCHAR(20) NOT NULL\n);\nINSERT INTO movies (id, title, genre) VALUES\n  (1, '猫の駅長', 'ドラマ'),\n  (2, '銀河の猫', 'SF'),\n  (3, '遠い星',   'SF'),\n  (4, '黒猫探偵', 'ドラマ'),\n  (5, '雨の街',   'ドラマ');\nCREATE TABLE reviews (\n  id       BIGINT PRIMARY KEY,\n  movie_id BIGINT NOT NULL REFERENCES movies(id),\n  stars    INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5)\n);\nINSERT INTO reviews (id, movie_id, stars) VALUES\n  (1, 1, 5), (2, 1, 4), (3, 3, 2), (4, 5, 3), (5, 5, 5), (6, 1, 2);",
           "starterCode": "-- 映画ごとに感想の数を数えた結果\nWITH counts AS (\n    SELECT m.id, m.genre, m.title, COUNT(r.id) AS reviews\n    FROM movies m\n    LEFT JOIN reviews r ON r.movie_id = m.id\n    GROUP BY m.id, m.genre, m.title\n)\n-- この続きに、分類の中で番号を振った結果と、2番までを取り出す SELECT を書く\n",
           "solution": "-- 映画ごとに感想の数を数えた結果\nWITH counts AS (\n    SELECT m.id, m.genre, m.title, COUNT(r.id) AS reviews\n    FROM movies m\n    LEFT JOIN reviews r ON r.movie_id = m.id\n    GROUP BY m.id, m.genre, m.title\n),\nnumbered AS (\n    SELECT id, genre, title, reviews,\n           ROW_NUMBER() OVER (\n               PARTITION BY genre\n               ORDER BY reviews DESC, id\n           ) AS place\n    FROM counts\n)\nSELECT genre, place, title, reviews\nFROM numbered\nWHERE place <= 2\nORDER BY genre, place;\n",
-          "solutionNote": "「分類ごとに上位2件」は、`LIMIT 2` では書けません。`LIMIT` は結果全体の件数を決めるだけで、分類ごとには効かないからです。数える、番号を振る、絞る、の3段に分けると、どこで間違えたかも1段ずつ動かして確かめられます。",
+          "solutionNote": "「分類ごとに上位2件」は `LIMIT 2` では書けません。`LIMIT` は結果全体の件数を決めるだけで、分類ごとには絞れないからです。数える、番号を振る、絞る、の3段に分けると、どこで間違えたかも1段ずつ動かして確かめられます。",
           "visibleCases": [
             {
               "label": "用意してある感想",
@@ -606,9 +606,9 @@
             }
           ],
           "hints": [
-            "`counts` の `)` のうしろに `,` を付けると、`numbered AS (…)` を続けて書けます。`WITH` は最初の1回だけです。",
+            "`counts` の `)` のうしろに `,` を付けると `numbered AS (…)` を続けて書けます。`WITH` は最初の1回だけです。",
             "番号は `ROW_NUMBER() OVER (PARTITION BY genre ORDER BY reviews DESC, id) AS place` です。分類が変わると `1` に戻ります。",
-            "番号を振った結果にも `numbered` と名前を付けてから、`WHERE place <= 2` で絞ります。"
+            "番号を振った結果にも `numbered` と名前を付けてから `WHERE place <= 2` で絞ります。"
           ]
         }
       ],
