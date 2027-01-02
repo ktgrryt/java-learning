@@ -19,6 +19,10 @@
     {
       "id": "ch47-o4",
       "text": "通信DTOとドメインモデルを分け、境界で入力を検証できる"
+    },
+    {
+      "id": "ch47-o5",
+      "text": "CSV・固定長・XMLのデータを、引用符・バイト数・外部参照の決まりに合わせて安全に読み取れる"
     }
   ],
   "lessons": [
@@ -654,6 +658,178 @@
         }
       ],
       "solutionNote": "Jackson の既定設定は文字列の数値や小数の切り捨てなどを暗黙変換することがあります。`CoercionConfig` で厳格に弾き、ドメイン制約も境界で検査することで意図しないデータ混入を防ぎます。"
+    },
+    {
+      "id": "47-7",
+      "title": "CSV・固定長・XMLのデータを読む",
+      "objectiveIds": [
+        "ch47-o5"
+      ],
+      "explanation": "この回でできるようになること … **CSV・固定長・XMLのデータを、それぞれの決まりに合わせて読み取れる。XMLの外部参照を使った攻撃を断れる**。\n\n## 相手が送ってくるのは、JSONだけではない\n\n銀行の振り込みデータ、取引先の注文、役所への届け出。会社どうしのやりとりでは、JSONより前からある形が今も使われています。\n\n| 形 | 見た目 | 気を付けること |\n|---|---|---|\n| **CSV** | `A-1,ラテ,500` | 値の中にカンマや改行が入る |\n| **固定長** | `A001ラテ      005` | 文字数ではなく **バイト数** で区切る |\n| **XML** | `<order id=\"A-1\">…</order>` | 読むだけで、ほかのファイルを開くことがある |\n\nどの形でも、受け取ったら最初に **文字コード** を確かめます。日本の古いシステムでは `Windows-31J`（Shift_JISの仲間）がよく使われます。\n\n## CSV：`split(\",\")` では読めない\n\n値の中にカンマがあるとき、CSVでは `\"` で囲みます。`\"` そのものは、2つ重ねて `\"\"` と書きます。\n\n```text\nA-1,\"ラテ, 大\",500\nA-2,\"通称 \"\"朝の一杯\"\"\",450\n```\n\n1行目を `split(\",\")` で分けると、`\"ラテ` と ` 大\"` に切れて、金額の列がずれます。**囲みの中にいるかどうか** を覚えながら、1文字ずつ読む必要があります。\n\n仕組みを知るために、このあと自分で書いてみます。仕事では、Apache Commons CSVなどのライブラリを使います。値の中の改行や、行によって列の数が違うときの扱いまで、そろっているからです。\n\n## 固定長：バイト数で切る\n\n固定長は、区切りの文字を使わず「1バイト目から4バイトがコード、次の10バイトが名前」と決めてある形です。足りない所は空白や `0` で埋めます。\n\n`Windows-31J` では、半角は1文字1バイト、全角は1文字 **2バイト** です。文字列にしてから `substring` で切ると、全角が混ざった行だけ位置がずれます。**バイト列のまま切り、切ったものを文字列にします**。\n\n```java\nbyte[] row = line.getBytes(Charset.forName(\"Windows-31J\"));\nString name = new String(row, 4, 10, Charset.forName(\"Windows-31J\")).strip();\n```\n\n`new String(バイト列, 始まり, 長さ, 文字コード)` の2つ目と3つ目は、どちらもバイト数です。\n\n## XML：外部参照を、先に止める\n\nXMLには、文書の先頭の `DOCTYPE` で「別のファイルの中身をここに入れる」と書く機能があります。\n\n```xml\n<!DOCTYPE order [ <!ENTITY secret SYSTEM \"file:///etc/passwd\"> ]>\n<order><name>&secret;</name></order>\n```\n\n外から届いたXMLをそのまま読むと、サーバーの中のファイルが `name` に入り、画面やエラーの文に出てしまいます。これを **XXE** と呼びます。データのやりとりに `DOCTYPE` はふつう要らないので、**見つけたら断る** 設定にします。\n\n```java\nDocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();\nfactory.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true);\nDocument document = factory.newDocumentBuilder().parse(input);\n```\n\n> ⚠️ 間違えやすい点 … この設定は、XMLを読む道具を作るたびに要ります。1か所で忘れると、そこが入り口になります。作る所を1つのメソッドにまとめ、全員がそれを使うようにします。\n\n:::more CSVをExcelで開く人がいるとき（確認クイズに1問出ます）\n- **先頭のゼロが消える** … `0123` は数として `123` になります。Excelの側で、列を「文字列」として読み込んでもらいます\n- **文字化けする** … UTF-8のCSVは、先頭に **BOM**（`\\uFEFF` という目印の文字）が無いと、古いExcelでは化けることがあります。反対に、BOMの付いたCSVをJavaで読むと、最初の列の名前の前に見えない1文字が付きます\n- **式として動く** … `=`、`+`、`-`、`@` で始まる値は、計算式とみなされます。利用者が入力した `=HYPERLINK(…)` を書き出すと、開いた人の画面で動きます。先頭に `'` を付けるなどして、文字として扱わせます\n:::\n\n:::more とても大きなXMLを読むとき\n`DocumentBuilder` は、全体をメモリに読み込んでから渡します。数百MBのファイルでは、`StAX`（`XMLStreamReader`）で先頭から順に読みます。`DOCTYPE` を断る設定は、こちらでは `factory.setProperty(XMLInputFactory.SUPPORT_DTD, false)` です。\n:::",
+      "samples": [
+        {
+          "caption": "全角が混ざると、文字数とバイト数がずれる",
+          "code": "import java.nio.charset.Charset;\n\npublic class Main {\n    public static void main(String[] args) {\n        Charset sjis = Charset.forName(\"Windows-31J\");\n        String a = \"A001latte     005\";\n        String b = \"A002抹茶ラテ  012\";     // 全角4文字と、空白2つ\n\n        for (String line : new String[] {a, b}) {\n            byte[] row = line.getBytes(sjis);\n            System.out.println(\"文字数 \" + line.length() + \" / バイト数 \" + row.length);\n            // 名前は5バイト目から10バイト\n            System.out.println(\"  [\" + new String(row, 4, 10, sjis).strip() + \"]\");\n        }\n    }\n}\n",
+          "stdin": "",
+          "expected": "文字数 17 / バイト数 17\n  [latte]\n文字数 13 / バイト数 17\n  [抹茶ラテ]"
+        }
+      ],
+      "kind": "practice",
+      "task": "CSVの1行を、項目に分ける `parse` を完成させてください。1文字ずつ見ていきます。\n\n| 見た文字 | 囲みの外 | 囲みの中 |\n|---|---|---|\n| `\"` | 囲みに入る | 次も `\"` なら、値に `\"` を1つ足して2文字進む。違えば囲みを出る |\n| `,` | ここまでを1つの項目にして、次の項目へ | 値に足す |\n| ほか | 値に足す | 値に足す |\n\n最後の項目のあとにはカンマが無いので、読み終わったら、残りも1つの項目にします。\n\n入力は、CSVの1行です。囲みは正しく閉じられていて、値の中に改行はありません。`A-1,\"ラテ, 大\",500` なら、出力はこうです。\n\n```\n[A-1]\n[ラテ, 大]\n[500]\n```",
+      "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    static List<String> parse(String line) {\n        List<String> fields = new ArrayList<>();\n        StringBuilder value = new StringBuilder();\n        boolean quoted = false;      // 囲みの中にいるか\n        for (int i = 0; i < line.length(); i++) {\n            char c = line.charAt(i);\n            // TODO: 表のとおりに分ける\n        }\n        // TODO: 最後の項目を足す\n\n        return fields;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        for (String field : parse(sc.nextLine())) {\n            System.out.println(\"[\" + field + \"]\");\n        }\n    }\n}\n",
+      "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    static List<String> parse(String line) {\n        List<String> fields = new ArrayList<>();\n        StringBuilder value = new StringBuilder();\n        boolean quoted = false;      // 囲みの中にいるか\n        for (int i = 0; i < line.length(); i++) {\n            char c = line.charAt(i);\n            if (quoted && c == '\"' && i + 1 < line.length() && line.charAt(i + 1) == '\"') {\n                value.append('\"');\n                i++;\n            } else if (c == '\"') {\n                quoted = !quoted;\n            } else if (c == ',' && !quoted) {\n                fields.add(value.toString());\n                value.setLength(0);\n            } else {\n                value.append(c);\n            }\n        }\n        fields.add(value.toString());\n        return fields;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        for (String field : parse(sc.nextLine())) {\n            System.out.println(\"[\" + field + \"]\");\n        }\n    }\n}\n",
+      "solutionNote": "`\"\"` を先に調べるのが大事です。あとに回すと、1つ目の `\"` で囲みを出てしまいます。`quoted = !quoted` は、外なら中へ、中なら外へ切り替えます。空の項目（`a,,b`）も、`value` が空のまま `add` されるので、列がずれません。",
+      "visibleCases": [
+        {
+          "label": "値の中にカンマ",
+          "stdin": "A-1,\"ラテ, 大\",500",
+          "expected": "[A-1]\n[ラテ, 大]\n[500]"
+        },
+        {
+          "label": "値の中に引用符",
+          "stdin": "A-2,\"通称 \"\"朝の一杯\"\"\",450",
+          "expected": "[A-2]\n[通称 \"朝の一杯\"]\n[450]"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "囲みが無い",
+          "stdin": "A-3,tea,300",
+          "expected": "[A-3]\n[tea]\n[300]"
+        },
+        {
+          "label": "空の項目がある",
+          "stdin": "A-4,,300,",
+          "expected": "[A-4]\n[]\n[300]\n[]"
+        },
+        {
+          "label": "空の囲み",
+          "stdin": "\"\",x",
+          "expected": "[]\n[x]"
+        },
+        {
+          "label": "引用符だけの値",
+          "stdin": "\"\"\"\",end",
+          "expected": "[\"]\n[end]"
+        }
+      ],
+      "hints": [
+        "最初の `if` は「囲みの中で、`\"` が2つ続いているか」です。`value.append('\"'); i++;` とすると、2文字ぶん進みます。",
+        "項目を区切るときは `fields.add(value.toString());` のあとに `value.setLength(0);` で空にします。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "practice",
+          "task": "固定長の注文データを読みます。1行は `Windows-31J` で **17バイト** です。\n\n| 項目 | 始まり | 長さ |\n|---|---|---|\n| コード | 0 | 4 |\n| 商品名 | 4 | 10（後ろは空白で埋めてある） |\n| 個数 | 14 | 3（前は `0` で埋めてある） |\n\n`format` は、1行を `コード 商品名 個数` の形にして返します。個数は、前の `0` を取った整数にします。17バイトではない行は `長さが違います` を返します。\n\n入力は1行に1件で、入力の終わりまで続きます。\n\n```\nA002抹茶ラテ  012\n```\n\nなら、出力はこうです。\n\n```\nA002 抹茶ラテ 12\n```",
+          "starterCode": "import java.nio.charset.Charset;\nimport java.util.Scanner;\n\npublic class Main {\n    static final Charset SJIS = Charset.forName(\"Windows-31J\");\n\n    static String format(String line) {\n        byte[] row = line.getBytes(SJIS);\n        // TODO: バイト数で切り出して、「コード 商品名 個数」の形で返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextLine()) {\n            System.out.println(format(sc.nextLine()));\n        }\n    }\n}\n",
+          "solution": "import java.nio.charset.Charset;\nimport java.util.Scanner;\n\npublic class Main {\n    static final Charset SJIS = Charset.forName(\"Windows-31J\");\n\n    static String format(String line) {\n        byte[] row = line.getBytes(SJIS);\n        if (row.length != 17) {\n            return \"長さが違います\";\n        }\n        String code = new String(row, 0, 4, SJIS);\n        String name = new String(row, 4, 10, SJIS).strip();\n        int count = Integer.parseInt(new String(row, 14, 3, SJIS));\n        return code + \" \" + name + \" \" + count;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextLine()) {\n            System.out.println(format(sc.nextLine()));\n        }\n    }\n}\n",
+          "solutionNote": "`line.substring(14)` で切ると、`抹茶ラテ` の行では個数の途中から読んでしまいます。全角4文字が8バイトなので、文字数とバイト数が4つずれるからです。長さを最初に調べるのは、1バイトでもずれた行を、別の項目の値として読まないためです。個数が1桁ずれても数としては読めてしまうので、エラーになりません。",
+          "visibleCases": [
+            {
+              "label": "半角と全角",
+              "stdin": "A001latte     005\nA002抹茶ラテ  012",
+              "expected": "A001 latte 5\nA002 抹茶ラテ 12"
+            },
+            {
+              "label": "長さの違う行",
+              "stdin": "A003tea 001\nA004ケーキ    100",
+              "expected": "長さが違います\nA004 ケーキ 100"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "名前が10バイトぴったり",
+              "stdin": "B001アイス珈琲001\nB002abcdefghij999",
+              "expected": "B001 アイス珈琲 1\nB002 abcdefghij 999"
+            },
+            {
+              "label": "1バイト長い",
+              "stdin": "B003latte      005",
+              "expected": "長さが違います"
+            }
+          ],
+          "hints": [
+            "長さは `row.length != 17` で調べます。文字列の `length()` では、全角を1と数えます。",
+            "名前は `new String(row, 4, 10, SJIS).strip()`、個数は `Integer.parseInt(new String(row, 14, 3, SJIS))` です。"
+          ]
+        },
+        {
+          "kind": "applied",
+          "task": "取引先から届くXMLの注文を読みます。`read` を完成させてください。\n\n1. `DOCTYPE` のあるXMLを断るように、`factory` を設定する\n2. `<item>` を全部取り出し、`name` の属性と `count` の属性から `名前 x個数` の行を作る\n3. 読めないXML（`SAXException`）は、`読めません` の1行だけを返す\n\n入力は、XMLの1行です。`<order><item name=\"latte\" count=\"2\"/><item name=\"tea\" count=\"1\"/></order>` なら、出力はこうです。\n\n```\nlatte x2\ntea x1\n```\n\n`document.getElementsByTagName(\"item\")` は、`getLength()` と `item(番号)` で1つずつ取り出せる一覧を返します。",
+          "starterCode": "import java.io.StringReader;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport javax.xml.parsers.DocumentBuilder;\nimport javax.xml.parsers.DocumentBuilderFactory;\nimport org.w3c.dom.Document;\nimport org.w3c.dom.Element;\nimport org.w3c.dom.NodeList;\nimport org.xml.sax.InputSource;\nimport org.xml.sax.SAXException;\n\npublic class Main {\n    static List<String> read(String xml) throws Exception {\n        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();\n        // TODO ①: DOCTYPE を断る\n\n        DocumentBuilder builder = factory.newDocumentBuilder();\n        builder.setErrorHandler(null);      // 読めないときの文を、画面に出さない\n        List<String> lines = new ArrayList<>();\n        // TODO ③: 読めなければ「読めません」だけを返す\n        Document document = builder.parse(new InputSource(new StringReader(xml)));\n        NodeList items = document.getElementsByTagName(\"item\");\n        for (int i = 0; i < items.getLength(); i++) {\n            Element item = (Element) items.item(i);\n            // TODO ②: 属性から1行を作る\n        }\n        return lines;\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        read(sc.nextLine()).forEach(System.out::println);\n    }\n}\n",
+          "solution": "import java.io.StringReader;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\nimport javax.xml.parsers.DocumentBuilder;\nimport javax.xml.parsers.DocumentBuilderFactory;\nimport org.w3c.dom.Document;\nimport org.w3c.dom.Element;\nimport org.w3c.dom.NodeList;\nimport org.xml.sax.InputSource;\nimport org.xml.sax.SAXException;\n\npublic class Main {\n    static List<String> read(String xml) throws Exception {\n        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();\n        factory.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true);\n\n        DocumentBuilder builder = factory.newDocumentBuilder();\n        builder.setErrorHandler(null);      // 読めないときの文を、画面に出さない\n        List<String> lines = new ArrayList<>();\n        try {\n            Document document = builder.parse(new InputSource(new StringReader(xml)));\n            NodeList items = document.getElementsByTagName(\"item\");\n            for (int i = 0; i < items.getLength(); i++) {\n                Element item = (Element) items.item(i);\n                lines.add(item.getAttribute(\"name\") + \" x\" + item.getAttribute(\"count\"));\n            }\n        } catch (SAXException e) {\n            return List.of(\"読めません\");\n        }\n        return lines;\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        read(sc.nextLine()).forEach(System.out::println);\n    }\n}\n",
+          "solutionNote": "`DOCTYPE` があるだけで `SAXException` になるので、中に何が書いてあっても開きません。外部のファイルだけを止める設定もありますが、文書の中で文字を何億文字にもふくらませる攻撃は残ります。`DOCTYPE` ごと断れば、どちらも止まります。",
+          "visibleCases": [
+            {
+              "label": "2つの商品",
+              "stdin": "<order><item name=\"latte\" count=\"2\"/><item name=\"tea\" count=\"1\"/></order>",
+              "expected": "latte x2\ntea x1"
+            },
+            {
+              "label": "DOCTYPEのあるXML",
+              "stdin": "<!DOCTYPE order [<!ENTITY who \"secret\">]><order><item name=\"&who;\" count=\"1\"/></order>",
+              "expected": "読めません"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "途中で切れている",
+              "stdin": "<order><item name=\"latte\" count=\"2\"/>",
+              "expected": "読めません"
+            },
+            {
+              "label": "商品が無い",
+              "stdin": "<order></order>",
+              "expected": ""
+            },
+            {
+              "label": "記号は、XMLの書き方から元に戻る",
+              "stdin": "<order><item name=\"salt &amp; pepper\" count=\"3\"/></order>",
+              "expected": "salt & pepper x3"
+            }
+          ],
+          "hints": [
+            "①は `factory.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true);` です。`newDocumentBuilder()` より前に書きます。",
+            "属性は `item.getAttribute(\"name\")` で取れます。",
+            "`parse` から `for` までを `try` で囲み、`catch (SAXException e)` で `return List.of(\"読めません\");` とします。"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`row.split(\",\")` で読んでいるCSVの取り込みで、ある行だけ金額が商品名になっていました。いちばんありそうな原因はどれですか？",
+          "choices": [
+            "その行の文字コードだけが、ほかの行と違う",
+            "その行の最後に、余分な改行が入っている",
+            "値の中にカンマがあり、そこでも分かれている",
+            "`split` が、長い行を途中で切り捨てている"
+          ],
+          "answer": 2,
+          "explanation": "`\"ラテ, 大\"` のように囲んだ値の中のカンマでも分かれるので、そのあとの列が1つずつ後ろへずれます。文字コードが違うなら、文字化けしますが列はずれません。余分な改行で増えるのは行です。`split` に長さの上限はありません。囲みを扱えるライブラリで読みます。"
+        },
+        {
+          "question": "`Windows-31J` の固定長ファイルで、全角の名前が入った行だけ、あとの項目がずれます。直し方はどれですか？",
+          "choices": [
+            "空白を全部消してから、`substring` で切る",
+            "文字列ではなく、バイト列のまま決められた長さで切る",
+            "全角を半角に変えてから、`substring` で切る",
+            "UTF-8で読み直してから、`substring` で切る"
+          ],
+          "answer": 1,
+          "explanation": "固定長の長さはバイト数で決めてあり、`Windows-31J` の全角は2バイトです。文字の数で切ると、全角の分だけ位置がずれます。空白は長さをそろえるためのものなので、消すともっとずれます。漢字は半角にできません。UTF-8として読むと、文字そのものが化けます。"
+        },
+        {
+          "question": "会員の一覧を、CSVでダウンロードできるようにします。名前の欄に `=1+2` と登録した人がいました。Excelで開くとどうなりますか？",
+          "choices": [
+            "式として計算され、`3` と表示される",
+            "カンマが無いので、`=1+2` とそのまま表示される",
+            "式は読み込めないので、ファイルを開けない",
+            "その行だけが消えて、次の行が詰まる"
+          ],
+          "answer": 0,
+          "explanation": "Excelは、`=` で始まる値を計算式とみなします。足し算なら困りませんが、外のサイトを開く式を登録されると、開いた人の画面で動きます。囲みやカンマの有無では変わりません。書き出すときに、先頭に `'` を付けるなどして、式にならないようにします。"
+        }
+      ]
     },
     {
       "id": "47-5",

@@ -19,6 +19,10 @@
     {
       "id": "ch29-o4",
       "text": "認証・認可まで含めた判定の順序を決めて、最初に外れた理由だけを返せる"
+    },
+    {
+      "id": "ch29-o5",
+      "text": "届いたファイルの大きさ・中身・名前を確かめ、送られた名前を使わずに保存できる"
     }
   ],
   "libs": [
@@ -486,6 +490,142 @@
           ],
           "answer": 3,
           "explanation": "404を先に返すと、「404なら商品が存在しない」「403なら存在する」と推測できてしまい、商品の有無が漏れます。先に権限を確かめて403で断てば存在の有無は漏れず、順序によって外から見える結果は変わります。また常に400へ統一すると、権限不足と入力不備を区別できなくなります。"
+        }
+      ]
+    },
+    {
+      "id": "29-6",
+      "title": "ファイルのアップロードを受け取る",
+      "objectiveIds": [
+        "ch29-o5"
+      ],
+      "explanation": "この回でできるようになること … **送られてきたファイルの大きさ・中身・名前を確かめ、公開しない場所へ、自分で決めた名前で保存できる**。\n\n## ファイルも、利用者の入力\n\n会員の写真、申請書のPDF、商品のCSV。ファイルを受け取る画面は、業務アプリによく出てきます。名前や金額と違って、**大きさも中身も、送る人が自由に決められます**。\n\nサーブレットでは、`@MultipartConfig` を付けると `Part` として受け取れます。\n\n```java\n@WebServlet(\"/photos\")\n@MultipartConfig(maxFileSize = 2 * 1024 * 1024)          // 1ファイル2MBまで\npublic class PhotoServlet extends HttpServlet {\n    @Override\n    protected void doPost(HttpServletRequest req, HttpServletResponse resp)\n            throws ServletException, IOException {\n        Part photo = req.getPart(\"photo\");\n        photo.getSubmittedFileName();     // 送る側が付けた名前。信用しない\n        photo.getContentType();           // これも送る側が書いた文字。信用しない\n        try (InputStream in = photo.getInputStream()) { … }\n    }\n}\n```\n\nJakarta RESTの `EntityPart` も、Springの `MultipartFile` も、取り出せるものは同じです。\n\n## 確かめるのは、3つ\n\n| 確かめること | 何もしないと |\n|---|---|\n| **大きさ** | 1つの巨大なファイルで、ディスクやメモリが埋まる |\n| **中身の種類** | 写真のふりをしたHTMLやプログラムが、サイトに置かれる |\n| **名前** | `../../app/config.properties` という名前で、大事なファイルが上書きされる |\n\n### 大きさ：読みながら数える\n\n`getInputStream().readAllBytes()` は、全部をメモリに載せてから返します。上限は受け取る設定で決め、自分で読むときも **上限を超えた所で止めます**。入り口のリバースプロキシにも上限があるので、小さいほうで止まります。\n\n### 中身：先頭のバイトを見る\n\n`cat.png` という名前も、`image/png` という種類も、書いてあるだけです。多くの形式は、**先頭の数バイト** が決まっています（マジックナンバー）。\n\n| 形式 | 先頭のバイト（16進） |\n|---|---|\n| PNG | `89 50 4E 47` |\n| JPEG | `FF D8 FF` |\n| PDF | `25 50 44 46`（文字で読むと `%PDF`） |\n\n受け付ける形式を決めておき、それ以外は断ります。「危ないものを並べて断る」形だと、並べ忘れたものが通ります。\n\n### 名前：送られた名前では、保存しない\n\n保存する名前は、`UUID.randomUUID()` などでサーバーが決めます。元の名前は、画面に出すための文字としてDBに残すだけにします。\n\n置き場所は、**ブラウザから直接開けない所** にします。`webapp` の下に置くと、送られてきたファイルがそのまま配られます。ダウンロードは、権限を確かめるプログラムを通します。\n\n> ⚠️ 間違えやすい点 … `..` という文字を消すだけでは足りません。`....//` から `../` を消すと、`../` が残ります。どうしても名前からパスを作るときは、つないでから `normalize()` し、**置いてよいフォルダの中にあるか** を `startsWith` で確かめます。\n\n```java\nPath target = base.resolve(name).normalize();\nif (!target.startsWith(base)) { … }          // フォルダの外に出ている\n```\n\n:::more 返すときにも、気を付けること（確認クイズに1問出ます）\n受け取ったファイルをブラウザに返すときは、次の3つを付けます。\n\n| ヘッダー | 意味 |\n|---|---|\n| `Content-Disposition: attachment; filename=\"photo.png\"` | 開かずに、保存させる |\n| `X-Content-Type-Options: nosniff` | 中身を見て、HTMLなどと解釈し直さない |\n| `Content-Type` | 送られてきた文字ではなく、自分で確かめた種類を書く |\n\n元の名前を `filename` に入れるときは、引用符や改行を取り除きます。日本語の名前は `filename*=UTF-8''…` の形で送ります。\n\nさらに守りたいときは、別のドメインから配る、画像を読み込んで作り直す、ウイルスの検査に通す、といった方法を足します。\n:::\n\n:::more zipを受け取って、開くとき\nzipの中のファイルの名前にも `../` を入れられます。展開するときも、1つずつ `normalize()` と `startsWith` で確かめます。数KBのzipが、開くと何GBにもなるものもあります。取り出した合計の大きさと、ファイルの数にも上限を付けます。\n:::",
+      "samples": [
+        {
+          "caption": "つないだあとに、フォルダの中かを確かめる",
+          "code": "import java.nio.file.Path;\n\npublic class Main {\n    public static void main(String[] args) {\n        Path base = Path.of(\"/var/photos\");\n\n        for (String name : new String[] {\"cat.png\", \"2026/cat.png\", \"../../etc/passwd\", \"/etc/passwd\"}) {\n            Path target = base.resolve(name).normalize();\n            System.out.println(name + \" → \" + target.startsWith(base) + \" \" + target);\n        }\n    }\n}\n",
+          "stdin": "",
+          "expected": "cat.png → true /var/photos/cat.png\n2026/cat.png → true /var/photos/2026/cat.png\n../../etc/passwd → false /etc/passwd\n/etc/passwd → false /etc/passwd"
+        }
+      ],
+      "kind": "practice",
+      "task": "昔に受け取った写真を、名前を指定して返す機能があります。`resolve` を完成させて、**写真のフォルダの外を開けない** ようにしてください。\n\n- フォルダ `base` と `name` をつなぎ、`normalize()` した `Path` を返す\n- `base` の外に出るときは `null` を返す\n\n入力は、1行に1つの名前で、入力の終わりまで続きます。フォルダは `/var/photos` です。次の3行なら、\n\n```\ncat.png\n../secret.txt\na/../dog.png\n```\n\n出力はこうです。\n\n```\n/var/photos/cat.png\n断る\n/var/photos/dog.png\n```",
+      "starterCode": "import java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    static Path resolve(Path base, String name) {\n        // TODO: つないだパスを返す。base の外なら null を返す\n        return null;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Path base = Path.of(\"/var/photos\");\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextLine()) {\n            Path target = resolve(base, sc.nextLine());\n            // Windowsでも同じ形で出すために、区切りを / にそろえる\n            System.out.println(target == null ? \"断る\" : target.toString().replace('\\\\', '/'));\n        }\n    }\n}\n",
+      "solution": "import java.nio.file.Path;\nimport java.util.Scanner;\n\npublic class Main {\n    static Path resolve(Path base, String name) {\n        Path target = base.resolve(name).normalize();\n        if (!target.startsWith(base)) {\n            return null;\n        }\n        return target;\n    }\n\n    public static void main(String[] args) {\n        Path base = Path.of(\"/var/photos\");\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNextLine()) {\n            Path target = resolve(base, sc.nextLine());\n            // Windowsでも同じ形で出すために、区切りを / にそろえる\n            System.out.println(target == null ? \"断る\" : target.toString().replace('\\\\', '/'));\n        }\n    }\n}\n",
+      "solutionNote": "`normalize()` を先にするのが大事です。つないだだけの `/var/photos/../secret.txt` は、`/var/photos` から始まっているので `startsWith` を通ってしまいます。文字列の `startsWith` も使いません。`/var/photos-old/x` が `/var/photos` で始まると判定されるからです。`Path` の `startsWith` は、フォルダの名前ごとに比べます。",
+      "visibleCases": [
+        {
+          "label": "中と外",
+          "stdin": "cat.png\n../secret.txt\na/../dog.png",
+          "expected": "/var/photos/cat.png\n断る\n/var/photos/dog.png"
+        },
+        {
+          "label": "絶対パス",
+          "stdin": "/etc/passwd",
+          "expected": "断る"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "名前が似ている、隣のフォルダ",
+          "stdin": "../photos-old/x.png",
+          "expected": "断る"
+        },
+        {
+          "label": "何段も上がって、戻ってくる",
+          "stdin": "a/b/../../cat.png\n../photos/cat.png",
+          "expected": "/var/photos/cat.png\n/var/photos/cat.png"
+        },
+        {
+          "label": "深いフォルダ",
+          "stdin": "2026/08/cat.png\n2026/../../../etc/passwd",
+          "expected": "/var/photos/2026/08/cat.png\n断る"
+        }
+      ],
+      "hints": [
+        "`base.resolve(name).normalize()` で、`..` を片づけたパスになります。",
+        "外に出たかは `target.startsWith(base)` で調べます。文字列に変えずに、`Path` のまま比べます。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "practice",
+          "task": "届いたファイルを、保存してよいか判断します。`check` を完成させてください。**上から順に見て、最初に当てはまったもの** を返します。\n\n| 条件 | 返す値 |\n|---|---|\n| 大きさが `LIMIT`（8バイト）を超える | `413 大きすぎます` |\n| 先頭が `89 50 4E 47` | `201 png` |\n| 先頭が `FF D8 FF` | `201 jpg` |\n| どれでもない | `415 受け付けない形式です` |\n\n`in` からは、**`LIMIT + 1` バイトまでしか読みません**。それより長いかどうかは、`LIMIT + 1` バイト読めたことで分かります。\n\n入力は1行に1件で、`送られた名前 中身` の順です。中身は、バイトを16進で並べたものです。名前は判断に使いません。入力の終わりまで続きます。\n\n| 入力 | 出力 |\n|---|---|\n| `cat.png 89504E470D0A` | `201 png` |\n| `cat.png 3C68746D6C3E` | `415 受け付けない形式です` |",
+          "starterCode": "import java.io.ByteArrayInputStream;\nimport java.io.IOException;\nimport java.io.InputStream;\nimport java.util.Arrays;\nimport java.util.HexFormat;\nimport java.util.Scanner;\n\npublic class Main {\n    static final int LIMIT = 8;\n    static final byte[] PNG = {(byte) 0x89, 0x50, 0x4E, 0x47};\n    static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};\n\n    static String check(InputStream in) throws IOException {\n        // TODO: 読む量を決めて読み、表の上から順に判断する\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    /** data が head で始まっていれば true。 */\n    static boolean startsWith(byte[] data, byte[] head) {\n        return data.length >= head.length\n                && Arrays.equals(data, 0, head.length, head, 0, head.length);\n    }\n\n    public static void main(String[] args) throws IOException {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNext()) {\n            sc.next();   // 送られた名前。判断には使わない\n            byte[] body = HexFormat.of().parseHex(sc.next());\n            InputStream in = new ByteArrayInputStream(body);\n            System.out.println(check(in));\n            if (body.length - in.available() > LIMIT + 1) {\n                System.out.println(\"読みすぎています\");\n            }\n        }\n    }\n}\n",
+          "solution": "import java.io.ByteArrayInputStream;\nimport java.io.IOException;\nimport java.io.InputStream;\nimport java.util.Arrays;\nimport java.util.HexFormat;\nimport java.util.Scanner;\n\npublic class Main {\n    static final int LIMIT = 8;\n    static final byte[] PNG = {(byte) 0x89, 0x50, 0x4E, 0x47};\n    static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};\n\n    static String check(InputStream in) throws IOException {\n        byte[] data = in.readNBytes(LIMIT + 1);\n        if (data.length > LIMIT) {\n            return \"413 大きすぎます\";\n        }\n        if (startsWith(data, PNG)) {\n            return \"201 png\";\n        }\n        if (startsWith(data, JPEG)) {\n            return \"201 jpg\";\n        }\n        return \"415 受け付けない形式です\";\n    }\n\n    /** data が head で始まっていれば true。 */\n    static boolean startsWith(byte[] data, byte[] head) {\n        return data.length >= head.length\n                && Arrays.equals(data, 0, head.length, head, 0, head.length);\n    }\n\n    public static void main(String[] args) throws IOException {\n        Scanner sc = new Scanner(System.in);\n        while (sc.hasNext()) {\n            sc.next();   // 送られた名前。判断には使わない\n            byte[] body = HexFormat.of().parseHex(sc.next());\n            InputStream in = new ByteArrayInputStream(body);\n            System.out.println(check(in));\n            if (body.length - in.available() > LIMIT + 1) {\n                System.out.println(\"読みすぎています\");\n            }\n        }\n    }\n}\n",
+          "solutionNote": "`readNBytes(LIMIT + 1)` は、どんなに大きなファイルが来ても9バイトで止まります。1バイト余分に読むのは、ちょうど8バイトなのか、もっと長いのかを見分けるためです。先頭のバイトが合っていても、写真として正しいとは限りません。写真を作り直して保存すれば、後ろに付けられた余分なデータも落とせます。",
+          "visibleCases": [
+            {
+              "label": "本物と、名前だけの写真",
+              "stdin": "cat.png 89504E470D0A\ncat.png 3C68746D6C3E",
+              "expected": "201 png\n415 受け付けない形式です"
+            },
+            {
+              "label": "大きすぎる",
+              "stdin": "big.png 89504E470D0A1A0A00",
+              "expected": "413 大きすぎます"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "ちょうど上限",
+              "stdin": "a.jpg FFD8FFE000104A46",
+              "expected": "201 jpg"
+            },
+            {
+              "label": "とても大きい",
+              "stdin": "b.jpg FFD8FFE000104A464946000101010048FFD8FFE000104A464946000101010048",
+              "expected": "413 大きすぎます"
+            },
+            {
+              "label": "名前と中身が違っても、中身で決める",
+              "stdin": "photo.jpg 89504E47",
+              "expected": "201 png"
+            },
+            {
+              "label": "途中で切れている",
+              "stdin": "c.png 89504E",
+              "expected": "415 受け付けない形式です"
+            }
+          ],
+          "hints": [
+            "`in.readNBytes(LIMIT + 1)` は、最大でその数だけ読んで、読めた分の配列を返します。",
+            "大きさを先に調べます。`data.length > LIMIT` なら、そこで `413 大きすぎます` を返します。"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`photo.getContentType()` が `image/png` を返しました。このファイルについて、言えることはどれですか？",
+          "choices": [
+            "サーバーが中身を調べて、PNGだと確かめた",
+            "名前の終わりが `.png` になっている",
+            "送る側が、PNGだと書いて送ってきた",
+            "画像なので、開いても危険は無い"
+          ],
+          "answer": 2,
+          "explanation": "この値は、送られてきたヘッダーの文字をそのまま返したものです。ブラウザを使わずに送れば、好きな文字を書けます。サーバーは中身を見ていませんし、名前と合っているとも限りません。中身の種類は、先頭のバイトを自分で調べて決めます。"
+        },
+        {
+          "question": "送られてきた名前に `../` が入っていたら、空文字に置き換えて保存することにしました。この守りについて、正しいものはどれですか？",
+          "choices": [
+            "`....//` から `../` を消すと、`../` が残ってしまう",
+            "`../` はブラウザが送る前に消すので、もともと届かない",
+            "上のフォルダには書き込めないので、置き換えも要らない",
+            "`\\` で区切るWindowsだけで、対策が必要になる"
+          ],
+          "answer": 0,
+          "explanation": "1回消すだけだと、消したあとに残った文字がつながって、また `../` になります。ブラウザを通さずに送られた名前は、そのまま届きます。アプリに書き込みの権限があれば、上のフォルダにも書けます。どのOSでも起きるので、保存する名前をサーバーが決めるのが確かな守りです。"
+        },
+        {
+          "question": "会員が送ってきたファイルを、ほかの会員がダウンロードできる画面を作ります。中身にHTMLが混ざっていても、ブラウザで動かないようにする設定はどれですか？",
+          "choices": [
+            "`Content-Type` に、送られてきた種類をそのまま入れる",
+            "`Content-Disposition` を `attachment` にして、保存させる",
+            "ファイルの名前を、全部小文字に変える",
+            "ダウンロードの画面を、ログインした人だけに見せる"
+          ],
+          "answer": 1,
+          "explanation": "`attachment` を付けると、ブラウザは画面に開かずに保存します。`X-Content-Type-Options: nosniff` も一緒に付けます。送られてきた種類が `text/html` なら、そのまま返すとページとして開きます。名前の大文字と小文字では変わりません。見せる人を絞っても、その人のブラウザで動くことは防げません。"
         }
       ]
     },

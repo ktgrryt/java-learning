@@ -19,6 +19,10 @@
     {
       "id": "37-o4",
       "text": "ウォームアップを捨てて前後を同じ条件で比べ、改善を数字で示せる"
+    },
+    {
+      "id": "37-o5",
+      "text": "負荷を段階に分けてかけ、目標を満たす上限と、処理量が伸びなくなる所を数字で示せる"
     }
   ],
   "lessons": [
@@ -472,6 +476,134 @@
             "手順は、根拠になる事実を探す → その事実では言えないことを除く → 次の確認を決める、です。",
             "事例の文を1つずつ、どの欄の判断に使うかへ対応させてください。解説で扱った前提や基準が、事例でも成り立っているかを確かめます。"
           ]
+        }
+      ]
+    },
+    {
+      "id": "37-6",
+      "title": "何人まで耐えられるかを測る（負荷試験）",
+      "objectiveIds": [
+        "37-o5"
+      ],
+      "explanation": "この回でできるようになること … **負荷試験の目標と手順を決められる。段階ごとの結果から、目標を満たす上限と、処理量が伸びなくなる所を読み取れる**。\n\n## 1人で速くても、100人で速いとは限らない\n\n自分で開くと0.1秒の画面が、公開した日には10秒待たされることがあります。DBの接続、スレッド、CPUのどれかが足りなくなり、**順番待ち** が起きるからです。公開の前に確かめるのが **負荷試験** です。\n\n| 種類 | かけ方 | 分かること |\n|---|---|---|\n| 負荷試験 | 予想する人数まで増やす | 目標を満たせるか |\n| 限界試験（ストレス） | 壊れるまで増やす | どこが最初に足りなくなるか。壊れ方 |\n| 急増試験（スパイク） | 一気に増やす | 売り出しの瞬間に耐え、そのあと元に戻るか |\n| 長時間試験（ソーク） | ふつうの負荷を何時間も続ける | メモリや接続が、少しずつ漏れていないか |\n\n## 先に、合格の線を決める\n\n始める前に、数字にしておきます（第72章）。\n\n- 1秒に何件（**スループット**） … 例: 1秒に200件\n- どれだけの人が、何秒までに（**p95**） … 例: 95%の人が500ミリ秒まで\n- どれだけ失敗してよいか … 例: エラーは0.1%まで\n\n## 少しずつ増やして、伸びが止まる所を探す\n\nいきなり最大の人数をかけず、段階を分けます。\n\n| 同時の人数 | 1秒の件数 | p95（ミリ秒） | エラー |\n|---:|---:|---:|---:|\n| 10 | 100 | 95 | 0% |\n| 20 | 198 | 99 | 0% |\n| 40 | 380 | 120 | 0% |\n| 80 | 410 | 390 | 0% |\n| 160 | 405 | 1200 | 2.1% |\n\n40人までは、人数を2倍にすると件数もほぼ2倍です。80人では、件数はほとんど増えず、待ち時間だけが3倍になりました。**どこかが満杯になった** 印です。この先は、人を増やしても待つ列が長くなるだけです。\n\n次は、80人のときに何が満杯だったかを調べます。CPU、DBの接続の数、スレッドの数、GCを、同じ時刻の記録で見ます（`37-1`）。1つ直して、同じ条件でもう一度測ります。\n\n## 人数と件数は、かけ算でつながる\n\n```text\n同時に処理している数 = 1秒の件数 × 1件にかかる秒数\n```\n\n1秒に200件を、1件0.3秒で処理するなら、同時に60件を抱えています。DBの接続が20本しか無く、どの処理も初めから終わりまで接続を持つなら、足りません。この関係を **リトルの法則** と呼びます。\n\n## 測る前に、確かめること\n\n- **かけてよい相手か** … 本番や、ほかの会社のサービスに、許可なく負荷をかけてはいけません。外部のAPIは、決まった時間だけ待って返す代わりのものに差し替えます\n- **データの量** … 10件の表で測っても、100万件の遅さは見えません\n- **同じものばかり頼んでいないか** … 同じ商品を1万回開くと、キャッシュから返るだけです\n- **負荷をかける側が、先に限界になっていないか** … 送る側のCPUが100%なら、測っているのは自分のPCです\n\n> ⚠️ 間違えやすい点 … 動かし始めはJITの準備などで遅いので、最初の数分は結果に入れません（`37-4`）。また、平均だけを報告すると、遅い人が隠れます。p95とエラーの割合を、必ず一緒に出します。\n\n負荷をかける道具には、k6、Gatling、JMeterなどがあります。どれも「何人で、何分、どの画面を」を書いて動かします。\n\n:::more 返事を待ってから次を送ると、遅さが隠れる（確認クイズに1問出ます）\n「返事が来たら次を送る」人を50人用意する形では、サーバーが遅くなると **送る数も減ります**。本物の利用者は、サーバーが遅いからといって来るのをやめません。すると、試験では平気だったのに、本番では列が伸び続けることがあります。\n\n公開しているサイトのように、次々に人が来るものは、「返事を待たずに、1秒に200件ずつ送る」形で測ります。社内の画面のように使う人数が決まっているなら、人数を決める形が合います。道具の設定で、どちらの形かを確かめます。\n:::",
+      "kind": "practice",
+      "task": "段階ごとに測った結果から、**目標を満たす、いちばん多い1秒の件数** を求めます。`capacity` を完成させてください。\n\n段階が目標を満たすのは、次の2つが両方とも成り立つときです。\n\n- `p95` が `limitMs` 以下\n- エラーの割合が1%以下。割合は `errors * 100.0 / total`\n\n満たす段階が1つも無ければ `0` を返します。\n\n入力は、1行目に `limitMs`、2行目からは1行に1段階ずつ `users rps p95 errors total` です（人数、1秒の件数、p95のミリ秒、失敗した件数、送った件数）。どれも整数で、`total` は `1` 以上です。入力の終わりまで続きます。\n\n```\n500\n40 380 120 0 22800\n80 410 390 100 24600\n160 405 1200 510 24300\n```\n\nなら、`1秒に410件まで` と出力します。",
+      "starterCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    record Stage(int users, int rps, int p95, int errors, int total) { }\n\n    static int capacity(List<Stage> stages, int limitMs) {\n        // TODO: 目標を満たす段階の中で、いちばん大きい rps を返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limitMs = sc.nextInt();\n        List<Stage> stages = new ArrayList<>();\n        while (sc.hasNextInt()) {\n            stages.add(new Stage(sc.nextInt(), sc.nextInt(), sc.nextInt(), sc.nextInt(), sc.nextInt()));\n        }\n        int rps = capacity(stages, limitMs);\n        System.out.println(rps == 0 ? \"目標を満たす段階がありません\" : \"1秒に\" + rps + \"件まで\");\n    }\n}\n",
+      "solution": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    record Stage(int users, int rps, int p95, int errors, int total) { }\n\n    static int capacity(List<Stage> stages, int limitMs) {\n        int best = 0;\n        for (Stage stage : stages) {\n            double errorPercent = stage.errors() * 100.0 / stage.total();\n            if (stage.p95() <= limitMs && errorPercent <= 1.0) {\n                best = Math.max(best, stage.rps());\n            }\n        }\n        return best;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int limitMs = sc.nextInt();\n        List<Stage> stages = new ArrayList<>();\n        while (sc.hasNextInt()) {\n            stages.add(new Stage(sc.nextInt(), sc.nextInt(), sc.nextInt(), sc.nextInt(), sc.nextInt()));\n        }\n        int rps = capacity(stages, limitMs);\n        System.out.println(rps == 0 ? \"目標を満たす段階がありません\" : \"1秒に\" + rps + \"件まで\");\n    }\n}\n",
+      "solutionNote": "`100.0` と小数で掛けるのは、整数の割り算だと0.9%も1.9%も切り捨てられるからです。速さだけを見ると、すぐにエラーを返す段階が「速くてよい」に見えます。だからエラーの割合と一緒に見ます。本番では、求めた上限のぎりぎりまで使わず、急に増えたときのために余裕を残します。",
+      "visibleCases": [
+        {
+          "label": "80人までは満たす",
+          "stdin": "500\n40 380 120 0 22800\n80 410 390 100 24600\n160 405 1200 510 24300",
+          "expected": "1秒に410件まで"
+        },
+        {
+          "label": "速いが、エラーが多い",
+          "stdin": "500\n40 380 120 0 22800\n80 900 20 5000 54000",
+          "expected": "1秒に380件まで"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "1つも満たさない",
+          "stdin": "100\n10 100 150 0 6000",
+          "expected": "目標を満たす段階がありません"
+        },
+        {
+          "label": "p95もエラーも、ちょうど上限",
+          "stdin": "200\n50 300 200 10 1000\n60 320 201 0 1000",
+          "expected": "1秒に300件まで"
+        },
+        {
+          "label": "エラーが1%を少し超える",
+          "stdin": "500\n10 90 50 0 1000\n20 150 60 19 1000",
+          "expected": "1秒に90件まで"
+        }
+      ],
+      "hints": [
+        "段階を1つずつ見て、条件を満たしたら `best = Math.max(best, stage.rps());` とします。",
+        "割合は `stage.errors() * 100.0 / stage.total()` です。`100` だと、整数の割り算になります。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "practice",
+          "task": "1秒に `rps` 件をさばくために、DBの接続が何本要るかを見積もります。`connections` を完成させてください。\n\n1. 同時に使われている接続の数は、`1秒の件数 × 1件が接続を持つ時間`（リトルの法則）。時間はミリ秒で渡されるので、秒に直す\n2. 急に増えたときのために、`marginPercent` %の余裕を足す\n3. 端数は **切り上げる**\n\n入力は `rps holdMs marginPercent` の3つの整数です（`rps` と `holdMs` は `1` 以上、`marginPercent` は `0` 以上）。\n\n| 入力 | 計算 | 出力 |\n|---|---|---|\n| `200 30 50` | `200 × 0.03 = 6`、50%足して `9` | `9本` |\n| `200 300 0` | `200 × 0.3 = 60` | `60本` |\n\n小数の誤差で1本ずれないように、**整数のまま** 計算します。全部を掛けてから、最後に1回だけ割ります。",
+          "starterCode": "import java.util.Scanner;\n\npublic class Main {\n    static long connections(long rps, long holdMs, long marginPercent) {\n        // TODO: 必要な接続の数を、切り上げて返す\n        return 0;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(connections(sc.nextLong(), sc.nextLong(), sc.nextLong()) + \"本\");\n    }\n}\n",
+          "solution": "import java.util.Scanner;\n\npublic class Main {\n    static long connections(long rps, long holdMs, long marginPercent) {\n        long scaled = rps * holdMs * (100 + marginPercent);   // 1000 × 100 倍した値\n        return Math.ceilDiv(scaled, 100_000L);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.println(connections(sc.nextLong(), sc.nextLong(), sc.nextLong()) + \"本\");\n    }\n}\n",
+          "solutionNote": "ミリ秒を秒にする `1000` と、%を割合にする `100` を、最後にまとめて割りました。`Math.ceilDiv` はJava 18で入った、切り上げの割り算です。`(scaled + 99_999) / 100_000` でも同じです。2つの例を比べると、件数が同じでも、1件が接続を持つ時間を10分の1にすれば、要る本数も10分の1になります。接続を増やす前に、持っている時間を短くできないかを見ます（`27-2`）。",
+          "visibleCases": [
+            {
+              "label": "余裕を50％足す",
+              "stdin": "200 30 50",
+              "expected": "9本"
+            },
+            {
+              "label": "長く持つと、たくさん要る",
+              "stdin": "200 300 0",
+              "expected": "60本"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "端数は切り上げる",
+              "stdin": "10 33 0",
+              "expected": "1本"
+            },
+            {
+              "label": "ちょうど割り切れるときは増やさない",
+              "stdin": "100 10 100",
+              "expected": "2本"
+            },
+            {
+              "label": "とても少ない",
+              "stdin": "1 1 0",
+              "expected": "1本"
+            },
+            {
+              "label": "大きな数",
+              "stdin": "50000 120 20",
+              "expected": "7200本"
+            }
+          ],
+          "hints": [
+            "全部を掛けると `rps * holdMs * (100 + marginPercent)` です。これは、答えを `1000 × 100` 倍した値です。",
+            "切り上げは `Math.ceilDiv(値, 100_000L)` か、`(値 + 99_999) / 100_000` です。"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "同時の人数を40人から80人にしたら、1秒の件数は380から390にしか増えず、p95は120ミリ秒から380ミリ秒になりました。いちばん確かな読み方はどれですか？",
+          "choices": [
+            "まだ余裕があるので、もっと人数を増やしてよい",
+            "80人になってから、プログラムの計算が遅くなった",
+            "測り間違いなので、80人の結果は捨てる",
+            "どこかが満杯で、増えた人は順番を待っている"
+          ],
+          "answer": 3,
+          "explanation": "人数を増やしても件数が増えないのは、同時に処理できる数がもう上限だからです。増えた分は待つだけなので、待ち時間が伸びます。余裕があるなら、件数も増えるはずです。1件の計算そのものが遅くなったとは、この数字だけでは言えません。上限に当たったときによく出る形なので、捨てずに、何が満杯かを調べます。"
+        },
+        {
+          "question": "1秒に100件が来て、1件の処理に0.5秒かかります。同時に処理している件数は、平均でおよそ何件ですか？",
+          "choices": [
+            "20件",
+            "50件",
+            "100件",
+            "200件"
+          ],
+          "answer": 1,
+          "explanation": "同時に処理している数は、`1秒の件数 × 1件の秒数` なので、`100 × 0.5 = 50` です。200件は割り算にしたときの数です。100件は、1件がちょうど1秒かかるときの数です。20件だと、1件が0.2秒で終わる計算になります。"
+        },
+        {
+          "question": "公開サイトの負荷試験を、「返事が来たら次を送る人」50人で行いました。合格したのに、本番では列が伸び続けました。考えられる理由はどれですか？",
+          "choices": [
+            "サーバーが遅くなると、試験で送る数も減っていた",
+            "50人では、JITのウォームアップが終わらない",
+            "返事を待つと、試験ではエラーが記録されない",
+            "本番では、利用者が返事を待ってから次を送る"
+          ],
+          "answer": 0,
+          "explanation": "この形では、1人が抱える要求はいつも1つなので、遅くなるほど送る数が減り、列が50より長くなりません。本番では、遅くても新しい人が来続けます。ウォームアップは人数ではなく、くり返した回数で進みます。エラーは、どちらの形でも記録されます。最後の選択肢は、本番ではなく試験の形の説明です。"
         }
       ]
     },

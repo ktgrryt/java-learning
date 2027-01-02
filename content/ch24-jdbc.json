@@ -195,7 +195,7 @@
       "objectiveIds": [
         "ch24-o2"
       ],
-      "explanation": "この回でできるようになること … **`PreparedStatement` でSQLインジェクションを防ぎながらデータを更新し、変わった件数を確かめられる**。\n\n## 入力をSQLにつなげると、命令に化ける\n\n利用者が入力した名前を、`+` でSQLにつなぐとします。\n\n```java\n// ❌ 入力がSQLの一部として解釈される\nString sql = \"SELECT id FROM users WHERE name = '\" + name + \"'\";\n```\n\n`name` に `' OR 1=1 --` が届くと、SQLはこう変わります。\n\n```sql\nSELECT id FROM users WHERE name = '' OR 1=1 --'\n```\n\n`1=1` はいつも正しいので、**全員分** が返ってしまいます。これが **SQLインジェクション** です。\n\n`PreparedStatement` は、SQLの形を先に決めて、値は後から `?` に入れます。何が入力されても、ただの値として扱われます。引用符の付け方や型の変換も任せられます。\n\n```java\n// ✅ SQLの形と値を分ける\nPreparedStatement ps = con.prepareStatement(\"SELECT id FROM users WHERE name = ?\");\nps.setString(1, name);\n```\n\n> ⚠️ `?` にできるのは値だけです。表の名前や `ORDER BY` の向きは `?` にできないので、あらかじめ決めた候補の中から選びます。\n\n## 更新したら、件数を確かめる\n\n`INSERT`・`UPDATE`・`DELETE` は `executeUpdate()` で実行します。戻り値は **変わった行の数** です。\n\n```java\nString sql = \"UPDATE users SET name = ? WHERE id = ?\";\ntry (PreparedStatement ps = con.prepareStatement(sql)) {\n    ps.setString(1, name);\n    ps.setInt(2, id);\n    int count = ps.executeUpdate();\n}\n```\n\n| 戻り値（IDを指定した更新） | 意味 |\n|---|---|\n| 1 | 更新できた |\n| 0 | そのIDの行が無い。Web APIなら404を返す |\n| 2以上 | IDが重なっている。表の設計がおかしい |\n\n存在しないIDを更新しても、例外は出ません。戻り値を見ないと、更新できていないのに「更新しました」と答えてしまいます。",
+      "explanation": "この回でできるようになること … **`PreparedStatement` でSQLインジェクションを防ぎながらデータを更新し、変わった件数を確かめられる**。\n\n## 入力をSQLにつなげると、命令に化ける\n\n利用者が入力した名前を、`+` でSQLにつなぐとします。\n\n```java\n// ❌ 入力がSQLの一部として解釈される\nString sql = \"SELECT id FROM users WHERE name = '\" + name + \"'\";\n```\n\n`name` に `' OR 1=1 --` が届くと、SQLはこう変わります。\n\n```sql\nSELECT id FROM users WHERE name = '' OR 1=1 --'\n```\n\n`1=1` はいつも正しいので、**全員分** が返ってしまいます。これが **SQLインジェクション** です。\n\n`PreparedStatement` は、SQLの形を先に決めて、値は後から `?` に入れます。何が入力されても、ただの値として扱われます。引用符の付け方や型の変換も任せられます。\n\n```java\n// ✅ SQLの形と値を分ける\nPreparedStatement ps = con.prepareStatement(\"SELECT id FROM users WHERE name = ?\");\nps.setString(1, name);\n```\n\n> ⚠️ `?` にできるのは値だけです。表の名前や `ORDER BY` の向きは `?` にできないので、あらかじめ決めた候補の中から選びます。\n\n## 更新したら、件数を確かめる\n\n`INSERT`・`UPDATE`・`DELETE` は `executeUpdate()` で実行します。戻り値は **変わった行の数** です。\n\n```java\nString sql = \"UPDATE users SET name = ? WHERE id = ?\";\ntry (PreparedStatement ps = con.prepareStatement(sql)) {\n    ps.setString(1, name);\n    ps.setInt(2, id);\n    int count = ps.executeUpdate();\n}\n```\n\n| 戻り値（IDを指定した更新） | 意味 |\n|---|---|\n| 1 | 更新できた |\n| 0 | そのIDの行が無い。Web APIなら404を返す |\n| 2以上 | IDが重なっている。表の設計がおかしい |\n\n存在しないIDを更新しても、例外は出ません。戻り値を見ないと、更新できていないのに「更新しました」と答えてしまいます。\n\n:::more たくさんの行を、まとめて送る（3問目と確認クイズに出ます）\n1万件を1件ずつ `executeUpdate()` すると、アプリとDBの間を1万回往復します。1往復が1ミリ秒でも、10秒は待つだけの時間です。**バッチ更新** は、値の組をためておき、まとめて送ります。\n\n```java\nfor (Order order : orders) {\n    ps.setInt(1, order.count());\n    ps.setLong(2, order.id());\n    ps.addBatch();                       // この組をためる。まだ送らない\n}\nint[] counts = ps.executeBatch();        // まとめて送る\n```\n\n返ってくるのは、ためた順の件数です。1件ごとに `0` かどうかを確かめられます（製品や設定によっては、件数が分からないという意味の負の数が入ります）。\n\n何十万件もあるときは、1,000件ごとなどに区切って送ります。全部ためると、メモリを使い切るからです。最後に、区切りに届かなかった残りも送ります。\n:::",
       "samples": [
         {
           "caption": "更新件数を確認する（対象が無ければ0件）",
@@ -289,6 +289,53 @@
               "message": "DELETE は `executeUpdate` です。戻り値が削除件数になります。"
             }
           ]
+        },
+        {
+          "kind": "practice",
+          "task": "月末の利息を、まとめて付けます。`apply` を完成させてください。使うSQLは `UPDATE users SET balance = balance + ? WHERE id = ?` です（1番目が足す額、2番目がID）。\n\n1. `changes` の1件ごとに値を入れて、`addBatch()` でためる\n2. 全部ためたら、`executeBatch()` で1回だけ送り、返ってきた件数の配列を返す\n\n`executeUpdate()` は使いません。結果の表示は、ひな形にあります。件数が `0` の行は、登録の無いIDです。\n\n入力は、1行に1件の `ID 足す額` です（どちらも整数。登録の無いIDも来ます）。入力の終わりまで続きます。次の3行なら、\n\n```\n1 10\n9 20\n3 5\n```\n\n出力はこうです。\n\n```\n1: 更新しました\n9: 対象なし\n3: 更新しました\n```",
+          "starterCode": "import java.sql.*;\nimport java.util.*;\n\npublic class JdbcBatch {\n    record Change(int id, int amount) { }\n\n    static int[] apply(Connection con, List<Change> changes) throws SQLException {\n        String sql = \"UPDATE users SET balance = balance + ? WHERE id = ?\";\n        try (PreparedStatement ps = con.prepareStatement(sql)) {\n            // TODO: 全部ためてから、1回で送る\n            return new int[changes.size()];   // 仮の値。書けたら消す\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        List<Change> changes = new ArrayList<>();\n        while (sc.hasNextInt()) {\n            changes.add(new Change(sc.nextInt(), sc.nextInt()));\n        }\n        try (Connection con = MiniJdbc.open()) {\n            int[] counts = apply(con, changes);\n            for (int i = 0; i < counts.length; i++) {\n                System.out.println(changes.get(i).id() + \": \" + (counts[i] == 1 ? \"更新しました\" : \"対象なし\"));\n            }\n        }\n    }\n}\n",
+          "solution": "import java.sql.*;\nimport java.util.*;\n\npublic class JdbcBatch {\n    record Change(int id, int amount) { }\n\n    static int[] apply(Connection con, List<Change> changes) throws SQLException {\n        String sql = \"UPDATE users SET balance = balance + ? WHERE id = ?\";\n        try (PreparedStatement ps = con.prepareStatement(sql)) {\n            for (Change change : changes) {\n                ps.setInt(1, change.amount());\n                ps.setInt(2, change.id());\n                ps.addBatch();\n            }\n            return ps.executeBatch();\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        List<Change> changes = new ArrayList<>();\n        while (sc.hasNextInt()) {\n            changes.add(new Change(sc.nextInt(), sc.nextInt()));\n        }\n        try (Connection con = MiniJdbc.open()) {\n            int[] counts = apply(con, changes);\n            for (int i = 0; i < counts.length; i++) {\n                System.out.println(changes.get(i).id() + \": \" + (counts[i] == 1 ? \"更新しました\" : \"対象なし\"));\n            }\n        }\n    }\n}\n",
+          "solutionNote": "`executeBatch()` を `for` の中に置くと、答えは同じでも、1件ずつ送るのと変わりません。まとめて送っても、1件ずつ確定するか、全部で1つに確定するかは別の話です。途中で失敗したときに全部を取り消したいなら、`setAutoCommit(false)` にして、最後に `commit()` します。",
+          "visibleCases": [
+            {
+              "label": "登録の無いIDが混ざる",
+              "stdin": "1 10\n9 20\n3 5",
+              "expected": "1: 更新しました\n9: 対象なし\n3: 更新しました"
+            },
+            {
+              "label": "1件だけ",
+              "stdin": "2 100",
+              "expected": "2: 更新しました"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "同じIDが2回",
+              "stdin": "2 10\n2 20",
+              "expected": "2: 更新しました\n2: 更新しました"
+            },
+            {
+              "label": "全部、登録が無い",
+              "stdin": "7 1\n8 1",
+              "expected": "7: 対象なし\n8: 対象なし"
+            }
+          ],
+          "hints": [
+            "`for` の中は、`ps.setInt(1, change.amount()); ps.setInt(2, change.id()); ps.addBatch();` の3行です。",
+            "`for` の外で `return ps.executeBatch();` とします。"
+          ],
+          "sourceChecks": [
+            {
+              "pattern": "\\baddBatch\\s*\\(",
+              "minimum": 1,
+              "message": "1件ごとに `ps.addBatch()` でためてください。"
+            },
+            {
+              "pattern": "\\bexecuteBatch\\s*\\(",
+              "minimum": 1,
+              "message": "ためた分は `ps.executeBatch()` で送ってください。"
+            }
+          ]
         }
       ],
       "quiz": [
@@ -302,6 +349,17 @@
           ],
           "answer": 0,
           "explanation": "`?` のプレースホルダに `setString` や `setInt` で値を渡すと、単なるデータとして扱われるため、入力に `' OR '1'='1` などが含まれてもSQL文の構造を書き換えられません。検索省略やリスト直接変換のための仕組みではありません。"
+        },
+        {
+          "question": "1万件の更新を、`executeUpdate()` のくり返しから `addBatch()` と `executeBatch()` に変えたら、ずっと速くなりました。いちばん大きな理由はどれですか？",
+          "choices": [
+            "DBが、SQLの中の `WHERE` を省けるから",
+            "アプリとDBの間の往復が、ずっと少なくなるから",
+            "書き込んだ内容を、確かめずに済ませるから",
+            "更新の件数を、数えなくてよくなるから"
+          ],
+          "answer": 1,
+          "explanation": "1件ずつだと、送って返事を待つことを1万回くり返します。まとめて送れば、待つ回数が減ります。`WHERE` は1件ごとに使われますし、制約の検査も省かれません。件数も、配列で1件ずつ返ってきます。"
         }
       ]
     },

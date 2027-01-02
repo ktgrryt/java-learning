@@ -85,6 +85,8 @@ public final class MiniJdbc {
         private final State state;
         private final String sql;
         private final Map<Integer, Object> params = new LinkedHashMap<>();
+        /** addBatch でためた、1回分ずつの値。 */
+        private final List<Map<Integer, Object>> batch = new ArrayList<>();
         private boolean closed;
 
         StatementHandler(State state, String sql) { this.state = state; this.sql = normalize(sql); }
@@ -99,6 +101,9 @@ public final class MiniJdbc {
             return switch (name) {
                 case "executeQuery" -> resultSet(query());
                 case "executeUpdate" -> update();
+                case "addBatch" -> { batch.add(new LinkedHashMap<>(params)); yield null; }
+                case "clearBatch" -> { batch.clear(); yield null; }
+                case "executeBatch" -> executeBatch();
                 case "close" -> { closed = true; yield null; }
                 case "isClosed" -> closed;
                 case "toString" -> "MiniPreparedStatement[" + sql + "]";
@@ -121,6 +126,18 @@ public final class MiniJdbc {
                 return state.rows.values().stream().map(UserRow::copy).toList();
             }
             throw new SQLException("この教材で未対応のSELECTです: " + sql);
+        }
+
+        /** ためた分を、足した順に実行する。終わったら空にする。 */
+        private int[] executeBatch() throws SQLException {
+            int[] counts = new int[batch.size()];
+            for (int i = 0; i < counts.length; i++) {
+                params.clear();
+                params.putAll(batch.get(i));
+                counts[i] = update();
+            }
+            batch.clear();
+            return counts;
         }
 
         private int update() throws SQLException {

@@ -196,7 +196,7 @@
       "objectiveIds": [
         "ch28-o2"
       ],
-      "explanation": "この回でできるようになること … **結果に合うステータスコードと、形のそろったエラーを返せる。一覧をページに分けて返せる**。\n\n## ステータスコードと本文を、利用側が判断できる形にする\n\nAPIは成功時のデータだけでなく失敗の種類も契約として返します。HTTP **ステータスコード** は結果を大きく分類する番号で、レスポンス本文は商品データやエラーの詳細を表します。\n\n| 状況 | よく使うコード | 意味 |\n|---|---:|---|\n| 取得成功 | 200 | 本文に取得結果がある |\n| 作成成功 | 201 | 新しいリソースを作成した。`Location` で住所を返せる |\n| 本文なしの成功 | 204 | 処理は成功したが返す本文がない |\n| 入力不正 | 400 | 形式や値が要求を満たさない |\n| 未認証 | 401 | 利用者を確認できていない |\n| 権限不足 | 403 | 利用者は分かるが操作を許可できない |\n| 対象なし | 404 | 指定したリソースが見つからない |\n| 状態の競合 | 409 | 現在の状態では処理を完了できない |\n\nエラー本文は毎回同じ形にします。\n\n```json\n{\n  \"code\": \"INVALID_NAME\",\n  \"message\": \"nameは必須です\",\n  \"field\": \"name\",\n  \"traceId\": \"...\"\n}\n```\n\n`code` はクライアントが分岐に使う安定した識別子、`message` は人向けの説明です。`traceId` はサーバー側のログと照合する番号です。スタックトレース、SQL、内部クラス名は攻撃の手掛かりになるため応答へ出さず、アクセスを管理したログへ残します。\n\n例外ごとに各Resourceで同じ変換を書く代わりに、`ExceptionMapper` へ「この例外をどのステータスとエラーDTOへ変えるか」を集められます。予期しない例外は500系へ一般化し、詳細はログで追います。\n\n### 一覧を無制限に返さない\n\n件数が増える一覧にはページングを付けます。`offset` 方式は「先頭から何件飛ばすか」、`cursor` 方式は「前回の最後の位置から続けるか」を表します。どちらでも、`createdAt, id` のように同値を区別できる列まで並び順へ含めないと、ページ間で重複や欠落が起こります。`size` や `limit` には上限を設けます。\n\n今回の演習では、商品があれば200とDTO、なければ404と共通形式のエラーを返します。",
+      "explanation": "この回でできるようになること … **結果に合うステータスコードと、形のそろったエラーを返せる。一覧をページに分けて返せる**。\n\n## ステータスコードと本文を、利用側が判断できる形にする\n\nAPIは成功時のデータだけでなく失敗の種類も契約として返します。HTTP **ステータスコード** は結果を大きく分類する番号で、レスポンス本文は商品データやエラーの詳細を表します。\n\n| 状況 | よく使うコード | 意味 |\n|---|---:|---|\n| 取得成功 | 200 | 本文に取得結果がある |\n| 作成成功 | 201 | 新しいリソースを作成した。`Location` で住所を返せる |\n| 本文なしの成功 | 204 | 処理は成功したが返す本文がない |\n| 入力不正 | 400 | 形式や値が要求を満たさない |\n| 未認証 | 401 | 利用者を確認できていない |\n| 権限不足 | 403 | 利用者は分かるが操作を許可できない |\n| 対象なし | 404 | 指定したリソースが見つからない |\n| 状態の競合 | 409 | 現在の状態では処理を完了できない |\n\nエラー本文は毎回同じ形にします。\n\n```json\n{\n  \"code\": \"INVALID_NAME\",\n  \"message\": \"nameは必須です\",\n  \"field\": \"name\",\n  \"traceId\": \"...\"\n}\n```\n\n`code` はクライアントが分岐に使う安定した識別子、`message` は人向けの説明です。`traceId` はサーバー側のログと照合する番号です。スタックトレース、SQL、内部クラス名は攻撃の手掛かりになるため応答へ出さず、アクセスを管理したログへ残します。\n\n例外ごとに各Resourceで同じ変換を書く代わりに、`ExceptionMapper` へ「この例外をどのステータスとエラーDTOへ変えるか」を集められます。予期しない例外は500系へ一般化し、詳細はログで追います。\n\n### 一覧を無制限に返さない\n\n件数が増える一覧にはページングを付けます。`offset` 方式は「先頭から何件飛ばすか」、`cursor` 方式は「前回の最後の位置から続けるか」を表します。どちらでも、`createdAt, id` のように同値を区別できる列まで並び順へ含めないと、ページ間で重複や欠落が起こります。`size` や `limit` には上限を設けます。\n\n今回の演習では、商品があれば200とDTO、なければ404と共通形式のエラーを返します。\n\n:::more 変わっていなければ、送らない（ETagと304）（3問目と確認クイズに出ます）\n同じ商品の画面を何度も開くたびに、同じJSONを送り直すのはむだです。HTTPには、前の返事を使い回すための決まりがあります。\n\n| ヘッダー | だれが送る | 意味 |\n|---|---|---|\n| `Cache-Control: max-age=60` | サーバー | 60秒は、聞き直さずに使ってよい |\n| `ETag: \"v7\"` | サーバー | この内容の版。内容が変われば、別の文字になる |\n| `If-None-Match: \"v7\"` | 利用する側 | 手元にあるのは `\"v7\"`。違っていたら送って |\n\n版が同じなら、サーバーは **`304 Not Modified`** を本文なしで返します。送る量が減るだけで、問い合わせは届きます。\n\n気を付けるのは、人によって中身の違う返事です。途中のキャッシュに残ると、**ほかの人の情報が見えてしまいます**。\n\n- `Cache-Control: private` … その人のブラウザにだけ残してよい\n- `Cache-Control: no-store` … どこにも残さない。残高や個人の情報に使う\n- `no-cache` は「残すな」ではなく、「使う前に、毎回聞き直せ」という意味です\n:::",
       "samples": [
         {
           "caption": "ExceptionMapperで404へ変換",
@@ -276,6 +276,46 @@
           ],
           "solution": "import java.util.*;\n\npublic class RestPaging {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int offset = sc.nextInt();\n        int limit = sc.nextInt();\n\n        List<Integer> all = List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);\n\n        offset = Math.max(0, offset);\n        limit = Math.max(1, Math.min(5, limit));\n\n        int from = Math.min(offset, all.size());\n        int to = Math.min(from + limit, all.size());\n        List<Integer> page = all.subList(from, to);\n\n        int next = to < all.size() ? to : -1;\n\n        System.out.println(\"items=\" + page + \" nextOffset=\" + next);\n    }\n}\n",
           "solutionNote": "`offset` の下限（`0`）と `limit` の上限・下限（`1`〜`5`）を先にクランプし、`from = Math.min(offset, all.size())`・`to = Math.min(from + limit, all.size())` にすると、`subList` が `IndexOutOfBoundsException` を起こさず範囲外では安全に空リストになります。"
+        },
+        {
+          "kind": "practice",
+          "task": "商品を返すAPIに、`ETag` を付けます。`find` を完成させてください。引数 `ifNoneMatch` は、利用する側が送ってきた `If-None-Match` の値です（送ってこなければ `null`）。\n\n| 条件 | 状態コード | 本文 | `ETag` |\n|---|---|---|---|\n| `ifNoneMatch` が、今の版と同じ | `304` | なし | 今の版 |\n| それ以外 | `200` | `product` | 今の版 |\n\n今の版は `\"v` ＋ `product.version()` ＋ `\"` です（**引用符も値の一部** です）。版が `7` なら `\"v7\"` になります。ひな形の `etag` に入っています。\n\nヘッダーは `.header(\"ETag\", etag)` で付けます。\n\n入力は、今の版の数と、送られてきた `If-None-Match` です。送られてこないときは `-` と書いてあります。\n\n| 入力 | 出力 |\n|---|---|\n| `7 -` | `200 ラテ \"v7\"` |\n| `7 \"v7\"` | `304 本文なし \"v7\"` |",
+          "starterCode": "import jakarta.ws.rs.core.Response;\nimport java.util.Scanner;\n\npublic class Main {\n    record Product(String name, int version) { }\n\n    static Response find(Product product, String ifNoneMatch) {\n        String etag = \"\\\"v\" + product.version() + \"\\\"\";\n        // TODO: 版が同じなら 304、違えば 200 を返す\n        return null;   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product product = new Product(\"ラテ\", sc.nextInt());\n        String sent = sc.next();\n\n        Response r = find(product, sent.equals(\"-\") ? null : sent);\n        String body = r.getEntity() instanceof Product p ? p.name() : \"本文なし\";\n        System.out.println(r.getStatus() + \" \" + body + \" \" + r.getHeaderString(\"ETag\"));\n    }\n}\n",
+          "solution": "import jakarta.ws.rs.core.Response;\nimport java.util.Scanner;\n\npublic class Main {\n    record Product(String name, int version) { }\n\n    static Response find(Product product, String ifNoneMatch) {\n        String etag = \"\\\"v\" + product.version() + \"\\\"\";\n        if (etag.equals(ifNoneMatch)) {\n            return Response.status(304).header(\"ETag\", etag).build();\n        }\n        return Response.ok(product).header(\"ETag\", etag).build();\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Product product = new Product(\"ラテ\", sc.nextInt());\n        String sent = sc.next();\n\n        Response r = find(product, sent.equals(\"-\") ? null : sent);\n        String body = r.getEntity() instanceof Product p ? p.name() : \"本文なし\";\n        System.out.println(r.getStatus() + \" \" + body + \" \" + r.getHeaderString(\"ETag\"));\n    }\n}\n",
+          "solutionNote": "`etag.equals(ifNoneMatch)` の向きなら、`null` が来ても `false` になるだけです。版が `<` かどうかでは比べません。`ETag` は「同じか、違うか」だけを表す印です。版の数には、楽観ロックの `version` や更新日時を使えます。本物のJakarta RESTでは、`request.evaluatePreconditions(tag)` が同じ判断をしてくれます。",
+          "visibleCases": [
+            {
+              "label": "初めて取りに来た",
+              "stdin": "7 -",
+              "expected": "200 ラテ \"v7\""
+            },
+            {
+              "label": "手元の版と同じ",
+              "stdin": "7 \"v7\"",
+              "expected": "304 本文なし \"v7\""
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "手元の版が古い",
+              "stdin": "8 \"v7\"",
+              "expected": "200 ラテ \"v8\""
+            },
+            {
+              "label": "引用符が無い値は、別の版",
+              "stdin": "7 v7",
+              "expected": "200 ラテ \"v7\""
+            },
+            {
+              "label": "数字の一部だけが同じ",
+              "stdin": "17 \"v7\"",
+              "expected": "200 ラテ \"v17\""
+            }
+          ],
+          "hints": [
+            "版が同じかは `etag.equals(ifNoneMatch)` です。`ifNoneMatch` が `null` でも安全です。",
+            "304は `Response.status(304).header(\"ETag\", etag).build()`、200は `Response.ok(product).header(\"ETag\", etag).build()` です。"
+          ]
         }
       ],
       "quiz": [
@@ -289,6 +329,17 @@
           ],
           "answer": 3,
           "explanation": "レコードが増えたときに全件を一度に返すと、DBスキャン・JVMメモリ消費・ネットワーク転送時間が急増して障害の原因になります。JSON配列やHTTP/SQLの仕様上限による制約ではありません。"
+        },
+        {
+          "question": "ログインした人の残高を返すAPIです。共有のPCや、途中のキャッシュに残さないために付けるものはどれですか？",
+          "choices": [
+            "`Cache-Control: max-age=60`",
+            "`Cache-Control: no-cache`",
+            "`ETag` に、利用者のIDを入れる",
+            "`Cache-Control: no-store`"
+          ],
+          "answer": 3,
+          "explanation": "`no-store` は「どこにも残さない」という指定です。`max-age=60` は、60秒のあいだ使い回してよいという反対の意味です。`no-cache` は名前と違い、残してよいが使う前に聞き直せという意味です。`ETag` は版を表す印なので、残すかどうかは決めません。"
         }
       ]
     },

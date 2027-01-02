@@ -1646,6 +1646,140 @@
       ]
     },
     {
+      "id": "46-14",
+      "title": "表の分け方を決める（正規化・多対多・ER図）",
+      "objectiveIds": [
+        "ch46-o1"
+      ],
+      "explanation": "この回でできるようになること … **1つの大きな表を、くり返しの無い形に分けられる（正規化）。どちらからも複数つながる関係を、間の表で表せる。表のつながりをER図で読める**。\n\n## 1枚の表に全部入れると、困ること\n\n表計算ソフトで付けていた注文の控えを、そのままDBの表にしたとします。\n\n| order_id | customer_id | customer | item | count |\n|---|---|---|---|---|\n| 1 | 7 | 山田 | ラテ | 2 |\n| 1 | 7 | 山田 | ケーキ | 1 |\n| 2 | 7 | 山田 | 紅茶 | 1 |\n\n山田さんの名前が3回出てきます。同じことを何か所にも書くと、3つの困りごとが起きます。\n\n- **直し忘れる** … 名字が変わったのに、1行だけ古い名前が残る。どれが正しいか分からない\n- **消すと、ほかのことまで消える** … 注文を全部消すと、山田さんがいたことも消える\n- **先に入れられない** … まだ注文していない人を、登録できない\n\n## 「これが決まれば、あれも決まる」で分ける\n\n分ける手がかりは、**何が決まると、何が決まるか** です。\n\n| これが決まると | これも1つに決まる |\n|---|---|\n| 顧客の番号 | 名前 |\n| 注文の番号 | 顧客の番号 |\n| 注文の番号と、商品 | 個数 |\n\n左が同じものを、1つの表にします。左が、その表の主キーになります。\n\n- `customers`（**id**、name）\n- `orders`（**id**、customer_id）\n- `order_items`（**order_id**、**item**、count）\n\nこれで、名前が書いてあるのは1か所だけです。このように分けることを **正規化** と呼びます。一覧で見たいときは、`JOIN` でつなぎ直します（`46-6`）。\n\n## 表のつながりを、図にする（ER図）\n\n表が増えると、SQLだけでは全体が見えません。表を箱に、外部キーを線にした図を **ER図** と呼びます。線の端の形が、つながる数を表します。\n\n```svg ER図。1人の顧客に注文がいくつも、商品とアレルゲンは間の表でつながる\n<svg viewBox=\"0 0 740 200\">\n  <rect class=\"fig-box\" x=\"10\" y=\"14\" width=\"150\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"24\" y=\"38\">customers</text>\n  <text class=\"fig-t-dim fig-small\" x=\"24\" y=\"58\">id、name</text>\n  <line class=\"fig-line\" x1=\"160\" y1=\"43\" x2=\"290\" y2=\"43\"/>\n  <line class=\"fig-line\" x1=\"172\" y1=\"33\" x2=\"172\" y2=\"53\"/>\n  <line class=\"fig-line\" x1=\"276\" y1=\"43\" x2=\"290\" y2=\"31\"/>\n  <line class=\"fig-line\" x1=\"276\" y1=\"43\" x2=\"290\" y2=\"55\"/>\n  <rect class=\"fig-box\" x=\"290\" y=\"14\" width=\"170\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"304\" y=\"38\">orders</text>\n  <text class=\"fig-t-dim fig-small\" x=\"304\" y=\"58\">id、customer_id</text>\n  <text class=\"fig-t-dim fig-small\" x=\"176\" y=\"26\">1</text>\n  <text class=\"fig-t-dim fig-small\" x=\"244\" y=\"26\">いくつも</text>\n\n  <rect class=\"fig-box\" x=\"10\" y=\"126\" width=\"150\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"24\" y=\"150\">menu_items</text>\n  <text class=\"fig-t-dim fig-small\" x=\"24\" y=\"170\">id、name</text>\n  <line class=\"fig-line\" x1=\"160\" y1=\"155\" x2=\"290\" y2=\"155\"/>\n  <line class=\"fig-line\" x1=\"172\" y1=\"145\" x2=\"172\" y2=\"165\"/>\n  <line class=\"fig-line\" x1=\"276\" y1=\"155\" x2=\"290\" y2=\"143\"/>\n  <line class=\"fig-line\" x1=\"276\" y1=\"155\" x2=\"290\" y2=\"167\"/>\n  <rect class=\"fig-box-accent\" x=\"290\" y=\"126\" width=\"170\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"304\" y=\"150\">menu_allergens</text>\n  <text class=\"fig-t-dim fig-small\" x=\"304\" y=\"170\">menu_id、allergen_id</text>\n  <line class=\"fig-line\" x1=\"460\" y1=\"155\" x2=\"580\" y2=\"155\"/>\n  <line class=\"fig-line\" x1=\"474\" y1=\"155\" x2=\"460\" y2=\"143\"/>\n  <line class=\"fig-line\" x1=\"474\" y1=\"155\" x2=\"460\" y2=\"167\"/>\n  <line class=\"fig-line\" x1=\"568\" y1=\"145\" x2=\"568\" y2=\"165\"/>\n  <rect class=\"fig-box\" x=\"580\" y=\"126\" width=\"150\" height=\"58\" rx=\"4\"/>\n  <text class=\"fig-t\" x=\"594\" y=\"150\">allergens</text>\n  <text class=\"fig-t-dim fig-small\" x=\"594\" y=\"170\">id、name</text>\n</svg>\n```\n\n短い縦の線は「1つ」、鳥の足のように開いた形は「いくつも」です。外部キーの列は、**いくつもある側** の表に置きます。\n\n## どちらからも複数なら、間に表を置く（多対多）\n\n1つの商品に、アレルゲンがいくつもあります。1つのアレルゲンも、いくつもの商品に入っています。このときは、どちらの表に外部キーを置いても足りません。**組み合わせを1行に持つ表** を、間に作ります。\n\n```sql\nCREATE TABLE menu_allergens (\n  menu_id     BIGINT NOT NULL REFERENCES menu_items(id),\n  allergen_id BIGINT NOT NULL REFERENCES allergens(id),\n  PRIMARY KEY (menu_id, allergen_id)     -- 2つの組で、1つの行に決まる\n);\n```\n\n`'卵,乳,小麦'` のように、1つの列へカンマ区切りで詰めてはいけません。「乳を含む商品」を正しく探せず、外部キーの守りも効きません。\n\n> ⚠️ 間違えやすい点 … **そのときの値を残すための列は、くり返しではありません**。注文の明細に `products` の値段を写さず、いつも `JOIN` で計算すると、値上げした日に、去年の注文の金額まで変わります。注文したときの単価は、明細に持ちます。\n\n:::more 主キーの番号は、何で振るか（確認クイズに1問出ます）\n| 振り方 | 向いているとき |\n|---|---|\n| DBの連番（`GENERATED ALWAYS AS IDENTITY`） | ふだんはこれ。小さくて、並べると登録した順になる |\n| UUID（`550e8400-e29b-…` の形） | いくつものシステムで、相談せずに番号を作りたい。URLに出しても件数を推測されない |\n| 業務の番号（社員番号など） | 変わらないと言い切れるときだけ |\n\nメールアドレスや電話番号は変わることがあるので、主キーにしません。主キーは別に作り、メールには `UNIQUE` を付けます。\n\n連番は、途中で失敗した分が抜けることがあります。抜けてはいけない請求書の番号などは、別の列で管理します。\n:::\n\n:::more 消した行を、残しておきたいとき（論理削除）（確認クイズに1問出ます）\n`deleted_at` のような列を足し、消す代わりに日時を入れる方法を **論理削除** と呼びます。間違えて消しても戻せますが、**全部の `SELECT` に `WHERE deleted_at IS NULL` が要ります**。1か所忘れると、消したはずの行が画面に出ます。`UNIQUE` も、消した行とぶつかります。\n\n「退会した」「取り消した」のように業務の意味があるなら、`status` の列で表すほうが分かりやすくなります。調べるために残すだけなら、履歴の表へ移してから消します（第73章）。\n:::",
+      "samples": [
+        {
+          "caption": "分けた表を、つなぎ直して見る",
+          "language": "sql",
+          "code": "SELECT o.id AS order_id, c.name AS customer, i.item, i.count\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nJOIN order_items i ON i.order_id = o.id\nORDER BY o.id, i.item;\n\n-- 名前を直すのは、1か所だけ\nUPDATE customers SET name = '山本' WHERE id = 7;\n\nSELECT o.id AS order_id, c.name AS customer\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nORDER BY o.id;\n",
+          "setup": "CREATE TABLE customers (id BIGINT PRIMARY KEY, name VARCHAR(40) NOT NULL);\nCREATE TABLE orders (id BIGINT PRIMARY KEY, customer_id BIGINT NOT NULL REFERENCES customers(id));\nCREATE TABLE order_items (\n  order_id BIGINT NOT NULL REFERENCES orders(id),\n  item     VARCHAR(40) NOT NULL,\n  count    INTEGER NOT NULL CHECK (count > 0),\n  PRIMARY KEY (order_id, item)\n);\nINSERT INTO customers VALUES (7, '山田'), (8, '佐藤');\nINSERT INTO orders VALUES (1, 7), (2, 7), (3, 8);\nINSERT INTO order_items VALUES (1, 'ラテ', 2), (1, 'ケーキ', 1), (2, '紅茶', 1), (3, 'ラテ', 1);",
+          "expected": "order_id | customer | item | count\n1 | 山田 | ケーキ | 1\n1 | 山田 | ラテ | 2\n2 | 山田 | 紅茶 | 1\n3 | 佐藤 | ラテ | 1\nUPDATE: 1行を変更しました\n\norder_id | customer\n1 | 山本\n2 | 山本\n3 | 佐藤"
+        }
+      ],
+      "kind": "practice",
+      "type": "sql",
+      "task": "貸し出しの控え `loan_sheet` を、2つの表に分けます。今は、本の題名が貸し出しのたびに書いてあります。\n\n| loan_id | book_id | title | member |\n|---|---|---|---|\n| 1 | 10 | Java入門 | aoi |\n| 2 | 11 | SQLの本 | ren |\n| 3 | 10 | Java入門 | mei |\n\n1. `books` を作る … `id`（`BIGINT`、主キー）、`title`（`VARCHAR(100)`、必ず入れる）\n2. `loans` を作る … `id`（`BIGINT`、主キー）、`book_id`（`BIGINT`、必ず入れる。`books` にある番号だけ）、`member`（`VARCHAR(40)`、必ず入れる）\n3. `loan_sheet` の中身を、2つの表へ写す\n\n表から表へ写すには、`VALUES` の代わりに `SELECT` を書きます。\n\n```sql\nINSERT INTO 写す先 (列, 列) SELECT DISTINCT 列, 列 FROM 元の表;\n```\n\n同じ本は1行だけにします。`loan_sheet` は消さずに残します。",
+      "setup": "CREATE TABLE loan_sheet (loan_id BIGINT, book_id BIGINT, title VARCHAR(100), member VARCHAR(40));\nINSERT INTO loan_sheet VALUES (1, 10, 'Java入門', 'aoi'), (2, 11, 'SQLの本', 'ren'), (3, 10, 'Java入門', 'mei');",
+      "starterCode": "-- ① books を作る\n\n-- ② loans を作る\n\n-- ③ loan_sheet から写す\n",
+      "solution": "CREATE TABLE books (\n  id BIGINT PRIMARY KEY,\n  title VARCHAR(100) NOT NULL\n);\nCREATE TABLE loans (\n  id BIGINT PRIMARY KEY,\n  book_id BIGINT NOT NULL REFERENCES books(id),\n  member VARCHAR(40) NOT NULL\n);\nINSERT INTO books (id, title) SELECT DISTINCT book_id, title FROM loan_sheet;\nINSERT INTO loans (id, book_id, member) SELECT loan_id, book_id, member FROM loan_sheet;\n",
+      "solutionNote": "題名は、貸し出しではなく本の番号で決まります。だから `books` に移しました。写す順番は、外部キーの相手になる `books` が先です。本物の控えでは、同じ番号なのに題名の書き方が違う行が見つかります。そのまま写すと主キーがぶつかって止まるので、どちらが正しいかを決めてから写します。",
+      "visibleCases": [
+        {
+          "label": "写した中身と、表の決まり",
+          "after": "-- 本\nSELECT id, title FROM books ORDER BY id;\n-- 貸し出し\nSELECT id, book_id, member FROM loans ORDER BY id;\n-- 無い本の貸し出し\nINSERT INTO loans (id, book_id, member) VALUES (9, 99, 'aoi');",
+          "expected": "【本】\nid | title\n10 | Java入門\n11 | SQLの本\n【貸し出し】\nid | book_id | member\n1 | 10 | aoi\n2 | 11 | ren\n3 | 10 | mei\n無い本の貸し出し → 拒否（FOREIGN KEY）"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "貸し出しが増えても、本は1行ずつ",
+          "data": "INSERT INTO loan_sheet VALUES (4, 11, 'SQLの本', 'aoi'), (5, 10, 'Java入門', 'aoi'), (6, 12, '設計の本', 'ren');",
+          "after": "-- 本\nSELECT id, title FROM books ORDER BY id;\n-- 貸し出しの数\nSELECT COUNT(*) AS loans FROM loans;\n-- 題名の無い本\nINSERT INTO books (id, title) VALUES (20, NULL);\n-- 借りた人の無い貸し出し\nINSERT INTO loans (id, book_id, member) VALUES (21, 10, NULL);",
+          "expected": "【本】\nid | title\n10 | Java入門\n11 | SQLの本\n12 | 設計の本\n【貸し出しの数】\nloans\n6\n題名の無い本 → 拒否（NOT NULL）\n借りた人の無い貸し出し → 拒否（NOT NULL）"
+        }
+      ],
+      "hints": [
+        "`books` を先に作ります。`loans` の `book_id` は `BIGINT NOT NULL REFERENCES books(id)` です。",
+        "本は `INSERT INTO books (id, title) SELECT DISTINCT book_id, title FROM loan_sheet;` で、1冊が1行になります。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "drill",
+          "type": "sql",
+          "task": "社員と資格をつなぐ表 `employee_skills` を作ってください。1人がいくつもの資格を持ち、1つの資格を何人もが持っています。\n\n| 列 | 型 | 決まり |\n|---|---|---|\n| `employee_id` | `BIGINT` | 必ず入れる。`employees` の `id` にある番号だけ |\n| `skill_id` | `BIGINT` | 必ず入れる。`skills` の `id` にある番号だけ |\n| `acquired_on` | `DATE` | 必ず入れる。取った日 |\n\n**同じ人に、同じ資格は1回だけ** 登録できるようにします。主キーは、2つの列の組で作ります。`employees` と `skills` は、もうあります。",
+          "setup": "CREATE TABLE employees (id BIGINT PRIMARY KEY, name VARCHAR(40) NOT NULL);\nCREATE TABLE skills (id BIGINT PRIMARY KEY, name VARCHAR(40) NOT NULL);\nINSERT INTO employees VALUES (1, 'aoi'), (2, 'ren');\nINSERT INTO skills VALUES (100, 'Java'), (200, 'SQL');",
+          "starterCode": "-- ここに、employee_skills を作る CREATE TABLE を書く\n",
+          "solution": "CREATE TABLE employee_skills (\n  employee_id BIGINT NOT NULL REFERENCES employees(id),\n  skill_id BIGINT NOT NULL REFERENCES skills(id),\n  acquired_on DATE NOT NULL,\n  PRIMARY KEY (employee_id, skill_id)\n);\n",
+          "solutionNote": "取った日は、社員だけでも資格だけでも決まらず、**2つの組** で決まります。だから間の表に置きます。`PRIMARY KEY (employee_id, skill_id)` は「2つとも同じ行は1つだけ」という意味で、片方だけが同じ行は何行でも入ります。",
+          "visibleCases": [
+            {
+              "label": "決まりを1つずつ試す",
+              "after": "-- aoi の Java\nINSERT INTO employee_skills (employee_id, skill_id, acquired_on) VALUES (1, 100, '2026-04-01');\n-- aoi の SQL\nINSERT INTO employee_skills (employee_id, skill_id, acquired_on) VALUES (1, 200, '2026-05-01');\n-- ren の Java\nINSERT INTO employee_skills (employee_id, skill_id, acquired_on) VALUES (2, 100, '2026-06-01');\n-- aoi の Java をもう一度\nINSERT INTO employee_skills (employee_id, skill_id, acquired_on) VALUES (1, 100, '2026-07-01');",
+              "expected": "aoi の Java → 受け付けた\naoi の SQL → 受け付けた\nren の Java → 受け付けた\naoi の Java をもう一度 → 拒否（PRIMARY KEY）"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "居ない人・無い資格・日付なし",
+              "after": "-- 居ない人\nINSERT INTO employee_skills (employee_id, skill_id, acquired_on) VALUES (9, 100, '2026-04-01');\n-- 無い資格\nINSERT INTO employee_skills (employee_id, skill_id, acquired_on) VALUES (1, 900, '2026-04-01');\n-- 日付なし\nINSERT INTO employee_skills (employee_id, skill_id, acquired_on) VALUES (1, 100, NULL);\n-- 入った行\nSELECT COUNT(*) AS n FROM employee_skills;",
+              "expected": "居ない人 → 拒否（FOREIGN KEY）\n無い資格 → 拒否（FOREIGN KEY）\n日付なし → 拒否（NOT NULL）\n【入った行】\nn\n0"
+            }
+          ],
+          "hints": [
+            "列を3つ書いたあとに、`PRIMARY KEY (employee_id, skill_id)` を1行足します。列の後ろに `PRIMARY KEY` を2つ書くことはできません。"
+          ]
+        },
+        {
+          "kind": "applied",
+          "type": "sql",
+          "task": "ラテを値上げしたら、先月の注文の合計まで変わりました。`order_items` が単価を持たず、いつも今の `products.price` で計算しているからです。\n\n`products` … `id` `name` `price`。`order_items` … `order_id` `product_id` `count`。\n\n**注文したときの単価** を、明細に持たせてください。まだ値上げの前なので、今の値段を写せば足ります。\n\n1. `order_items` に、列 `unit_price`（`INTEGER`）を足す\n2. 今ある行に、`products` の `price` を写す\n3. `unit_price` を「必ず入れる」に変える\n\n採点では、このあとラテを値上げして、前の注文の合計が変わらないかを確かめます。",
+          "setup": "CREATE TABLE products (id BIGINT PRIMARY KEY, name VARCHAR(40) NOT NULL, price INTEGER NOT NULL);\nCREATE TABLE order_items (\n  order_id   BIGINT NOT NULL,\n  product_id BIGINT NOT NULL REFERENCES products(id),\n  count      INTEGER NOT NULL,\n  PRIMARY KEY (order_id, product_id)\n);\nINSERT INTO products VALUES (1, 'ラテ', 500), (2, 'ケーキ', 420);\nINSERT INTO order_items VALUES (1, 1, 2), (1, 2, 1), (2, 1, 1);",
+          "starterCode": "-- ① 列を足す\n\n-- ② products の値段を写す\n\n-- ③ 「必ず入れる」に変える\n",
+          "solution": "ALTER TABLE order_items ADD COLUMN unit_price INTEGER;\nUPDATE order_items SET unit_price = (\n  SELECT price FROM products WHERE products.id = order_items.product_id\n);\nALTER TABLE order_items ALTER COLUMN unit_price SET NOT NULL;\n",
+          "solutionNote": "`products.price` は「今の値段」、`order_items.unit_price` は「注文したときの値段」です。値は同じでも意味が違うので、同じことを2か所に書いたことにはなりません。本番では、値上げの前に写し終える必要があります。値上げしたあとでは、もとの値段を調べる手がかりが残っていないかもしれません。",
+          "visibleCases": [
+            {
+              "label": "値上げしても、前の注文は変わらない",
+              "after": "-- 値上げ\nUPDATE products SET price = 600 WHERE id = 1;\n-- 注文ごとの合計\nSELECT order_id, SUM(unit_price * count) AS total FROM order_items GROUP BY order_id ORDER BY order_id;\n-- 単価の無い明細\nINSERT INTO order_items (order_id, product_id, count) VALUES (3, 1, 1);",
+              "expected": "値上げ → 受け付けた\n【注文ごとの合計】\norder_id | total\n1 | 1420\n2 | 500\n単価の無い明細 → 拒否（NOT NULL）"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "商品と注文が増えている",
+              "data": "INSERT INTO products VALUES (3, '紅茶', 450);\nINSERT INTO order_items VALUES (2, 3, 3), (3, 3, 1);",
+              "after": "-- 全部を値上げ\nUPDATE products SET price = price + 100;\n-- 明細の単価\nSELECT order_id, product_id, unit_price FROM order_items ORDER BY order_id, product_id;",
+              "expected": "全部を値上げ → 受け付けた\n【明細の単価】\norder_id | product_id | unit_price\n1 | 1 | 500\n1 | 2 | 420\n2 | 1 | 500\n2 | 3 | 450\n3 | 3 | 450"
+            }
+          ],
+          "hints": [
+            "②は `UPDATE order_items SET unit_price = (SELECT price FROM products WHERE products.id = order_items.product_id);` です。行ごとに、その商品の値段を探します。",
+            "①と③は `46-9` と同じ形です。先に空の列を足し、値を入れてから `SET NOT NULL` にします。"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "1つの注文にはいくつもの商品が入り、1つの商品はいくつもの注文に出てきます。商品の個数は、どこに置きますか？",
+          "choices": [
+            "`orders` に `count` の列を置く",
+            "`products` に `count` の列を置く",
+            "`orders` に `counts` を置き、`2,1,3` のように書く",
+            "注文と商品の組を1行に持つ表に置く"
+          ],
+          "answer": 3,
+          "explanation": "個数は、注文だけでも商品だけでも決まらず、2つの組で決まります。`orders` に1つだけ置くと、商品が2種類のときに足りません。`products` に置くと、全部の注文で同じ個数になります。カンマでつないだ文字は、合計を計算できず、どの数がどの商品かも分からなくなります。"
+        },
+        {
+          "question": "利用者の表の主キーに、メールアドレスを使おうという案が出ました。いちばん困ることはどれですか？",
+          "choices": [
+            "文字列の列は、主キーにできない",
+            "変わると、参照している表まで全部直すことになる",
+            "同じメールの人が、2人登録できてしまう",
+            "主キーにした列は、画面に表示できない"
+          ],
+          "answer": 1,
+          "explanation": "メールは変わることがあり、そのたびに注文などの外部キーも直さなければなりません。変わらない番号を主キーにし、メールには `UNIQUE` を付けます。文字列でも主キーにはできます。主キーは重なりを断るので、2人登録されることはありません。表示できるかどうかも関係ありません。"
+        },
+        {
+          "question": "商品を消すとき、行は残して `deleted_at` に日時を入れる形にしました。このあと、必ず要ることはどれですか？",
+          "choices": [
+            "商品を読むSQLに、消していない行だけを選ぶ条件を付ける",
+            "`deleted_at` を主キーに足して、同じ商品を区別する",
+            "1日に1回、`deleted_at` の入った行をアプリで読み直す",
+            "外部キーを全部外して、残った行とぶつからないようにする"
+          ],
+          "answer": 0,
+          "explanation": "行は残っているので、条件を付けない `SELECT` には、消した商品も出てきます。画面や集計のSQLの全部に、`deleted_at IS NULL` が要ります。主キーは `id` のままで足ります。読み直しても表示は変わりません。外部キーは、行が残っているので外さなくても困りません。"
+        }
+      ]
+    },
+    {
       "id": "46-5",
       "title": "章末演習：SQLとリレーショナルデータベース",
       "objectiveIds": [
