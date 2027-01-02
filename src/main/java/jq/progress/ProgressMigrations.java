@@ -67,7 +67,6 @@ final class ProgressMigrations {
                     Map.entry("53-3", 1),
                     Map.entry("53-4", 1),
                     Map.entry("53-5", 1),
-                    Map.entry("55-3", 1),
                     Map.entry("58-5", 1),
                     Map.entry("61-5", 1),
                     Map.entry("62-6", 1));
