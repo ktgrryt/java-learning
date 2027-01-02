@@ -102,7 +102,7 @@ for (var cast = 1; cast <= scene.maxLevel; cast++) {
   ok('ランク' + cast + 'で、人を出す前に影・体・カップ・席の絵を全部読み込む（' + needed.length + '枚）', needed.every(function (name) { return size(name)[0] > 0; })
     && ['shades-', 'people-', 'carry-', 'sitters-'].every(function (kind) { return needed.some(function (name) { return name.indexOf(kind) === 0; }); }));
 }
-ok('宇宙の転送ゲートの絵がある', is('gate-space', 220 * 2, 250));
+ok('宇宙の転送ゲートの絵がある', is('gate-space', 420 * 2, 250));
 
 // ---- 小物: 系統のどの段階で並ぶ物も、4つの光すべてにあり、シートからはみ出さないこと
 var names = {};

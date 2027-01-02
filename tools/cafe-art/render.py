@@ -1105,7 +1105,7 @@ def sheet(lt, a, kind, sets, gear=()):
         if k in gear or k in decor.INSIDE:
             rooms.lights(lt)
         if a.fine and any(m.name.startswith('glass') and m.users for m in kit.bpy.data.materials):      # 透ける割合は粒を消す処理が効かず、少ない点数では砂のようにざらつく
-            kit.bpy.context.scene.cycles.samples = max(a.samples, 96)
+            kit.bpy.context.scene.cycles.samples = max(a.samples, 64)
         xs, ys = [], []
         sx, sy = stage.shadow_dir(lt)
         for o in kit.bpy.context.scene.objects:

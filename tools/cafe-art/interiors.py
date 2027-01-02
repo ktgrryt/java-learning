@@ -112,7 +112,8 @@ def place(n, track, tier, w, d):
         return 4.95 - w / 2, (.1 if d < 1.6 else .2) - d / 2
     if track == 'review':
         back = -5.25 if n == 15 else -4.95 if d > 2.3 else -5.5     # 作りつけの本棚と、柱の間に入らない品
-        return back + w / 2, (2.35 if n in (3, 14, 17) else 1.65) + d / 2      # 壁ぎわに鉢やストーブのある店は、そのすぐ先から
+        # 壁ぎわに鉢やストーブのある店は、そのすぐ先から。幅の広い品は、フロアの飾りの陰に入る手前で止める
+        return back + w / 2, min((2.35 if n in (3, 14, 17) else 1.65) + d / 2, 4.5 - d / 2)
     if track == 'tips':
         return (3.49, 2.9) if tier <= 4 else at
     if tier in (2, 3, 4, 6, 9):

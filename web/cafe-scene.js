@@ -1850,7 +1850,7 @@
   }
 
   /** 転送ゲート。near は店内の絵で街を大きくする倍率（entry）。人が通ると膜が明るくなる。 */
-  var GATE_BOX = [220, 250, 110, 194];
+  var GATE_BOX = [420, 250, 110, 194];
   function gatesOf(crowd) {
     var gate = crowd.road.gate;
     return !gate ? [] : [[gate.x, -gate.r], [gate.r, gate.y]].map(function (p) {
