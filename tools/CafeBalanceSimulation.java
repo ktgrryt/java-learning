@@ -25,7 +25,7 @@ import java.util.stream.IntStream;
  * 全教材を順番に初回クリアし、買える経営要素を購入していく経済回帰テスト。
  *
  * <p>v40 大刷新にあわせ、全8編の最後までインフレと成長が途切れないこと、
- * 16段の設備・自動営業・2,048店舗・27種のスペシャルアイテム・終盤大型プロジェクトへ
+ * 16段の設備・自動営業・2,048店舗・29種のスペシャルアイテム・終盤大型プロジェクトへ
  * すべて到達できること、そして教育上の不変条件（放置・復習が新規学習を追い越さない）を検証する。</p>
  */
 public final class CafeBalanceSimulation {
@@ -62,12 +62,13 @@ public final class CafeBalanceSimulation {
         RUSH_SALES,
         /** 飾りを1つも買わない。飾りに得があり、それでいて必須ではないことを確かめる */
         NO_DECOR,
-        /** 運のアイテム（大当たり・連鎖・VIP客）を買わない。進め方の差だけを、運の差と混ぜずに比べる */
+        /** 運のアイテム（大当たり・連鎖・VIP客と、それで育つ物）を買わない。進め方の差だけを、運の差と混ぜずに比べる */
         NO_LUCK
     }
 
     /** カフェの運のアイテム。{@link Strategy#NO_LUCK} では買わない。 */
-    private static final Set<String> LUCK_ITEMS = Set.of("lucky_coin", "golden_lucky_coin", "vip_guest_card");
+    private static final Set<String> LUCK_ITEMS = Set.of(
+            "lucky_coin", "golden_lucky_coin", "vip_guest_card", "gossip_pigeon", "crescendo_podium");
 
     /**
      * コインのために学習を後回しにする進め方。
@@ -120,12 +121,12 @@ public final class CafeBalanceSimulation {
         }
 
         /**
-         * 完走した時点で買えるスペシャルアイテム数（全問制覇で自動で届く「感謝の手紙」を除く26種）。
-         * 復習なし・1日完走（plain）では復習専用の3種（思い出しのマドレーヌ／復習ブーストブレンド／復習ノート）以外の23種。
-         * 復習あり・7日連続（reviewer）では26種すべて。
+         * 完走した時点で買えるスペシャルアイテム数（全問制覇で自動で届く「感謝の手紙」を除く28種）。
+         * 復習なし・1日完走（plain）では復習専用の3種（思い出しのマドレーヌ／復習ブーストブレンド／復習ノート）以外の25種。
+         * 復習あり・7日連続（reviewer）では28種すべて。
          */
         int expectedItems() {
-            return reviewMode ? 26 : 23;
+            return reviewMode ? 28 : 25;
         }
     }
 
@@ -203,7 +204,7 @@ public final class CafeBalanceSimulation {
                 facilitiesAt(plain.earlyFacilities(),
                         curriculum.taskCount(curriculum.chapters().get(0))
                                 + curriculum.taskCount(curriculum.chapters().get(1))));
-        System.out.println("BALANCE OK: 16段構成・27種アイテム・系統覚醒・複利ブランド・全8編通しのインフレ成長と教育原則を確認しました");
+        System.out.println("BALANCE OK: 16段構成・29種アイテム・系統覚醒・複利ブランド・全8編通しのインフレ成長と教育原則を確認しました");
     }
 
     /** 当たり方だけを変えて、同じ進み方を {@link #DRAWS} 通り試す。 */
@@ -317,7 +318,7 @@ public final class CafeBalanceSimulation {
             double cash = number(cafe.get("cash"));
             double spendPercent = lifetime == 0 ? 0 : (lifetime - cash) * 100.0 / lifetime;
             int expectedInvestments =
-                    Math.max(0, (curriculum.totalTaskCount() - 580) / 15);
+                    Math.max(0, (curriculum.totalTaskCount() - 600) / 15);
             if (label.indexOf('#') < 0) System.out.printf("FINAL[%s] spend=%,.0f (%.2f%%) cash=%,.0f lifetime=%,.0f%n",
                     label, lifetime - cash, spendPercent, cash, lifetime);
             progress.flushNow();
@@ -693,9 +694,9 @@ public final class CafeBalanceSimulation {
         Map<String, Object> cafe = outcome.cafe();
         String at = "[" + outcome.label() + "] ";
         double taskCash = number(cafe.get("usualTaskCash"));
-        require(number(cafe.get("passiveCashPerMinute")) <= taskCash * 0.12,
+        require(number(cafe.get("passiveCashPerMinute")) <= taskCash * 0.12 * (1 + 1e-9),
                 at + "自動売上が、ふだんの1問の12%/分を超えています");
-        require(number(cafe.get("passiveCashCap")) <= taskCash * 5,
+        require(number(cafe.get("passiveCashCap")) <= taskCash * 5 * (1 + 1e-9),
                 at + "次の★までの自動売上が学習5回分を超えています");
         require(number(cafe.get("bonusPercent")) == number(cafe.get("salesBonusPercent")),
                 at + "販売戦略以外のボーナスが全報酬へ掛かっています");

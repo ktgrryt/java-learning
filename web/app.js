@@ -623,7 +623,7 @@
       rushOwned: false, rushCharge: 0, rushTriggerTasks: 3, rushRemaining: 0, rushMultiplierPercent: 250,
       vipOwned: false, vipChancePerMille: 0, comboOwned: false, comboNextIn: 0, reviewHits: null,
       reviewBoostReady: false, luckyChancePercent: 0, luckyChainPercent: 0,
-      investmentBonusPercent: 0,
+      investmentMultiplier: 1,
       equipmentDiscountPercent: 0,
       storeCount: 1, effectiveStores: 1, maxStores: 2048, nextStoreGain: 1, nextStoreCount: 2,
       storeLimit: 1, nextStoreUnlockStars: 4,
@@ -4793,8 +4793,8 @@
       && !(cafe.passiveCashRemaining > 0);
     var finalLevelMessage = Number(cafe.storeCount || 1) >= Number(cafe.maxStores || 2048)
       ? ((cafe.investmentLevel || 0) > 0
-        ? '終盤プロジェクト Lv.' + numberText(cafe.investmentLevel) + 'を完了（全報酬 +'
-          + numberText(cafe.investmentBonusPercent || 0) + '%）'
+        ? '終盤プロジェクト Lv.' + numberText(cafe.investmentLevel) + 'を完了（全報酬 ×'
+          + investmentTimesText(cafe.investmentMultiplier) + '）'
         : 'Java学習と店舗ネットワークを制覇しました')
       : '店構えは最高レベルです。次は店舗網を広げましょう';
 
@@ -5011,7 +5011,12 @@
       '</div>' + renderCafeInvestment() + '</section>';
   }
 
-  /** ★595以降、15問ごとに解放される終盤大型プロジェクト（全報酬の上乗せは6段目まで+15%、7段目から+3%）。 */
+  /** 終盤プロジェクトの倍率（1.5625 → 1.56）。 */
+  function investmentTimesText(times) {
+    return Number(times || 1).toLocaleString('ja-JP', { maximumFractionDigits: 2 });
+  }
+
+  /** ★615以降、15問ごとに解放される終盤大型プロジェクト（1段ごとに、全報酬がさらに×1.25）。 */
   function renderCafeInvestment() {
     var cafe = cafeState();
     var investment = cafe.endgameInvestment;
@@ -5022,9 +5027,8 @@
     var buttonText = available
       ? (cafeNumberText(investment.cost) + 'コインでプロジェクト完了')
       : ('★' + numberText(investment.requiredStars) + 'で解放');
-    var bonusPct = Number(cafe.investmentBonusPercent || 0);
     var status = (investment.completedLevel || 0) > 0
-      ? 'プロジェクト Lv.' + numberText(investment.completedLevel) + '完了（全報酬 +' + numberText(bonusPct) + '%）'
+      ? 'プロジェクト Lv.' + numberText(investment.completedLevel) + '完了（全報酬 ×' + investmentTimesText(cafe.investmentMultiplier) + '）'
       : '';
 
     return '<section class="cafe-endgame-investment">' +
@@ -9183,7 +9187,7 @@
     add('セットボーナス', synergyPercent(was.synergyMultiplierBasisPoints), synergyPercent(now.synergyMultiplierBasisPoints), plusPercent);
     add('居心地', was.comfortPercent, now.comfortPercent, plusPercent);
     add('店舗数', was.storeCount, now.storeCount, function (value) { return numberText(value) + '店舗'; });
-    add('投資の上乗せ', was.investmentBonusPercent, now.investmentBonusPercent, plusPercent);
+    add('プロジェクトの倍率', was.investmentMultiplier, now.investmentMultiplier, function (value) { return '×' + investmentTimesText(value); });
     add('トロフィーの上乗せ', trophy(was), trophy(now), plusPercent);
     add('1問売上', was.nextOrderCash, now.nextOrderCash, cafeNumberText, true);
     // 自動売上はふだんの1問の売上に比例し、それは1問売上に比例する。同じ伸びを並べないよう、いちばん元の1つだけを出す

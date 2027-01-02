@@ -23,9 +23,9 @@ LED = (8, 11, 12, 13)                   # 光る縁取りの店（interiors.LIT 
 
 
 def slot(i):
-    """i 番目の品が立つ所。棚の座標系で、左上から右へ順に並ぶ。棚に入りきらない最後の2つ（王冠と感謝の手紙）は、天板の上に並べて飾る。"""
+    """i 番目の品が立つ所。棚の座標系で、左上から右へ順に並ぶ。棚に入りきらない最後の4つ（設計図・盾・王冠・感謝の手紙）は、天板の上に並べて飾る。"""
     if i >= COLS * ROWS:
-        return .1 + (i - COLS * ROWS) * PITCH, -.02, TOP + .07
+        return .1 + (i - COLS * ROWS - 1) * PITCH, -.02, TOP + .07
     r, c = divmod(i, COLS)
     return (c - (COLS - 1) / 2) * PITCH + .02, -.035, FOOT + (ROWS - 1 - r) * GAP
 

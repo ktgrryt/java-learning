@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * スペシャルアイテム27種（達成型・天井付き抽選・節目型5種・全8編制覇レリック）の解放条件と
+ * スペシャルアイテム29種（達成型・天井付き抽選・節目型7種・全8編制覇レリック）の解放条件と
  * 新メカニクス（満席ラッシュ・VIP客・連鎖・復習ブースト・同時発動ボーナス・1枚1効果）を確かめる。
  */
 public final class AchievementCheck {
@@ -32,7 +32,8 @@ public final class AchievementCheck {
             ACHIEVEMENT_ITEMS.stream().filter(id -> id.startsWith("part_")).toList();
 
     private static final List<String> MILESTONE_ITEMS = List.of(
-            "fever_bell", "vip_guest_card", "java_relic", "espresso_synergy", "golden_lucky_coin");
+            "fever_bell", "vip_guest_card", "java_relic", "espresso_synergy", "gossip_pigeon",
+            "golden_lucky_coin", "crescendo_podium");
 
     private AchievementCheck() {
     }
@@ -154,7 +155,7 @@ public final class AchievementCheck {
         return new ProgressStore(file);
     }
 
-    /** 全27種が見えている状態を作る。 */
+    /** 全29種が見えている状態を作る。 */
     private static ProgressStore everything() throws Exception {
         Path dir = Files.createTempDirectory("jq-all-items-");
         Path file = dir.resolve("progress.json");
@@ -260,7 +261,7 @@ public final class AchievementCheck {
     private static void afterAllCleared() throws Exception {
         int all = 680;
         Path file = Files.createTempDirectory("jq-frontier-").resolve("progress.json");
-        Files.writeString(file, lookProgress(all, "").replace("\"cash\":1000000", "\"cash\":60000000000000000000"));
+        Files.writeString(file, lookProgress(all, "").replace("\"cash\":1000000", "\"cash\":6000000000000000000000"));
         ProgressStore p = new ProgressStore(file);
         check("最高ランクでも、次の店の名前は一覧の外で「これから」になっている",
                 number(cafeOf(p).get("level")) == 16L && frontier(p) != null && !(boolean) cafeOf(p).get("allCleared"), true);
@@ -280,15 +281,15 @@ public final class AchievementCheck {
                 p.rewardEarlyReview(ZERO, "t0#1", true).cash() == 0, true);
         double before = cafeCash(p);
         ProgressStore.CafeAward review = p.rewardReview(ZERO, "t1#1", true);
-        check("感謝の手紙は、たくさん持っていれば上限の5京コインを復習に足す（倍率も掛かる）",
-                review.cash() >= 5e16 && Math.abs(cafeCash(p) - before - review.cash()) <= 1e5, true);
+        check("感謝の手紙は、たくさん持っていれば上限の80京コインを復習に足す（倍率も掛かる）",
+                review.cash() >= 8e17 && Math.abs(cafeCash(p) - before - review.cash()) <= 1e7, true);
         check("同じ問題の復習は、1日に1回だけ", p.rewardEarlyReview(ZERO, "t1#1", true).cash() == 0, true);
         for (int i = 2; i < 12; i++) {
-            check("早めの復習の枠を使い切っても、感謝の手紙は届く", p.rewardEarlyReview(ZERO, "t" + i + "#1", true).cash() >= 1e15, true);
+            check("早めの復習の枠を使い切っても、感謝の手紙は届く", p.rewardEarlyReview(ZERO, "t" + i + "#1", true).cash() >= 1.6e16, true);
         }
 
-        check("20京コインなら5%の1京、使い切った人には下限の1,000兆コインが届く",
-                thanksFor("200000000000000000") == 1e16 && thanksFor("0") == 1e15, true);
+        check("200京コインなら5%の10京、使い切った人には下限の1.6京コインが届く",
+                thanksFor("2000000000000000000") == 1e17 && thanksFor("0") == 1.6e16, true);
 
         crownReviewHits();
         crownNeedsEveryRelic();
@@ -333,12 +334,60 @@ public final class AchievementCheck {
                 && !(boolean) cafeOf(p).get("allCleared"), true);
     }
 
+    /** うわさの伝書バト: 大当たりのたびに全報酬が育ち、読み直しても消えず、リセットで0に戻る。 */
+    private static void jackpotsKeepGrowing() throws Exception {
+        Path file = Files.createTempDirectory("jq-pigeon-").resolve("progress.json");
+        Files.writeString(file, "{\"cafe\":{\"economyVersion\":48,"
+                + "\"ownedItems\":[\"lucky_coin\",\"golden_lucky_coin\",\"gossip_pigeon\"]}}");
+        ProgressStore p = new ProgressStore(file);
+        int expected = 0;
+        for (int i = 0; i < 400; i++) {
+            ProgressStore.CafeAward award = p.rewardTask(ZERO, "luck#1");
+            expected += award.steps().size();      // 大当たりで1段、連鎖1回ごとに1段
+            double always = award.cash() / award.baseCash();
+            for (ProgressStore.RewardStep step : award.steps()) {
+                always /= step.times();
+            }
+            if (Math.abs(always - (1 + expected / 100.0)) > 1e-3) {
+                throw new AssertionError("伝書バトの上乗せが合わない: ×" + always + "（大当たり" + expected + "）");
+            }
+        }
+        check("大当たりと連鎖の数だけ、全報酬が+1%ずつ育つ（+" + expected + "%）", expected > 5, true);
+        check("育った数は画面に出る", number(cafeOf(p).get("luckyGrowthPercent")) == expected
+                && items(p).stream().anyMatch(i -> i.get("description").toString().contains("　いま+")), true);
+        p.flushNow();
+        check("読み直しても、育った数は残る",
+                number(cafeOf(new ProgressStore(file)).get("luckyGrowthPercent")) == expected, true);
+        p.resetAll();
+        check("リセットで、育った数も消える", number(cafeOf(p).get("luckyGrowthPercent")) == 0, true);
+    }
+
+    /** 重ね技の指揮台: 同時発動2つで×2、3つで×4、4つで×8。 */
+    private static void stackedHitsDouble() throws Exception {
+        Path file = Files.createTempDirectory("jq-podium-").resolve("progress.json");
+        Files.writeString(file, "{\"cafe\":{\"economyVersion\":48,\"ownedItems\":[\"lucky_coin\",\"golden_bean\","
+                + "\"rush_bell\",\"vip_guest_card\",\"espresso_synergy\",\"crescendo_podium\"]}}");
+        ProgressStore p = new ProgressStore(file);
+        Set<Integer> seen = new java.util.TreeSet<>();
+        for (int i = 0; i < 20_000; i++) {
+            List<ProgressStore.RewardStep> steps = p.rewardTask(ZERO, "stack#1").steps();
+            int hits = (int) steps.stream().filter(s -> !s.name().equals("同時発動")).count();
+            double times = steps.stream().filter(s -> s.name().equals("同時発動"))
+                    .mapToDouble(ProgressStore.RewardStep::times).findFirst().orElse(1);
+            if (times != (hits < 2 ? 1 : 1 << (hits - 1))) {
+                throw new AssertionError(hits + "つ同時で×" + times);
+            }
+            seen.add(hits);
+        }
+        check("同時発動は2つで×2、3つで×4、4つで×8（出た数: " + seen + "）", seen.contains(3) && seen.contains(4), true);
+    }
+
     /** 王冠: 手紙のコインも×2になり、復習でもコンボとラッシュが動く。新しい問題とは別に数える。 */
     private static void crownReviewHits() throws Exception {
         check("王冠が無ければ、復習ではコンボもラッシュも動かない", reviewHits("", 30).equals(""), true);
         check("王冠があれば、復習5問ごとにコンボ、3問ごとに次の3問がラッシュ（早めの復習の枠のあとも続く）",
                 reviewHits("\"meister_crown\",", 15).equals("4R 5CR 6R 10CR 11R 12R 15C"), true);
-        check("王冠で、手紙のコインが×2になる", thanksFor("200000000000000000", "\"meister_crown\"") == 2e16, true);
+        check("王冠で、手紙のコインが×2になる", thanksFor("2000000000000000000", "\"meister_crown\"") == 2e17, true);
     }
 
     /** 自動売上の元になる「ふだんの1問の売上」は、大当たりやVIP客の無い店で問題を解き続けたときの平均と合う。 */
@@ -382,16 +431,16 @@ public final class AchievementCheck {
     /** いまの教材を全部解いても届かない終盤プロジェクトは出さない。教材が増えたら、また出る。 */
     private static void unreachableInvestmentIsHidden(Path dir) throws Exception {
         Path file = dir.resolve("investment.json");
-        Files.writeString(file, lookProgress(797, "\"investmentLevel\":14,"));
+        Files.writeString(file, lookProgress(824, "\"investmentLevel\":15,"));
         ProgressStore p = new ProgressStore(file);
-        p.ensureCafeCompletionCatchUp(797, 797);
-        check("全797★では、★805の終盤プロジェクトを出さない", cafeOf(p).get("endgameInvestment") == null, true);
+        p.ensureCafeCompletionCatchUp(824, 824);
+        check("全824★では、★840の終盤プロジェクトを出さない", cafeOf(p).get("endgameInvestment") == null, true);
         check("出していない終盤プロジェクトは買えない", p.purchaseCafeInvestment().purchased(), false);
-        p.ensureCafeCompletionCatchUp(797, 804);
+        p.ensureCafeCompletionCatchUp(824, 839);
         check("★1つでも足りなければ出さない", cafeOf(p).get("endgameInvestment") == null, true);
-        p.ensureCafeCompletionCatchUp(797, 805);
-        check("教材が★805まで増えたら、また出る", cafeOf(p).get("endgameInvestment") != null, true);
-        p.ensureCafeCompletionCatchUp(789, 797);
+        p.ensureCafeCompletionCatchUp(824, 840);
+        check("教材が★840まで増えたら、また出る", cafeOf(p).get("endgameInvestment") != null, true);
+        p.ensureCafeCompletionCatchUp(808, 824);
         check("教材から消えた問題の★も、届くかどうかに数える", cafeOf(p).get("endgameInvestment") != null, true);
     }
 
@@ -683,11 +732,11 @@ public final class AchievementCheck {
             check("感謝の手紙は重複しない",
                     catchUp.ensureCafeCompletionCatchUp(475, 475) == 0, true);
 
-            // ── 10. 全27種が出揃い、1枚1効果（ラッキーと王冠だけ2）を守る ────────
+            // ── 10. 全29種が出揃い、1枚1効果（ラッキーと王冠だけ2）を守る ────────
             ProgressStore all = everything();
             List<Map<String, Object>> allItems = items(all,
                     new ProgressStore.CafeLearningProgress(69, 400, ALL_PARTS));
-            check("全27種が揃う（" + allItems.size() + "）", allItems.size() == 27, true);
+            check("全29種が揃う（" + allItems.size() + "）", allItems.size() == 29, true);
             for (Map<String, Object> item : allItems) {
                 @SuppressWarnings("unchecked")
                 List<Map<String, Object>> effects =
@@ -698,6 +747,8 @@ public final class AchievementCheck {
             }
 
             luckyChainsAndVip();
+            jackpotsKeepGrowing();
+            stackedHitsDouble();
             unreachableInvestmentIsHidden(dir);
 
             // ── 11. 飾り: 買う・付け替える・しまうが保存され、持っている数だけ居心地（コイン）が上がる ──
@@ -774,7 +825,7 @@ public final class AchievementCheck {
 
             afterAllCleared();
 
-            System.out.println("\nACHIEVEMENTS OK: 全27種の解放条件・天井付き抽選・編制覇レリック・新メカニクス・飾り・模様替え・全問制覇のあとを確認しました");
+            System.out.println("\nACHIEVEMENTS OK: 全29種の解放条件・天井付き抽選・編制覇レリック・新メカニクス・飾り・模様替え・全問制覇のあとを確認しました");
         } finally {
             for (String name : new String[] {
                     "progress.json", "lucky.json", "exhausted.json",
