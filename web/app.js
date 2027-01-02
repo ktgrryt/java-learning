@@ -6722,12 +6722,12 @@
       '    <div class="card card-code' + (tryInput ? ' has-try-input' : '') + '">' +
       '      <div class="code-head">' +
       '        <h3 class="code-file">' + editTitle + '</h3>' +
+               (multiFile ? fileCountHtml(workspace) : '') +
       '        <div class="code-head-actions">' +
       '          <button class="code-head-btn" type="button" data-role="restore">ひな形に戻す</button>' +
                taskFocusButtonHtml() +
       '        </div>' +
       '      </div>' +
-             (multiFile ? renderProjectHead(workspace) : '') +
       '      <div id="editorHost-' + n + '"></div>' +
              tryInput +
       '      <div class="actions">' +
@@ -6736,7 +6736,11 @@
                  ? '        <button class="outline-btn" type="button" id="tryBtn-' + n + '">'
                    + TRY_BUTTON_LABEL + '</button>'
                  : '') +
-      '        <button class="primary-btn" type="button" id="submitBtn-' + n + '">' + submitLabel + '</button>' +
+      '        <div class="submit-stack">' +
+      '          <button class="primary-btn" type="button" id="submitBtn-' + n + '">' + submitLabel + '</button>' +
+               // 押すと裏で動くもの。操作には要らないので、ボタンの添え書きに留める
+               (multiFile ? '          <code class="submit-command">' + esc(workspace.command) + '</code>' : '') +
+      '        </div>' +
       '      </div>' +
       '    </div>' +
       '    <div class="result" id="result-' + n + '"></div>' +
@@ -7110,12 +7114,10 @@
     leaveTaskFocus(true);
   });
 
-  /** project / runtime-lab のコード欄の上。fileCount は編集するファイルも含めた総数。 */
-  function renderProjectHead(workspace) {
-    return '<div class="project-head">' +
-      '<code>' + esc(workspace.command) + '</code>' +
-      '<span>編集するファイル ' + workspace.editableFileCount + 'つ（全' + workspace.fileCount + 'ファイル）</span>' +
-      '</div>';
+  /** 複数ファイルの問題で、問題名の横に添える数。fileCount は編集するファイルも含めた総数。 */
+  function fileCountHtml(workspace) {
+    return '<span class="code-file-count">編集するファイル ' + workspace.editableFileCount +
+      'つ（全' + workspace.fileCount + 'ファイル）</span>';
   }
 
   var ProjectEditor = window.JQProjectEditor;
