@@ -510,7 +510,7 @@ public final class ReviewEconomyCheck {
      * 以前は復習率に比例する割引をもう1つ持っていて、2枚が同じ数値を押し合っていた。
      * 効果を1枚1つへ整理した結果、ここは常に20%で動かないのが正しい。
      */
-    private static void reviewEquipmentDiscount(Path file) {
+    private static void reviewEquipmentDiscount(Path file) throws Exception {
         System.out.println("\n[設備費の割引]");
         ProgressStore p = new ProgressStore(file);
         int tasks = 300;
@@ -519,8 +519,11 @@ public final class ReviewEconomyCheck {
         }
         checkEquals("アイテムを持たない間は0%", value(p, "equipmentDiscountPercent"), 0);
 
-        // マイスター工具箱（★240）は完走救済で受け取れる
-        p.ensureCafeCompletionCatchUp(tasks, tasks);
+        // マイスター工具箱（★240）を買ってある状態にする
+        p.flushNow();
+        String json = Files.readString(file);
+        Files.writeString(file, json.replace("\"ownedItems\":[", "\"ownedItems\":[\"java_relic\""));
+        p = new ProgressStore(file);
         checkEquals("工具箱で20%", value(p, "equipmentDiscountPercent"), 20);
 
         for (int i = 1; i <= tasks; i++) {

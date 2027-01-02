@@ -195,7 +195,7 @@ public final class AchievementCheck {
         }
         Files.writeString(file, json.replaceFirst("\"clearDates\":\\[[^\\]]*\\]",
                 "\"clearDates\":[" + days + "]")
-                .replace("\"ownedItems\":[", "\"ownedItems\":[" + PART_ITEMS.stream().map(id -> "\"" + id + "\",").collect(java.util.stream.Collectors.joining()))
+                .replace("\"ownedItems\":[", "\"ownedItems\":[" + java.util.stream.Stream.concat(PART_ITEMS.stream(), MILESTONE_ITEMS.stream()).map(id -> "\"" + id + "\",").collect(java.util.stream.Collectors.joining()))
                 .replace("\"overcomeTasks\":[]", "\"overcomeTasks\":[\"all#1\",\"all#2\",\"all#3\"]"));
         ProgressStore reloaded = new ProgressStore(file);
         Files.deleteIfExists(file);
@@ -377,6 +377,22 @@ public final class AchievementCheck {
         }
         check("8つ目の記念品を買うと、すぐに王冠が現れる", has(p, "meister_crown"), true);
         check("王冠を買える", p.purchaseCafeItem("meister_crown").purchased(), true);
+    }
+
+    /** いまの教材を全部解いても届かない終盤プロジェクトは出さない。教材が増えたら、また出る。 */
+    private static void unreachableInvestmentIsHidden(Path dir) throws Exception {
+        Path file = dir.resolve("investment.json");
+        Files.writeString(file, lookProgress(797, "\"investmentLevel\":14,"));
+        ProgressStore p = new ProgressStore(file);
+        p.ensureCafeCompletionCatchUp(797, 797);
+        check("全797★では、★805の終盤プロジェクトを出さない", cafeOf(p).get("endgameInvestment") == null, true);
+        check("出していない終盤プロジェクトは買えない", p.purchaseCafeInvestment().purchased(), false);
+        p.ensureCafeCompletionCatchUp(797, 804);
+        check("★1つでも足りなければ出さない", cafeOf(p).get("endgameInvestment") == null, true);
+        p.ensureCafeCompletionCatchUp(797, 805);
+        check("教材が★805まで増えたら、また出る", cafeOf(p).get("endgameInvestment") != null, true);
+        p.ensureCafeCompletionCatchUp(789, 797);
+        check("教材から消えた問題の★も、届くかどうかに数える", cafeOf(p).get("endgameInvestment") != null, true);
     }
 
     /** 早めの復習を {@code count} 問して、コンボ（C）とラッシュ（R）が当たった回を並べる。途中で一度読み直す。 */
@@ -649,7 +665,7 @@ public final class AchievementCheck {
             check("未制覇の編は出ない: part_jakarta_ee",
                     has(partsStore, onePart, "part_jakarta_ee"), false);
 
-            // ── 9. 完走時救済（節目型5アイテム） ──────────────────────────
+            // ── 9. 完走で届くのは感謝の手紙だけ（節目型5アイテムは買う） ──────────
             Path catchUpFile = dir.resolve("catch-up.json");
             ProgressStore catchUp = new ProgressStore(catchUpFile);
             for (int i = 1; i <= 475; i++) {
@@ -658,8 +674,13 @@ public final class AchievementCheck {
             check("未完走では記念品を贈らない",
                     catchUp.ensureCafeCompletionCatchUp(474, 475) == 0, true);
             int granted = catchUp.ensureCafeCompletionCatchUp(475, 475);
-            check("完走時に節目型5アイテムと、感謝の手紙を贈る", granted == MILESTONE_ITEMS.size() + 1, true);
-            check("完走記念品は重複しない",
+            check("完走時に贈るのは、感謝の手紙だけ", granted == 1 && ownsLetter(catchUp), true);
+            for (String id : MILESTONE_ITEMS) {
+                check("節目型アイテムは、完走しても買うまで持っていない: " + id,
+                        items(catchUp, ZERO).stream().noneMatch(i -> id.equals(i.get("id"))
+                                && Boolean.TRUE.equals(i.get("owned"))), true);
+            }
+            check("感謝の手紙は重複しない",
                     catchUp.ensureCafeCompletionCatchUp(475, 475) == 0, true);
 
             // ── 10. 全27種が出揃い、1枚1効果（ラッキーと王冠だけ2）を守る ────────
@@ -677,6 +698,7 @@ public final class AchievementCheck {
             }
 
             luckyChainsAndVip();
+            unreachableInvestmentIsHidden(dir);
 
             // ── 11. 飾り: 買う・付け替える・しまうが保存され、持っている数だけ居心地（コイン）が上がる ──
             Path decorDir = Files.createTempDirectory("jq-decor-");

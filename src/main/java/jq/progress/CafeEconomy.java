@@ -221,6 +221,8 @@ final class CafeEconomy {
     /** 店の見た目を最後に選んだときの、実際のランク。これより上がったら、新しい店を一度見せる。 */
     private int cafeShopLookRank;
     private final Set<String> cafeAchievements = new LinkedHashSet<>();
+    /** いまの教材を全部解いたときの★の数。教材側から知らされるまでは上限なしとして扱う（保存しない）。 */
+    private int reachableStars = Integer.MAX_VALUE;
     /** 全問制覇のあとに開いた店の数と、工事中かどうか、着工してから正解した（違う）問題。 */
     private int cafeFrontierOpened;
     private boolean cafeFrontierBuilding;
@@ -1618,7 +1620,7 @@ final class CafeEconomy {
     InvestmentPurchaseResult purchaseCafeInvestment() {
         CafeInvestment investment = nextCafeInvestment();
         if (investment == null) {
-            return new InvestmentPurchaseResult(false, "大型プロジェクトは上限です", null);
+            return new InvestmentPurchaseResult(false, "いまの教材で進められる大型プロジェクトは、すべて完了しています", null);
         }
         if (learningRecord.clearedTaskCount() < investment.requiredStars()) {
             return new InvestmentPurchaseResult(false,
@@ -1914,15 +1916,17 @@ final class CafeEconomy {
 
     int ensureCafeCompletionCatchUp(
             int currentCurriculumClearedTasks, int totalTaskCount) {
+        if (totalTaskCount > 0) {
+            // ★は教材から消えた問題のぶんも数えているので、いまの教材の外で取った★を足す
+            reachableStars = learningRecord.clearedTaskCount() - currentCurriculumClearedTasks + totalTaskCount;
+        }
         if (totalTaskCount <= 0 || currentCurriculumClearedTasks < totalTaskCount) {
             return 0;
         }
         boolean first = cafeAchievements.add(CafeCatalog.ALL_CLEARED);
         int added = 0;
         for (CafeItem item : CafeCatalog.ITEMS) {
-            boolean gift = item.unlockAchievement().equals(CafeCatalog.ALL_CLEARED);
-            boolean reached = !item.byAchievement() && currentCurriculumClearedTasks >= item.unlockStars();
-            if ((gift || reached) && cafeItems.add(item.id())) {
+            if (item.unlockAchievement().equals(CafeCatalog.ALL_CLEARED) && cafeItems.add(item.id())) {
                 added++;
             }
         }
@@ -2254,10 +2258,14 @@ final class CafeEconomy {
                         + ENDGAME_INVESTMENT_STAR_INTERVAL;
     }
 
+    /** 次の大型プロジェクト。いまの教材を全部解いても届かない段なら null（教材が増えれば、また出る）。 */
     private CafeInvestment nextCafeInvestment() {
         int level = cafeInvestmentLevel + 1;
         int requiredStars = ENDGAME_INVESTMENT_START_STARS
                 + level * ENDGAME_INVESTMENT_STAR_INTERVAL;
+        if (requiredStars > reachableStars) {
+            return null;
+        }
         return new CafeInvestment(
                 level,
                 cafeInvestmentName(level),

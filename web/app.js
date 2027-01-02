@@ -5936,7 +5936,8 @@
   function lessonRowMark(lesson, index) {
     if (lesson.cleared) { return stampHtml(index); }
     if (lesson.type === 'preflight') { return '<span class="lesson-slot">環境</span>'; }
-    if (lesson.type === 'concept' || (lesson.taskCount && lesson.clearedCount >= lesson.taskCount)) {
+    // 問題を解き終えてクイズだけ残るレッスンは「学習中」。「クイズ」は、問題が無いレッスンの手がかりにだけ使う
+    if (lesson.type === 'concept') {
       return '<span class="lesson-slot">クイズ</span>';
     }
     return lesson.clearedCount
@@ -6046,8 +6047,7 @@
         '<span class="chapter-list-name">' + esc(ch.title) + '</span>' +
         (ch.cleared ? CHECK_ICON
           : (ch.clearedCount
-            ? '<span class="chapter-list-count">' + (ch.clearedCount >= ch.taskCount ? 'クイズ' : '学習中')
-              + '</span>' : ''));
+            ? '<span class="chapter-list-count">学習中</span>' : ''));
       button.addEventListener('click', function () {
         selectedChapterByPart[activePart.id] = ch.id;
         renderChapterCards();

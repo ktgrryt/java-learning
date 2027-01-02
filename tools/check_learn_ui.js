@@ -2834,6 +2834,16 @@ const HELPERS = `window.__t = {
   if (CLEAR_PORT) {
     // 未回答が1問だけ残っているレッスンを state から探して開く（残る位置は教材で変わる）
     await open('#menu', CLEAR_PORT);
+    // 問題は解き終えて、クイズだけ残った章とレッスン。「クイズ」の札は、問題の無いレッスンにだけ出す
+    const quizLeft = await ev(`(async () => {
+      const card = await window.__t.until(() => document.querySelector('#chGrid .chapter-list-item[data-chapter="ch01"]'), 40);
+      if (!card) { return null; }
+      card.click();
+      return { chapter: (card.querySelector('.chapter-list-count') || {}).textContent,
+               lessons: [...document.querySelectorAll('.chapter-lesson-mark .lesson-slot')].map(s => s.textContent) };
+    })()`);
+    check(quizLeft && quizLeft.chapter === '学習中' && quizLeft.lessons.join() === '学習中',
+      'クイズだけ残った章とレッスンには、「クイズ」ではなく「学習中」と出る', quizLeft);
     const pending = await ev(`(async () => {
       const state = await (await fetch('/api/state')).json();
       for (const chapter of state.chapters) {
