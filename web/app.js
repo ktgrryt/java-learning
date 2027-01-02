@@ -5026,7 +5026,7 @@
     return Number(times || 1).toLocaleString('ja-JP', { maximumFractionDigits: 2 });
   }
 
-  /** ★615以降、15問ごとに解放される終盤大型プロジェクト（1段ごとに、全報酬がさらに×1.25）。 */
+  /** ★645以降、15問ごとに解放される終盤大型プロジェクト（1段ごとに、全報酬がさらに×1.25）。 */
   function renderCafeInvestment() {
     var cafe = cafeState();
     var investment = cafe.endgameInvestment;

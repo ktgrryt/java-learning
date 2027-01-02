@@ -60,7 +60,7 @@ final class CafeEconomy {
         this.saver = saver;
     }
 
-    private static final int CAFE_ECONOMY_VERSION = 48;
+    private static final int CAFE_ECONOMY_VERSION = 49;
     /**
      * コーヒー1杯の値段。お客さん1人が買うのも、問題1問で売れるのも、同じこの1杯で数える。
      * 値段を最小の1コインにし、問題1問では500杯単位でまとめて売れることにしてある。
@@ -143,22 +143,27 @@ final class CafeEconomy {
     private static final long MIN_GUEST_INTERVAL_NANOS = 2_000_000_000L;
 
     /**
-     * 終盤の大型プロジェクト。★615から15問ごとに解放する。完了するたび、全報酬がさらに×1.25になる。
+     * 終盤の大型プロジェクト。★645から15問ごとに解放する。完了するたび、全報酬がさらに×1.25になる。
      *
      * <p>足し算（+15%ずつ）だと、段を重ねるほど1段の値打ちが薄れ、いちばん最後に伸びが止まる。掛け算なら、
      * 最後の段まで同じ手応えで、ほかの倍率とも掛け合わさる。価格は1段ごとに×1.7で、伸び（×1.25）より速く上げてある。</p>
      */
-    private static final int ENDGAME_INVESTMENT_START_STARS = 600;
+    private static final int ENDGAME_INVESTMENT_START_STARS = 630;
     private static final int ENDGAME_INVESTMENT_STAR_INTERVAL = 15;
     private static final double ENDGAME_INVESTMENT_BASE_COST = 8e15;
     private static final double ENDGAME_INVESTMENT_STEP = 1.7;
     private static final double ENDGAME_INVESTMENT_MULTIPLIER = 1.25;
 
-    /** ★の進行に応じて段階的に広がる店舗上限（全8編の終わり近くまで伸び続ける）。 */
+    /**
+     * ★の進行に応じて広がる店舗上限。表の段と段の間も、{@link #STORE_UNLOCK_INTERVAL} 問ごとに少しずつ広がる。
+     *
+     * <p>段のときだけ広げると、中盤からは段が60問近く空き、コインがあるのに何も買えない学習が40問続くことがあった。</p>
+     */
     private static final int[] STORE_UNLOCK_STARS =
-            {4, 18, 40, 75, 115, 162, 214, 271, 328, 385, 442, 500, 552, 609, 666, 718};
+            {4, 18, 40, 75, 115, 164, 218, 278, 338, 397, 457, 518, 572, 632, 692, 746};
     private static final int[] STORE_LIMITS =
             {2, 4, 8, 14, 24, 40, 68, 115, 190, 310, 500, 800, 1_280, 1_600, 1_850, MAX_CAFE_STORES};
+    private static final int STORE_UNLOCK_INTERVAL = 10;
 
     /** 5店からの出店費（店舗数の累乗）。 */
     private static final double EXPANSION_COST_BASE = 1_200.0;
@@ -2254,14 +2259,24 @@ final class CafeEconomy {
     }
 
     private int currentCafeStoreLimit() {
-        int limit = 1;
-        int stars = learningRecord.clearedTaskCount();
-        for (int i = 0; i < STORE_UNLOCK_STARS.length; i++) {
-            if (stars >= STORE_UNLOCK_STARS[i]) {
-                limit = STORE_LIMITS[i];
-            }
+        return storeLimitAt(learningRecord.clearedTaskCount());
+    }
+
+    private static int storeLimitAt(int stars) {
+        int last = STORE_UNLOCK_STARS.length - 1;
+        if (stars >= STORE_UNLOCK_STARS[last]) {
+            return STORE_LIMITS[last];
         }
-        return limit;
+        int step = -1;
+        while (stars >= STORE_UNLOCK_STARS[step + 1]) {
+            step++;
+        }
+        if (step < 0) {
+            return 1;
+        }
+        int width = STORE_UNLOCK_STARS[step + 1] - STORE_UNLOCK_STARS[step];
+        int passed = (stars - STORE_UNLOCK_STARS[step]) / STORE_UNLOCK_INTERVAL * STORE_UNLOCK_INTERVAL;
+        return STORE_LIMITS[step] + (STORE_LIMITS[step + 1] - STORE_LIMITS[step]) * passed / width;
     }
 
     private boolean cafeInvestmentVisible() {
@@ -2361,9 +2376,10 @@ final class CafeEconomy {
     }
 
     private Integer nextCafeStoreUnlockStars() {
-        for (int i = 0; i < STORE_LIMITS.length; i++) {
-            if (STORE_LIMITS[i] > cafeStores && learningRecord.clearedTaskCount() < STORE_UNLOCK_STARS[i]) {
-                return STORE_UNLOCK_STARS[i];
+        for (int stars = learningRecord.clearedTaskCount() + 1;
+                stars <= STORE_UNLOCK_STARS[STORE_UNLOCK_STARS.length - 1]; stars++) {
+            if (storeLimitAt(stars) > cafeStores) {
+                return stars;
             }
         }
         return null;

@@ -61,16 +61,16 @@ final class CafeCatalog {
             new CafeLevel(4, "人気カフェ", 40, 4_000),
             new CafeLevel(5, "大型ロースタリー", 75, 7_000),
             new CafeLevel(6, "Java Café チェーン", 120, 12_000),
-            new CafeLevel(7, "世界的Javaカフェ", 177, 20_000),
-            new CafeLevel(8, "テック街区ロースタリー", 240, 32_000),
-            new CafeLevel(9, "全国Java Café連合", 302, 48_000),
-            new CafeLevel(10, "アジア太平洋チェーン", 364, 70_000),
-            new CafeLevel(11, "世界開発者ラウンジ", 427, 98_000),
-            new CafeLevel(12, "軌道コーヒーベース", 484, 130_000),
-            new CafeLevel(13, "惑星間ブリュー拠点", 536, 165_000),
-            new CafeLevel(14, "銀河Javaロースタリー", 588, 200_000),
-            new CafeLevel(15, "時空アーカイブカフェ", 640, 230_000),
-            new CafeLevel(16, "Java Café 永遠の殿堂", 676, 256_000));
+            new CafeLevel(7, "世界的Javaカフェ", 180, 20_000),
+            new CafeLevel(8, "テック街区ロースタリー", 246, 32_000),
+            new CafeLevel(9, "全国Java Café連合", 311, 48_000),
+            new CafeLevel(10, "アジア太平洋チェーン", 375, 70_000),
+            new CafeLevel(11, "世界開発者ラウンジ", 441, 98_000),
+            new CafeLevel(12, "軌道コーヒーベース", 501, 130_000),
+            new CafeLevel(13, "惑星間ブリュー拠点", 556, 165_000),
+            new CafeLevel(14, "銀河Javaロースタリー", 610, 200_000),
+            new CafeLevel(15, "時空アーカイブカフェ", 664, 230_000),
+            new CafeLevel(16, "Java Café 永遠の殿堂", 702, 256_000));
 
     /**
      * {@link #LEVELS} の続きの店。売れる杯数は、前の店と同じにしてある。ここで増やすと、あとで足す教材の
@@ -79,8 +79,8 @@ final class CafeCatalog {
      * <p>着工の費用は、コインを使い切った人でも「感謝の手紙」のコインで届く額。</p>
      */
     static final List<FrontierShop> FRONTIER = List.of(
-            new FrontierShop(new CafeLevel(17, "未踏の星の開拓カフェ", 676, 256_000),
-                    8e20, 100, 3));
+            new FrontierShop(new CafeLevel(17, "未踏の星の開拓カフェ", 702, 256_000),
+                    1.6e21, 100, 3));
 
     /** 公開中の問題を全部解いた印。一度付いたら、あとで問題が増えても消さない。 */
     static final String ALL_CLEARED = "complete_all";
@@ -581,7 +581,7 @@ final class CafeCatalog {
             new CafeDecor("flowerbed", "れんがの花壇", "🌷", "季節の花でお出迎え。", 14_000L, "yard"),
             new CafeDecor("doghouse", "看板犬の小屋", "🐕", "おすわりして、お客さんを待っています。", 82_000_000L, "yard"),
             new CafeDecor("fountain", "小さな噴水", "⛲", "水音の聞こえる店先に。", 360_000_000_000_000L, "yard"),
-            new CafeDecor("carousel", "小さな回転木馬", "🎡", "大人も、こっそり乗っています。", 8e20, "yard", true));
+            new CafeDecor("carousel", "小さな回転木馬", "🎡", "大人も、こっそり乗っています。", 1.6e21, "yard", true));
 
     static CafeDecor decorOf(String id) {
         for (CafeDecor decor : DECOR) {

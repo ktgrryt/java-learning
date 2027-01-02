@@ -42,6 +42,8 @@ public final class CafeBalanceSimulation {
      */
     private static final int DRAWS = 45;
     private static final long DRAW_STEP = 1_000L;
+    /** 次の店の着工を試す、当たり方の数。 */
+    private static final int FRONTIER_DRAWS = 15;
 
     private static final Set<Integer> MILESTONES = Set.of(
             1, 20, 50, 100, 170, 240, 267, 320, 392, 424, 480, 529, 572, 612, 654);
@@ -111,6 +113,8 @@ public final class CafeBalanceSimulation {
             List<Integer> earlyFacilities,
             /** ★の数 → そのとき持っていた飾りの数 */
             long[] decorByStar,
+            /** ★の数 → それまでに買った物の数（設備・アイテム・飾り・出店・終盤プロジェクト） */
+            long[] boughtByStar,
             /** 1回の報酬でいちばん大きかった倍率（基本の額に対して） */
             double biggestTimes,
             /** 1問に {@link #MINUTES_PER_TASK} 分かけたときの、自動売上の合計 */
@@ -148,6 +152,7 @@ public final class CafeBalanceSimulation {
             verifyContentReachable(curriculum, o);
         }
         verifyDecorPacing(plains);
+        verifyQuietStretch(plains);
         verifyAutomationPaysOff(plains);
         double plainSpend = printSpread("plain", plains);
         require(plainSpend >= 20.0 && plainSpend <= 60.0,
@@ -168,6 +173,7 @@ public final class CafeBalanceSimulation {
         verifyLearningStaysAhead(reviewer);
         List<Outcome> reviewers = draws(curriculum, true, Strategy.CHEAPEST, STANDARD_LUCKY_UNLOCK_SEED);
         verifyDecorPacing(reviewers);
+        verifyQuietStretch(reviewers);
         double reviewerSpend = printSpread("reviewer", reviewers);
         require(reviewerSpend <= 60.0,
                 "復習ありの投資率（中央の値）が上限60%を超えています: " + reviewerSpend + "%");
@@ -260,6 +266,7 @@ public final class CafeBalanceSimulation {
             ProgressStore progress = new ProgressStore(progressFile);
             List<Integer> earlyFacilities = new ArrayList<>();
             long[] decorByStar = new long[curriculum.totalTaskCount() + 1];
+            long[] boughtByStar = new long[curriculum.totalTaskCount() + 1];
 
             if (printRows) {
                 System.out.println("star\tchapters\tcash\tlifetime\tnextTask\tstores"
@@ -303,6 +310,9 @@ public final class CafeBalanceSimulation {
                 int stars = progress.clearedIds().size();
                 Map<String, Object> now = cafe(progress, learning);
                 decorByStar[stars] = ownedDecor(now);
+                boughtByStar[stars] = facilityCount(now) + list(now.get("ownedItems")).size()
+                        + ownedDecor(now) + (long) number(now.get("storeCount"))
+                        + (long) number(now.get("investmentLevel"));
                 autoSales += Math.min(number(now.get("passiveCashCap")),
                         number(now.get("passiveCashPerMinute")) * MINUTES_PER_TASK);
                 if (earlyFacilities.size() < EARLY_TRACE_STARS) {
@@ -318,7 +328,7 @@ public final class CafeBalanceSimulation {
             double cash = number(cafe.get("cash"));
             double spendPercent = lifetime == 0 ? 0 : (lifetime - cash) * 100.0 / lifetime;
             int expectedInvestments =
-                    Math.max(0, (curriculum.totalTaskCount() - 600) / 15);
+                    Math.max(0, (curriculum.totalTaskCount() - 630) / 15);
             if (label.indexOf('#') < 0) System.out.printf("FINAL[%s] spend=%,.0f (%.2f%%) cash=%,.0f lifetime=%,.0f%n",
                     label, lifetime - cash, spendPercent, cash, lifetime);
             progress.flushNow();
@@ -327,7 +337,7 @@ public final class CafeBalanceSimulation {
             }
             return new Outcome(label, cafe, spendPercent,
                     progress.clearedIds().size(), expectedInvestments, review && streakDays >= 3,
-                    List.copyOf(earlyFacilities), decorByStar, biggest, autoSales);
+                    List.copyOf(earlyFacilities), decorByStar, boughtByStar, biggest, autoSales);
         } finally {
             Files.deleteIfExists(progressFile);
             Files.deleteIfExists(tempDir);
@@ -598,6 +608,31 @@ public final class CafeBalanceSimulation {
         }
     }
 
+    /** 何も買えないまま学習が続く、いちばん長い区間（問題数）。全部の当たり方の中央で見る。 */
+    private static void verifyQuietStretch(List<Outcome> outcomes) {
+        int[][] runs = outcomes.stream().map(outcome -> quietStretch(outcome.boughtByStar()))
+                .sorted(java.util.Comparator.comparingInt(run -> run[1] - run[0])).toArray(int[][]::new);
+        int[] middle = runs[runs.length / 2];
+        int[] worst = runs[runs.length - 1];
+        System.out.printf("  [%s] 何も買えない、いちばん長い区間: 中央 %d問（★%d〜%d） 最長 %d問（★%d〜%d）%n",
+                outcomes.get(0).label(), middle[1] - middle[0], middle[0], middle[1],
+                worst[1] - worst[0], worst[0], worst[1]);
+        require(middle[1] - middle[0] <= 30, "買い物の楽しみが途切れます（中央で " + (middle[1] - middle[0]) + "問）");
+    }
+
+    private static int[] quietStretch(long[] bought) {
+        int[] longest = {0, 0};
+        int from = 0;
+        for (int star = 1; star < bought.length; star++) {
+            if (bought[star] != bought[from]) {
+                from = star;
+            } else if (star - from > longest[1] - longest[0]) {
+                longest = new int[] {from, star};
+            }
+        }
+        return longest;
+    }
+
     /**
      * 全問制覇したときにコインを使い切っていた人でも、復習だけで次の店を開ける。
      *
@@ -606,33 +641,47 @@ public final class CafeBalanceSimulation {
      */
     private static void verifyFrontierReachable(Curriculum curriculum, Path finished,
                                                 ProgressStore.CafeLearningProgress learning) throws Exception {
-        Path file = Files.createTempFile("java-cafe-frontier-", ".json");
-        try {
-            String json = Files.readString(finished);
-            String broke = json.replaceFirst("\"cash\":[0-9.Ee+]+", "\"cash\":0");
-            require(!broke.equals(json), "残高を0にできません");
-            Files.writeString(file, broke);
-            ProgressStore progress = new ProgressStore(file);
-            progress.ensureCafeCompletionCatchUp(curriculum.totalTaskCount(), curriculum.totalTaskCount());
-            int answers = 0;
-            int started = 0;
-            for (String key : progress.clearedIds()) {
-                if (started == 0 && progress.startCafeFrontier().started()) {
-                    started = answers;
+        String json = Files.readString(finished);
+        String broke = json.replaceFirst("\"cash\":[0-9.Ee+]+", "\"cash\":0");
+        require(!broke.equals(json), "残高を0にできません");
+        // 復習の大当たりで早く届く人もいるので、当たり方を変えて中央で見る。遅いほうは、いちばん遅い人で見る
+        int[] started = new int[FRONTIER_DRAWS];
+        int[] opened = new int[FRONTIER_DRAWS];
+        for (int i = 0; i < FRONTIER_DRAWS; i++) {
+            String lucky = broke.replaceFirst("\"rewardSequence\":[0-9]+", "\"rewardSequence\":" + (i + 1) * DRAW_STEP);
+            require(!lucky.equals(broke), "当たり方を変えられません");
+            Path file = Files.createTempFile("java-cafe-frontier-", ".json");
+            try {
+                Files.writeString(file, lucky);
+                ProgressStore progress = new ProgressStore(file);
+                progress.ensureCafeCompletionCatchUp(curriculum.totalTaskCount(), curriculum.totalTaskCount());
+                int answers = 0;
+                for (String key : progress.clearedIds()) {
+                    if (started[i] == 0 && progress.startCafeFrontier().started()) {
+                        started[i] = answers;
+                    }
+                    if (number(cafe(progress, learning).get("level")) > 16) {
+                        break;
+                    }
+                    progress.rewardEarlyReview(learning, key, true);
+                    answers++;
                 }
-                if (number(cafe(progress, learning).get("level")) > 16) {
-                    break;
-                }
-                progress.rewardEarlyReview(learning, key, true);
-                answers++;
+                require(number(cafe(progress, learning).get("level")) == 17,
+                        "残高0の人は、ひと回りの復習では次の店を開けません");
+                opened[i] = answers;
+            } finally {
+                Files.deleteIfExists(file);
             }
-            System.out.printf("  残高0から復習だけで: %d問で着工、%d問で次の店が開店%n", started, answers);
-            require(number(cafe(progress, learning).get("level")) == 17, "残高0の人は、ひと回りの復習では次の店を開けません");
-            require(started >= 20, "次の店の着工が早すぎます（" + started + "問）");
-            require(answers <= 250, "残高0の人が次の店を開くまでに、" + answers + "問もかかります（上限250問）");
-        } finally {
-            Files.deleteIfExists(file);
         }
+        Arrays.sort(started);
+        Arrays.sort(opened);
+        int middle = started[FRONTIER_DRAWS / 2];
+        int slowest = opened[FRONTIER_DRAWS - 1];
+        System.out.printf("  残高0から復習だけで（%d通り）: 着工まで中央%d問（%d〜%d問）、次の店の開店まで中央%d問（最長%d問）%n",
+                FRONTIER_DRAWS, middle, started[0], started[FRONTIER_DRAWS - 1],
+                opened[FRONTIER_DRAWS / 2], slowest);
+        require(middle >= 20, "次の店の着工が早すぎます（中央 " + middle + "問）");
+        require(slowest <= 250, "残高0の人が次の店を開くまでに、" + slowest + "問もかかります（上限250問）");
     }
 
     private static void verifyEarlyPacing(Curriculum curriculum, Outcome outcome) {
