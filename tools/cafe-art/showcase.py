@@ -23,11 +23,13 @@ LED = (8, 11, 12, 13)                   # 光る縁取りの店（interiors.LIT 
 
 
 def slot(i):
-    """i 番目の品が立つ所。棚の座標系で、左上から右へ順に並ぶ。棚に入りきらない最後の5つ（管制塔・設計図・盾・王冠・感謝の手紙）は、天板の上に並べて飾る。"""
+    """i 番目の品が立つ所。棚の座標系で、下の段の左端から始まり、左から右へ、いっぱいになったら1つ上の段へ進む。
+    上の段ほど後で手に入る品になり、序盤（下の2段）・中盤（次の2段）・編クリアの記念品（いちばん上の段と天板）が、それぞれ続いて並ぶ。
+    最後の5つ（管制塔・設計図・盾・王冠・感謝の手紙）は天板の上に飾る。"""
     if i >= COLS * ROWS:
         return -.37 + (i - COLS * ROWS) * .335, -.02, TOP + .07       # 左端の鉢植えをよけるので、升の幅より詰める
     r, c = divmod(i, COLS)
-    return (c - (COLS - 1) / 2) * PITCH + .02, -.035, FOOT + (ROWS - 1 - r) * GAP
+    return (c - (COLS - 1) / 2) * PITCH + .02, -.035, FOOT + r * GAP
 
 
 def materials(n, t):
@@ -68,22 +70,19 @@ def build(M, n, t, g=1):
 
 
 def stock(k, fn, g):
-    """品 k を、棚の升に載る大きさで原点に作る。向きは棚の正面（-y）から少しだけ客のほうへ振る。"""
+    """品 k を、棚の升に載る大きさで原点に作る。向きは棚の正面（-y）に合わせ、台座の縁を棚板の縁とそろえる。"""
     import props
     props.TURNS.clear()
     old = set(kit.bpy.context.scene.objects)
     fn(g)
     kit.bpy.context.view_layer.update()
     obs = [o for o in kit.bpy.context.scene.objects if o not in old]
-    turn(obs, R(TURN - (props.TURNS[0] if props.TURNS else 0)))
+    turn(obs, R(-props.TURNS[0] if props.TURNS else 0))
     props.TURNS.clear()
     x, y, z = size(obs)
     s = min(r / (b - a) for r, (a, b) in zip(ROOM, (x, y, z)))
     turn(obs, kit.Matrix.Scale(s, 4) @ T((-(x[0] + x[1]) / 2, -(y[0] + y[1]) / 2, -z[0])))
     return obs
-
-
-TURN = 22
 
 
 def turn(obs, M):

@@ -1215,6 +1215,8 @@ def goods(lt, a):
         if not (a.keep and os.path.exists(p)):
             stage.render(p)
         im = stage.layer(Image.open(p), lt, CLOSE * a.scale)
+        # 切り出しの端数の丸めで1画素ずれることがある。画面は at の大きさで切り出すので、ぴったりにそろえる
+        im = im.crop((0, 0, round((b[2] - b[0]) * CLOSE * a.scale), round((b[3] - b[1]) * CLOSE * a.scale)))
         ims.append((k, im))
         at[k] = [round(b[0] - o0[0], 2), round(b[1] - o0[1], 2), b[2] - b[0], b[3] - b[1]]
     im, pos = pack(ims, 1400)
@@ -1223,7 +1225,7 @@ def goods(lt, a):
 
 
 ICON, ICON_COLS = 160, 8
-# スペシャルアイテムの品。並びは CafeCatalog と同じで、コレクション棚の左上からの並びにもなる
+# スペシャルアイテムの品。並びは CafeCatalog と同じで、コレクション棚の左下から上の段へ向かう並びにもなる
 ITEMS = ('drip_statue tamper stampbook luckycoin madeleine megaphone rushbell boostblend truck holecake '
          'mapboard invitation toolbox droplet pigeon goldencoin notebook lifetrophy chochin conductor ooroaster pipeline threads hq triblend ctltower blueprint appshield crown thanks').split()
 # 買い物の画面に出す品。名前は props.SETS と specials.ITEMS のもの。ここに無い品は、画面では絵文字のまま出る

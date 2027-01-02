@@ -254,12 +254,12 @@ LIGHTS.forEach(function (light) {
     return g && g.length === 6 && g.every(isFinite) && g[0] >= 0 && g[1] >= 0 && g[0] + g[4] * 5 <= sheet[0] && g[1] + g[5] * 5 <= sheet[1];
   }));
 });
-ok('棚の品は、左上から右へ・上の段から下の段へ、アイテムの一覧と同じ順に並ぶ', LIGHTS.every(function (light) {
+ok('棚の品は、左から右へ・下の段から上の段へ、アイテムの一覧と同じ順に並ぶ', LIGHTS.every(function (light) {
   return goodNames.slice(0, 25).every(function (name, i) {
     var g = index.goods[light][name];
     var left = i % 5 && index.goods[light][goodNames[i - 1]];
-    var above = i >= 5 && index.goods[light][goodNames[i - 5]];
-    return (!left || g[2] + g[4] / 2 > left[2] + left[4] / 2) && (!above || g[3] + g[5] / 2 > above[3] + above[5] / 2 + 15);
+    var below = i >= 5 && index.goods[light][goodNames[i - 5]];
+    return (!left || g[2] + g[4] / 2 > left[2] + left[4] / 2) && (!below || g[3] + g[5] / 2 < below[3] + below[5] / 2 - 15);
   });
 }));
 ok('25個で埋まる棚の、いちばん上の板に、管制塔・設計図・盾・「Javaマイスターの王冠」・「感謝の手紙」が並ぶ', goodNames.slice(25).join() === 'ctltower,blueprint,appshield,crown,thanks' && LIGHTS.every(function (light) {
