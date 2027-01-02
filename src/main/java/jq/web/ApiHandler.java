@@ -9,7 +9,6 @@ import jq.content.Lesson;
 import jq.content.Quiz;
 import jq.content.SourceFile;
 import jq.content.Task;
-import jq.content.TestCase;
 import jq.format.JavaSnippetFormatter;
 import jq.judge.CaseResult;
 import jq.judge.ArtifactValidator;
@@ -18,6 +17,7 @@ import jq.judge.SourceChecker;
 import jq.json.MiniJson;
 import jq.progress.LearningDay;
 import jq.progress.ProgressStore;
+import jq.runner.CaseBatch;
 import jq.runner.Diagnostic;
 import jq.runner.JavaRunner;
 import jq.runner.PreflightRunner;
@@ -38,6 +38,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
@@ -115,8 +116,20 @@ public final class ApiHandler implements HttpHandler {
     /** 実行スロットが空くのを待つ上限。これを過ぎたら混雑として断る。 */
     private static final long RUN_SLOT_WAIT_MS = 2_000;
 
+    /** {@link #warmUpCompiler()} が通すコード。実行はしない。 */
+    private static final String WARM_UP_CODE = """
+            import java.util.*;
+            public class Main {
+                public static void main(String[] args) {
+                    List<String> names = new ArrayList<>();
+                    names.stream().map(n -> n + 1).forEach(System.out::println);
+                }
+            }
+            """;
+
     private final ContentLoader loader;
     private final ProgressStore progress;
+    private final AtomicBoolean warmedUp = new AtomicBoolean();
     private final JavaRunner runner = new JavaRunner();
     private final SqlRunner sqlRunner;
     private final ProjectRunner projectRunner = new ProjectRunner();
@@ -133,14 +146,18 @@ public final class ApiHandler implements HttpHandler {
     /** 画面へ返す全体状態と差分の組み立て。 */
     private final StatePresenter statePresenter;
 
-    public ApiHandler(ContentLoader loader, ProgressStore progress) {
+    /**
+     * @param loaded      起動時に読み込んだ教材（2回読むと、そのぶん起動が遅くなる）
+     * @param loadedStamp {@code loaded} を読む直前の印（{@link ContentLoader#fingerprint()}）
+     */
+    public ApiHandler(ContentLoader loader, Curriculum loaded, long loadedStamp, ProgressStore progress) {
         this.loader = loader;
         this.sqlRunner = new SqlRunner(loader.contentDir());
         this.progress = progress;
         this.cafeApi = new CafeApi(progress, curriculum::get);
         this.statePresenter = new StatePresenter(progress, curriculum::get);
-        useCurriculum(loader.load());
-        this.contentStamp.set(loader.fingerprint());
+        useCurriculum(loaded);
+        this.contentStamp.set(loadedStamp);
     }
 
     @Override
@@ -174,6 +191,7 @@ public final class ApiHandler implements HttpHandler {
                 // コンテンツを編集したらブラウザの再読み込みだけで反映されるよう毎回読み直す
                 reloadContent();
                 sendJson(exchange, 200, statePresenter.state());
+                warmUpCompiler();
                 return;
             }
             if ("GET".equals(method) && path.equals("/api/progress/export")) {
@@ -266,6 +284,27 @@ public final class ApiHandler implements HttpHandler {
         } finally {
             exchange.close();
         }
+    }
+
+    /**
+     * コンパイラを裏で1回だけ動かしておく。
+     *
+     * <p>javacは最初の1回だけ0.3秒ほど余分にかかる（クラスの読み込みとJDKの目次作り）。画面を返した
+     * あとに済ませておけば、起動して最初の「実行」から、2回目以降と同じ速さになる。</p>
+     */
+    private void warmUpCompiler() {
+        if (!warmedUp.compareAndSet(false, true)) {
+            return;
+        }
+        Thread thread = new Thread(() -> {
+            try {
+                runner.compile(WARM_UP_CODE).close();
+            } catch (RuntimeException e) {
+                // 失敗しても、最初の実行が少し遅いだけ
+            }
+        }, "jq-warm-up");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     // -------------------------------------------------------------- handlers
@@ -432,10 +471,13 @@ public final class ApiHandler implements HttpHandler {
             List<String> sourceFailures = SourceChecker.failures(task.sourceChecks(), code, true);
             List<Object> cases = new ArrayList<>();
             int passed = 0;
-            for (int i = 0; i < task.cases().size(); i++) {
+            // 1ケースごとに、別のフォルダで、まっさらなデータベースを作るので、同時に走らせてよい
+            List<SqlRunner.Outcome> outcomes = CaseBatch.run(task.cases().size(), true, i -> {
                 jq.content.SqlSpec.CaseSql sql = task.sql().cases().get(i);
-                SqlRunner.Outcome outcome =
-                        sqlRunner.run(task.sql().setup(), sql.data(), code, sql.after());
+                return sqlRunner.run(task.sql().setup(), sql.data(), code, sql.after());
+            });
+            for (int i = 0; i < task.cases().size(); i++) {
+                SqlRunner.Outcome outcome = outcomes.get(i);
                 CaseResult cr = Judge.judge(task.cases().get(i), outcome.run(), outcome.hint());
                 if (cr.pass()) {
                     passed++;
@@ -476,9 +518,11 @@ public final class ApiHandler implements HttpHandler {
             // コンパイルは1回だけ。あとは標準入力を変えて必要な回数だけ走らせる
             List<Object> cases = new ArrayList<>();
             int passed = 0;
-            for (TestCase tc : task.cases()) {
-                RunResult run = runner.run(compiled, tc.stdin());
-                CaseResult cr = Judge.judge(tc, run);
+            List<RunResult> runs = CaseBatch.run(task.cases().size(),
+                    CaseBatch.independent(code, lesson.libSources()),
+                    i -> runner.run(compiled, task.cases().get(i).stdin()));
+            for (int i = 0; i < task.cases().size(); i++) {
+                CaseResult cr = Judge.judge(task.cases().get(i), runs.get(i));
                 if (cr.pass()) {
                     passed++;
                 }

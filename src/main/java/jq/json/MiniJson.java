@@ -340,8 +340,16 @@ public final class MiniJson {
 
     private static void writeString(StringBuilder sb, String s) {
         sb.append('"');
+        // そのまま書ける区間はまとめて写す。/api/state は4MBを超えるので、1文字ずつだと目に見えて遅い
+        int from = 0;
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
+            // 制御文字と U+2028 / U+2029 (JS側で構文エラーになりうる) はエスケープする
+            if (c >= 0x20 && c != '"' && c != '\\' && c != 0x2028 && c != 0x2029) {
+                continue;
+            }
+            sb.append(s, from, i);
+            from = i + 1;
             switch (c) {
                 case '"' -> sb.append("\\\"");
                 case '\\' -> sb.append("\\\\");
@@ -350,16 +358,10 @@ public final class MiniJson {
                 case '\t' -> sb.append("\\t");
                 case '\b' -> sb.append("\\b");
                 case '\f' -> sb.append("\\f");
-                default -> {
-                    // 制御文字と U+2028 / U+2029 (JS側で構文エラーになりうる) はエスケープする
-                    if (c < 0x20 || c == 0x2028 || c == 0x2029) {
-                        sb.append(String.format("\\u%04x", (int) c));
-                    } else {
-                        sb.append(c);
-                    }
-                }
+                default -> sb.append(String.format("\\u%04x", (int) c));
             }
         }
+        sb.append(s, from, s.length());
         sb.append('"');
     }
 

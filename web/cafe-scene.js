@@ -157,6 +157,7 @@
   // ---------------------------------------------------------------- 画像
 
   var images = {};
+  var arrivals = 0;       // 届いた（読めないと分かった）絵の数。増えたら、画面の全体を描き直す
   /** 画像を読み込む。読み終えたら done を呼ぶ（読めなくても絵が1つ欠けるだけにする）。 */
   function load(name, done) {
     var entry = images[name];
@@ -164,14 +165,17 @@
       entry = images[name] = { img: new Image(), ready: false, failed: false, wait: [] };
       var arrived = function () {
         entry.ready = true;
+        arrivals++;
         entry.wait.splice(0).forEach(function (fn) { fn(); });
       };
       var asImage = function () {
         entry.img.onload = function () {
           // 画面を止めないよう、裏で展開してから使う
-          if (entry.img.decode) { entry.img.decode().then(arrived, arrived); } else { arrived(); }
+          if (UNPACKED.test(name) && window.createImageBitmap) {
+            window.createImageBitmap(entry.img).then(function (whole) { entry.img = whole; arrived(); }, arrived);
+          } else if (entry.img.decode) { entry.img.decode().then(arrived, arrived); } else { arrived(); }
         };
-        entry.img.onerror = function () { entry.failed = true; entry.wait.length = 0; };
+        entry.img.onerror = function () { entry.failed = true; arrivals++; entry.wait.length = 0; };
         entry.img.src = src(name);
       };
       if (STRIPS[name.split('-')[0]] && window.createImageBitmap && window.fetch) { slice(name, entry, arrived, asImage); } else { asImage(); }
@@ -184,6 +188,18 @@
   /* 同じ絵を縦横2倍の細かさで描いた組（web/cafe/2x）。寄ったときや細かい画面でも粗く見えないよう、
      まず普通の絵で店を出し、届いたものから差し替える。小物は1品ずつの絵なので、並んでいる物だけを読む。 */
   var FINE = '2x/';
+  /* 大きな絵は、展開した姿のまま持っておく。Image のままだと、ブラウザの控えからあふれるたびに、描くときに画面を止めて展開し直してしまう
+     （店内へ入った瞬間に0.3秒ほど引っかかっていた）。そのぶんメモリを使うので、いまの店で使わない絵は手放す（release）。 */
+  var UNPACKED = /^(2x\/|shelf-|goods-)/;
+  /** 細かい絵と棚の寄り絵のうち、wanted に無いものを手放す。また要るときは、load が取り寄せ直す。 */
+  function release(wanted) {
+    Object.keys(images).forEach(function (name) {
+      var entry = images[name];
+      if ((name.indexOf(FINE) && name.indexOf('shelf-')) || wanted.indexOf(name) >= 0 || !entry.ready) { return; }
+      delete images[name];
+      if (entry.img.close) { entry.img.close(); }
+    });
+  }
   /** 細かい絵が届いていれば { img, k: 2 }、まだなら普通の絵を { img, k: 1 } で返す。 */
   function best(name) {
     var img = pic(FINE + name);
@@ -281,8 +297,11 @@
       oldLevel: 0, fade: 1, visible: true, running: false,
       // jolts: 押されて揺れている品 → 揺れ始めた時刻（左右に分かれた飾りは、押された側の「名前/番号」にも）。says: 出ている吹き出し。talk: セリフを決める関数（カフェ画面だけが渡す）
       jolts: {}, says: [], talk: null, nextTalk: 4,
-      last: 0, clock: 0, nextCar: 0, nextFirework: 2, nextStar: 3, puff: 0
+      last: 0, clock: 0, nextCar: 0, nextFirework: 2, nextStar: 3, puff: 0,
+      // drawn: 前の1コマで、どこに何を描いたか（movers）。動いた所だけを描き直すため。null なら、次は全体を描く
+      drawn: null
     };
+    canvas.addEventListener('contextrestored', function () { s.drawn = null; wake(); });      // GPUの都合で絵が消えたとき
     if (window.ResizeObserver) { new ResizeObserver(function () { fit(s); }).observe(canvas); }
     if (window.IntersectionObserver) {
       s.watch = new IntersectionObserver(function (entries) {
@@ -313,6 +332,7 @@
     if (reducedMotion()) { draw(); return; }
     stage.running = true;
     stage.last = 0;
+    stage.drawn = null;
     window.requestAnimationFrame(tick);
   }
 
@@ -321,6 +341,7 @@
     if (!s) { return; }
     if (document.hidden || !s.visible || !s.canvas.isConnected) {
       s.running = false;
+      if (!s.canvas.isConnected) { stills = null; }
       return;
     }
     window.requestAnimationFrame(tick);
@@ -925,6 +946,7 @@
     }
   }
 
+  var carCount = 0;      // 車の番号
   /** 車は通りごとに時間をずらして流す。交差点で重ならないようにするため。 */
   function spawnCar(s) {
     var space = lightOf(s.view.level) === 'space';
@@ -943,6 +965,7 @@
     m.near = near;
     m.kind = Math.floor(Math.random() * (space ? 3 : 5));
     m.wave = Math.random() * 6;
+    m.no = ++carCount;
     s.cars.push(m);
   }
 
@@ -1157,10 +1180,10 @@
     });
   }
   /** 影を敷く。絵の色は toneOf。 */
-  function layShade(ctx, img, alpha, sw, sh, x, y, w, h) {
+  function layShade(ctx, img, alpha, sw, sh, x, y, w, h, still) {
     ctx.globalAlpha = alpha;
     ctx.globalCompositeOperation = 'multiply';
-    ctx.drawImage(img, 0, 0, sw, sh, x, y, w, h);
+    if (still) { lay(ctx, still, img, 0, 0, sw, sh, x, y, w, h); } else { ctx.drawImage(img, 0, 0, sw, sh, x, y, w, h); }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
   }
@@ -1182,11 +1205,17 @@
     return rise < lo ? rise - lo : rise < hi ? 0 : rise < hi + 0.2 ? (rise - hi) * (1 + hi * 5) : rise;
   }
   var pixels = {};
-  /** 絵の画素。絵が届いたら1度だけ読み出す。読めなければ null。 */
+  var readAt = -1;        // 最後に画素を読み出したコマ（stage.clock）
+  /** 絵の画素。絵が届いたら1度だけ読み出す。読めなければ null。1枚に数十ミリ秒かかるので、1コマに1枚だけ。残りは次のコマで読む。 */
   function pixelsOf(name) {
     if (pixels[name] !== undefined) { return pixels[name]; }
     var img = pic(name);
     if (!img) { return null; }
+    if (readAt === stage.clock && !reducedMotion()) {
+      arrivals++;
+      return null;
+    }
+    readAt = stage.clock;
     var c = document.createElement('canvas');
     c.width = img.width;
     c.height = img.height;
@@ -1521,7 +1550,7 @@
   var bent = {};             // 曲げた影を1つずつ作る下書き。細かさごとに1枚
   /**
    * 動く物の影を、地面と物の形に沿わせて描く。what は
-   * { sheet: 影の絵, box: [幅, 高さ, 足元x, 足元y, 細かさ], cell: 絵の中の位置, at: 画面での足元, foot: 足元の地面の高さ, scale: 倍率,
+   * { id: 影の主（movers の名前）, sheet: 影の絵, box: [幅, 高さ, 足元x, 足元y, 細かさ], cell: 絵の中の位置, at: 画面での足元, foot: 足元の地面の高さ, scale: 倍率,
    *   tone: 影の色（toneOf）, alpha, near: 日陰でも暗いままにする足元の半径, step: 何画素ごとに計算するか, band: 平らとみなす段差, reach: 足元より日の側へ伸びる幅 }。
    * まだ描けないときは false。
    */
@@ -1544,16 +1573,28 @@
     var w = Math.ceil((Math.min(W, Math.ceil(at[0] + (ink[2] - box[2]) * big)) - left) / step);
     var h = Math.ceil((Math.min(H, Math.ceil(at[1] + (ink[3] - box[3]) * big)) - top) / step);
     if (w <= 0 || h <= 0) { return true; }
-    if (step === 1 && !rough(land, left, top, w, h)) { return false; }
-    var pad = bent[step];
-    if (!pad || pad.canvas.width < w || pad.canvas.height < h) {
+    // 落ち着いている間は、影の主ごとに下書きを分けて取っておく。立ち止まっている人や、分けて描き直す所にまたがる影を、計算し直さずに済む
+    var mine = stills && (stills.shades[what.id] || (stills.shades[what.id] = {}));
+    var same = mine && [what.sheet, what.cell, at, what.foot, big, land.todo.length].join();      // 地面の準備（prepare）が進んだら、計算し直す
+    if (mine && mine.same === same && mine.land === land) {
+      if (!mine.flat) { layShade(ctx, mine.pad.canvas, what.alpha, w, h, left, top, w * step, h * step); }
+      return !mine.flat;
+    }
+    if (mine) { mine.same = same; mine.land = land; mine.flat = false; }
+    if (step === 1 && !rough(land, left, top, w, h)) {
+      if (mine) { mine.flat = true; }
+      return false;
+    }
+    var pad = mine ? mine.pad : bent[step];
+    if (!pad || pad.canvas.width <= w || pad.canvas.height <= h) {
       // 大きめに取ると、画面へ写すたびに余りまで運ぶことになる
-      pad = bent[step] = sheetOf(Math.max(w, pad ? pad.canvas.width : 0), Math.max(h, pad ? pad.canvas.height : 0));
+      pad = sheetOf(Math.max(w + 1, pad ? pad.canvas.width : 0), Math.max(h + 1, pad ? pad.canvas.height : 0));
       pad.sheet = pad.createImageData(pad.canvas.width, pad.canvas.height);
+      if (mine) { mine.pad = pad; } else { bent[step] = pad; }
     }
     var out = pad.sheet;
     var wide = out.width;
-    out.data.fill(0, 0, wide * h * 4);
+    out.data.fill(0, 0, wide * (h + 1) * 4);      // 1画素だけ外も消す。拡大して敷くとき、前に描いた影の残りが縁ににじまないように
     var fine = box[4] / big;
     var u1 = Math.max(0, ink[0] * box[4]);
     var v1 = Math.max(0, ink[1] * box[4]);
@@ -1606,7 +1647,7 @@
         out.data[p + 3] = dark * lit / 255 * DEEP;
       }
     }
-    pad.putImageData(out, 0, 0, 0, 0, w, h);
+    pad.putImageData(out, 0, 0, 0, 0, w + 1, h + 1);
     layShade(ctx, pad.canvas, what.alpha, w, h, left, top, w * step, h * step);
     return true;
   }
@@ -1646,7 +1687,7 @@
     var inside = crowd.inside;
     var at = project(m.x, m.y, heightAt(m));
     var room = inside && Math.abs(m.x) < 5.65 && Math.abs(m.y) < 5.65;      // 店内の床は、外の地面より少し高い
-    return { sheet: 'shades-' + light, box: SHADE, cell: poseCell(m, SHADE), at: at, foot: room ? 0.16 : heightAt(m), near: 30, scale: m.small ? stature : 1,
+    return { id: 's' + m.id, sheet: 'shades-' + light, box: SHADE, cell: poseCell(m, SHADE), at: at, foot: room ? 0.16 : heightAt(m), near: 30, scale: m.small ? stature : 1,
       tone: toneOf(crowd.level, !inside ? 'outside' : room ? 'floor' : 'street'),
       alpha: clearView([at[0], at[1] - 45], 30) * presence };
   }
@@ -1686,6 +1727,7 @@
     var alpha = presence;
     if (q < 0.5 || seat[13]) {               // 腰を下ろすと、影は椅子や机の陰に入る
       list.push({ y: at[1] - 30, draw: function () {
+        if (spared('b' + m.id)) { return; }
         var what = shadeOf(m, light, crowd);
         what.at = at;
         what.alpha *= seat[13] ? 1 : 1 - q * 2;
@@ -1694,6 +1736,7 @@
     }
     var depth = on ? front[6] + 0.01 + (at[1] - front[6]) * 1e-4 : at[1];
     list.push({ y: depth, draw: function () {
+      if (spared('b' + m.id)) { return; }
       var ink = { img: cut.img, sx: (seat[9] % 4 * SIT_FRAMES + frame) * w, sy: cut.y, w: w, h: h, x: at[0] - BODY[2], y: at[1] - BODY[3], k: BODY[4] };
       ctx.globalAlpha = alpha;
       seen[m.id] = { x: at[0], y: at[1], k: 1, tall: on ? 104 - 14 * q : 104, depth: depth, ink: ink };
@@ -1706,7 +1749,7 @@
   /** 机や椅子のうち、その席の人より手前にある所を重ね直す。 */
   function drawNearSide(ctx, level, seat) {
     var over = best('seats-' + two(level));
-    if (over) { ctx.drawImage(over.img, seat[0] * over.k, seat[1] * over.k, seat[4] * over.k, seat[5] * over.k, seat[2], seat[3], seat[4], seat[5]); }
+    if (over) { lay(ctx, 'seat ' + seat[0] + ' ' + seat[1], over.img, seat[0] * over.k, seat[1] * over.k, seat[4] * over.k, seat[5] * over.k, seat[2], seat[3], seat[4], seat[5]); }
   }
 
   /** 椅子の横と前の間を歩く人。椅子の前へ回り込んだら、家具 → 人 → 人より手前の家具の順に重ねる。 */
@@ -1723,8 +1766,9 @@
     var end = way.path[way.path.length - 1];
     var between = Math.abs(end[0] - p.x) + Math.abs(end[1] - p.y) < 0.3;      // 机と椅子の間に入ったか
     if (between) { y = front[6] + 0.005; }
-    list.push({ y: project(p.x, p.y)[1] - 30, draw: function () { drawShade(ctx, shadeOf(p, light, crowd), light, land); } });
+    list.push({ y: project(p.x, p.y)[1] - 30, draw: function () { if (!spared('b' + m.id)) { drawShade(ctx, shadeOf(p, light, crowd), light, land); } } });
     list.push({ y: y, draw: function () {
+      if (spared('b' + m.id)) { return; }
       drawPose(ctx, bodySheet(m, light), BODY, p, light, y);
       if (between) { drawNearSide(ctx, crowd.level, m.seat.art); }
     } });
@@ -1742,6 +1786,7 @@
       if (gate && m.y < -m.x && m.x < gate.x + 1) { edge = [project(gate.x, m.y)[0], W * 2]; }
       if (gate && m.y > -m.x && m.y > gate.y - 1) { edge = [-W, project(m.x, gate.y)[0]]; }
       function paint(sheet, box) {
+        if (spared((box === SHADE ? 's' : 'b') + m.id)) { return; }
         var pose = function () {
           if (box === SHADE) { drawShade(ctx, shadeOf(m, light, crowd), light, land); } else { drawPose(ctx, sheet, box, m, light); }
         };
@@ -1772,7 +1817,7 @@
   function drawDoor(ctx, crowd, light, level, open) {
     var d = (ART.doors || {})[level];
     var img = d && open > 0 && pic('door-' + two(level));
-    if (!img) { return; }
+    if (!img || spared('door')) { return; }
     var k = img.width / d[7];
     hall = hall || document.createElement('canvas').getContext('2d');
     var g = hall;
@@ -1806,15 +1851,20 @@
 
   /** 転送ゲート。near は店内の絵で街を大きくする倍率（entry）。人が通ると膜が明るくなる。 */
   var GATE_BOX = [220, 250, 110, 194];
-  function addGates(list, ctx, crowd, clock) {
+  function gatesOf(crowd) {
     var gate = crowd.road.gate;
-    if (!gate) { return; }
-    var k = crowd.inside ? entry(crowd.level)[0] : 1;
-    [[gate.x, -gate.r], [gate.r, gate.y]].forEach(function (p, i) {
-      var at = project(p[0], p[1]);
+    return !gate ? [] : [[gate.x, -gate.r], [gate.r, gate.y]].map(function (p) {
+      return { p: p, at: project(p[0], p[1]), k: crowd.inside ? entry(crowd.level)[0] : 1 };
+    });
+  }
+  function addGates(list, ctx, crowd, clock) {
+    gatesOf(crowd).forEach(function (g, i) {
+      var p = g.p;
+      var at = g.at;
+      var k = g.k;
       list.push({ y: at[1] - 24 * k, draw: function () {
         var img = pic('gate-space');
-        if (!img) { return; }
+        if (!img || spared('gate' + i)) { return; }
         ctx.drawImage(img, i * GATE_BOX[0], 0, GATE_BOX[0], GATE_BOX[1], at[0] - GATE_BOX[2] * k, at[1] - GATE_BOX[3] * k, GATE_BOX[0] * k, GATE_BOX[1] * k);
         var close = crowd.people.reduce(function (n, m) { return Math.max(n, 1 - Math.abs(m.x - p[0]) - Math.abs(m.y - p[1]) * 0.5); }, 0);
         var glow = 90 * k;
@@ -1827,9 +1877,15 @@
     });
   }
 
-  function drawCar(ctx, m, light, clock) {
+  /** 車の足元。宇宙では、ふわふわ浮いている。 */
+  function carAt(m, light, clock) {
     var at = project(m.x, m.y, 0);
     if (light === 'space') { at[1] += Math.sin(clock * 1.6 + m.wave) * 7 - 44; }
+    return at;
+  }
+  function drawCar(ctx, m, light, clock) {
+    if (spared('car' + m.no)) { return; }
+    var at = carAt(m, light, clock);
     var a = light === 'space' ? clamp(Math.min(m.dist, 38 - m.dist) / 2, 0, 1) : 1;
     a = Math.min(a, clearView([at[0], at[1] - 40], 100));
     m.spot = at.slice();      // 押された所を見分けるため。m.at は道をどこまで進んだか（mover）なので、使わない
@@ -1842,11 +1898,12 @@
   /** 車の影。人や物の下に敷くので、車体より先に描く。near は、店内の絵で街を大きくする倍率とずれ（entry）。 */
   var CARSHADE = [480, 260, 130, 185, 0.5];
   function drawCarShade(ctx, m, light, land, near, tone) {
+    if (spared('under' + m.no)) { return; }
     var on = project(m.x, m.y, 0);
     var at = [on[0] * near[0] + near[1], on[1] * near[0] + near[2]];
     var sheet = 'carshades-' + light;
     var fine = CARSHADE[4];
-    var what = { sheet: sheet, box: CARSHADE, cell: [m.dir * CARSHADE[0] * fine, m.kind * CARSHADE[1] * fine], at: at, foot: -0.14 * near[0],     // 車道は歩道より低い
+    var what = { id: 'under' + m.no, sheet: sheet, box: CARSHADE, cell: [m.dir * CARSHADE[0] * fine, m.kind * CARSHADE[1] * fine], at: at, foot: -0.14 * near[0],     // 車道は歩道より低い
       tone: tone, scale: near[0], near: 105 * near[0], step: 2, band: 0.03, reach: 1.2 * near[0], alpha: clearView([on[0], on[1] - 40], 100) };
     drawShade(ctx, what, light, land);
   }
@@ -1953,7 +2010,7 @@
     var age = s.born[name] == null ? 9 : s.clock - s.born[name];
     if (age < 0) { return; }
     if (fix) {
-      layShade(ctx, fix.bent, clamp(age / 0.7, 0, 1) * veil, fix.bent.width, fix.bent.height, fix.left, fix.top, fix.bent.width, fix.bent.height);
+      layShade(ctx, fix.bent, clamp(age / 0.7, 0, 1) * veil, fix.bent.width, fix.bent.height, fix.left, fix.top, fix.bent.width, fix.bent.height, 'bent ' + name);
       img = trimmed(fix, img, box, k);
       box.sx = box.sy = 0;
     }
@@ -1976,7 +2033,7 @@
       ctx.globalAlpha = 1;
       return;
     }
-    ctx.drawImage(img, box.sx, box.sy, box.w * k, box.h * k, x, y, box.w, box.h);
+    lay(ctx, name, img, box.sx, box.sy, box.w * k, box.h * k, x, y, box.w, box.h);
     ctx.globalAlpha = 1;
   }
   /** 足元 (x, y) を軸に、弾みながら現れる。t は 0〜1。 */
@@ -2035,7 +2092,7 @@
       ctx.globalAlpha = alpha;
       if (age < 0.7) { popIn(ctx, age / 0.7, g.x + g.w * 0.45, g.y + g.h * 0.9); }
       if (jolting(s, name)) { sway(ctx, s, name, g.x + g.w * 0.42, g.y + g.h * 0.88, 3, 0.13); }
-      ctx.drawImage(sheet.img, g.sx * k / CLOSE, g.sy * k / CLOSE, g.w * k, g.h * k, g.x, g.y, g.w, g.h);
+      lay(ctx, 'good ' + name, sheet.img, g.sx * k / CLOSE, g.sy * k / CLOSE, g.w * k, g.h * k, g.x, g.y, g.w, g.h);
       ctx.restore();
     });
   }
@@ -2068,7 +2125,7 @@
     var img = a > 0 && b && closeArt(s.view.level);
     if (!img) { return; }
     ctx.globalAlpha = a;
-    ctx.drawImage(img, b[3], b[4], b[5], b[6]);
+    lay(ctx, 'close', img, 0, 0, img.width, img.height, b[3], b[4], b[5], b[6]);
     ctx.globalAlpha = 1;
     drawGoods(ctx, s, light, a);
   }
@@ -2147,6 +2204,36 @@
     });
   }
 
+  /* 店が落ち着いている間（calm）に使う、動かない絵の控え。画面の画素にぴったりの大きさで1度だけ描いておき、あとはそのまま写す。
+     大きな絵を毎回縮めずに済むうえ、絵の一部だけを描き直しても、画素が1つも変わらない（縮めながら描くと、切り抜き方で色がわずかに変わる）。 */
+  var stills = null;      // { stamp, kept: 絵の名前 → { from: 元の絵, img, x, y }, shades: 曲げた影の下書き（drawBentShade） }。視点が動いている間は null
+  /** 動かない絵を描く。name は、同じ姿の間で重ならない名前。あとは drawImage と同じ。 */
+  function lay(ctx, name, img, sx, sy, sw, sh, x, y, w, h) {
+    if (!stills) { ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h); return; }
+    var kept = stills.kept[name];
+    if (!kept || kept.from !== img) {
+      var at = ctx.getTransform();
+      var left = Math.max(0, Math.floor(x * at.a + at.e) - 1);
+      var top = Math.max(0, Math.floor(y * at.d + at.f) - 1);
+      var wide = Math.min(ctx.canvas.width, Math.ceil((x + w) * at.a + at.e) + 1) - left;
+      var high = Math.min(ctx.canvas.height, Math.ceil((y + h) * at.d + at.f) + 1) - top;
+      kept = stills.kept[name] = { from: img, img: null, x: left, y: top };
+      if (wide > 0 && high > 0) {
+        var g = document.createElement('canvas').getContext('2d');
+        g.canvas.width = wide;
+        g.canvas.height = high;
+        g.setTransform(at.a, 0, 0, at.d, at.e - left, at.f - top);
+        g.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+        kept.img = g.canvas;
+      }
+    }
+    if (!kept.img) { return; }      // 画面の外
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(kept.img, kept.x, kept.y);
+    ctx.restore();
+  }
+
   /** 外か店内のどちらか一方を、奥から手前へ描く。 */
   function drawSide(ctx, s, inside, trim) {
     var light = lightOf(s.view.level);
@@ -2160,14 +2247,14 @@
       ctx.drawImage(old, 0, 0, W, H);
       ctx.globalAlpha = s.fade;
     }
-    ctx.drawImage(shop.img, 0, 0, W, H);
+    lay(ctx, 'shop', shop.img, 0, 0, shop.img.width, shop.img.height, 0, 0, W, H);
     ctx.globalAlpha = 1;
     if (s.fade >= 1) { drawTouched(ctx, s, inside, shop); }
     if (trim) { trim(); }     // 背景だけを整える。人や物はこのあと、薄くせずに描く
 
     var crowd = inside ? s.crowd : fromStreet(s.crowd);
     presence = (reducedMotion() ? 1 : s.cast) * (inside || open ? 1 - closeness(s) : 1);
-    seen = sightings[inside ? 1 : 0] = {};
+    seen = sightings[inside ? 1 : 0] = patch ? sightings[inside ? 1 : 0] : {};      // 描き直さない人は、前に描いた所のまま
     if (!inside && !open) { stature = statureAt(s); }
     // 奥から手前へ。人も小物の間を通る
     var depth = function (n) { return (placed(n, light, s.view.level) || { depth: 0 }).depth; };
@@ -2185,10 +2272,10 @@
     addGates(list, ctx, crowd, s.clock);
     var tables = (inside || open) && best('front-' + two(s.view.level));
     if (tables) {
-      furniture(s.view.level).forEach(function (f) {
+      furniture(s.view.level).forEach(function (f, i) {
         list.push({ y: f[6], draw: function () {
           ctx.globalAlpha = s.fade;
-          ctx.drawImage(tables.img, f[0] * tables.k, f[1] * tables.k, f[4] * tables.k, f[5] * tables.k, f[2], f[3], f[4], f[5]);
+          lay(ctx, 'front ' + i, tables.img, f[0] * tables.k, f[1] * tables.k, f[4] * tables.k, f[5] * tables.k, f[2], f[3], f[4], f[5]);
           ctx.globalAlpha = 1;
         } });
       });
@@ -2240,7 +2327,6 @@
     var s = stage;
     if (!s || !s.view) { return; }
     var ctx = s.ctx;
-    var light = lightOf(s.view.level);
     if (s.density !== s.want) {
       s.density = s.want;
       s.canvas.width = W * s.density;
@@ -2248,6 +2334,32 @@
       s.layer = null;
     }
     s.lens = eye(s);
+    var now = calm(s) ? { stamp: stampOf(s), spots: movers(s) } : null;
+    var parts = now && s.drawn && s.drawn.stamp === now.stamp ? changes(s, s.drawn.spots, now.spots) : null;
+    stills = !now ? null : stills && stills.stamp === now.stamp ? stills : { stamp: now.stamp, kept: {}, shades: {} };
+    s.partial = parts ? parts.length : -1;
+    if (parts) {
+      forget(s, now.spots);
+      parts.forEach(function (box) {
+        patch = { box: box, spots: now.spots };
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
+        ctx.clip();
+        paint(ctx, s);
+        ctx.restore();
+      });
+      patch = null;
+    } else if (!paint(ctx, s)) { now = null; }
+    var land = grounds[s.mix > 0 && !openAir(s.view.level)];
+    s.drawn = land && land.todo.length ? null : now;      // 影の準備が進んでいる間は、品の影が変わっていく
+    placeSays(s);
+  }
+
+  /** いまの姿を、奥から手前へ描く。まだ描けないときは false。 */
+  function paint(ctx, s) {
+    var light = lightOf(s.view.level);
     ctx.setTransform(s.density, 0, 0, s.density, 0, 0);
     ctx.globalAlpha = 1;
     ctx.save();
@@ -2257,7 +2369,7 @@
     if (openAir(s.view.level)) { approach(ctx, s); }     // 屋台は1枚の絵に近づくだけ。着いたあとも近いまま
     // 出入りの途中は、外と店内を同じカメラで描いて重ねる。屋根と手前の壁が溶けるように見える
     var both = (s.walk || s.free) && !openAir(s.view.level);
-    if (!(both ? drawBoth(ctx, s) : drawSide(ctx, s, s.mix > 0))) { ctx.restore(); return; }
+    if (!(both ? drawBoth(ctx, s) : drawSide(ctx, s, s.mix > 0))) { ctx.restore(); return false; }
     if (both) { approach(ctx, s, s.mix > 0.5); }
 
     if (light !== 'day') { ctx.globalCompositeOperation = 'lighter'; }
@@ -2271,7 +2383,164 @@
     }
     ctx.restore();
     if (!s.zoom) { drawCoins(ctx, s); }
-    placeSays(s);
+    return true;
+  }
+
+  // ------------------------------------------------------------ 動いた所だけを描き直す
+
+  /* 1コマごとに変わるのは、歩く人・車・湯気などのまわりだけで、画面のほとんどは前のコマと同じになる。
+     そこで、店が落ち着いている間（calm）は、動いた物の前の場所といまの場所だけを切り抜いて、その中を奥から手前へ描き直す。
+     切り抜きの中では全部を同じ手順で重ねるので、できる絵は全体を描いたときと変わらない（tools/check_cafe_ui.js が比べている）。
+     動く物を足したら、movers にも足す。忘れると、動いた跡が画面に残る。 */
+  var patch = null;       // いま描き直している所。{ box: canvas の画素で [左, 上, 右, 下], spots: 動く物のある所 }。全体を描くときは null
+  /** 描き直している所に掛からないので、描かなくてよいか。画面の外の物は、居場所の控え（seen）のために描いたことにする。 */
+  function spared(id) {
+    var spot = patch && patch.spots[id];
+    return !!spot && !!spot.box && !(spot.box[0] < patch.box[2] && spot.box[2] > patch.box[0] && spot.box[1] < patch.box[3] && spot.box[3] > patch.box[1]);
+  }
+  /** 視点も品も止まっていて、動くのが movers の物だけか。 */
+  function calm(s) {
+    var waiting = s.walk && s.walk.t < s.walk.hold && !s.mix && !s.cam.at;      // 店の前で、歩き出すのを待っている
+    if (reducedMotion() || s.zoom || s.walk && !waiting || s.free || s.near.at !== shelfGoal(s)
+      || s.held.w !== s.aim.w || s.held.x !== s.aim.x || s.held.y !== s.aim.y
+      || s.fade < 1 || s.births.length || s.mix % 1) { return false; }
+    return Object.keys(s.born).every(function (name) { return s.clock - s.born[name] >= 0.7; })
+      && Object.keys(s.jolts).every(function (key) {      // 描き込まれた物（名前に # が付く）は、品より長く動く。扉は movers が見る
+        return /#door$/.test(key) || s.clock - s.jolts[key] >= (key.indexOf('#') < 0 ? JOLT : 2.2);
+      });
+  }
+  /** これが変わったら、動いた所だけでは足りない。 */
+  function stampOf(s) {
+    return [s.sig, arrivals, s.density, s.heavy, s.lens.w, s.lens.x, s.lens.y, s.cam.at, s.mix, s.near.at].join();
+  }
+
+  /** 動く物ごとに、いまの姿（key。前と同じなら描き直さなくてよい）と、絵と影の収まる範囲（canvas の画素）。 */
+  function movers(s) {
+    var level = s.view.level;
+    var light = lightOf(level);
+    var open = openAir(level);
+    var inside = s.mix > 0 && !open;
+    var crowd = inside || open ? s.crowd : fromStreet(s.crowd);
+    var veil = s.cast * (inside || open ? 1 - closeness(s) : 1);
+    var near = inside ? entry(level) : [1, 0, 0];
+    var a = open ? approachOf(s, false) : { k: 1, x: 0, y: 0 };
+    var out = {};
+    if (!inside && !open) { stature = statureAt(s); }
+
+    function put(id, key, x, y, w, h, k) {
+      var l = Math.max(0, Math.floor(x * k) - 2);
+      var t = Math.max(0, Math.floor(y * k) - 2);
+      var r = Math.min(s.canvas.width, Math.ceil((x + w) * k) + 2);
+      var b = Math.min(s.canvas.height, Math.ceil((y + h) * k) + 2);
+      out[id] = { key: key, box: l < r && t < b ? [l, t, r, b] : null };
+    }
+    /** 絵の座標の範囲 [左, 上, 右, 下] を足す。 */
+    function add(id, key, b) {
+      var x = a.x + (b[0] - a.x) * a.k - s.lens.x;
+      var y = a.y + (b[1] - a.y) * a.k - s.lens.y;
+      put(id, key, x, y, (b[2] - b[0]) * a.k, (b[3] - b[1]) * a.k, s.density / s.lens.w);
+    }
+    function around(at, box, k) { return [at[0] - box[2] * k, at[1] - box[3] * k, at[0] + (box[0] - box[2]) * k, at[1] + (box[1] - box[3]) * k]; }
+    /** 影は、高い物の上では上へずれる（drawBentShade）。 */
+    function shadow(at, box, k) {
+      var b = around(at, box, k);
+      var to = castOf(light);
+      return [b[0] - Math.max(0, to.vx) * 0.1 - 2, b[1] - Math.max(0, to.vy) * RISE - 2, b[2] + 2, b[3] + 2];
+    }
+    function join(p, q) { return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[2], q[2]), Math.max(p[3], q[3])]; }
+
+    crowd.people.forEach(function (m) {
+      var key = [m.x, m.y, poseCell(m, BODY), !!m.cup, m.fade, veil].join();
+      if (m.sit && (inside || open)) {      // 席の客は、手前に重ね直す机や椅子（drawNearSide）も一緒に
+        var q = m.seat.art;
+        var all = [q[2], q[3], q[2] + q[4], q[3] + q[5]];
+        footwork(m).concat([[m.x, m.y], [q[7], q[8]]]).forEach(function (p) {
+          [0, 0.2 + q[12]].forEach(function (z) {
+            var at = project(p[0], p[1], z);
+            all = join(join(all, around(at, BODY, 1)), shadow(at, SHADE, 1));
+          });
+        });
+        add('b' + m.id, resting(m) ? 'on' + key : s.clock, all);
+        return;
+      }
+      if (indoors(crowd, m)) { return; }      // 扉の奥の人は、扉と一緒に描く
+      var at = project(m.x, m.y, heightAt(m));
+      var k = m.small ? stature : 1;
+      add('b' + m.id, key, around(at, BODY, k));
+      add('s' + m.id, key, shadow(at, SHADE, k));
+    });
+    s.cars.forEach(function (m) {
+      var key = [m.dist, hop(m), light === 'space' && s.clock].join();
+      var on = project(m.x, m.y, 0);
+      var at = carAt(m, light, s.clock);
+      at[1] -= hop(m) * 0.8;
+      var b = around(at, [320, 250, 130, 165], 1);
+      add('car' + m.no, key, [b[0] * near[0] + near[1], b[1] * near[0] + near[2], b[2] * near[0] + near[1], b[3] * near[0] + near[2]]);
+      if (light !== 'space') { add('under' + m.no, key, shadow([on[0] * near[0] + near[1], on[1] * near[0] + near[2]], CARSHADE, near[0])); }
+    });
+    gatesOf(crowd).forEach(function (g, i) {
+      var b = around(g.at, GATE_BOX, g.k);
+      var glow = 90 * g.k;
+      add('gate' + i, s.clock, join(b, [g.at[0] - glow, g.at[1] - 80 * g.k - glow, g.at[0] + glow, g.at[1] - 80 * g.k + glow]));
+    });
+    var d = !inside && (ART.doors || {})[level];
+    if (d && Math.max(crowd.door, knocked(s)) > 0) { add('door', s.clock, [d[5], d[6], d[5] + d[7], d[6] + d[8]]); }
+    s.fx.forEach(function (p, i) {
+      if (p.life < 0) { return; }
+      var r = p.size * 3;
+      add('fx' + i, s.clock, p.kind === 'meteor' ? [p.x - 4, p.y - 84, p.x + 194, p.y + 4]
+        : p.kind === 'drop' ? join([p.x - r, p.y - r, p.x + r, p.y + r], [p.x - p.vx * 0.022 - r, p.y - p.vy * 0.022 - r, p.x - p.vx * 0.022 + r, p.y - p.vy * 0.022 + r])
+          : [p.x - r, p.y - r, p.x + r, p.y + r]);
+    });
+    s.coins.forEach(function (c, i) {       // コインは、視点に関わらず画面の同じ大きさで出る
+      var wide = c.text ? c.text.length * 26 + 40 : c.size / 2;
+      put('coin' + i, s.clock, c.x - wide, c.y - 220, wide * 2, 260, s.density);
+    });
+    return out;
+  }
+
+  /** 前のコマから変わった範囲。近い物どうしはまとめる。広すぎて、全体を描くほうが早ければ null。 */
+  function changes(s, before, now) {
+    var out = [];
+    function size(b) { return (b[2] - b[0]) * (b[3] - b[1]); }
+    function both(p, q) { return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[2], q[2]), Math.max(p[3], q[3])]; }
+    function take(b) {
+      for (var i = 0; i < out.length; i++) {
+        var all = both(out[i], b);
+        if (size(all) < (size(out[i]) + size(b)) * 1.15) {
+          b = all;
+          out.splice(i, 1);
+          i = -1;
+        }
+      }
+      out.push(b);
+    }
+    function moved(from, to) {
+      Object.keys(from).forEach(function (id) {
+        if (from[id].box && !(to[id] && to[id].key === from[id].key)) { take(from[id].box); }
+      });
+    }
+    moved(before, now);
+    moved(now, before);
+    while (out.length > 6) {       // 分けすぎると、そのたびに重ね直す手間のほうが大きくなる
+      var best = null;
+      for (var i = 0; i < out.length; i++) {
+        for (var j = i + 1; j < out.length; j++) {
+          var extra = size(both(out[i], out[j])) - size(out[i]) - size(out[j]);
+          if (!best || extra < best.extra) { best = { extra: extra, i: i, j: j }; }
+        }
+      }
+      var pair = [out[best.i], out.splice(best.j, 1)[0]];
+      out.splice(best.i, 1);
+      take(both(pair[0], pair[1]));
+    }
+    return out.reduce(function (sum, b) { return sum + size(b); }, 0) < s.canvas.width * s.canvas.height * 0.7 ? out : null;
+  }
+  /** もう見えていない人の居場所を、控えから消す。扉の奥の人は、扉を描くときに控え直す。 */
+  function forget(s, spots) {
+    var here = sightings[s.mix > 0 && !openAir(s.view.level) ? 1 : 0];
+    Object.keys(here).forEach(function (id) { if (!spots['b' + id]) { delete here[id]; } });
+    Object.keys(stills.shades).forEach(function (id) { if (!spots[id] && !spots['b' + id.slice(1)]) { delete stills.shades[id]; } });
   }
 
   /** 画面の x0..x1 に描いた絵の左右と、下端 y1 を、内側へ幅 band だけ透けさせる。 */
@@ -2290,7 +2559,17 @@
   /** 近づきながら、外の絵の上に店内を mix の濃さで重ねる。まだ何も描けないときは false。 */
   function drawBoth(ctx, s) {
     var ready = !!pic(backdrop(s.view.level, true));
+    var a = approachOf(s, true);
+    var left = a.x * (1 - a.k);      // 店内の絵の左端と下端、なじませる縁の幅
+    var foot = a.y * (1 - a.k) + H * a.k;
+    var band = 130 * Math.min(1, (1 - s.cam.at) * 6) + 1;
     ctx.save();
+    if (ready && s.mix >= 1 && a.k < 1) {      // 屋根が溶けきったら、外の絵が見えるのは店内の絵の縁だけ
+      ctx.beginPath();
+      ctx.rect(0, 0, W, H);
+      ctx.rect(left + band + 2, -2, W * a.k - band * 2 - 4, foot - band);
+      ctx.clip('evenodd');
+    }
     approach(ctx, s, false);
     var drawn = drawSide(ctx, s, false);
     ctx.restore();
@@ -2305,7 +2584,6 @@
     over.clearRect(0, 0, W, H);
     over.save();
     approach(over, s, true);
-    var a = approachOf(s, true);
     drawSide(over, s, true, a.k < 1 && function () {
       // 上の余りに外の絵を見せると、外したはずの屋根や塔が浮いて残る。店内の絵を上下に折り返して埋める
       over.save();
@@ -2315,8 +2593,7 @@
       // 着く前の店内の絵は画面より少し小さい。四角い縁が見えないよう、左右と下を外の絵へなじませる
       over.save();
       over.setTransform(s.density, 0, 0, s.density, 0, 0);
-      var left = a.x * (1 - a.k);
-      feather(over, left, left + W * a.k, a.y * (1 - a.k) + H * a.k, 130 * Math.min(1, (1 - s.cam.at) * 6) + 1);
+      feather(over, left, left + W * a.k, foot, band);
       over.restore();
     });
     over.restore();
@@ -2343,6 +2620,7 @@
     // 移る先の絵が届くまでは、歩き出さずに待つ
     if (!settled(backdrop(s.view.level, true)) || !settled(backdrop(s.view.level, false))) { return; }
     w.t += dt;
+    if (s.mix === 0 && s.view.inside) { warmRoom(s); }
     if (w.t < w.hold) { return; }
     var to = s.view.inside ? 1 : 0;
     if (to || s.mix < 0.5) {     // 揺り戻しの出ないばね。出だしも止まり際も滑らかになる
@@ -2358,6 +2636,16 @@
       }
     }
     if (s.mix === to && Math.abs(s.cam.at - to) < 0.001) { arrive(s); }
+  }
+  /** 店内を描く準備を、屋根を外す前に1コマに1つずつ済ませる。初めて描くコマに全部を任せると、そこで引っかかる。 */
+  function warmRoom(s) {
+    var light = lightOf(s.view.level);
+    var relief = 'relief-' + backdrop(s.view.level, true);
+    var outside = grounds[false];
+    if (openAir(s.view.level) || outside && outside.todo.length) { return; }
+    if (pixels[relief] === undefined) { pixelsOf(relief); return; }
+    if (s.goods.length && pic('goods-' + light) && !smaller['goods-' + light]) { goodsSheet(light, 1); return; }
+    groundOf(s, true, s.props, light);
   }
   /** 行き先に着いた状態にする（途中で買い物をしたときなど、歩くのを省くときにも使う）。 */
   function arrive(s) {
@@ -3327,19 +3615,21 @@
   /** 外と店内の、いま並んでいる物の細かい絵を取り寄せる。 */
   function refine(s) {
     var light = lightOf(s.view.level);
+    var fine = [FINE + 'front-' + two(s.view.level)];
     [s.view.inside, !s.view.inside].forEach(function (inside) {
-      load(FINE + backdrop(s.view.level, inside), wake);
+      fine.push(FINE + backdrop(s.view.level, inside));
       propsFor(Object.assign({}, s.view, { inside: inside })).forEach(function (name) {
         var box = placed(name, light, s.view.level);
-        if (box) { load(FINE + box.sheet + '-' + name, wake); }
+        if (box) { fine.push(FINE + box.sheet + '-' + name); }
       });
     });
-    load(FINE + 'front-' + two(s.view.level), wake);
-    if (seatsOf(s.view.level, true).length) { load(FINE + 'seats-' + two(s.view.level), wake); }
+    if (seatsOf(s.view.level, true).length) { fine.push(FINE + 'seats-' + two(s.view.level)); }
+    if (s.onShelf) { fine.push('shelf-' + two(s.view.level)); }      // 棚へ寄ったとき、待たせずに見せる
+    release(fine);
+    fine.forEach(function (name) { load(name, wake); });
     ['props-', 'decor-'].forEach(function (kind) {
       if (kind === 'props-' || s.view.decor.length + s.view.decorInside.length) { load('relief-' + kind + light, wake); }
     });
-    if (s.onShelf) { load('shelf-' + two(s.view.level), wake); }      // 棚へ寄ったとき、待たせずに見せる
     [false, true].forEach(function (inside) {
       var name = backdrop(s.view.level, inside);
       if ((ART.touch || {})[name]) { load('touch-' + name, wake); }
@@ -3410,6 +3700,13 @@
     site: site,
     maxLevel: MAX_LEVEL,
     // 検査用（tools/check-cafe-scene.js）
+    redraw: function () {          // いまの姿のまま、全体を描き直す。その前に何か所を描き直していたかを返す（-1 は全体）
+      var was = stage.partial;
+      stage.drawn = null;
+      stills = null;
+      draw();
+      return was;
+    },
     propsFor: propsFor,
     goodsFor: goodsFor,
     shelved: shelved,
