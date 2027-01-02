@@ -7,7 +7,7 @@ import math
 import grand
 import kit
 import props
-from grand import AM, CY, FAIR, FEST, PK, VI, dark, drone, em, infinity, marble, staff, star, steel, white
+from grand import AM, CY, FAIR, FEST, PK, VI, dark, drone, em, goblet, infinity, marble, staff, star, steel, white
 from kit import *  # noqa: F401,F403
 from props import COUNTER, EVENT, MACHINE, REVIEW, TIPS, at, counter, dripper, gold
 
@@ -368,7 +368,7 @@ def musicbox(g):
 
 
 def galaxybar(g):
-    """銀河テイスティングバー。惑星の形の明かりを下げたカウンターで、光る飲み比べ。"""
+    """銀河テイスティングバー。惑星の形の明かりを、店員の頭より上に下げたカウンターで、光る飲み比べ。"""
     N = at(*FEST, 90)
     nv, gd = mat('#25225a', .3, coat=.6, var=.05), gold()
     box(N, (0, -.06, .46), (2.0, .5, .9), nv, .04)
@@ -376,14 +376,13 @@ def galaxybar(g):
     box(N, (0, -.325, .06), (1.94, .02, .04), em(VI, 4), .004)
     for i in range(9):
         star(N @ T((-.8 + i * .2, -.325, .5 + .17 * math.sin(i * .9))) @ R(90, 'X'), .055 + .02 * (i % 2), em((AM, CY, PK)[i % 3], 3.5), .01)
-    for i, c in enumerate(('#ff8ad8', '#8ad8ff', '#ffd05a', '#a98bff', '#8af0b0')):
+    for i, c in enumerate(('#e85fb0', '#4fb8e0', '#f0a52f', '#8a63e0', '#4fc08a')):
         G = N @ T((-.76 + i * .38, -.2, .97))
-        lathe(G, [(0, 0), (.08, 0), (.02, .02), (.018, .12), (.1, .22), (.11, .34)], glass('#eef6ff'), 22)
-        lathe(G, [(0, .13), (.02, .13), (.09, .22), (.095, .28), (0, .28)], mat(c, .2, emit=1.4, var=0), 20)
+        goblet(G, .115, .34, c)
     for s in (-1, 1):
         tube([(s * 1.05, .3, 0), (s * 1.05, .3, 2.45), (s * .95, .22, 2.6), (s * .8, .1, 2.62)], .028, gd, N)
     tube([(-.82, .1, 2.62), (.82, .1, 2.62)], .028, gd, N)
-    for i, (x, r, L, c) in enumerate(((-.68, .13, .3, '#e8a05a'), (-.24, .17, .3, '#8a6ad0'), (.24, .12, .26, '#6fc3e8'), (.68, .15, .4, '#e88ab0'))):
+    for i, (x, r, L, c) in enumerate(((-.68, .13, .2, '#e8a05a'), (-.24, .17, .14, '#8a6ad0'), (.24, .12, .2, '#6fc3e8'), (.68, .13, .07, '#e88ab0'))):
         cyl(N @ T((x, .1, 2.62 - L)), .006, 0, L, gd, 6)
         B = N @ T((x, .1, 2.62 - L - r))
         ball(B, r, mat(c, .4, emit=.9, var=.35, scale=6), 3)

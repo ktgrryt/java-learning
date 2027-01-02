@@ -13,6 +13,11 @@ from building import *  # noqa: F401,F403
 import stage
 from stage import pavers, slab
 
+
+def brass():
+    """上を向く面にも使う金。鏡のような金は、上から見ると黒く沈む（props.gold と同じ）。"""
+    return mat('#e6b04e', .3, .45, coat=.5)
+
 X1, Y0, CC = 2.3, -2.3, 1.7
 DOOR = (X1 - CC / 2, Y0 + CC / 2)
 GOLD_ = '#e2b04a'
@@ -239,7 +244,22 @@ def shop6(g):
         sign(M @ T((0, 0, 3.62)), L, -.12 + .0, .34, col='#3a2a1e', w=2, txt='Java Café')
         for x in (L / 3 + .1, L * 2 / 3 - .1):
             wall_lamp(M, x, 2.2, 2.4 * g)
-        flag(M @ T((L * .5, -.1, 5.9)) @ R(48, 'X'), 1.3, '#3f8a6c')
+        # 壁から張り出す縦長の垂れ幕。上下の腕木で布を張るので、風の向きによらず形が読める
+        F = M @ T((L / 3 + .1, 0, 4.2))
+        for z in (0, 1.45):
+            tube([(0, -.02, z), (0, -.86, z)], .024, brass(), F)
+            ball(F @ T((0, -.88, z)), .042, brass(), 2)
+            box(F, (0, -.03, z), (.1, .05, .16), brass(), .01)
+        cl, gr = mat('#fdf4e0', .8, var=.02), mat('#3f8a6c', .8, var=.03)
+        box(F, (0, -.48, .725), (.02, .64, 1.43), cl, .004)
+        for z in (.1, 1.35):
+            box(F, (0, -.48, z), (.026, .645, .16), gr, .004)
+        for s in (-1, 1):                  # 両面に、カップと湯気
+            K = F @ T((0, -.48, .62)) @ R(90 * s) @ T((0, -.013, 0))
+            obj([(-.17, 0, .12), (.17, 0, .12), (.12, 0, -.12), (-.12, 0, -.12)], [(0, 3, 2, 1)], gr, K)
+            tube([(.16, 0, .08), (.25, 0, .05), (.22, 0, -.04), (.14, 0, -.05)], .016, gr, K)
+            for x in (-.07, .05):
+                tube([(x, 0, .2), (x + .04, 0, .27), (x, 0, .34), (x + .04, 0, .41)], .014, gr, K)
     door(B[0] @ T((0, 0, .08)), B[1] / 2, 1.35, 2.35, '#2f6f58', double=True)
     steps(B)
     boxes([((x, -.1, 1.75), (.3, .28, 3.3)) for x in (.16, B[1] - .16)], tr, B[0], .04)
@@ -387,9 +407,9 @@ def shop8(g):
     ln = lambda p, z, c=N1, t=.045: tube([(x, y, z) for x, y in p], t, mat(c, .4, emit=5), I, True)
     prism(P.poly(.35), 3.45, 3.75, mat('#3a4148', .35, .4), I, .04)
     ln(P.poly(.36), 3.6)
-    P2 = Plan(-5.0, 1.2, -1.2, 5.0, 0)
-    h2 = even(6.2, 3, 1.85, .2, 2.3, .15)
-    A2, _, C2 = storey(P2, 3.75, 2.75, h2, h2, dk, g, fr, 2, bar=False, sill=False, people=True)
+    P2 = Plan(-5.0, 1.2, -1.2, 5.0, 1.5)      # 角を落として窓にする。直角の黒い角は、手前の光るカップに刺さった柱に見える
+    h2 = even(4.7, 2, 1.85, .2, 2.3, .15)
+    A2, _, C2 = storey(P2, 3.75, 2.75, h2, h2, dk, g, fr, 2, bar=False, sill=False, hb=[(1.5 * .707, .31, 1.75, 2.19)], people=True)
     for M, L in (A2, C2):   # 縦の木ルーバー
         boxes([((i * .16 + .08, -.12, 1.4), (.06, .18, 2.7)) for i in range(int(L / .16)) if (i // 6) % 2], wood('#8a5b3a', 'z'), M, .008)
     prism(P2.poly(.3), 6.45, 6.72, mat('#3a4148', .35, .4), I, .04)
@@ -781,7 +801,7 @@ def crystal(M, h, r, col, glow=1.6):
         m.node_tree.links.new(lw.outputs['Facing'], ml.inputs[0])
         m.node_tree.links.new(ml.outputs[0], b.inputs['Emission Strength'])
         kit._mats[('cr', col)] = m
-    obj(v, f, m, M, .015)
+    obj(v, f, m, M, .015).pass_index = 1      # 人や電飾の影を受けない印（render.height）
 
 
 def shop14(g):
@@ -994,9 +1014,10 @@ def shop16(g):
     N = T((3.55, -3.55, .078)) @ R(45)
     for r_ in (1.5, 1.3):
         ring(N, r_, .02, gd, 72)
-    for i in range(8):
-        k = 1.25 if i % 2 == 0 else .8
-        obj([(0, 0, .01), (.16, .16 * (1 if i % 2 else .8), .01), (0, k, .01), (-.16, .16 * (1 if i % 2 else .8), .01)], [(0, 1, 2, 3)], gd, N @ R(i * 45))
+    # 星は1枚の板で作る。花びらを重ねると、重なった真ん中が黒い穴になる。鏡の金も、上を向くと黒く沈む
+    prism([(k * math.sin(i * math.pi / 8), k * math.cos(i * math.pi / 8)) for i, k in enumerate((1.25, .27, .8, .27) * 4)], 0, .012, brass(), N, 0)
+    cyl(N, .15, .012, .02, ma, 32)
+    ring(N @ T((0, 0, .016)), .15, .014, brass(), 32)
     for p in ((-5.6, 5.8), (4.6, 7.0), (-6.6, 1.6), (.8, 6.7)):
         tree(T((*p, 0)), .95, GOLD, '#c9a878')
 

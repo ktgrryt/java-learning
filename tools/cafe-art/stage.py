@@ -99,17 +99,20 @@ def slab(x0, x1, y0, y1, z, m, b=.03, t=.6):
     box(I, ((x0 + x1) / 2, (y0 + y1) / 2, z - t / 2), (x1 - x0, y1 - y0, t), m, b)
 
 
-def pavers(x0, x1, y0, y1, z, sx, sy, col, gap=.02, jit=.09, brickwise=False, skip=None, b=.012):
-    """敷石を1枚ずつ置く。"""
-    slab(x0, x1, y0, y1, z - .03, mat('#8d8273', .95), 0)
+def pavers(x0, x1, y0, y1, z, sx, sy, col, gap=.02, jit=.09, brickwise=False, skip=None, b=.012, bed='#8d8273', lip=0):
+    """敷石を1枚ずつ置く。bed は目地の色、lip は下地を縁から引っこめる幅。"""
+    slab(x0 + lip, x1 - lip, y0 + lip, y1 - lip, z - .03, mat(bed, .95), 0)
     it = []
     nx, ny = int(round((x1 - x0) / sx)), int(round((y1 - y0) / sy))
+    sy = (y1 - y0) / ny         # 割り切れない幅は1枚ずつ広げて埋める。余らせると、端に下地の帯が残る
     for j in range(ny):
         off = sx / 2 if brickwise and j % 2 else 0
         for i in range(nx + (1 if off else 0)):
             a, c = max(x0, x0 + i * sx - off), min(x1, x0 + (i + 1) * sx - off)
-            if c - a < .05:
+            if c - a < .08:
                 continue
+            if x1 - c < .08:            # 端に残る細い1枚は、手前の1枚に足す。抜くと縁がぎざぎざになる
+                c = x1
             x, y = (a + c) / 2, y0 + (j + .5) * sy
             if skip and skip(x, y):
                 continue
@@ -152,7 +155,7 @@ def roads(night=False):
         boxes([((x + i * .1, -8.05, -.137), (.05, .26, .01)) for i in range(7)], iron, I, 0)
 
 
-def lot(kind='tiles', col=None):
+def lot(kind='tiles', col=None, **k):
     """店の敷地（一辺12）。上に小物を並べるので、手前のL字は平らに空けておく。"""
     if kind == 'grass':
         slab(-6.1, 6.1, -6.1, 6.1, .05, mat('#8a9a55', .95, var=.2, scale=1.2))
@@ -172,7 +175,7 @@ def lot(kind='tiles', col=None):
         flowers([(random.uniform(-5.8, 5.8), random.choice([random.uniform(2.5, 5.8), random.uniform(-5.8, -3)]), .06) for _ in range(46)], ('#ffffff', '#ffd95e', '#f49ab0'))
         return
     pavers(-6.1, 6.1, -6.1, 6.1, .07, *{'tiles': (.44, .44), 'brick': (.5, .25), 'stone': (.9, .6), 'deck': (1.6, .22)}[kind],
-           col or '#c8a585', brickwise=kind != 'tiles', jit=.12)
+           col or '#c8a585', brickwise=kind != 'tiles', jit=.12, **k)
 
 
 def verge(hole=None):

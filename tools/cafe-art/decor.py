@@ -543,8 +543,11 @@ def astroclock(g):
         box(F @ T((0, -.11, 0)) @ R(i * 45, 'Y'), (0, 0, .16), (.03, .02, .08), gd, .004)
     for a, l, w in ((-58, .36, .04), (34, .54, .028)):
         box(F @ T((0, -.16, 0)) @ R(a, 'Y'), (0, 0, l / 2), (w, .014, l), mat('#fbf0d8', .4), .004)
-    ball(F @ T((.8, -.13, -.8)), .17, mat('#f2e6c0', .5, emit=.35 * g), 3, (1, .45, 1))     # 月の満ち欠け
-    ring(F @ T((.8, -.06, -.8)) @ R(90, 'X'), .2, .025, gd, 36)
+    # 三日月。いちばん外の星の輪に載せる（枠の外に丸い玉で付けると、外れた部品に見える）
+    L = F @ T((.46 * math.cos(2.3), -.12, .46 * math.sin(2.3))) @ R(-25, 'Y')
+    arc = [(.13 * math.cos(q), .13 * math.sin(q)) for q in (math.radians(50 + i * 26) for i in range(11))]
+    inner = [(.0585 + .1025 * math.cos(q), .1025 * math.sin(q)) for q in (math.radians(283 - i * 20.6) for i in range(1, 10))]
+    prism(arc + inner, -.012, .012, mat('#fbeec2', .4, emit=.3 * g), L @ R(90, 'X'), .003)
 
 
 def mosaicfloor(g):

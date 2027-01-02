@@ -67,13 +67,13 @@ def surroundings(n, g):
         return None
     if n == 12:
         s.deck()
-        s.lot('stone', '#c3c9d0')
+        s.lot('stone', '#c3c9d0', bed='#8b9199', lip=.02)
         s.planet((-13.5, -14.5), 13.5, 'earth')
         s.planet((11.2, 5.6), 1.0, 'moon')
         return s.space_back(3, ('#070b22', '#1f3a78', '#2a6f9f'))
     if n == 13:
         s.deck('#b5704f', '#c98563', '#ffb06a', 'rock')
-        s.lot('stone', '#c99a7d')
+        s.lot('stone', '#c99a7d', bed='#8d6a55', lip=.02)
         s.planet((11.0, 5.0), 1.9, 'ice')
         s.planet((-11.8, 6.3), .8, 'moon')
         rk = kit.mat('#a85a3c', .9, var=.2, scale=2, bump=.6)
@@ -82,18 +82,18 @@ def surroundings(n, g):
         return s.space_back(5, ('#1c0d1e', '#7a2f3a', '#d0784a'))
     if n == 14:
         s.deck('#5a5290', '#7068a8', '#b08aff', 'rock')
-        s.lot('stone', '#8f88bd')
+        s.lot('stone', '#8f88bd', bed='#5f5990', lip=.02)
         s.planet((11.0, 4.6), 1.7, 'gas')
         return s.space_back(9, ('#0f0a2e', '#6a2f9a', '#2f7fc0'), 1200)
     if n == 15:
         s.deck('#46587a', '#5d7096', '#5af0e0', 'rock')
-        s.lot('stone', '#8793a8')
+        s.lot('stone', '#8793a8', bed='#5a6478', lip=.02)
         s.planet((-11.4, 5.2), 1.3, 'gold')
         return s.space_back(12, ('#061a2a', '#1f6f7f', '#8a6a3a'), 1000)
     if n == 17:
         return frontier.surroundings(g)
     s.deck('#efe6d6', '#f7f0e2', '#ffd98a', 'marble')
-    s.lot('stone', '#eadfc9')
+    s.lot('stone', '#eadfc9', bed='#b5a98f', lip=.02)
     s.planet((11.4, 5.2), 1.2, 'gold')
     return s.space_back(21, ('#241648', '#8a4f9e', '#f0b060'), 1500)
 
@@ -174,9 +174,14 @@ def height(t):
     pos, sep, up, k, e = (t.nodes.new('ShaderNode' + n) for n in ('NewGeometry', 'SeparateXYZ', 'Math', 'Math', 'Emission'))
     up.operation, up.inputs[1].default_value = 'ADD', .2
     k.operation, k.inputs[1].default_value = 'MULTIPLY', RISE / 255
+    # 自分で光る水晶には影を落とさない。細かな面ごとに日なたと日陰が入れ替わり、影が黒い点々に見える
+    who, far = t.nodes.new('ShaderNodeObjectInfo'), t.nodes.new('ShaderNodeMath')
+    far.operation, far.inputs[1].default_value = 'MULTIPLY_ADD', -999
     t.links.new(pos.outputs['Position'], sep.inputs[0])
     t.links.new(sep.outputs[2], up.inputs[0])
-    t.links.new(up.outputs[0], k.inputs[0])
+    t.links.new(who.outputs['Object Index'], far.inputs[0])
+    t.links.new(up.outputs[0], far.inputs[2])
+    t.links.new(far.outputs[0], k.inputs[0])
     t.links.new(k.outputs[0], e.inputs[0])
     return e.outputs[0]
 
@@ -218,13 +223,15 @@ def relief(name, a):
     赤の目盛りは RISE。日陰と、影が届かないほど高い所は両方 0 にして、ファイルを小さくする。緑は、地面と比べた日光の強さ。
     もう日陰の所や日に背を向けた面では、人の影が重なっても暗くならない。"""
     import numpy as np
-    from PIL import Image
+    from PIL import Image, ImageFilter
     p = os.path.join(a.work, 'relief-%s.png' % name)
-    z = shoot(p, height, 1, .01)[:, :, 0]          # 縁で高さが混ざらないよう、1画素1点だけを見る
+    at = shoot(p, height, 1, .01)          # 縁で高さが混ざらないよう、1画素1点だけを見る
+    z, off = at[:, :, 0], (at[:, :, 0] <= 0) & (at[:, :, 3] > .5)          # off は光る水晶と、足場の裏
     sun_only()
     out = np.zeros((*z.shape, 3), np.uint8)
     out[:, :, 0], out[:, :, 1] = lie(z, shoot(p, white, 16, 1.2)[:, :, 0], LIGHT[int(name[-2:])])
-    out[(out[:, :, 1] == 0) | (out[:, :, 0] > 252)] = 0
+    off = np.asarray(Image.fromarray((off * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 0
+    out[(out[:, :, 1] == 0) | (out[:, :, 0] > 252) | off] = 0
     Image.fromarray(out).save(os.path.join(a.out, 'relief-%s.webp' % name), lossless=True, quality=100, method=6)
 
 
@@ -1022,7 +1029,8 @@ def points(o):
 
 
 # 人（身長およそ1.65）と並んで不自然にならない大きさ。品は実寸で作ってあるので、変えるものだけ書く
-SCALE = dict(mat=1.28, globe=.72, goldcup=.8, hourglass=.85, genesis=.88, orrery=1.25, airboard=1.15, holosign=1.2, pos=1.1, siphon=1.05)
+SCALE = dict(mat=1.28, globe=.72, goldcup=.8, hourglass=.85, genesis=.88, orrery=1.25, airboard=1.15, holosign=1.2, pos=1.1, siphon=1.05,
+             library=.86, corridor=.92)
 
 
 def movable(o):
@@ -1096,6 +1104,8 @@ def sheet(lt, a, kind, sets, gear=()):
             base, floor = spot(k)[1], [rooms.Z]
         if k in gear or k in decor.INSIDE:
             rooms.lights(lt)
+        if a.fine and any(m.name.startswith('glass') and m.users for m in kit.bpy.data.materials):      # 透ける割合は粒を消す処理が効かず、少ない点数では砂のようにざらつく
+            kit.bpy.context.scene.cycles.samples = max(a.samples, 96)
         xs, ys = [], []
         sx, sy = stage.shadow_dir(lt)
         for o in kit.bpy.context.scene.objects:
@@ -1338,16 +1348,6 @@ def grid(cols, rows, gw, gh, a, lt, put, floor=True, foot=.78, only=None):
     return im
 
 
-def fade(im):
-    """長い影が枠の右端で切れて見えないよう、端をぼかす。"""
-    import numpy as np
-    from PIL import Image
-    p = np.asarray(im).astype(np.float32)
-    w = im.width
-    p[:, :, 3] *= np.clip((w - np.arange(w)) / (w * .16), 0, 1)[None]
-    return Image.fromarray(p.astype(np.uint8))
-
-
 def walkers(lt, a, only):
     """歩く人のシート（body は手ぶら、carry は買ったカップを持つ姿、shadow は影）。1行に2人ぶん（それぞれ POSES コマ）、1人につき向きの数だけ行がある。"""
     from PIL import Image
@@ -1410,7 +1410,8 @@ def sitters(lt, a):
 
 
 # 宇宙の足場の両端に立つ転送ゲート。歩いてきた人が光の膜から出入りする（画面側の GATES と同じ場所）
-GCELL, GFOOT = (220, 250), (110, 194)
+GCELL, GFOOT = (420, 250), (110, 194)
+GATES = (-4.7, -6.675), (6.675, 4.7)        # 足場での2つの位置（画面側の gatesOf と同じ）
 
 
 def gate(M, g):
@@ -1436,14 +1437,27 @@ def gate(M, g):
 
 
 def gates(lt, a):
+    """影は体と別に描き、足場の外（宇宙）へ出る分を消してから重ねる。升目の幅で切ると、床の上で影が真っすぐ途切れる。"""
+    import numpy as np
     from PIL import Image
-    kit.reset(2)
-    im = grid(2, 1, 420, 330, a, lt, lambda M, i, j, g: gate(M @ R(90 * i), g), foot=.8)
-    z = a.scale
+    z, gw = a.scale, 880
+    ims = []
+    for only in ('shadow', 'body'):
+        kit.reset(2)
+        im = grid(2, 1, gw, 330, a, lt, lambda M, i, j, g: gate(M @ R(90 * i), g), foot=.8, only=only)
+        ims.append([im.crop(tuple(round(v * z) for v in (x, y, x + GCELL[0], y + GCELL[1]))) for i in range(2) for x, y in [((i + .5) * gw - GFOOT[0], .8 * 330 - GFOOT[1])]])
+    k, e = stage.W / stage.CAM['ortho'] * z, math.sin(math.radians(stage.CAM['elev']))
     out = Image.new('RGBA', (round(2 * GCELL[0] * z), round(GCELL[1] * z)))
-    for i in range(2):
-        x, y = (i + .5) * 420 - GFOOT[0], .8 * 330 - GFOOT[1]
-        out.paste(fade(im.crop((round(x * z), round(y * z), round((x + GCELL[0]) * z), round((y + GCELL[1]) * z)))), (round(i * GCELL[0] * z), 0))
+    for i, (x, y) in enumerate(GATES):
+        p = np.asarray(ims[0][i]).astype(np.float32)
+        Y, X = np.mgrid[:p.shape[0], :p.shape[1]]
+        u, v = (X + .5 - GFOOT[0] * z) / k * math.sqrt(2), (GFOOT[1] * z - Y - .5) / k * math.sqrt(2) / e
+        x, y = x + (u - v) / 2, y + (u + v) / 2
+        edge = np.minimum(stage.EDGE - np.maximum(np.abs(x), np.abs(y)), (2 * stage.EDGE - 1.6 - np.abs(x) - np.abs(y)) / math.sqrt(2))      # 足場の縁まで
+        p[:, :, 3] *= np.clip(edge * k, 0, 1)
+        im = Image.fromarray(p.astype(np.uint8))
+        im.alpha_composite(ims[1][i])
+        out.paste(im, (round(i * GCELL[0] * z), 0))
     save_layer(out, os.path.join(a.out, 'gate-%s.webp' % lt))
 
 
@@ -1534,6 +1548,9 @@ def index(a):
                                  + [(k, SPOTS[track(k)], k, spot(k, n)[0]) for k in placeable if spot(k, n)[0]]):
             q = stage.project(p[0] - was[0], p[1] - was[1], stall.GROUND.translation.z if n == 1 else 0)     # 絵は店内の床の高さで描いてある
             shift[n].update({k: [round(v - w) for v, w in zip(q, o)] for k in names.split()})
+        up = stage.project(0, 0, interiors.lift(n))
+        if up != o:
+            shift[n].update({k: [0, round(up[1] - o[1])] for k, v in decor.ITEMS.items() if v[2:] == (None,)})      # 壁に掛ける物
     fronts_ = {}
     for n in range(1, 18):
         p = os.path.join(a.work, 'front-%02d.json' % n)
