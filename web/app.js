@@ -29,8 +29,8 @@
   var chapterOfLesson = Object.create(null);// レッスンID -> 章
   var chapterIndex = Object.create(null);   // 章ID -> 章
   var lessonList = [];     // 全レッスンを出題順に並べたもの
-  var lessonNumber = {};   // レッスンID -> 画面で見せる章内の番号（事前確認は0）
-  var lessonOrder = {};    // レッスンID -> 出題順の位置（案内をどこから出すかの判断に使う）
+  var lessonNumber = Object.create(null);   // レッスンID -> 画面で見せる章内の番号（事前確認は0）
+  var lessonOrder = Object.create(null);    // レッスンID -> 出題順の位置（案内をどこから出すかの判断に使う）
   var currentId = null;    // いま開いているレッスンID（ホーム／カフェ表示中は null）
   var currentView = 'menu'; // menu / cafe / lesson / review / reviewTask / reviewQuiz
   // 解いていた場所へ戻すための3つ。カフェへ寄り道しても、読んでいた位置ごと再開できるように。
@@ -323,7 +323,7 @@
     var chapter = chapterOf(lesson.id);
     var dash = lesson.id.indexOf('-');
     if (!chapter || dash < 0) { return lesson.id; }
-    var number = lessonNumber.hasOwnProperty(lesson.id)
+    var number = lesson.id in lessonNumber
       ? lessonNumber[lesson.id]
       : lesson.id.substring(dash + 1);
     return displayChapterNumber(chapter) + '-' + number;
@@ -384,7 +384,7 @@
       return chunk.replace(LESSON_REF, function (whole, before, chapterPart, lessonPart, taskPart) {
         var id = chapterPart + '-' + lessonPart;
         var chapter = chapterOf(id);
-        if (!chapter || !lessonNumber.hasOwnProperty(id)) { return whole; }
+        if (!chapter || !(id in lessonNumber)) { return whole; }
         var shown = displayChapterNumber(chapter) + '-' + lessonNumber[id] + (taskPart || '');
         if (chapter.partId === here.partId) { return before + shown; }
         var part = partOfChapter(chapter);
