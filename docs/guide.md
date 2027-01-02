@@ -2808,6 +2808,9 @@ HTTP、JFR、containerを実際に起動し、その生存期間やポートを�
 `docker`または`podman`を渡します。container問題では`requiredImages`も宣言します。imageが無ければ
 自動pullせず、両runtimeの準備コマンドを表示します。外部環境不足はコードの不正解や復習成績として記録せず、提出回数（`attempts`）にも数えません。
 
+`capabilities`は画面に札として出しません（学習者の次の行動が変わらないため。2027-01）。`jdk-tool`と`build`だけの
+labではポートを使わないので、提出時の説明を分けるのに使います。
+
 実行scriptは編集対象にせず、必ず成功・失敗・TERM・INTでserver/containerを片付ける`trap`を持たせます。
 ランナーが作る`JQ_LAB_PORT`と`JQ_LAB_RUN_ID`を使い、固定ポートや固定container名を共有しません。
 各検査は次のtab区切りprotocolで1回だけ報告します。JSONから任意commandを組み立てたり、学習者が

@@ -18,6 +18,12 @@ work=target/native-lab
 ng() { printf 'NG  %s\n' "$1"; exit 1; }
 ok() { printf 'OK  %s\n' "$1"; }
 
+# 無いまま進むと「Native Imageを作れませんでした」で止まり、コードの問題に見える。
+command -v javac >/dev/null 2>&1 \
+  || ng 'JDKが見つかりません。JDK 21以降をインストールし、PATHへ追加してください'
+command -v mvn >/dev/null 2>&1 \
+  || ng 'Mavenが見つかりません。Maven 3.9以降をインストールし、mvnをPATHへ追加してください'
+
 # DockerとPodmanのどちらでも動かす（labs/jdbc/resource-exercise などのlabと同じ選び方）。
 runtime="${JQ_CONTAINER_RUNTIME:-}"
 if [ -z "$runtime" ]; then

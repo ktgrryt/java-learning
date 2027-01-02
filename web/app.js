@@ -6727,8 +6727,7 @@
                taskFocusButtonHtml() +
       '        </div>' +
       '      </div>' +
-             (project ? renderProjectHead(task.project) : '') +
-             (runtimeLab ? renderRuntimeLabHead(task.runtimeLab) : '') +
+             (multiFile ? renderProjectHead(workspace) : '') +
       '      <div id="editorHost-' + n + '"></div>' +
              tryInput +
       '      <div class="actions">' +
@@ -7111,21 +7110,11 @@
     leaveTaskFocus(true);
   });
 
-  function renderProjectHead(project) {
+  /** project / runtime-lab のコード欄の上。fileCount は編集するファイルも含めた総数。 */
+  function renderProjectHead(workspace) {
     return '<div class="project-head">' +
-            '<code>' + esc(project.command) + '</code>' +
-      '<span>' + project.editableFileCount + '編集 / ' + project.fileCount + '表示</span>' +
-      '</div>';
-  }
-
-  function renderRuntimeLabHead(lab) {
-    var capabilities = (lab.capabilities || []).map(function (name) {
-      return '<span class="runtime-capability">' + esc(name) + '</span>';
-    }).join('');
-    return '<div class="runtime-lab-head">' +
-      '<div>' + capabilities + '</div>' +
-      '<code>' + esc(lab.command) + '</code>' +
-      '<span>' + lab.editableFileCount + '編集 / ' + lab.fileCount + '表示</span>' +
+      '<code>' + esc(workspace.command) + '</code>' +
+      '<span>編集するファイル ' + workspace.editableFileCount + 'つ（全' + workspace.fileCount + 'ファイル）</span>' +
       '</div>';
   }
 
