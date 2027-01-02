@@ -411,6 +411,36 @@ function connect(url) {
     return out;
   })()`);
   check(overlap.tries >= 3 && !overlap.wrong.length && overlap.back > 0, '人が重なっていても、手前の人を押せば手前の人が答える', overlap);
+
+  // 店の絵は、動いた所だけを描き直している。全体を描き直した絵と違えば、動いた跡が残るか、古い絵を使い回している
+  const redraw = () => ev(`(async () => {
+    const canvas = document.querySelector('.cafe-canvas'), out = { looks: 0, partly: 0, off: [] };
+    const take = () => new Uint32Array(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.buffer);
+    const apart = (a, b) => [0, 8, 16].some(s => Math.abs((a >> s & 255) - (b >> s & 255)) > 12);      // 目で分かる差
+    for (let i = 0; i < 25 || (out.partly < 12 && i < 80); i++) {
+      await new Promise(r => setTimeout(r, 130));
+      const was = take(), parts = CafeScene.redraw();
+      if (parts < 0) { continue; }      // 全体を描いていたコマ
+      const now = take();
+      out.looks++;
+      if (parts) { out.partly++; }
+      let n = 0;
+      for (let k = 0; k < was.length; k++) { if (was[k] !== now[k] && apart(was[k], now[k])) { n++; } }
+      if (n) { out.off.push(n); }
+    }
+    return out;
+  })()`);
+  for (const side of ['inside', 'outside']) {
+    await ev(`(async () => {
+      document.querySelector('.cafe-view [data-view="${side}"]').click();
+      for (let i = 0; i < 40 && CafeScene.depth() !== ${side === 'inside' ? 1 : 0}; i++) { await new Promise(r => setTimeout(r, 250)); }
+      await new Promise(r => setTimeout(r, 1500));
+    })()`);
+    const drawn = await redraw();
+    // 流れ星や花びらの縁は、切り抜き方でわずかに色が変わることがある
+    check(drawn.partly >= 12 && drawn.off.every(n => n < 300), (side === 'inside' ? '店内' : '外観') + 'で動いた所だけを描き直しても、全体を描いた絵と変わらない', drawn);
+  }
+  await ev(`document.querySelector('.cafe-view [data-view="inside"]').click()`);
   // 見えている全員を何度か押す
   const voices = await ev(`(async () => {
     for (let i = 0; i < 40 && CafeScene.depth() < 1; i++) { await new Promise(r => setTimeout(r, 250)); }      // 店内へ歩いて入る途中は押せない
