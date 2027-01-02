@@ -44,12 +44,20 @@ public final class SqlLab {
     static final String URL = "jdbc:h2:mem:lab;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;"
             + "DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=1000";
 
+    /**
+     * 学習者用の接続URL。{@code DB_CLOSE_DELAY} のような管理者専用オプションを含めず、
+     * 学習者自身が所有する専用スキーマ {@code lab} で接続する。
+     */
+    private static final String LEARNER_URL = "jdbc:h2:mem:lab;LOCK_TIMEOUT=1000;SCHEMA=lab";
+    private static final String ADMIN_USER = "jq_admin";
+    private static final String LEARNER_USER = "learner";
+
     /** 1つの結果で表示する行数の上限。 */
     private static final int MAX_ROWS = 200;
 
     /** {@code EXPLAIN} の結果のうち、「どの表を、何を使って探すか」の部分。 */
     private static final Pattern PLAN_STEP = Pattern.compile(
-            "(?:FROM|JOIN)\\s+\"public\"\\.\"(\\w+)\"[^\\n]*\\n\\s*/\\*\\s*public\\.([\\w.]+)"
+            "(?:FROM|JOIN)\\s+\"(?:public|lab)\"\\.\"(\\w+)\"[^\\n]*\\n\\s*/\\*\\s*(?:public|lab)\\.([\\w.]+)"
                     + ".*?\\*/(?:\\s*/\\*\\s*scanCount:\\s*(\\d+)\\s*\\*/)?",
             Pattern.DOTALL);
 
@@ -91,13 +99,26 @@ public final class SqlLab {
     private static void run(Map<String, Object> in, PrintStream out) throws SQLException, SqlProblem {
         String after = MiniJson.str(in, "after", "");
         boolean tryRun = in.get("tryRun") == Boolean.TRUE;
-        try (Connection learner = DriverManager.getConnection(URL)) {
+        String adminPass = java.util.UUID.randomUUID().toString();
+        // 学習者のSQLは非ADMINユーザーで実行する。ADMINのままだと H2 の CREATE ALIAS（任意Java実行）や
+        // FILE_READ / FILE_WRITE / CSVWRITE / SCRIPT TO 等のホストファイル操作が通ってしまう。
+        // 専用スキーマ lab の所有者にしておけば、教材の CREATE TABLE / ALTER TABLE / CREATE INDEX は
+        // そのまま動きつつ、管理者専用機能はすべて H2 側で拒否される。
+        try (Connection admin = DriverManager.getConnection(URL, ADMIN_USER, adminPass);
+             Statement st = admin.createStatement()) {
+            st.execute("CREATE USER " + LEARNER_USER + " PASSWORD ''");
+            st.execute("CREATE SCHEMA lab AUTHORIZATION " + LEARNER_USER);
+        }
+        try (Connection learner = DriverManager.getConnection(LEARNER_URL, LEARNER_USER, "")) {
             try (Statement st = learner.createStatement()) {
                 for (String key : List.of("setup", "data")) {
                     for (Sentence s : split(MiniJson.str(in, key, ""))) {
                         st.execute(s.sql());
                     }
                 }
+            }
+            try (Connection admin = DriverManager.getConnection(URL, ADMIN_USER, adminPass);
+                 Statement st = admin.createStatement()) {
                 st.execute("ANALYZE");   // 実行計画が、いまのデータの量で決まるようにする
             }
             runLearner(learner, MiniJson.str(in, "sql", ""), tryRun, tryRun || after.isEmpty(), out);
@@ -105,7 +126,7 @@ public final class SqlLab {
                 return;
             }
         }
-        try (Connection checker = DriverManager.getConnection(URL)) {
+        try (Connection checker = DriverManager.getConnection(LEARNER_URL, LEARNER_USER, "")) {
             runChecks(checker, after, out);
         }
     }
@@ -291,6 +312,8 @@ public final class SqlLab {
                     "SELECT に書く列は、GROUP BY にも書くか、SUM や COUNT で包みます。");
             case 90054 -> new SqlProblem(where + "SUM や COUNT を、ここでは使えません。",
                     upper.contains("WHERE") ? "まとめたあとの値で絞るときは、WHERE ではなく HAVING を使います。" : "");
+            case 90040 -> new SqlProblem(where + "この操作は練習用データベースでは許可されていません。",
+                    "テーブル作成・変更・検索など、通常のSQL操作だけを実行できます。");
             case 90059 -> new SqlProblem(where + "列 `" + quoted(message) + "` が、どの表の列か決まりません。",
                     "2つの表に同じ名前の列があります。`o.id` のように、表の別名を付けます。");
             default -> new SqlProblem(where + message, "");

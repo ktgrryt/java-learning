@@ -70,6 +70,18 @@ public final class SqlRunnerCheck {
                 "", "SUM", "HAVING"));
         cases.add(error("どの表の列か決まらない", "SELECT id FROM customers c JOIN orders o ON o.customer_id = c.id;",
                 "", "id", "別名"));
+        cases.add(grade("スキーマ変更とインデックス作成は許可",
+                "ALTER TABLE customers ADD COLUMN rank VARCHAR(20); "
+                        + "UPDATE customers SET rank = 'A'; "
+                        + "CREATE INDEX idx_cust_rank ON customers(rank); "
+                        + "SELECT id, rank FROM customers ORDER BY id;",
+                "", "id | rank\n1 | A\n2 | A"));
+        cases.add(error("管理者専用のCREATE ALIASは拒否",
+                "CREATE ALIAS evil FOR 'java.lang.System.getProperty';",
+                "", "許可されていません", null));
+        cases.add(error("管理者専用のFILE_READは拒否",
+                "SELECT FILE_READ('/etc/passwd');",
+                "", "許可されていません", null));
 
         SqlRunner runner = new SqlRunner(Path.of("content"));
         ExecutorService pool = Executors.newFixedThreadPool(4);

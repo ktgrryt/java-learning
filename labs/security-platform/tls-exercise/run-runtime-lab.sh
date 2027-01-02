@@ -41,7 +41,13 @@ san="$(opt san)"
 validity="$(opt validity)"
 
 # keytoolへ渡す値は、この演習で扱う語彙だけに限る。
-case "$dname" in CN=[A-Za-z0-9.-]*) ;; *) dname='' ;; esac
+case "$dname" in
+  CN=*)
+    dname_cn="${dname#CN=}"
+    case "$dname_cn" in ''|*[!A-Za-z0-9.-]*) dname='' ;; esac
+    ;;
+  *) dname='' ;;
+esac
 case "$san" in *[!A-Za-z0-9.,:-]*|'') san='' ;; esac
 case "$validity" in ''|*[!0-9]*) validity='' ;; esac
 if [ -z "$dname" ] || [ -z "$san" ] || [ -z "$validity" ] \

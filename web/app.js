@@ -25,9 +25,9 @@
   var hlSql = window.JQHighlight.sql;
 
   var state = null;        // サーバから受け取った最新の state
-  var lessonIndex = {};    // レッスンID -> レッスン（setState で作る）
-  var chapterOfLesson = {};// レッスンID -> 章
-  var chapterIndex = {};   // 章ID -> 章
+  var lessonIndex = Object.create(null);    // レッスンID -> レッスン（setState で作る）
+  var chapterOfLesson = Object.create(null);// レッスンID -> 章
+  var chapterIndex = Object.create(null);   // 章ID -> 章
   var lessonList = [];     // 全レッスンを出題順に並べたもの
   var lessonNumber = {};   // レッスンID -> 画面で見せる章内の番号（事前確認は0）
   var lessonOrder = {};    // レッスンID -> 出題順の位置（案内をどこから出すかの判断に使う）
@@ -234,12 +234,12 @@
   function setState(data) {
     state = data;
     renderSaveAlert();
-    lessonIndex = {};
-    chapterOfLesson = {};
-    chapterIndex = {};
+    lessonIndex = Object.create(null);
+    chapterOfLesson = Object.create(null);
+    chapterIndex = Object.create(null);
     lessonList = [];
-    lessonNumber = {};
-    lessonOrder = {};
+    lessonNumber = Object.create(null);
+    lessonOrder = Object.create(null);
     searchIndex = null;   // 教材が入れ替わったので、次の検索で作り直す
     state.chapters.forEach(function (ch) {
       chapterIndex[ch.id] = ch;
@@ -2169,7 +2169,6 @@
       '      </button>' +
              reviewHeroButtonHtml(due) +
       '    </div>' +
-           reviewHeroNoteHtml(due) +
       '  </div>' +
          homeCafeHtml(stars) +
       '</section>';
@@ -2209,20 +2208,12 @@
    */
   function reviewDueSummary() {
     if (!state || !state.chapters) {
-      return { candidates: 0, total: 0, pastDue: 0, dueToday: 0 };
+      return { candidates: 0, total: 0 };
     }
     var candidates = reviewMenuCandidates();
-    var pastDue = 0;
-    var dueToday = 0;
-    candidates.forEach(function (entry) {
-      if (entry.dueDays < 0) { pastDue++; }
-      else if (entry.dueDays === 0) { dueToday++; }
-    });
     return {
       candidates: candidates.length,
-      total: pastDue + dueToday,
-      pastDue: pastDue,
-      dueToday: dueToday
+      total: candidates.filter(function (entry) { return entry.dueDays <= 0; }).length
     };
   }
 
@@ -2233,30 +2224,17 @@
    * （→ renderReview の overdue）。違う数え方にすると、押した先で数字が合わない。
    * 解き直せるものがまだ1つも無いあいだは出さない ―― 押せないボタンは案内にならず、
    * ヘッダの「復習」を開けば理由も読める。
+   *
+   * 期限が来ていても<b>添えるのは件数だけ</b>にする。同じ数はヘッダのバッジにも出ているので、
+   * 塗りや注記まで重ねると、毎日出るものが続きのボタンより目立ってうるさくなる。
    */
   function reviewHeroButtonHtml(due) {
     if (!due.candidates) { return ''; }
     if (due.total > 0) {
-      return '<button class="outline-btn review-hero-btn is-due" id="reviewBtn" type="button">'
-        + '<span class="review-due-dot" aria-hidden="true"></span>'
-        + '復習する'
-        + '<span class="review-due-pill">' + due.total + '件</span>'
-        + '</button>';
+      return '<button class="outline-btn" id="reviewBtn" type="button">復習する'
+        + '<span class="review-due-count">' + due.total + '件</span></button>';
     }
-    return '<button class="outline-btn review-hero-btn" id="reviewBtn" type="button">復習する</button>';
-  }
-
-  function reviewHeroNoteHtml(due) {
-    if (due.total <= 0) { return ''; }
-    var text;
-    if (due.pastDue > 0 && due.dueToday > 0) {
-      text = '期限切れ ' + due.pastDue + '件・今日が復習日 ' + due.dueToday + '件あります';
-    } else if (due.pastDue > 0) {
-      text = '期限切れの復習が ' + due.pastDue + '件あります';
-    } else {
-      text = '今日が復習日の項目が ' + due.dueToday + '件あります';
-    }
-    return '<p class="next-review-note">' + esc(text) + '</p>';
+    return '<button class="outline-btn" id="reviewBtn" type="button">復習する</button>';
   }
 
   // ------------------------------------------------------------ 復習モード

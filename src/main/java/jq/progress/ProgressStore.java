@@ -1667,7 +1667,37 @@ public final class ProgressStore {
             throw new IllegalArgumentException(
                     "進捗ファイルの形が正しくありません（\"reviewWeightScale\" が数値ではありません）。");
         }
+        validateImportBounds(root);
         return root;
+    }
+
+    /** インポートされた進捗JSONの各項目が過剰な件数・長さを持たないか確かめる。 */
+    private static void validateImportBounds(Map<String, Object> root) {
+        final int maxEntries = 10_000;
+        final int maxCodeChars = 1_200_000;
+        for (String key : OBJECT_KEYS) {
+            Object v = root.get(key);
+            if (v instanceof Map<?, ?> map && map.size() > maxEntries) {
+                throw new IllegalArgumentException(
+                        "進捗ファイルの \"" + key + "\" の件数が上限を超えています。");
+            }
+        }
+        for (String key : LIST_KEYS) {
+            Object v = root.get(key);
+            if (v instanceof List<?> list && list.size() > maxEntries) {
+                throw new IllegalArgumentException(
+                        "進捗ファイルの \"" + key + "\" の件数が上限を超えています。");
+            }
+        }
+        Object codesObj = root.get("codes");
+        if (codesObj instanceof Map<?, ?> codesMap) {
+            for (Map.Entry<?, ?> entry : codesMap.entrySet()) {
+                if (entry.getValue() instanceof String s && s.length() > maxCodeChars) {
+                    throw new IllegalArgumentException(
+                            "進捗ファイル内の保存コードが長すぎます（キー: " + entry.getKey() + "）。");
+                }
+            }
+        }
     }
 
     /**
@@ -1684,6 +1714,7 @@ public final class ProgressStore {
         Path backup = nextBackupPath(suffix);
         try {
             Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
+            restrictOwnerOnly(backup);
             System.out.println("進捗を" + actionLabel + "します。直前の状態は "
                     + backup.getFileName() + " に控えを取りました。");
             return backup.getFileName().toString();
@@ -2231,10 +2262,21 @@ public final class ProgressStore {
                 StandardOpenOption.CREATE,
                 StandardOpenOption.WRITE,
                 StandardOpenOption.TRUNCATE_EXISTING)) {
+            restrictOwnerOnly(tmp);
             while (buffer.hasRemaining()) {
                 channel.write(buffer);
             }
             channel.force(true);
+        }
+    }
+
+    /** 進捗ファイルと控えを所有者のみ読み書き可（0600）に絞る。非POSIX環境では何もしない。 */
+    private static void restrictOwnerOnly(Path path) {
+        try {
+            Files.setPosixFilePermissions(path,
+                    java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+        } catch (UnsupportedOperationException | IOException ignored) {
+            // POSIX 権限を持たないファイルシステムでは既定のまま進める
         }
     }
 

@@ -88,17 +88,61 @@ else
 fi
 
 # ── 2. jpackageで配布物を作る ────────────────────────────────────────
-# 学習者の指定を読む（コメントと空行は落とす）
-opts=""
-while IFS= read -r line || [ -n "$line" ]; do
+# 学習者の指定を読む（コメントと空行は落とし、この演習で扱う4つの指定だけを通す）
+set -- --dest out/dist --input out/input
+opts_valid=1
+opts_error=''
+while IFS= read -r raw_line || [ -n "$raw_line" ]; do
+  line="$(printf '%s' "$raw_line" | tr -d '\015' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
   case "$line" in
     ''|\#*) continue ;;
   esac
-  opts="$opts $line"
+  case "$line" in
+    *=*)
+      flag="${line%%=*}"
+      val="${line#*=}"
+      ;;
+    *[[:space:]]*)
+      flag="$(printf '%s' "$line" | sed 's/[[:space:]].*$//')"
+      val="$(printf '%s' "$line" | sed 's/^[^[:space:]]*[[:space:]]*//')"
+      ;;
+    *)
+      opts_valid=0
+      opts_error='package.options の各行は「--指定 値」の形で書いてください'
+      break
+      ;;
+  esac
+  case "$flag" in
+    --type)
+      case "$val" in
+        app-image|dmg|pkg|deb|rpm|exe|msi) ;;
+        *) opts_valid=0; opts_error='--type には app-image などの形式名を指定してください'; break ;;
+      esac
+      ;;
+    --name|--main-jar)
+      case "$val" in
+        ''|.|..|*[!A-Za-z0-9._-]*)
+          opts_valid=0; opts_error="$flag の値が不正です（英数字・.・_・- のみ）"; break ;;
+      esac
+      ;;
+    --app-version)
+      case "$val" in
+        ''|.*|*.|*..*|*[!0-9.]*)
+          opts_valid=0; opts_error='--app-version は 2.1.0 のような数字とドットで指定してください'; break ;;
+      esac
+      ;;
+    *)
+      opts_valid=0
+      opts_error='package.options で使える指定は --type / --name / --main-jar / --app-version のみです'
+      break
+      ;;
+  esac
+  set -- "$@" "$flag" "$val"
 done < exercise/package.options
 
-# shellcheck disable=SC2086
-if jpackage --dest out/dist --input out/input $opts >out/jpackage.log 2>&1; then
+if [ "$opts_valid" -eq 0 ]; then
+  bad jpackage-image "$opts_error"
+elif jpackage "$@" >out/jpackage.log 2>&1; then
   if [ -d out/dist ] && [ -n "$(find out/dist -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]; then
     pass jpackage-image 'jpackageが配布物を生成しました'
   else

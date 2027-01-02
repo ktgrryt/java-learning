@@ -246,9 +246,15 @@ public final class App {
         for (int i = 0; i < args.length; i++) {
             if (args[i].equals("--port") && i + 1 < args.length) {
                 try {
-                    return Integer.parseInt(args[i + 1]);
+                    int port = Integer.parseInt(args[i + 1]);
+                    if (port < 1 || port > 65535) {
+                        System.err.println("--port は 1〜65535 の範囲で指定してください: " + args[i + 1]);
+                        System.exit(1);
+                    }
+                    return port;
                 } catch (NumberFormatException e) {
                     System.err.println("--port の値が数値ではありません: " + args[i + 1]);
+                    System.exit(1);
                 }
             }
         }

@@ -40,6 +40,7 @@ rejects() {
 }
 
 "$runtime" run --rm -d --name "$container" -e POSTGRES_PASSWORD=lab \
+  --memory=512m --cpus=1 --pids-limit=128 \
   -p "127.0.0.1:$port:5432" "$image" >/dev/null || report_all_failed
 
 ready=0

@@ -66,6 +66,7 @@ fi
 # （参照が切れた接続はGCで回収され、数える時点には消えていることがある）。
 # 枠を使い切って too many clients になる形＝本番で表に出る形で測る。
 "$runtime" run --rm -d --name "$container" -e POSTGRES_PASSWORD=lab \
+  --memory=512m --cpus=1 --pids-limit=128 \
   -p "127.0.0.1:$port:5432" "$image" -c max_connections=10 >out/container.log 2>&1 \
   || { show 'containerの出力' out/container.log; fail_all 'PostgreSQLを起動できません'; }
 

@@ -178,6 +178,8 @@
     return marker;
   }
 
+  var hasOwn = Object.prototype.hasOwnProperty;
+
   /**
    * 許可した要素・属性だけで木を組み直す。許可外の要素は中身ごと落とす。
    *
@@ -186,7 +188,7 @@
    */
   function copyFigureElement(src, arrows, uid, depth) {
     // depth は入れ子の暴走止め。図に必要な深さは <svg><g><text><tspan> 程度
-    if (depth > 8 || !FIG_TAGS[src.localName]) { return null; }
+    if (depth > 8 || !hasOwn.call(FIG_TAGS, src.localName)) { return null; }
 
     var out = document.createElementNS(SVG_NS, src.localName);
     var attrs = src.attributes;
@@ -194,13 +196,13 @@
       var name = attrs[i].name;
       var value = attrs[i].value;
       if (name === 'marker-start' || name === 'marker-end') {
-        if (ARROWS[value]) {
+        if (hasOwn.call(ARROWS, value)) {
           arrows[value] = true;
           out.setAttribute(name, 'url(#' + uid + '-' + value + ')');
         }
         continue;
       }
-      var shape = FIG_ATTRS[name];
+      var shape = hasOwn.call(FIG_ATTRS, name) ? FIG_ATTRS[name] : null;
       if (shape && shape.test(value)) {
         out.setAttribute(name, value);
       }
@@ -294,8 +296,14 @@
     return text;
   }
 
+  var MAX_RENDER_DEPTH = 16;
+
   /** マークダウン文字列をHTMLに変換する。 */
-  function render(markdown) {
+  function render(markdown, depth) {
+    var currentDepth = depth || 0;
+    if (currentDepth > MAX_RENDER_DEPTH) {
+      return '<p class="md-p">' + inline(esc(String(markdown == null ? '' : markdown))) + '</p>';
+    }
     var lines = String(markdown == null ? '' : markdown).replace(/\r\n/g, '\n').split('\n');
     var out = [];
     var i = 0;
@@ -337,7 +345,7 @@
         i++; // 閉じの ::: を飛ばす
         out.push('<details class="md-more"><summary><span class="md-more-tag">補足</span>'
           + inline(esc(more[1].trim())) + '</summary><div class="md-more-body">'
-          + render(inside.join('\n')) + '</div></details>');
+          + render(inside.join('\n'), currentDepth + 1) + '</div></details>');
         continue;
       }
 
@@ -393,7 +401,7 @@
           quote.push(lines[i].replace(/^>\s?/, ''));
           i++;
         }
-        out.push('<blockquote class="md-quote">' + render(quote.join('\n')) + '</blockquote>');
+        out.push('<blockquote class="md-quote">' + render(quote.join('\n'), currentDepth + 1) + '</blockquote>');
         continue;
       }
 

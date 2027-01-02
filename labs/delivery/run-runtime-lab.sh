@@ -41,12 +41,13 @@ printf 'JQ_CHECK\tPASS\tcontainer-build\t編集したDockerfileからimageをbui
 
 fail=0
 user="$("$runtime" image inspect --format '{{.Config.User}}' "$image")"
-case "$user" in ''|0|root)
+case "$user" in ''|0|0:*|root|root:*)
   printf 'JQ_CHECK\tFAIL\tcontainer-nonroot\t最終imageがrootで実行されます。USERを指定してください\n'; fail=1 ;;
 *) printf 'JQ_CHECK\tPASS\tcontainer-nonroot\t最終imageはnon-rootのUSER %sで実行されます\n' "$user" ;;
 esac
 
-if "$runtime" run --rm -d --name "$container" --read-only --tmpfs /tmp \
+if "$runtime" run --rm -d --name "$container" --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+    --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=128 \
     --memory=256m --cpus=1 -p "127.0.0.1:$port:8080" "$image" >/dev/null; then
   printf 'JQ_CHECK\tPASS\tcontainer-readonly\tread-only・memory・CPU制限付きでcontainerを起動しました\n'
 else

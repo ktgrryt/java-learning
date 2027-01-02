@@ -40,30 +40,48 @@ final class RequestGuard {
     private RequestGuard() {
     }
 
-    /** このリクエストを処理してよいか。 */
+    /** このリクエストを処理してよいか（API用：別サイトからの遷移も拒否）。 */
+    static boolean isAllowedApi(HttpExchange exchange) {
+        return isAllowed(exchange, false);
+    }
+
+    /** このリクエストを処理してよいか（静的配信用：別サイトからの通常GET/HEAD画面遷移のみ許可）。 */
+    static boolean isAllowedStatic(HttpExchange exchange) {
+        return isAllowed(exchange, true);
+    }
+
+    /** このリクエストを処理してよいか（既定は安全側＝クロスサイト遷移を許可しない）。 */
     static boolean isAllowed(HttpExchange exchange) {
+        return isAllowed(exchange, false);
+    }
+
+    private static boolean isAllowed(HttpExchange exchange, boolean allowCrossSiteNavigate) {
         Headers headers = exchange.getRequestHeaders();
 
-        // Host は「ブラウザがどの名前で繋いだか」。localhost 以外の名前で届いたなら、
-        // その名前を 127.0.0.1 に向けた誰かがいる（DNSリバインディング）
-        Authority host = parseHostHeader(headers.getFirst("Host"));
+        // Host は「ブラウザがどの名前で繋いだか」。複数付与された場合や localhost 以外の
+        // 名前で届いた場合は DNS リバインディング／ヘッダ混入として断る
+        String hostHeader = singleHeader(headers, "Host");
+        Authority host = parseHostHeader(hostHeader);
         if (host == null || !isLoopbackName(host.name())) {
             return false;
         }
 
         // Origin と同じくブラウザが自分で付けるヘッダ。Origin が付かない要求でも
         // 「別サイト由来か」だけは分かるので、下の Origin 判定の二重化として先に見る。
-        if (!isAllowedFetchSite(headers)) {
+        if (!isAllowedFetchSite(exchange, allowCrossSiteNavigate)) {
             return false;
         }
 
-        String origin = headers.getFirst("Origin");
-        if (origin == null) {
+        java.util.List<String> origins = headers.get("Origin");
+        if (origins == null || origins.isEmpty()) {
             // Origin が無いのは curl や tools/verify-solutions.sh のようなブラウザ以外の
             // クライアント。ブラウザはGET以外に必ず Origin を付けるので、ここを通しても
             // サイト横断リクエストは通らない（そもそも待ち受けは 127.0.0.1 だけなので、
             // ブラウザを経由せずここへ届く相手は、すでにこのマシンでコードを動かせている）
             return true;
+        }
+        if (origins.size() != 1) {
+            return false;
         }
 
         // Origin は Host と<b>完全に一致</b>していなければならない。
@@ -76,7 +94,7 @@ final class RequestGuard {
         // このアプリの画面は自分自身へ相対URL（/api/...）で送るので、Origin と Host は
         // 必ず一致する。SSHトンネル越しでも、別ポートで起動していても一致するため、
         // 厳しくしても正当な使い方は壊れない。
-        Authority from = parseOrigin(origin);
+        Authority from = parseOrigin(origins.get(0));
         return from != null && from.equals(host);
     }
 
@@ -96,32 +114,74 @@ final class RequestGuard {
      * 利用者自身が始めた移動。どちらも正当なので通す。</p>
      *
      * <p>{@code cross-site} / {@code same-site}（同じ localhost の別ポートはこれ）は
-     * 別サイト由来なので原則断るが、<b>画面そのものを開くための移動だけは通す</b>。
-     * 他のサイトに置かれたリンクから {@code http://localhost:8123/} を開く使い方があり、
-     * これは単にこのアプリが開くだけで害がない（開いた先のJSは同一生成元になるが、
-     * それは自分の画面のJSであってリンク元のページのものではない）。
+     * 別サイト由来なので原則断るが、<b>静的画面を GET/HEAD で開くための移動だけは通す</b>
+     * （{@code allowCrossSiteNavigate == true}）。
+     * {@code /api/*} や {@code POST} では、ナビゲーションであっても一切通さない。
      * 一方 iframe への埋め込みは {@code Sec-Fetch-Dest: iframe} で来るのでここで断る。</p>
      */
-    private static boolean isAllowedFetchSite(Headers headers) {
-        String site = headers.getFirst("Sec-Fetch-Site");
-        if (site == null) {
+    private static boolean isAllowedFetchSite(HttpExchange exchange, boolean allowCrossSiteNavigate) {
+        Headers headers = exchange.getRequestHeaders();
+        java.util.List<String> sites = headers.get("Sec-Fetch-Site");
+        if (sites == null || sites.isEmpty()) {
             return true;   // curl などブラウザ以外。ブラウザは必ず付ける
         }
-        String value = site.trim().toLowerCase(Locale.ROOT);
+        if (sites.size() != 1) {
+            return false;
+        }
+        String value = sites.get(0).trim().toLowerCase(Locale.ROOT);
         if (value.equals("same-origin") || value.equals("none")) {
             return true;
         }
-        return "navigate".equalsIgnoreCase(headers.getFirst("Sec-Fetch-Mode"))
-                && "document".equalsIgnoreCase(headers.getFirst("Sec-Fetch-Dest"));
+        if (!allowCrossSiteNavigate) {
+            return false;
+        }
+        String method = exchange.getRequestMethod();
+        if (!"GET".equals(method) && !"HEAD".equals(method)) {
+            return false;
+        }
+        String mode = singleHeader(headers, "Sec-Fetch-Mode");
+        String dest = singleHeader(headers, "Sec-Fetch-Dest");
+        return "navigate".equalsIgnoreCase(mode) && "document".equalsIgnoreCase(dest);
+    }
+
+    /** 同名ヘッダがちょうど1つだけあるとき、その値を返す。欠落・重複は null。 */
+    private static String singleHeader(Headers headers, String name) {
+        java.util.List<String> values = headers.get(name);
+        if (values == null || values.size() != 1) {
+            return null;
+        }
+        return values.get(0);
     }
 
     /** 弾いた理由をコンソールに出す。SSHトンネル経由などで戸惑ったときの手がかり。 */
     static void logRejection(HttpExchange exchange) {
         Headers headers = exchange.getRequestHeaders();
-        System.err.println("拒否: " + exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath()
-                + "（Host: " + headers.getFirst("Host")
-                + " / Origin: " + headers.getFirst("Origin") + "）"
+        System.err.println("拒否: " + sanitizeForLog(exchange.getRequestMethod())
+                + " " + sanitizeForLog(exchange.getRequestURI().getPath())
+                + "（Host: " + sanitizeForLog(headers.getFirst("Host"))
+                + " / Origin: " + sanitizeForLog(headers.getFirst("Origin")) + "）"
                 + " ― このマシンのブラウザ以外からは操作できません。");
+    }
+
+    /** ログ偽造や端末エスケープ混入を防ぐため、制御文字を落とし長さを抑える。 */
+    static String sanitizeForLog(String value) {
+        if (value == null) {
+            return "null";
+        }
+        int limit = Math.min(value.length(), 200);
+        StringBuilder sb = new StringBuilder(limit);
+        for (int i = 0; i < limit; i++) {
+            char c = value.charAt(i);
+            if (c < 0x20 || (c >= 0x7f && c <= 0x9f)) {
+                sb.append('?');
+            } else {
+                sb.append(c);
+            }
+        }
+        if (value.length() > limit) {
+            sb.append("…");
+        }
+        return sb.toString();
     }
 
     /** {@code Host} ヘッダ（{@code localhost:8123} や {@code [::1]:8123} の形）を分解する。 */
@@ -167,17 +227,11 @@ final class RequestGuard {
             return null;   // "null"（サンドボックス内のページ）などはここで落ちる
         }
         String scheme = uri.getScheme();
-        if (scheme == null) {
+        // このローカルサーバは平文 HTTP のみ。https:// や file://、拡張機能スキームは画面のオリジンではない
+        if (scheme == null || !scheme.equalsIgnoreCase("http")) {
             return null;
         }
-        int defaultPort;
-        if (scheme.equalsIgnoreCase("http")) {
-            defaultPort = 80;
-        } else if (scheme.equalsIgnoreCase("https")) {
-            defaultPort = 443;
-        } else {
-            return null;   // file:// や拡張機能のスキームは画面のオリジンではない
-        }
+        int defaultPort = 80;
         String name = uri.getHost();
         if (name == null) {
             // java.net.URI は 127.1 のような短縮IPv4表記で getHost() が null になるため、
@@ -197,7 +251,7 @@ final class RequestGuard {
     }
 
     private static Authority authority(String name, int port) {
-        if (name.isEmpty() || port < 0) {
+        if (name.isEmpty() || port < 1 || port > 65535) {
             return null;
         }
         return new Authority(name.toLowerCase(Locale.ROOT), port);

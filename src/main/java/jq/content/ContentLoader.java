@@ -186,7 +186,21 @@ public final class ContentLoader {
 
     private Chapter parseChapterFile(String fileName, String partId, int number, int partNumber,
                                      Map<String, List<SourceFile>> libCache) {
-        Path chapterPath = contentDir.resolve(fileName);
+        Path chapterPath;
+        try {
+            Path root = contentDir.toRealPath();
+            Path candidate = root.resolve(fileName).normalize();
+            if (!candidate.startsWith(root)) {
+                throw new IllegalStateException(fileName + " は content ディレクトリ外を指しています");
+            }
+            chapterPath = candidate.toRealPath();
+            if (!chapterPath.startsWith(root)
+                    || !Files.isRegularFile(chapterPath, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IllegalStateException(fileName + " は content ディレクトリ内の通常ファイルではありません");
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException(fileName + " を読めません: " + e.getMessage(), e);
+        }
         try {
             return parseChapter(MiniJson.parseObject(read(chapterPath)), partId, number, partNumber, libCache);
         } catch (RuntimeException e) {
@@ -433,17 +447,33 @@ public final class ContentLoader {
             throw new IllegalStateException("レッスン " + lessonId + " の libs に使えない名前があります: \""
                     + name + "\"（英数字とハイフン・アンダースコアだけ）");
         }
-        Path dir = contentDir.resolve("lib").resolve(name);
-        if (!Files.isDirectory(dir)) {
+        Path libRoot;
+        Path dir;
+        try {
+            libRoot = contentDir.resolve("lib").toRealPath();
+            dir = libRoot.resolve(name).toRealPath();
+        } catch (IOException e) {
             throw new IllegalStateException("レッスン " + lessonId + " の libs \"" + name
-                    + "\" に対応するディレクトリがありません: " + dir.toAbsolutePath());
+                    + "\" に対応するディレクトリがありません: " + contentDir.resolve("lib").resolve(name).toAbsolutePath(), e);
+        }
+        if (!dir.startsWith(libRoot) || !Files.isDirectory(dir)) {
+            throw new IllegalStateException("レッスン " + lessonId + " の libs \"" + name
+                    + "\" が content/lib 外またはディレクトリではありません: " + dir.toAbsolutePath());
         }
 
         List<SourceFile> files = new ArrayList<>();
         try (Stream<Path> paths = Files.walk(dir)) {
             // 並び順を固定する（コンパイル単位の順番が実行ごとに変わると原因を追いにくい）
-            for (Path p : paths.filter(p -> p.getFileName().toString().endsWith(".java")).sorted().toList()) {
-                files.add(new SourceFile(dir.relativize(p).toString().replace('\\', '/'), read(p)));
+            for (Path p : paths
+                    .filter(p -> !Files.isSymbolicLink(p))
+                    .filter(p -> Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS))
+                    .filter(p -> p.getFileName().toString().endsWith(".java"))
+                    .sorted().toList()) {
+                Path real = p.toRealPath();
+                if (!real.startsWith(dir)) {
+                    throw new IllegalStateException("同梱ライブラリ \"" + name + "\" に外部参照があります: " + p);
+                }
+                files.add(new SourceFile(dir.relativize(real).toString().replace('\\', '/'), read(real)));
             }
         } catch (IOException e) {
             throw new UncheckedIOException("同梱ライブラリを読めません: " + dir.toAbsolutePath(), e);

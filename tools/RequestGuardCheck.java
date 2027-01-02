@@ -20,60 +20,114 @@ public final class RequestGuardCheck {
 
     public static void main(String[] args) {
         // ---- 許可すべき正当なリクエスト ----
-        allow("同一オリジン localhost", headers("Host", "localhost:8123",
+        allowApi("同一オリジン localhost", "POST", "/api/run", headers("Host", "localhost:8123",
                 "Origin", "http://localhost:8123", "Sec-Fetch-Site", "same-origin"));
-        allow("同一オリジン 127.0.0.1", headers("Host", "127.0.0.1:8123",
+        allowApi("同一オリジン 127.0.0.1", "POST", "/api/run", headers("Host", "127.0.0.1:8123",
                 "Origin", "http://127.0.0.1:8123", "Sec-Fetch-Site", "same-origin"));
-        allow("同一オリジン IPv6 [::1]", headers("Host", "[::1]:8123",
+        allowApi("同一オリジン IPv6 [::1]", "POST", "/api/run", headers("Host", "[::1]:8123",
                 "Origin", "http://[::1]:8123", "Sec-Fetch-Site", "same-origin"));
-        allow("同一オリジン 127.1 短縮表記", headers("Host", "127.1:8123",
+        allowApi("同一オリジン 127.1 短縮表記", "POST", "/api/run", headers("Host", "127.1:8123",
                 "Origin", "http://127.1:8123", "Sec-Fetch-Site", "same-origin"));
-        allow("ブラウザ外CLI（curl等）", headers("Host", "localhost:8123"));
-        allow("別サイトからの通常リンク遷移（GET document navigate）", headers(
+        allowApi("ブラウザ外CLI（curl等）", "POST", "/api/run", headers("Host", "localhost:8123"));
+        allowStatic("別サイトからの通常リンク遷移（静的GET document navigate）", "GET", "/", headers(
                 "Host", "localhost:8123",
                 "Sec-Fetch-Site", "cross-site",
                 "Sec-Fetch-Mode", "navigate",
                 "Sec-Fetch-Dest", "document"));
 
         // ---- 拒否すべき危険なリクエスト ----
-        deny("Hostヘッダ欠落", headers());
-        deny("DNSリバインディング（外部ドメイン）", headers("Host", "evil.example:8123",
+        denyApi("Hostヘッダ欠落", "POST", "/api/run", headers());
+        denyApi("重複Hostヘッダ", "POST", "/api/run", headers(
+                "Host", "localhost:8123", "Host", "evil.example:8123"));
+        denyApi("重複Originヘッダ", "POST", "/api/run", headers("Host", "localhost:8123",
+                "Origin", "http://localhost:8123", "Origin", "https://evil.example"));
+        denyApi("重複Sec-Fetch-Siteヘッダ", "POST", "/api/run", headers("Host", "localhost:8123",
+                "Sec-Fetch-Site", "same-origin", "Sec-Fetch-Site", "cross-site"));
+        denyApi("DNSリバインディング（外部ドメイン）", "POST", "/api/run", headers("Host", "evil.example:8123",
                 "Origin", "http://evil.example:8123", "Sec-Fetch-Site", "same-origin"));
-        deny("localhost前置の偽ドメイン", headers("Host", "localhost.evil.example:8123",
+        denyApi("localhost前置の偽ドメイン", "POST", "/api/run", headers("Host", "localhost.evil.example:8123",
                 "Origin", "http://localhost.evil.example:8123"));
-        deny("外部サイトからのfetch/POST", headers("Host", "localhost:8123",
+        denyApi("外部サイトからのfetch/POST", "POST", "/api/run", headers("Host", "localhost:8123",
                 "Origin", "https://evil.example", "Sec-Fetch-Site", "cross-site"));
-        deny("外部サイトからのform POST遷移", headers(
+        denyApi("外部サイトからのform POST遷移（Originあり）", "POST", "/api/run", headers(
                 "Host", "localhost:8123",
                 "Origin", "https://evil.example",
                 "Sec-Fetch-Site", "cross-site",
                 "Sec-Fetch-Mode", "navigate",
                 "Sec-Fetch-Dest", "document"));
-        deny("同一localhostの別ポートからの操作", headers("Host", "localhost:8123",
+        denyApi("外部サイトからのform POST遷移（Origin欠落でも拒否）", "POST", "/api/run", headers(
+                "Host", "localhost:8123",
+                "Sec-Fetch-Site", "cross-site",
+                "Sec-Fetch-Mode", "navigate",
+                "Sec-Fetch-Dest", "document"));
+        denyApi("外部サイトからのAPI GET直接遷移（/api/update等）", "GET", "/api/update", headers(
+                "Host", "localhost:8123",
+                "Sec-Fetch-Site", "cross-site",
+                "Sec-Fetch-Mode", "navigate",
+                "Sec-Fetch-Dest", "document"));
+        denyStatic("外部サイトからの静的POST遷移", "POST", "/", headers(
+                "Host", "localhost:8123",
+                "Sec-Fetch-Site", "cross-site",
+                "Sec-Fetch-Mode", "navigate",
+                "Sec-Fetch-Dest", "document"));
+        denyApi("同一localhostの別ポートからの操作", "POST", "/api/run", headers("Host", "localhost:8123",
                 "Origin", "http://localhost:3000", "Sec-Fetch-Site", "same-site"));
-        deny("sandbox iframe の Origin: null", headers("Host", "localhost:8123",
+        denyApi("httpsスキームOriginの不一致", "POST", "/api/run", headers("Host", "localhost:8123",
+                "Origin", "https://localhost:8123", "Sec-Fetch-Site", "same-origin"));
+        denyApi("範囲外ポート番号（0）", "POST", "/api/run", headers("Host", "localhost:0"));
+        denyApi("範囲外ポート番号（70000）", "POST", "/api/run", headers("Host", "localhost:70000"));
+        denyApi("sandbox iframe の Origin: null", "POST", "/api/run", headers("Host", "localhost:8123",
                 "Origin", "null", "Sec-Fetch-Site", "cross-site"));
-        deny("外部サイトからのiframe埋め込み", headers(
+        denyStatic("外部サイトからのiframe埋め込み", "GET", "/", headers(
                 "Host", "localhost:8123",
                 "Sec-Fetch-Site", "cross-site",
                 "Sec-Fetch-Mode", "navigate",
                 "Sec-Fetch-Dest", "iframe"));
-        deny("file:// オリジン", headers("Host", "localhost:8123",
+        denyApi("file:// オリジン", "POST", "/api/run", headers("Host", "localhost:8123",
                 "Origin", "file://", "Sec-Fetch-Site", "cross-site"));
-        deny("127以外のIPv4", headers("Host", "192.168.1.10:8123"));
+        denyApi("127以外のIPv4", "POST", "/api/run", headers("Host", "192.168.1.10:8123"));
+
+        // ---- ログ無害化と Content-Type 検証 ----
+        String sanitized = RequestGuard.sanitizeForLog("bad\r\n\u001b[31mpath");
+        if (sanitized.contains("\r") || sanitized.contains("\n") || sanitized.contains("\u001b")) {
+            throw new AssertionError("制御文字がログ無害化で残っています: " + sanitized);
+        }
+        if (!ApiHandler.isJsonContentType(new StubExchange("POST", "/api/run",
+                headers("Content-Type", "application/json; charset=utf-8")))) {
+            throw new AssertionError("application/json; charset=utf-8 を許可できませんでした");
+        }
+        if (ApiHandler.isJsonContentType(new StubExchange("POST", "/api/run",
+                headers("Content-Type", "text/plain")))) {
+            throw new AssertionError("text/plain を拒否できませんでした");
+        }
+        if (ApiHandler.isJsonContentType(new StubExchange("POST", "/api/run", headers()))) {
+            throw new AssertionError("Content-Type 欠落を拒否できませんでした");
+        }
 
         System.out.println("request guard security: すべて合格");
     }
 
-    private static void allow(String label, Headers headers) {
-        if (!RequestGuard.isAllowed(new StubExchange(headers))) {
-            throw new AssertionError("許可すべきリクエストが拒否されました: " + label);
+    private static void allowApi(String label, String method, String path, Headers headers) {
+        if (!RequestGuard.isAllowedApi(new StubExchange(method, path, headers))) {
+            throw new AssertionError("APIで許可すべきリクエストが拒否されました: " + label);
         }
     }
 
-    private static void deny(String label, Headers headers) {
-        if (RequestGuard.isAllowed(new StubExchange(headers))) {
-            throw new AssertionError("拒否すべきリクエストが通ってしまいました: " + label);
+    private static void denyApi(String label, String method, String path, Headers headers) {
+        if (RequestGuard.isAllowedApi(new StubExchange(method, path, headers))) {
+            throw new AssertionError("APIで拒否すべきリクエストが通ってしまいました: " + label);
+        }
+    }
+
+    private static void allowStatic(String label, String method, String path, Headers headers) {
+        if (!RequestGuard.isAllowedStatic(new StubExchange(method, path, headers))) {
+            throw new AssertionError("静的配信で許可すべきリクエストが拒否されました: " + label);
+        }
+    }
+
+    private static void denyStatic(String label, String method, String path, Headers headers) {
+        if (RequestGuard.isAllowedStatic(new StubExchange(method, path, headers))) {
+            throw new AssertionError("静的配信で拒否すべきリクエストが通ってしまいました: " + label);
         }
     }
 
@@ -86,16 +140,20 @@ public final class RequestGuardCheck {
     }
 
     private static final class StubExchange extends HttpExchange {
+        private final String method;
+        private final URI uri;
         private final Headers requestHeaders;
 
-        StubExchange(Headers requestHeaders) {
+        StubExchange(String method, String path, Headers requestHeaders) {
+            this.method = method;
+            this.uri = URI.create(path);
             this.requestHeaders = requestHeaders;
         }
 
         @Override public Headers getRequestHeaders() { return requestHeaders; }
         @Override public Headers getResponseHeaders() { return new Headers(); }
-        @Override public URI getRequestURI() { return URI.create("/api/run"); }
-        @Override public String getRequestMethod() { return "POST"; }
+        @Override public URI getRequestURI() { return uri; }
+        @Override public String getRequestMethod() { return method; }
         @Override public HttpContext getHttpContext() { return null; }
         @Override public void close() {}
         @Override public InputStream getRequestBody() { return InputStream.nullInputStream(); }
