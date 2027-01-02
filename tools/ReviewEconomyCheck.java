@@ -81,14 +81,14 @@ public final class ReviewEconomyCheck {
      */
     private static void earnUntilAffordable(ProgressStore p, String keyPrefix, String upgradeId) {
         long cost = upgradeCost(p, upgradeId);
-        for (int i = 1; i <= 200; i++) {
+        for (int i = 1; i <= 5_000; i++) {
             if (value(p, "cash") >= cost) {
                 return;
             }
             p.markCleared(keyPrefix + i);
             p.rewardTask(ZERO, keyPrefix + i);
         }
-        throw new IllegalStateException("200問ぶんの報酬でも買えません: " + upgradeId);
+        throw new IllegalStateException("5,000問ぶんの報酬でも買えません: " + upgradeId);
     }
 
     /** 指定した設備を、並べた順（下のRankから）に買う。 */

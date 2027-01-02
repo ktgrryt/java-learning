@@ -220,9 +220,9 @@ function listed(pattern) {
   while ((match = pattern.exec(catalog))) { found.push(match); }
   return found;
 }
-var gear = listed(/new CafeUpgrade\("\w+", "([^"]+)", "[^"]+",\s*"[^"]*", [\d_]+L, (\d+), "(\w+)"/g)
+var gear = listed(/new CafeUpgrade\("\w+", "([^"]+)", "[^"]+",\s*"[^"]*", (?:[\d_]+L|[\d.]+e\d+), (\d+), "(\w+)"/g)
   .map(function (m) { return { name: m[1], tier: Number(m[2]), track: m[3] }; })
-  .concat(listed(/new CafeAutomation\("\w+", "([^"]+)", "[^"]+",\s*"[^"]*", [\d_]+L, (\d+),/g)
+  .concat(listed(/new CafeAutomation\("\w+", "([^"]+)", "[^"]+",\s*"[^"]*", (?:[\d_]+L|[\d.]+e\d+), (\d+),/g)
     .map(function (m) { return { name: m[1], tier: Number(m[2]), track: 'auto' }; }));
 ok('設備80種と自動営業16種を全部読めた（この検査の前提）', gear.length === 96);
 var used = {};
@@ -235,7 +235,7 @@ gear.forEach(function (each) {
   used[prop] = true;
 });
 var itemIds = listed(/new CafeItem\("(\w+)", "([^"]+)"/g).map(function (m) { return m[1]; });
-ok('スペシャルアイテムを29種とも読めた（この検査の前提）', itemIds.length === 29);
+ok('スペシャルアイテムを30種とも読めた（この検査の前提）', itemIds.length === 30);
 itemIds.forEach(function (id) {
   var prop = scene.propOf('item', { id: id });
   ok('アイテム ' + id + ' の絵があり、持っているときだけ棚に並ぶ（' + prop + '）',
@@ -249,7 +249,7 @@ ok('アイテムの絵の対応表に、実在しないアイテムのidが無�
 var goodNames = itemIds.map(function (id) { return scene.itemProps[id]; });
 LIGHTS.forEach(function (light) {
   var sheet = size('goods-' + light);
-  ok(light + 'の棚の品が29種ともあり、シートに収まる', goodNames.every(function (name) {
+  ok(light + 'の棚の品が30種ともあり、シートに収まる', goodNames.every(function (name) {
     var g = index.goods[light][name];
     return g && g.length === 6 && g.every(isFinite) && g[0] >= 0 && g[1] >= 0 && g[0] + g[4] * 5 <= sheet[0] && g[1] + g[5] * 5 <= sheet[1];
   }));
@@ -262,7 +262,7 @@ ok('棚の品は、左上から右へ・上の段から下の段へ、アイテ�
     return (!left || g[2] + g[4] / 2 > left[2] + left[4] / 2) && (!above || g[3] + g[5] / 2 > above[3] + above[5] / 2 + 15);
   });
 }));
-ok('25個で埋まる棚の、いちばん上の板に、設計図・盾・「Javaマイスターの王冠」・「感謝の手紙」が並ぶ', goodNames.slice(25).join() === 'blueprint,appshield,crown,thanks' && LIGHTS.every(function (light) {
+ok('25個で埋まる棚の、いちばん上の板に、管制塔・設計図・盾・「Javaマイスターの王冠」・「感謝の手紙」が並ぶ', goodNames.slice(25).join() === 'ctltower,blueprint,appshield,crown,thanks' && LIGHTS.every(function (light) {
   var foot = function (name) { var g = index.goods[light][name]; return g[3] + g[5]; };
   // 棚は斜めに見えるので、真下の列（3列目と4列目）の品と比べる
   return [0, 5, 10, 15, 20].every(function (row) { return foot('crown') < foot(goodNames[row + 2]) - 15 && foot('thanks') < foot(goodNames[row + 3]) - 15; })
@@ -271,7 +271,7 @@ ok('25個で埋まる棚の、いちばん上の板に、設計図・盾・「Ja
 for (var shop = 1; shop <= scene.maxLevel; shop++) {
   var s = index.shelves[shop];
   var piece = index.fronts[shop].filter(function (f) { return f[6] === s[2] && f[2] < s[0] && f[2] + f[4] > s[0]; });
-  ok('ランク' + shop + 'の店に棚が1つ立ち、寄ったときの絵があって、29種の品がすべて棚の中に収まる', piece.length === 1
+  ok('ランク' + shop + 'の店に棚が1つ立ち、寄ったときの絵があって、30種の品がすべて棚の中に収まる', piece.length === 1
     && Math.abs(size('shelf-' + two(shop))[0] - s[5] * 5) <= 1 && Math.abs(size('shelf-' + two(shop))[1] - s[6] * 5) <= 1 && s[3] >= 0 && s[4] >= 0 && s[3] + s[5] <= 1920 && s[4] + s[6] <= 1080
     && goodNames.every(function (name) {
       var g = scene.shelved(name, scene.lightOf(shop), shop);

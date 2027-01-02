@@ -629,7 +629,7 @@
       rushOwned: false, rushCharge: 0, rushTriggerTasks: 3, rushRemaining: 0, rushMultiplierPercent: 250,
       vipOwned: false, vipChancePerMille: 0, comboOwned: false, comboNextIn: 0, reviewHits: null,
       reviewBoostReady: false, luckyChancePercent: 0, luckyChainPercent: 0,
-      investmentMultiplier: 1,
+      investmentMultiplier: 1, storeGrowthMultiplier: 1,
       equipmentDiscountPercent: 0,
       storeCount: 1, effectiveStores: 1, maxStores: 2048, nextStoreGain: 1, nextStoreCount: 2,
       storeLimit: 1, nextStoreUnlockStars: 4,
@@ -1898,7 +1898,7 @@
       label: '設計・上流工程・障害調査',
       desc: 'テスト・設計・SQLと、生成AIとの開発を土台に、3層設計、要件定義から移行までの工程、本番の障害調査までを学びます。',
       parts: ['jakarta-ee', 'sdlc', 'business-capstone'],
-      chapters: ['ch45', 'ch76', 'ch46', 'ch47', 'ch52', 'ch68', 'ch77'],   // Web・Jakarta EE編の前提と、総合演習の改修に使う、実践編の後半
+      chapters: ['ch45', 'ch76', 'ch46', 'ch80', 'ch81', 'ch47', 'ch52', 'ch68', 'ch77'],   // Web・Jakarta EE編の前提と、総合演習の改修に使う、実践編の後半
       chaptersNote: 'テスト・設計・SQL・HTTPから品質管理、生成AIとの開発まで、このルートの土台になる章を学ぶ',
       startLesson: '45-1'
     },
@@ -5026,7 +5026,7 @@
     return Number(times || 1).toLocaleString('ja-JP', { maximumFractionDigits: 2 });
   }
 
-  /** ★645以降、15問ごとに解放される終盤大型プロジェクト（1段ごとに、全報酬がさらに×1.25）。 */
+  /** ★600以降、15問ごとに解放される終盤大型プロジェクト（1段ごとに、全報酬がさらに×1.22）。 */
   function renderCafeInvestment() {
     var cafe = cafeState();
     var investment = cafe.endgameInvestment;
@@ -9198,6 +9198,7 @@
     add('居心地', was.comfortPercent, now.comfortPercent, plusPercent);
     add('店舗数', was.storeCount, now.storeCount, function (value) { return numberText(value) + '店舗'; });
     add('プロジェクトの倍率', was.investmentMultiplier, now.investmentMultiplier, function (value) { return '×' + investmentTimesText(value); });
+    add('ちょうちんの倍率', was.storeGrowthMultiplier, now.storeGrowthMultiplier, function (value) { return '×' + investmentTimesText(value); });
     add('トロフィーの上乗せ', trophy(was), trophy(now), plusPercent);
     add('1問売上', was.nextOrderCash, now.nextOrderCash, cafeNumberText, true);
     // 自動売上はふだんの1問の売上に比例し、それは1問売上に比例する。同じ伸びを並べないよう、いちばん元の1つだけを出す

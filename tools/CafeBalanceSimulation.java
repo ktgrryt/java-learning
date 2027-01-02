@@ -25,7 +25,7 @@ import java.util.stream.IntStream;
  * 全教材を順番に初回クリアし、買える経営要素を購入していく経済回帰テスト。
  *
  * <p>v40 大刷新にあわせ、全8編の最後までインフレと成長が途切れないこと、
- * 16段の設備・自動営業・2,048店舗・29種のスペシャルアイテム・終盤大型プロジェクトへ
+ * 16段の設備・自動営業・2,048店舗・30種のスペシャルアイテム・終盤大型プロジェクトへ
  * すべて到達できること、そして教育上の不変条件（放置・復習が新規学習を追い越さない）を検証する。</p>
  */
 public final class CafeBalanceSimulation {
@@ -130,7 +130,7 @@ public final class CafeBalanceSimulation {
          * 復習あり・7日連続（reviewer）では28種すべて。
          */
         int expectedItems() {
-            return reviewMode ? 28 : 25;
+            return reviewMode ? 29 : 26;
         }
     }
 
@@ -210,7 +210,7 @@ public final class CafeBalanceSimulation {
                 facilitiesAt(plain.earlyFacilities(),
                         curriculum.taskCount(curriculum.chapters().get(0))
                                 + curriculum.taskCount(curriculum.chapters().get(1))));
-        System.out.println("BALANCE OK: 16段構成・29種アイテム・系統覚醒・複利ブランド・全8編通しのインフレ成長と教育原則を確認しました");
+        System.out.println("BALANCE OK: 16段構成・30種アイテム・系統覚醒・複利ブランド・全8編通しのインフレ成長と教育原則を確認しました");
     }
 
     /** 当たり方だけを変えて、同じ進み方を {@link #DRAWS} 通り試す。 */
@@ -328,7 +328,7 @@ public final class CafeBalanceSimulation {
             double cash = number(cafe.get("cash"));
             double spendPercent = lifetime == 0 ? 0 : (lifetime - cash) * 100.0 / lifetime;
             int expectedInvestments =
-                    Math.max(0, (curriculum.totalTaskCount() - 630) / 15);
+                    Math.max(0, (curriculum.totalTaskCount() - 585) / 15);
             if (label.indexOf('#') < 0) System.out.printf("FINAL[%s] spend=%,.0f (%.2f%%) cash=%,.0f lifetime=%,.0f%n",
                     label, lifetime - cash, spendPercent, cash, lifetime);
             progress.flushNow();

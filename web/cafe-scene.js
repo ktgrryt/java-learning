@@ -72,13 +72,13 @@
   /* 店の外の飾り。設備が増えるごとに花や街灯が加わり、外の絵（トップページ）に出る。 */
   var INTERIOR = ['pots', 'planters', 'hedge', 'lights', 'lamps', 'topiary', 'arch', 'cats'];
   /* スペシャルアイテムのid → 品の絵。床には置かず、店に1つあるコレクション棚に並べる
-     （全29種を店じゅうへ散らすとごちゃついて、設備で店が育つ様子が見えなくなるため）。
+     （全30種を店じゅうへ散らすとごちゃついて、設備で店が育つ様子が見えなくなるため）。
      棚は店の絵に描いてあり（tools/cafe-art/showcase.py）、買った品だけをここで自分の升に重ねる。 */
   var ITEM_PROPS = {
     persistence_dripper: 'drip_statue', first_try_tamper: 'tamper', golden_bean: 'stampbook', lucky_coin: 'luckycoin',
     attendance_calendar: 'madeleine', quiz_crown: 'megaphone', rush_bell: 'rushbell', review_chain_blend: 'boostblend',
     food_truck: 'truck', fortune_cat: 'holecake', fever_bell: 'mapboard', vip_guest_card: 'invitation', java_relic: 'toolbox',
-    espresso_synergy: 'droplet', gossip_pigeon: 'pigeon', golden_lucky_coin: 'goldencoin', quiz_festival_pass: 'notebook', lifelong_trophy: 'lifetrophy', crescendo_podium: 'conductor',
+    espresso_synergy: 'droplet', gossip_pigeon: 'pigeon', golden_lucky_coin: 'goldencoin', quiz_festival_pass: 'notebook', lifelong_trophy: 'lifetrophy', branch_lantern: 'chochin', crescendo_podium: 'conductor',
     part_java_se: 'ooroaster', part_advanced_java: 'pipeline', part_practical_java: 'threads', part_jakarta_ee: 'hq',
     part_professional_java: 'triblend', part_production_java: 'ctltower', part_sdlc: 'blueprint', part_business_capstone: 'appshield', meister_crown: 'crown', thanks_letter: 'thanks'
   };

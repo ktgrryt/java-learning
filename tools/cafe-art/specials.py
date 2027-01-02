@@ -1,6 +1,6 @@
 """スペシャルアイテムの品。店のコレクション棚（showcase.py）に並べ、アイテム画面のカードにも icons.webp の絵を出す。
 
-棚のほかには置かない（全29種を店じゅうへ足すとごちゃついて、設備で店が育つ様子が見えなくなる）。
+棚のほかには置かない（全30種を店じゅうへ足すとごちゃついて、設備で店が育つ様子が見えなくなる）。
 小さな道具は実寸だと分かりにくいので、台座に載せた「大きな記念品」として作る。
 """
 import math
@@ -660,6 +660,47 @@ def conductor(g):
     ball(N @ T((-.32, -.096, 1.17)), .05, gold(), 2, (1.3, 1, 1))
 
 
+def chochin(g):
+    """のれん分けの大ちょうちん。門の梁に大ちょうちんを吊り、両わきに、分けた店の小さなちょうちんが並ぶ。"""
+    N = at(SIDE, -1.95, 45, 0)
+    wd, gd, k = wood('#6b3326', 'z', .3), gold(), mat('#2a2220', .5)
+    box(N, (0, 0, .05), (1.24, .5, .1), wood('#6b3326', 'x', .3), .016)
+    box(N, (0, -.25, .05), (1.24, .02, .03), gd, .004)
+    for s in (-1, 1):
+        box(N, (s * .52, .02, .72), (.085, .085, 1.28), wd, .012)
+        box(N, (s * .52, .02, .14), (.13, .13, .08), gd, .01)
+    box(N, (0, .02, 1.3), (1.36, .1, .09), wd, .014)                    # 梁と、反った笠木
+    kit.prism([(-.78, .03), (-.4, -.02), (.4, -.02), (.78, .03), (.8, .13), (.4, .07), (-.4, .07), (-.8, .13)], -.09, .09, mat('#3a3f52', .5, var=.05), N @ T((0, .02, 1.37)) @ R(90, 'X'), .01)
+
+    def paper(M, r, h, col, e):
+        """ひだのある紙のちょうちん。"""
+        n = 9
+        prof = []
+        for i in range(n * 2 + 1):
+            z = -1 + i / n
+            prof.append((r * (1 - .42 * abs(z) ** 2.6) * (1 if i % 2 else .955), z * h / 2))
+        lathe(M, [(0, prof[0][1]), *prof, (0, prof[-1][1])], mat(col, .6, emit=e), 36)
+        for s in (-1, 1):
+            lathe(M @ T((0, 0, s * (h / 2 + .005))), [(0, -.03), (r * .62, -.03), (r * .62, .03), (0, .03)], k, 28)
+        tube([(0, 0, h / 2), (0, 0, h / 2 + .1)], .012, k, M)
+    B = N @ T((0, -.02, .74))
+    paper(B, .33, .82, '#c9281a', .16)
+    lathe(B @ T((0, 0, -.5)), [(0, -.12), (.05, -.12), (.035, 0), (.02, .06), (0, .06)], gd, 14)      # 房
+    Q = B @ T((0, -.335, .02)) @ R(90, 'X')                              # 正面に、湯気の立つカップの紋
+    w = mat('#fff6e0', .6, emit=.5)
+    cyl(Q, .15, -.02, .012, w, 32)
+    red = mat('#b3261a', .6)
+    kit.prism([(-.075, .02), (.055, .02), (.035, -.07), (-.055, -.07)], .012, .026, red, Q, .004)
+    tube([(.055, .005, .02), (.088, -.005, .02), (.083, -.038, .02), (.046, -.045, .02)], .009, red, Q)
+    for x in (-.04, .015):
+        tube([(x, .045, .02), (x + .016, .065, .02), (x - .004, .085, .02), (x + .012, .105, .02)], .007, red, Q)
+    for s in (-1, 1):                                                     # 分けた店の、小さなちょうちん
+        for z, c in ((1.1, '#ffd48a'), (.79, '#ffb45e'), (.48, '#ffd48a')):
+            L0 = N @ T((s * .66, -.1, z))
+            tube([(-s * .12, .1, .15), (0, 0, .15)], .014, gd, L0)
+            paper(L0, .095, .2, c, .35)
+
+
 ITEMS = dict(
     drip_statue=(drip_statue, (-1.1, L), 0), tamper=(tamper, (0, L), 0), stampbook=(stampbook, (1.1, L), 0), luckycoin=(luckycoin, (2.2, L), 0),
     rushbell=(rushbell, (3.3, L), 0), megaphone=(megaphone, (RT, -3.3), 0), madeleine=(madeleine, (RT, -2.2), 0), holecake=(holecake, (RT, -1.1), 0),
@@ -668,5 +709,5 @@ ITEMS = dict(
     toolbox=(toolbox, (-3.75, L), 0), triblend=(triblend, (-4.5, L), 0), lifetrophy=(lifetrophy, (4.4, L), 0), crown=(crown, (RT, -4.4), 0), appshield=(appshield, (RT, -4.4), 0),
     notebook=(notebook, (RT, 3.5), 0), hq=(hq, (RT, 4.95), 0), blueprint=(blueprint, (RT, 5.85), 0),
     ooroaster=(ooroaster, (SIDE, -5.25), 0), pipeline=(pipeline, (SIDE, -4.15), 0), threads=(threads, (SIDE, -3.05), 0), ctltower=(ctltower, (SIDE, -1.95), 0),
-    thanks=(thanks, (RT, 3.5), 0), pigeon=(pigeon, (RT, 3.5), 0), conductor=(conductor, (SIDE, -1.95), 0),
+    thanks=(thanks, (RT, 3.5), 0), pigeon=(pigeon, (RT, 3.5), 0), conductor=(conductor, (SIDE, -1.95), 0), chochin=(chochin, (SIDE, -1.95), 0),
 )
