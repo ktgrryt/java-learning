@@ -341,7 +341,8 @@ public final class ProgressLoadCheck {
                 + "\"quizChoices\":{\"50-4#5\":1,\"50-4#4\":2},"
                 + "\"quizPlans\":{\"50-4#5\":{\"level\":3,\"at\":\"2026-08-01\"},"
                 + "\"50-4#4\":{\"level\":2,\"at\":\"2026-08-01\"}},"
-                + "\"quizBookmarks\":[\"50-4#5\",\"50-4#4\"]}");
+                + "\"quizBookmarks\":[\"50-4#5\",\"50-4#4\"],"
+                + "\"cafe\":{\"economyVersion\":2,\"rewardedQuizzes\":[\"50-4#5\",\"50-4#4\"]}}");
 
         ProgressStore store = new ProgressStore(file);
         ok("差し替えた問いの回答は消える", store.quizChoice("50-4", 5) == null);
@@ -349,6 +350,12 @@ public final class ProgressLoadCheck {
         ok("ほかのクイズの回答は残る", store.quizChoice("50-4", 4) == 2);
         ok("ほかのクイズのしおりは残る", store.isQuizBookmarked("50-4", 4));
         ok("★は動かない", store.clearedIds().contains("50-4#q"));
+        ProgressStore tips = new ProgressStore(file);
+        ProgressStore.CafeLearningProgress none = new ProgressStore.CafeLearningProgress(0, 0);
+        ok("差し替えた問いに初めて正解したら、チップが出る",
+                tips.recordQuiz("50-4", 5, 0, true, none).cash() > 0);
+        ok("答えたことのあるクイズでは、チップは出ない",
+                tips.recordQuiz("50-4", 4, 0, true, none).cash() == 0);
 
         store.flushNow();
         Map<String, Object> saved = MiniJson.parseObject(read(file));

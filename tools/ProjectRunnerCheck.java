@@ -99,7 +99,16 @@ public final class ProjectRunnerCheck {
             require(timedOut.started() && timedOut.timedOut() && !timedOut.allPass(),
                     "timeoutが検出されませんでした: " + timedOut);
 
-            // 初めて動かすときだけ、部品の取得を見込んだ長い上限を使う。一度動けば普段の上限へ戻る。
+            // コマンドが無いのは、学習者のコードの失敗ではない。「始められなかった」と返すこと。
+            ProjectSpec missing = new ProjectSpec(
+                    "missing-command-check", source, List.of("reference"), List.of(editable),
+                    List.of("jq-no-such-command"), 5, 5, "起動できないと分かること");
+            ProjectRunner.Result notStarted = runner.run(missing, Map.of("app/Main.txt", "completed\n"));
+            require(!notStarted.started() && !notStarted.allPass() && !notStarted.error().isEmpty(),
+                    "無いコマンドが「テストの失敗」になりました: " + notStarted);
+
+            // 初めて動かすときだけ、部品の取得を見込んだ長い上限を使う。一度通れば普段の上限へ戻る。
+            // コンパイルエラーなどですぐ失敗した回は、まだ取得が済んでいないので数えない。
             Path firstSource = Files.createTempDirectory("jq-project-first-run-");
             try {
                 write(firstSource, "app/Main.txt", "starter\n");
@@ -107,6 +116,12 @@ public final class ProjectRunnerCheck {
                 ProjectSpec firstRun = new ProjectSpec(
                         "first-run-check", firstSource, List.of(), List.of(editable),
                         List.of("/bin/sh", "slow.sh"), 1, 20, "初回だけ長く待つこと");
+                write(firstSource, "broken.sh", "exit 1\n");
+                ProjectRunner.Result broken = runner.run(new ProjectSpec(
+                        "first-run-broken", firstSource, List.of(), List.of(editable),
+                        List.of("/bin/sh", "broken.sh"), 1, 20, "すぐ失敗すること"),
+                        Map.of("app/Main.txt", "completed\n"));
+                require(broken.started() && !broken.allPass(), "失敗する提出が通りました: " + broken);
                 ProjectRunner.Result first = runner.run(firstRun, Map.of("app/Main.txt", "completed\n"));
                 require(first.allPass() && !first.timedOut(),
                         "初回の長い上限が使われませんでした: " + first);

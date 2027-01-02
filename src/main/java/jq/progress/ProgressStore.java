@@ -1412,11 +1412,28 @@ public final class ProgressStore {
                     today,
                     hintsRevealed.getOrDefault(taskKey, 0),
                     attempts.getOrDefault(taskKey, 1)));
+            startReviewPlanFromClear(taskKey);
         }
         clearDates.add(today);
         cafe.refreshCafeAchievements();
         saveSoon();
         return isNew;
+    }
+
+    /**
+     * クリアより前の失敗で作られた復習の予定を、クリアした日から数え直す。
+     *
+     * <p>予定の起点はその失敗の日なので、別の日にクリアすると、クリアした時点でもう期限を
+     * 過ぎている。そのままだと、解いた直後に「復習の期限」として出てしまう。</p>
+     */
+    private void startReviewPlanFromClear(String taskKey) {
+        ReviewPlan plan = reviewPlans.get(taskKey);
+        Cleared c = cleared.get(taskKey);
+        if (plan != null && c != null && isDate(c.clearedAt())
+                && plan.lastAt().compareTo(c.clearedAt()) < 0) {
+            reviewPlans.put(taskKey, new ReviewPlan(
+                    plan.level(), c.clearedAt(), plan.lastFailAt(), plan.cleanRun()));
+        }
     }
 
     /**
@@ -1977,6 +1994,8 @@ public final class ProgressStore {
             reviewPlans.put(migrateTaskKey(id),
                     new ReviewPlan(level, lastAt, lastFailAt, cleanRun));
         });
+        // 2027-01-01 までの記録には、クリアより前の日から数えた予定が残っている
+        cleared.keySet().forEach(this::startReviewPlanFromClear);
         // クイズの予定も最初から "レッスンID#番号" なので読み替えは要らない
         MiniJson.obj(root, "quizPlans").forEach((id, v) -> {
             if (!(v instanceof Map)) {
@@ -2018,7 +2037,7 @@ public final class ProgressStore {
         }
 
         if (hasCafeState) {
-            cafe.loadFrom(root, this::migrateTaskKey);
+            cafe.loadFrom(root, this::migrateTaskKey, quizChoices.keySet());
         } else {
             cafe.migrateFromLearning();
         }

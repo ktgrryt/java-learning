@@ -85,18 +85,19 @@
   }
 
   /**
-   * コードブロック。```java だけ色付けし、言語指定なしのブロック（出力例や図）は
-   * そのまま出す。出力例に色が付くと「これもコードなのか」と誤解させてしまうため。
+   * コードブロック。```java と ```sql だけ色付けしてコードの面に載せ、言語指定なしの
+   * ブロック（出力例や図）はそのまま出す。出力例に色が付くと「これもコードなのか」と誤解させてしまうため。
    */
   function codeBlock(lang, lines) {
     var code = lines.join('\n');
-    var isJava = lang === 'java';
-    var html = isJava ? global.JQHighlight.java(code)
-      : lang === 'sql' ? global.JQHighlight.sql(code) : global.JQHighlight.plain(code);
+    var isSql = lang === 'sql';
+    var isCode = lang === 'java' || isSql;
+    var html = lang === 'java' ? global.JQHighlight.java(code)
+      : isSql ? global.JQHighlight.sql(code) : global.JQHighlight.plain(code);
     // 教材のコードはほとんどがJavaなので、Javaのときは名前を出さない（毎回出ると目次より目立つ）
     var label = lang === '' || lang === 'java' ? '' : '<div class="code-lang">' + esc(lang) + '</div>';
     return '<div class="code-block">' + label
-      + '<pre class="code' + (isJava ? '' : ' code-plain') + '"><code>' + html
+      + '<pre class="code' + (isCode ? '' : ' code-plain') + '"><code>' + html
       + '</code></pre></div>';
   }
 

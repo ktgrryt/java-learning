@@ -10,6 +10,7 @@
  *   - `{` `(` `[` を自動で閉じる。**自動で足した**閉じ記号の前でだけ、打った閉じ記号は
  *     重複させず通り抜ける（ひな形や自分で書いた閉じ記号の前では、打った文字がそのまま入る）
  *   - `"` も自動で閉じる。ただし文字列やテキストブロック（`"""`）の中では足さない
+ *   - ⌘/Ctrl + / で行コメントを付け外しする。書き方は言語ごとに変える（COMMENTS）
  *   - 書きかけの語から補完候補を出す（complete.js）。Tab で選んだ候補を入れる
  */
 (function (global) {
@@ -23,6 +24,17 @@
   // Javaの `char` にしか使わないのに、コメントの `don't` のような書き方で
   // 勝手に2個入るほうが煩わしいため
   var QUOTES = { '"': true };
+  // 行コメントの書き方 [始まり, 終わり]。ここに無い言語（JSON・ただの文字）にはコメントが無い
+  var COMMENTS = {
+    java: ['//', ''],
+    sql: ['--', ''],
+    xml: ['<!--', '-->'],
+    markdown: ['<!--', '-->'],
+    properties: ['#', ''],
+    yaml: ['#', ''],
+    shell: ['#', ''],
+    dockerfile: ['#', '']
+  };
   var liveEditors = [];
   var pruneScheduled = false;
 
@@ -382,6 +394,9 @@
       return;
     }
 
+    // ここから下は書き換える操作。参照専用の欄では何もせず、Tab もふつうに次の部品へ移す
+    if (el.readOnly) { return; }
+
     // ⌘/Ctrl + / で行コメントの付け外し。ひな形の「コメントを外して使う」行を1行ずつ
     // 消さずに済むようにする
     if (mod && e.key === '/') {
@@ -524,10 +539,14 @@
   };
 
   /**
-   * カーソルのある行（選択中ならその全行）の `//` を付け外しする。
+   * カーソルのある行（選択中ならその全行）のコメント（→ COMMENTS）を付け外しする。
    * 空行を除いた全部の行に付いていれば外し、1行でも付いていなければ付ける。
    */
   Editor.prototype._toggleComment = function () {
+    var mark = COMMENTS[this.language];
+    if (!mark) { return; }
+    var open = mark[0];
+    var close = mark[1];
     var el = this.input;
     var value = el.value;
     var from = value.lastIndexOf('\n', el.selectionStart - 1) + 1;
@@ -540,11 +559,20 @@
     var lines = value.slice(from, to).split('\n');
     var filled = lines.filter(function (l) { return l.trim() !== ''; });
     if (!filled.length) { return; }
-    var off = filled.every(function (l) { return /^\s*\/\//.test(l); });
+    var commented = function (l) {
+      var body = l.trim();
+      return body.indexOf(open) === 0
+        && (!close || (body.length >= open.length + close.length && body.slice(-close.length) === close));
+    };
+    var off = filled.every(commented);
     var depth = Math.min.apply(null, filled.map(function (l) { return /^\s*/.exec(l)[0].length; }));
     var changed = lines.map(function (l) {
       if (l.trim() === '') { return l; }
-      return off ? l.replace(/^(\s*)\/\/ ?/, '$1') : l.slice(0, depth) + '// ' + l.slice(depth);
+      if (!off) { return l.slice(0, depth) + open + ' ' + l.slice(depth) + (close ? ' ' + close : ''); }
+      var at = l.indexOf(open);
+      var body = l.slice(at + open.length).replace(/^ /, '');
+      if (close) { body = body.slice(0, body.lastIndexOf(close)).replace(/ $/, ''); }
+      return l.slice(0, at) + body;
     }).join('\n');
 
     var single = el.selectionStart === el.selectionEnd;

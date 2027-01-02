@@ -276,6 +276,8 @@ public final class AchievementCheck {
         check("全問制覇で、感謝の手紙が自動で届く", ownsLetter(p), true);
         ProgressStore.CafeAward fresh = p.rewardTask(ZERO, "t0#1");
         check("感謝の手紙は、新しい問題の正解にも付く", fresh.itemEvents().stream().anyMatch(e -> e.contains("感謝の手紙")), true);
+        check("初めて解いたその日の復習では、手紙はもう届かない（同じ問題は1日1回）",
+                p.rewardEarlyReview(ZERO, "t0#1", true).cash() == 0, true);
         double before = cafeCash(p);
         ProgressStore.CafeAward review = p.rewardReview(ZERO, "t1#1", true);
         check("感謝の手紙は、たくさん持っていれば上限の5京コインを復習に足す（倍率も掛かる）",

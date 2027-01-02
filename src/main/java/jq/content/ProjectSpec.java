@@ -10,7 +10,7 @@ import java.util.Map;
  * 既存labを一時コピーして、複数ファイルを編集・検証する問題の定義。
  * sourceDir と除外対象はサーバー側だけが使い、ブラウザへは渡さない。
  *
- * @param firstRunTimeoutSeconds まだ一度も終わりまで動いていないときの上限。サーバーやライブラリの
+ * @param firstRunTimeoutSeconds まだ一度も検証に通っていないときの上限。サーバーやライブラリの
  *                               取得（Open Libertyで約400MB）を、解答の時間切れと取り違えないため
  */
 public record ProjectSpec(

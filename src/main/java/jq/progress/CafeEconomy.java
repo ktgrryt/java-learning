@@ -356,7 +356,8 @@ final class CafeEconomy {
         return value instanceof Number n ? coins(Math.max(0.0, n.doubleValue())) : fallback;
     }
 
-    void loadFrom(Map<String, Object> root, UnaryOperator<String> taskKeyMigration) {
+    void loadFrom(Map<String, Object> root, UnaryOperator<String> taskKeyMigration,
+                  Set<String> answeredQuizzes) {
         Map<String, Object> cafe = MiniJson.obj(root, "cafe");
         cafeCash = coinsOf(cafe, "cash", 0);
         cafeCups = longOf(cafe, "cups", 0);
@@ -495,6 +496,9 @@ final class CafeEconomy {
                 rewardedQuizzes.add(s);
             }
         }
+        // 問いを差し替えた・別の場所へ移したクイズの番号には、いま別の問いがある。
+        // 回答の記録が無い番号は「まだ答えていない」なので、初回のチップを払えるようにする
+        rewardedQuizzes.retainAll(answeredQuizzes);
         MiniJson.obj(cafe, "quizTips").forEach((lessonId, tip) -> {
             if (tip instanceof Number n) {
                 cafeQuizTips.put(lessonId, n.doubleValue());
@@ -935,6 +939,11 @@ final class CafeEconomy {
         cafeQuizTips.put(lessonIdOf(taskKey), quizTipWorth(learning));
         long cups = cupsPerNetworkOrderWithUpgrades();
         double cash = cafeCashForCups(cups, learning);
+        if (thanksCash(cafeCash) > 0) {
+            // 感謝の手紙は同じ問題から1日1回。解いたその日の復習で、もう一度届かないようにする
+            rollReviewPayDay();
+            cafeReviewPaidTasks.add(taskKey);
+        }
         return afterAnswer(
                 addCafeReward("task", cash, cups, taskKey, false, taskKey.equals(cafeJustOvercame), false),
                 taskKey, true);

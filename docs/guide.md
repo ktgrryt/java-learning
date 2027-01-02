@@ -2732,11 +2732,11 @@ SQLを書いて、本物のデータベースで動かす問題です。`content
 | キー | 説明 |
 |---|---|
 | `source` | リポジトリの `labs/` 以下にある既存lab。絶対パスや `..` は不可 |
-| `exclude` | 画面表示と一時コピーの両方から除外する相対パス。模範解答ディレクトリも指定する |
+| `exclude` | 画面表示と一時コピーの両方から除外する相対パス。模範解答ディレクトリも指定する。`source` の中に別の問題のlabがあるときは、そのフォルダも指定する（忘れると起動時に止まる） |
 | `editableFiles` | 学習者が変更できるファイルと、サーバーだけが読む対応する模範解答 |
 | `command` | `mvn`、`gradle`、またはlab内の固定script。学習者は変更できない |
 | `timeoutSeconds` | 1〜60秒。省略時は30秒 |
-| `firstRunTimeoutSeconds` | アプリを起動してから、そのlabが一度も終わりまで動いていないときの上限（省略可。`timeoutSeconds`〜600秒）。Mavenを使うlabには必ず書く。初回はライブラリやサーバーの取得があり、Open Libertyは約400MBなので、60秒では55Mbpsほどの回線が無いと間に合わない。目安はLibertyが600、それ以外が300 |
+| `firstRunTimeoutSeconds` | アプリを起動してから、そのlabが一度も検証に通っていないときの上限（省略可。`timeoutSeconds`〜600秒）。Mavenを使うlabには必ず書く。初回はライブラリやサーバーの取得があり、Open Libertyは約400MBなので、60秒では55Mbpsほどの回線が無いと間に合わない。目安はLibertyが600、それ以外が300 |
 | `verification` | 提出前に見せる受け入れ条件。コマンドの内部実装ではなく、何を確認するかを書く |
 
 画面のファイル一覧はフォルダの木で見せ、編集対象以外のテキストファイルも参照専用として並べます。
@@ -2803,7 +2803,7 @@ HTTP、JFR、containerを実際に起動し、その生存期間やポートを�
 固定値だけを使えます。両runtimeで同じCLI互換範囲を使える課題は`docker-or-podman`を指定します。
 ランナーは接続可能で必要imageも揃ったruntimeを選び、固定scriptへ`JQ_CONTAINER_RUNTIME`として
 `docker`または`podman`を渡します。container問題では`requiredImages`も宣言します。imageが無ければ
-自動pullせず、両runtimeの準備コマンドを表示します。外部環境不足はコードの不正解や復習成績として記録しません。
+自動pullせず、両runtimeの準備コマンドを表示します。外部環境不足はコードの不正解や復習成績として記録せず、提出回数（`attempts`）にも数えません。
 
 実行scriptは編集対象にせず、必ず成功・失敗・TERM・INTでserver/containerを片付ける`trap`を持たせます。
 ランナーが作る`JQ_LAB_PORT`と`JQ_LAB_RUN_ID`を使い、固定ポートや固定container名を共有しません。

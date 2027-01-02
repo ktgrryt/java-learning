@@ -152,6 +152,10 @@ public final class UpdateCheck {
             HttpResponse<InputStream> response =
                     client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
             int status = response.statusCode();
+            if (status != 200) {
+                // 読まない本文を閉じておかないと、client を閉じるときに送り終わるのを待ち続ける
+                response.body().close();
+            }
 
             if (status == 304) {
                 // 前回と同じ。latest はそのまま使える

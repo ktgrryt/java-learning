@@ -148,7 +148,40 @@ public final class ContentLoader {
         if (parts.isEmpty()) {
             throw new IllegalStateException("章が1つも読み込めませんでした (" + contentDir.toAbsolutePath() + ")");
         }
+        requireNestedLabsExcluded(parts);
         return new Curriculum(parts);
+    }
+
+    /**
+     * labのフォルダの中に別の問題のlabがあるなら、{@code exclude} に書いてあることを確かめる。
+     * 書き忘れると、関係のない問題のファイルが一覧に並び、実行する場所にも入る。
+     */
+    private static void requireNestedLabsExcluded(List<CurriculumPart> parts) {
+        Map<Path, String> labs = new LinkedHashMap<>();
+        List<Map.Entry<String, ProjectSpec>> specs = new ArrayList<>();
+        for (CurriculumPart part : parts) {
+            for (Chapter chapter : part.chapters()) {
+                for (Lesson lesson : chapter.lessons()) {
+                    for (Task task : lesson.tasks()) {
+                        if (!task.isMultiFile()) continue;
+                        String key = Lesson.taskKey(lesson.id(), task.id());
+                        labs.putIfAbsent(task.workspace().sourceDir(), key);
+                        specs.add(Map.entry(key, task.workspace()));
+                    }
+                }
+            }
+        }
+        for (Map.Entry<String, ProjectSpec> entry : specs) {
+            Path source = entry.getValue().sourceDir();
+            labs.forEach((other, otherKey) -> {
+                if (other.equals(source) || !other.startsWith(source)) return;
+                String nested = source.relativize(other).toString().replace('\\', '/');
+                if (!isProjectExcluded(nested, entry.getValue().excludedPaths())) {
+                    throw new IllegalStateException(entry.getKey() + " の exclude に " + nested
+                            + " を足してください（" + otherKey + " のlabなので、この問題には出しません）");
+                }
+            });
+        }
     }
 
     private Chapter parseChapterFile(String fileName, String partId, int number, int partNumber,

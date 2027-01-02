@@ -494,7 +494,7 @@
     var saved = null;
     try { saved = localStorage.getItem('jq-last-lesson'); } catch (e) { /* 使えなくても困らない */ }
     var lesson = saved && findLesson(saved);
-    if (lesson && !lesson.cleared && routeLessons(activeRoute()).indexOf(lesson) >= 0) { return saved; }
+    if (lesson && lessonPending(lesson) && routeLessons(activeRoute()).indexOf(lesson) >= 0) { return saved; }
     return firstTodo();
   }
 
@@ -557,6 +557,7 @@
         ch.clearedCount = u.clearedCount;
         // 3層の到達状況。数え方はサーバーにしかないので、来た値をそのまま入れ替える
         if (u.layers) { ch.layers = u.layers; }
+        if (u.rubric) { ch.rubric = u.rubric; }
       }
     });
 
@@ -2409,6 +2410,9 @@
    */
   var REVIEW_WEIGHT_SCALE = 4;
 
+  /** 苦手度の上限（`ProgressStore.MAX_REVIEW_WEIGHT` と同じ。8点）。 */
+  var REVIEW_WEIGHT_MAX = 8 * REVIEW_WEIGHT_SCALE;
+
   function reviewWeightPoints(weight) {
     return Number(weight || 0) / REVIEW_WEIGHT_SCALE;
   }
@@ -2495,7 +2499,7 @@
    */
   function reviewSortWeight(entry) {
     return entry.kind === 'quiz'
-      ? (entry.result.correct ? 0 : REVIEW_WEIGHT_SCALE)
+      ? (entry.result.correct ? 0 : REVIEW_WEIGHT_MAX)
       : entry.weight;
   }
 
@@ -5764,7 +5768,7 @@
     if (!live) { return; }
     var gain = document.createElement('i');
     gain.className = 'cafe-passive-gain';
-    gain.textContent = '+' + numberText(total);
+    gain.textContent = '+' + cafeNumberText(total);
     live.appendChild(gain);
     setTimeout(function () { if (gain.parentNode) { gain.parentNode.removeChild(gain); } }, 1300);
   }
@@ -8428,21 +8432,24 @@
     var task = findTask(lesson, taskId);
     var next = revealedHintCount(taskId);
     if (next >= task.hintCount) { return; }
-    api('hint', { lessonId: currentId, taskId: taskId, index: next })
+    var at = taskScreen(taskId);
+    api('hint', { lessonId: at.lessonId, taskId: taskId, index: next })
       .then(function (res) {
-        appendHint(taskId, res.index, res.text, isReviewing() ? 'open' : null);
-        showInTaskFocus(document.querySelector('#hints-' + taskId + ' [data-hint="' + res.index + '"]'));
         task.hintsRevealed = res.hintsRevealed;
         // 手元にも残しておく（このレッスンを開き直したときに再取得しないため）
         task.revealedHints = task.revealedHints || [];
         task.revealedHints[res.index] = res.text;
+        // 待つあいだに移った先の、同じ番号の別の問題へヒントを出さない
+        if (!isTaskScreen(at)) { return; }
+        appendHint(taskId, res.index, res.text, isReviewing() ? 'open' : null);
+        showInTaskFocus(document.querySelector('#hints-' + taskId + ' [data-hint="' + res.index + '"]'));
         var btn = document.querySelector('#task-' + taskId + ' .hint-btn');
         var left = task.hintCount - res.hintsRevealed;
         btn.textContent = hintButtonLabel(left, task.hintCount);
         btn.disabled = left <= 0;
-        if (res.solutionUnlocked) { maybeShowSolutionButton(currentId, taskId); }
+        if (res.solutionUnlocked) { maybeShowSolutionButton(at.lessonId, taskId); }
       })
-      .catch(function (e) { showError(e, taskId); });
+      .catch(function (e) { showError(e, at); });
   }
 
   /** 模範解答カードを見える位置まで送り、必要なら目印のハイライトを1回だけ当てる。 */
@@ -8552,6 +8559,7 @@
     }
     if (row.dataset.loading === '1') { return; }
     row.dataset.loading = '1';
+    var at = taskScreen(taskId);
     api('solution', { lessonId: lessonId, taskId: taskId })
       .then(function (res) {
         delete row.dataset.loading;
@@ -8645,7 +8653,7 @@
         if (!row.querySelector('.card-solution') && !row.querySelector('[data-role="solution"]')) {
           row.remove();
         }
-        showError(e, taskId);
+        showError(e, at);
       });
   }
 
@@ -10892,7 +10900,13 @@
     reviewJustFinished = false;
     reviewRun = null;
     clearReviewRun();   // 出題の元（クリア済み）が変わるので、途中のセットは成り立たない
-    try { localStorage.removeItem('jq-last-lesson'); } catch (e) { /* 同上 */ }
+    try {
+      localStorage.removeItem('jq-last-lesson');
+      // 「もう見せた」の控えも前の記録のもの。残すと、別の記録を読み込んだだけで開店の演出が出たり、
+      // 全問制覇した記録を読み込んでも手紙が出なかったりする
+      localStorage.removeItem(CAFE_SEEN_LEVEL_KEY);
+      localStorage.removeItem(THANKS_READ_KEY);
+    } catch (e) { /* 同上 */ }
     clearCoinLog();
     goHome();
     syncCafePassiveMode();

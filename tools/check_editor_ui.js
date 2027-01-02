@@ -1010,6 +1010,50 @@ const KEYS = {
       `stdin付きサンプル（${stdinLesson}）でも入力の変更で「元に戻す」が出て復元できる`, stdinFlow);
   }
 
+  // ── コメントの書き方は言語ごと・参照専用の欄は Tab で出られる（2027-01）──────────────
+  const kinds = await ev(`(() => {
+    const out = {};
+    [['sql', '  SELECT 1;'], ['xml', '<a>1</a>'], ['properties', 'a=1'], ['json', '{"a": 1}']].forEach(k => {
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const ed = new window.JQEditor(host, { language: k[0] });
+      ed.setValue(k[1]);
+      ed.input.focus();
+      const press = () => ed.input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '/', ctrlKey: true, bubbles: true, cancelable: true }));
+      press();
+      const on = ed.getValue();
+      press();
+      out[k[0]] = [on, ed.getValue() === k[1]];
+      host.remove();
+    });
+    return out;
+  })()`);
+  check(JSON.stringify(kinds) === JSON.stringify({
+    sql: ['  -- SELECT 1;', true], xml: ['<!-- <a>1</a> -->', true],
+    properties: ['# a=1', true], json: ['{"a": 1}', true] }),
+    '行コメントは言語に合った書き方で付き、もう一度押すと元へ戻る（JSONには付けない）', kinds);
+  await ev(`(() => {
+    const host = document.createElement('div');
+    host.id = 'readonlyProbe';
+    document.body.appendChild(host);
+    const ed = new window.JQEditor(host, { language: 'java' });
+    ed.setValue('int a = 1;');
+    ed.input.readOnly = true;
+    ed.input.focus();
+  })()`);
+  await key('(');
+  await ctrlSlash();
+  await tab();
+  const readonlyProbe = await ev(`(() => {
+    const ta = document.querySelector('#readonlyProbe .editor-input');
+    const out = { value: ta.value, left: document.activeElement !== ta };
+    document.getElementById('readonlyProbe').remove();
+    return out;
+  })()`);
+  check(readonlyProbe.value === 'int a = 1;' && readonlyProbe.left,
+    '参照専用の欄は打っても変わらず、Tab で外へ出られる', readonlyProbe);
+
   const heightErrors = await ev(`window.__jqErrors || []`);
   check(heightErrors.length === 0, '高さを変えた画面でも例外が出ていない', heightErrors);
 

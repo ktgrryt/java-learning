@@ -1002,7 +1002,7 @@ def track(k):
 
 
 def stands(n):
-    """その店に立ちうる設備。買えるのは、店のランクまでの品だけ。"""
+    """席への道を引くときによける設備。店のランクまでの品だけを見る（それより上の品も置けるが、道はよけない）。"""
     return [k for t in GEAR.values() for k in t[:n] if k not in AWAY]
 
 
@@ -1521,12 +1521,15 @@ def index(a):
     props_, decor_ = rows('props'), rows('decor')
     # ランク → 系統（か品の名前） → 絵のシートの位置から動かす量
     slots = dict(rug=(decor.RUG, 'striperug persian starrug mosaicfloor'), floor=(decor.FLOOR, 'gramophone aquarium grandpiano bigtree'), mat=(AWAY['mat'][0], 'mat'))
+    # 設備は店のランクより先に買えるし、模様替えで前の店にも戻せるので、どの店にも全部の置き場所を書く
+    # （ランク2〜4の大きな記念品だけは客席に決まった場所が無く、絵のシートの共通の置き場所に立つ）
+    placeable = [k for t in GEAR.values() for k in t if k not in AWAY]
     shift = {}
     for n in range(1, 18):
         o = stage.project(0, 0)
         shift[n] = {}
         for t, was, names, p in ([(t, *slots[t], p) for t, p in interiors.SPOTS[n].items() if t in slots]
-                                 + [(k, SPOTS[track(k)], k, spot(k, n)[0]) for k in stands(n)]):
+                                 + [(k, SPOTS[track(k)], k, spot(k, n)[0]) for k in placeable if spot(k, n)[0]]):
             q = stage.project(p[0] - was[0], p[1] - was[1], stall.GROUND.translation.z if n == 1 else 0)     # 絵は店内の床の高さで描いてある
             shift[n].update({k: [round(v - w) for v, w in zip(q, o)] for k in names.split()})
     fronts_ = {}

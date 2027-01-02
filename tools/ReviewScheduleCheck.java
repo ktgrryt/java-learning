@@ -142,6 +142,37 @@ public final class ReviewScheduleCheck {
             ok("何度失敗しても期限切れのまま残る", r.reviewDue("u#1").overdue());
             eq("期限は動いていない", r.reviewDue("u#1").daysUntilDue(), -29);
 
+            // ── クリアする前の失敗は、期限の起点にしない（2027-01-01）──────────────
+            // 起点にすると、別の日にクリアした時点でもう期限切れになり、その日のうちに
+            // 「期限が来た復習」の満額を受け取れてしまう
+            Path before = dir.resolve("k.json");
+            String today = jq.progress.LearningDay.todayText();
+            String past = jq.progress.LearningDay.today().minusDays(4).toString();
+            ProgressStore k = new ProgressStore(before);
+            k.recordAttempt("k#1");
+            k.recordMasterySubmission("k#1", false);
+            k.flushNow();
+            Files.writeString(before, Files.readString(before).replace(today, past));
+            k = new ProgressStore(before);
+            k.recordAttempt("k#1");
+            k.recordMasterySubmission("k#1", true);
+            k.markCleared("k#1");
+            eq("4日前に失敗した問題も、今日クリアしたら期限は翌日", k.reviewDue("k#1").daysUntilDue(), 1);
+            ok("クリアした日の復習は、期限の来た復習にならない",
+                    !k.recordMasterySubmission("k#1", true, REVIEW).duePassed());
+
+            // 直す前の版が残した「クリアより前から数えた予定」も、読み込むときに直す
+            ProgressStore stale = new ProgressStore(dir.resolve("l.json"));
+            stale.recordAttempt("k#1");
+            stale.recordAttempt("k#1");
+            stale.markCleared("k#1");
+            stale.flushNow();
+            Files.writeString(dir.resolve("l.json"), Files.readString(dir.resolve("l.json"))
+                    .replace("\"reviewPlans\":{}", "\"reviewPlans\":{\"k#1\":{\"level\":0,\"at\":\""
+                            + past + "\",\"failAt\":\"" + past + "\",\"clean\":0}}"));
+            eq("前の版の記録でも、クリアした日から数える",
+                    new ProgressStore(dir.resolve("l.json")).reviewDue("k#1").daysUntilDue(), 1);
+
             // 最上位まで進むと4か月ごと
             ProgressStore t = new ProgressStore(dir.resolve("d.json"));
             t.markCleared("v#1");

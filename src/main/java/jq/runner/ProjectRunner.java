@@ -28,8 +28,8 @@ public final class ProjectRunner {
     public static final int FILE_LIMIT_CHARS = 80_000;
     public static final int TOTAL_LIMIT_CHARS = 300_000;
     private static final int OUTPUT_LIMIT_BYTES = 60_000;
-    /** このアプリを起動してから、一度でも終わりまで動いたlab（→ {@link #timeoutSeconds}）。 */
-    private static final Set<Path> FINISHED_ONCE = ConcurrentHashMap.newKeySet();
+    /** このアプリを起動してから、一度でも検証に通ったlab（→ {@link #timeoutSeconds}）。 */
+    private static final Set<Path> PASSED_ONCE = ConcurrentHashMap.newKeySet();
 
     public Result run(ProjectSpec spec, Map<String, String> submittedFiles) {
         return run(spec, submittedFiles, Map.of());
@@ -145,12 +145,19 @@ public final class ProjectRunner {
         builder.environment().remove("BASH_ENV");
         builder.environment().remove("ENV");
 
+        // wrapperのbashは必ず起動できるので、コマンドが無いことは先に見ないと分からない
+        // （終了コード127の「テスト失敗」になり、学習者のコードのせいに見える）
+        if (!onPath(command.get(0), builder.environment().get("PATH"))) {
+            return new Result(false, false, false, -1, "", false,
+                    toolError(spec.command().get(0), "コマンドが見つかりません"), elapsedMs(startedAt));
+        }
+
         Process process;
         try {
             process = RunningProcesses.start(builder, workDir);
         } catch (IOException e) {
             return new Result(false, false, false, -1, "", false,
-                    toolError(spec.command().get(0), e), elapsedMs(startedAt));
+                    toolError(spec.command().get(0), e.getMessage()), elapsedMs(startedAt));
         }
         OutputPump pump = new OutputPump(process.getInputStream());
         pump.start();
@@ -159,7 +166,7 @@ public final class ProjectRunner {
         try {
             if (process.waitFor(timeoutSeconds(spec), TimeUnit.SECONDS)) {
                 exitCode = process.exitValue();
-                FINISHED_ONCE.add(spec.sourceDir());
+                if (exitCode == 0) PASSED_ONCE.add(spec.sourceDir());
             } else {
                 destroyRoot(process);
                 closeProcessOutput(process);
@@ -184,22 +191,32 @@ public final class ProjectRunner {
      * 今回の上限。初めて動かすときは部品の取得があるので、長いほうを使う。
      *
      * <p>取得済みかどうかはMavenの保存先を見ないと分からないため、「このアプリを起動してから、
-     * 一度でも終わりまで動いたか」で代える。取得済みなのに長いほうを使っても、早く終わる実行の
-     * 待ち時間は変わらない。
+     * 一度でも検証に通ったか」で代える。コンパイルエラーなどで途中で終わった回は数えない ―
+     * テスト用の部品やサーバーの取得は、コンパイルのあとに始まる。取得済みなのに長いほうを
+     * 使っても、早く終わる実行の待ち時間は変わらない。
      */
     static int timeoutSeconds(ProjectSpec spec) {
-        return FINISHED_ONCE.contains(spec.sourceDir())
+        return PASSED_ONCE.contains(spec.sourceDir())
                 ? spec.timeoutSeconds() : spec.firstRunTimeoutSeconds();
     }
 
-    private static String toolError(String executable, IOException e) {
+    /** 名前だけのコマンド（mvn など）が {@code PATH} にあるか。パスで指定したものはここでは見ない。 */
+    private static boolean onPath(String executable, String path) {
+        if (executable.contains("/")) return true;
+        for (String directory : (path == null ? "" : path).split(java.io.File.pathSeparator)) {
+            if (!directory.isEmpty() && Files.isExecutable(Path.of(directory, executable))) return true;
+        }
+        return false;
+    }
+
+    private static String toolError(String executable, String reason) {
         if (executable.equals("mvn")) {
             return "Mavenを起動できません。Maven 3.9以降をインストールし、mvnをPATHへ追加してください。";
         }
         if (executable.equals("gradle")) {
             return "Gradleを起動できません。Gradleをインストールし、gradleをPATHへ追加してください。";
         }
-        return "検証コマンドを起動できません: " + e.getMessage();
+        return "検証コマンドを起動できません: " + reason;
     }
 
     private static long elapsedMs(long startedAt) {

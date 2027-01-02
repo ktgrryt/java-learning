@@ -3175,6 +3175,32 @@ const HELPERS = `window.__t = {
     check(moved.stillBusy && moved.back.indexOf('期待と違います') >= 0 && !moved.errors.length,
       '採点中に行って戻ってきたら、戻った画面に結果が出る', moved);
 
+    // ヒントも同じ。待つあいだに移った先の、同じ番号の別の問題へ出さない
+    await open('#' + other, SET_PORT);
+    const hintMoved = await ev(`(async () => {
+      const real = window.fetch;
+      let release;
+      const gate = new Promise(done => { release = done; });
+      window.fetch = (url, init) => real(url, init).then(res =>
+        String(url).indexOf('/api/hint') >= 0 ? gate.then(() => res) : res);
+      const hints = () => document.querySelectorAll('#hints-${TASK} [data-hint]').length;
+      const got = {};
+      document.querySelector('#task-${TASK} .hint-btn').click();
+      location.hash = '#${LESSON}';
+      await window.__t.sleep(500);
+      const before = hints();
+      release();
+      await window.__t.sleep(500);
+      got.leaked = hints() - before;
+      location.hash = '#${other}';
+      await window.__t.sleep(500);
+      got.kept = hints();
+      got.errors = window.__jqErrors.slice();
+      return got;
+    })()`);
+    check(hintMoved.leaked === 0 && hintMoved.kept === 1 && !hintMoved.errors.length,
+      'ヒントを待つあいだに移っても、移った先の問題には出ず、戻ると開いている', hintMoved);
+
     await openHeld('#review');
     const held = await ev(`(async () => {
       const m = window.__m, got = {}, solutions = ${JSON.stringify(solutions)};

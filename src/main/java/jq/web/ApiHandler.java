@@ -366,21 +366,23 @@ public final class ApiHandler implements HttpHandler {
         if (!review) {
             progress.saveCode(key, task.isMultiFile() ? MiniJson.write(projectFiles) : code);
         }
-        int attempts = progress.recordAttempt(key);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("lessonId", lessonId);
         result.put("taskId", taskId);
-        result.put("attempts", attempts);
 
+        // 道具が無くて始められなかった回は、提出にも失敗にも数えない（コードの不正解ではない）
         if (task.isProject()) {
             ProjectRunner.Result projectResult = projectRunner.run(task.project(), projectFiles);
             result.putAll(projectResult.toJson());
-            progress.recordPassed(key, projectResult.allPass() ? 1 : 0);
-            ProgressStore.ReviewOutcome outcome =
-                    progress.recordMasterySubmission(key, projectResult.allPass(), review);
-            if (projectResult.allPass()) {
-                addClearRewards(result, c, lesson, lessonId, taskId, key, outcome);
+            if (projectResult.started()) {
+                result.put("attempts", progress.recordAttempt(key));
+                progress.recordPassed(key, projectResult.allPass() ? 1 : 0);
+                ProgressStore.ReviewOutcome outcome =
+                        progress.recordMasterySubmission(key, projectResult.allPass(), review);
+                if (projectResult.allPass()) {
+                    addClearRewards(result, c, lesson, lessonId, taskId, key, outcome);
+                }
             }
             result.put("delta", statePresenter.delta(lessonId));
             return result;
@@ -390,6 +392,7 @@ public final class ApiHandler implements HttpHandler {
             RuntimeLabRunner.Result runtimeResult = runtimeLabRunner.run(task.runtimeLab(), projectFiles);
             result.putAll(runtimeResult.toJson());
             if (runtimeResult.available() && runtimeResult.started()) {
+                result.put("attempts", progress.recordAttempt(key));
                 progress.recordPassed(key, (int) runtimeResult.checks().stream()
                         .filter(RuntimeLabRunner.CheckResult::pass).count());
                 ProgressStore.ReviewOutcome outcome =
@@ -402,6 +405,7 @@ public final class ApiHandler implements HttpHandler {
             return result;
         }
 
+        result.put("attempts", progress.recordAttempt(key));
         if (task.isArtifact()) {
             ArtifactValidator.Result validation = ArtifactValidator.validate(task.artifact(), code);
             result.put("artifact", true);

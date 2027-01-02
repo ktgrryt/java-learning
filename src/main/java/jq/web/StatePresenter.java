@@ -124,7 +124,7 @@ final class StatePresenter {
      *
      * <p>章には{@code layers}（3層の到達状況）も載せる。絞ったので1章ぶんの計算で済み、
      * 「章末の問題を通したのに層の表示が変わらない」（再読み込みするまで古いままだった）
-     * が直る。{@code rubric} は画面に出さないので載せない。</p>
+     * が直る。{@code rubric} は設定の「学習の記録」が全章ぶんを足して出すので、同じ理由で載せる。</p>
      *
      * @param lessonId 影響を受けたレッスン。呼び出し前に実在を確かめてあること
      */
@@ -152,6 +152,7 @@ final class StatePresenter {
         cm.put("cleared", chapterComplete(c, chapter, cleared));
         cm.put("clearedCount", c.clearedCount(chapter, cleared));
         cm.put("layers", chapterLayers(c, chapter, cleared));
+        cm.put("rubric", chapterRubric(c, chapter, cleared));
 
         Map<String, Object> lm = new LinkedHashMap<>();
         lm.put("id", lesson.id());
