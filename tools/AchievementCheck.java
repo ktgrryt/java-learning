@@ -259,7 +259,7 @@ public final class AchievementCheck {
 
     /** ── 13. 全問制覇のあと: 感謝の手紙が届き、次の店を自分で建てられる。一度できるようになったことは、教材が増えても変わらない ── */
     private static void afterAllCleared() throws Exception {
-        int all = 680;
+        int all = 720;
         Path file = Files.createTempDirectory("jq-frontier-").resolve("progress.json");
         Files.writeString(file, lookProgress(all, "").replace("\"cash\":1000000", "\"cash\":6000000000000000000000"));
         ProgressStore p = new ProgressStore(file);
@@ -395,7 +395,7 @@ public final class AchievementCheck {
         for (String items : List.of("", "\"golden_bean\"", "\"rush_bell\"", "\"golden_bean\",\"rush_bell\"",
                 "\"golden_bean\",\"rush_bell\",\"espresso_synergy\",\"part_java_se\",\"meister_crown\"")) {
             Path file = Files.createTempDirectory("jq-usual-").resolve("progress.json");
-            Files.writeString(file, lookProgress(680, "\"ownedItems\":[" + items + "],"));
+            Files.writeString(file, lookProgress(720, "\"ownedItems\":[" + items + "],"));
             ProgressStore p = new ProgressStore(file);
             double usual = ((Number) cafeOf(p).get("usualTaskCash")).doubleValue();
             double total = 0;
@@ -410,14 +410,14 @@ public final class AchievementCheck {
     /** 王冠は、編クリアの記念品を8つとも集めた人にだけ現れる。 */
     private static void crownNeedsEveryRelic() throws Exception {
         Path file = Files.createTempDirectory("jq-relics-").resolve("progress.json");
-        Files.writeString(file, lookProgress(680, "").replace("\"cash\":1000000", "\"cash\":60000000000000000000"));
+        Files.writeString(file, lookProgress(720, "").replace("\"cash\":1000000", "\"cash\":60000000000000000000"));
         ProgressStore p = new ProgressStore(file);
         ProgressStore.CafeLearningProgress capstone =
                 new ProgressStore.CafeLearningProgress(3, 30, Set.of("business-capstone"));
         p.rewardReview(capstone, "t0#1", false);
         check("総合演習編だけを制覇すると、盾が現れる", has(p, "part_business_capstone"), true);
         check("総合演習編だけでは、王冠は現れない", has(p, "meister_crown"), false);
-        ProgressStore.CafeLearningProgress every = new ProgressStore.CafeLearningProgress(71, 680, ALL_PARTS);
+        ProgressStore.CafeLearningProgress every = new ProgressStore.CafeLearningProgress(71, 720, ALL_PARTS);
         p.rewardReview(every, "t1#1", false);
         for (String id : PART_ITEMS) {
             check("記念品がそろうまで、王冠は現れない", has(p, "meister_crown"), false);
@@ -431,25 +431,25 @@ public final class AchievementCheck {
     /** いまの教材を全部解いても届かない終盤プロジェクトは出さない。教材が増えたら、また出る。 */
     private static void unreachableInvestmentIsHidden(Path dir) throws Exception {
         Path file = dir.resolve("investment.json");
-        Files.writeString(file, lookProgress(824, "\"investmentLevel\":15,"));
+        Files.writeString(file, lookProgress(857, "\"investmentLevel\":15,"));
         ProgressStore p = new ProgressStore(file);
-        p.ensureCafeCompletionCatchUp(824, 824);
-        check("全824★では、★840の終盤プロジェクトを出さない", cafeOf(p).get("endgameInvestment") == null, true);
+        p.ensureCafeCompletionCatchUp(857, 857);
+        check("全857★では、★870の終盤プロジェクトを出さない", cafeOf(p).get("endgameInvestment") == null, true);
         check("出していない終盤プロジェクトは買えない", p.purchaseCafeInvestment().purchased(), false);
-        p.ensureCafeCompletionCatchUp(824, 839);
+        p.ensureCafeCompletionCatchUp(857, 869);
         check("★1つでも足りなければ出さない", cafeOf(p).get("endgameInvestment") == null, true);
-        p.ensureCafeCompletionCatchUp(824, 840);
-        check("教材が★840まで増えたら、また出る", cafeOf(p).get("endgameInvestment") != null, true);
-        p.ensureCafeCompletionCatchUp(808, 824);
+        p.ensureCafeCompletionCatchUp(857, 870);
+        check("教材が★870まで増えたら、また出る", cafeOf(p).get("endgameInvestment") != null, true);
+        p.ensureCafeCompletionCatchUp(841, 857);
         check("教材から消えた問題の★も、届くかどうかに数える", cafeOf(p).get("endgameInvestment") != null, true);
     }
 
     /** 早めの復習を {@code count} 問して、コンボ（C）とラッシュ（R）が当たった回を並べる。途中で一度読み直す。 */
     private static String reviewHits(String crown, int count) throws Exception {
         Path file = Files.createTempDirectory("jq-crown-").resolve("progress.json");
-        Files.writeString(file, lookProgress(680, "\"ownedItems\":[" + crown + "\"golden_bean\",\"rush_bell\"],"));
+        Files.writeString(file, lookProgress(720, "\"ownedItems\":[" + crown + "\"golden_bean\",\"rush_bell\"],"));
         ProgressStore p = new ProgressStore(file);
-        p.ensureCafeCompletionCatchUp(680, 680);
+        p.ensureCafeCompletionCatchUp(720, 720);
         Object fresh = List.of(cafeOf(p).get("comboNextIn"), cafeOf(p).get("rushCharge"), cafeOf(p).get("rushRemaining"));
         List<String> hits = new java.util.ArrayList<>();
         for (int i = 1; i <= count; i++) {
@@ -477,9 +477,9 @@ public final class AchievementCheck {
     /** 残高が {@code cash} の全問制覇した人に、早めの復習の枠を使い切ったあとの1問で届くコイン。 */
     private static double thanksFor(String cash, String items) throws Exception {
         Path file = Files.createTempDirectory("jq-thanks-").resolve("progress.json");
-        Files.writeString(file, lookProgress(680, "\"ownedItems\":[" + items + "],").replace("\"cash\":1000000", "\"cash\":" + cash));
+        Files.writeString(file, lookProgress(720, "\"ownedItems\":[" + items + "],").replace("\"cash\":1000000", "\"cash\":" + cash));
         ProgressStore p = new ProgressStore(file);
-        p.ensureCafeCompletionCatchUp(680, 680);
+        p.ensureCafeCompletionCatchUp(720, 720);
         for (int i = 0; i < 6; i++) {
             p.rewardEarlyReview(ZERO, "t" + i + "#1", false);
         }
