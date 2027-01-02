@@ -51,8 +51,8 @@ public final class CaseBatch {
      */
     private static final Pattern SHARED_OR_TIMED = Pattern.compile(
             "\\b(?:File\\w*|RandomAccessFile|PrintWriter|PrintStream|Formatter|Timer|Thread\\w*|"
-            + "Process\\w*|Runtime|nanoTime|currentTimeMillis|now|sleep|parallel\\w*|forName|"
-            + "getResource\\w*|ClassLoader)\\b");
+            + "Process\\w*|Runtime|nanoTime|currentTimeMillis|now|Clock|Date|Calendar|sleep|"
+            + "parallel\\w*|forName|getResource\\w*|ClassLoader)\\b");
 
     private CaseBatch() {
     }

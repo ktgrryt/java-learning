@@ -394,7 +394,7 @@ public final class JavaRunnerCheck {
         for (String plain : new String[] {
                 "import java.util.*; class Main { Scanner sc = new Scanner(System.in); }",
                 "import java.util.stream.Collectors; import java.io.BufferedReader; class Main { }",
-                "import java.time.format.DateTimeFormatter; class Main { RuntimeException e; }",
+                "import java.time.*; import java.time.format.DateTimeFormatter; class Main { LocalDate d = LocalDate.of(2026, 1, 1); RuntimeException e; }",
                 "class Main { // Thread と Files の話\n String s = \"java.nio.file.Files Thread\"; }"}) {
             require(CaseBatch.independent(plain, List.of()), "同時に走らせてよいコードです: " + plain);
         }
@@ -408,6 +408,9 @@ public final class JavaRunnerCheck {
                 "class Main { void a() { Thread.ofVirtual(); } }",
                 "class Main { long a = System.nanoTime(); }",
                 "import java.time.*; class Main { Object a = LocalDate.now(); }",
+                "import java.time.*; class Main { long a = Clock.systemUTC().millis(); }",
+                "import java.util.*; class Main { Object a = new Date(); }",
+                "import java.util.*; class Main { Object a = Calendar.getInstance(); }",
                 "import java.net.http.*; class Main { }",
                 "import java.sql.*; class Main { }",
                 "import module java.base; class Main { }",

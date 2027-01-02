@@ -10230,7 +10230,7 @@
       }
     } catch (e) { /* 使えなくても困らない */ }
     // 頼むのは first-state.js が済ませてある（ここで頼むと、そのぶん最初の画面が遅れる）
-    readJson(window.JQFirstState)
+    readJson(window.JQFirstState || fetch('/api/state'))
       .then(function (data) {
         setState(data);
         dropStaleCoinLog();

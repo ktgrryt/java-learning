@@ -191,11 +191,11 @@
   /* 大きな絵は、展開した姿のまま持っておく。Image のままだと、ブラウザの控えからあふれるたびに、描くときに画面を止めて展開し直してしまう
      （店内へ入った瞬間に0.3秒ほど引っかかっていた）。そのぶんメモリを使うので、いまの店で使わない絵は手放す（release）。 */
   var UNPACKED = /^(2x\/|shelf-|goods-)/;
-  /** 細かい絵のうち、wanted に無いものを手放す。また要るときは、load が取り寄せ直す。 */
+  /** 細かい絵と棚の寄り絵のうち、wanted に無いものを手放す。また要るときは、load が取り寄せ直す。 */
   function release(wanted) {
     Object.keys(images).forEach(function (name) {
       var entry = images[name];
-      if (name.indexOf(FINE) || wanted.indexOf(name) >= 0 || !entry.ready) { return; }
+      if ((name.indexOf(FINE) && name.indexOf('shelf-')) || wanted.indexOf(name) >= 0 || !entry.ready) { return; }
       delete images[name];
       if (entry.img.close) { entry.img.close(); }
     });
@@ -341,6 +341,7 @@
     if (!s) { return; }
     if (document.hidden || !s.visible || !s.canvas.isConnected) {
       s.running = false;
+      if (!s.canvas.isConnected) { stills = null; }
       return;
     }
     window.requestAnimationFrame(tick);
@@ -2400,7 +2401,9 @@
   /** 視点も品も止まっていて、動くのが movers の物だけか。 */
   function calm(s) {
     var waiting = s.walk && s.walk.t < s.walk.hold && !s.mix && !s.cam.at;      // 店の前で、歩き出すのを待っている
-    if (reducedMotion() || s.zoom || s.walk && !waiting || s.free || s.fade < 1 || s.births.length || s.mix % 1) { return false; }
+    if (reducedMotion() || s.zoom || s.walk && !waiting || s.free || s.near.at !== shelfGoal(s)
+      || s.held.w !== s.aim.w || s.held.x !== s.aim.x || s.held.y !== s.aim.y
+      || s.fade < 1 || s.births.length || s.mix % 1) { return false; }
     return Object.keys(s.born).every(function (name) { return s.clock - s.born[name] >= 0.7; })
       && Object.keys(s.jolts).every(function (key) {      // 描き込まれた物（名前に # が付く）は、品より長く動く。扉は movers が見る
         return /#door$/.test(key) || s.clock - s.jolts[key] >= (key.indexOf('#') < 0 ? JOLT : 2.2);
@@ -3621,12 +3624,12 @@
       });
     });
     if (seatsOf(s.view.level, true).length) { fine.push(FINE + 'seats-' + two(s.view.level)); }
+    if (s.onShelf) { fine.push('shelf-' + two(s.view.level)); }      // 棚へ寄ったとき、待たせずに見せる
     release(fine);
     fine.forEach(function (name) { load(name, wake); });
     ['props-', 'decor-'].forEach(function (kind) {
       if (kind === 'props-' || s.view.decor.length + s.view.decorInside.length) { load('relief-' + kind + light, wake); }
     });
-    if (s.onShelf) { load('shelf-' + two(s.view.level), wake); }      // 棚へ寄ったとき、待たせずに見せる
     [false, true].forEach(function (inside) {
       var name = backdrop(s.view.level, inside);
       if ((ART.touch || {})[name]) { load('touch-' + name, wake); }

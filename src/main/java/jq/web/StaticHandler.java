@@ -79,6 +79,7 @@ public final class StaticHandler implements HttpHandler {
                 headers.add("Cache-Control", "private, no-cache");
                 headers.add("ETag", tag);
                 if (tag.equals(exchange.getRequestHeaders().getFirst("If-None-Match"))) {
+                    setSecurityHeaders(headers);
                     exchange.sendResponseHeaders(304, -1);
                     return;
                 }
@@ -149,14 +150,7 @@ public final class StaticHandler implements HttpHandler {
     static void send(HttpExchange exchange, int status, String contentType, byte[] body) throws IOException {
         Headers headers = exchange.getResponseHeaders();
         headers.set("Content-Type", contentType);
-        headers.set("X-Frame-Options", "DENY");
-        headers.set("X-Content-Type-Options", "nosniff");
-        headers.set("Referrer-Policy", "no-referrer");
-        headers.set("Cross-Origin-Resource-Policy", "same-origin");
-        headers.set("Cross-Origin-Opener-Policy", "same-origin");
-        headers.set("Content-Security-Policy",
-                "default-src 'self'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-                + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+        setSecurityHeaders(headers);
 
         if ("HEAD".equals(exchange.getRequestMethod())) {
             exchange.sendResponseHeaders(status, -1);
@@ -167,5 +161,17 @@ public final class StaticHandler implements HttpHandler {
         try (OutputStream os = exchange.getResponseBody()) {
             os.write(body);
         }
+    }
+
+    /** 200 と 304 の両方で同じ防御用ヘッダを付ける。 */
+    private static void setSecurityHeaders(Headers headers) {
+        headers.set("X-Frame-Options", "DENY");
+        headers.set("X-Content-Type-Options", "nosniff");
+        headers.set("Referrer-Policy", "no-referrer");
+        headers.set("Cross-Origin-Resource-Policy", "same-origin");
+        headers.set("Cross-Origin-Opener-Policy", "same-origin");
+        headers.set("Content-Security-Policy",
+                "default-src 'self'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     }
 }
