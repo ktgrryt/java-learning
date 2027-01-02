@@ -22,9 +22,12 @@ public final class MiniDi {
 
     public <T> T get(Class<T> contract) {
         Class<?> implementation = bindings.getOrDefault(contract, contract);
-        Object value = implementation.isAnnotationPresent(ApplicationScoped.class)
-                ? applicationScope.computeIfAbsent(implementation, this::create)
-                : create(implementation);
+        boolean once = implementation.isAnnotationPresent(ApplicationScoped.class);
+        Object value = once ? applicationScope.get(implementation) : null;
+        if (value == null) {
+            value = create(implementation);   // 中で別の部品も作るので、computeIfAbsent は使えない
+            if (once) applicationScope.put(implementation, value);
+        }
         return contract.cast(value);
     }
 

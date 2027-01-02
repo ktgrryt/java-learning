@@ -19,6 +19,10 @@
     {
       "id": "ch25-o4",
       "text": "Qualifierとイベントで、実装の選択と副作用を主処理から分けられる"
+    },
+    {
+      "id": "ch25-o5",
+      "text": "動的プロキシで注釈の付いたメソッドの前後に処理を足し、注釈が効かない呼び出し方を直せる"
     }
   ],
   "libs": [
@@ -413,6 +417,178 @@
         }
       ],
       "kind": "applied"
+    },
+    {
+      "id": "25-5",
+      "title": "注釈が効く仕組み（動的プロキシ）",
+      "objectiveIds": [
+        "ch25-o5"
+      ],
+      "explanation": "この回でできるようになること … **注釈の付いたメソッドの前後に処理を足す代理（動的プロキシ）を書ける。注釈が効かない呼び出し方を見分けられる**。\n\n## `@Transactional` を付けただけで、なぜ動くのか\n\n次の章では `@Transactional` を付けたメソッドが、自動でトランザクションの中で動きます。メソッドの中には、開始も確定も書いていません。\n\n注釈は、ただの目印でした（`43-4`）。だから、**目印を読んで、前後に処理を足している人** がどこかにいます。それが **代理（プロキシ）** です。コンテナは部品を頼まれると、本体ではなく、本体を包んだ代理を渡します。\n\n```svg 外からの呼び出しは、代理を通ってから本体に届く\n<svg viewBox=\"0 0 740 190\">\n  <rect class=\"fig-box\" x=\"20\" y=\"60\" width=\"150\" height=\"60\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"40\" y=\"82\">呼び出す側</text>\n  <text class=\"fig-t fig-code fig-small\" x=\"40\" y=\"104\">service.order(…)</text>\n  <line class=\"fig-line-accent\" x1=\"176\" y1=\"90\" x2=\"256\" y2=\"90\" marker-end=\"arrow-accent\"/>\n  <rect class=\"fig-box-accent\" x=\"262\" y=\"40\" width=\"190\" height=\"100\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"282\" y=\"62\">代理</text>\n  <text class=\"fig-t fig-small\" x=\"282\" y=\"88\">① 注釈があれば開始する</text>\n  <text class=\"fig-t fig-small\" x=\"282\" y=\"114\">③ 終わったら確定する</text>\n  <line class=\"fig-line-accent\" x1=\"458\" y1=\"90\" x2=\"538\" y2=\"90\" marker-end=\"arrow-accent\"/>\n  <rect class=\"fig-box\" x=\"544\" y=\"60\" width=\"170\" height=\"60\" rx=\"6\"/>\n  <text class=\"fig-t\" x=\"564\" y=\"82\">本体</text>\n  <text class=\"fig-t fig-small\" x=\"564\" y=\"104\">② 注文の処理だけ</text>\n  <text class=\"fig-t-dim fig-small\" x=\"262\" y=\"164\">同じインターフェースを実装しているので、呼ぶ側は気づかない</text>\n</svg>\n```\n\n## 代理を、動いているときに作る\n\nかぶせて機能を足す形は `76-4` で書きました。あのときはインターフェースごとに1つずつクラスが要りました。**動的プロキシ** を使うと、どのインターフェースの代理も、実行中に作れます。\n\n```java\nInvocationHandler handler = (proxy, method, args) -> {\n    System.out.println(\"前: \" + method.getName());\n    Object result = method.invoke(target, args);      // 本体を呼ぶ\n    System.out.println(\"後: \" + method.getName());\n    return result;\n};\n\nOrderService service = (OrderService) Proxy.newProxyInstance(\n        OrderService.class.getClassLoader(),\n        new Class<?>[] {OrderService.class},          // このインターフェースのふりをする\n        handler);                                     // どのメソッドを呼んでも、ここに来る\n```\n\n| `handler` の引数 | 中身 |\n|---|---|\n| `proxy` | 代理そのもの。`method.invoke` に渡すと自分を呼び続けてしまう |\n| `method` | 呼ばれたメソッド。付いている注釈もここから調べられる |\n| `args` | 渡された引数 |\n\n`method.invoke` の中で本体が例外を投げると、`InvocationTargetException` に包まれて届きます。元の例外は `getCause()` で取り出し、それを投げ直します。包んだまま投げると、呼ぶ側の `catch` に合わなくなります。\n\n## 効かないのは、代理を通らない呼び出し\n\n注釈を付けたのに何も起きないときは、**その呼び出しが代理を通ったか** を調べます。\n\n| 呼び方 | 効くか | 理由 |\n|---|---|---|\n| 注入された部品のメソッドを呼ぶ | 効く | 代理が渡されている |\n| `new OrderServiceImpl()` で作って呼ぶ | 効かない | 代理を作る人がいない |\n| 同じクラスの中で `this.audit()` を呼ぶ | 効かない | `this` は本体。代理の外側へは出ない |\n\n> ⚠️ 間違えやすい点 … 3つ目は **エラーが出ません**。別のトランザクションにしたつもりの記録が、本体の処理と一緒に取り消されて初めて気づきます。注釈を効かせたいメソッドは別の部品へ分け、注入して呼びます。\n\n:::more インターフェースの無いクラスに、どうやって代理を作るのか（確認クイズに1問出ます）\nJDKの動的プロキシが作れるのは、インターフェースの代理だけです。CDIやSpringはふつうのクラスにも代理を作ります。多くの場合、**そのクラスを継承した子クラス** を実行中に作り、メソッドを上書きして前後の処理を足します。\n\nだから、継承や上書きができないものには効きません。`final` のクラス、`final` や `private` のメソッドが当てはまります。\n\n同じクラスの中の呼び出しの扱いは、製品で違います。Quarkusのように効くものもありますが、そこに頼ると、ほかの製品へ移したときに動きが変わります。\n:::",
+      "samples": [
+        {
+          "caption": "呼び出しを記録する代理を、かぶせる",
+          "code": "import java.lang.reflect.InvocationHandler;\nimport java.lang.reflect.Proxy;\nimport java.util.List;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<String> target = List.of(\"coffee\", \"tea\");   // 本体\n\n        InvocationHandler handler = (proxy, method, a) -> {\n            System.out.println(\"呼ばれた: \" + method.getName());\n            return method.invoke(target, a);              // 本体へ取り次ぐ\n        };\n\n        // List のふりをする代理を、実行中に作る\n        List<?> list = (List<?>) Proxy.newProxyInstance(\n                Main.class.getClassLoader(), new Class<?>[] {List.class}, handler);\n\n        System.out.println(list.size());\n        System.out.println(list.get(0));\n    }\n}\n",
+          "stdin": "",
+          "expected": "呼ばれた: size\n2\n呼ばれた: get\ncoffee"
+        }
+      ],
+      "kind": "practice",
+      "task": "`@Tx` の付いたメソッドだけを、`BEGIN` と `COMMIT` で囲む代理を作ります。\n\n1. `TxHandler.invoke` … 呼ばれた `method` に `@Tx` が付いていれば `BEGIN` を出力し、本体の同じメソッドを呼び、`COMMIT` を出力する。付いていなければ、本体を呼ぶだけにする。どちらも、本体の戻り値を返す\n2. `main` の `service` … `Proxy.newProxyInstance` で作った代理に変える。処理には `new TxHandler(target)` を渡す\n\n`OrderServiceImpl` は変えません。\n\n入力は、注文する商品名（1語）です。`coffee` なら、出力はこうです。`count` には `@Tx` が無いので、囲まれません。\n\n```\nBEGIN\n保存 coffee\nCOMMIT\n注文番号 1\n件数 1\n```",
+      "starterCode": "import java.lang.annotation.Retention;\nimport java.lang.annotation.RetentionPolicy;\nimport java.lang.reflect.InvocationHandler;\nimport java.lang.reflect.Method;\nimport java.lang.reflect.Proxy;\nimport java.util.Scanner;\n\n@Retention(RetentionPolicy.RUNTIME)\n@interface Tx { }\n\ninterface OrderService {\n    @Tx\n    int order(String item);\n\n    int count();\n}\n\nclass OrderServiceImpl implements OrderService {\n    private int count;\n\n    public int order(String item) {\n        System.out.println(\"保存 \" + item);\n        return ++count;\n    }\n\n    public int count() {\n        return count;\n    }\n}\n\nclass TxHandler implements InvocationHandler {\n    private final Object target;   // 本体\n\n    TxHandler(Object target) {\n        this.target = target;\n    }\n\n    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {\n        // TODO: @Tx があれば BEGIN と COMMIT で囲んで本体を呼び、本体の戻り値を返す\n        return null;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        String item = new Scanner(System.in).next();\n        OrderService target = new OrderServiceImpl();\n        OrderService service = target;   // TODO: 代理に変える\n\n        System.out.println(\"注文番号 \" + service.order(item));\n        System.out.println(\"件数 \" + service.count());\n    }\n}\n",
+      "solution": "import java.lang.annotation.Retention;\nimport java.lang.annotation.RetentionPolicy;\nimport java.lang.reflect.InvocationHandler;\nimport java.lang.reflect.Method;\nimport java.lang.reflect.Proxy;\nimport java.util.Scanner;\n\n@Retention(RetentionPolicy.RUNTIME)\n@interface Tx { }\n\ninterface OrderService {\n    @Tx\n    int order(String item);\n\n    int count();\n}\n\nclass OrderServiceImpl implements OrderService {\n    private int count;\n\n    public int order(String item) {\n        System.out.println(\"保存 \" + item);\n        return ++count;\n    }\n\n    public int count() {\n        return count;\n    }\n}\n\nclass TxHandler implements InvocationHandler {\n    private final Object target;   // 本体\n\n    TxHandler(Object target) {\n        this.target = target;\n    }\n\n    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {\n        if (!method.isAnnotationPresent(Tx.class)) {\n            return method.invoke(target, args);\n        }\n        System.out.println(\"BEGIN\");\n        Object result = method.invoke(target, args);\n        System.out.println(\"COMMIT\");\n        return result;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        String item = new Scanner(System.in).next();\n        OrderService target = new OrderServiceImpl();\n        OrderService service = (OrderService) Proxy.newProxyInstance(\n                OrderService.class.getClassLoader(),\n                new Class<?>[] {OrderService.class},\n                new TxHandler(target));\n\n        System.out.println(\"注文番号 \" + service.order(item));\n        System.out.println(\"件数 \" + service.count());\n    }\n}\n",
+      "solutionNote": "`OrderServiceImpl` には、トランザクションのことが1行も書かれていません。`@Tx` を付けるか外すかだけで動きが変わります。この例では注釈をインターフェースのメソッドに付けました。実装クラスに付けた注釈を読むには、本体のクラスから同じ名前と引数のメソッドを探します。",
+      "visibleCases": [
+        {
+          "label": "coffeeを注文する",
+          "stdin": "coffee",
+          "expected": "BEGIN\n保存 coffee\nCOMMIT\n注文番号 1\n件数 1"
+        },
+        {
+          "label": "別の商品を注文する",
+          "stdin": "tea",
+          "expected": "BEGIN\n保存 tea\nCOMMIT\n注文番号 1\n件数 1"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "長い商品名",
+          "stdin": "cheesecake",
+          "expected": "BEGIN\n保存 cheesecake\nCOMMIT\n注文番号 1\n件数 1"
+        }
+      ],
+      "hints": [
+        "注釈が付いているかは `method.isAnnotationPresent(Tx.class)` で調べます。付いていないときは `return method.invoke(target, args);` で終わりです。",
+        "付いているときは、`Object result = method.invoke(target, args);` で戻り値を取っておき、`COMMIT` を出力してから `return result;` とします。",
+        "代理は `(OrderService) Proxy.newProxyInstance(OrderService.class.getClassLoader(), new Class<?>[] {OrderService.class}, new TxHandler(target))` で作ります。"
+      ],
+      "sourceChecks": [
+        {
+          "pattern": "Proxy\\s*\\.\\s*newProxyInstance\\s*\\(",
+          "minimum": 1,
+          "message": "代理のクラスを自分で書かず、`Proxy.newProxyInstance` で作ってください。"
+        },
+        {
+          "pattern": "isAnnotationPresent\\s*\\(|getAnnotation\\s*\\(|getDeclaredAnnotation\\s*\\(",
+          "minimum": 1,
+          "message": "メソッドの名前ではなく、`@Tx` が付いているかで決めてください。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "注文の途中で例外が起きたら、`COMMIT` ではなく `ROLLBACK` にします。`TxHandler.invoke` を直してください。\n\n- 本体が例外を投げたら `ROLLBACK` を出力し、**本体が投げた例外そのもの** を投げ直す\n- 本体がふつうに終わったら、今までどおり `COMMIT` を出力して戻り値を返す\n\n`main` は `IllegalArgumentException` だけを `catch` します。包まれた例外をそのまま投げると `catch` に合わず、プログラムが途中で止まります。\n\n入力は、商品名（1語）と個数の整数です。個数が `0` 以下のとき、本体は例外を投げます。`coffee 0` なら、出力はこうです。\n\n```\nBEGIN\nROLLBACK\n受け付けられません: 個数が0以下です\n```",
+          "starterCode": "import java.lang.reflect.InvocationHandler;\nimport java.lang.reflect.InvocationTargetException;\nimport java.lang.reflect.Method;\nimport java.lang.reflect.Proxy;\nimport java.util.Scanner;\n\ninterface OrderService {\n    int order(String item, int count);\n}\n\nclass OrderServiceImpl implements OrderService {\n    public int order(String item, int count) {\n        if (count <= 0) {\n            throw new IllegalArgumentException(\"個数が0以下です\");\n        }\n        System.out.println(\"保存 \" + item + \" \" + count);\n        return count * 100;\n    }\n}\n\nclass TxHandler implements InvocationHandler {\n    private final Object target;\n\n    TxHandler(Object target) {\n        this.target = target;\n    }\n\n    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {\n        // TODO: 例外のときは ROLLBACK を出力して、元の例外を投げ直す\n        System.out.println(\"BEGIN\");\n        Object result = method.invoke(target, args);\n        System.out.println(\"COMMIT\");\n        return result;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        OrderService service = (OrderService) Proxy.newProxyInstance(\n                OrderService.class.getClassLoader(),\n                new Class<?>[] {OrderService.class},\n                new TxHandler(new OrderServiceImpl()));\n        try {\n            System.out.println(\"代金 \" + service.order(sc.next(), sc.nextInt()));\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"受け付けられません: \" + e.getMessage());\n        }\n    }\n}\n",
+          "solution": "import java.lang.reflect.InvocationHandler;\nimport java.lang.reflect.InvocationTargetException;\nimport java.lang.reflect.Method;\nimport java.lang.reflect.Proxy;\nimport java.util.Scanner;\n\ninterface OrderService {\n    int order(String item, int count);\n}\n\nclass OrderServiceImpl implements OrderService {\n    public int order(String item, int count) {\n        if (count <= 0) {\n            throw new IllegalArgumentException(\"個数が0以下です\");\n        }\n        System.out.println(\"保存 \" + item + \" \" + count);\n        return count * 100;\n    }\n}\n\nclass TxHandler implements InvocationHandler {\n    private final Object target;\n\n    TxHandler(Object target) {\n        this.target = target;\n    }\n\n    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {\n        System.out.println(\"BEGIN\");\n        try {\n            Object result = method.invoke(target, args);\n            System.out.println(\"COMMIT\");\n            return result;\n        } catch (InvocationTargetException e) {\n            System.out.println(\"ROLLBACK\");\n            throw e.getCause();\n        }\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        OrderService service = (OrderService) Proxy.newProxyInstance(\n                OrderService.class.getClassLoader(),\n                new Class<?>[] {OrderService.class},\n                new TxHandler(new OrderServiceImpl()));\n        try {\n            System.out.println(\"代金 \" + service.order(sc.next(), sc.nextInt()));\n        } catch (IllegalArgumentException e) {\n            System.out.println(\"受け付けられません: \" + e.getMessage());\n        }\n    }\n}\n",
+          "solutionNote": "代理は、本体の例外を見て取り消すかどうかを決めます。だから、本体が自分で `catch` して何も投げないと、代理からは成功に見えて `COMMIT` になります。本物の `@Transactional` は、さらに例外の種類でも決めます（`27-1`）。",
+          "visibleCases": [
+            {
+              "label": "個数が0",
+              "stdin": "coffee 0",
+              "expected": "BEGIN\nROLLBACK\n受け付けられません: 個数が0以下です"
+            },
+            {
+              "label": "ふつうの注文",
+              "stdin": "tea 3",
+              "expected": "BEGIN\n保存 tea 3\nCOMMIT\n代金 300"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "個数がマイナス",
+              "stdin": "coffee -2",
+              "expected": "BEGIN\nROLLBACK\n受け付けられません: 個数が0以下です"
+            },
+            {
+              "label": "個数が1",
+              "stdin": "cake 1",
+              "expected": "BEGIN\n保存 cake 1\nCOMMIT\n代金 100"
+            }
+          ],
+          "hints": [
+            "`method.invoke` を `try` で囲み、`catch (InvocationTargetException e)` を書きます。",
+            "`catch` の中で `ROLLBACK` を出力し、`throw e.getCause();` とします。`invoke` には `throws Throwable` が付いているので、そのまま投げられます。",
+            "`COMMIT` は、`method.invoke` が終わったあと、`try` の中で出力します。"
+          ]
+        },
+        {
+          "kind": "applied",
+          "task": "`order` の中で監査の記録 `audit` を呼んでいますが、`audit` の呼び出しは代理を通っていません。`audit` も代理を通るように、部品を2つに分けてください。\n\n1. `AuditServiceImpl` … `AuditService` を実装し、`audit` で `記録 商品名` と出力する\n2. `OrderServiceImpl` … `AuditService` をコンストラクタで受け取り、`order` からそれを使う。自分の `audit` は消す\n3. `main` … `AuditService` の代理を作り、`OrderServiceImpl` に渡す\n\n代理を作る `wrap` は、ひな形にあります。呼ばれるたびに `[代理] メソッド名` と出力します。\n\n入力は、商品名（1語）です。今は `coffee` に対して、`[代理] audit` が出ません。直した後の出力は、こうです。\n\n```\n[代理] order\n保存 coffee\n[代理] audit\n記録 coffee\n```",
+          "starterCode": "import java.lang.reflect.InvocationHandler;\nimport java.lang.reflect.Proxy;\nimport java.util.Scanner;\n\ninterface OrderService {\n    void order(String item);\n}\n\ninterface AuditService {\n    void audit(String item);\n}\n\n// ① AuditServiceImpl を書く\n\nclass OrderServiceImpl implements OrderService {\n    // ② AuditService をコンストラクタで受け取る\n\n    public void order(String item) {\n        System.out.println(\"保存 \" + item);\n        this.audit(item);\n    }\n\n    void audit(String item) {\n        System.out.println(\"記録 \" + item);\n    }\n}\n\npublic class Main {\n    /** type のふりをして、target へ取り次ぐ代理を作る。 */\n    static <T> T wrap(Class<T> type, T target) {\n        InvocationHandler handler = (proxy, method, args) -> {\n            System.out.println(\"[代理] \" + method.getName());\n            return method.invoke(target, args);\n        };\n        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, handler));\n    }\n\n    public static void main(String[] args) {\n        String item = new Scanner(System.in).next();\n        // ③ AuditService の代理を作り、OrderServiceImpl に渡す\n        OrderService service = wrap(OrderService.class, new OrderServiceImpl());\n        service.order(item);\n    }\n}\n",
+          "solution": "import java.lang.reflect.InvocationHandler;\nimport java.lang.reflect.Proxy;\nimport java.util.Scanner;\n\ninterface OrderService {\n    void order(String item);\n}\n\ninterface AuditService {\n    void audit(String item);\n}\n\nclass AuditServiceImpl implements AuditService {\n    public void audit(String item) {\n        System.out.println(\"記録 \" + item);\n    }\n}\n\nclass OrderServiceImpl implements OrderService {\n    private final AuditService auditService;\n\n    OrderServiceImpl(AuditService auditService) {\n        this.auditService = auditService;\n    }\n\n    public void order(String item) {\n        System.out.println(\"保存 \" + item);\n        auditService.audit(item);\n    }\n}\n\npublic class Main {\n    /** type のふりをして、target へ取り次ぐ代理を作る。 */\n    static <T> T wrap(Class<T> type, T target) {\n        InvocationHandler handler = (proxy, method, args) -> {\n            System.out.println(\"[代理] \" + method.getName());\n            return method.invoke(target, args);\n        };\n        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, handler));\n    }\n\n    public static void main(String[] args) {\n        String item = new Scanner(System.in).next();\n        AuditService audit = wrap(AuditService.class, new AuditServiceImpl());\n        OrderService service = wrap(OrderService.class, new OrderServiceImpl(audit));\n        service.order(item);\n    }\n}\n",
+          "solutionNote": "`OrderServiceImpl` が持っているのは `AuditService` の代理です。だから、`order` の中からの呼び出しも代理を通ります。CDIでは `wrap` の部分をコンテナがするので、書くのは部品を分けることと `@Inject` だけです。",
+          "visibleCases": [
+            {
+              "label": "coffeeを注文する",
+              "stdin": "coffee",
+              "expected": "[代理] order\n保存 coffee\n[代理] audit\n記録 coffee"
+            },
+            {
+              "label": "teaを注文する",
+              "stdin": "tea",
+              "expected": "[代理] order\n保存 tea\n[代理] audit\n記録 tea"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "別の商品",
+              "stdin": "sandwich",
+              "expected": "[代理] order\n保存 sandwich\n[代理] audit\n記録 sandwich"
+            }
+          ],
+          "hints": [
+            "`AuditServiceImpl` は `public void audit(String item)` を1つ持ちます。中身は、`OrderServiceImpl` にある `audit` を移します。",
+            "`OrderServiceImpl` には `private final AuditService auditService;` と、それを受け取るコンストラクタを書きます。`order` の中は `auditService.audit(item);` です。",
+            "`main` では `AuditService audit = wrap(AuditService.class, new AuditServiceImpl());` を作ってから、`new OrderServiceImpl(audit)` とします。"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "`@Transactional` の付いたサービスを、`new OrderService()` で作って呼びました。どうなるでしょう。",
+          "choices": [
+            "注釈が付いているので、呼ぶとトランザクションが始まる",
+            "注釈を読む人がいないので、コンパイルエラーになる",
+            "コンテナの外で使ったことになり、実行すると例外になる",
+            "代理を通らないので、トランザクションなしで動く"
+          ],
+          "answer": 3,
+          "explanation": "注釈は目印なので、付いているだけでは何も始まりません。読む人がいなくても、コンパイルエラーや例外にはなりません。前後の処理を足すのはコンテナが渡す代理です。`new` で作ると代理がいないため、ただのメソッドとして動きます。"
+        },
+        {
+          "question": "代理の処理（`handler`）の中で、`method.invoke(proxy, args)` と書きました。呼び出すと、どうなるでしょう。",
+          "choices": [
+            "本体が1回だけ呼ばれ、ふつうに終わる",
+            "同じ処理がまた呼ばれ、止まらなくなる",
+            "戻り値がいつも `null` になり、先へ進む",
+            "`proxy` は渡せない型なので、コンパイルエラー"
+          ],
+          "answer": 1,
+          "explanation": "`proxy` は代理そのものです。代理のメソッドを呼ぶと、また `handler` に来るので、本体には届かずに同じ処理を呼び続け、最後は `StackOverflowError` になります。`invoke` の1つ目の引数は `Object` なので、コンパイルは通ります。本体へ取り次ぐには `target` を渡します。"
+        },
+        {
+          "question": "同じクラスの中で `this.audit()` を呼ぶと、`audit` に付けた注釈が効きません。なぜでしょう。",
+          "choices": [
+            "`this` は本体を指し、代理を通らないから",
+            "1つのクラスに、注釈は1種類しか付けられないから",
+            "`this` を付けた呼び出しは、注釈を消してしまうから",
+            "`audit` が終わる前に、`order` が終わるから"
+          ],
+          "answer": 0,
+          "explanation": "注釈は1つのクラスにいくつでも付けられ、呼び方によって消えることもありません。終わる順番とも関係がありません（`audit` が先に終わります）。前後の処理を足すのは代理の仕事です。`this` は本体なので、代理の外へ出ずに直接呼ばれます。"
+        },
+        {
+          "question": "インターフェースの無いクラスに、CDIやSpringが子クラスの形で代理を作ります。このとき、注釈が効かないのはどれでしょう。",
+          "choices": [
+            "引数が3つ以上ある、`public` のメソッド",
+            "戻り値が `void` の、`public` のメソッド",
+            "`final` を付けた、`public` のメソッド",
+            "例外を投げる、`public` のメソッド"
+          ],
+          "answer": 2,
+          "explanation": "子クラスの代理は、親のメソッドを上書きして前後の処理を足します。引数の数、戻り値の型、例外を投げるかどうかは、上書きの妨げになりません。`final` のメソッドは上書きできないので、代理が割り込めず、本体がそのまま動きます。"
+        }
+      ]
     },
     {
       "id": "25-4",

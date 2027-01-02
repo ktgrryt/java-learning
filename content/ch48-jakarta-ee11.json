@@ -19,7 +19,15 @@
     {
       "id": "ch48-o4",
       "text": "ログの機密値を隠し、パスワードの保存方式を段階的に移行できる"
+    },
+    {
+      "id": "ch48-o5",
+      "text": "Java EEの `javax` を、変える名前と変えない名前に分けて `jakarta` へ直し、EJBの注釈をCDIの注釈に置き換えられる"
     }
+  ],
+  "libs": [
+    "jakarta-cdi",
+    "jakarta-transactions"
   ],
   "lessons": [
     {
@@ -212,12 +220,185 @@
       ]
     },
     {
+      "id": "48-6",
+      "title": "`javax` から `jakarta` へ、EJBからCDIへ",
+      "objectiveIds": [
+        "ch48-o5"
+      ],
+      "explanation": "この回でできるようになること … **Java EEのコードの `javax` を、変える名前と変えない名前に分けて `jakarta` へ直せる。EJBの注釈をCDIの注釈に置き換えられる**。\n\n## サーバーを新しくしたら、クラスが見つからない\n\n10年前の業務アプリを新しいサーバーに載せると、よくこの例外が出ます。\n\n```text\njava.lang.ClassNotFoundException: javax.servlet.http.HttpServlet\n```\n\nJava EEはJakarta EEに名前を変え、**Jakarta EE 9からパッケージの先頭も `javax` から `jakarta` に変わりました**。新しいサーバーに入っているのは `jakarta.servlet.http.HttpServlet` です。\n\n## 全部は変えない：JDKの `javax` は残る\n\n`javax` を全部 `jakarta` に置き換えると、今度はコンパイルできなくなります。`javax` で始まるものには、**JDKに入っているもの** もあるからです。\n\n| 変える（Java EEだったもの） | 変えない（JDKのもの） |\n|---|---|\n| `javax.servlet` `javax.ws.rs` | `javax.sql` `javax.naming` |\n| `javax.persistence` `javax.validation` | `javax.crypto` `javax.net.ssl` |\n| `javax.inject` `javax.enterprise` `javax.ejb` | `javax.xml.parsers` |\n| `javax.transaction` | `javax.transaction.xa` |\n| `javax.annotation`（`PostConstruct` など） | `javax.annotation.processing` |\n\n下の2行のように、同じ先頭でも分かれるものがあります。迷ったら `javap javax.sql.DataSource` を動かします。中身が出れば、JDKのものです。\n\n## `import` のほかにも、名前は書いてある\n\nコンパイルが通っても、次の場所は残ります。**文字列なので、コンパイラは教えてくれません**。\n\n- `persistence.xml` や `web.xml` … `xmlns` と、`javax.persistence.jdbc.url` のような設定の名前\n- コードの中の文字列 … `\"javax.servlet.error.status_code\"` など\n- 使っているライブラリ … 中で `javax` を使うバージョンは、`jakarta` に対応したものへ上げる\n\n## EJBの役割を、CDIの注釈に分けて書く\n\n古いコードでは、業務の処理を **EJB** という部品で書いていました。今も使えますが、多くの役割はCDIで書けます。\n\n| EJB | 置き換える形 |\n|---|---|\n| `@Stateless` | `@ApplicationScoped` と `@Transactional` |\n| `@EJB` | `@Inject` |\n| `@TransactionAttribute(REQUIRES_NEW)` | `@Transactional(TxType.REQUIRES_NEW)` |\n\n> ⚠️ 間違えやすい点 … `@Stateless` は、**何も書かなくてもトランザクションが始まります**。CDIの部品は、`@Transactional` を付けないと始まりません。付け忘れてもエラーは出ず、途中で失敗したときに、前半の更新だけが残ります。\n\n:::more 同時に使われるようになる部品と、`@Schedule` の移し方（確認クイズに1問出ます）\n`@Stateless` の部品は、1つを同時に1人だけが使います。`@ApplicationScoped` は全員で1つを同時に使うので、フィールドに途中の値を入れているコードは、メソッドの中の変数へ移します。\n\nEJBの `@Singleton` は、何も書かないと **同時に1人しかメソッドに入れません**。`@ApplicationScoped` にはこの守りが無いので、共有する値は `ConcurrentHashMap` などで自分で守ります（第32章）。\n\n時刻を決めて動かす `@Schedule` は、Jakarta Concurrencyや、製品のスケジューラーへ移します。複数のサーバーで動かすときに二重に動かない工夫は、第65章で学びます。\n:::\n\n:::more 2問目で使う `MiniDi` は、本物とどこが違うのか\n### ⚠️ ここが本物と違う\n\n`MiniDi` は第25章で使った練習用の部品です。\n\n- `@Inject` と `@ApplicationScoped` だけに対応する。EJBの注釈は読まない\n- `@Transactional` は付いているかを調べるだけで、DBのトランザクションは始まらない\n\n書き方は本物と同じです。\n\n> 💡 本物でだけ確かめられること … 失敗したときに、DBの更新が取り消されること。第27章の演習（`labs/transactions`）で、本物のDBを使って確かめられます。\n:::",
+      "kind": "practice",
+      "task": "`import` の行を `jakarta` に直す `migrate` を書いてください。1行を受け取り、直した行を返します。\n\n| 行 | 返すもの |\n|---|---|\n| `STAYS` のどれかを使っている | そのまま |\n| `MOVED` のどれかを使っている | 先頭の `javax` を `jakarta` に変えた行 |\n| それ以外 | そのまま |\n\n`STAYS` を先に調べます。「使っている」は、`import javax.servlet.` のように、**名前のすぐ後ろが `.`** の場合だけです。\n\n入力は `import` の行で、終わりまで何行か続きます。次の3行が入力されたら、\n\n```\nimport javax.servlet.http.HttpServlet;\nimport javax.sql.DataSource;\nimport javax.transaction.xa.XAResource;\n```\n\n出力はこうです。最後の行は、変えた行の数です。\n\n```\nimport jakarta.servlet.http.HttpServlet;\nimport javax.sql.DataSource;\nimport javax.transaction.xa.XAResource;\n変えた行: 1\n```",
+      "starterCode": "import java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    /** Java EEだったもの。jakarta に変える。 */\n    static final List<String> MOVED = List.of(\n            \"javax.servlet\", \"javax.ws.rs\", \"javax.persistence\", \"javax.validation\",\n            \"javax.inject\", \"javax.enterprise\", \"javax.ejb\", \"javax.transaction\", \"javax.annotation\");\n\n    /** 上と同じ先頭だが、JDKにあるもの。変えない。 */\n    static final List<String> STAYS = List.of(\"javax.transaction.xa\", \"javax.annotation.processing\");\n\n    static String migrate(String line) {\n        // TODO: STAYS、MOVED の順に調べて、直した行を返す\n        return line;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int changed = 0;\n        while (sc.hasNextLine()) {\n            String line = sc.nextLine();\n            String result = migrate(line);\n            System.out.println(result);\n            if (!result.equals(line)) {\n                changed++;\n            }\n        }\n        System.out.println(\"変えた行: \" + changed);\n    }\n}\n",
+      "solution": "import java.util.List;\nimport java.util.Scanner;\n\npublic class Main {\n    /** Java EEだったもの。jakarta に変える。 */\n    static final List<String> MOVED = List.of(\n            \"javax.servlet\", \"javax.ws.rs\", \"javax.persistence\", \"javax.validation\",\n            \"javax.inject\", \"javax.enterprise\", \"javax.ejb\", \"javax.transaction\", \"javax.annotation\");\n\n    /** 上と同じ先頭だが、JDKにあるもの。変えない。 */\n    static final List<String> STAYS = List.of(\"javax.transaction.xa\", \"javax.annotation.processing\");\n\n    static String migrate(String line) {\n        for (String name : STAYS) {\n            if (line.startsWith(\"import \" + name + \".\")) {\n                return line;\n            }\n        }\n        for (String name : MOVED) {\n            if (line.startsWith(\"import \" + name + \".\")) {\n                return line.replaceFirst(\"javax\", \"jakarta\");\n            }\n        }\n        return line;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int changed = 0;\n        while (sc.hasNextLine()) {\n            String line = sc.nextLine();\n            String result = migrate(line);\n            System.out.println(result);\n            if (!result.equals(line)) {\n                changed++;\n            }\n        }\n        System.out.println(\"変えた行: \" + changed);\n    }\n}\n",
+      "solutionNote": "「`javax` なら全部変える」ではなく、**変えるものの一覧** を持つのが安全です。一覧に無いものは、そのまま残ります。数が多いときに使うOpenRewriteやEclipse Transformerも、この一覧に当たる規則を持っています。",
+      "visibleCases": [
+        {
+          "label": "変える行と、変えない行",
+          "stdin": "import javax.servlet.http.HttpServlet;\nimport javax.sql.DataSource;\nimport javax.transaction.xa.XAResource;",
+          "expected": "import jakarta.servlet.http.HttpServlet;\nimport javax.sql.DataSource;\nimport javax.transaction.xa.XAResource;\n変えた行: 1"
+        },
+        {
+          "label": "同じ先頭でも分かれる",
+          "stdin": "import javax.transaction.Transactional;\nimport javax.annotation.PostConstruct;\nimport javax.annotation.processing.Processor;",
+          "expected": "import jakarta.transaction.Transactional;\nimport jakarta.annotation.PostConstruct;\nimport javax.annotation.processing.Processor;\n変えた行: 2"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "JDKのものだけ",
+          "stdin": "import javax.crypto.Cipher;\nimport javax.net.ssl.SSLContext;\nimport javax.naming.InitialContext;",
+          "expected": "import javax.crypto.Cipher;\nimport javax.net.ssl.SSLContext;\nimport javax.naming.InitialContext;\n変えた行: 0"
+        },
+        {
+          "label": "すでに直してある行と、ほかのライブラリ",
+          "stdin": "import jakarta.inject.Inject;\nimport java.util.List;\nimport javax.persistence.Entity;",
+          "expected": "import jakarta.inject.Inject;\nimport java.util.List;\nimport jakarta.persistence.Entity;\n変えた行: 1"
+        },
+        {
+          "label": "名前の途中までが同じ",
+          "stdin": "import javax.injection.Tool;\nimport javax.inject.Named;",
+          "expected": "import javax.injection.Tool;\nimport jakarta.inject.Named;\n変えた行: 1"
+        }
+      ],
+      "hints": [
+        "`for (String name : STAYS)` で回し、`line.startsWith(\"import \" + name + \".\")` なら `return line;` とします。",
+        "同じ形で `MOVED` を回し、当てはまったら `line.replaceFirst(\"javax\", \"jakarta\")` を返します。1つ目の `javax` だけが変わります。",
+        "名前の後ろに `.` を付けないと、`javax.injection` が `javax.inject` に当てはまってしまいます。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "task": "EJBで書かれた部品を、CDIの注釈に置き換えます。元のコードはこうでした。\n\n```java\n@Stateless\npublic class AuditLog {\n    @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)\n    public void write(String text) { … }\n}\n\n@Stateless\npublic class OrderService {\n    @EJB\n    private AuditLog audit;\n\n    public void order(String item) { … }\n}\n```\n\n1. 2つのクラスを、**アプリに1つの部品** にする\n2. `OrderService` は `AuditLog` を注入で受け取る（コンストラクタでもフィールドでもよい）\n3. トランザクションの動きを元と同じにする。`order` は `REQUIRED`、`write` は `REQUIRES_NEW`\n\n入力は商品名（1語）です。`main` は、部品を作ってもらい、付いている注釈も調べます。`coffee` なら、出力はこうです。\n\n```\n保存 coffee\n記録 coffee\norder のトランザクション: REQUIRED\nwrite のトランザクション: REQUIRES_NEW\n部品は1つだけ: true\n```",
+          "starterCode": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.transaction.Transactional;\nimport jakarta.transaction.Transactional.TxType;\nimport java.lang.reflect.Method;\nimport java.util.Scanner;\n\n// 元は @Stateless\nclass AuditLog {\n    // 元は @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)\n    public void write(String text) {\n        System.out.println(\"記録 \" + text);\n    }\n}\n\n// 元は @Stateless\nclass OrderService {\n    // 元は @EJB\n    private AuditLog audit;\n\n    public void order(String item) {\n        System.out.println(\"保存 \" + item);\n        if (audit != null) {   // 注入されるまでは null\n            audit.write(item);\n        }\n    }\n}\n\npublic class Main {\n    /** メソッドに付いた注釈を優先し、無ければクラスの注釈を見る。 */\n    static String tx(Class<?> type, String name) throws Exception {\n        Method m = type.getMethod(name, String.class);\n        Transactional t = m.getAnnotation(Transactional.class);\n        if (t == null) {\n            t = type.getAnnotation(Transactional.class);\n        }\n        return name + \" のトランザクション: \" + (t == null ? \"なし\" : t.value());\n    }\n\n    public static void main(String[] args) throws Exception {\n        MiniDi di = MiniDi.container();\n        di.get(OrderService.class).order(new Scanner(System.in).next());\n        System.out.println(tx(OrderService.class, \"order\"));\n        System.out.println(tx(AuditLog.class, \"write\"));\n        System.out.println(\"部品は1つだけ: \" + (di.get(OrderService.class) == di.get(OrderService.class)\n                && di.get(AuditLog.class) == di.get(AuditLog.class)));\n    }\n}\n",
+          "solution": "import jakarta.enterprise.context.ApplicationScoped;\nimport jakarta.inject.Inject;\nimport jakarta.transaction.Transactional;\nimport jakarta.transaction.Transactional.TxType;\nimport java.lang.reflect.Method;\nimport java.util.Scanner;\n\n@ApplicationScoped\n@Transactional\nclass AuditLog {\n    @Transactional(TxType.REQUIRES_NEW)\n    public void write(String text) {\n        System.out.println(\"記録 \" + text);\n    }\n}\n\n@ApplicationScoped\n@Transactional\nclass OrderService {\n    @Inject\n    private AuditLog audit;\n\n    public void order(String item) {\n        System.out.println(\"保存 \" + item);\n        if (audit != null) {   // 注入されるまでは null\n            audit.write(item);\n        }\n    }\n}\n\npublic class Main {\n    /** メソッドに付いた注釈を優先し、無ければクラスの注釈を見る。 */\n    static String tx(Class<?> type, String name) throws Exception {\n        Method m = type.getMethod(name, String.class);\n        Transactional t = m.getAnnotation(Transactional.class);\n        if (t == null) {\n            t = type.getAnnotation(Transactional.class);\n        }\n        return name + \" のトランザクション: \" + (t == null ? \"なし\" : t.value());\n    }\n\n    public static void main(String[] args) throws Exception {\n        MiniDi di = MiniDi.container();\n        di.get(OrderService.class).order(new Scanner(System.in).next());\n        System.out.println(tx(OrderService.class, \"order\"));\n        System.out.println(tx(AuditLog.class, \"write\"));\n        System.out.println(\"部品は1つだけ: \" + (di.get(OrderService.class) == di.get(OrderService.class)\n                && di.get(AuditLog.class) == di.get(AuditLog.class)));\n    }\n}\n",
+          "solutionNote": "`@Stateless` の1語に入っていた「部品にする」と「トランザクションを始める」が、2つの注釈に分かれました。だから、片方を忘れられます。クラスに `@Transactional` を付けておくと、後からメソッドを足したときの付け忘れを防げます。",
+          "visibleCases": [
+            {
+              "label": "coffeeを注文する",
+              "stdin": "coffee",
+              "expected": "保存 coffee\n記録 coffee\norder のトランザクション: REQUIRED\nwrite のトランザクション: REQUIRES_NEW\n部品は1つだけ: true"
+            },
+            {
+              "label": "teaを注文する",
+              "stdin": "tea",
+              "expected": "保存 tea\n記録 tea\norder のトランザクション: REQUIRED\nwrite のトランザクション: REQUIRES_NEW\n部品は1つだけ: true"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "別の商品",
+              "stdin": "cake",
+              "expected": "保存 cake\n記録 cake\norder のトランザクション: REQUIRED\nwrite のトランザクション: REQUIRES_NEW\n部品は1つだけ: true"
+            }
+          ],
+          "hints": [
+            "`@Stateless` の所に、`@ApplicationScoped` と `@Transactional` の2つを付けます。`@Transactional` は、何も書かないと `REQUIRED` です。",
+            "`@EJB` の所は `@Inject` にします。",
+            "`write` には、`@Transactional(TxType.REQUIRES_NEW)` を付けます。"
+          ]
+        },
+        {
+          "kind": "applied",
+          "type": "artifact",
+          "task": "Java EE 8のときの `persistence.xml` を、Jakarta EE 11で読める形に直してください。\n\n1. `xmlns` を `https://jakarta.ee/xml/ns/persistence` に、`version` を `3.2` にする\n2. `javax.persistence.` で始まる設定の名前を、`jakarta.persistence.` に変える\n3. 製品の設定 `hibernate.jdbc.batch_size` と、データソースの名前 `java:comp/env/jdbc/cafe` は変えない\n\n名前が古いままの設定は、エラーにならずに **読み飛ばされる** ことがあります。表が作られない、などの形で後から見つかります。",
+          "starterContent": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- TODO: xmlns と version を新しくする -->\n<persistence xmlns=\"http://xmlns.jcp.org/xml/ns/persistence\" version=\"2.2\">\n  <persistence-unit name=\"cafe\" transaction-type=\"JTA\">\n    <jta-data-source>java:comp/env/jdbc/cafe</jta-data-source>\n    <properties>\n      <!-- TODO: 移った名前だけを直す -->\n      <property name=\"javax.persistence.schema-generation.database.action\" value=\"none\"/>\n      <property name=\"javax.persistence.lock.timeout\" value=\"3000\"/>\n      <property name=\"hibernate.jdbc.batch_size\" value=\"50\"/>\n    </properties>\n  </persistence-unit>\n</persistence>\n",
+          "artifact": {
+            "path": "src/main/resources/META-INF/persistence.xml",
+            "format": "xml",
+            "checks": [
+              {
+                "type": "xpath",
+                "expression": "name(/*) = 'persistence'",
+                "message": "ルート要素は persistence のまま残す"
+              },
+              {
+                "type": "regex",
+                "expression": "xmlns\\s*=\\s*[\"']https://jakarta\\.ee/xml/ns/persistence[\"']",
+                "message": "xmlns を https://jakarta.ee/xml/ns/persistence にする"
+              },
+              {
+                "type": "xpath",
+                "expression": "/persistence/@version = '3.2'",
+                "message": "version を 3.2 にする"
+              },
+              {
+                "type": "xpath",
+                "expression": "count(//property[@name = 'jakarta.persistence.schema-generation.database.action' and @value = 'none']) = 1",
+                "message": "schema-generation.database.action の名前を jakarta.persistence. で始め、値は none のままにする"
+              },
+              {
+                "type": "xpath",
+                "expression": "count(//property[@name = 'jakarta.persistence.lock.timeout' and @value = '3000']) = 1",
+                "message": "lock.timeout の名前を jakarta.persistence. で始め、値は 3000 のままにする"
+              },
+              {
+                "type": "xpath",
+                "expression": "count(//property[starts-with(@name, 'javax.')]) = 0",
+                "message": "javax. で始まる設定の名前を残さない"
+              },
+              {
+                "type": "xpath",
+                "expression": "count(//property[@name = 'hibernate.jdbc.batch_size' and @value = '50']) = 1",
+                "message": "製品の設定 hibernate.jdbc.batch_size は、名前も値も変えない"
+              },
+              {
+                "type": "xpath",
+                "expression": "normalize-space(//jta-data-source) = 'java:comp/env/jdbc/cafe'",
+                "message": "データソースの名前 java:comp/env/jdbc/cafe は変えない"
+              }
+            ]
+          },
+          "solution": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<persistence xmlns=\"https://jakarta.ee/xml/ns/persistence\" version=\"3.2\">\n  <persistence-unit name=\"cafe\" transaction-type=\"JTA\">\n    <jta-data-source>java:comp/env/jdbc/cafe</jta-data-source>\n    <properties>\n      <property name=\"jakarta.persistence.schema-generation.database.action\" value=\"none\"/>\n      <property name=\"jakarta.persistence.lock.timeout\" value=\"3000\"/>\n      <property name=\"hibernate.jdbc.batch_size\" value=\"50\"/>\n    </properties>\n  </persistence-unit>\n</persistence>\n",
+          "solutionNote": "`persistence.xml` はコンパイラが見ないので、`import` だけを直したアプリでは、ここが残りがちです。古い名前を探すときは、`.java` だけでなく、`.xml` や `.properties` も含めて `javax.` を検索し、JDKのものを除いていきます。",
+          "hints": [
+            "`xmlns` は、`xmlns=\"https://jakarta.ee/xml/ns/persistence\"` です。先頭が `https` で、`xmlns.jcp.org` は残りません。",
+            "変える設定は2つです。`name` の先頭の `javax` だけを `jakarta` にし、`value` には触りません。"
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "Java EEのアプリを新しいサーバーへ移します。`import` を `jakarta` に変えては **いけない** のはどれでしょう。",
+          "choices": [
+            "`javax.persistence.Entity`",
+            "`javax.sql.DataSource`",
+            "`javax.ws.rs.GET`",
+            "`javax.inject.Inject`"
+          ],
+          "answer": 1,
+          "explanation": "`javax.persistence`（DB）、`javax.ws.rs`（REST）、`javax.inject`（注入）はJava EEだったもので、`jakarta` に変わりました。`javax.sql` はJDKに入っているので、今も同じ名前です。変えると、`jakarta.sql` というパッケージは無いため、コンパイルできなくなります。"
+        },
+        {
+          "question": "`@Stateless` を `@ApplicationScoped` だけに置き換えました。コンパイルも起動もできます。いちばん気を付けることはどれでしょう。",
+          "choices": [
+            "部品が注入されず、呼ぶとすぐに例外になる",
+            "呼び出すたびに、新しい部品が作られて遅くなる",
+            "別のクラスから呼べなくなり、画面が動かなくなる",
+            "トランザクションが始まらず、途中の更新だけ残りうる"
+          ],
+          "answer": 3,
+          "explanation": "`@ApplicationScoped` を付ければ部品として注入され、別のクラスからも呼べます。作られるのはアプリに1つだけです。足りないのはトランザクションです。`@Stateless` は何も書かなくても始まりましたが、CDIの部品では `@Transactional` を付けないと始まりません。エラーが出ないので、失敗したときに前半の更新だけが残って気づきます。"
+        },
+        {
+          "question": "EJBの `@Singleton` で書いた在庫係を、`@ApplicationScoped` に変えました。在庫の数は、フィールドの `HashMap` に入れています。どうなるでしょう。",
+          "choices": [
+            "同時に使われるようになり、数が合わなくなることがある",
+            "1人ずつしか使えないままなので、数は合い続ける",
+            "要求のたびに新しい部品になり、在庫がいつも空になる",
+            "`HashMap` はCDIの部品に入れられず、起動に失敗する"
+          ],
+          "answer": 0,
+          "explanation": "1人ずつしか入れない守りは、EJBの `@Singleton` に付いていたものです。`@ApplicationScoped` も部品は1つですが、全員が同時に使います。要求のたびに作り直されることはなく、フィールドの型にも制限はありません。`ConcurrentHashMap` にするなど、自分で守る必要があります。"
+        }
+      ]
+    },
+    {
       "id": "48-4",
       "title": "認証情報と段階的アップグレード",
       "objectiveIds": [
         "ch48-o4"
       ],
-      "explanation": "この回でできるようになること … **パスワードをハッシュにして保存できる。サービスを止めずに、新しい方式や新しいバージョンへ移す順番が分かる**。\n\nパスワードの保存方法も、Jakarta EEのバージョンも、いつかは新しくします。でも、全員を一度に切り替えることはできません。この回では**少しずつ移す** 方法を、2つの例で見ます。\n\n## パスワードは、元に戻せない形で保存する\n\nDBの中身が盗まれることは、あります。そのとき、パスワードがそのまま入っていたら終わりです。\n\nそこで、**元に戻せない値** に変えて保存します。この値を **ハッシュ** と呼びます。ログインのときは入力されたパスワードを同じように変えて、保存した値と比べます。\n\n元に戻せなくても、攻撃する側は「よくある言葉」を片端から変えて、同じ値を探します。これを防ぐ工夫が2つあります。\n\n| 工夫 | すること | なぜ効くか |\n|---|---|---|\n| **ソルト** | 利用者ごとに違う、でたらめな値を混ぜる | 同じパスワードでも、保存する値が全員違う。まとめて探せない |\n| **わざと遅くする** | 計算を何十万回もくり返す | 1回のログインなら気にならない。大量に試す側には、とても重くなる |\n\nSHA-256のような普通のハッシュは、ファイルを調べるために **とても速く** 作られています。パスワードには向きません。わざと遅く作られた、PBKDF2、bcrypt、Argon2を使います。\n\n保存する値には**どうやって計算したかも** 一緒に書いておきます。\n\n```text\npbkdf2-sha256$600000$q83v...$9hX2...\n方式           回数   ソルト   計算の結果\n```\n\n回数の目安は、計算機が速くなるほど増えます。安全なWeb開発の指針を公開しているOWASPは、この方式なら60万回以上としています（2026年時点）。\n\n## 古い方式の利用者を、どう移すか\n\n元のパスワードはどこにも残っていません。だから、DBの値だけを見て計算し直すことは **できません**。\n\n分かるのは、**利用者がログインした瞬間だけ** です。そのときに移します。\n\n1. 保存した値を見て、古い方式なら **古い方式で** 照合する\n2. 合っていれば、今入力されたパスワードを、新しい方式で計算し直す\n3. 新しい値で上書きする\n\n利用者は何も気づきません。ふだんどおりログインするだけで、1人ずつ新しくなっていきます。\n\n## Jakarta EEのバージョンも、段階を分けて上げる\n\nJava EE 8までのコードは`import` の名前から変わります。\n\n```diff\n-import javax.ws.rs.GET;\n+import jakarta.ws.rs.GET;\n```\n\n自分のコードだけでなく、使っているライブラリも `jakarta` に対応したバージョンが要ります。Java、サーバー、ライブラリの対応表を先に作り、次の順に進めます。\n\n**コンパイルが通る → テストが通る → 検証環境で動く → 本番の一部に出す → 全部に出す**\n\n1つ進むごとに確かめれば、壊れたときに、どこで壊れたかが分かります。\n\n## ログに、パスワードを残さない\n\nどんなに安全に保存しても、ログに書いてしまえば同じことです。次の問題では名前に `password` や `token` を含む項目を、見えない形に変えます。これは最後の守りです。まずは、ログに渡さないように書きます。",
+      "explanation": "この回でできるようになること … **パスワードをハッシュにして保存できる。サービスを止めずに、新しい方式や新しいバージョンへ移す順番が分かる**。\n\nパスワードの保存方法も、Jakarta EEのバージョンも、いつかは新しくします。でも、全員を一度に切り替えることはできません。この回では**少しずつ移す** 方法を、2つの例で見ます。\n\n## パスワードは、元に戻せない形で保存する\n\nDBの中身が盗まれることは、あります。そのとき、パスワードがそのまま入っていたら終わりです。\n\nそこで、**元に戻せない値** に変えて保存します。この値を **ハッシュ** と呼びます。ログインのときは入力されたパスワードを同じように変えて、保存した値と比べます。\n\n元に戻せなくても、攻撃する側は「よくある言葉」を片端から変えて、同じ値を探します。これを防ぐ工夫が2つあります。\n\n| 工夫 | すること | なぜ効くか |\n|---|---|---|\n| **ソルト** | 利用者ごとに違う、でたらめな値を混ぜる | 同じパスワードでも、保存する値が全員違う。まとめて探せない |\n| **わざと遅くする** | 計算を何十万回もくり返す | 1回のログインなら気にならない。大量に試す側には、とても重くなる |\n\nSHA-256のような普通のハッシュは、ファイルを調べるために **とても速く** 作られています。パスワードには向きません。わざと遅く作られた、PBKDF2、bcrypt、Argon2を使います。\n\n保存する値には**どうやって計算したかも** 一緒に書いておきます。\n\n```text\npbkdf2-sha256$600000$q83v...$9hX2...\n方式           回数   ソルト   計算の結果\n```\n\n回数の目安は、計算機が速くなるほど増えます。安全なWeb開発の指針を公開しているOWASPは、この方式なら60万回以上としています（2026年時点）。\n\n## 古い方式の利用者を、どう移すか\n\n元のパスワードはどこにも残っていません。だから、DBの値だけを見て計算し直すことは **できません**。\n\n分かるのは、**利用者がログインした瞬間だけ** です。そのときに移します。\n\n1. 保存した値を見て、古い方式なら **古い方式で** 照合する\n2. 合っていれば、今入力されたパスワードを、新しい方式で計算し直す\n3. 新しい値で上書きする\n\n利用者は何も気づきません。ふだんどおりログインするだけで、1人ずつ新しくなっていきます。\n\n## Jakarta EEのバージョンも、段階を分けて上げる\n\nJava EE 8までのコードは`import` の名前から変わります。変える名前と変えない名前の分け方は、`48-6` で見たとおりです。\n\n```diff\n-import javax.ws.rs.GET;\n+import jakarta.ws.rs.GET;\n```\n\n自分のコードだけでなく、使っているライブラリも `jakarta` に対応したバージョンが要ります。Java、サーバー、ライブラリの対応表を先に作り、次の順に進めます。\n\n**コンパイルが通る → テストが通る → 検証環境で動く → 本番の一部に出す → 全部に出す**\n\n1つ進むごとに確かめれば、壊れたときに、どこで壊れたかが分かります。\n\n## ログに、パスワードを残さない\n\nどんなに安全に保存しても、ログに書いてしまえば同じことです。次の問題では名前に `password` や `token` を含む項目を、見えない形に変えます。これは最後の守りです。まずは、ログに渡さないように書きます。",
       "samples": [
         {
           "caption": "機密値を表示しない",
