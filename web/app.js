@@ -56,6 +56,7 @@
   var saveProblem = '';    // 下書きをサーバへ渡せていない理由（渡せていれば空）
   var busyTask = null;     // 実行・採点中の問題（{at, label, who}。同時に走らせない → setBusy）
   var sideExpanded = {};   // サイドバーで開いている章のID（既定は全部たたむ）
+  var sideStale = false;   // サイドバーを閉じている間に中身が変わり、開くときに描く必要があるか
   var sideScrolledFor = null; // サイドバーのスクロールを合わせた単元のID（同じ単元なら動かさない）
   var sideQuery = '';      // サイドバーの検索語（空なら章の一覧を出す）
   var sideHitIndex = -1;   // 検索結果でキーボードが選んでいる行（-1 は未選択）
@@ -201,7 +202,12 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         };
-    return fetch('/api/' + path, options).then(function (res) {
+    return readJson(fetch('/api/' + path, options));
+  }
+
+  /** 応答を待って、JSONとして読む。 */
+  function readJson(request) {
+    return request.then(function (res) {
       // 応答がJSONでないこともある（サーバが落ちた、間にプロキシが挟まった、など）。
       // res.json() をそのまま信じると、そこで出た構文エラーがそのまま画面へ出て
       // 「Unexpected token」のような、利用者に何もできないメッセージになる。
@@ -1271,6 +1277,15 @@
   // -------------------------------------------------------- サイドバー描画
 
   function renderSidebar() {
+    // 章は既定でたたんでおく。ただし自分で開閉していない章のうち、
+    // 目印を付ける単元の章だけは現在地が分かるように開いておく。
+    var here = chapterOf(sidebarFocusId());
+    if (here && !sideQuery && sideExpanded[here.id] === undefined) { sideExpanded[here.id] = true; }
+
+    // 閉じている間は描かない（400行を超えるので、画面を移るたびに作ると重い）。開くときに描く
+    sideStale = document.body.classList.contains('sidebar-hidden');
+    if (sideStale) { return; }
+
     var nav = sidebarTree();
     if (sideQuery) {
       var result = searchLessons(sideQuery);
@@ -1314,11 +1329,6 @@
       }
       var isCurrentChapter = ch.lessons.some(function (l) { return l.id === focusId; });
 
-      // 章は既定でたたんでおく。ただし自分で開閉していない章のうち、
-      // 目印を付ける単元の章だけは現在地が分かるように開いておく。
-      if (sideExpanded[ch.id] === undefined && isCurrentChapter) {
-        sideExpanded[ch.id] = true;
-      }
       var open = !!sideExpanded[ch.id];
 
       var section = document.createElement('section');
@@ -2301,7 +2311,7 @@
         var quizDue = Number(result.reviewDueDays || 0);
         list.push({
           kind: 'quiz', lesson: lesson, quiz: quiz, index: index,
-          question: questionHeadline(quiz.question), result: result,
+          result: result,
           weight: 0, bookmarked: quizBookmarked(lesson, index),
           dueDays: quizDue, overdue: quizDue <= 0
         });
@@ -3433,7 +3443,7 @@
         ' data-quiz="' + entry.index + '">' +
         '<span class="review-row-id">' + esc(displayLessonId(lesson)) + '</span>' +
         reviewRowKindHtml('quiz') +
-        '<span class="review-row-copy"><strong>' + esc(entry.question) + '</strong>' +
+        '<span class="review-row-copy"><strong>' + esc(questionHeadline(entry.quiz.question)) + '</strong>' +
         // 種類は左の札で言っているので、副題では「確認クイズ」と繰り返さない
         '<small>' + place + esc(lesson.title) + ' · Q' + (entry.index + 1) + '</small></span>' +
         reviewRowTailHtml(entry,
@@ -9985,6 +9995,7 @@
     // 空にするのは章の一覧だけ。#sidebar ごと消すと検索欄まで無くなる。
     if (onboarding) {
       sidebarTree().innerHTML = '';
+      sideStale = false;
     } else {
       // サイドバーはメニュー画面でも描いておく（☰で開けるように）。
       renderSidebar();
@@ -10218,7 +10229,8 @@
         reviewSort = savedSort;
       }
     } catch (e) { /* 使えなくても困らない */ }
-    api('state')
+    // 頼むのは first-state.js が済ませてある（ここで頼むと、そのぶん最初の画面が遅れる）
+    readJson(window.JQFirstState)
       .then(function (data) {
         setState(data);
         dropStaleCoinLog();
@@ -10263,6 +10275,7 @@
       localStorage.setItem(SIDEBAR_HIDE_KEY, hidden ? '1' : '0');
     } catch (e) { /* 使えなくても困らない */ }
     applySidebarVisibility();
+    if (!hidden && sideStale) { renderSidebar(); }
     // 開いた瞬間に初めて寸法が測れるようになる。閉じている間の描画ではスクロール
     // できていないので、ここで目印の単元まで寄せる。
     if (!hidden) { scrollSidebarToFocus(); }

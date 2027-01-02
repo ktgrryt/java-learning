@@ -47,6 +47,8 @@ public final class App {
         ContentLoader loader = new ContentLoader(contentDir);
         // 起動時に一度読み込んで、コンテンツの書式ミスをここで気づけるようにする。
         // 進捗より先に読むのは、どの問題が★になるかを教材しか知らないため
+        // 印は読む前に取る。読んでいる間に編集されても、次の /api/state で読み直せるように
+        long contentStamp = loader.fingerprint();
         Curriculum curriculum = loader.load();
         int lessonCount = curriculum.totalLessonCount();
         ProgressStore progress = openProgress(progressFile, lock, curriculum);
@@ -54,7 +56,7 @@ public final class App {
         int port = parsePort(args);
         HttpServer server = bind(port, hasFlag(args, "--exact-port"));
 
-        server.createContext("/api", new ApiHandler(loader, progress));
+        server.createContext("/api", new ApiHandler(loader, curriculum, contentStamp, progress));
         server.createContext("/", new StaticHandler(webDir));
         // このプールは画面ファイルの配信もコードの実行も一緒に処理する（httpserver は
         // コンテキストごとにプールを分けられない）。実行は1件で最大5秒×ケース数かかるので、

@@ -12,8 +12,9 @@ final class ProcessGroupCommand {
             set -m
             child=
             cleanup() {
-              if [ -n "$child" ]; then
-                kill -TERM -- "-$child" 2>/dev/null || true
+              # ふつうに終わったときは、グループにもう誰もいないので kill が失敗する。
+              # そのときは待たずに抜ける（採点はケースの数だけここを通るので、0.05秒でも積み上がる）。
+              if [ -n "$child" ] && kill -TERM -- "-$child" 2>/dev/null; then
                 sleep 0.05
                 kill -KILL -- "-$child" 2>/dev/null || true
               fi

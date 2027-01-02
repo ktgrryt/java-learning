@@ -1,6 +1,8 @@
+import jq.content.SourceFile;
 import jq.content.TestCase;
 import jq.judge.CaseResult;
 import jq.judge.Judge;
+import jq.runner.CaseBatch;
 import jq.runner.Diagnostic;
 import jq.runner.ErrorTranslator;
 import jq.runner.JavaRunner;
@@ -10,6 +12,7 @@ import jq.runner.RunningProcesses;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** JavaRunnerの入出力、コンパイルエラーのヒント、正常終了・timeout後の子プロセス回収を検査する。 */
 public final class JavaRunnerCheck {
@@ -27,10 +30,12 @@ public final class JavaRunnerCheck {
         normalExitCleansUpChild();
         timeoutCleansUpChild();
         entryPointIsTheOuterClass();
+        onlyIndependentCasesRunTogether();
+        caseBatchKeepsTheOrder();
         // 以後の起動を断る状態になるので、必ず最後に行う
         appShutdownStopsRunningCode();
         System.out.println("java runner（入出力・import忘れと中級エラーのヒント・出力ズレ診断・自分の行が残るstack trace・子プロセス回収・"
-                + "起動するクラスの見分け・アプリ終了時の停止）"
+                + "起動するクラスの見分け・同時に走らせてよいケースの見分け・アプリ終了時の停止）"
                 + ": すべて合格");
     }
 
@@ -376,6 +381,75 @@ public final class JavaRunnerCheck {
             RunResult result = runner.run(compiled, "");
             require(result.exitCode() == 0 && result.stdout().contains("entry ok"),
                     what + "のコードを起動できませんでした（" + compiled.mainClass() + "）: " + result);
+        }
+    }
+
+    /**
+     * ケースを同時に走らせるのは、入力から出力を計算するだけのコードに限る。
+     *
+     * <p>ケースどうしは作業フォルダを共有し、時間を測るコードは混み具合で結果が変わる。ここが緩むと
+     * 「正しい答えが、たまに不合格になる」という、いちばん気づきにくい壊れ方をする。</p>
+     */
+    private static void onlyIndependentCasesRunTogether() {
+        for (String plain : new String[] {
+                "import java.util.*; class Main { Scanner sc = new Scanner(System.in); }",
+                "import java.util.stream.Collectors; import java.io.BufferedReader; class Main { }",
+                "import java.time.format.DateTimeFormatter; class Main { RuntimeException e; }",
+                "class Main { // Thread と Files の話\n String s = \"java.nio.file.Files Thread\"; }"}) {
+            require(CaseBatch.independent(plain, List.of()), "同時に走らせてよいコードです: " + plain);
+        }
+        for (String shared : new String[] {
+                "import java.nio.file.*; class Main { }",
+                "class Main { java.nio.file.Path p; }",
+                "import java.io.*; class Main { void a() throws IOException { new FileWriter(\"a\"); } }",
+                "import java.io.*; class Main { void a() throws IOException { new PrintWriter(\"a\"); } }",
+                "import java.util.*; class Main { void a() throws Exception { new Formatter(\"a\"); } }",
+                "import java.util.concurrent.*; class Main { }",
+                "class Main { void a() { Thread.ofVirtual(); } }",
+                "class Main { long a = System.nanoTime(); }",
+                "import java.time.*; class Main { Object a = LocalDate.now(); }",
+                "import java.net.http.*; class Main { }",
+                "import java.sql.*; class Main { }",
+                "import module java.base; class Main { }",
+                "class Main { void a() throws Exception { Runtime.getRuntime().exec(\"a\"); } }"}) {
+            require(!CaseBatch.independent(shared, List.of()), "順番に走らせるべきコードです: " + shared);
+        }
+        require(!CaseBatch.independent("class Main { }", List.of(
+                        new SourceFile("Lib.java", "class Lib { Thread t; }"))),
+                "同梱ライブラリがスレッドを使うなら、順番に走らせます");
+    }
+
+    /** 終わった順ではなく番号の順に返し、失敗があっても全部終わってから、若い番号の例外を投げる。 */
+    private static void caseBatchKeepsTheOrder() {
+        List<Integer> results = CaseBatch.run(6, true, i -> {
+            pause(60 - i * 10);
+            return i;
+        });
+        require(results.equals(List.of(0, 1, 2, 3, 4, 5)), "結果の順番が変わっています: " + results);
+
+        AtomicInteger finished = new AtomicInteger();
+        try {
+            CaseBatch.run(5, true, i -> {
+                pause(20);
+                finished.incrementAndGet();
+                if (i == 1 || i == 3) throw new IllegalStateException("case " + i);
+                return i;
+            });
+            throw new AssertionError("ケースの失敗が呼んだ側に届いていません");
+        } catch (IllegalStateException e) {
+            require("case 1".equals(e.getMessage()), "先の番号の失敗を伝えていません: " + e.getMessage());
+        }
+        int done = finished.get();
+        // 1コアの機械では順番に走るので、失敗したところで止まる
+        require(done == 5 || Runtime.getRuntime().availableProcessors() < 4,
+                "走っているケースを残したまま戻っています: " + done);
+    }
+
+    private static void pause(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
