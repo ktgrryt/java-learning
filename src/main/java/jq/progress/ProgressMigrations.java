@@ -169,7 +169,10 @@ final class ProgressMigrations {
                     Map.entry("5-5#3", "5-8#1"),
                     Map.entry("6-5#2", "6-7#1"),
                     Map.entry("57-5#2", "57-7#1"),
-                    Map.entry("20-1#3", "20-6#1"))));
+                    Map.entry("20-1#3", "20-6#1"))),
+            // SQLの章を3つに分け、実機の演習を「データベースの設計と運用」の章末へ移した
+            new TaskMove("sql-split-2027-01-02", Map.of(
+                    "46-5#4", "46-17#4")));
 
     /**
      * 別のレッスンへ移した確認クイズの、旧キー（{@link #quizKey}）→ 新キー。

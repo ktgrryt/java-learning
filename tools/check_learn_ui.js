@@ -3633,7 +3633,7 @@ const HELPERS = `window.__t = {
     got.nextTitle = state.chapters.find(c => c.id === state.parts.find(p => p.id === 'jakarta-ee').chapterIds[0]).lessons[0].title;
     return got;
   })()`);
-  check(slice.target === '45-1' && slice.listed.join() === 'ch45,ch76,ch46,ch47,ch52,ch68,ch77' && slice.scope === slice.own[0] + '編 ' + slice.own[1] + '章',
+  check(slice.target === '45-1' && slice.listed.join() === 'ch45,ch76,ch46,ch80,ch81,ch47,ch52,ch68,ch77' && slice.scope === slice.own[0] + '編 ' + slice.own[1] + '章',
     '章だけを足したルートでは、その章から始まり、編の枠にもその章だけが出る', slice);
   check(slice.own[1] + slice.other[1] === slice.whole && slice.rest.length > 1 && slice.listed.every(id => slice.rest.indexOf(id) < 0),
     'ルートに足した章は、ルート以外の側には重ねて出さない', slice);
