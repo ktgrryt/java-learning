@@ -1207,7 +1207,7 @@ def goods(lt, a):
                     o.visible_camera = False
                 else:
                     o.is_shadow_catcher = True
-        obs = showcase.stock(k, specials.ITEMS[k][0], g)
+        obs = showcase.stock(k, specials.ITEMS[k][0], g, i < showcase.COLS * showcase.ROWS)
         showcase.turn(obs, M @ T(showcase.slot(i)))
         P = [stage.project(*q) for o in obs for q in points(o)]
         b = [math.floor(min(q[0] for q in P)) - 6, math.floor(min(q[1] for q in P)) - 6, math.ceil(max(q[0] for q in P)) + 14, math.ceil(max(q[1] for q in P)) + 6]

@@ -7,6 +7,8 @@
 棚は -y（手前左）を向く。カメラは右手前から見下ろすので、右の側板は付けず、背板と左の側板だけで支える。
 段の間（GAP）は、奥の品のてっぺんが上の板に隠れない高さ、升の幅（PITCH）は隣の品と重ならない幅にしてある。
 """
+import math
+
 import kit
 from furniture import glow, gold
 from kit import *  # noqa: F401,F403
@@ -17,19 +19,20 @@ W, D = COLS * PITCH + .12, .36
 BOARD = .035
 TOP = FOOT + ROWS * GAP
 ROOM = (.35, .29, .305)                  # 品1つが使ってよい幅・奥行き・高さ
+FRONT = .03                              # 品の前の端から、棚板の前の端まで
 # 棚の足元の真ん中 (x, y, 床の高さ)。ランク1は屋台の左手前の空き地、ほかは奥の角で壁に背をつける
 SPOT = {1: (-3.7, -2.95, .06), **{n: (-4.42, 5.33, .16) for n in range(2, 18)}}
 LED = (8, 11, 12, 13)                   # 光る縁取りの店（interiors.LIT と同じ）
 
 
 def slot(i):
-    """i 番目の品が立つ所。棚の座標系で、下の段の左端から始まり、左から右へ、いっぱいになったら1つ上の段へ進む。
+    """i 番目の品の、前の端の真ん中が来る所。棚の座標系で、下の段の左端から始まり、左から右へ、いっぱいになったら1つ上の段へ進む。
     上の段ほど後で手に入る品になり、序盤（下の2段）・中盤（次の2段）・編クリアの記念品（いちばん上の段と天板）が、それぞれ続いて並ぶ。
     最後の5つ（管制塔・設計図・盾・王冠・感謝の手紙）は天板の上に飾る。"""
     if i >= COLS * ROWS:
-        return -.37 + (i - COLS * ROWS) * .335, -.02, TOP + .07       # 左端の鉢植えをよけるので、升の幅より詰める
+        return -.37 + (i - COLS * ROWS) * .335, -.165, TOP + .07       # 左端の鉢植えをよけるので、升の幅より詰める
     r, c = divmod(i, COLS)
-    return (c - (COLS - 1) / 2) * PITCH + .02, -.035, FOOT + r * GAP
+    return (c - (COLS - 1) / 2) * PITCH + .02, FRONT - D / 2, FOOT + r * GAP
 
 
 def materials(n, t):
@@ -69,8 +72,8 @@ def build(M, n, t, g=1):
     pot(M @ T((-W / 2 + .3, .02, TOP + .07)), .42, None, col='#bf6b45' if n < 5 else '#efe9dd' if n < 14 else '#e2b04a')
 
 
-def stock(k, fn, g):
-    """品 k を、棚の升に載る大きさで原点に作る。向きは棚の正面（-y）に合わせ、台座の縁を棚板の縁とそろえる。"""
+def stock(k, fn, g, roof=True):
+    """品 k を、棚の升に載る大きさで、前の端を原点にそろえて作る。roof は、すぐ上に棚板があるか（天板の上の品には無い）。向きは棚の正面（-y）に合わせ、台座の縁を棚板の縁とそろえる。"""
     import props
     props.TURNS.clear()
     old = set(kit.bpy.context.scene.objects)
@@ -81,7 +84,11 @@ def stock(k, fn, g):
     props.TURNS.clear()
     x, y, z = size(obs)
     s = min(r / (b - a) for r, (a, b) in zip(ROOM, (x, y, z)))
-    turn(obs, kit.Matrix.Scale(s, 4) @ T((-(x[0] + x[1]) / 2, -(y[0] + y[1]) / 2, -z[0])))
+    if roof:        # 斜め上から見るので、奥にある物ほど上の棚板に隠れやすい。どの点も板の前の端より下に見える大きさまで縮める
+        import stage
+        up = math.tan(math.radians(stage.CAM['elev'])) / math.sin(math.radians(45))
+        s = min(s, (GAP - BOARD - up * FRONT) / max(p[2] - z[0] + up * (p[1] - y[0]) for p in points(obs)))
+    turn(obs, kit.Matrix.Scale(s, 4) @ T((-(x[0] + x[1]) / 2, -y[0], -z[0])))
     return obs
 
 
@@ -94,11 +101,16 @@ def turn(obs, M):
     kit.bpy.context.view_layer.update()
 
 
-def size(obs):
+def points(obs):
     pts = []
     for o in obs:
         if o.type == 'MESH':
             pts += [o.matrix_world @ v.co for v in o.data.vertices]
         elif o.type in ('CURVE', 'FONT'):
             pts += [o.matrix_world @ kit.Vector(c) for c in o.bound_box]
+    return pts
+
+
+def size(obs):
+    pts = points(obs)
     return [(min(p[i] for p in pts), max(p[i] for p in pts)) for i in range(3)]
