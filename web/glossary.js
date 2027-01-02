@@ -206,7 +206,7 @@
       desc: '要求が Controller に届く前に、誰か（認証）と、使ってよいか（認可）を確かめる Spring の部品。URLごとの決まりは、上から順に調べて最初に合ったものが使われます。',
       example: '.requestMatchers("/api/admin/**").hasRole("ADMIN")' },
     { term: 'Spring Boot / Open Liberty / Quarkus', read: 'すぷりんぐぶーと おーぷんりばてぃ くぉーかす 3製品', cat: 'web', lesson: '53-1',
-      desc: 'Javaの代表的な3大業務フレームワーク。広い生態系の Spring、長期安定・Jakarta標準の Liberty、ビルド時最適化で高速起動の Quarkus。',
+      desc: 'この教材で比べる、Javaの業務フレームワーク3つ。広い生態系の Spring、長期安定・Jakarta標準の Liberty、ビルド時最適化で高速起動の Quarkus。',
       example: '@RestController / @Path / @ConfigMapping' },
     { term: '例外マッピング（@RestControllerAdvice / ExceptionMapper）', read: 'れいがいまっぴんぐ エラー応答 400 404', cat: 'web', lesson: '60-8',
       desc: '業務例外や検証エラーを1か所で受け止め、統一フォーマットの HTTP エラー応答（JSON）へ変換する仕組み。',

@@ -426,7 +426,7 @@ final class CafeCatalog {
                     "業務設計の極み · 店舗でもらえるコインの倍率が×1.4倍",
                     20_000_000_000_000L, 0, 0L, "part:jakarta-ee",
                     List.of(fx("store_multiplier_percent", 140))),
-            new CafeItem("part_professional_java", "3大フレームワーク・ブレンド", "🚀",
+            new CafeItem("part_professional_java", "3種のフレームワーク・ブレンド", "🚀",
                     "FW比較の極み · 「注文売上」の設備の効果が×1.5倍",
                     180_000_000_000_000L, 0, 0L, "part:professional-java",
                     List.of(fx("sales_track_multiplier", 150))),
