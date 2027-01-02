@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cafe.legacy.OrderMapper">
+
+  <select id="search" resultType="cafe.legacy.Order">
+    SELECT id, customer, status, total
+    FROM orders
+    <where>
+      <if test="customer != null and customer != ''">
+        customer LIKE CONCAT('%', #{customer}, '%')
+      </if>
+      <if test="minTotal != null">
+        AND total >= #{minTotal}
+      </if>
+      <if test="statuses != null and !statuses.isEmpty()">
+        AND status IN
+        <foreach collection="statuses" item="status" open="(" separator="," close=")">
+          #{status}
+        </foreach>
+      </if>
+    </where>
+    ORDER BY
+    <choose>
+      <when test="sort == 'total'">total DESC, id</when>
+      <otherwise>id</otherwise>
+    </choose>
+  </select>
+
+</mapper>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cafe.legacy.OrderMapper">
+
+  <select id="search" resultType="cafe.legacy.Order">
+    SELECT id, customer, status, total
+    FROM orders
+    <!-- TODO ①: 入力をSQLに埋め込んでいる。値として渡す -->
+    WHERE customer LIKE '%${customer}%'
+    <!-- TODO ②: 入力された条件だけを付ける。1つも無ければ全件を返す -->
+      AND total >= #{minTotal}
+      AND status IN
+      <foreach collection="statuses" item="status" open="(" separator="," close=")">
+        #{status}
+      </foreach>
+    <!-- TODO ③: 画面から届いた文字を、そのまま並べ方にしている -->
+    ORDER BY ${sort}
+  </select>
+
+</mapper>
