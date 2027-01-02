@@ -557,7 +557,6 @@
         ch.clearedCount = u.clearedCount;
         // 3層の到達状況。数え方はサーバーにしかないので、来た値をそのまま入れ替える
         if (u.layers) { ch.layers = u.layers; }
-        if (u.rubric) { ch.rubric = u.rubric; }
       }
     });
 
@@ -5819,48 +5818,6 @@
       .catch(function () { /* 画面を閉じる途中なら精算できなくても継続しない */ });
   }
 
-  var RUBRIC_AXES = [
-    { key: 'explain', label: '説明', note: '仕組み・理由の理解' },
-    { key: 'implement', label: '実装', note: 'コード・設定の作成' },
-    { key: 'diagnose', label: '診断', note: '不具合・原因の特定' },
-    { key: 'test', label: 'テスト', note: '境界確認・自動検証' },
-    { key: 'decide', label: '判断', note: '設計・運用の意思決定' }
-  ];
-
-  /** 全章の rubric（実務5軸）を合算し、どこが伸びているかを一覧にする。 */
-  function rubricSummaryHtml() {
-    var totals = {};
-    RUBRIC_AXES.forEach(function (axis) { totals[axis.key] = { done: 0, total: 0 }; });
-    (state.chapters || []).forEach(function (ch) {
-      var dims = ch.rubric && ch.rubric.dimensions;
-      if (!dims) { return; }
-      RUBRIC_AXES.forEach(function (axis) {
-        var d = dims[axis.key];
-        if (d && d.measured && d.total > 0) {
-          totals[axis.key].done += Number(d.done || 0);
-          totals[axis.key].total += Number(d.total || 0);
-        }
-      });
-    });
-    var rows = RUBRIC_AXES.filter(function (axis) {
-      return totals[axis.key].total > 0;
-    }).map(function (axis) {
-      var t = totals[axis.key];
-      var pct = Math.min(100, Math.round((t.done / t.total) * 100));
-      return '<div class="rubric-axis" title="' + esc(axis.note) + '">' +
-        '  <div class="rubric-axis-head">' +
-        '    <span class="rubric-axis-label">' + esc(axis.label) + '<small>' + esc(axis.note) + '</small></span>' +
-        '    <span class="rubric-axis-val">' + numberText(t.done) + ' / ' + numberText(t.total) + '</span>' +
-        '  </div>' +
-        '  <div class="rubric-bar" aria-hidden="true"><span class="rubric-bar-fill" style="width:' + pct + '%"></span></div>' +
-        '</div>';
-    }).join('');
-    if (!rows) { return ''; }
-    return '<div class="rubric-summary">' +
-      '  <div class="rubric-summary-title">実務の5つの力（全章の積み上げ）</div>' +
-      rows + '</div>';
-  }
-
   /** 学習の記録（設定パネルの中）。次の行動には使わないが、見返したいときのために残す。 */
   function learningRecordHtml() {
     // クリアした問題だけを数えると、8件中7件通っている問題が0件扱いになって
@@ -5876,7 +5833,7 @@
       (state.quizTotal
         ? settingsRow('クイズ正解', numberText(state.quizCorrect) + '問')
         : '') +
-      '</div>' + rubricSummaryHtml();
+      '</div>';
   }
 
   /*
