@@ -703,15 +703,15 @@
       "objectiveIds": [
         "ch46-o1"
       ],
-      "explanation": "この回でできるようになること … **表の作成、集計、複数の更新を続けて行い、小さな店のデータベースを作れる**。\n\n## 小さな店のデータベースを、通しで作る\n\n登場する表は3つです。\n\n| 表 | 1行が表すもの |\n|---|---|\n| `products` | 商品1つ。名前、値段、在庫 |\n| `orders` | 注文1回。今の状態 |\n| `order_items` | 「この注文で、この商品を、何個」 |\n\n1回の注文で、いくつもの商品を買えます。だから、商品と個数は `orders` には書けず、**明細の表に分けます**。\n\n## この章の書き方 早見表\n\n手が止まったら、ここで形を確かめてください。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 必ず入れる数。相手の表にある番号だけ | `customer_id BIGINT NOT NULL REFERENCES customers(id)` |\n| 範囲を決める | `total INTEGER NOT NULL CHECK (total >= 0)` |\n| 2つの表をつなぐ | `FROM orders o JOIN customers c ON c.id = o.customer_id` |\n| 3つ目もつなぐ | 続けて、もう1つ `JOIN 表 別名 ON …` を書く |\n| まとまりごとに計算して合計する | `SUM(o.hours * s.wage) … GROUP BY s.id, s.name` |\n| 今の値に足す | `UPDATE accounts SET balance = balance + 100 WHERE id = 1;` |\n| いくつかの更新を、まとめて確定する | `BEGIN;` → `UPDATE …;` → `UPDATE …;` → `COMMIT;` |\n\n### 集計は、まとめる前の形から考える\n\nいきなり `GROUP BY` を書かず、まず **つないだだけの結果** を出してみます。\n\n1. `JOIN` だけを書いて動かす。1行が「明細1件」になっているかを見る\n2. `WHERE` で、要らない行（取り消した注文など）を外す\n3. `GROUP BY` と `SUM` を足す\n\n数字がおかしいとき、どの段階で間違えたかが分かります。\n\n### 間違えやすいところ\n\n- 売上は **値段 × 個数** です。`SUM(price)` だけでは、3個買っても1個分になります\n- `SELECT` に書く列は`GROUP BY` に書いた列か、`SUM` などで包んだ列だけです\n- **`UPDATE` に `WHERE` を忘れると、全部の行が変わります。**\n- `COMMIT` を忘れると、変更は保存されず、ほかの人からも見えません",
+      "explanation": "この回でできるようになること … **表の作成、集計、複数の更新を続けて行い、小さな店のデータベースを作れる**。\n\n## 小さな店のデータベースを通しで作る\n\n登場する表は3つです。\n\n| 表 | 1行が表すもの |\n|---|---|\n| `products` | 商品1つ。名前、値段、在庫 |\n| `orders` | 注文1回。今の状態 |\n| `order_items` | 「この注文で、この商品を、何個」 |\n\n1回の注文でいくつもの商品を買えます。だから商品と個数は `orders` には書けず、**明細の表に分けます**。\n\n## この章の書き方 早見表\n\n手が止まったら、ここで形を確かめてください。\n\n| やりたいこと | 書き方 |\n|---|---|\n| 必ず入れる数。相手の表にある番号だけ | `customer_id BIGINT NOT NULL REFERENCES customers(id)` |\n| 範囲を決める | `total INTEGER NOT NULL CHECK (total >= 0)` |\n| 2つの表をつなぐ | `FROM orders o JOIN customers c ON c.id = o.customer_id` |\n| 3つ目もつなぐ | 続けてもう1つ `JOIN 表 別名 ON …` を書く |\n| まとまりごとに計算して合計する | `SUM(o.hours * s.wage) … GROUP BY s.id, s.name` |\n| 今の値に足す | `UPDATE accounts SET balance = balance + 100 WHERE id = 1;` |\n| いくつかの更新をまとめて確定する | `BEGIN;` → `UPDATE …;` → `UPDATE …;` → `COMMIT;` |\n\n### 集計はまとめる前の形から考える\n\nいきなり `GROUP BY` を書かず、まず **つないだだけの結果** を出してみます。\n\n1. `JOIN` だけを書いて動かす。1行が「明細1件」になっているかを見る\n2. `WHERE` で要らない行（取り消した注文など）を外す\n3. `GROUP BY` と `SUM` を足す\n\n数字がおかしいとき、どの段階で間違えたかが分かります。\n\n### 間違えやすいところ\n\n- 売上は **値段 × 個数** です。`SUM(price)` だけでは3個買っても1個分になります\n- `SELECT` に書く列は `GROUP BY` に書いた列か、`SUM` などで包んだ列だけです\n- **`UPDATE` に `WHERE` を忘れると全部の行が変わります。**\n- `COMMIT` を忘れると、変更は保存されずほかの人からも見えません",
       "samples": [],
       "kind": "applied",
       "type": "sql",
-      "task": "【基本】注文の明細の表 `order_items` を作ってください。商品 `products`（番号 `1`〜`3`）と注文 `orders`（番号 `1`〜`3`）の表は、もうあります。\n\n| 列 | 型 | 決まり |\n|---|---|---|\n| `id` | `BIGINT` | 主キー |\n| `order_id` | `BIGINT` | 必ず入れる。`orders` にある番号だけ |\n| `product_id` | `BIGINT` | 必ず入れる。`products` にある番号だけ |\n| `quantity` | `INTEGER` | 必ず入れる。`1` 以上 |",
+      "task": "【基本】注文の明細の表 `order_items` を作ってください。商品 `products`（番号 `1`〜`3`）と注文 `orders`（番号 `1`〜`3`）の表はもうあります。\n\n| 列 | 型 | 決まり |\n|---|---|---|\n| `id` | `BIGINT` | 主キー |\n| `order_id` | `BIGINT` | 必ず入れる。`orders` にある番号だけ |\n| `product_id` | `BIGINT` | 必ず入れる。`products` にある番号だけ |\n| `quantity` | `INTEGER` | 必ず入れる。`1` 以上 |",
       "setup": "CREATE TABLE products (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  price INTEGER NOT NULL,\n  stock INTEGER NOT NULL CHECK (stock >= 0)\n);\nINSERT INTO products (id, name, price, stock) VALUES\n  (1, 'ノート', 200, 10),\n  (2, 'ペン',   100, 50),\n  (3, 'はさみ', 600,  3);\nCREATE TABLE orders (\n  id     BIGINT PRIMARY KEY,\n  status VARCHAR(20) NOT NULL\n);\nINSERT INTO orders (id, status) VALUES (1, 'PAID'), (2, 'NEW'), (3, 'CANCELLED');",
       "starterCode": "-- ここに CREATE TABLE を書く\n",
       "solution": "CREATE TABLE order_items(id BIGINT PRIMARY KEY, order_id BIGINT NOT NULL REFERENCES orders(id), product_id BIGINT NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL CHECK(quantity >= 1));\n",
-      "solutionNote": "明細テーブルに `orders` と `products` 双方への外部キーと `quantity > 0` の `CHECK` 制約を付けることで、孤立明細や不正数量をDBレベルで防ぎます。",
+      "solutionNote": "`orders` と `products` の両方へ外部キーを付け、`quantity >= 1` の `CHECK` を書いておくと、存在しない注文や商品の明細、0個以下の明細をDBの側で断れます。",
       "visibleCases": [
         {
           "label": "決まりを1つずつ試す",
@@ -734,11 +734,11 @@
         {
           "kind": "applied",
           "type": "sql",
-          "task": "【組み合わせ】\n\n`products`（商品）\n\n| id | name | price | stock |\n|---|---|---|---|\n| 1 | ノート | 200 | 10 |\n| 2 | ペン | 100 | 50 |\n| 3 | はさみ | 600 | 3 |\n\n`orders`（注文）\n\n| id | status |\n|---|---|\n| 1 | PAID |\n| 2 | NEW |\n| 3 | CANCELLED |\n\n`order_items`（注文の明細）\n\n| id | order_id | product_id | quantity |\n|---|---|---|---|\n| 1 | 1 | 1 | 3 |\n| 2 | 1 | 2 | 5 |\n| 3 | 2 | 1 | 1 |\n| 4 | 3 | 3 | 1 |\n\n商品ごとに、**`PAID` の注文で売れた個数と売上** を出してください。\n\n- 列は、商品の `name`、個数の合計 `sold`、売上 `amount`（単価 × 個数の合計）\n- 売上の大きい順に並べる。同じ売上なら、商品の番号の小さい順\n- `PAID` の注文で1つも売れていない商品は、出さない\n\n表を3つつなぎます。明細 `order_items` から始めて、`JOIN` を2つ続けて書きます。",
+          "task": "【組み合わせ】\n\n`products`（商品）\n\n| id | name | price | stock |\n|---|---|---|---|\n| 1 | ノート | 200 | 10 |\n| 2 | ペン | 100 | 50 |\n| 3 | はさみ | 600 | 3 |\n\n`orders`（注文）\n\n| id | status |\n|---|---|\n| 1 | PAID |\n| 2 | NEW |\n| 3 | CANCELLED |\n\n`order_items`（注文の明細）\n\n| id | order_id | product_id | quantity |\n|---|---|---|---|\n| 1 | 1 | 1 | 3 |\n| 2 | 1 | 2 | 5 |\n| 3 | 2 | 1 | 1 |\n| 4 | 3 | 3 | 1 |\n\n商品ごとに **`PAID` の注文で売れた個数と売上** を出してください。\n\n- 列は商品の `name`、個数の合計 `sold`、売上 `amount`（単価 × 個数の合計）\n- 売上の大きい順に並べる。同じ売上なら商品の番号の小さい順\n- `PAID` の注文で1つも売れていない商品は出さない\n\n表を3つつなぎます。明細 `order_items` から始めて `JOIN` を2つ続けて書きます。",
           "setup": "CREATE TABLE products (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  price INTEGER NOT NULL,\n  stock INTEGER NOT NULL CHECK (stock >= 0)\n);\nINSERT INTO products (id, name, price, stock) VALUES\n  (1, 'ノート', 200, 10),\n  (2, 'ペン',   100, 50),\n  (3, 'はさみ', 600,  3);\nCREATE TABLE orders (\n  id     BIGINT PRIMARY KEY,\n  status VARCHAR(20) NOT NULL\n);\nINSERT INTO orders (id, status) VALUES (1, 'PAID'), (2, 'NEW'), (3, 'CANCELLED');\nCREATE TABLE order_items (\n  id         BIGINT PRIMARY KEY,\n  order_id   BIGINT NOT NULL REFERENCES orders(id),\n  product_id BIGINT NOT NULL REFERENCES products(id),\n  quantity   INTEGER NOT NULL CHECK (quantity > 0)\n);\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES\n  (1, 1, 1, 3),\n  (2, 1, 2, 5),\n  (3, 2, 1, 1),\n  (4, 3, 3, 1);",
           "starterCode": "-- ここに、3つの表をつなぐ SELECT を書く\n",
           "solution": "SELECT p.name,\n       SUM(i.quantity) AS sold,\n       SUM(p.price * i.quantity) AS amount\nFROM order_items i\nJOIN orders o ON o.id = i.order_id\nJOIN products p ON p.id = i.product_id\nWHERE o.status = 'PAID'\nGROUP BY p.id, p.name\nORDER BY amount DESC, p.id;\n",
-          "solutionNote": "明細1件が1行のまま `orders` と `products` をつなぐと、状態で絞ることも、単価を掛けることもできます。掛けるのは合計の前です。`SUM(p.price) * SUM(i.quantity)` のように別々に合計してから掛けると、明細が2件以上ある商品で金額が大きくなりすぎます。",
+          "solutionNote": "明細1件が1行のまま `orders` と `products` をつなぐと、状態で絞ることも単価を掛けることもできます。掛けるのは合計の前です。`SUM(p.price) * SUM(i.quantity)` のように別々に合計してから掛けると、明細が2件以上ある商品で金額が大きくなりすぎます。",
           "visibleCases": [
             {
               "label": "用意してある注文",
@@ -763,9 +763,9 @@
             }
           ],
           "hints": [
-            "`FROM order_items i` のあとに、`JOIN orders o ON o.id = i.order_id` と `JOIN products p ON p.id = i.product_id` を続けます。",
+            "`FROM order_items i` のあとに `JOIN orders o ON o.id = i.order_id` と `JOIN products p ON p.id = i.product_id` を続けます。",
             "`PAID` だけに絞るのは `WHERE`、商品ごとにまとめるのは `GROUP BY p.id, p.name` です。",
-            "売上は、1行ずつ掛けてから合計します。`SUM(p.price * i.quantity) AS amount` です。"
+            "売上は1行ずつ掛けてから合計します。`SUM(p.price * i.quantity) AS amount` です。"
           ],
           "objectiveIds": [
             "ch46-o2"
@@ -774,11 +774,11 @@
         {
           "kind": "applied",
           "type": "sql",
-          "task": "【実践】\n\n`products`（商品）\n\n| id | name | price | stock |\n|---|---|---|---|\n| 1 | ノート | 200 | 10 |\n| 2 | ペン | 100 | 50 |\n| 3 | はさみ | 600 | 3 |\n\n`orders`（注文）\n\n| id | status |\n|---|---|\n| 1 | PAID |\n| 2 | NEW |\n| 3 | CANCELLED |\n\n`2` 番の注文（ノート1個）が取り消されました。**注文の状態と在庫を、まとめて** 変えてください。\n\n1. トランザクションを始める\n2. `2` 番の注文の状態を `CANCELLED` にする\n3. ノート（商品の `1` 番）の在庫を1個戻す\n4. 確定する\n\n片方だけが変わると、在庫の数が合わなくなります。",
+          "task": "【実践】\n\n`products`（商品）\n\n| id | name | price | stock |\n|---|---|---|---|\n| 1 | ノート | 200 | 10 |\n| 2 | ペン | 100 | 50 |\n| 3 | はさみ | 600 | 3 |\n\n`orders`（注文）\n\n| id | status |\n|---|---|\n| 1 | PAID |\n| 2 | NEW |\n| 3 | CANCELLED |\n\n`2` 番の注文（ノート1個）が取り消されました。**注文の状態と在庫をまとめて** 変えてください。\n\n1. トランザクションを始める\n2. `2` 番の注文の状態を `CANCELLED` にする\n3. ノート（商品の `1` 番）の在庫を1個戻す\n4. 確定する\n\n片方だけが変わると在庫の数が合わなくなります。",
           "setup": "CREATE TABLE products (\n  id    BIGINT PRIMARY KEY,\n  name  VARCHAR(100) NOT NULL,\n  price INTEGER NOT NULL,\n  stock INTEGER NOT NULL CHECK (stock >= 0)\n);\nINSERT INTO products (id, name, price, stock) VALUES\n  (1, 'ノート', 200, 10),\n  (2, 'ペン',   100, 50),\n  (3, 'はさみ', 600,  3);\nCREATE TABLE orders (\n  id     BIGINT PRIMARY KEY,\n  status VARCHAR(20) NOT NULL\n);\nINSERT INTO orders (id, status) VALUES (1, 'PAID'), (2, 'NEW'), (3, 'CANCELLED');\nCREATE TABLE order_items (\n  id         BIGINT PRIMARY KEY,\n  order_id   BIGINT NOT NULL REFERENCES orders(id),\n  product_id BIGINT NOT NULL REFERENCES products(id),\n  quantity   INTEGER NOT NULL CHECK (quantity > 0)\n);\nINSERT INTO order_items (id, order_id, product_id, quantity) VALUES\n  (1, 1, 1, 3),\n  (2, 1, 2, 5),\n  (3, 2, 1, 1),\n  (4, 3, 3, 1);",
           "starterCode": "-- ここに、順に書く\n",
           "solution": "BEGIN;\nUPDATE orders SET status = 'CANCELLED' WHERE id = 2;\nUPDATE products SET stock = stock + 1 WHERE id = 1;\nCOMMIT;\n",
-          "solutionNote": "注文の状態と在庫は、片方だけが変わると数が合わなくなります。`BEGIN` と `COMMIT` で囲むと、途中で失敗したときは両方とも元に戻ります。在庫を `stock + 1` と書いておけば、ほかの注文で数が変わっていても、正しく1個だけ戻せます。",
+          "solutionNote": "注文の状態と在庫は片方だけが変わると数が合わなくなります。`BEGIN` と `COMMIT` で囲むと、途中で失敗したときは両方とも元に戻ります。在庫を `stock + 1` と書いておけば、ほかの注文で数が変わっていても正しく1個だけ戻せます。",
           "visibleCases": [
             {
               "label": "取り消したあと",
@@ -795,8 +795,8 @@
             }
           ],
           "hints": [
-            "`BEGIN;` と `COMMIT;` の間に、`UPDATE` を2つ書きます。1つ目は `orders`、2つ目は `products` です。",
-            "在庫は `SET stock = stock + 1` と、今の値に足します。"
+            "`BEGIN;` と `COMMIT;` の間に `UPDATE` を2つ書きます。1つ目は `orders`、2つ目は `products` です。",
+            "在庫は `SET stock = stock + 1` と今の値に足します。"
           ],
           "sourceChecks": [
             {
