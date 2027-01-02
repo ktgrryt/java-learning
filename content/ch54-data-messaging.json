@@ -353,7 +353,7 @@
       "objectiveIds": [
         "ch54-o3"
       ],
-      "explanation": "この回でできるようになること … **キャッシュに古いデータが残る問題と、期限切れが一度に重なる問題を防げる**。\n\n**キャッシュ** はDBから読んだ結果を手元に取っておき、次から速く返す仕組みです。速くなる代わりに、**少し古い値を返すことがある**、という約束を引き受けます。\n\n## 基本の流れ\n\n1. キャッシュを見る。あれば返す\n2. 無ければDBから読み、キャッシュに入れて返す\n3. DBを更新したら、キャッシュを **消す**\n\n> ⚠️ 更新のときは、「DBを更新 → キャッシュを消す」の順にします。逆にすると、消してからDBを更新するまでの間に、別の処理が古い値を入れ直してしまいます。\n\n正しいデータはいつもDBにあります。キャッシュは全部消えても困らないようにしておきます。\n\n## キーには、結果が変わる条件を全部入れる\n\nキャッシュから探すときの名前が **キー** です。商品番号だけをキーにすると、別の会社や別の言語の結果を返してしまいます。\n\n```text\n100          ← 危ない。どの会社の、どの言語の100番？\nt1/ja/100    ← 会社 t1、日本語、100番\n```\n\n## いっせいに切れると、DBに集中する\n\nキャッシュには **TTL**（取っておく秒数）を付けます。同じ時刻に入れたものが同じ秒数で切れると、次の要求がいっせいにDBに向かいます。\n\nそこで、TTLを少しずつずらします。このずれを **ジッター** と呼びます。たとえば基準が300秒なら、キーごとに300〜360秒の間で決めます。\n\nずらしたつもりでも、たまたま同じ秒に集まることはあります。だから、数えて確かめます。\n\n:::more ほかの対策（確認クイズに1問出ます）\n- **まとめる** … 同じキーの読み直しは1つだけ動かし、ほかは待って同じ結果を使う\n- **先に読み直す** … 切れる少し前に、裏で新しい値に入れ替える\n- **「無い」も覚える** … 見つからなかったことも、短い時間だけ覚えておく。無いものを何度も探されても、DBに届かない。ただし、作った直後のデータが少しの間見えないことがある\n:::",
+      "explanation": "この回でできるようになること … **キャッシュに古いデータが残る問題と、期限切れが一度に重なる問題を防げる**。\n\n**キャッシュ** はDBから読んだ結果を手元に取っておき、次から速く返す仕組みです。速くなる代わりに、**少し古い値を返すことがある**、という約束を引き受けます。\n\n## 基本の流れ\n\n1. キャッシュを見る。あれば返す\n2. 無ければDBから読み、キャッシュに入れて返す\n3. DBを更新したら、キャッシュを **消す**\n\n> ⚠️ 更新のときは、「DBを更新 → キャッシュを消す」の順にします。逆にすると、消してからDBを更新するまでの間に、別の処理が古い値を入れ直してしまいます。\n\n正しいデータはいつもDBにあります。キャッシュは全部消えても困らないようにしておきます。\n\n## キーには、結果が変わる条件を全部入れる\n\nキャッシュから探すときの名前が **キー** です。商品番号だけをキーにすると、別の会社や別の言語の結果を返してしまいます。\n\n```text\n100          ← 危ない。どの会社の、どの言語の100番？\nt1/ja/100    ← 会社 t1、日本語、100番\n```\n\n## いっせいに切れると、DBに集中する\n\nキャッシュには **TTL**（取っておく秒数）を付けます。同じ時刻に入れたものが同じ秒数で切れると、次の要求がいっせいにDBに向かいます。\n\nそこで、TTLを少しずつずらします。このずれを **ジッター** と呼びます。たとえば基準が300秒なら、キーごとに300〜360秒の間で決めます。\n\nずらしたつもりでも、たまたま同じ秒に集まることはあります。だから、数えて確かめます。\n\n## 人気のキーは、読み直しを1つにまとめる\n\nジッターは、別々のキーが同時に切れるのを防ぐ方法です。**1つの人気のキー** が切れて、100人が同時に読みに来たときには効きません。1人目だけがDBを読み、残りの人は待って、**同じ結果を受け取る** ようにします。\n\n```text\n1人目  → 「tea を読んでいます」という印を置く → DBを読む → 結果を入れて、印を消す\n2人目〜 → 印がある → DBへ行かず、1人目の結果を待つ\n```\n\n:::more ほかの対策（確認クイズに1問出ます）\n- **先に読み直す** … 切れる少し前に、裏で新しい値に入れ替える\n- **「無い」も覚える** … 見つからなかったことも、短い時間だけ覚えておく。無いものを何度も探されても、DBに届かない。ただし、作った直後のデータが少しの間見えないことがある\n:::",
       "samples": [
         {
           "caption": "テナントを含むキー",
@@ -435,6 +435,47 @@
           ],
           "answer": 1,
           "explanation": "TTLをそろえるのは、切れる時刻を集中させるので逆効果です。「存在しない」結果のキャッシュをやめると、無いものへのアクセスが毎回DBまで届きます。キャッシュを正のデータにすると、消えた時点で業務が止まります。対策は、TTLにばらつき（ジッター）を持たせ、同じキーの再計算を1つにまとめ、必要なら期限前に先読み更新することです。"
+        }
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "objectiveIds": [
+            "ch54-o3"
+          ],
+          "task": "人気の商品のキャッシュが切れた瞬間に、5人が同時に読みに来ると、DBへの問い合わせも5回になります。**同じキーの読み直しを1つにまとめる** `get` を書いてください。\n\n`inFlight` には、今読んでいる最中のキーと、その結果の受け取り口（`CompletableFuture`）を入れます。\n\n1. 自分の受け取り口 `mine` を、`putIfAbsent` で入れてみる\n2. 先に読んでいる人がいたら、その人の受け取り口で `join()` し、同じ結果を返す\n3. 自分が1人目なら `load(key)` で読み、結果を `mine` に入れる。失敗したら、代わりに例外を入れる\n4. 成功でも失敗でも `inFlight` から消し、自分も `mine` から結果を受け取って返す\n\n入力は、1行に「キー 同時に来る人数 DBの答え」です。答えは整数か、`fail`（読めない）です。\n\n```\ntea 5 300\ncake 3 fail\n```\n\n出力はこうです。\n\n```\ntea: 5人 DB=1回 結果=[300]\ncake: 3人 DB=1回 結果=[失敗]\n```",
+          "starterCode": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.AtomicInteger;\n\nclass PriceCache {\n    final ConcurrentHashMap<String, CompletableFuture<Integer>> inFlight = new ConcurrentHashMap<>();\n    final AtomicInteger loads = new AtomicInteger();   // DBを読んだ回数\n    volatile String answer;\n    volatile CountDownLatch gate;\n\n    int get(String key) {\n        CompletableFuture<Integer> mine = new CompletableFuture<>();\n        // TODO ① 先に読んでいる人がいたら、その人の結果を返す\n\n        // TODO ② 失敗したときは例外を入れ、最後に inFlight から消す\n        mine.complete(load(key));\n        return mine.join();\n    }\n\n    /** DBから読む代わり。全員が来るころまで、答えを返さない。 */\n    int load(String key) {\n        loads.incrementAndGet();\n        try {\n            gate.await();\n        } catch (InterruptedException e) {\n            throw new IllegalStateException(e);\n        }\n        if (answer.equals(\"fail\")) {\n            throw new IllegalStateException(\"読めない: \" + key);\n        }\n        return Integer.parseInt(answer);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        PriceCache cache = new PriceCache();\n        while (sc.hasNext()) {\n            String key = sc.next();\n            int people = sc.nextInt();\n            cache.answer = sc.next();\n            cache.gate = new CountDownLatch(1);\n            cache.loads.set(0);\n\n            Set<String> results = new ConcurrentSkipListSet<>();\n            List<Thread> threads = new ArrayList<>();\n            for (int i = 0; i < people; i++) {\n                threads.add(Thread.ofVirtual().start(() -> {\n                    try {\n                        results.add(String.valueOf(cache.get(key)));\n                    } catch (RuntimeException e) {\n                        results.add(\"失敗\");\n                    }\n                }));\n            }\n            Thread.sleep(300);         // 全員が get を呼ぶのを待つ\n            cache.gate.countDown();    // DBが答える\n            for (Thread t : threads) {\n                t.join();\n            }\n            System.out.println(key + \": \" + people + \"人 DB=\" + cache.loads + \"回 結果=\" + results\n                    + (cache.inFlight.isEmpty() ? \"\" : \" 消し忘れ\"));\n        }\n    }\n}\n",
+          "solution": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.AtomicInteger;\n\nclass PriceCache {\n    final ConcurrentHashMap<String, CompletableFuture<Integer>> inFlight = new ConcurrentHashMap<>();\n    final AtomicInteger loads = new AtomicInteger();   // DBを読んだ回数\n    volatile String answer;\n    volatile CountDownLatch gate;\n\n    int get(String key) {\n        CompletableFuture<Integer> mine = new CompletableFuture<>();\n        CompletableFuture<Integer> running = inFlight.putIfAbsent(key, mine);\n        if (running != null) {\n            return running.join();\n        }\n        try {\n            mine.complete(load(key));\n        } catch (RuntimeException e) {\n            mine.completeExceptionally(e);\n        } finally {\n            inFlight.remove(key);\n        }\n        return mine.join();\n    }\n\n    /** DBから読む代わり。全員が来るころまで、答えを返さない。 */\n    int load(String key) {\n        loads.incrementAndGet();\n        try {\n            gate.await();\n        } catch (InterruptedException e) {\n            throw new IllegalStateException(e);\n        }\n        if (answer.equals(\"fail\")) {\n            throw new IllegalStateException(\"読めない: \" + key);\n        }\n        return Integer.parseInt(answer);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Scanner sc = new Scanner(System.in);\n        PriceCache cache = new PriceCache();\n        while (sc.hasNext()) {\n            String key = sc.next();\n            int people = sc.nextInt();\n            cache.answer = sc.next();\n            cache.gate = new CountDownLatch(1);\n            cache.loads.set(0);\n\n            Set<String> results = new ConcurrentSkipListSet<>();\n            List<Thread> threads = new ArrayList<>();\n            for (int i = 0; i < people; i++) {\n                threads.add(Thread.ofVirtual().start(() -> {\n                    try {\n                        results.add(String.valueOf(cache.get(key)));\n                    } catch (RuntimeException e) {\n                        results.add(\"失敗\");\n                    }\n                }));\n            }\n            Thread.sleep(300);         // 全員が get を呼ぶのを待つ\n            cache.gate.countDown();    // DBが答える\n            for (Thread t : threads) {\n                t.join();\n            }\n            System.out.println(key + \": \" + people + \"人 DB=\" + cache.loads + \"回 結果=\" + results\n                    + (cache.inFlight.isEmpty() ? \"\" : \" 消し忘れ\"));\n        }\n    }\n}\n",
+          "solutionNote": "`containsKey` で調べてから `put` すると、その間に別の人が割り込みます。`putIfAbsent` は「無ければ入れる」を1回の動きで行うので、1人目は必ず1人に決まります。例外を入れ忘れると、待っている人が永遠に待ちます。消し忘れると、失敗した結果がいつまでも返り続けます。実際のキャッシュでは、`inFlight` を見る前にキャッシュを調べ、読めた値をキャッシュに入れます。",
+          "visibleCases": [
+            {
+              "label": "5人が同時、読めない場合",
+              "stdin": "tea 5 300\ncake 3 fail",
+              "expected": "tea: 5人 DB=1回 結果=[300]\ncake: 3人 DB=1回 結果=[失敗]"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "失敗のあと、次の人は読み直せる",
+              "stdin": "tea 4 fail\ntea 4 320",
+              "expected": "tea: 4人 DB=1回 結果=[失敗]\ntea: 4人 DB=1回 結果=[320]"
+            },
+            {
+              "label": "1人だけ",
+              "stdin": "milk 1 180",
+              "expected": "milk: 1人 DB=1回 結果=[180]"
+            },
+            {
+              "label": "同じキーを、時間をおいて読む",
+              "stdin": "tea 2 300\ntea 3 310\ntea 20 0",
+              "expected": "tea: 2人 DB=1回 結果=[300]\ntea: 3人 DB=1回 結果=[310]\ntea: 20人 DB=1回 結果=[0]"
+            }
+          ],
+          "hints": [
+            "1人目かどうかは、`CompletableFuture<Integer> running = inFlight.putIfAbsent(key, mine);` で分かります。`null` なら1人目です。",
+            "2人目からは `return running.join();` です。1人目が例外を入れると、`join()` も例外を投げます。",
+            "1人目は、`try` の中で `mine.complete(load(key));`、`catch (RuntimeException e)` で `mine.completeExceptionally(e);`、`finally` で `inFlight.remove(key);` です。最後に `return mine.join();` とします。"
+          ]
         }
       ]
     },

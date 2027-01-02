@@ -209,7 +209,7 @@
       "objectiveIds": [
         "ch55-o3"
       ],
-      "explanation": "この回でできるようになること … **livenessとreadinessを分けられる。処理中のリクエストを終えてからアプリを入れ替えられる**。\n\n## 動いていることと、仕事を受けられることは違う\n\nコンテナ基盤やロードバランサーは、複数のアプリへリクエストを振り分けます。そのため、各インスタンスが「再起動が必要か」「今リクエストを受けられるか」を機械へ伝える必要があります。この確認用URLや判定を**health check**と呼びます。\n\n| 種類 | 答える質問 | 失敗時の主な動作 |\n|---|---|---|\n| liveness | プロセスは自力で回復できない状態か | 再起動する |\n| readiness | 今、新しいリクエストを受けられるか | 振り分け先から外す |\n| startup probe | 初期化はまだ続いているか | 起動中の誤再起動を防ぐ |\n\nDBが一時的に遅いだけでlivenessを失敗させると、正常なアプリまで一斉に再起動し、DBへ再接続が集中します。依存先の一時障害は主にreadinessへ反映し、プロセス自身が回復不能な場合だけlivenessを失敗させます。\n\n```svg 外部設定で起動したコンテナで、readiness（受付可否）と liveness（再起動要否）を分ける\n<svg viewBox=\"0 0 720 240\">\n  <rect class=\"fig-box\" x=\"14\" y=\"42\" width=\"136\" height=\"54\" rx=\"6\"/>\n  <text class=\"fig-t fig-title\" x=\"82\" y=\"61\" text-anchor=\"middle\">外部設定 / secret</text>\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"82\" y=\"81\" text-anchor=\"middle\">環境変数・秘密管理</text>\n\n  <rect class=\"fig-box\" x=\"14\" y=\"132\" width=\"136\" height=\"54\" rx=\"6\"/>\n  <text class=\"fig-t fig-title\" x=\"82\" y=\"151\" text-anchor=\"middle\">LB / 基盤</text>\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"82\" y=\"171\" text-anchor=\"middle\">トラフィック振り分け</text>\n\n  <rect class=\"fig-region\" x=\"200\" y=\"20\" width=\"214\" height=\"200\" rx=\"8\"/>\n  <text class=\"fig-t fig-small fig-t-dim\" x=\"307\" y=\"36\" text-anchor=\"middle\">コンテナ（一般ユーザー）</text>\n\n  <rect class=\"fig-box-accent\" x=\"216\" y=\"48\" width=\"182\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-accent\" x=\"307\" y=\"64\" text-anchor=\"middle\">起動時検査 (fail fast)</text>\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"307\" y=\"80\" text-anchor=\"middle\">必須値・範囲を確認</text>\n\n  <line class=\"fig-line-accent\" x1=\"307\" y1=\"92\" x2=\"307\" y2=\"114\" marker-end=\"arrow-accent\"/>\n\n  <rect class=\"fig-box\" x=\"216\" y=\"118\" width=\"182\" height=\"84\" rx=\"6\"/>\n  <text class=\"fig-t fig-title\" x=\"307\" y=\"142\" text-anchor=\"middle\">Java アプリ</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-dim\" x=\"307\" y=\"164\" text-anchor=\"middle\">starting / ready</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-dim\" x=\"307\" y=\"184\" text-anchor=\"middle\">draining / failed</text>\n\n  <line class=\"fig-line\" x1=\"154\" y1=\"69\" x2=\"212\" y2=\"69\" marker-end=\"arrow\"/>\n  <line class=\"fig-line-ok\" x1=\"154\" y1=\"159\" x2=\"212\" y2=\"159\" marker-end=\"arrow-ok\"/>\n  <text class=\"fig-t fig-small fig-t-ok\" x=\"175\" y=\"146\" text-anchor=\"middle\">ready時</text>\n\n  <line class=\"fig-line-ok\" x1=\"398\" y1=\"142\" x2=\"450\" y2=\"76\" marker-end=\"arrow-ok\"/>\n  <line class=\"fig-line-ng\" x1=\"398\" y1=\"176\" x2=\"450\" y2=\"176\" marker-end=\"arrow-ng\"/>\n\n  <rect class=\"fig-box-ok\" x=\"454\" y=\"30\" width=\"252\" height=\"84\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-t-ok\" x=\"580\" y=\"50\" text-anchor=\"middle\">readiness（受付可否）</text>\n  <text class=\"fig-t fig-small\" x=\"580\" y=\"72\" text-anchor=\"middle\">失敗 → 振り分けから外す（503）</text>\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"580\" y=\"94\" text-anchor=\"middle\">起動中・停止中・DB一時不調</text>\n\n  <rect class=\"fig-box-ng\" x=\"454\" y=\"132\" width=\"252\" height=\"84\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-t-ng\" x=\"580\" y=\"152\" text-anchor=\"middle\">liveness（生存確認）</text>\n  <text class=\"fig-t fig-small\" x=\"580\" y=\"174\" text-anchor=\"middle\">失敗 → コンテナを再起動</text>\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"580\" y=\"196\" text-anchor=\"middle\">プロセス自身が回復不能な時のみ</text>\n</svg>\n```\n\n### 安全な停止\n\n配備や縮小では、実行中のアプリにも終了要求が届きます。いきなり停止すると、処理中の注文を途中で切ってしまいます。\n\n```text\n終了シグナルを受ける\n  → readinessを失敗にして新規受付を止める\n  → 振り分け先から外れるまで待つ\n  → 実行中の処理を期限内で終える\n  → DB接続などを閉じて終了する\n```\n\nこの手順を**graceful shutdown（安全な停止）**と呼びます。待つ時間には上限を置き、期限内に終わらない処理をどう扱うかも決めます。\n\n### 新しいバージョンを少しずつ出す\n\n- **rolling update** … インスタンスを少しずつ新しいバージョンへ置き換える\n- **canary release** … 一部の利用者やトラフィックだけを新しいバージョンへ流す\n- **blue-green deployment** … 新旧の環境を並べ、入口を一度に切り替える\n\nどの方法でも、開始前に成功条件と中止条件を決めます。新しいバージョンのエラー率や応答時間が基準を超えたら、自動停止または切り戻しを行います。DBスキーマやメッセージ形式まで非互換にすると古いバージョンへ戻せないため、前後のバージョンが一時的に共存できる変更順も必要です。\n\n起動中（`starting`）や停止の準備中（`draining`）も、readinessは失敗として返します。503は「壊れた」だけでなく、「今は新しい仕事を受けない」という合図にも使われます。",
+      "explanation": "この回でできるようになること … **livenessとreadinessを分けられる。処理中のリクエストを終えてからアプリを入れ替えられる**。\n\n## 動いていることと、仕事を受けられることは違う\n\nコンテナ基盤やロードバランサーは、複数のアプリへリクエストを振り分けます。そのため、各インスタンスが「再起動が必要か」「今リクエストを受けられるか」を機械へ伝える必要があります。この確認用URLや判定を**health check**と呼びます。\n\n| 種類 | 答える質問 | 失敗時の主な動作 |\n|---|---|---|\n| liveness | プロセスは自力で回復できない状態か | 再起動する |\n| readiness | 今、新しいリクエストを受けられるか | 振り分け先から外す |\n| startup probe | 初期化はまだ続いているか | 起動中の誤再起動を防ぐ |\n\nDBが一時的に遅いだけでlivenessを失敗させると、正常なアプリまで一斉に再起動し、DBへ再接続が集中します。依存先の一時障害は主にreadinessへ反映し、プロセス自身が回復不能な場合だけlivenessを失敗させます。\n\n```svg 外部設定で起動したコンテナで、readiness（受付可否）と liveness（再起動要否）を分ける\n<svg viewBox=\"0 0 720 240\">\n  <rect class=\"fig-box\" x=\"14\" y=\"42\" width=\"136\" height=\"54\" rx=\"6\"/>\n  <text class=\"fig-t fig-title\" x=\"82\" y=\"61\" text-anchor=\"middle\">外部設定 / secret</text>\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"82\" y=\"81\" text-anchor=\"middle\">環境変数・秘密管理</text>\n\n  <rect class=\"fig-box\" x=\"14\" y=\"132\" width=\"136\" height=\"54\" rx=\"6\"/>\n  <text class=\"fig-t fig-title\" x=\"82\" y=\"151\" text-anchor=\"middle\">LB / 基盤</text>\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"82\" y=\"171\" text-anchor=\"middle\">トラフィック振り分け</text>\n\n  <rect class=\"fig-region\" x=\"200\" y=\"20\" width=\"214\" height=\"200\" rx=\"8\"/>\n  <text class=\"fig-t fig-small fig-t-dim\" x=\"307\" y=\"36\" text-anchor=\"middle\">コンテナ（一般ユーザー）</text>\n\n  <rect class=\"fig-box-accent\" x=\"216\" y=\"48\" width=\"182\" height=\"44\" rx=\"6\"/>\n  <text class=\"fig-t fig-small fig-t-accent\" x=\"307\" y=\"64\" text-anchor=\"middle\">起動時検査 (fail fast)</text>\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"307\" y=\"80\" text-anchor=\"middle\">必須値・範囲を確認</text>\n\n  <line class=\"fig-line-accent\" x1=\"307\" y1=\"92\" x2=\"307\" y2=\"114\" marker-end=\"arrow-accent\"/>\n\n  <rect class=\"fig-box\" x=\"216\" y=\"118\" width=\"182\" height=\"84\" rx=\"6\"/>\n  <text class=\"fig-t fig-title\" x=\"307\" y=\"142\" text-anchor=\"middle\">Java アプリ</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-dim\" x=\"307\" y=\"164\" text-anchor=\"middle\">starting / ready</text>\n  <text class=\"fig-t fig-mono fig-small fig-t-dim\" x=\"307\" y=\"184\" text-anchor=\"middle\">draining / failed</text>\n\n  <line class=\"fig-line\" x1=\"154\" y1=\"69\" x2=\"212\" y2=\"69\" marker-end=\"arrow\"/>\n  <line class=\"fig-line-ok\" x1=\"154\" y1=\"159\" x2=\"212\" y2=\"159\" marker-end=\"arrow-ok\"/>\n  <text class=\"fig-t fig-small fig-t-ok\" x=\"175\" y=\"146\" text-anchor=\"middle\">ready時</text>\n\n  <line class=\"fig-line-ok\" x1=\"398\" y1=\"142\" x2=\"450\" y2=\"76\" marker-end=\"arrow-ok\"/>\n  <line class=\"fig-line-ng\" x1=\"398\" y1=\"176\" x2=\"450\" y2=\"176\" marker-end=\"arrow-ng\"/>\n\n  <rect class=\"fig-box-ok\" x=\"454\" y=\"30\" width=\"252\" height=\"84\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-t-ok\" x=\"580\" y=\"50\" text-anchor=\"middle\">readiness（受付可否）</text>\n  <text class=\"fig-t fig-small\" x=\"580\" y=\"72\" text-anchor=\"middle\">失敗 → 振り分けから外す（503）</text>\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"580\" y=\"94\" text-anchor=\"middle\">起動中・停止中・DB一時不調</text>\n\n  <rect class=\"fig-box-ng\" x=\"454\" y=\"132\" width=\"252\" height=\"84\" rx=\"6\"/>\n  <text class=\"fig-t fig-title fig-t-ng\" x=\"580\" y=\"152\" text-anchor=\"middle\">liveness（生存確認）</text>\n  <text class=\"fig-t fig-small\" x=\"580\" y=\"174\" text-anchor=\"middle\">失敗 → コンテナを再起動</text>\n  <text class=\"fig-t fig-small fig-t-faint\" x=\"580\" y=\"196\" text-anchor=\"middle\">プロセス自身が回復不能な時のみ</text>\n</svg>\n```\n\n### 安全な停止\n\n配備や縮小では、実行中のアプリにも終了要求が届きます。いきなり停止すると、処理中の注文を途中で切ってしまいます。\n\n```text\n終了シグナルを受ける\n  → readinessを失敗にして新規受付を止める\n  → 振り分け先から外れるまで、届いた要求は受け続ける\n  → 実行中の処理を期限内で終える\n  → DB接続などを閉じて終了する\n```\n\nこの手順を**graceful shutdown（安全な停止）**と呼びます。readinessを失敗にしても、振り分けが止まるまでには数秒かかります。その間に届く要求を断ると、利用者に失敗が見えてしまいます。\n\n待つ時間には上限を置き、期限内に終わらない処理をどう扱うかも決めます。\n\n### 新しいバージョンを少しずつ出す\n\n- **rolling update** … インスタンスを少しずつ新しいバージョンへ置き換える\n- **canary release** … 一部の利用者やトラフィックだけを新しいバージョンへ流す\n- **blue-green deployment** … 新旧の環境を並べ、入口を一度に切り替える\n\nどの方法でも、開始前に成功条件と中止条件を決めます。新しいバージョンのエラー率や応答時間が基準を超えたら、自動停止または切り戻しを行います。DBスキーマやメッセージ形式まで非互換にすると古いバージョンへ戻せないため、前後のバージョンが一時的に共存できる変更順も必要です。\n\n起動中（`starting`）や停止の準備中（`draining`）も、readinessは失敗として返します。503は「壊れた」だけでなく、「今は新しい仕事を受けない」という合図にも使われます。",
       "samples": [],
       "quiz": [
         {
@@ -244,9 +244,99 @@
           ],
           "answer": 1,
           "explanation": "依存先の一時障害では新しい仕事を受けないようreadinessを失敗にして新規トラフィックから外し、プロセス自体の再起動は避けます。livenessを失敗させると全インスタンスが一斉に再起動して復旧を遅らせます。両方を成功のままにすると失敗する要求を送り続けてしまい、強制終了も処理中の要求を断ち切るため不適切です。"
+        },
+        {
+          "question": "止める手順で、readinessを `503` にしたあと、すぐに新しい要求を断り始めました。何が起きるでしょう。",
+          "choices": [
+            "livenessも失敗したとみなされ、再起動がくり返される",
+            "振り分けが止まるまでの数秒間、届いた要求が失敗する",
+            "処理中だった要求が、途中で取り消される",
+            "新しいバージョンの起動が、その分だけ遅れる"
+          ],
+          "answer": 1,
+          "explanation": "livenessは別の確認なので、readinessを落としても再起動にはなりません。処理中の要求は続いていますし、新しいバージョンの起動も待たされません。readinessの結果が振り分けに伝わるまでには時間がかかり、その間に届いた要求が断られて、利用者に失敗が見えます。少しの間は受け続けます。"
         }
       ],
-      "lessonType": "concept"
+      "kind": "practice",
+      "task": "アプリを止めるときの動きを、`Lifecycle` に書いてください。状態は3つです。\n\n| 状態 | readiness | 新しい要求 |\n|---|---|---|\n| `RUNNING` | `200` | 受ける |\n| `DRAINING` | `503` | **まだ受ける**（振り分けが止まるまで届くため） |\n| `CLOSED` | `503` | 断る |\n\n1. `readiness()` … 今の状態の番号を返す\n2. `request()` … 受けるなら `inFlight`（処理中の件数）を1増やして `true`、断るなら `false` を返す\n3. `canExit()` … `CLOSED` で、処理中が0件なら `true` を返す\n\n入力は、起きたことが1行に1つずつです。`request`（要求が届いた）、`done`（1件終わった）、`term`（終了シグナル）、`removed`（振り分け先から外れた）、`check`（今の様子を見る）の5種類です。\n\n```\nrequest\nterm\nrequest\ncheck\nremoved\ndone\ndone\ncheck\n```\n\n出力はこうです。\n\n```\n受けた\n受けた\nreadiness=503 処理中=2 終了=false\nreadiness=503 処理中=0 終了=true\n```",
+      "starterCode": "import java.util.Scanner;\n\nclass Lifecycle {\n    enum State { RUNNING, DRAINING, CLOSED }\n\n    State state = State.RUNNING;\n    int inFlight = 0;   // 処理中の件数\n\n    int readiness() {\n        // TODO ①\n        return 200;   // 仮の値。書けたら消す\n    }\n\n    boolean request() {\n        // TODO ②\n        return true;   // 仮の値。書けたら消す\n    }\n\n    boolean canExit() {\n        // TODO ③\n        return false;   // 仮の値。書けたら消す\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Lifecycle app = new Lifecycle();\n        while (sc.hasNext()) {\n            switch (sc.next()) {\n                case \"request\" -> System.out.println(app.request() ? \"受けた\" : \"断った\");\n                case \"done\" -> app.inFlight--;\n                case \"term\" -> app.state = Lifecycle.State.DRAINING;\n                case \"removed\" -> app.state = Lifecycle.State.CLOSED;\n                default -> System.out.println(\"readiness=\" + app.readiness()\n                        + \" 処理中=\" + app.inFlight + \" 終了=\" + app.canExit());\n            }\n        }\n    }\n}\n",
+      "solution": "import java.util.Scanner;\n\nclass Lifecycle {\n    enum State { RUNNING, DRAINING, CLOSED }\n\n    State state = State.RUNNING;\n    int inFlight = 0;   // 処理中の件数\n\n    int readiness() {\n        return state == State.RUNNING ? 200 : 503;\n    }\n\n    boolean request() {\n        if (state == State.CLOSED) {\n            return false;\n        }\n        inFlight++;\n        return true;\n    }\n\n    boolean canExit() {\n        return state == State.CLOSED && inFlight == 0;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Lifecycle app = new Lifecycle();\n        while (sc.hasNext()) {\n            switch (sc.next()) {\n                case \"request\" -> System.out.println(app.request() ? \"受けた\" : \"断った\");\n                case \"done\" -> app.inFlight--;\n                case \"term\" -> app.state = Lifecycle.State.DRAINING;\n                case \"removed\" -> app.state = Lifecycle.State.CLOSED;\n                default -> System.out.println(\"readiness=\" + app.readiness()\n                        + \" 処理中=\" + app.inFlight + \" 終了=\" + app.canExit());\n            }\n        }\n    }\n}\n",
+      "solutionNote": "readinessを `503` にしても、振り分けはその瞬間には止まりません。基盤が次に確認し、振り分け先の一覧が全体に伝わるまで、数秒は要求が届きます。その間も受け続けるので、利用者には失敗が見えません。Spring Bootや Open Liberty、Quarkusには、この手順の設定が用意されています。",
+      "visibleCases": [
+        {
+          "label": "停止の準備中も受ける",
+          "stdin": "request\nterm\nrequest\ncheck\nremoved\ndone\ndone\ncheck",
+          "expected": "受けた\n受けた\nreadiness=503 処理中=2 終了=false\nreadiness=503 処理中=0 終了=true"
+        }
+      ],
+      "hiddenCases": [
+        {
+          "label": "ふだんの様子",
+          "stdin": "check\nrequest\ncheck\ndone\ncheck",
+          "expected": "readiness=200 処理中=0 終了=false\n受けた\nreadiness=200 処理中=1 終了=false\nreadiness=200 処理中=0 終了=false"
+        },
+        {
+          "label": "外れたあとの要求は断る",
+          "stdin": "request\nterm\nremoved\nrequest\ncheck\ndone\ncheck",
+          "expected": "受けた\n断った\nreadiness=503 処理中=1 終了=false\nreadiness=503 処理中=0 終了=true"
+        },
+        {
+          "label": "処理中が無くても、外れる前は終わらない",
+          "stdin": "term\ncheck\nremoved\ncheck",
+          "expected": "readiness=503 処理中=0 終了=false\nreadiness=503 処理中=0 終了=true"
+        }
+      ],
+      "hints": [
+        "①は `RUNNING` のときだけ `200` です。`state == State.RUNNING ? 200 : 503` と書けます。",
+        "②で断るのは `CLOSED` だけです。それ以外は `inFlight++;` をして `true` を返します。",
+        "③は `state == State.CLOSED && inFlight == 0` です。"
+      ],
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "objectiveIds": [
+            "ch55-o3"
+          ],
+          "task": "止まる時間になりました。処理中の仕事を期限まで待ち、終わらなければ打ち切る `close` を書いてください。\n\n1. 新しい仕事の受け付けを止める\n2. `limitMillis` ミリ秒まで、仕事が終わるのを待つ\n3. 全部終わったら `全部終わった` を返す\n4. 終わらなければ打ち切り、`打ち切った 待ち=n` を返す。`n` は、まだ始まっていなかった仕事の件数\n\n仕事は1つのスレッドで順に動きます。1件ごとに決まった時間がかかり、終わると `done` が1増えます。\n\n入力は、1行目に `limitMillis`、2行目に仕事の時間（ミリ秒）が並びます。どれも `1` 以上の整数です。\n\n```\n500\n20 60000 20 20\n```\n\n2件目が終わらないので、出力はこうです。\n\n```\n打ち切った 待ち=2\n終わった仕事=1\n```",
+          "starterCode": "import java.util.List;\nimport java.util.Scanner;\nimport java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.TimeUnit;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    static String close(ExecutorService pool, long limitMillis) throws InterruptedException {\n        // TODO: 受け付けを止める → 期限まで待つ → 終わらなければ打ち切る\n        pool.shutdownNow();\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) throws InterruptedException {\n        Scanner sc = new Scanner(System.in);\n        long limitMillis = sc.nextLong();\n        AtomicInteger done = new AtomicInteger();\n\n        ExecutorService pool = Executors.newSingleThreadExecutor();\n        while (sc.hasNextLong()) {\n            long millis = sc.nextLong();\n            pool.submit(() -> {\n                Thread.sleep(millis);\n                return done.incrementAndGet();\n            });\n        }\n\n        System.out.println(close(pool, limitMillis));\n        System.out.println(\"終わった仕事=\" + done.get());\n    }\n}\n",
+          "solution": "import java.util.List;\nimport java.util.Scanner;\nimport java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.TimeUnit;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class Main {\n    static String close(ExecutorService pool, long limitMillis) throws InterruptedException {\n        pool.shutdown();\n        if (pool.awaitTermination(limitMillis, TimeUnit.MILLISECONDS)) {\n            return \"全部終わった\";\n        }\n        List<Runnable> waiting = pool.shutdownNow();\n        return \"打ち切った 待ち=\" + waiting.size();\n    }\n\n    public static void main(String[] args) throws InterruptedException {\n        Scanner sc = new Scanner(System.in);\n        long limitMillis = sc.nextLong();\n        AtomicInteger done = new AtomicInteger();\n\n        ExecutorService pool = Executors.newSingleThreadExecutor();\n        while (sc.hasNextLong()) {\n            long millis = sc.nextLong();\n            pool.submit(() -> {\n                Thread.sleep(millis);\n                return done.incrementAndGet();\n            });\n        }\n\n        System.out.println(close(pool, limitMillis));\n        System.out.println(\"終わった仕事=\" + done.get());\n    }\n}\n",
+          "solutionNote": "打ち切った仕事は消えます。なくしては困る仕事は、始める前にDBやキューへ書いておき、次に起動したアプリが続きを引き受けます。また、この期限は、基盤が強制終了するまでの時間（Kubernetesなら既定で30秒）より短くします。長いと、後片付けの途中で止められます。",
+          "visibleCases": [
+            {
+              "label": "終わらない仕事がある",
+              "stdin": "500\n20 60000 20 20",
+              "expected": "打ち切った 待ち=2\n終わった仕事=1"
+            },
+            {
+              "label": "期限までに全部終わる",
+              "stdin": "5000\n10 20 30",
+              "expected": "全部終わった\n終わった仕事=3"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "処理中の1件だけが終わらない",
+              "stdin": "400\n10 10 60000",
+              "expected": "打ち切った 待ち=0\n終わった仕事=2"
+            },
+            {
+              "label": "仕事が無い",
+              "stdin": "300",
+              "expected": "全部終わった\n終わった仕事=0"
+            },
+            {
+              "label": "最初の仕事から終わらない",
+              "stdin": "300\n60000 10 10 10",
+              "expected": "打ち切った 待ち=3\n終わった仕事=0"
+            }
+          ],
+          "hints": [
+            "受け付けを止めるのは `pool.shutdown();` です。すでに入っている仕事は、そのまま続きます。",
+            "待つのは `pool.awaitTermination(limitMillis, TimeUnit.MILLISECONDS)` です。全部終わると `true`、期限が来ると `false` が返ります。",
+            "`pool.shutdownNow()` は、始まっていなかった仕事の一覧（`List<Runnable>`）を返します。`size()` が件数です。"
+          ]
+        }
+      ]
     },
     {
       "id": "55-4",

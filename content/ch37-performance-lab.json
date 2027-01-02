@@ -233,7 +233,7 @@
       "objectiveIds": [
         "37-o3"
       ],
-      "explanation": "この回でできるようになること … **JFRとGCログの時刻を見比べて、急に遅くなった原因を調べられる**。\n\n## 時間の流れを記録し、遅延とJVM内の出来事を重ねる\n\nスレッドダンプが一瞬の写真なら、**JFR（Java Flight Recorder）** はJVMとアプリケーションで起きた出来事を時刻付きで記録する仕組みです。CPU使用、GC、オブジェクト割り当て、ロック待ちなどのイベントをまとめて追えるため、「遅くなった時刻に何が起きたか」を調べられます。\n\n記録した結果を画面で見る道具が **JMC（JDK Mission Control）** です。\n\n動いているJVMに頼んで記録するなら、次のようにします。\n\n```text\njcmd <PID> JFR.start name=slow duration=60s filename=slow.jfr settings=profile\n```\n\n| 指定 | 意味 |\n|---|---|\n| `duration=60s` | 60秒だけ記録する |\n| `filename=slow.jfr` | 記録を保存するファイル |\n| `settings=profile` | 詳しく記録する（ふだん用の `default` より負荷は増える） |\n\nJVMを起動するときから記録するなら、`-XX:StartFlightRecording=` の後ろに、同じ指定をカンマ区切りで書きます。記録にはアプリの情報も入るので、置き場所と、見られる人にも気を付けます。\n\n**GCログ** は、不要なオブジェクトを回収するGCの種類、所要時間、回収前後のメモリ量などを追うための記録です。レイテンシの急上昇時刻と長いGC停止が重なるかを見れば、GCが候補かどうかを絞れます。ただし時刻が重なっただけでは原因確定ではありません。CPU飽和や外部サービスの遅延も同時に確認します。\n\n:::more GCログの出し方と、1行の読み方（確認クイズに1問出ます）\nGCログは既定では出ません。時刻と保存の上限まで決めて付けます。\n\n```bash\njava \"-Xlog:gc*:file=gc.log:time,uptime,level,tags:filecount=5,filesize=10M\" -jar app.jar\n```\n\n`gc*` の `*` はシェルが展開しようとするので、**引用符で囲みます**（zshでは囲まないと\n`no matches found` になって起動しません）。\n\nHotSpot系のJVM（Temurin・Oracle JDK など）で出てくるのはこういう行です（`G1` の例。`gc*` は開始の行も出すので、**回収の前後が\n`->` で並んでいる行**を読みます）。OpenJ9系（Semeru）でも同じ指定でファイルは出ますが、中身はXML形式（`<verbosegc>`）で、この形の行にはなりません。\n\n```text\n[2026-08-16T10:12:03.412+0900][12.475s][info][gc,start    ] GC(7) Pause Young (Normal) (G1 Evacuation Pause)\n[2026-08-16T10:12:03.420+0900][12.483s][info][gc          ] GC(7) Pause Young (Normal) (G1 Evacuation Pause) 512M->48M(1024M) 8.203ms\n```\n\n読むところは4つです。\n\n| 見るもの | 上の例 | 分かること |\n|---|---|---|\n| 種類 | `Pause Young` | 若い領域だけの回収か、ヒープ全体か |\n| 理由 | `G1 Evacuation Pause` | なぜ動いたか |\n| 回収前→回収後（ヒープの大きさ） | `512M->48M(1024M)` | 464MB回収した。（ ）内はその時点で確保しているヒープの大きさで、`-Xmx` の上限とは限らない |\n| 止まった時間 | `8.203ms` | この回で止まっていた時間 |\n\n**古い領域まで回収した後の値（`Pause Young (Mixed)` や `Pause Full` の `->` の右）が、回を追って上がり続けているなら、手放していないものがあります**\n（第30章のメモリリーク）。若い領域だけの回収（`Pause Young (Normal)`）の後の値は、古い領域へ移ったオブジェクトの分だけ、リークがなくても上がっていきます。その値だけでは判断しません。止まった時間だけが伸びているなら、上限やコレクタの見直しです。\n`Pause Full` が繰り返し出るのは、ヒープが足りていない合図です。\n\n形式はJVM実装とバージョンで変わるので、**実物のログでは上の4つを自分で見つけてください**。\n:::\n\n:::more メモリの確保（アロケーション）を減らす前に\nまた、**アロケーション** は新しいオブジェクト用のメモリを確保することです。割り当て量が多い箇所を減らすとGC頻度が下がる場合がありますが、可読性を犠牲にする変更を先に行わず、記録上の大きな箇所から検証します。\n:::\n\n止まった時間が長い行は、「調べるべき時刻」を教えてくれます。その時点で、GCが原因だと決めるわけではありません。\n\n必須演習ではJVMを起動して短いJFRを実際に記録し、`jfr summary`で内容を読みます。\n\n:::more 豆知識：`JFR` と `JMC` は何の略？\n- **`JFR`** … **`JDK Flight Recorder`**（JDKフライトレコーダー）。飛行機のブラックボックスのように、本番運用中でも低い負荷で稼働記録を常時取り続けられる仕組みです\n- **`JMC`** … **`JDK Mission Control`**。`JFR` が記録したファイルを開いてグラフや一覧で分析する可視化ツールです\n:::",
+      "explanation": "この回でできるようになること … **JFRとGCログの時刻を見比べて、急に遅くなった原因を調べられる**。\n\n## 時間の流れを記録し、遅延とJVM内の出来事を重ねる\n\nスレッドダンプが一瞬の写真なら、**JFR（Java Flight Recorder）** はJVMとアプリケーションで起きた出来事を時刻付きで記録する仕組みです。CPU使用、GC、オブジェクト割り当て、ロック待ちなどのイベントをまとめて追えるため、「遅くなった時刻に何が起きたか」を調べられます。\n\n記録した結果を画面で見る道具が **JMC（JDK Mission Control）** です。\n\n動いているJVMに頼んで記録するなら、次のようにします。\n\n```text\njcmd <PID> JFR.start name=slow duration=60s filename=slow.jfr settings=profile\n```\n\n| 指定 | 意味 |\n|---|---|\n| `duration=60s` | 60秒だけ記録する |\n| `filename=slow.jfr` | 記録を保存するファイル |\n| `settings=profile` | 詳しく記録する（ふだん用の `default` より負荷は増える） |\n\nJVMを起動するときから記録するなら、`-XX:StartFlightRecording=` の後ろに、同じ指定をカンマ区切りで書きます。記録にはアプリの情報も入るので、置き場所と、見られる人にも気を付けます。\n\n**GCログ** は、不要なオブジェクトを回収するGCの種類、所要時間、回収前後のメモリ量などを追うための記録です。レイテンシの急上昇時刻と長いGC停止が重なるかを見れば、GCが候補かどうかを絞れます。ただし時刻が重なっただけでは原因確定ではありません。CPU飽和や外部サービスの遅延も同時に確認します。\n\n:::more GCログの出し方と、1行の読み方（確認クイズに1問出ます）\nGCログは既定では出ません。時刻と保存の上限まで決めて付けます。\n\n```bash\njava \"-Xlog:gc*:file=gc.log:time,uptime,level,tags:filecount=5,filesize=10M\" -jar app.jar\n```\n\n`gc*` の `*` はシェルが展開しようとするので、**引用符で囲みます**（zshでは囲まないと\n`no matches found` になって起動しません）。\n\nHotSpot系のJVM（Temurin・Oracle JDK など）で出てくるのはこういう行です（`G1` の例。`gc*` は開始の行も出すので、**回収の前後が\n`->` で並んでいる行**を読みます）。OpenJ9系（Semeru）でも同じ指定でファイルは出ますが、中身はXML形式（`<verbosegc>`）で、この形の行にはなりません。\n\n```text\n[2026-08-16T10:12:03.412+0900][12.475s][info][gc,start    ] GC(7) Pause Young (Normal) (G1 Evacuation Pause)\n[2026-08-16T10:12:03.420+0900][12.483s][info][gc          ] GC(7) Pause Young (Normal) (G1 Evacuation Pause) 512M->48M(1024M) 8.203ms\n```\n\n読むところは4つです。\n\n| 見るもの | 上の例 | 分かること |\n|---|---|---|\n| 種類 | `Pause Young` | 若い領域だけの回収か、ヒープ全体か |\n| 理由 | `G1 Evacuation Pause` | なぜ動いたか |\n| 回収前→回収後（ヒープの大きさ） | `512M->48M(1024M)` | 464MB回収した。（ ）内はその時点で確保しているヒープの大きさで、`-Xmx` の上限とは限らない |\n| 止まった時間 | `8.203ms` | この回で止まっていた時間 |\n\n**古い領域まで回収した後の値（`Pause Young (Mixed)` や `Pause Full` の `->` の右）が、回を追って上がり続けているなら、手放していないものがあります**\n（第30章のメモリリーク）。若い領域だけの回収（`Pause Young (Normal)`）の後の値は、古い領域へ移ったオブジェクトの分だけ、リークがなくても上がっていきます。その値だけでは判断しません。止まった時間だけが伸びているなら、上限やコレクタの見直しです。\n`Pause Full` が繰り返し出るのは、ヒープが足りていない合図です。\n\n形式はJVM実装とバージョンで変わるので、**実物のログでは上の4つを自分で見つけてください**。\n:::\n\n## 増え続けているときは、何が残っているかを調べる\n\nGCログで「回収しても減らない」と分かったら、次は **何が** 残っているかです。軽い方法から順に使います。\n\n| コマンド | 分かること |\n|---|---|\n| `jcmd <PID> GC.class_histogram` | クラスごとの個数とバイト数。時間をおいて2回取り、**増えたクラス** を見る |\n| `jcmd <PID> GC.heap_dump heap.hprof` | ヒープの中身を丸ごとファイルに書く（**ヒープダンプ**）。Eclipse MATなどで開き、**だれが参照しているか** をたどる |\n\nどちらも、取る前に回収が動き、その間はアプリが止まります。ヒープダンプは使っているヒープと同じくらいの大きさになり、パスワードや個人情報も入るので、置き場所と見られる人を決めてから取ります。\n\nOutOfMemoryErrorで落ちた瞬間のダンプが欲しいときは、起動するときに `-XX:+HeapDumpOnOutOfMemoryError` を付けておきます。\n\n:::more メモリの確保（アロケーション）を減らす前に\nまた、**アロケーション** は新しいオブジェクト用のメモリを確保することです。割り当て量が多い箇所を減らすとGC頻度が下がる場合がありますが、可読性を犠牲にする変更を先に行わず、記録上の大きな箇所から検証します。\n:::\n\n止まった時間が長い行は、「調べるべき時刻」を教えてくれます。その時点で、GCが原因だと決めるわけではありません。\n\n必須演習ではJVMを起動して短いJFRを実際に記録し、`jfr summary`で内容を読みます。\n\n:::more 豆知識：`JFR` と `JMC` は何の略？\n- **`JFR`** … **`JDK Flight Recorder`**（JDKフライトレコーダー）。飛行機のブラックボックスのように、本番運用中でも低い負荷で稼働記録を常時取り続けられる仕組みです\n- **`JMC`** … **`JDK Mission Control`**。`JFR` が記録したファイルを開いてグラフや一覧で分析する可視化ツールです\n:::",
       "samples": [
         {
           "caption": "独自JFRイベントは、記録中にだけ残る",
@@ -262,6 +262,17 @@
           ],
           "answer": 1,
           "explanation": "JFRを有効にしてもJITは無効になりませんし、GCログと同時にも取れます。本番でも使えます（軽い設定で常時記録する運用もあります）。ただし収集するイベント次第で負荷と保存量が変わるので、設定・期間・保存先の容量、そして記録に入る機密の扱いを先に決めます。"
+        },
+        {
+          "question": "ヒープダンプを開くと、`cafe.Order` が50万個ありました。消えずに残っている理由を知るには、次に何を見るとよいでしょう。",
+          "choices": [
+            "`Order` の1個が、何バイト使っているか",
+            "`Order` を作った、時刻の早い順の一覧",
+            "GCルートから `Order` までの、参照の道すじ",
+            "`Order` の中にある、フィールドの名前と型"
+          ],
+          "answer": 2,
+          "explanation": "1個の大きさやフィールドの型が分かっても、回収されない理由は分かりません。作られた時刻は、ヒープダンプには残っていません。GCが回収しないのは、どこかからたどれるからです。GCルートからの道すじを見ると、つかんでいる `static` のMapやリストが見つかります。"
         }
       ],
       "kind": "applied",
@@ -317,8 +328,48 @@
       "rubric": [
         "diagnose"
       ],
-      "extraTasks": [],
-      "solutionNote": "勘で最適化せず、JFR（Java Flight Recorder）とGCログで実際に時間やメモリを消費しているホットスポットを計測してから原因を特定する手順が性能改善の王道です。"
+      "solutionNote": "勘で最適化せず、JFR（Java Flight Recorder）とGCログで実際に時間やメモリを消費しているホットスポットを計測してから原因を特定する手順が性能改善の王道です。",
+      "extraTasks": [
+        {
+          "kind": "applied",
+          "objectiveIds": [
+            "37-o3"
+          ],
+          "task": "アプリのメモリが増え続けています。`jcmd <PID> GC.class_histogram` で、クラスごとの集計を **2回** 取りました。間に増えたクラスを見つけてください。\n\n- クラスごとに、2回目のバイト数から1回目のバイト数を引く。1回目に無いクラスは、`0` から増えたとみなす\n- 増えたクラスだけを、増えた量の **多い順** に、上位 **3件** まで出力する。量が同じなら、クラス名の順\n\n増えたクラスが無いときの表示は、ひな形にあります。\n\n入力は、1回目の集計、`====` だけの行、2回目の集計です。集計の1行は「順位: 個数 バイト数 クラス名」で、空白の数はそろっていません。\n\n```\n   1:    9000   288000  java.lang.String\n   2:     100     4800  cafe.Order\n====\n   1:    9100   291200  java.lang.String\n   2:    5100   244800  cafe.Order\n```\n\n出力はこうです。\n\n```\ncafe.Order +240000\njava.lang.String +3200\n```",
+          "starterCode": "import java.util.*;\n\npublic class Main {\n    /** 次の ==== か、入力の終わりまでを読み、クラス名 → バイト数 にする。 */\n    static Map<String, Long> read(Scanner sc) {\n        Map<String, Long> bytes = new HashMap<>();\n        while (sc.hasNextLine()) {\n            String line = sc.nextLine().strip();\n            if (line.equals(\"====\")) {\n                break;\n            }\n            if (!line.isEmpty()) {\n                String[] p = line.split(\"\\\\s+\");   // 順位: 個数 バイト数 クラス名\n                bytes.put(p[3], Long.parseLong(p[2]));\n            }\n        }\n        return bytes;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, Long> before = read(sc);\n        Map<String, Long> after = read(sc);\n\n        Map<String, Long> grown = new TreeMap<>();   // 増えたクラス（名前の順） → 増えた量\n        // TODO ① 増えたクラスだけを grown に入れる\n\n        if (grown.isEmpty()) {\n            System.out.println(\"増えたクラスはありません\");\n        }\n        // TODO ② grown から、増えた量の多い順に3件まで出力する\n    }\n}\n",
+          "solution": "import java.util.*;\n\npublic class Main {\n    /** 次の ==== か、入力の終わりまでを読み、クラス名 → バイト数 にする。 */\n    static Map<String, Long> read(Scanner sc) {\n        Map<String, Long> bytes = new HashMap<>();\n        while (sc.hasNextLine()) {\n            String line = sc.nextLine().strip();\n            if (line.equals(\"====\")) {\n                break;\n            }\n            if (!line.isEmpty()) {\n                String[] p = line.split(\"\\\\s+\");   // 順位: 個数 バイト数 クラス名\n                bytes.put(p[3], Long.parseLong(p[2]));\n            }\n        }\n        return bytes;\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        Map<String, Long> before = read(sc);\n        Map<String, Long> after = read(sc);\n\n        Map<String, Long> grown = new TreeMap<>();   // 増えたクラス（名前の順） → 増えた量\n        after.forEach((name, bytes) -> {\n            long diff = bytes - before.getOrDefault(name, 0L);\n            if (diff > 0) {\n                grown.put(name, diff);\n            }\n        });\n        if (grown.isEmpty()) {\n            System.out.println(\"増えたクラスはありません\");\n        }\n        grown.entrySet().stream()\n                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())\n                .limit(3)\n                .forEach(e -> System.out.println(e.getKey() + \" +\" + e.getValue()));\n    }\n}\n",
+          "solutionNote": "1回だけの集計では、いつも `byte[]` や `String` が上に来て、何も分かりません。2回の差を取ると、増え方の目立つクラスが浮かびます。自分のアプリのクラスが上がってきたら、次はヒープダンプで「だれがそれを参照しているか」をたどります。",
+          "visibleCases": [
+            {
+              "label": "注文が増え続けている",
+              "stdin": "   1:    9000   288000  java.lang.String\n   2:     100     4800  cafe.Order\n====\n   1:    9100   291200  java.lang.String\n   2:    5100   244800  cafe.Order",
+              "expected": "cafe.Order +240000\njava.lang.String +3200"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "1回目に無いクラス、減ったクラス",
+              "stdin": "   1:    5000   800000  [B\n   2:     300     9600  java.util.HashMap$Node\n====\n   1:    4000   640000  [B\n   2:    2300    73600  java.util.HashMap$Node\n   3:     500    12000  cafe.Session",
+              "expected": "java.util.HashMap$Node +64000\ncafe.Session +12000"
+            },
+            {
+              "label": "4件増えたら、上位3件だけ",
+              "stdin": "1: 1 100 a.A\n2: 1 100 a.B\n3: 1 100 a.C\n4: 1 100 a.D\n====\n1: 2 200 a.A\n2: 9 900 a.B\n3: 2 200 a.C\n4: 2 200 a.D",
+              "expected": "a.B +800\na.A +100\na.C +100"
+            },
+            {
+              "label": "どのクラスも増えていない",
+              "stdin": "1: 10 400 cafe.Order\n====\n1: 10 400 cafe.Order",
+              "expected": "増えたクラスはありません"
+            }
+          ],
+          "hints": [
+            "1回目の値は `before.getOrDefault(name, 0L)` で取り出すと、無いクラスが `0` になります。",
+            "`grown` は `TreeMap` なので、クラス名の順に並びます。そのあと量で並べ直しても、同じ量どうしはクラス名の順のままです。",
+            "並べ替えは `Map.Entry.<String, Long>comparingByValue().reversed()`、件数は `.limit(3)` です。"
+          ]
+        }
+      ]
     },
     {
       "id": "37-4",

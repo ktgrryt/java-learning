@@ -281,7 +281,7 @@
         "ch27-o3",
         "ch27-o4"
       ],
-      "explanation": "この回でできるようになること … **同じ依頼が2回届いても、注文が1件だけになる処理を書ける。同時更新の衝突も検出できる**。\n\n## 同じ要求が届いても、結果を二重に増やさない\n\nネットワークでは、サーバーが処理を終えた後に応答だけが失われることがあります。利用者やクライアントは「処理されなかった」と考えて同じ要求を再送します。このとき注文や決済をもう一度作ると、二重登録になります。\n\n同じ操作を複数回受けても、最終結果を1回分に保つ性質を **冪等性（べきとうせい）** と呼びます。作成APIでは要求ごとに **冪等性キー** を付け、初回の結果をキーと一緒に保存します。\n\n```text\nkey=abc の1回目 → 注文42を作成し、abc→注文42を保存\nkey=abc の再送  → 新規作成せず、注文42の結果を返す\n```\n\nメモリ上の確認だけでは、同時に届いた2件がどちらも「未処理」と判断できます。DBの `UNIQUE` 制約でもキーの重複を止め、競合した側は保存済みの結果を読み直します。\n\n### 同時更新を、気づかずに上書きしない\n\n2人が同じデータを読み、順に保存すると、後の保存が先の変更を消すことがあります。JPAの `@Version` を使う **楽観ロック** は、読み取ったバージョンが保存時にも同じかを検査し、違えば競合として知らせます。競合が頻繁な処理では、条件付きUPDATEや悲観ロックなど別の方法も検討します。\n\n### 再試行は、安全だと分かる失敗だけにする\n\nデッドロックや一時的な接続失敗は、再試行で成功する場合があります。待ち時間を倍に伸ばす **指数バックオフ** と回数の上限は第47章で見ました。DBでも同じで、止まりかけたDBへ間を置かずに送り直すと、さらに負荷をかけます。\n\n再試行の前提は、その処理が冪等であることです。外部決済がすでに成功したか分からない状態で、確認せず再実行してはいけません。処理結果を照会するか、外部サービスの冪等性キーを使います。\n\n今回の演習では同じキーの再送に初回の注文結果を返します。再送時のitemが違っても初回結果を返すことで、キーが「1つの操作」を識別していることを確認します。",
+      "explanation": "この回でできるようになること … **同じ依頼が2回届いても、注文が1件だけになる処理を書ける。同時更新の衝突も検出できる**。\n\n## 同じ要求が届いても、結果を二重に増やさない\n\nネットワークでは、サーバーが処理を終えた後に応答だけが失われることがあります。利用者やクライアントは「処理されなかった」と考えて同じ要求を再送します。このとき注文や決済をもう一度作ると、二重登録になります。\n\n同じ操作を複数回受けても、最終結果を1回分に保つ性質を **冪等性（べきとうせい）** と呼びます。作成APIでは要求ごとに **冪等性キー** を付け、初回の結果をキーと一緒に保存します。\n\n```text\nkey=abc の1回目 → 注文42を作成し、abc→注文42を保存\nkey=abc の再送  → 新規作成せず、注文42の結果を返す\n```\n\nメモリ上の確認だけでは、同時に届いた2件がどちらも「未処理」と判断できます。DBの `UNIQUE` 制約でもキーの重複を止め、競合した側は保存済みの結果を読み直します。\n\n### 同時更新を、気づかずに上書きしない\n\n2人が同じデータを読み、順に保存すると、後の保存が先の変更を消すことがあります。JPAの `@Version` を使う **楽観ロック** は、読み取ったバージョンが保存時にも同じかを検査し、違えば競合として知らせます。競合が頻繁な処理では、条件付きUPDATEや悲観ロックなど別の方法も検討します。\n\n### 再試行は、安全だと分かる失敗だけにする\n\nデッドロックや一時的な接続失敗は、再試行で成功する場合があります。待ち時間を倍に伸ばす **指数バックオフ** と回数の上限は第47章で見ました。DBでも同じで、止まりかけたDBへ間を置かずに送り直すと、さらに負荷をかけます。\n\n再試行の前提は、その処理が冪等であることです。外部決済がすでに成功したか分からない状態で、確認せず再実行してはいけません。処理結果を照会するか、外部サービスの冪等性キーを使います。\n\n今回の演習では同じキーの再送に初回の注文結果を返します。\n\n### 同じキーなのに、中身が違うとき\n\n再送なら、本文も1回目と同じはずです。違う本文が届いたら、呼ぶ側がキーを使い回しています。1回目の結果を返すと、利用者は **頼んでいない商品が登録された** と受け取ります。本番のAPIでは `422` などのエラーで知らせます。\n\n1回目がまだ処理中のときは、返せる結果がありません。`409` で「処理中」と伝え、少し待ってから送り直してもらいます。最後の問題で、この2つを加えます。",
       "samples": [
         {
           "caption": "冪等性キーで重複を防ぐ",
@@ -422,6 +422,40 @@
             "diagnose"
           ],
           "solutionNote": "実 DB の送金では、`UPDATE` の更新行数が `0` でも SQL 例外にならないため戻り値チェックが必須です。さらに同時実行のロストアップデートを防ぐために `SELECT ... FOR UPDATE` による悲観ロックや楽観ロック、デッドロック回避のための口座ID昇順ロックを組み合わせます。"
+        },
+        {
+          "kind": "applied",
+          "objectiveIds": [
+            "ch27-o3",
+            "ch27-o4"
+          ],
+          "task": "注文APIの入り口で、冪等性キーを調べて答える状態コードを決めてください。\n\n`begin`（要求が届いた）のとき、`done` ではなく `seen` を見ます。`seen` には、キーごとに、要求の商品名と注文番号（処理中なら `0`）が入っています。\n\n| キーの様子 | 出力 |\n|---|---|\n| 初めて見る | `202 処理を始める` |\n| 前と **商品が違う** | `422 同じキーで別の注文` |\n| 同じ商品で、まだ処理中 | `409 処理中` |\n| 同じ商品で、終わっている | `201 order=番号` |\n\n初めてのキーは、処理中として `seen` に入れます。商品が違うかは、処理中でも終わっていても、先に調べます。\n\n入力は、1行が `begin キー 商品` か `finish キー` です。`finish` で注文番号が決まり、`1` から順に付きます。\n\n```\nbegin k1 tea\nbegin k1 tea\nfinish k1\nbegin k1 tea\nbegin k1 cake\n```\n\n出力はこうです。\n\n```\n202 処理を始める\n409 処理中\n201 order=1\n422 同じキーで別の注文\n```",
+          "starterCode": "import java.util.HashMap;\nimport java.util.Map;\nimport java.util.Scanner;\n\n/** order が 0 なら、まだ処理中。 */\nrecord Entry(String item, int order) { }\n\npublic class Main {\n    static final Map<String, Entry> seen = new HashMap<>();\n\n    static String begin(String key, String item) {\n        Entry before = seen.get(key);\n        // TODO: 表のとおりに返す\n        return \"\";   // 仮の値。書けたら消す\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int sequence = 0;\n        while (sc.hasNext()) {\n            String action = sc.next();\n            String key = sc.next();\n            if (action.equals(\"begin\")) {\n                System.out.println(begin(key, sc.next()));\n            } else {\n                int order = ++sequence;\n                seen.computeIfPresent(key, (k, e) -> new Entry(e.item(), order));\n            }\n        }\n    }\n}\n",
+          "solution": "import java.util.HashMap;\nimport java.util.Map;\nimport java.util.Scanner;\n\n/** order が 0 なら、まだ処理中。 */\nrecord Entry(String item, int order) { }\n\npublic class Main {\n    static final Map<String, Entry> seen = new HashMap<>();\n\n    static String begin(String key, String item) {\n        Entry before = seen.get(key);\n        if (before == null) {\n            seen.put(key, new Entry(item, 0));\n            return \"202 処理を始める\";\n        }\n        if (!before.item().equals(item)) {\n            return \"422 同じキーで別の注文\";\n        }\n        if (before.order() == 0) {\n            return \"409 処理中\";\n        }\n        return \"201 order=\" + before.order();\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int sequence = 0;\n        while (sc.hasNext()) {\n            String action = sc.next();\n            String key = sc.next();\n            if (action.equals(\"begin\")) {\n                System.out.println(begin(key, sc.next()));\n            } else {\n                int order = ++sequence;\n                seen.computeIfPresent(key, (k, e) -> new Entry(e.item(), order));\n            }\n        }\n    }\n}\n",
+          "solutionNote": "1問目のように前の結果を返すと、ケーキを頼んだ利用者が「紅茶の注文ができました」と受け取ります。キーの使い回しは呼ぶ側の間違いなので、`422` で気づかせます。本物のAPIでは、本文の全部から計算したハッシュ値を保存して比べます。また、`seen` を調べて入れる間に割り込まれないよう、DBの一意制約で守ります。",
+          "visibleCases": [
+            {
+              "label": "再送と、キーの使い回し",
+              "stdin": "begin k1 tea\nbegin k1 tea\nfinish k1\nbegin k1 tea\nbegin k1 cake",
+              "expected": "202 処理を始める\n409 処理中\n201 order=1\n422 同じキーで別の注文"
+            }
+          ],
+          "hiddenCases": [
+            {
+              "label": "処理中に、別の商品で同じキー",
+              "stdin": "begin k1 tea\nbegin k1 cake\nbegin k2 cake",
+              "expected": "202 処理を始める\n422 同じキーで別の注文\n202 処理を始める"
+            },
+            {
+              "label": "複数のキーの注文番号",
+              "stdin": "begin a tea\nbegin b cake\nfinish b\nfinish a\nbegin a tea\nbegin b cake",
+              "expected": "202 処理を始める\n202 処理を始める\n201 order=2\n201 order=1"
+            }
+          ],
+          "hints": [
+            "`before == null` なら初めてのキーです。`seen.put(key, new Entry(item, 0));` で、処理中として入れます。",
+            "次に `!before.item().equals(item)` を調べて `422` を返します。そのあとで `before.order() == 0` を調べ、`409` を返します。"
+          ]
         }
       ],
       "quiz": [
@@ -468,6 +502,17 @@
           ],
           "answer": 1,
           "explanation": "EAGER化・暗号化・HTMLの整形とは関係ありません。ネットワークの再送や利用者の二度押しで同じ要求が2回届くことは避けられないので、初回の結果をキーに結びつけて覚えておき、2回目には**もう一度処理せず同じ結果を返す**ようにします。これで再送が安全になります。"
+        },
+        {
+          "question": "注文APIに、同じ冪等性キーで、1回目と違う商品の要求が届きました。どう答えるとよいでしょう。",
+          "choices": [
+            "1回目の結果を返し、違いは記録だけに残す",
+            "キーの使い回しとして、エラーで知らせる",
+            "新しい注文として登録し、別の番号を返す",
+            "1回目の注文の商品を、新しい内容に書き換える"
+          ],
+          "answer": 1,
+          "explanation": "1回目の結果を返すと、利用者は頼んでいない商品が登録されたと受け取ります。新しく登録すると、キーで二重登録を防ぐ約束が崩れます。書き換えるのは、作成のAPIの役目ではありません。呼ぶ側の間違いなので、`422` などで知らせて直してもらいます。"
         }
       ]
     },
